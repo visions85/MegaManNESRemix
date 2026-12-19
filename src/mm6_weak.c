@@ -86,11 +86,15 @@ int mm6_weak_pick(int boss, int g)
     return boss >= 0 && boss < MM6_WEAK_BOSSES && g >= 1 && g <= 6 ? k_weak[boss].pick[g - 1] : 0;
 }
 
+/* [MM9] Concrete Man (no weapon of his own game here): bombs, drills and, as concrete cracks in it, fire */
+#define CONCRETE_MAN 83
+static const Weak k_concrete = {{46,  8, 12, 25, 39, 0x8}, 3};   /* Bomb Crash Hard Drill Napalm Flame */
+
 int mm6_weak_hit(int stage, uint8_t v)
 {
-    if (stage < 0 || stage >= MM6_WEAK_MM6) return -1;
-    const Weak *b = &k_weak[stage];
-    int w = v >> 4, own = own_game(stage);
+    if (stage < 0 || (stage >= MM6_WEAK_MM6 && stage != CONCRETE_MAN)) return -1;
+    const Weak *b = stage == CONCRETE_MAN ? &k_concrete : &k_weak[stage];
+    int w = v >> 4, own = stage == CONCRETE_MAN ? 9 : own_game(stage);
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
         return g && g != own && b->pick[g - 1] == k ? b->dmg : -1;

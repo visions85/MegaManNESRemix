@@ -183,6 +183,8 @@ typedef struct {
     uint8_t fs_empty[NFS];            /* frame with no sprites (draw hidden) */
     uint8_t hitbox[30], hp[30];
     int boss;                         /* stage-local kind of the Robot Master's body, -1 none */
+    uint16_t fall_ptr, pose_ptr;      /* the intro's framesets: frame boss_f0; boss_f0 .. + boss_n, held */
+    uint8_t boss_f0, boss_n;
 } StageSprites;
 static StageSprites s_st[NSTAGES];
 static uint8_t s_have[NSTAGES];        /* stage built */
@@ -270,7 +272,8 @@ static unsigned stage_kind(int stage, unsigned i)
 }
 /* the stage's Robot Master row (the Wily stages have none yet: an empty row, body $FF) */
 static const Mm2Boss k_no_boss = {0xFF, 0, 0, 0, 0, 0, {{0}}, 0, 0, 0, {0}, {0}, {0}, {0}, 0};
-static const Mm2Boss *boss_def(int stage) { return stage >= 0 && stage < (int)(sizeof k_mm2_boss / sizeof k_mm2_boss[0]) ? &k_mm2_boss[stage] : &k_no_boss; }
+static Mm2Boss s_boss9[MM6X_MM9_STAGES];                      /* [MM9] (mm6_enemies9x.c), body 0: none */
+static const Mm2Boss *boss_def(int stage) { return mm6x_is_mm9(stage) && s_boss9[mm6x_mm9_stage(stage)].body ? &s_boss9[mm6x_mm9_stage(stage)] : stage >= 0 && stage < (int)(sizeof k_mm2_boss / sizeof k_mm2_boss[0]) ? &k_mm2_boss[stage] : &k_no_boss; }
 
 /* [B] generated kinds, then MM2's Wily-only kinds built at install (mm6_boss2w.c) */
 #define NK_STATIC (sizeof k_mm2_kind / sizeof k_mm2_kind[0])
@@ -504,30 +507,32 @@ static int build_stage(uint8_t *img, unsigned k)
      * (the intro shell's anim $44+stage, held at state 5); MM5 / MM1 the same (MM1: the
      * one-shot intro anim, 7:ED91[stage], held at its pose state). */
     st->boss = -1;
-    for (int l = 0; l < st->nkinds && !mm6x_is_wily2((int)k) && k < sizeof k_mm2_boss / sizeof k_mm2_boss[0]; ++l)   /* (Wily, [S3] MM3 endgame: no boss kinds yet) */
-        if (kind_of((int)k, l)->type == k_mm2_boss[k].body && kind_of((int)k, l)->game == game_of((int)k)) st->boss = l;
+    const Mm2Boss *bd = boss_def((int)k);
+    for (int l = 0; l < st->nkinds && !mm6x_is_wily2((int)k) && bd != &k_no_boss; ++l)   /* (Wily, [S3] MM3 endgame: no boss kinds yet) */
+        if (kind_of((int)k, l)->type == bd->body && kind_of((int)k, l)->game == game_of((int)k)) st->boss = l;
     if (st->boss >= 0) {
         const Mm2Kind *kd = kind_of((int)k, st->boss);
         #define SID_OF(a) (*bank_at(img, k, st->fs_ptr[st->fs_base[st->boss] + (a)] + 1u))   /* [2][sid][255] */
         uint8_t fall = img[0x7E000 + 0x11FC], pose = img[0x7E000 + 0x1204];
-        unsigned n = k_mm2_boss[k].pose < kd->frames ? k_mm2_boss[k].pose : kd->frames - 1u;
+        unsigned n = bd->pose < kd->frames ? bd->pose : kd->frames - 1u;
         unsigned f0 = 0;                                   /* frame index of the intro's first state */
         if (game_of((int)k) != 2) {
             const Mm2Anim *a = NULL;
             for (unsigned i = 0; i < kd->nanims; ++i)
-                if (ANIM(kd->anim + i)->id == k_mm2_boss[k].intro) a = ANIM(kd->anim + i);
+                if (ANIM(kd->anim + i)->id == bd->intro) a = ANIM(kd->anim + i);
             if (!a) { fprintf(stderr, "[enemies] %s: no intro anim\n", g->name); return 0; }
             f0 = a->first;
-            n = k_mm2_boss[k].pose < a->n ? k_mm2_boss[k].pose : a->n - 1u;
+            n = bd->pose < a->n ? bd->pose : a->n - 1u;
         }
         if (fall > 7 || pose > 7) { fprintf(stderr, "[enemies] boss intro frameset ids not free\n"); return 0; }
         uint16_t fs = (uint16_t)at;
         *bank_at(img, k, 0x8600 + fall) = (uint8_t)fs; *bank_at(img, k, 0x8700 + fall) = (uint8_t)(fs >> 8);
         PUT(2); PUT(SID_OF(f0)); PUT(255);
+        st->fall_ptr = fs; st->pose_ptr = (uint16_t)at; st->boss_f0 = (uint8_t)f0; st->boss_n = (uint8_t)n;
         fs = (uint16_t)at;
         *bank_at(img, k, 0x8600 + pose) = (uint8_t)fs; *bank_at(img, k, 0x8700 + pose) = (uint8_t)(fs >> 8);
         PUT(2 * (n + 2));
-        for (unsigned a = 0; a <= n; ++a) { PUT(SID_OF(f0 + a)); PUT(k_mm2_frame[kd->frame + f0 + a].dur); }
+        for (unsigned a = 0; a <= n; ++a) { PUT(SID_OF(f0 + a)); PUT(FRAME(kd->frame + f0 + a)->dur); }
         PUT(SID_OF(f0 + n)); PUT(255);
         #undef SID_OF
         if (at > 0xBF00) { fprintf(stderr, "[enemies] %s: sprite bank full\n", g->name); return 0; }
@@ -746,6 +751,11 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
     }
     if (s_mm5) mm6_en5x_build(s_mm5);                                                  /* [D5a] MM5 endgame */
     mm6_en9x_build();                                                                  /* [MM9] */
+    for (int i = 0; i < MM6X_MM9_STAGES; ++i) {
+        Mm2Boss b = {.probe_x = 11, .probe_y = 16, .iframes = 20};
+        s_boss9[i] = mm6_en9x_boss(MM6X_MM9_FIRST + i, &b.body, &b.intro, &b.pose, b.pal) ? b : k_no_boss;
+        if (s_boss9[i].body == 0xFF) s_boss9[i].body = 0;
+    }
     for (unsigned k = 0; k < NSTAGES; ++k) {
         static const uint8_t *const *const rom_of[6] = {NULL, &s_mm1, &s_mm2, &s_mm3, &s_mm4, &s_mm5};
         if (mm6x_is_mm9((int)k)) { s_keep_hp[k] = 0; s_have[k] = (uint8_t)(mm6_en9x_ready((int)k) && build_stage(img, k)); continue; }   /* [MM9] */
@@ -1806,6 +1816,19 @@ static int boss_hits(Obj *o)
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
     }
+    if (bg == 9) {
+        /* [MM9] the buster 1 (a full charge 3, as MM5's), the chart's picks (td) their themed damage, other weapons the
+         * buster's (Plant Barrier / Centaur Flash 0). MM9 ignores hits for 20 frames. hp as MM4's. */
+        if (v == 0x14) dmg = 2;
+        else if (w == 1) dmg = (v & 0x0F) >= 3 ? 3 : 1;
+        else if (td >= 0) dmg = td;
+        else dmg = (w == 0x9 || w == 0xC) ? 0 : 1;
+        if (!dmg) { SOUND(0x27); return 0; }
+        SOUND(0x35); W(0x0640, b->iframes); W(0x063F, 2); o->flash = 1;
+        o->hp -= dmg;
+        if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
+        return 1;
+    }
     if (bg == 4) {
         /* MM4 (3A:8097, L_830F): buster = MM4's buster damage per power unit; MM4 weapons
          * their row of MM4's table (b->dmg4; Flash Stopper's $FF = freeze, no damage);
@@ -2134,7 +2157,7 @@ static void boss_intro(void)
 void mm6_enemies_boss_intro(void) { if (R(O_TYPE + 8) == 0x93) boss_intro(); }
 int mm6_enemies_boss_type(int stage)
 {
-    if (!s_built || stage < 0 || stage >= NSTAGES || !s_have[stage] || s_st[stage].boss < 0 || !has_ai_in(stage, k_mm2_boss[stage].body)) return -1;
+    if (!s_built || stage < 0 || stage >= NSTAGES || !s_have[stage] || s_st[stage].boss < 0 || !has_ai_in(stage, boss_def(stage)->body)) return -1;
     return k_types[s_st[stage].boss];
 }
 /* MM1: the boss kind's type even without an AI (the body made after the intro then goes at
@@ -2305,6 +2328,34 @@ static int run_slot(int s)
     return 1;
 }
 
+/* [MM9] 3F:E1E1, the sprite pass, about to fill the OAM for the next frame (in play and in the boss intro's own loop): the
+ * Robot Master's pictures are too many for the sprite tiles together, so each is loaded with its sprites (on_dma9). Which one slot 8 (his body, or MM6's intro object) gets now: the pass first counts $0555 down and steps the
+ * frameset at 0. */
+static int on_sprites9(uint16_t addr)
+{
+    (void)addr;
+    int stage = stage_now(), f = -1;
+    if (!mm6x_is_mm9(stage) || cyc_mod_isolated() || s_st[stage].boss < 0) return 0;
+    const StageSprites *st = &s_st[stage];
+    if ((R(O_TYPE + 8) == 0x93 || R(O_TYPE + 8) == k_types[st->boss]) && R(O_SPRBANK + 8) == BANK_ALIAS(stage)) {
+        int p = R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8), pair = R(O_ANIM_PAIR + 8);
+        if (R(O_ANIM_TIMER + 8) == 1) { pair = (pair + 2) & 0xFF; if (pair >= R(O_ANIM_LEN + 8)) pair = 0; }
+        if (p == st->fall_ptr) f = st->boss_f0;
+        else if (p == st->pose_ptr) f = st->boss_f0 + (pair / 2 < st->boss_n ? pair / 2 : st->boss_n);
+        else for (int a = 0; a < kind_of(stage, st->boss)->frames && f < 0; ++a) if (st->fs_ptr[st->fs_base[st->boss] + a] == p) f = a;
+    }
+    if (s_sram_stage != stage) { memset(s_sram, 0, sizeof s_sram); s_sram_stage = (uint8_t)stage; }
+    mm6_en9x_boss_drawn(f);
+    return 0;
+}
+/* [MM9] 3E:C02E, the NMI about to send that OAM: the tiles with it */
+static int on_dma9(uint16_t addr)
+{
+    (void)addr;
+    int stage = stage_now();
+    if (mm6x_is_mm9(stage) && s_sram_stage == stage && !cyc_mod_isolated() && s_st[stage].boss >= 0) mm6_en9x_boss_dma();
+    return 0;
+}
 /* 3E:C5F6 (wait A frames) from MM6's bar fill (3F:EF3F `LDA #$04 / JSR C5F6`, 28 steps):
  * an MM1 Robot Master's bar fills in MM1's 56 frames (boss_hp_fill_tick 7:F39B, +1 every
  * 2nd frame), so 2 frames a step. */
@@ -2418,6 +2469,10 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.reset", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.wait1", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.hflip-clip", on);
+    int boss9 = 0;
+    for (int i = 0; i < MM6X_MM9_STAGES; ++i) boss9 |= s_have[MM6X_MM9_FIRST + i] && s_st[MM6X_MM9_FIRST + i].boss >= 0;
+    nes_mod_set_function_hook_enabled("mm6.enemy.boss9", on && boss9);
+    nes_mod_set_function_hook_enabled("mm6.enemy.boss9-dma", on && boss9);
 }
 /* 3F:E387 (the mirrored sprite path of MM6's object drawer, after a sprite was stored):
  * that path (E353) tests the y wrap with ROR / EOR (dy) / INY / BMI, and the INY clobbers
@@ -2455,6 +2510,8 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.oneway", 0x8F96, on_platform);
     nes_mod_register_function_entry_plugin("mm6.enemy.hurt", 0x8F80, on_hurt);
     nes_mod_register_function_entry_plugin("mm6.enemy.wait1", 0xC5F6, on_wait);
+    nes_mod_register_function_entry_plugin("mm6.enemy.boss9", 0xE1E1, on_sprites9);
+    nes_mod_register_function_entry_plugin("mm6.enemy.boss9-dma", 0xC02E, on_dma9);
     nes_mod_register_function_entry_plugin("mm6.enemy.hflip-clip", 0xE387, on_hflip_part);
     nes_mod_register_savestate_hook("mm6.enemies", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.enemies", ss_valid);

@@ -1,4 +1,4 @@
-/* [MM9] Objects of the Mega Man 9 stages (crossover 76-83). So far Concrete Man's: moving blocks, items and enemies.
+/* [MM9] Objects of the Mega Man 9 stages (crossover 76-83). So far Concrete Man's: moving blocks, items, enemies and boss.
  *
  * The data: three more of the player's own MM9 (WiiWare, USA) files, beside the stage files, checked by FNV.
  * Only ids, offsets and numbers are in this source. All big-endian:
@@ -30,7 +30,7 @@
 #include <string.h>
 
 #define NST MM6X_MM9_STAGES
-enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE, T_BARD, T_ELE, T_ELE_B };   /* our kind numbers (Mm2Kind.type) */
+enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE, T_BARD, T_ELE, T_ELE_B, T_CONC };   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 32, MAXF = 256, MAXS = 3072, MAXT = 1024, MAXO = 96, MAXR = 24, MAXC = 1024 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
@@ -53,6 +53,7 @@ static const struct {
     {0x01022a00u, T_BARD, 14, 14, 0x61, "MM9 bird", 1, 4, 0, {0, 0, 1, 2 | OWN}, 0, 0, -1, 0},
     {0x01022600u, T_ELE, 64, 56, 0x46, "MM9 elephant", 15, 5, -29, {0, 1, 3 | OWN, 2}, 0, 0, -1, 0},
     {0x01022601u, T_ELE_B, 64, 56, 0x46, "MM9 elephant (bouncing ball)", 15, 5, -29, {0, 1, 3 | OWN, 2}, 0, 0, -1, 0},
+    {0xFFFFFFFFu, T_CONC, 22, 33, 0x40, "Concrete Man", 28, 5, -16, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},   /* (no spawn: build() places him) */
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
 static int is_ele(int t) { return k_type[t].type == T_ELE || k_type[t].type == T_ELE_B; }
@@ -347,6 +348,100 @@ static int make_elephant(int s, int t, int *nid)
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
+/* ---- Concrete Man's pictures (sprite set $40): 13 of the body, up to 37 tiles each, and 6 of the concrete. The body's
+ * are loaded one at a time (mm6_en9x_boss_drawn), the concrete's stay. Each is cut anew into two layers, row 2 (black,
+ * white, orange) and row 3 (black, concrete, blue), each band of 8 lines in as few
+ * tiles as it takes: a line holds 8 sprites. Colours 1-3 have only their black, 5-7 only
+ * their white. Kind frames: 0-12 body, 13-18 concrete (MM9's numbers), then MM6's boss intro: the fall and MM9's pose. */
+enum { CF_N = 19, CF_BODY = 13, CF_INTRO = 7 };
+static const struct { uint8_t pic, dur; } k_con_intro[CF_INTRO] = {{4, 1}, {10, 10}, {11, 6}, {12, 20}, {10, 10}, {11, 6}, {12, 1}};
+static struct { uint16_t ids[CF_BODY][96]; int n[CF_BODY], base, fixed; } s_con;
+/* the first column from x on where the 8 lines from ty have a pixel of colour group g, -1 none */
+static int con_next(uint8_t c[EB_H][EB_W], int g, int ty, int x)
+{
+    for (; x < EB_W; ++x)
+        for (int y = ty < 0 ? 0 : ty; y < ty + 8 && y < EB_H; ++y) if (c[y][x] && (c[y][x] - 1) >> 2 == g) return x;
+    return -1;
+}
+static int con_row_sprites(uint8_t c[EB_H][EB_W], int g, int gy, int line[EB_H + 16])
+{
+    int n = 0;
+    for (int ty = -gy; ty < EB_H; ty += 8)
+        for (int x = con_next(c, g, ty, 0); x >= 0; x = con_next(c, g, ty, x + 8)) { ++n; for (int y = 0; y < 8; ++y) ++line[ty + 8 + y]; }
+    return n;
+}
+static int make_concrete(int s, int t, uint16_t ids[96], int *nid)
+{
+    static uint8_t c[EB_H][EB_W];
+    if (s_nk == MAXK || s_nf + CF_N + CF_INTRO > MAXF) return 0;
+    Mm2Kind *kd = &s_kind[s_nk];
+    memset(kd, 0, sizeof *kd);
+    memset(&s_con, 0, sizeof s_con);
+    kd->type = T_CONC; kd->game = 9; kd->name = k_type[t].name; kd->hp = k_type[t].hp; kd->contact = k_type[t].contact; kd->buster = 1;
+    kd->hit_w = k_type[t].w; kd->hit_h = k_type[t].h; kd->frames = CF_N + CF_INTRO;
+    kd->frame = (uint16_t)(MM6_EN9X_FBASE + s_nf); kd->anim = (uint16_t)(MM6_EN9X_ABASE + s_na); kd->nanims = 2;
+    for (int i = 0; i < CF_N; ++i) {
+        int body = i < CF_BODY;
+        uint16_t *to = body ? s_con.ids[i] : ids;
+        int *n = body ? &s_con.n[i] : nid;
+        if (!layout_canvas(k_type[t].set, (unsigned)i, c)) return 0;
+        for (int y = 0; y < EB_H; ++y)                   /* to colours 9-11 (row 2) and 13-15 (row 3) */
+            for (int x = 0; x < EB_W; ++x) {
+                int v = c[y][x], g = (v - 1) >> 2, k = ((v - 1) & 3) + 1;
+                if (!v) continue;
+                if (k == 1) g = body ? 2 : 3;            /* black: whichever the picture has more of */
+                else if (g == 1) g = 2;
+                c[y][x] = (uint8_t)(4 * g + k);
+            }
+        Mm2Frame *fr = &s_frame[s_nf++];
+        fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
+        int gy[4] = {0}, best = 1 << 30;
+        for (int a = 0; a < 64; ++a) {                   /* the two layers' rows: the fewest sprites over 8 a line, then the fewest */
+            int line[EB_H + 16] = {0}, n2 = con_row_sprites(c, 2, a & 7, line) + con_row_sprites(c, 3, a >> 3, line);
+            for (int y = 0; y < EB_H + 16; ++y) if (line[y] > 8) n2 += 1000 * (line[y] - 8);
+            if (n2 < best) { best = n2; gy[2] = a & 7; gy[3] = a >> 3; }
+        }
+        for (int g = 3; g >= 2; --g)
+            for (int ty = -gy[g]; ty < EB_H; ty += 8)
+                for (int tx = con_next(c, g, ty, 0); tx >= 0; tx = con_next(c, g, ty, tx + 8)) {
+                    uint8_t px4[32] = {0}, row[4] = {0, 0, 0, 0};
+                    row[g] = (uint8_t)g;
+                    for (int y = 0; y < 8; ++y)
+                        for (int x = 0; x < 8; ++x) {
+                            int X = tx + x, Y = ty + y;
+                            if (X < EB_W && Y >= 0 && Y < EB_H) px4[y * 4 + x / 2] |= (uint8_t)(c[Y][X] << (x & 1 ? 0 : 4));
+                        }
+                    int id = add_tile(px4, row, g), j = 0;
+                    if (id < 0 || s_ns == MAXS) return 0;
+                    while (j < *n && to[j] != id) ++j;
+                    if (j == 96) return 0;
+                    if (j == *n) to[(*n)++] = (uint16_t)id;
+                    Mm2Spr *o = &s_spr[s_ns++];
+                    o->x = (int8_t)(tx - EB_X); o->y = (int8_t)(ty - EB_Y - (body ? k_type[t].cy : 0));
+                    o->chr = (uint8_t)j; o->attr = (uint8_t)g; fr->n++;
+                }
+    }
+    s_con.fixed = *nid;
+    int most = 0;
+    for (int i = 0; i < CF_BODY; ++i) {
+        const Mm2Frame *fr = &s_frame[kd->frame - MM6_EN9X_FBASE + i];
+        for (unsigned q = 0; q < fr->n; ++q) s_spr[fr->spr - MM6_EN9X_SBASE + q].chr += (uint8_t)*nid;
+        if (s_con.n[i] > most) most = s_con.n[i];
+    }
+    *nid += most;
+    for (int i = 0; i < CF_INTRO; ++i) {                 /* (the same sprites again: build() must not shift them twice) */
+        s_frame[s_nf] = s_frame[kd->frame - MM6_EN9X_FBASE + k_con_intro[i].pic];
+        s_frame[s_nf++].dur = k_con_intro[i].dur;
+    }
+    if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] Concrete Man: %d + %d sprite tiles\n", s_con.fixed, most);
+    Mm2Anim *a = &s_anim[s_na];
+    s_na += 2;
+    a[0].id = 0; a[0].first = 0; a[0].n = CF_N;
+    a[1].id = 1; a[1].first = CF_N; a[1].n = CF_INTRO;
+    s_kt[s_nk] = (uint8_t)t;
+    s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
+    return 1;
+}
 /* the NES colours of group g of a kind's palette */
 static int set_colours(int t, int g, uint8_t c[3])
 {
@@ -411,6 +506,13 @@ static int build(int s)
         on[page] |= 1u << t;
     }
     if (!g->nobj) return 0;
+    if (s == 7) {                                        /* Concrete Man: MM6's intro puts him in the last room */
+        int t = 0;
+        while (k_type[t].type != T_CONC) ++t;
+        kind_of[t] = (int)s_nk;
+        if (!make_concrete(s, t, ids[t], &nid[t])) return 0;
+        on[L->pages - 1] |= 1u << t;
+    }
     /* Rooms (sprite tiles and colours): the pages of a section as long as the kinds of a page and of the next one,
      * which shows beside it, get along with the colours so far */
     for (int q = 0; q < L->pages; ++q) {
@@ -453,7 +555,8 @@ static int build(int s)
         }
         if (is_ele(t)) s_ele[k_type[t].type == T_ELE_B].base = 0xA0 + base[t];
         const Mm2Kind *kd = &s_kind[kind_of[t]];
-        for (unsigned i = 0; i < kd->frames; ++i) {
+        if (kd->type == T_CONC) s_con.base = 0xA0 + base[t] + s_con.fixed;
+        for (unsigned i = 0; i < (kd->type == T_CONC ? CF_N : kd->frames); ++i) {
             const Mm2Frame *fr = &s_frame[kd->frame - MM6_EN9X_FBASE + i];
             for (unsigned q = 0; q < fr->n; ++q) s_spr[fr->spr - MM6_EN9X_SBASE + q].chr += (uint8_t)(0xA0 + base[t]);
         }
@@ -463,8 +566,9 @@ static int build(int s)
         rm->tiles = (uint16_t)(MM6_EN9X_TBASE + s_nt);
         for (int t = 0; t < NTYPE; ++t) {
             if (!(in[r] >> t & 1) || is_ele(t)) continue;    /* (the elephants load their own) */
-            if (s_nt + (unsigned)nid[t] > MAXT) return 0;
-            for (int i = 0; i < nid[t]; ++i, ++s_nt, ++rm->ntiles) { s_tile[s_nt].tile = (uint8_t)(0xA0 + base[t] + i); s_tile[s_nt].off = ids[t][i] * 16u; }
+            int fixed = k_type[t].type == T_CONC ? s_con.fixed : nid[t];   /* (his body's: mm6_en9x_boss_drawn) */
+            if (s_nt + (unsigned)fixed > MAXT) return 0;
+            for (int i = 0; i < fixed; ++i, ++s_nt, ++rm->ntiles) { s_tile[s_nt].tile = (uint8_t)(0xA0 + base[t] + i); s_tile[s_nt].off = ids[t][i] * 16u; }
         }
         if (getenv("MM6X_DEBUG"))
             fprintf(stderr, "[enemies9x] %s: pages %d-%d kinds %03X, %u tiles, colours %02X %02X %02X / %02X %02X %02X\n", g->name, rm->first, rm->last,
@@ -1129,6 +1233,306 @@ static void ai_elephant(Obj *o)
     m[SR_PIC] = (uint8_t)f;
 }
 
+/* ---- Concrete Man (MM9 $8001C4B8, sprite set $40) ------------------------------
+ * 28 hits, 20 frames without hits after one. Standing he picks his next move by the distance to Mega Man: the concrete, the
+ * run or the jump. Never one of them 3 times running, the concrete not twice; the concrete at the latest after 3 others.
+ * - Concrete: 11 frames' wind-up, then 3 shots a frame apart, 32 px short of him, 32 px past him and a high one at him; with
+ *   him within 32 px of the fist only one, level at $200. After it 61 frames' rest, 31 when 3 have hardened.
+ * - Run: 17 frames on the spot, $400 to the wall, off it with a hop ($500 up, $80 back); 17 frames' rest.
+ * - Jump: 11 frames' crouch, a leap of 112 px that is over Mega Man at its top, 21 frames in the air, down at $400 + $40 a
+ *   frame. Landing stuns a Mega Man on the ground for 70 frames. 49 + 9 frames' rest.
+ * - The concrete: gravity $40; on terrain it hardens (8 frames) into a 16x16 block to stand on, for 121 frames, cracks and
+ *   breaks; his run and his landing break it sooner. Mega Man hit by a wet one takes 4 and is stuck in it, until 40 button
+ *   presses later or until Concrete Man gets him.
+ * Body: phase = move << 4 | step, timer, vx, vy; what he remembers is in the stage RAM. Concrete: phase C_*, timer. */
+enum { SC_LAST = 4, SC_REPEAT, SC_OTHERS, SC_LANDED, SC_SHOTS, SC_STUN, SC_HELD, SC_HP, SC_DRAWN, SC_PAL };   /* SC_PAL: 3 bytes; SC_HELD: presses left, SC_STUN: frames + 1 left */
+enum { CM_INIT, CM_SHOOT, CM_RUN, CM_JUMP, C_AIR = 0x80, C_HARDEN, C_WET, C_BLOCK, C_CRACK, C_RUBBLE, C_HOLD };
+#define SHAKE_Y 0x069C
+#define CTRACE(...) do { if (en_trace()) fprintf(stderr, "[concrete] " __VA_ARGS__); } while (0)
+static int con_alive(void) { return en_slot_kind(8) == T_CONC && R(O_BANK + 8) == 0x39; }
+static int pl_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
+/* no input reaches Mega Man (slot 0 runs last); last: the first free frame, buttons still held are not new presses */
+static void no_input(int last)
+{
+    W(0x42, 0); W(0x43, 0); W(0x9A, 0);
+    if (last) return;
+    W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
+}
+/* his room is one page: its two border columns are walls for him and the concrete, the closed door in the left one too */
+static int con_solid(Obj *o, int x, int y) { return (x & 0xFF) < 16 || (x & 0xFF) >= 240 || wall(o, x, y); }
+/* Mega Man in concrete is grey: his colours (sprite row 0) wait in the stage RAM */
+static void grey(int on)
+{
+    static const uint8_t g[3] = {0x0F, 0x10, 0x00};
+    uint8_t *m = sram();
+    int is = R(0x0371) == g[0] && R(0x0372) == g[1] && R(0x0373) == g[2];
+    if (is == on) return;
+    if (on) for (int i = 0; i < 3; ++i) m[SC_PAL + i] = R(0x0371 + i);
+    for (int i = 0; i < 3; ++i) W(0x0371 + i, on ? g[i] : m[SC_PAL + i]);
+    W(0x46, 1);
+}
+static void con_free(void)
+{
+    uint8_t *m = sram();
+    if (!m[SC_HELD]) return;
+    CTRACE("free, presses left %d\n", m[SC_HELD]);
+    m[SC_HELD] = 0; grey(0); no_input(1);
+}
+static uint32_t isqrt(uint32_t v) { uint32_t r = 0; while ((r + 1) * (r + 1) <= v) ++r; return r; }
+/* up to height h (8.8) under gravity $40: the speed; *t = the frames to the top (8.8) */
+static int rise(int h, int *t)
+{
+    int v = (int)isqrt((uint32_t)(0x400 * h / 256) * 512 / 256) * 0x400 / 256;
+    *t = v * 256 / 0x40;
+    return v;
+}
+static void con_shot(Obj *o, int kind)                       /* 0 past him, 1 short of him, 2 level, 3 high at him */
+{
+    int x, y, t, sx = px(o->x) + (o->right ? 24 : -24); en_player_pos(&x, &y);
+    int s = child(o, sx, feet(o) - 23, o->right, C_AIR), d = x - sx;
+    SOUND(0x27);
+    if (s < 0) return;
+    if (kind == 2) { en_set_speed(s, o->right ? 0x200 : -0x200, 0); return; }
+    int v = rise(kind == 3 ? 0x3800 : 0x1000, &t), dir = d < 0 ? -1 : 1;
+    if (kind < 2) d += kind ? -32 * dir : 32 * dir;
+    en_set_speed(s, d * 65536 / (2 * t), -v);
+}
+static void con_choose(Obj *o)
+{
+    static const uint8_t k_pick[4][16] = {                   /* |dx| up to 31, 79, 175, more */
+        {1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2}, {1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2},
+        {1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 2, 2, 2, 2, 2}, {1, 1, 1, 1, 1, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2}};
+    uint8_t *m = sram();
+    int x, y; en_player_pos(&x, &y);
+    int d = abs(x - px(o->x)), row = d <= 31 ? 0 : d <= 79 ? 1 : d <= 175 ? 2 : 3, r = (rnd(o) ^ rnd(o) >> 4) & 15, c = k_pick[row][r];
+    if (c == m[SC_LAST]) {
+        if (++m[SC_REPEAT] == 2) { while (c == m[SC_LAST]) c = k_pick[row][r = (r + 5) & 15]; m[SC_REPEAT] = 0; }
+    } else m[SC_REPEAT] = 0;
+    if (m[SC_LAST] == CM_SHOOT && c == CM_SHOOT) { while (c == CM_SHOOT) c = k_pick[row][r = (r + 5) & 15]; m[SC_REPEAT] = 0; }
+    if (c == CM_SHOOT) m[SC_OTHERS] = 0;
+    else if (++m[SC_OTHERS] == 4) { m[SC_OTHERS] = 0; c = CM_SHOOT; }
+    m[SC_LAST] = (uint8_t)c;
+    o->phase = c << 4; o->timer = 0; o->vx = o->vy = 0;
+    CTRACE("move %d at dx %d\n", c, d);
+}
+static int con_wall(Obj *o, int reach)                       /* a wall ahead (side of vx): out of it */
+{
+    int e = px(o->x) + (o->vx < 0 ? -reach : reach);
+    if (!con_solid(o, e, feet(o) - 4) && !con_solid(o, e, feet(o) - 28)) return 0;
+    o->x = (int32_t)(o->vx < 0 ? (e & ~15) + 16 + reach : (e & ~15) - reach - 1) * 256;
+    return 1;
+}
+static void ai_con_body(Obj *o)
+{
+    uint8_t *m = sram();
+    int x, y; en_player_pos(&x, &y); (void)y;
+    if (m[SC_STUN]) {                                        /* the stun: until it is over or he is hit */
+        if (!pl_alive() || R(O_HP) < m[SC_HP] || m[SC_HELD]) m[SC_STUN] = 0;
+        else no_input(--m[SC_STUN] == 0);
+        if (!m[SC_STUN]) CTRACE("stun over\n");
+    }
+    int big = 0;
+    if (en_boss_hits(o) == 2) { m[SC_STUN] = 0; con_free(); W(SHAKE_Y, 0); return; }
+    switch (o->phase) {
+    case CM_INIT << 4:
+        m[SC_LAST] = 0xFF; m[SC_REPEAT] = m[SC_OTHERS] = m[SC_STUN] = m[SC_HELD] = 0;
+        settle(o); en_face_player(o); en_hold(o, 0);
+        con_choose(o);
+        break;
+
+    case CM_SHOOT << 4:
+        en_face_player(o); o->timer = 10; o->phase++; m[SC_LANDED] = 0;
+        /* fallthrough */
+    case CM_SHOOT << 4 | 1:
+        en_hold(o, o->timer > 6 ? 1 : 2);
+        if (o->timer) { --o->timer; break; }
+        m[SC_SHOTS] = 2; o->phase++;
+        break;
+    case CM_SHOOT << 4 | 2: {
+        int n = m[SC_SHOTS], ahead = o->right ? x - (px(o->x) + 24) : px(o->x) - 24 - x;
+        en_hold(o, 2);
+        if (n == 2 && ahead <= 32) { con_shot(o, 2); n = 0; } else con_shot(o, n == 2 ? 1 : n ? 0 : 3);
+        if (n) { m[SC_SHOTS] = (uint8_t)(n - 1); break; }
+        o->timer = 16; o->phase++;
+        break; }
+    case CM_SHOOT << 4 | 3:
+        en_hold(o, 2);
+        if (o->timer) { --o->timer; break; }
+        o->timer = 60; o->phase++;
+        /* fallthrough */
+    case CM_SHOOT << 4 | 4:
+        en_hold(o, 0);
+        if (!o->timer || (--o->timer < 30 && m[SC_LANDED] == 3)) con_choose(o);
+        break;
+
+    case CM_RUN << 4:
+        en_face_player(o); o->timer = 16; o->phase++;
+        /* fallthrough */
+    case CM_RUN << 4 | 1:
+        en_hold(o, 8 + (o->timer >> 1 & 1));
+        if (o->timer) { --o->timer; break; }
+        o->vx = o->right ? 0x400 : -0x400; o->phase++;
+        break;
+    case CM_RUN << 4 | 2:
+        en_hold(o, 8 + (R(0xF3) >> 1 & 1));
+        o->x += o->vx;
+        if (!con_wall(o, 14)) break;
+        SOUND(0x3B); o->vy = -0x500; o->vx = o->right ? -0x80 : 0x80; o->phase++;
+        break;
+    case CM_RUN << 4 | 3:
+        o->y += o->vy; o->x += o->vx; o->vy += 0x40;
+        if (o->vy > 0) { o->right = o->vx > 0; en_hold(o, 4); } else en_hold(o, 8);
+        if (o->vy <= 0 || !floor_at(o, px(o->x))) break;
+        o->timer = 16; o->phase++; en_hold(o, 0); o->vx = o->vy = 0;
+        break;
+    case CM_RUN << 4 | 4:
+        en_hold(o, 0);
+        if (o->timer) --o->timer; else con_choose(o);
+        break;
+
+    case CM_JUMP << 4:
+        o->timer = 10; o->phase++;
+        /* fallthrough */
+    case CM_JUMP << 4 | 1:
+        en_face_player(o); en_hold(o, o->timer > 6 ? 1 : 3);
+        if (o->timer) { --o->timer; break; }
+        { int t; o->vy = -rise(0x7000, &t); o->vx = (int)((x * 256 - o->x) * 256 / t); }
+        o->phase++;
+        break;
+    case CM_JUMP << 4 | 2:
+        en_hold(o, 3);
+        o->x += o->vx;
+        if (o->vx) con_wall(o, 20);
+        o->y += o->vy + 0x20; o->vy += 0x40;
+        if (o->vy > 0) { o->timer = 20; o->phase++; }
+        break;
+    case CM_JUMP << 4 | 3:
+        big = 1; en_hold(o, 4);
+        if (o->timer) { --o->timer; break; }
+        o->vy = 0x400; o->phase++;
+        break;
+    case CM_JUMP << 4 | 4:
+        big = 1; en_hold(o, 4);
+        o->y += o->vy; o->vy += 0x40;
+        if (!floor_at(o, px(o->x))) break;
+        SOUND(0x3B); o->vy = 0; o->timer = 48; o->phase++;
+        /* fallthrough */
+    case CM_JUMP << 4 | 5:
+        big = 1; en_hold(o, o->timer > 45 ? 6 : o->timer > 42 ? 5 : o->timer > 39 ? 7 : 5);
+        if (o->timer >= 32 && !m[SC_STUN] && !m[SC_HELD] && R(0xAD) && pl_alive()) { m[SC_STUN] = 70; m[SC_HP] = R(O_HP); no_input(0); CTRACE("stun\n"); }
+        W(SHAKE_Y, o->timer >= 32 && (o->timer & 2) ? 2 : 0);
+        if (o->timer) { --o->timer; break; }
+        en_face_player(o); o->timer = 8; o->phase++;
+        break;
+    default:
+        en_hold(o, 0);
+        if (o->timer) --o->timer; else con_choose(o);
+        break;
+    }
+    if (big) box(o, 1, 5, 30, 28); else box(o, 1, 5, 22, 33);
+}
+/* his run and his landing break concrete they touch */
+static int con_smashed(const Obj *o)
+{
+    int p = R(O_PHASE + 8);
+    if (!((p >= (CM_RUN << 4 | 2) && p <= (CM_RUN << 4 | 4)) || (p >= (CM_JUMP << 4 | 4) && p <= (CM_JUMP << 4 | 6)))) return 0;
+    return abs(px(en_get_x(8)) - px(o->x)) < 12 + 8 && abs(px(en_get_y(8)) - px(o->y)) < 16 + 8;
+}
+/* the block stops buster shots (types $09-$0F in slots 1-3), as MM9's does */
+static void con_stop_shots(const Obj *o)
+{
+    for (int s = 1; s <= 3; ++s) {
+        uint8_t t = R(O_TYPE + s);
+        if (t < 0x09 || t > 0x0F || abs(px(en_get_x(s)) - px(o->x)) > 11 || abs(px(en_get_y(s)) - px(o->y)) > 10) continue;
+        W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); SOUND(0x27);
+        CTRACE("block stops shot\n");
+    }
+}
+static void ai_con_shot(Obj *o)
+{
+    uint8_t *m = sram();
+    W(O_INBOX + o->slot, 0);
+    if (!con_alive()) { if (o->phase == C_HOLD) con_free(); o->fate = 2; return; }
+    int x, y; en_player_pos(&x, &y);
+    switch (o->phase) {
+    case C_AIR: {
+        box(o, 0xD, 4, 14, 10);
+        if (++o->timer == 12) o->timer = 0;
+        en_hold(o, 13 + (o->timer >= 6));
+        if (touches_player(o, 14, 10) && pl_alive() && !m[SC_HELD] && !R(0xA2)) {
+            m[SC_HELD] = 40; m[SC_STUN] = 0; o->phase = C_HOLD; o->aux = R(0x40);
+            CTRACE("stuck\n");
+            break;                                           /* (this frame's contact does the damage) */
+        }
+        int hit = 0, e;
+        o->x += o->vx; e = px(o->x) + (o->vx < 0 ? -7 : 7);
+        if (o->vx && con_solid(o, e, px(o->y))) { hit = 1; o->x = (int32_t)(o->vx < 0 ? (e & ~15) + 16 + 8 : (e & ~15) - 8) * 256; }
+        o->y += o->vy + 0x20; o->vy += 0x40;
+        e = px(o->y) + (o->vy < 0 ? -7 : 7);
+        if (e < 240 && wall(o, px(o->x), e)) { hit = 1; o->y = (int32_t)(o->vy < 0 ? (e & ~15) + 16 + 8 : (e & ~15) - 8) * 256; }
+        if (!hit) break;
+        o->vx = o->vy = 0; o->right = 0; o->phase = C_HARDEN; o->timer = 8; SOUND(0x3B); ++m[SC_LANDED];
+        CTRACE("block at %d,%d\n", px(o->x) & 255, px(o->y));
+        break; }
+    case C_HOLD:
+        o->cls = 0; o->hidden = 1; en_hold(o, 16);
+        o->x = en_get_x(0); o->y = en_get_y(0);
+        if (!pl_alive()) { m[SC_HELD] = 0; grey(0); o->fate = 2; break; }
+        /* (not $42: no_input clears $40, so a button kept down would be new every frame) */
+        for (int b = R(0x40) & ~o->aux & 0xCF; b && m[SC_HELD]; b &= b - 1) --m[SC_HELD];
+        o->aux = R(0x40);
+        if (!m[SC_HELD] || con_smashed(o)) { if (!m[SC_HELD]) m[SC_HELD] = 1; con_free(); SOUND(0x35); o->fate = 5; break; }
+        grey(1); no_input(0);
+        break;
+    case C_HARDEN:
+        o->cls = 0; en_hold(o, o->timer > 1 ? 15 : 16);
+        if (!--o->timer) { o->phase = C_WET; o->timer = 120; }
+        break;
+    case C_WET: case C_BLOCK:
+        en_hold(o, 16);
+        if (o->phase == C_WET && !touches_player(o, 16, 16)) o->phase = C_BLOCK;   /* solid once Mega Man is out of it */
+        if (o->phase == C_BLOCK) { box(o, 5, 0, 16, 16); con_stop_shots(o); } else o->cls = 0;
+        if (!con_smashed(o) && o->timer) { --o->timer; break; }
+        o->phase = C_CRACK; o->timer = 8; o->cls = 0; SOUND(0x35);
+        break;
+    default:
+        o->cls = 0; en_hold(o, o->phase == C_CRACK ? 17 : 18);
+        if (o->timer) { --o->timer; break; }
+        if (o->phase == C_CRACK) { o->phase = C_RUBBLE; o->timer = 4; } else o->fate = 2;
+        break;
+    }
+}
+static void ai_concrete(Obj *o)
+{
+    if (o->phase < C_AIR && o->slot == 8) ai_con_body(o); else ai_con_shot(o);
+}
+/* MM6's side of him: his kind, the intro's pose (the last of anim 1), the colours of sprite rows 2 and 3 */
+int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3])
+{
+    int t = 0;
+    if (mm6x_mm9_stage(k) != 7 || !mm6_en9x_ready(k)) return 0;
+    while (k_type[t].type != T_CONC) ++t;
+    uint8_t have[2] = {0, 0};
+    *body = T_CONC; *intro = 1; *pose = CF_INTRO - 1;
+    return want_rows(t, pal, have);
+}
+/* The sprite pass: f = the frame of his kind it draws, -1 none. The tiles go in with those sprites, at their DMA in the
+ * NMI (the pass itself can come after the picture has started, on a busy frame). */
+void mm6_en9x_boss_drawn(int f) { en_stage_ram()[SC_DRAWN] = (uint8_t)(f + 1); }
+void mm6_en9x_boss_dma(void)
+{
+    int f = en_stage_ram()[SC_DRAWN] - 1;
+    size_t len = 0;
+    const uint8_t *chr = cyc_chr_ram(&len);
+    if (f >= CF_N && f < CF_N + CF_INTRO) f = k_con_intro[f - CF_N].pic;
+    if (!chr || len < 0x2000 || f < 0 || f >= CF_BODY) return;
+    for (int i = 0; i < s_con.n[f]; ++i) {
+        unsigned at = 0x1000u + (unsigned)(s_con.base + i) * 16u;
+        const uint8_t *src = s_chr + s_con.ids[f][i] * 16;
+        if (memcmp(chr + at, src, 16)) for (unsigned b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(at + b), src[b]);
+    }
+}
+
 AiFn mm6_ai9(uint8_t type)
 {
     switch (type) {
@@ -1140,6 +1544,7 @@ AiFn mm6_ai9(uint8_t type)
     case T_HOLE: return ai_hole;
     case T_BARD: return ai_bard;
     case T_ELE: case T_ELE_B: return ai_elephant;
+    case T_CONC: return ai_concrete;
     default: return NULL;
     }
 }

@@ -1830,8 +1830,14 @@ static int install_all(void)
             v[19] = 0x00;
             continue;
         }
-        if (mm6x_is_mm9(k)) {                           /* [MM9] MM6's stock boss and intro for now */
+        if (mm6x_is_mm9(k)) {                           /* [MM9] MM6's boss room; its stock intro screen for now */
             v[33] = mm6x9_beam_y(mm6x_mm9_stage(k), 0, mm9_floor);   /* restart pages: mm4_beam() */
+            int boss9 = mm6_enemies_boss_type(k), hx9, hy9;   /* the Robot Master (mm6_enemies9x.c), as MM5 */
+            if (boss9 < 0) continue;                        /* none yet: MM6's stock boss */
+            mm6_enemies_boss_probe(k, &hx9, &hy9);
+            v[16] = (uint8_t)boss9; v[17] = (uint8_t)(pal_addr + 17); v[18] = (uint8_t)((pal_addr + 17) >> 8);
+            v[19] = 0x00;                                   /* teleport out where he stands */
+            v[20] = (uint8_t)-hx9; v[21] = (uint8_t)(hy9 - 1); v[22] = (uint8_t)hx9; v[23] = (uint8_t)(hy9 - 1);
             continue;
         }
         if (mm6x_is_wily2(k)) {                         /* MM2 Wily: no boss fight, intro or weapon get yet (stock slot) */

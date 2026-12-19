@@ -26,5 +26,8 @@ const Mm2Spr *mm6_en9x_spr(unsigned i);
 const Mm2Anim *mm6_en9x_anim(unsigned i);
 const Mm2Tile *mm6_en9x_tile(unsigned i);        /* off = offset in mm6_en9x_chr() */
 const uint8_t *mm6_en9x_chr(void);               /* the sprite tiles, converted to NES 2bpp */
+int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3]);   /* the Robot Master; 0 = none */
+void mm6_en9x_boss_drawn(int f);                 /* the sprite pass: his frame in it, -1 none */
+void mm6_en9x_boss_dma(void);                    /* the sprite DMA: that frame's tiles into CHR-RAM */
 AiFn mm6_ai9(uint8_t type);
 #endif

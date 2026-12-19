@@ -16,7 +16,8 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 | Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`); the 3 screws are E-tank objects of their own kinds (`mm6_tanks.c`, `mm6_shop.c`). They stay where they are placed; not checked: whether MM9 lets placed items fall |
 | Shop and screws | done (`src/mm6_shop.c`, below) |
 | Enemies | done, all seven kinds (below) |
-| Not done in it | the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
+| Boss | done: Concrete Man (below) |
+| Not done in it | his weapon (Concrete Shot: nothing is given for beating him), his own intro screen (MM6's stock one is shown), music and MM9's sounds, stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
 ## Stage file (stNN.bin, big-endian)
@@ -78,6 +79,28 @@ found), eggs and small birds drop nothing; no reactions to MM9's own weapons; sh
 
 Testing: `qa/routes/mm9-concrete.route` was made before the enemies and no longer reaches the boss room (knockback). To reach a room:
 `--mm2-checkpoint 2410:PAGE` with the route line `2450 POKE 04CB EE`.
+
+## Concrete Man (boss)
+
+`ai_concrete` in `src/mm6_enemies9x.c` (the numbers are in the comment above `ai_con_body`), MM9 class `$80262CD8`, sprite set
+`$40`. 28 hp, contact 5, concrete 4, 20 frames without damage after a hit. Three moves, picked by distance: concrete (three lobbed
+shots, or one level one close up), a run to the wall, and a leap over Mega Man with a dive that stuns him on the ground for 70 frames.
+
+- Wet concrete holds Mega Man (grey, no input) until 40 new button presses or until the boss strikes. The presses are counted from
+  `$40` against the shot's own copy: `no_input` clears `$40`, so `$42` would show a held button as new every frame.
+- Concrete on a wall or floor becomes a 16x16 block for 121 frames: solid, stops buster shots, broken by his run and landing.
+- The room's two border columns are solid for him and the concrete (`con_solid`): the closed door is not solid in the map.
+- MM6 runs the intro (`$93` in slot 8): `mm6_en9x_boss` gives it his drop and pose frames and the colours of sprite rows 2 and 3.
+- Sprite tiles: his 13 pictures do not fit together. The pass at 3F:E1E1 notes which one it draws and the NMI hook at 3E:C02E
+  loads its tiles (up to 37) with the sprite DMA. Loading them from the main loop garbles him on busy frames. Each picture is cut
+  into 8-line bands with as few sprites as possible; alone he stays within 8 a line but for 4 lines of one picture. With Mega Man
+  or concrete on the same lines he flickers as on a NES (the NO FLICKER option stops it).
+- Damage (`boss_hits`, `k_concrete` in `src/mm6_weak.c`): buster 1, full charge 3; weak (3) to Hyper Bomb, Crash Bomber, Hard
+  Knuckle, Drill Bomb, Napalm Bomb and Flame Blast. These picks are ours: MM9's own weaknesses are MM9 weapons.
+
+Testing: `--mm2-checkpoint 2410:22` (the corridor before the door; 23 = the room itself), then `POKE 04CB EE` at 2450.
+`MM6_ENEMY_TRACE=1` prints his moves, stuck / free, stun and where each block lands. `qa/hit_probe.py concrete` does not reach him:
+its menu keys now open Cut Man's stage (look for `stage 83` in the hit lines).
 
 ## Item shop and screws
 

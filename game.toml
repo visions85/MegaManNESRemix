@@ -93,6 +93,19 @@ addr = 0xE387
 length = 8
 crc32 = 0xB412D208
 
+# [MM9] the Robot Master's sprite tiles, a picture at a time (src/mm6_enemies.c on_sprites9, on_dma9)
+[[mod_function_hook]]
+id = "mm6.enemy.boss9"
+addr = 0xE1E1
+length = 8
+crc32 = 0x4A136D57
+
+[[mod_function_hook]]
+id = "mm6.enemy.boss9-dma"
+addr = 0xC02E
+length = 8
+crc32 = 0x7B8E9CD9
+
 [[mod_function_hook]]
 id = "mm6.enemy.hflip-clip"
 addr = 0xE387
