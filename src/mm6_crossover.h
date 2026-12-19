@@ -7,8 +7,8 @@
 /* The expanded cartridge: MM6's 512 KB stock PRG plus 4.5 MB appended = 5 MB
  * (640 8 KB banks). Physical bank layout of the appended region: */
 #define MM6X_STOCK_BANKS 64u
-#define MM6X_TOTAL_BANKS 781u   /* [S4] was 640: banks 640-676 the MM4 castle (below), 677-679 free; [S1] 680-698 the MM1 castle, 699 free;
-                                   [HUB] 700-703 the boss rematch room; [S5] 704-740 the MM5 castle, 741-743 free; [MM9] 744-780 */
+#define MM6X_TOTAL_BANKS 797u   /* [S4] was 640: banks 640-676 the MM4 castle (below), 677-679 free; [S1] 680-698 the MM1 castle, 699 free;
+                                   [HUB] 700-703 the boss rematch room; [S5] 704-740 the MM5 castle, 741-743 free; [MM9] 744-796 */
 #define MM6X_MM2_FIRST   64u   /* MM2 (USA) PRG, 32 banks: MM2 16 KB bank n = 64+2n, 65+2n */
 #define MM6X_MM2_BANKS   32u
 #define MM6X_MM3_FIRST   160u  /* MM3 (USA) PRG (32 banks) then CHR-ROM (16 banks): 160-207 */
@@ -149,13 +149,15 @@
  * that have a route there, so far Concrete Man). Optional: the game starts without them. No MM9 data goes into the
  * cartridge but the converted terrain:
  *   744-775 stage TSA/map (stage k: TSA 744+4(k-76), map +1; its second part, M4Layout.split: +2, +3),
- *   776 lists (1 KB per stage, as MM4's), 777-780 stage BG CHR (4 KB each).
- * Aliases: game-switched set 13 ($B0+2j TSA/map, j 0-7; no enemies yet). */
+ *   776 lists (1 KB per stage, as MM4's), 777-780 stage BG CHR (4 KB each),
+ *   781-796 the objects' sprite banks (2 per stage).
+ * Aliases: game-switched set 13 ($B0+2j TSA/map, $C0+2j sprite banks, j 0-7). */
 #define MM6X_MM9_FIRST   76
 #define MM6X_MM9_STAGES  8
 #define MM6X_MM9_TSA     744u
 #define MM6X_MM9_LISTS   776u
 #define MM6X_MM9_CHR     777u
+#define MM6X_MM9_ENEMIES 781u
 #define MM6X_STAGES      84    /* crossover stages: 0-7 MM2, 8-15 MM3, 16-23 MM4, 24-31 MM5, 32-37 MM1, 38-43 MM2 Wily 1-6,
                                   44-54 MM3 Doc 1-4, Break Man, Wily 1-6, 55-62 MM4 Cossack 1-4, Wily 1-4, 63-66 MM1 Wily 1-4,
                                   67 the boss rematch room, [S5] 68-75 MM5 Dark Man 1-4, Wily 1-4, [MM9] 76-83 MM9 */

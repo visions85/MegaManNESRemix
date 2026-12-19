@@ -150,7 +150,7 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
 ## Mega Man 9 (2026-12-19, branch crossover/mm9)
 
 Optional seventh source: `--mm9-dir DIR` (the player's unpacked WiiWare files), `src/mm6_crossover9.c`. Concrete Man's
-terrain is in; objects, boss, music and the other stages are not. Everything is in `mm9/MM9_STAGES.md`.
+terrain and moving blocks are in (start to boss room with the pad); enemies, items, boss, music and the other stages are not. Everything is in `mm9/MM9_STAGES.md`.
 
 ## Fixed (2026-12-13): widescreen jerk
 - In widescreen the picture jumped sideways every few frames while scrolling (all stages; worst on crossover

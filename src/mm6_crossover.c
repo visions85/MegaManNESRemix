@@ -1614,6 +1614,7 @@ static int install_all(void)
     /* MM2 enemies first: their type ids and sprite banks go into the image and
      * their list entries into each stage's object list. */
     int enemies = 0, weapons = 0;
+    mm6x9_build();                                      /* [MM9] optional; it reports what does not fit (before the enemies: they need its pages) */
     if (s_mm2 || s_mm3 || mm6_crossover_has_mm4() || mm6_crossover_has_mm5() || mm6_crossover_has_mm1()) {   /* MM4 / MM5: mm6_enemies.c reads mm6_crossover_mm4() / _mm5() */
         enemies = mm6_enemies_build(img, s_mm2, s_mm3);
         if (!enemies) fprintf(stderr, "[enemies] not installed\n");
@@ -1626,7 +1627,6 @@ static int install_all(void)
     if (mm6_crossover_has_mm4() && !mm6x4_build()) fprintf(stderr, "[crossover] MM4 stages not analysed\n");
     if (mm6_crossover_has_mm5() && !mm6x5_build()) fprintf(stderr, "[crossover] MM5 stages not analysed\n");
     if (mm6_crossover_has_mm1() && !mm6x1_build()) fprintf(stderr, "[crossover] MM1 stages not analysed\n");
-    mm6x9_build();                                      /* [MM9] optional; it reports what does not fit */
     if (!mm6_hub_build(img, size)) fprintf(stderr, "[crossover] rematch room not built\n");   /* [HUB] */
     for (int k = 0; k < MM6X_STAGES; ++k) {
         s_ready[k] = have_game(k) && (mm6x_is_hub(k) ? convert_hub(k, &st[k]) : convert_stage(k, &st[k]));

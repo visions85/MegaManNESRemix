@@ -1,5 +1,5 @@
-# args: --mm2-stage concrete --frames 7800
-# Concrete Man (needs --mm9-dir): the start to the last pit (page 20) with the pad only; health not held.
+# args: --mm2-stage concrete --frames 9000
+# Concrete Man (needs --mm9-dir): the start to the boss room, over the moving blocks, with the pad only; health not held.
 300 START
 305 -
 600 START
@@ -110,8 +110,14 @@
 7601 RIGHT+A
 7617 UP
 7633 RIGHT
-7681 A
+7689 RIGHT+A
 7697 RIGHT
-7713 RIGHT+A
+7729 RIGHT+A
 7745 RIGHT
-7761 -
+7777 RIGHT+A
+7785 RIGHT
+7857 RIGHT+A
+7865 RIGHT
+7913 RIGHT+A
+7937 RIGHT
+8801 -

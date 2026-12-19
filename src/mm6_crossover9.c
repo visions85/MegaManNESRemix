@@ -1,6 +1,6 @@
 /* Mega Man 9 stages in the crossover (crossover stages 76-83 = MM9 stages st01-st08: magma hornet galaxy
- * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain only (no MM9
- * enemies, items, boss or music yet: MM6's stock boss waits in the boss room).
+ * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain, and the moving
+ * blocks (mm6_enemies9x.c); no MM9 enemies, items, boss or music yet: MM6's stock boss waits in the boss room.
  *
  * The data: --mm9-dir DIR, the player's own unpacked MM9 (WiiWare, USA) stage files, read at start and
  * checked by FNV. Nothing of them is in this source, which holds offsets and the decoded routes only.
@@ -30,6 +30,7 @@
  * still in view while a room change scrolls. */
 #include "mm6_crossover9.h"
 #include "mm6_crossover.h"
+#include "mm6_enemies9x.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include <stdio.h>
@@ -99,7 +100,11 @@ int mm6_crossover_set_mm9_dir(const char *dir)
         if (!k_route[s].pages) continue;
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
-            if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) { any = 1; break; }
+            if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path) mm6_en9x_load(path);
+                any = 1;
+                break;
+            }
         }
     }
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 9 stage files in %s\n", dir);
@@ -122,6 +127,12 @@ static const uint8_t *section(int s, unsigned i, uint32_t *len)
 const M4Layout *mm6x9_layout(int s) { return s >= 0 && s < NST && s_have[s] ? &s_lay[s] : NULL; }
 const uint8_t *mm6x9_chr(int s) { return s_chr[s]; }
 const uint8_t *mm6x9_palette(int s) { return s_pal[s][0]; }
+int mm6x9_page_of(int s, int gx, int gy)
+{
+    for (int p = 0; s >= 0 && s < NST && s_have[s] && p < k_route[s].pages; ++p)
+        if (k_route[s].at[p].x == gx && k_route[s].at[p].y == gy) return p;
+    return -1;
+}
 int mm6x9_door_row(int s) { return s >= 0 && s < NST && s_have[s] ? k_route[s].door_row : -1; }
 int mm6x9_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {

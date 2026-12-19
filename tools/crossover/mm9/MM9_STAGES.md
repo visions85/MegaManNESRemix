@@ -4,7 +4,7 @@ Source: the player's own Mega Man 9 (WiiWare, USA), decrypted and unpacked. No g
 repository: `src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
 
 Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9-concrete.route`
-(pad only, start to that pit). DIR holds `st08.bin`, or is a folder above `02_0000000d/` or
+(pad only, start to the boss room). DIR holds `st08.bin`, `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), or is a folder above `02_0000000d/` or
 `game/02_0000000d/`. The option is optional: without it nothing else changes.
 
 ## State (2026-12-19)
@@ -12,7 +12,7 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 | | |
 |---|---|
 | Concrete Man (st08, crossover stage 83) | terrain, ladders, spikes, camera rooms, two checkpoints, boss doors |
-| Blocks the walk | the pit on pages 20-21 needs MM9's UP_BLOCK / DOWN_BLOCK objects (types 01050400 / 01050401, seven placed, x 3984-4472): not done, so the boss door cannot be reached in fair play yet |
+| Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only. Not in: MM9's sounds for them ($38 / $39) |
 | Not done in it | enemies, items, the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
@@ -38,6 +38,18 @@ st08: 020600xx items (life / weapon energy S L, 1-UP, screws), 010500xx camera g
 moving blocks, 01020000 METTOLE, 010210xx CANNON, 01020200 GABYOU, 01020e00 SPIDER_ROBO, 01021500 JUMP_ROBO, 01021600
 HOLE_ZAKO, 010226xx ELEPHANT, 01022a00 BARD_ZAKO.
 Player spawns (DOL $802711D4 for st08): 20 bytes: camera x, y, player x, y (8.8), facing; start, checkpoint 1, 2.
+
+## Objects
+
+`src/mm6_enemies9x.c` documents the three files and is the place to add kinds: `k_type` (type id, sprite set, box), an AI in
+`mm6_ai9`. `obj_dat.bin` part = sprite set (layouts, motions), `obj_fnt.bin` the same part's 4bpp tiles and palette. Sprite
+sizes met so far: $00 8x8, $11 32x16; attributes other than 0 are refused. Two sprite colour rows per stage.
+
+Where the code is (DOL addresses): object classes are records {init, run, end, base init, $800E8C9C}; a master table per
+family lists them by the type's third byte. 0105xxxx: master $80280390 (kind 4, the blocks: $8027F888). The init reads the
+type's fourth byte for its state table and sprite set (r13 = $804F4660). Object fields: $60 / $64 x / y, $6C y speed, $74 y
+acceleration (all 8.8), $3C the solid box, $14 the type's fourth byte, $12 the step, $16 a timer.
+`$800B6010` = the player stands on the object, `$80080484` = how far it is outside the 256 x 224 view.
 
 ## Fitting MM6
 
