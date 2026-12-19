@@ -42,6 +42,7 @@ int mm6_bosses_weapon(int k)
     if (k >= 24 && k < 32) return MM6_WEAPONS_MM5_FIRST + (k - 24);   /* MM5: weapons 33-40 */
     static const uint8_t k_mm1_weapon[6] = {43, 45, 46, 47, 48, 44};   /* cut ice bomb fire elec guts */
     if (k >= 32 && k < 38) return k_mm1_weapon[k - 32];
+    if (k == MM6X_MM9_FIRST + 7) return 50;                     /* [MM9] Concrete Man: Concrete Shot */
     return 0;
 }
 
@@ -62,6 +63,7 @@ static int on_record(uint16_t addr)
     if (mm6_wily2_refight() == k) { cyc_mod_poke(0x06A5, 0); return 1; }   /* Wily 5 refight: no bit, no weapon */
     if (k < 64) s_beaten |= 1ull << k;          /* [S5] (stages 64+ have no bit: the rematch room, the castles) */
     if (mm6_bosses_weapon(k)) mm6_weapons_grant(mm6_bosses_weapon(k));
+    if (mm6_bosses_weapon(k) == 50) mm6_weapons_set_concrete(1);   /* [MM9] */
     if (k == 8) mm6_weapons_grant(18);          /* MM3: Needle Man also gives Rush Jet */
     if (k == 15) mm6_weapons_grant(19);         /* Shadow Man gives Rush Marine */
     if (k == 28) mm6_weapons_grant(41);         /* MM5: Star Man also gives Super Arrow */

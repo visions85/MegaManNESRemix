@@ -8,7 +8,7 @@
  *   Layouts: per frame u16 offset (from the layouts), u8 sprites, u8 0; a sprite is u16 tile, u8 size (bits 3-4
  *   the width, 0-1 the height: 8 << n px; bit 7 flipped in x, bit 6 in y), u8 attribute (0), s8 x, s8 y of its top left from the object, the front one first.
  *   Motions: per motion u16 offset, u8 0, u8 last step; a step is u8 frame, u8 ticks;
- * - obj_fnt.bin, part = sprite set: 20-byte header (u16 at 4 = tile bytes / 8), 4bpp tiles, one RGB565 palette.
+ * - obj_fnt.bin, part = sprite set: 20-byte header (u16 at 4 = tile bytes / 8), 4bpp tiles, one palette (RGB 5-5-5, a 0 bit below).
  *   Its 16 colours are four groups of three (1-3, 5-7, 9-11, 13-15; k_type.row: the sprite colour row of each).
  * MM9's stage rooms are 14 rows, MM6's pages 15: a room sits one row down (mm6_crossover9.c), so do its objects.
  *
@@ -144,6 +144,24 @@ const Mm2Spr *mm6_en9x_spr(unsigned i) { return i - MM6_EN9X_SBASE < s_ns ? &s_s
 const Mm2Anim *mm6_en9x_anim(unsigned i) { return i - MM6_EN9X_ABASE < s_na ? &s_anim[i - MM6_EN9X_ABASE] : NULL; }
 const Mm2Tile *mm6_en9x_tile(unsigned i) { return i - MM6_EN9X_TBASE < s_nt ? &s_tile[i - MM6_EN9X_TBASE] : NULL; }
 const uint8_t *mm6_en9x_chr(void) { return s_chr; }
+
+/* Concrete Shot's sprite set: colours 1-3 as they are, the highlight (6) as the light one */
+const uint8_t *mm6_en9x_weapon_chr(void)
+{
+    enum { SET_WPN = 0x108, N = 24 };
+    static uint8_t chr[N * 16];
+    static int done;
+    uint32_t n;
+    const uint8_t *f = part(F_FNT, SET_WPN, &n);
+    if (!f || n < 12 + N * 32) return NULL;                /* (no palette: its header is 12 bytes) */
+    for (int i = 0; i < N * 64 && !done; ++i) {
+        unsigned c = f[12 + i / 2] >> (i & 1 ? 0 : 4) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
+        uint8_t *t = chr + i / 64 * 16 + (i >> 3 & 7);
+        t[0] |= (uint8_t)((v & 1) << bit); t[8] |= (uint8_t)((v >> 1 & 1) << bit);
+    }
+    done = 1;
+    return chr;
+}
 
 /* the pixels of sprite tile t (4bpp) that row r draws (row[g] = the row of colour group g) as an NES tile: its index,
  * -1 no such pixel, -2 no room */

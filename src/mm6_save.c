@@ -246,6 +246,7 @@ static void write_save(void)
     mm6_hub_save(b + 33);                                                   /* [HUB] version 15: won mask, flags */
     b[40] = mm6_wily5_beaten(); b[41] = mm6_wily5_flags(); b[42] = mm6_wily5_refights();   /* [S5] version 16 */
     mm6_shop_save(b + 43);                                                  /* [MM9] version 17 */
+    b[50] = (uint8_t)mm6_weapons_concrete();                                /* its spare byte: Concrete Shot */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
@@ -404,6 +405,7 @@ static int on_password_entry(uint16_t addr)
     if (!read_save(b, got, &count)) return 1;                              /* no passwords: a new game (CD24) */
     mm6_tanks_set_collected(got, count);                                   /* GAME START's CD24 leaves them */
     mm6_shop_restore(b + 38);                                              /* [MM9] version 17; older: 0 */
+    mm6_weapons_set_concrete(b[45] & 1);
     for (int i = 0; i < 5; ++i) W(0x0692 + i, b[i]);
     s_etanks = b[5] > 4 ? 4 : b[5];
     s_wtanks = b[11] > 4 ? 4 : b[11];
@@ -542,7 +544,7 @@ static int on_new_game(uint16_t addr)
     (void)addr;
     s_menu = -1;
     if (!s_pending) {
-        mm6_bosses_set_beaten(0); mm6_weapons_mm5_set_letters(0); mm6_weapons_mm1_set_magnet(0);
+        mm6_bosses_set_beaten(0); mm6_weapons_mm5_set_letters(0); mm6_weapons_mm1_set_magnet(0); mm6_weapons_set_concrete(0);
         mm6_tanks_set_counts(0, 0); mm6_tanks_set_collected(NULL, 0); mm6_wily2_set_progress(0);
         mm6_wily2_set_hub(0); mm6_exit_set_fortress(0);
         mm6_wily3_set_progress(0); mm6_wily3_set_refights(0);               /* [S3] */

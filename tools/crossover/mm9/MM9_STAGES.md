@@ -17,7 +17,8 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 | Shop and screws | done (`src/mm6_shop.c`, below) |
 | Enemies | done, all seven kinds (below) |
 | Boss | done: Concrete Man (below) |
-| Not done in it | his weapon (Concrete Shot: nothing is given for beating him), his own intro screen (MM6's stock one is shown), music and MM9's sounds, stage select entry, water and waterfall animation, things drawn in front of the player |
+| Weapon | done: Concrete Shot (below) |
+| Not done in it | his own intro screen (MM6's stock one is shown), music and MM9's sounds, stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
 ## Stage file (stNN.bin, big-endian)
@@ -101,6 +102,23 @@ shots, or one level one close up), a run to the wall, and a leap over Mega Man w
 Testing: `--mm2-checkpoint 2410:22` (the corridor before the door; 23 = the room itself), then `POKE 04CB EE` at 2450.
 `MM6_ENEMY_TRACE=1` prints his moves, stuck / free, stun and where each block lands. `qa/hit_probe.py concrete` does not reach him:
 its menu keys now open Cut Man's stage (look for `stage 83` in the hit lines).
+
+## Concrete Shot (weapon 50)
+
+`src/mm6_wpn9_concrete.c` (MM9's numbers are in its header comment), won from Concrete Man. 2 of 28 units a shot, three shots and
+blocks out at once. On terrain it hardens in 8 frames into a solid 16x16 block for 120 frames, 30 once Mega Man stands on it.
+An enemy it kills becomes a falling block where it was; one that survives takes the shot.
+
+- Tiles: sprite set `$108`, 24 tiles after a **12-byte** header (other sets: 20) and no palette. `mm6_en9x_weapon_chr` converts
+  them at start. Two tile sets: the rubble and the flying shot do not fit together, so a block that breaks while a shot
+  flies shows its cracked picture instead.
+- Ownership is `s9_concrete`, not a bit of the beaten mask (64 bits, stage 83). Save: byte 50, still version 17.
+- Menu: its own column MM9 at the right end, so last in the L / R order.
+- Differs from MM9: every ordinary enemy up to 40 px wide can become a block (MM9 lists 37 kinds); conveyor belts do not move
+  blocks; bosses take buster damage (1), as the boss weak to it in MM9 is not in; sounds are MM6's.
+- Savestates belong to one build (the engine checks the patched cartridge), so ones from before the weapon do not load.
+- QA: `MM6_WPN_CONCRETE=1` owns it, with `MM6_WPN_EQUIP=50` it stays equipped. With the buster selected the pause menu opens on
+  the row above the weapons: a route needs DOWN before LEFT / RIGHT scroll.
 
 ## Item shop and screws
 

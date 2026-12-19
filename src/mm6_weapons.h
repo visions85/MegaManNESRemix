@@ -6,10 +6,10 @@ int mm6_weapons_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
 int mm6_weapons_aliases(void);
 void mm6_weapons_enable(int on);
 void mm6_weapons_register(void);
-int mm6_weapons_selected(void);               /* weapon 1-49 selected (1-8 MM2, 9-19 MM3, 20-22 MM2 items, 23-32 MM4, 33-42 MM5, 43-49 MM1), else 0 */
+int mm6_weapons_selected(void);               /* weapon 1-49 selected (1-8 MM2, 9-19 MM3, 20-22 MM2 items, 23-32 MM4, 33-42 MM5, 43-49 MM1, 50 MM9's Concrete Shot), else 0 */
 int mm6_weapons_freezes(int slot);            /* Time Stopper / Flash Stopper / Ice Slasher: object in that slot is stopped */
 void mm6_weapons_grant(int k);                /* weapon k: full energy (owned) */
-const char *mm6_weapons_name(int k);          /* menu name of weapon k (1-49), NULL without its ROM */
+const char *mm6_weapons_name(int k);          /* menu name of weapon k (1-50), NULL without its ROM */
 void mm6_weapons_get(int k);                  /* MM6's weapon-get screen will show weapon k */
 /* MM2 damage (difficult) of the selected MM2 weapon's shot byte against an MM2
  * enemy type (boss < 0) or MM2 boss id 0-13; -1 = not an MM2 weapon shot */
@@ -79,6 +79,8 @@ void mm6_weapons_mm5_set_letters(int mask);
 /* the Magnet Beam picked up (savestate, save file), for mm6_save.c */
 int mm6_weapons_mm1_magnet(void);
 void mm6_weapons_mm1_set_magnet(int on);
+int mm6_weapons_concrete(void);               /* [MM9] Concrete Man beaten: weapon 50 owned (save) */
+void mm6_weapons_set_concrete(int on);
 /* MM1 item $42 touched (the Magnet Beam pickup object, mm6_enemies.c): owned
  * from now on and its energy full (MM1: $5D |= $80, $71 = 28) */
 void mm6_weapons_mm1_magnet_pickup(void);
