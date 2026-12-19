@@ -141,6 +141,7 @@ static int mm6_item(int stage, uint8_t mm2, uint8_t sub)
      * life, $41 1-UP; $3C bonus pearls have no MM6 counterpart (left out), MM1 has no E-tank;
      * $42 Magnet Beam is ours (magnet1) */
     int game = mm6x_game_of(stage);
+    if (game == 9) return mm6_en9x_item(mm2);             /* [MM9] */
     if (game == 1) switch (mm2) {
     case 0x3D: return 0x49; case 0x3E: return 0x38; case 0x3F: return 0x4A;
     case 0x40: return 0x39; case 0x41: return 0x37;

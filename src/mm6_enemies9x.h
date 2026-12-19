@@ -12,6 +12,7 @@
 #define MM6_EN9X_TBASE 0xE000u
 
 int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
+int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
 int mm6_en9x_ready(int k);
 const Mm2Stage *mm6_en9x_stage(int k);

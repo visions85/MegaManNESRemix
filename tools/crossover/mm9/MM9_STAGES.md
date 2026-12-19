@@ -13,7 +13,8 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 |---|---|
 | Concrete Man (st08, crossover stage 83) | terrain, ladders, spikes, camera rooms, two checkpoints, boss doors |
 | Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only. Not in: MM9's sounds for them ($38 / $39) |
-| Not done in it | enemies, items, the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
+| Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`). Left out: the 3 screws (shop money, nothing in MM6 to spend it on). They stay where they are placed; not checked: whether MM9 lets placed items fall (the 1-UP and the weapon energy float above their ledges here) |
+| Not done in it | enemies, the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
 ## Stage file (stNN.bin, big-endian)

@@ -1,6 +1,6 @@
 /* Mega Man 9 stages in the crossover (crossover stages 76-83 = MM9 stages st01-st08: magma hornet galaxy
- * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain, and the moving
- * blocks (mm6_enemies9x.c); no MM9 enemies, items, boss or music yet: MM6's stock boss waits in the boss room.
+ * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain, the moving
+ * blocks and items (mm6_enemies9x.c); no MM9 enemies, boss or music yet: MM6's stock boss waits in the boss room.
  *
  * The data: --mm9-dir DIR, the player's own unpacked MM9 (WiiWare, USA) stage files, read at start and
  * checked by FNV. Nothing of them is in this source, which holds offsets and the decoded routes only.

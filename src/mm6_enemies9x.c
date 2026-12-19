@@ -1,4 +1,4 @@
-/* [MM9] Objects of the Mega Man 9 stages (crossover 76-83). So far Concrete Man's moving blocks.
+/* [MM9] Objects of the Mega Man 9 stages (crossover 76-83). So far Concrete Man's moving blocks and items.
  *
  * The data: three more of the player's own MM9 (WiiWare, USA) files, beside the stage files, checked by FNV.
  * Only ids, offsets and numbers are in this source. All big-endian:
@@ -35,6 +35,19 @@ static const struct { uint32_t id; uint8_t type, w, h, set; const char *name; } 
     {0x01050401u, T_DOWN, 32, 16, 0x1A, "MM9 down block"},
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
+/* Items (type ids $020600xx) are MM6's own pickups: our type number is $E0 + xx. The screws ($07 / $08) buy things in
+ * MM9's shop and have no MM6 counterpart: left out. */
+enum { T_ITEM = 0xE0 };
+int mm6_en9x_item(uint8_t type)
+{
+    switch (type) {
+    case T_ITEM + 0: return 0x38;                       /* small / large life */
+    case T_ITEM + 1: return 0x39;
+    case T_ITEM + 3: return 0x4A;                       /* large weapon energy */
+    case T_ITEM + 4: return 0x37;                       /* 1-UP */
+    default: return -1;
+    }
+}
 
 /* ---- the files ------------------------------------------------------------ */
 enum { F_WSC, F_DAT, F_FNT, NFILE };
@@ -205,8 +218,16 @@ static int build(int s)
         unsigned x = be16(w + p + 2), y = be16(w + p + 4), ty = be16(w + p + 6);
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
-        while (t < NTYPE && k_type[t].id != be32(w + 16 + 12 * ty)) ++t;
-        if (t == NTYPE || page < 0) continue;            /* not here yet, or a room off the route */
+        uint32_t id = be32(w + 16 + 12 * ty);
+        while (t < NTYPE && k_type[t].id != id) ++t;
+        if (page < 0) continue;                          /* a room off the route */
+        if (id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0) {
+            if (g->nobj == MAXO) return 0;
+            Mm2Obj *o = &s_st[s].obj[g->nobj++];         /* MM6 draws it: no kind, no room */
+            o->screen = (uint8_t)page; o->x = (uint8_t)x; o->y = (uint8_t)(y % 224 + 16); o->type = (uint8_t)(T_ITEM + id % 256);
+            continue;
+        }
+        if (t == NTYPE) continue;                        /* not here yet */
         if (row[t] < 0) {                                /* a kind's colours: sprite row 2 or 3 */
             uint8_t c[3];
             int r = 0;
