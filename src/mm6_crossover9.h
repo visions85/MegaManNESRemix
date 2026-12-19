@@ -12,6 +12,9 @@ int mm6_crossover_has_mm9(int s);          /* MM9 stage s (0-7, st01-st08) is lo
 int mm6x9_build(void);                     /* analyse the loaded stages; 0 when none */
 const M4Layout *mm6x9_layout(int s);       /* after mm6x9_build, or NULL */
 const uint8_t *mm6x9_chr(int s);           /* BG CHR (256 tiles) */
+int mm6x9_ntiles(int s);                   /* tiles used of the 256 */
+const uint8_t *mm6x9_page_palette(int s, int page);   /* 16 BG colours */
+int mm6x9_row_free(int s, int page, int r);           /* neither the page nor the next uses BG colour row r */
 const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 /* Metatile of MM6 page `page` cell (x16, y16): BG tiles (TL TR BL BR), palette; returns the MM9 collision
  * attribute (M9_*), -1 outside. */

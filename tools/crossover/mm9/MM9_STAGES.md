@@ -15,7 +15,8 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 | Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only. Not in: MM9's sounds for them ($38 / $39) |
 | Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`); the 3 screws are E-tank objects of their own kinds (`mm6_tanks.c`, `mm6_shop.c`). They stay where they are placed; not checked: whether MM9 lets placed items fall |
 | Shop and screws | done (`src/mm6_shop.c`, below) |
-| Not done in it | enemies, the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
+| Enemies | done, all seven kinds (below) |
+| Not done in it | the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
 ## Stage file (stNN.bin, big-endian)
@@ -44,14 +45,39 @@ Player spawns (DOL $802711D4 for st08): 20 bytes: camera x, y, player x, y (8.8)
 ## Objects
 
 `src/mm6_enemies9x.c` documents the three files and is the place to add kinds: `k_type` (type id, sprite set, box), an AI in
-`mm6_ai9`. `obj_dat.bin` part = sprite set (layouts, motions), `obj_fnt.bin` the same part's 4bpp tiles and palette. Sprite
-sizes met so far: $00 8x8, $11 32x16; attributes other than 0 are refused. Two sprite colour rows per stage.
+`mm6_ai9`. `obj_dat.bin` part = sprite set (layouts, motions), `obj_fnt.bin` the same part's 4bpp tiles and palette. All
+sprite sizes and flips are read; attributes other than 0 are refused. Rooms (runs of pages) get two sprite colour rows and 96
+sprite tiles of their own; `MM6X_DEBUG=1` prints them.
 
 Where the code is (DOL addresses): object classes are records {init, run, end, base init, $800E8C9C}; a master table per
 family lists them by the type's third byte. 0105xxxx: master $80280390 (kind 4, the blocks: $8027F888). The init reads the
 type's fourth byte for its state table and sprite set (r13 = $804F4660). Object fields: $60 / $64 x / y, $6C y speed, $74 y
 acceleration (all 8.8), $3C the solid box, $14 the type's fourth byte, $12 the step, $16 a timer.
 `$800B6010` = the player stands on the object, `$80080484` = how far it is outside the 256 x 224 view.
+
+## Concrete Man's enemies
+
+| Type id | | Hits (buster) | Contact |
+|---|---|---|---|
+| 01020200 | Gabyoall: buster shots stop it for 120 frames, other weapons destroy it | - | 3 |
+| 01020E00 | spider robot on its thread | 2 | 3 |
+| 01021000 / 01 | cannon, facing left / right | 6 | 3 |
+| 01021500 | jumping robot | 6 | 4 |
+| 01021600 | pit robot, rises out of a pit and shoots both ways | 1 | 3 |
+| 01022A00 | bird with an egg, which lets small birds out | 1 | 4 |
+| 01022600 / 01 | elephant, with the rolling / the bouncing ball (pages 8, 10 / 9); locks the camera | 15 | 5 |
+
+**The elephant** needs up to 103 sprite tiles, an NES has 64 sprites. Its teal body is drawn into the background: composed over
+the stage's cells each frame, tiles after the stage's own (`mm6x9_ntiles`), colours in a BG row its pages do not use
+(`mm6x9_row_free`). Eye, tusks, tongue and the ball are sprites. Pictures that follow each other have sprite tile ids of their
+own, and the background follows one frame behind, with the sprites. With the ball, its details and the player on a line there are
+up to 12 sprites where an NES shows 8, so the ball flickers.
+
+Differs from MM9: one hit box per enemy; kills use MM6's explosion and item roll (MM9's drop table is filled at run time, not
+found), eggs and small birds drop nothing; no reactions to MM9's own weapons; shots use MM6's skin colour row.
+
+Testing: `qa/routes/mm9-concrete.route` was made before the enemies and no longer reaches the boss room (knockback). To reach a room:
+`--mm2-checkpoint 2410:PAGE` with the route line `2450 POKE 04CB EE`.
 
 ## Item shop and screws
 

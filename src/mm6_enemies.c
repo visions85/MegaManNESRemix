@@ -1130,6 +1130,19 @@ static void show_tiles3(const Obj *o)
     }
 }
 
+/* [MM9] the room's sprite tiles and colours are loaded again next frame */
+void en_reload_room(void) { s_room = -1; }
+/* [MM9] the enemy-death burst's picture on a live object of ours (then o->fs = -1: keep it); 0 = not available */
+int en_show_burst(Obj *o)
+{
+    int s = o->slot;
+    if (!s_expl_len) return 0;
+    W(O_SPRBANK + s, EXPL_BANK);
+    W(O_ANIM_PAIR + s, 0xFE); W(O_ANIM_LO + s, s_expl_ptr); W(O_ANIM_HI + s, s_expl_ptr >> 8);
+    W(O_ANIM_LEN + s, s_expl_len); W(O_ANIM_TIMER + s, 1);
+    o->fs = -1;
+    return 1;
+}
 static const Mm2Anim *anim_of(const Obj *o, int id);
 static void store(Obj *o)
 {
@@ -1635,6 +1648,14 @@ static int take_hits(Obj *o)
             }
             o->fate = 1; return 2;
         }
+        return 1;
+    }
+    if (o->kd->game == 9) {                               /* [MM9] real hp; a plain shot 1, other weapons their own damage */
+        int w = v >> 4, dmg = w == 1 ? ((v & 0x0F) >= 3 ? 3 : 1) : v == 0x14 ? 2 : (v & 0x0F);
+        if (!dmg || o->kd->hp >= 0x7F) return 0;
+        o->flash = 1; SOUND(0x35);
+        o->hp -= dmg;
+        if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
         return 1;
     }
     if (o->kd->game == 4) {

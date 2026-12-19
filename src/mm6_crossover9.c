@@ -1,6 +1,6 @@
 /* Mega Man 9 stages in the crossover (crossover stages 76-83 = MM9 stages st01-st08: magma hornet galaxy
- * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain, the moving
- * blocks and items (mm6_enemies9x.c); no MM9 enemies, boss or music yet: MM6's stock boss waits in the boss room.
+ * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain, and its
+ * blocks, items and enemies (mm6_enemies9x.c); no MM9 boss or music yet: MM6's stock boss waits in the boss room.
  *
  * The data: --mm9-dir DIR, the player's own unpacked MM9 (WiiWare, USA) stage files, read at start and
  * checked by FNV. Nothing of them is in this source, which holds offsets and the decoded routes only.
@@ -127,6 +127,10 @@ static const uint8_t *section(int s, unsigned i, uint32_t *len)
 /* ---- analysis --------------------------------------------------------------- */
 const M4Layout *mm6x9_layout(int s) { return s >= 0 && s < NST && s_have[s] ? &s_lay[s] : NULL; }
 const uint8_t *mm6x9_chr(int s) { return s_chr[s]; }
+static int s_ntiles[NST];
+int mm6x9_ntiles(int s) { return s_ntiles[s]; }
+const uint8_t *mm6x9_page_palette(int s, int page) { return s_pal[s][page]; }
+int mm6x9_row_free(int s, int page, int r) { return s_free[s][page] >> r & 1; }
 const uint8_t *mm6x9_palette(int s) { return s_pal[s][0]; }
 int mm6x9_page_of(int s, int gx, int gy)
 {
@@ -300,6 +304,7 @@ static int build_stage(int s)
                 if (pal >= 0 && y < 15) need[p] |= (uint16_t)(1u << pal);
             }
     }
+    s_ntiles[s] = ntiles;
     int8_t row[NPAL];
     if (!build_palettes(s, need, s1 + 20 + tiles, (n1 - 20 - tiles) / 32, row)) return 0;
     for (int p = 0; p < r->pages; ++p)

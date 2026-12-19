@@ -1,5 +1,6 @@
 # args: --mm2-stage concrete --frames 9000
 # Concrete Man (needs --mm9-dir): the start to the boss room, over the moving blocks, with the pad only; health not held.
+# Made before the stage had its enemies: they now knock Mega Man off this path. Terrain check up to the first enemies only.
 300 START
 305 -
 600 START
