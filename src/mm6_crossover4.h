@@ -24,6 +24,7 @@ typedef struct {
     M4Obj obj[M4_MAX_OBJS];
     int door_page;                     /* page before the corridor (door A in its column 15); [S4] -1: no MM6 doors */
     int cp_trigger[2], cp_start[2];    /* checkpoint pages, -1 none */
+    int split;                         /* [MM9] 0, or the first page that needs the stage's second TSA/map (a vertical room change) */
     int dropped;                       /* MM4 screens left out (the 32-page limit) */
 } M4Layout;
 

@@ -743,6 +743,7 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
     if (s_mm5) mm6_en5x_build(s_mm5);                                                  /* [D5a] MM5 endgame */
     for (unsigned k = 0; k < NSTAGES; ++k) {
         static const uint8_t *const *const rom_of[6] = {NULL, &s_mm1, &s_mm2, &s_mm3, &s_mm4, &s_mm5};
+        if (mm6x_is_mm9((int)k)) continue;                  /* [MM9] no enemies yet */
         if (mm6x_is_hub((int)k)) continue;                  /* [HUB] the rematch room: no enemies */
         if (!*rom_of[game_of((int)k)]) continue;
         if (mm6x_is_wily2((int)k) && !build_wily((int)k)) continue;   /* (not converted: mm6_crossover.c drops it) */
@@ -2521,7 +2522,7 @@ int mm6_enemies_mm2_type(int slot)
 /* [worker T] the stage's placements (mm6_crossover.c: Crash Bomber wall cells) */
 int mm6_enemies_placement(int stage, int i, uint8_t *screen, uint8_t *x, uint8_t *y, uint8_t *type)
 {
-    if (stage < 0 || stage >= NSTAGES || i < 0 || (unsigned)i >= stage_def(stage)->nobj) return 0;
+    if (stage < 0 || stage >= NSTAGES || mm6x_is_mm9(stage) || i < 0 || (unsigned)i >= stage_def(stage)->nobj) return 0;
     const Mm2Obj *o = obj_of(stage, (unsigned)i);
     *screen = o->screen; *x = o->x; *y = o->y; *type = o->type;
     return 1;

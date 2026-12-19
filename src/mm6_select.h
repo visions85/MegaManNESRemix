@@ -16,6 +16,8 @@ void mm6_select_register(void);
 void mm6_select_show_mm2(void);
 /* The next stage select opens on game g's page (1-5, 6 = MM6; mm6_exit.c). */
 void mm6_select_show_game(int g);
+/* [MM9] The NES colour nearest to an RGB one (the select's colour table). */
+unsigned char mm6_select_nes_color(int r, int g, int b);
 /* JSON fields (no braces) for the TCP command. */
 int mm6_select_json(char *out, unsigned long cap);
 #endif

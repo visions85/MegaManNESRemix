@@ -154,6 +154,17 @@ static void dist_init(void)
                            (((767 - rm) * (b1 - b2) * (b1 - b2)) >> 8);
         }
 }
+uint8_t mm6_select_nes_color(int r, int g, int b)
+{
+    long best = -1; uint8_t at = BLACK;
+    for (int c = 0; c < 64; ++c) {
+        if (norm((uint8_t)c) != c) continue;
+        int r2 = k_rgb[c] >> 16 & 255, dg = g - (int)(k_rgb[c] >> 8 & 255), db = b - (int)(k_rgb[c] & 255), dr = r - r2, rm = (r + r2) / 2;
+        long d = ((512 + rm) * (long)dr * dr >> 8) + 4L * dg * dg + ((767 - rm) * (long)db * db >> 8);
+        if (best < 0 || d < best) { best = d; at = (uint8_t)c; }
+    }
+    return at;
+}
 /* nearest of `n` colors: returns its index, error in *err */
 static int nearest(uint8_t c, const uint8_t *pal, int n, int *err)
 {

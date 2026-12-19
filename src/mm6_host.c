@@ -7,6 +7,7 @@
 #include "mm6_net.h"
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover9.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
 #include "mm6_wname.h"
@@ -296,6 +297,7 @@ static bool option(void *ctx,const char *name,const char *value) {
     if(!strcmp(name,"--mm3-rom")){mm6_select_add_rom(value,3);return mm6_crossover_set_mm3_rom(value);}
     if(!strcmp(name,"--mm4-rom")){mm6_select_add_rom(value,4);return mm6_crossover_set_mm4_rom(value);}
     if(!strcmp(name,"--mm5-rom")){mm6_select_add_rom(value,5);return mm6_crossover_set_mm5_rom(value);}
+    if(!strcmp(name,"--mm9-dir"))return mm6_crossover_set_mm9_dir(value);
     if(!strcmp(name,"--mm-rom-dir"))return mm6_select_add_dir(value);
     if(!strcmp(name,"--progress-file"))return mm6_save_set_path(value);
     if(!strcmp(name,"--mm2-stage"))return mm6_crossover_set_stage(value);
@@ -471,11 +473,12 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--mm3-rom",true,"FILE: Mega Man 3 (USA) for the crossover banks"},
         {"--mm4-rom",true,"FILE: Mega Man 4 (USA) (Rev 1 or Rev 0) for the crossover banks"},
         {"--mm5-rom",true,"FILE: Mega Man 5 (USA) for the crossover banks and the stage select"},
+        {"--mm9-dir",true,"DIR: unpacked Mega Man 9 (USA, WiiWare) stage files (stNN.bin) for the MM9 stages (optional)"},
         {"--mm-rom-dir",true,"DIR: find Mega Man 1-5 (USA) ROMs in DIR by checksum"},
         {"--progress-file",true,"FILE: crossover progress save (headless runs save only with this)"},
         {"--mm2-dump",true,"FILE: QA, write the patched PRG (holds ROM data; keep local)"},
         {"--mm2-checkpoint",true,"FRAME:PAGE: QA, respawn page after the next death"},
-        {"--mm2-stage",true,"NAME: test a crossover stage in the Blizzard Man slot (MM2 heat..crash, MM3 needle..shadow, MM4 bright..skull, MM5 gravity..crystal, MM1 cut ice bomb fire elec guts, MM2 Wily wily1..wily6)"},
+        {"--mm2-stage",true,"NAME: test a crossover stage in the Blizzard Man slot (MM2 heat..crash, MM3 needle..shadow, MM4 bright..skull, MM5 gravity..crystal, MM1 cut ice bomb fire elec guts, MM2 Wily wily1..wily6, MM9 concrete)"},
         {"--world-audit",true,"FILE: native horizontal terrain conformance for QA"},
         {"--wide",true,"on|off: development authored horizontal terrain"},
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
