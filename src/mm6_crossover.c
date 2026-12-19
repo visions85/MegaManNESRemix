@@ -31,6 +31,7 @@ void b2w_lock_register(void);           /* [M] mm6_boss2w.c: the fortress bosses
 #include "mm6_save.h"
 #include "mm6_options.h"
 #include "mm6_tanks.h"
+#include "mm6_shop.h"
 #include "mm6_water.h"
 #include "mm6_music.h"
 #include "mm6_intro.h"
@@ -1957,6 +1958,7 @@ static void enable_modules(void)
     mm6_hub_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_HUB));   /* [HUB] */
     mm6_boss3d_enable(s_installed >= 0 && s_mm3 != NULL);  /* [D3] Doc Robots' hooks */
     mm6_tanks_enable(s_installed >= 0);
+    mm6_shop_enable(s_installed >= 0);                     /* [MM9] */
     mm6_water_enable(s_installed >= 0);
     mm6_exit_enable(s_installed >= 0);
     mm6_music_enable(mm2, s_installed >= 0 && s_mm3 != NULL);
@@ -2078,6 +2080,7 @@ void mm6_crossover_register(void)
     b3w_holo_register();                                /* [W3a] Holograph's shots (mm6_boss3w_holograph.c) */
     b2w_lock_register();                                /* [M] */
     mm6_tanks_register();
+    mm6_shop_register();
     mm6_water_register();
     mm6_exit_register();
     mm6_music_register();

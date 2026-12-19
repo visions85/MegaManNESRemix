@@ -15,6 +15,7 @@
 #include "mm6_exit.h"
 #include "mm6_select.h"
 #include "mm6_select_data.h"
+#include "mm6_shop.h"
 #include "mm6_crossover.h"
 #include "mm6_bosses.h"
 #include "mm6_wily2.h"
@@ -154,6 +155,7 @@ static void dist_init(void)
                            (((767 - rm) * (b1 - b2) * (b1 - b2)) >> 8);
         }
 }
+unsigned mm6_select_nes_rgb(int c) { return k_rgb[c & 63]; }
 uint8_t mm6_select_nes_color(int r, int g, int b)
 {
     long best = -1; uint8_t at = BLACK;
@@ -674,6 +676,7 @@ static int playable(int page, int cell)
 static int on_ready(uint16_t addr)
 {
     (void)addr;
+    mm6_shop_stage_select();                       /* [MM9] */
     if (!S.page) S.page = (uint8_t)first_page();
     S.saved = 0; S.pending = 3;
     mm6_music_select_open(S.page);   /* [SEL] this page's game's select theme */
@@ -711,6 +714,12 @@ static int on_input(uint16_t addr)
     if (S.pending) { snapshot(); draw_page(S.page); S.pending = 0; }
     uint8_t press = cyc_mod_peek(0x42), col = cyc_mod_peek(0x04), row = cyc_mod_peek(0x05);
     int step = (press & 0x20) || ((press & 0x01) && col == 2) ? 1 : (press & 0x02) && col == 0 ? -1 : 0;
+    if (mm6_shop_is_open()) {                      /* [MM9] the item shop is over the page (mm6_shop.c) */
+        mm6_shop_select_frame(press);
+        cyc_mod_poke(0x42, 0);
+        return 0;
+    }
+    if ((press & 0x40) && mm6_shop_ready()) { mm6_shop_show(); cyc_mod_poke(0x42, 0); return 0; }
     if (step) {
         int was = S.page;
         S.page = (uint8_t)page_step(S.page, step);   /* [HUB] a 7th page once the room is built */

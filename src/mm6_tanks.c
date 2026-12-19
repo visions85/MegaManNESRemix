@@ -34,6 +34,9 @@
  * the game frozen as by a capsule: the object loop 3F:E41C is skipped (when
  * called from the stage loop 3E:CD56) and the bar ticks +1 every 4 frames.
  *
+ * [MM9] Two more kinds are screws (mm6_shop.c): placed ones by s_list, dropped ones by $03FC = $FE small / $FD large.
+ * The menu's tank box goes on to the shop's Eddie call and guard power up (K_ITEM..) when he has one.
+ *
  * State: counts, equipped tank and the running refill are C state with a
  * savestate record ("mm6.tanks"); the stage-list marks are built at install. */
 #include "mm6_tanks.h"
@@ -41,6 +44,7 @@
 #include "mm6_crossover.h"
 #include "mm6_exit.h"
 #include "mm6_proto.h"
+#include "mm6_shop.h"
 #include "mm6_weapons.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
@@ -55,7 +59,8 @@
 enum { O_TYPE = 0x03A0, O_FLAGS = 0x03B7, O_LIST = 0x03FC, O_X = 0x0486, O_YPAGE = 0x04B4, O_Y = 0x04CB,
        O_PAIR = 0x0510, O_TIMER = 0x0555 };
 enum { ETANK = 0x1D, PLATE = 0x9E, ICON_W = 0xA4, HP = 0x03E5, FULL = 0x1B };
-enum { K_E, K_W, K_M };
+enum { K_E, K_W, K_M, K_ITEM };              /* K_ITEM..: s_equip only, the shop's items */
+enum { ICON_ITEM = 0xD8 };                   /* their BG tiles in the menu, 4 each */
 #define LIST_BASE 0                          /* $03FC = the list index (3A:81DE) */
 #define LIST_MAX 132
 
@@ -103,6 +108,7 @@ static const uint8_t k_w_mm6[][2] = {
 };
 int mm6_tanks_placed(int stage, int index, uint8_t type, uint8_t sub)
 {
+    if (mm6x_is_mm9(stage)) return type == 0xE7 ? MM6_TANK_SCREW_S : type == 0xE8 ? MM6_TANK_SCREW_L : K_E;
     if (mm6x_mm5_stage(stage) >= 0 && type == 0xB6 && sub == 0x73) return K_M;   /* MM5's M-tank ([S5] the castle's too) */
     for (unsigned i = 0; i < sizeof k_w_spot / sizeof k_w_spot[0]; ++i)
         if (k_w_spot[i][0] == stage && k_w_spot[i][1] == index) return K_W;
@@ -125,7 +131,7 @@ static int kind_of(int s)
 {
     if (R(O_TYPE + s) != ETANK) return -1;
     int i = R(O_LIST + s);
-    if (i & 0x80) return K_W;                                       /* dropped */
+    if (i & 0x80) return i == 0xFE ? MM6_TANK_SCREW_S : i == 0xFD ? MM6_TANK_SCREW_L : K_W;   /* dropped */
     int st = mm6_crossover_current();
     if (st < 0 || R(0x51)) {                                        /* an MM6 stage */
         for (unsigned k = 0; k < sizeof k_m_mm6 / sizeof k_m_mm6[0]; ++k)
@@ -143,7 +149,7 @@ static int key_of(int s)
 {
     if (R(O_TYPE + s) != ETANK) return -1;
     int i = R(O_LIST + s), st = mm6_crossover_current();
-    if (i & 0x80) return -1;
+    if (i & 0x80 || kind_of(s) >= MM6_TANK_SCREW_S) return -1;      /* screws come back */
     if (st < 0 || R(0x51)) return 0x8000 | (R(0x51) & 0x7F) << 8 | i;
     return st < MM6X_STAGES ? st << 8 | i : -1;
 }
@@ -174,13 +180,33 @@ static int alive(int kind)
     return -1;
 }
 
+int mm6_tanks_kind(int slot) { return s_on ? kind_of(slot) : -1; }
+int mm6_tanks_on_screen(void) { return s_on && (alive(K_W) >= 0 || alive(K_M) >= 0); }
+int mm6_tanks_make_item(int s, int t, int kind, int x, int y)
+{
+    size_t n = 0;
+    uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    if (!prg || n < 0x7E000) return 0;
+    for (int i = 8; s < 0 && i <= 0x15; ++i) if (!R(O_TYPE + i)) s = i;
+    if (s < 0) return 0;
+    /* as MM6's spawner (3A:81F0) and type $17's drop: no list entry */
+    static const uint16_t clr[] = {0x05DF, 0x05F6, 0x060D, 0x0624, 0x0583, 0x056C, O_YPAGE, 0x049D, 0x04E2};
+    W(O_TYPE + s, t);
+    W(0x042A + s, prg[0x742C9 + t]); W(0x0413 + s, prg[0x743C9 + t]); W(0x0441 + s, prg[0x744C9 + t]); W(0x0458 + s, prg[0x745C9 + (t >> 4)]);
+    W(O_FLAGS + s, 1); W(0x03E5 + s, 0xFF);
+    W(O_LIST + s, t != ETANK ? 0xFF : kind == MM6_TANK_SCREW_S ? 0xFE : kind == MM6_TANK_SCREW_L ? 0xFD : 0xFF);
+    for (unsigned c = 0; c < sizeof clr / sizeof clr[0]; ++c) W(clr[c] + s, 0);
+    W(0x046F + s, x >> 8); W(O_X + s, x); W(O_Y + s, y);
+    return 1;
+}
+
 /* ---- refill ------------------------------------------------------------------ */
 static int unit_of(int v) { if (v == 0x80) return -1; int n = (v + 1) & 0xFF; return n >= 0x1C ? -1 : n; }
 static int rd(int seat, int a) { return mm6_coop_read(seat, a); }
 static void wr(int seat, int a, int v) { mm6_coop_write(seat, a, v); }
 static int menu_ok(void) { return s_on && !mm6_coop_ready(); }
 static uint8_t *count_of(int kind) { return kind == K_W ? &s_w : &s_m; }
-static int count(int seat, int kind) { return kind == K_E ? rd(seat, 0x06A1) : *count_of(kind); }
+static int count(int seat, int kind) { return kind >= K_ITEM ? mm6_shop_item_count(kind - K_ITEM) : kind == K_E ? rd(seat, 0x06A1) : *count_of(kind); }
 
 /* one unit for kind; target = $0699 value (play) or menu cell (menu); 1 = something filled */
 static int step(int kind, int seat, int target, int dry)
@@ -245,7 +271,7 @@ static void draw_box(void)
 {
     uint8_t top[2] = {0x4E, 0x4F}, bot[2] = {0x5E, 0x5F};
     if (s_equip) {
-        uint8_t t = (uint8_t)(ICON_W + 4 * (s_equip - 1));
+        uint8_t t = (uint8_t)(s_equip >= K_ITEM ? ICON_ITEM + 4 * (s_equip - K_ITEM) : ICON_W + 4 * (s_equip - 1));
         top[0] = t; top[1] = (uint8_t)(t + 1); bot[0] = (uint8_t)(t + 2); bot[1] = (uint8_t)(t + 3);
     }
     put(0x304, top, 2); put(0x324, bot, 2);
@@ -291,6 +317,13 @@ static int on_menu_open(uint16_t addr)
     const char *qa = getenv("MM6_TANKS");                          /* QA: "W,M" counts at the first menu */
     if (qa && !qa_done) { int w = 0, m = 0; sscanf(qa, "%d,%d", &w, &m); mm6_tanks_set_counts(w, m); qa_done = 1; }
     build_icons();
+    if (mm6_shop_ready()) {
+        size_t len = 0;
+        const uint8_t *ci = cyc_ppu_ciram(&len);
+        uint8_t pal[4] = {0x0F, 0x30, 0x16, 0x0F};
+        for (int i = 0; ci && len >= 0x400 && i < 4; ++i) pal[i] = R(0x0360 + 4 * (ci[0x3F1] & 3) + i);
+        for (int i = 0; i < 2; ++i) mm6_shop_item_icon(i, (uint8_t)(ICON_ITEM + 4 * i), pal);
+    }
     if (s_equip) draw_box();
     return 0;
 }
@@ -303,12 +336,19 @@ static int on_menu_press(uint16_t addr)
     if (s_r.active) { W(0x42, 0); return 0; }
     if (mm6_exit_menu_press()) return 0;                            /* Down: EXIT STAGE (mm6_exit.c) */
     if (b & 3) {                                                    /* bit 0 Right, bit 1 Left */
-        s_equip = (uint8_t)((s_equip + (b & 1 ? 1 : 2)) % 3);
+        do s_equip = (uint8_t)((s_equip + (b & 1 ? 1 : K_ITEM + 1)) % (K_ITEM + 2));
+        while (s_equip >= K_ITEM && !count(0, s_equip));
         draw_box();
         W(0xDC, 0x32); W(0x42, 0);
         return 0;
     }
     if (!(b & 0x80) || s_equip == K_E) return 0;
+    if (s_equip >= K_ITEM) {
+        W(0x42, 0);
+        W(0xDC, mm6_shop_item_use(s_equip - K_ITEM) ? 0x33 : 0x38);
+        draw_box();
+        return 0;
+    }
     int pos = R(0x06A2) * 5 + R(0x06A3);
     if (pos > 9) pos = 0;
     W(0x42, 0);
@@ -334,6 +374,7 @@ void mm6_tanks_button(int seat)
 {
     if (!s_on || s_r.active) return;
     int kind = s_equip, target = kind == K_W ? rd(seat, 0x0699) : 0;
+    if (kind >= K_ITEM) { W(0xDC, mm6_shop_item_use(kind - K_ITEM) ? 0x33 : 0x38); return; }
     if (target > 0xFF - 0x88) target = 0;
     if (!count(seat, kind) || !step(kind, seat, target, 1)) { W(0xDC, 0x38); return; }
     start(kind, seat, 0, target);
@@ -368,7 +409,7 @@ static int on_sprites(uint16_t addr)
         int k = kind_of(s), f = R(O_FLAGS + s);
         if (k < 0 || (f & 2)) continue;
         W(O_PAIR + s, pair); W(O_TIMER + s, 2);                     /* E221 counts it to 1: no advance */
-        if (k == K_E || pair || (f & 1) || R(O_YPAGE + s)) continue;
+        if (k == K_E || k > K_M || pair || (f & 1) || R(O_YPAGE + s)) continue;
         int x = (R(O_X + s) - R(0xF7)) & 0xFF, y = (R(O_Y + s) - R(0xF9)) & 0xFF;   /* as E257 / E2A9 */
         if (x < 4 || y < 4 || y - 4 >= 0xEF) continue;
         oam(x - 4, y - 4, PLATE, 0);
@@ -380,19 +421,20 @@ static void plate(int kind, uint8_t t[16])
 {
     for (int y = 0; y < 8; ++y) { t[y] = k_glyph[kind - 1][y]; t[8 + y] = (uint8_t)~k_glyph[kind - 1][y]; }
 }
-/* tile $9E as the stage's gfxset $01 (C95C descriptor at 37:8004) loads it */
-static int body(uint8_t t[16])
+/* a sprite tile (the plate: $9E) as the stage's gfxset $01 (C95C descriptor at 37:8004) loads it */
+int mm6_tanks_common_tile(int tile, uint8_t t[16])
 {
     unsigned d = 0x8000 + 4 * 1;
     unsigned cnt = mm6_controls_prg(0x37, d) * 16, dest = mm6_controls_prg(0x37, d + 1) * 16;
     unsigned low = mm6_controls_prg(0x37, d + 2), flags = mm6_controls_prg(0x37, d + 3);
     dest |= (flags & 128) << 5;
-    unsigned at = 0x1000 + PLATE * 16;
+    unsigned at = 0x1000 + (unsigned)tile * 16;
     if (at < dest || at + 16 > dest + cnt) return 0;
     size_t src = (size_t)((flags & 126) >> 1) * 8192 + (low | ((flags & 1) << 8)) * 16 + (at - dest);
     for (int i = 0; i < 16; ++i) t[i] = (uint8_t)mm6_controls_prg((unsigned)(src / 8192), 0x8000 + (unsigned)((src + i) % 8192));
     return 1;
 }
+static int body(uint8_t t[16]) { return mm6_tanks_common_tile(PLATE, t); }
 void mm6_tanks_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
@@ -420,8 +462,9 @@ static int on_pickup(uint16_t addr)
     CycModRegs r; cyc_mod_regs(&r);
     int k = kind_of(r.x), key = key_of(r.x);
     if (key >= 0 && !got(key) && s_ngot < MM6_TANKS_GOT_MAX) s_got[s_ngot++] = (uint16_t)key;
-    if (k != K_W && k != K_M) return 0;
+    if (k < K_W) return 0;
     W(0x06A1, R(0x06A1) - 1);                                       /* MM6's INC puts it back (never 10 here) */
+    if (k >= MM6_TANK_SCREW_S) { mm6_shop_add_screws(k == MM6_TANK_SCREW_L ? 20 : 2); return 0; }
     uint8_t *c = count_of(k);
     if (*c < 9) ++*c;
     return 0;
@@ -437,7 +480,7 @@ static int on_pickup(uint16_t addr)
 static int on_drop(uint16_t addr)
 {
     (void)addr;
-    if (!s_on || cyc_mod_isolated() || alive(K_M) >= 0) return 0;
+    if (!s_on || cyc_mod_isolated() || alive(K_M) >= 0 || mm6_shop_plate_busy()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     if (r.y == ONE_UP || ((unsigned)R(0xE1) << 8 | R(0xE2)) % 45) return 0;
     r.y = ETANK;
@@ -459,7 +502,7 @@ static int ss_get(uint8_t *out, int cap)
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    return !len || (in && (len == SS_LEN || (len > SS_LEN && in[11] <= MM6_TANKS_GOT_MAX && len == SS_LEN + 1 + 2 * in[11])) && in[0] == 'T' && in[1] == 1 && in[2] <= 9 && in[3] <= 9 && in[4] <= 2 &&
+    return !len || (in && (len == SS_LEN || (len > SS_LEN && in[11] <= MM6_TANKS_GOT_MAX && len == SS_LEN + 1 + 2 * in[11])) && in[0] == 'T' && in[1] == 1 && in[2] <= 9 && in[3] <= 9 && in[4] <= K_ITEM + 1 &&
                     in[5] <= 1 && in[6] <= 2 && in[7] <= 1 && in[8] <= 1 && in[10] <= 3);
 }
 static int ss_set(const uint8_t *in, int len)

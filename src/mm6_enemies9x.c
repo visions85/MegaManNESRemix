@@ -23,6 +23,7 @@
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_select.h"
+#include "mm6_shop.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,8 +36,8 @@ static const struct { uint32_t id; uint8_t type, w, h, set; const char *name; } 
     {0x01050401u, T_DOWN, 32, 16, 0x1A, "MM9 down block"},
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
-/* Items (type ids $020600xx) are MM6's own pickups: our type number is $E0 + xx. The screws ($07 / $08) buy things in
- * MM9's shop and have no MM6 counterpart: left out. */
+/* Items (type ids $020600xx) are MM6's own pickups: our type number is $E0 + xx. The screws ($07 / $08) are E-tank
+ * objects of their own kinds (mm6_tanks.c, mm6_shop.c), there when the shop is. */
 enum { T_ITEM = 0xE0 };
 int mm6_en9x_item(uint8_t type)
 {
@@ -45,6 +46,7 @@ int mm6_en9x_item(uint8_t type)
     case T_ITEM + 1: return 0x39;
     case T_ITEM + 3: return 0x4A;                       /* large weapon energy */
     case T_ITEM + 4: return 0x37;                       /* 1-UP */
+    case T_ITEM + 7: case T_ITEM + 8: return mm6_shop_loaded() ? 0x1D : -1;
     default: return -1;
     }
 }
@@ -90,6 +92,8 @@ static const uint8_t *part(int f, unsigned i, uint32_t *len)
     *len = b - a;
     return d + a;
 }
+
+const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len) { return part(fnt ? F_FNT : F_DAT, set, len); }
 
 /* ---- the built data --------------------------------------------------------- */
 static Mm2Kind s_kind[MAXK];

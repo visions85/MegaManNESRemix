@@ -31,6 +31,7 @@
 #include "mm6_crossover9.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
+#include "mm6_shop.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include <stdio.h>
@@ -101,7 +102,7 @@ int mm6_crossover_set_mm9_dir(const char *dir)
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path) mm6_en9x_load(path);
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) mm6_shop_load(path);
                 any = 1;
                 break;
             }

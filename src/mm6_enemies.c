@@ -62,6 +62,7 @@
 #include "mm6_crossover1.h"
 #include "mm6_weapons.h"
 #include "mm6_tanks.h"
+#include "mm6_shop.h"
 #include "mm6_weak.h"
 int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header pulls in the enemy data) */
 #include "mm6_boss2w.h"
@@ -2149,6 +2150,10 @@ static void small_explosion(int s, int stage, int local)
          * drop make it (no list entry) */
         int n = s_force_drop1 >= 0 ? s_force_drop1 : en1_random(100), i = n < 65 ? -1 : n < 80 ? 0 : n < 95 ? 1 : n < 97 ? 2 : n < 99 ? 3 : 4;
         if (s_trace) fprintf(stderr, "[enemies] MM1 drop roll %d: %s\n", n, i < 0 ? "none" : "item");
+        if (i < 0 && mm6_shop_drop_roll((unsigned)R(0xE1) << 8 | R(0xE2))) {   /* [MM9] a screw */
+            mm6_tanks_make_item(s, 0x1D, MM6_TANK_SCREW_S, px(o.x), R(O_Y + s));
+            return;
+        }
         if (i >= 0) {
             const uint8_t *d = s_drop1[i];
             W(O_TYPE + s, k_drop1[i]);

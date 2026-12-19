@@ -4,7 +4,7 @@ Source: the player's own Mega Man 9 (WiiWare, USA), decrypted and unpacked. No g
 repository: `src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
 
 Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9-concrete.route`
-(pad only, start to the boss room). DIR holds `st08.bin`, `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), or is a folder above `02_0000000d/` or
+(pad only, start to the boss room). DIR holds `st08.bin`, `shp.bin` (the shop), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), or is a folder above `02_0000000d/` or
 `game/02_0000000d/`. The option is optional: without it nothing else changes.
 
 ## State (2026-12-19)
@@ -13,7 +13,8 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 |---|---|
 | Concrete Man (st08, crossover stage 83) | terrain, ladders, spikes, camera rooms, two checkpoints, boss doors |
 | Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only. Not in: MM9's sounds for them ($38 / $39) |
-| Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`). Left out: the 3 screws (shop money, nothing in MM6 to spend it on). They stay where they are placed; not checked: whether MM9 lets placed items fall (the 1-UP and the weapon energy float above their ledges here) |
+| Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`); the 3 screws are E-tank objects of their own kinds (`mm6_tanks.c`, `mm6_shop.c`). They stay where they are placed; not checked: whether MM9 lets placed items fall |
+| Shop and screws | done (`src/mm6_shop.c`, below) |
 | Not done in it | enemies, the boss (MM6's stock Blizzard Man stands in), music, stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
@@ -51,6 +52,21 @@ family lists them by the type's third byte. 0105xxxx: master $80280390 (kind 4, 
 type's fourth byte for its state table and sprite set (r13 = $804F4660). Object fields: $60 / $64 x / y, $6C y speed, $74 y
 acceleration (all 8.8), $3C the solid box, $14 the type's fourth byte, $12 the step, $16 a timer.
 `$800B6010` = the player stands on the object, `$80080484` = how far it is outside the 256 x 224 view.
+
+## Item shop and screws
+
+`src/mm6_shop.c`. There only when `shp.bin`, `obj_dat.bin` and `obj_fnt.bin` are; without `--mm9-dir` nothing changes.
+
+- Screws: small 2, large 20, at most 999. Placed ones as in MM9; in **every** stage a kill that MM6 leaves without an item
+  drops a small one in 24 of 224 (MM9's 24/256 of all kills; MM6's own drop rates stay).
+- Shop: **B on the stage select**. Ten items at MM9's prices. Bought things are saved at once (save version 17).
+- Eddie call and guard power up: the pause menu's tank box (Left / Right, shown when owned) or the Use-tank button. Beat
+  call and shock guard work by themselves (pit; spikes). Costume and hairstyle change the two figures in the shop.
+- Our choices: the texts are ours (MM9's stay in the player's files, unread); energy tanks stop at 4, because a save
+  gives back at most 4; the hairstyle shows only in the shop, not on Mega Man in play. Off in co-op.
+- Trap: 3E:D9CD (MM6's terrain probe) takes its object from $8F, not X.
+- Trap: sprite set 1 (common items) ends inside its last tile and has no palette.
+- QA: `MM6_SHOP=screws,eddie,beat,guard,shock,looks`, `MM6_SHOP_TRACE=1`, `MM6_SCREW_DROP=1`, `MM6_EDDIE_GIFT=0-6`.
 
 ## Fitting MM6
 

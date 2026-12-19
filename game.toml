@@ -1422,3 +1422,52 @@ id = "mm6.b5w.order"
 addr = 0xE200
 length = 8
 crc32 = 0x4DCF30DE
+
+# [MM9] Mega Man 9's item shop and screws (src/mm6_shop.c)
+[[mod_function_hook]]
+id = "mm6.shop.objects"
+addr = 0xE41C
+length = 8
+crc32 = 0xC3AB279B
+
+[[mod_function_hook]]
+id = "mm6.shop.player"
+addr = 0x8EF7
+length = 8
+crc32 = 0xDC315FCB
+
+[[mod_function_hook]]
+id = "mm6.shop.damage"
+addr = 0x8F80
+length = 8
+crc32 = 0xAAD2CC4A
+
+[[mod_function_hook]]
+id = "mm6.shop.spikes-floor"
+addr = 0x8A89
+length = 8
+crc32 = 0x3C9CBA2F
+
+[[mod_function_hook]]
+id = "mm6.shop.spikes-side"
+addr = 0x8AFF
+length = 8
+crc32 = 0xB017A5CC
+
+[[mod_function_hook]]
+id = "mm6.shop.stage"
+addr = 0xCDC3
+length = 8
+crc32 = 0xD9B03B3C
+
+[[mod_function_hook]]
+id = "mm6.shop.sprites"
+addr = 0xE1E1
+length = 8
+crc32 = 0x4A136D57
+
+[[mod_function_hook]]
+id = "mm6.shop.no-drop"
+addr = 0x820F
+length = 8
+crc32 = 0xF6775F22

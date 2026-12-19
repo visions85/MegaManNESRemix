@@ -21,4 +21,11 @@ void mm6_tanks_frame(void);
  * and the final MM6 list index n of stage `stage` that got it */
 int mm6_tanks_placed(int stage, int index, uint8_t type, uint8_t sub);
 void mm6_tanks_list(int stage, int n, int kind);
+/* [MM9] screws are E-tank objects of two more kinds (mm6_shop.c draws and counts them) */
+enum { MM6_TANK_SCREW_S = 3, MM6_TANK_SCREW_L = 4 };
+int mm6_tanks_kind(int slot);                 /* -1 not a tank, 0 E, 1 W, 2 M, or a screw */
+int mm6_tanks_on_screen(void);                /* a W / M tank is out: tile $9E is its plate */
+int mm6_tanks_common_tile(int tile, uint8_t out[16]);   /* sprite tile of the common set ($80-$9F) as the ROM has it */
+/* object `slot` (-1: a free one) becomes an item MM6 would have dropped at x, y (world px); type $1D: kind. 0 no slot */
+int mm6_tanks_make_item(int slot, int type, int kind, int x, int y);
 #endif

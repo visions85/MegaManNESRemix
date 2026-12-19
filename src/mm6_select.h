@@ -18,6 +18,7 @@ void mm6_select_show_mm2(void);
 void mm6_select_show_game(int g);
 /* [MM9] The NES colour nearest to an RGB one (the select's colour table). */
 unsigned char mm6_select_nes_color(int r, int g, int b);
+unsigned mm6_select_nes_rgb(int c);               /* the RGB that uses */
 /* JSON fields (no braces) for the TCP command. */
 int mm6_select_json(char *out, unsigned long cap);
 #endif
