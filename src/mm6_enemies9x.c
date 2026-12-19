@@ -451,7 +451,7 @@ static int set_colours(int t, int g, uint8_t c[3])
     if (!pal || pal + 32 > n) return 0;
     for (int i = 0; i < 3; ++i) {
         unsigned v = be16(f + pal + 2 * (unsigned)(4 * g + 1 + i));
-        c[i] = mm6_select_nes_color((int)(v >> 11) * 255 / 31, (int)(v >> 5 & 63) * 255 / 63, (int)(v & 31) * 255 / 31);
+        c[i] = mm6_select_mm9_color(v);
     }
     return 1;
 }

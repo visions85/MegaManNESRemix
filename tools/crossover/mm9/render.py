@@ -4,7 +4,7 @@ from mm9lib import *
 import numpy as np, collections
 from PIL import Image
 def rgb(v):
-    return ((v>>11)*255//31,(v>>5&63)*255//63,(v&31)*255//31)   # RGB565
+    return ((v>>11)*255//31,(v>>6&31)*255//31,(v>>1&31)*255//31)   # RGB 5-5-5, then a 0 bit
 for si in range(1,13):
     s=stage(si)
     a,b,c=struct.unpack('>3I',s[0][:12])

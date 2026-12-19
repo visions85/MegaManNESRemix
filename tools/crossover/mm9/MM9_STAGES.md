@@ -27,8 +27,8 @@ u32 count, then count + 1 section offsets, stored shifted left by 1 (bit 0 is a 
 
 - 0: three u32 offsets: blocks (4 x u16, TL TR BL BR: tile << 6, flips bit 4 x / bit 5 y, palette bits 0-3), a u16
   collision attribute per block, rooms (16 x 14 u16 block numbers).
-- 1: 20-byte header (u16 at 4 = tile bytes / 8), 4bpp 8x8 tiles, 32-byte palettes. Palettes are **RGB565**
-  (RGB5A3 gives plausible shapes in wrong colours).
+- 1: 20-byte header (u16 at 4 = tile bytes / 8), 4bpp 8x8 tiles, 32-byte palettes. Palettes are **5-5-5
+  RGB, red on top, with a 0 bit below** (`mm6_select_mm9_color`; read as RGB565 the blues and greys come out wrong).
 - 2: palette animation. 3: empty in st08. 4, 5: small, not decoded.
 - 6: u32 offset, then stride, filler room, width, height, room grid.
 

@@ -9,7 +9,7 @@
  * - section 0: three u32 offsets: blocks (4 u16 TL TR BL BR: tile << 6 | flips (bit 4 x, bit 5 y) |
  *   palette), a u16 collision attribute per block, rooms of 16 x 14 u16 block numbers;
  * - section 1: 20-byte header (u16 at 4 = tile bytes / 8), 4bpp 8x8 tiles (high nibble left), then
- *   32-byte palettes, RGB565 (NES-like: colours 0-3);
+ *   32-byte palettes, RGB 5-5-5 with a 0 bit below (NES-like: colours 0-3);
  * - section 6: u32 offset, then stride, filler room, width, height and the room grid.
  * Collision attributes (seen in st08, read off the map): 0 air, 1 solid, 2 ladder, 3 ladder top, $801 spikes;
  * bit $200 = drawn in front of the player (bushes, waterfalls, the false floor blocks), solid with bit 0. The
@@ -248,7 +248,7 @@ static int build_palettes(int s, const uint16_t need[M4_MAX_PAGES], const uint8_
             c[0] = 0x0F;
             for (int i = 1; i < 4; ++i) {
                 unsigned v = from < 0 ? 0 : be16(pals + 32 * from + 2 * i);
-                c[i] = mm6_select_nes_color((int)(v >> 11) * 255 / 31, (int)(v >> 5 & 63) * 255 / 63, (int)(v & 31) * 255 / 31);
+                c[i] = mm6_select_mm9_color(v);
             }
         }
     return 1;

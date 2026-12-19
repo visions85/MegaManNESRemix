@@ -149,7 +149,7 @@ static int motion_frame(unsigned set, int m, int t, int *over)
     for (uint32_t q = p; q + 2 <= end; q += 2) { if (t < d[q + 1]) return d[q]; t -= d[q + 1]; }
     return last;
 }
-static uint32_t rgb565(unsigned v) { return (v >> 11) * 255 / 31 << 16 | (v >> 5 & 63) * 255 / 63 << 8 | (v & 31) * 255 / 31; }
+static uint32_t rgb555(unsigned v) { return (v >> 11) * 255 / 31 << 16 | (v >> 6 & 31) * 255 / 31 << 8 | (v >> 1 & 31) * 255 / 31; }   /* MM9's colours: 5-5-5 and a 0 bit */
 static long dist(uint32_t a, uint32_t b)
 {
     long r = (long)(a >> 16) - (long)(b >> 16), g = (long)(a >> 8 & 255) - (long)(b >> 8 & 255), l = (long)(a & 255) - (long)(b & 255);
@@ -169,7 +169,7 @@ static long convert(unsigned set, int i, const uint8_t pal[4], int bg, uint8_t o
     long cost[16];
     for (int c = 1; c < 16; ++c) {
         if (pl + 2u * (unsigned)c + 2 > n) { map[c] = c >= 13 ? c - 12 : c & 3; cost[c] = 0; continue; }   /* no palette: NES colours */
-        uint32_t v = rgb565(be16(f + pl + 2 * c));
+        uint32_t v = rgb555(be16(f + pl + 2 * c));
         map[c] = 0; cost[c] = -1;
         for (int k = bg ? 0 : 1; k < 4; ++k) {
             long e = dist(v, mm6_select_nes_rgb(pal[k]));
@@ -418,7 +418,7 @@ static void set_palettes(void)
     const uint8_t *f = s_shp + (be32(s_shp + 8) >> 1) + 20 + 172 * 32;
     for (int p = 0; p < 2; ++p)
         for (int c = 0; c < 4; ++c) {
-            uint32_t v = rgb565(be16(f + 2 * (16 * p + c)));
+            uint32_t v = rgb555(be16(f + 2 * (16 * p + c)));
             W(PAL_BUF + 4 * p + c, c ? mm6_select_nes_color((int)(v >> 16), (int)(v >> 8 & 255), (int)(v & 255)) : 0x0F);
         }
     for (int i = 0; i < 8; ++i) W(PAL_BUF + 8 + i, k_icon_pal[i / 4][i % 4]);
