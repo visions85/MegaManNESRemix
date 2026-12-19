@@ -44,6 +44,7 @@
 #include "mm6_crossover.h"
 #include "mm6_exit.h"
 #include "mm6_proto.h"
+#include "mm6_music9.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
 #include "cyc_core.h"
@@ -464,7 +465,11 @@ static int on_pickup(uint16_t addr)
     if (key >= 0 && !got(key) && s_ngot < MM6_TANKS_GOT_MAX) s_got[s_ngot++] = (uint16_t)key;
     if (k < K_W) return 0;
     W(0x06A1, R(0x06A1) - 1);                                       /* MM6's INC puts it back (never 10 here) */
-    if (k >= MM6_TANK_SCREW_S) { mm6_shop_add_screws(k == MM6_TANK_SCREW_L ? 20 : 2); return 0; }
+    if (k >= MM6_TANK_SCREW_S) {
+        mm6_shop_add_screws(k == MM6_TANK_SCREW_L ? 20 : 2);
+        if (mm6_music9_sfx(SE9_GET_SCREW)) W(0xDC, 0xFF);           /* not MM6's $2F, asked for just before */
+        return 0;
+    }
     uint8_t *c = count_of(k);
     if (*c < 9) ++*c;
     return 0;

@@ -51,6 +51,7 @@
 #include "mm6_music.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"   /* [S5] mm6_crossover_mm5 */
+#include "mm6_music9.h"       /* [MM9] */
 #include "mm6_wily5h.h"       /* [G3] mm6_wily5h_refight */
 #include "cyc_apu_voice.h"
 #include "cyc_mod.h"
@@ -230,6 +231,7 @@ static int sel_driver(int page) { return page == 1 ? MM1_DRV : page >= 2 && page
 static int sel_ready(int page) { int g = sel_driver(page); return g >= 0 && s_ready[g]; }
 static void start_track(int game, uint8_t t)
 {
+    mm6_music9_stop();
     if (game != S.game) { memset(S.shadow, 0, sizeof S.shadow); S.nq = 0; S.game = (uint8_t)game; }
     queue(k_drv[game].stop);
     queue(t);
@@ -258,6 +260,37 @@ void mm6_music_select_page(int old_page, int page)
         mm6_push(0x0F);                               /* MM6's select theme again */
     }
 }
+/* [MM9] k: an MM9 stage. The song (mm6_music9.h) for MM6's request, -1 none */
+static int mm9_song_for(uint8_t id, int k)
+{
+    if (k < 0 || !mm6_music9_ready() || mm6x_game_of(k) != 9) return -1;
+    if (id <= 0x07) return M9_CONCRETEMAN;            /* (the one MM9 stage so far) */
+    switch (id) {
+    case 0x0C: return M9_BOSS;
+    case 0x10: return M9_GAMESTART;
+    case 0x13: return M9_STAGECLEAR;
+    case 0x14: return M9_GAMEOVER;
+    case 0x16: return M9_GETWEAPON;
+    default: return -1;
+    }
+}
+/* [MM9] MM9's shop has its own song; what played before comes back after it */
+void mm6_music_shop(int open)
+{
+    static int s_game = -1, s_track;                  /* (the shop is closed on a loaded state: select theme of MM6) */
+    if (!s_on || !mm6_music9_ready() || cyc_mod_isolated()) return;
+    if (open) {
+        s_game = S.track != 0xFF ? S.game : -1;
+        s_track = S.track;
+        if (s_game >= 0) queue(k_drv[S.game].stop); else mm6_push(0x1A);
+        S.track = 0xFF;
+        if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 song %02X\n", (unsigned)cyc_ring_frame, M9_SHOP);
+        mm6_music9_start(M9_SHOP);
+    } else if (mm6_music9_song() == M9_SHOP) {
+        mm6_music9_stop();
+        if (s_game >= 0) start_track(s_game, (uint8_t)s_track); else mm6_push(0x0F);
+    }
+}
 /* [CONT] The screen after a boss or a game over (SAVE / RETRY STAGE, 3F:F2B4) requests MM6's password
  * theme $15. Each time it shows, one of the six games' songs for that screen is picked at random: MM1's
  * continue screen (its game over tune $03, F:$FAAD), MM2's password $10, MM3's $0E, MM4's $0D, MM5's $13
@@ -284,6 +317,23 @@ static int on_request(uint16_t addr)
     if (getenv("MM6_MUSIC_DEBUG") && (id < 0x23 || id >= 0xF0)) fprintf(stderr, "[music] frame %u request %02X stage %d\n", (unsigned)cyc_ring_frame, id, k);
     const Driver *d = &k_drv[S.game];
     if (id >= 0x23 && id < 0xF0) return 0;            /* MM6 sound effect */
+    if (id < 0x23) {                                  /* [MM9] */
+        int song = id == 0x15 ? -1 : mm9_song_for(id, k);
+        if (song >= 0) {
+            if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 song %02X\n", (unsigned)cyc_ring_frame, song);
+            if (S.track != 0xFF) queue(d->stop);
+            S.track = 0xFF;
+            S.paused = 0;
+            mm6_music9_start(song);
+            r.a = 0x1A;
+            cyc_mod_set_regs(&r);
+            return 0;
+        }
+        mm6_music9_stop();
+    }
+    if (id == 0xF0 || id == 0xF2) mm6_music9_stop();
+    else if (id == 0xF3 || id == 0xF4) mm6_music9_pause(id == 0xF3);
+    else if (id == 0xF6) mm6_music9_fade();
     if (id == 0x0F && s_sel_open) {                   /* [SEL] the select opens on another game's page */
         int page = s_sel_open;
         s_sel_open = 0;
@@ -515,14 +565,21 @@ static int call_driver(const Driver *d, uint8_t cmd, int has_cmd)
 /* MM6 effect channels ($CF bits 3..0 = pulse 1, pulse 2, triangle, noise) -> voice mask */
 static uint8_t audible(void)
 {
-    uint8_t cf = R(0xCF), m = 0x1F;
+    uint8_t cf = R(0xCF), m = (uint8_t)(0x1F & ~mm6_music9_channels());   /* [MM9] an MM9 effect (Concrete Shot) too */
     if (cf & 0x08) m &= (uint8_t)~0x01;
     if (cf & 0x04) m &= (uint8_t)~0x02;
     if (cf & 0x02) m &= (uint8_t)~0x04;
     if (cf & 0x01) m &= (uint8_t)~0x08;
     return m;
 }
+static void nes_music_frame(void);
 void mm6_music_frame(void)
+{
+    if (!s_on || cyc_mod_isolated()) return;
+    nes_music_frame();
+    mm6_music9_frame(audible());                      /* [MM9] */
+}
+static void nes_music_frame(void)
 {
     if (!s_on || !s_ready[S.game] || cyc_mod_isolated()) return;
     int active = S.track != 0xFF || S.nq || (S.game == 3 && (S.shadow[0x10] | S.shadow[0x11])) ||  /* MM5 effect ($D0/$D1) */
@@ -573,7 +630,7 @@ static void mix(int16_t *samples, size_t count)
         samples += n; count -= n;
     }
 }
-void mm6_music_mix(int16_t *samples, size_t count) { mix(samples, count); }
+void mm6_music_mix(int16_t *samples, size_t count) { mix(samples, count); if (s_on) mm6_music9_mix(samples, count); }
 
 /* ---- presentation savestate --------------------------------------------------- */
 static int ss_get(uint8_t *out, int cap)
@@ -621,9 +678,10 @@ void mm6_music_enable(int mm2, int mm3)
         s_ready[g] = want && cyc_mod_set_prg_alias(d->alias, d->phys) && cyc_mod_set_prg_alias((uint8_t)(d->alias + 1), d->phys + 1) &&
                      (!d->extra_alias || cyc_mod_set_prg_alias(d->extra_alias, d->extra_phys));
     }
-    s_on = 0;
+    s_on = mm6_music9_ready();
     for (int g = 0; g < GAMES; ++g) s_on |= s_ready[g];
     reset_state();
+    mm6_music9_stop();
     nes_mod_set_function_hook_enabled("mm6.music.request", s_on);
 }
 void mm6_music_register(void)
@@ -632,4 +690,5 @@ void mm6_music_register(void)
     nes_mod_register_function_entry_plugin("mm6.music.request", 0xC8B2, on_request);
     nes_mod_register_presentation_savestate_hook("mm6.music", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.music", ss_valid);
+    mm6_music9_register();
 }

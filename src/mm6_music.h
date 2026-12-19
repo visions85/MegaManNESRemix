@@ -18,6 +18,7 @@ void mm6_music_mm5_scene(uint8_t id);                  /* [C5] an MM5 track / so
 void mm6_music_mm4_track(uint8_t track);               /* [final] an MM4 track started now on an MM4 stage (castle boss music), not through MM6's $DC */
 void mm6_music_mm5_track(uint8_t track);               /* [G3] an MM5 track started now on an MM5 stage (castle boss music), not through MM6's $DC */
 void mm6_music_mm1_scene(uint8_t id);                  /* [C1] an MM1 track / sound / command from an MM1 scene (mm6_scene1.c) */
+void mm6_music_shop(int open);                          /* [MM9] the shop opened / closed */
 void mm6_music_select_open(int page);                   /* [SEL] stage select built (3F:F100) on this page */
 void mm6_music_select_page(int old_page, int page);    /* [SEL] stage select page flipped */
 #endif

@@ -1,0 +1,536 @@
+/* MM9's music and sound effects. Data: the player's own MM9 (WiiWare, USA) sound archive, rockman9.brsar, read at run
+ * time; nothing of it is in here but offsets of its format and the numbers of MM9's two sound tables.
+ *
+ * The archive (NW4R RSAR 1.4, big-endian): block INFO lists sounds, banks, files and groups (references are {u32
+ * type, u32 offset} from INFO + 8); a file's place is its group's base + its offset there, its waves apart (an RWAR
+ * with one RWAV each).
+ * - A song is four sequences (RSEQ), one per NES channel: pulse 1, pulse 2, triangle, noise, sharing bank 0 (RBNK:
+ *   program -> key range -> wave, ADSR, original key). The waves are short loops of a NES pulse / triangle and whole
+ *   drum samples, so this is a sample player with a sequencer, not a 2A03.
+ * - An effect (RWSD) is one wave.
+ * The rules are NW4R's as documented by the public decompilation of its sound library (doldecomp/ogws): sequencer and
+ * envelopes step every 3 ms, velocity / volume / volume 2 are squared, pitch is key - original key + bend + LFO.
+ * MM9's songs use 18 of the sequence commands; only those are here, and any other ends its track.
+ *
+ * MM9's effect rule (DOL $800D5234, tables $80280440 effects, $802805C0 music): an effect names the NES channels it
+ * takes and a priority (a smaller number wins). It is refused when a channel it wants is held by an effect with a
+ * smaller number; else it stops the effects on its channels, and the music is silent there until it ends.
+ *
+ * Each frame_end renders one frame into a ring, which the host's mixer empties. State: presentation only. */
+#include "mm6_music9.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cyc_mod.h"
+#include "cyc_ring.h"
+#include "mod_savestate.h"
+
+#define RATE 48000u
+#define FRAME_CYCLES2 59561u                            /* two frames' CPU cycles */
+#define CPU_HZ 1789773u
+#define STEP 144u                                       /* samples in NW4R's 3 ms */
+#define FILE_SIZE 4004544u
+#define FILE_FNV 0x693C85E2u
+#define RING 8192u                                      /* samples, a power of two */
+#define BACKLOG 2400u                                   /* at most this much waits (50 ms) */
+#define CUSHION 240u                                    /* silence (5 ms) ahead of the first: the host's frames are not all one length */
+#define SE_VOICES 4                                     /* at most one effect per NES channel */
+#define SEQS 4
+#define TRACKS 3                                        /* per sequence: MM9's open one or two */
+#define VOICES 4                                        /* per sequence */
+#define MAX_WAVES 72
+#define GAIN 0.33f                                      /* MM9's full scale against MM6's mix (measured, MM9_STAGES.md) */
+
+static uint8_t *D;                                      /* the archive */
+typedef struct { const uint8_t *p; int16_t *pcm; uint32_t n, loop, rate; } Wave;   /* 8-bit samples at p, or decoded ones */
+static Wave s_wave[MAX_WAVES];                          /* the music bank's */
+static int s_waves;
+static uint32_t s_info, s_bank;                         /* INFO + 8; the bank's instrument table */
+
+static uint32_t u16(uint32_t o) { return (uint32_t)D[o] << 8 | D[o + 1]; }
+static uint32_t u24(uint32_t o) { return (uint32_t)D[o] << 16 | u16(o + 1); }
+static uint32_t u32(uint32_t o) { return u16(o) << 16 | u16(o + 2); }
+static uint32_t ref(uint32_t o) { return s_info + u32(o + 4); }
+
+/* ---- the archive ------------------------------------------------------------ */
+/* file f: its data and its waves */
+static void locate(uint32_t f, uint32_t *data, uint32_t *waves)
+{
+    uint32_t e = ref(ref(s_info + 24) + 4 + 8 * f), q = ref(ref(e + 20) + 4);
+    uint32_t g = ref(ref(s_info + 32) + 4 + 8 * u32(q)), i = ref(ref(g + 32) + 4 + 8 * u32(q + 4));
+    *data = u32(g + 16) + u32(i + 4);
+    *waves = u32(g + 24) + u32(i + 12);
+}
+/* sound n's entry: file at + 4, volume at + 20, its own data at ref(+ 24) */
+static uint32_t sound(uint32_t n) { return ref(ref(s_info) + 4 + 8 * n); }
+
+static int16_t *adpcm(const uint8_t *d, const uint8_t *info, uint32_t n)
+{
+    int16_t *out = malloc(n * sizeof *out), c[16];
+    int h1 = 0, h2 = 0;
+    if (!out) return NULL;
+    for (int i = 0; i < 16; ++i) c[i] = (int16_t)(info[2 * i] << 8 | info[2 * i + 1]);
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint8_t *f = d + i / 14 * 8;
+        uint32_t k = i % 14 + 2;
+        int nib = k & 1 ? f[k / 2] & 15 : f[k / 2] >> 4, p = f[0] >> 4 & 7;
+        if (nib > 7) nib -= 16;
+        int v = (nib * (1 << (f[0] & 15)) * 2048 + 1024 + c[2 * p] * h1 + c[2 * p + 1] * h2) >> 11;
+        v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+        h2 = h1; h1 = v; out[i] = (int16_t)v;
+    }
+    return out;
+}
+/* wave n of the RWAR at w: loop = samples from its end back to the loop's start, 0 none */
+static int wave(uint32_t w, uint32_t n, Wave *o)
+{
+    uint32_t t = w + u32(w + 16) + 8, a = w + u32(w + 24) + u32(t + 4 + 12 * n + 4);
+    uint32_t i = a + u32(a + 16) + 8, d = a + u32(a + 24) + 8, ls = u32(i + 8), le = u32(i + 12);
+    if (D[i] == 2) { ls = ls / 16 * 14 + ls % 16 - 2; le = le / 16 * 14 + le % 16 - 2; }   /* ADPCM: nibble addresses */
+    else if (D[i]) return 0;
+    memset(o, 0, sizeof *o);
+    o->rate = (uint32_t)D[i + 3] << 16 | u16(i + 4);
+    o->n = le + 1;                                       /* the end is the last sample played */
+    o->loop = D[i + 1] ? o->n - ls : 0;
+    o->p = D + d;
+    if (D[i] == 2) {                                     /* channel 0's info -> its coefficients */
+        uint32_t c = i + u32(i + u32(i + 16));
+        o->pcm = adpcm(D + d, D + i + u32(c + 4), o->n);
+        return o->pcm != NULL;
+    }
+    return 1;
+}
+typedef struct { uint16_t wave; uint8_t a, d, s, r, key, vol; } Inst;
+static int instrument(int prg, int key, Inst *o)
+{
+    uint32_t r = s_bank + 4 + 8 * (uint32_t)prg, a;
+    if ((uint32_t)prg >= u32(s_bank)) return 0;
+    for (int depth = 0; depth < 3; ++depth) {
+        a = s_bank + u32(r + 4);
+        switch (D[r + 1]) {
+        case 1:
+            o->wave = (uint16_t)u32(a);
+            o->a = D[a + 4]; o->d = D[a + 5]; o->s = D[a + 6]; o->r = D[a + 7]; o->key = D[a + 12]; o->vol = D[a + 13];
+            return o->wave < s_waves && o->a < 128 && o->d < 128 && o->s < 128 && o->r < 128;
+        case 2: {                                        /* ranges: n, their last keys, the references */
+            int n = D[a], i = 0;
+            while (i < n && key > D[a + 1 + (uint32_t)i]) ++i;
+            if (i == n) return 0;
+            r = a + (((uint32_t)n + 4) & ~3u) + 8 * (uint32_t)i;
+            break; }
+        case 3:
+            if (key < D[a] || key > D[a + 1]) return 0;
+            r = a + 4 + 8 * (uint32_t)(key - D[a]);
+            break;
+        default: return 0;
+        }
+        key = 127;                                       /* (the next level is by velocity: one range in MM9's bank) */
+    }
+    return 0;
+}
+int mm6_music9_load(const char *dir)
+{
+    char path[1100];
+    if (snprintf(path, sizeof path, "%s/rockman9.brsar", dir) >= (int)sizeof path) return 0;
+    FILE *f = fopen(path, "rb");
+    uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
+    uint32_t h = 2166136261u;
+    int ok = d && fread(d, 1, FILE_SIZE, f) == FILE_SIZE && fgetc(f) == EOF;
+    if (f) fclose(f);
+    for (uint32_t i = 0; ok && i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
+    if (!ok || h != FILE_FNV) {
+        free(d);
+        fprintf(stderr, "[music9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: its stages play Mega Man 6's music and sounds\n", path);
+        return 0;
+    }
+    for (int i = 0; i < s_waves; ++i) free(s_wave[i].pcm);
+    free(D);
+    D = d;
+    s_waves = 0;
+    s_info = u32(24) + 8;                                /* block 1 */
+    uint32_t data, waves, b = ref(ref(s_info + 8) + 4);  /* bank 0 */
+    locate(u32(b + 4), &data, &waves);
+    s_bank = data + u32(data + 16) + 8;
+    uint32_t n = u32(waves + u32(waves + 16) + 8);
+    for (uint32_t i = 0; i < n && i < MAX_WAVES; ++i, ++s_waves)
+        if (!wave(waves, i, &s_wave[i])) { free(D); D = NULL; return 0; }
+    return 1;
+}
+int mm6_music9_ready(void) { return D != NULL; }
+
+/* ---- state -------------------------------------------------------------------- */
+enum { E_OFF, E_ATTACK, E_DECAY, E_SUSTAIN, E_RELEASE };
+typedef struct {
+    uint64_t pos;                                        /* 32.32 samples */
+    float env, gain, lfo;                                /* 0.1 dB; the gain the last step ended at; LFO phase */
+    int32_t len;                                         /* ticks left, -1 none */
+    uint16_t wave;
+    uint8_t state, track, key, okey, a, d, s, r, vel, vol;
+} Voice;
+typedef struct {
+    uint32_t pc, stack[3];
+    int32_t wait;
+    uint8_t open, depth, prg, notewait, vol, vol2, range, lfo;
+    int8_t bend;
+} Track;
+typedef struct {
+    uint32_t base, end;
+    float frac;                                          /* of the tick begun */
+    uint16_t tempo;
+    uint8_t timebase, on;
+    Track t[TRACKS];
+    uint8_t id[TRACKS];                                  /* the sequence's numbers of them */
+    Voice v[VOICES];
+} Seq;
+typedef struct { uint64_t pos; uint8_t id, on; } Effect;
+static struct {
+    Seq q[SEQS];
+    Effect e[SE_VOICES];
+    float fade;                                          /* 1 = full */
+    float dc;                                            /* the mix's mean, taken off as the console's output does (narrow pulses are lopsided) */
+    uint32_t cycles;                                     /* remainder of FRAME_CYCLES2 * RATE / (2 * CPU_HZ) */
+    float out[STEP];                                     /* the 3 ms step being played */
+    uint16_t step;                                       /* samples left of it */
+    uint8_t song, paused, fading;                        /* song: id + 1 */
+} S;
+static int16_t s_ring[RING];
+static uint32_t s_rd, s_wr;
+
+/* ---- NW4R's numbers ------------------------------------------------------------- */
+/* (the attack table's entries for the values in MM9's bank; 127 is instant) */
+static float attack_rate(int a)
+{
+    static const struct { uint8_t a; float f; } k[] = {{70, 0.9371009f}, {80, 0.9267436f}, {85, 0.9213864f}, {100, 0.9045204f}, {112, 0.8691861f}};
+    if (a >= 127) return 0;
+    for (unsigned i = 0; i < sizeof k / sizeof k[0]; ++i) if (a <= k[i].a) return k[i].f;
+    return 0.85f;
+}
+static float release_rate(int r) { return r == 127 ? 65535.f : r == 126 ? 24.f : r < 50 ? (float)(2 * r + 1) / 640.f : 12.f / (float)(126 - r); }
+/* sustain level, 0.1 dB: twice the value's level, at least -72.3 dB */
+static float sustain_level(int s)
+{
+    if (s >= 127) return 0;
+    float v = s > 2 ? 400.f * log10f((float)s / 127.f) : -723.f;
+    return v < -723.f ? -723.f : v;
+}
+static float sq(int v) { float f = (float)v / 127.f; return f * f; }
+
+/* ---- the sequencer ----------------------------------------------------------------- */
+static void release_track(Seq *q, int t)
+{
+    for (int i = 0; i < VOICES; ++i) if (q->v[i].state && q->v[i].track == t) q->v[i].state = E_RELEASE;
+}
+static void close_track(Seq *q, int t) { release_track(q, t); q->t[t].open = 0; }
+static void open_track(Seq *q, int t, int id, uint32_t pc)
+{
+    Track *k = &q->t[t];
+    memset(k, 0, sizeof *k);
+    k->open = 1; k->notewait = 1; k->vol = k->vol2 = 127; k->range = 2; k->pc = pc;
+    q->id[t] = (uint8_t)id;
+}
+static void note_on(Seq *q, int t, int key, int vel, int32_t len)
+{
+    Inst in;
+    Voice *v = NULL;
+    if (!instrument(q->t[t].prg, key, &in)) return;
+    for (int i = 0; i < VOICES && !v; ++i) if (!q->v[i].state) v = &q->v[i];
+    for (int i = 0; i < VOICES && !v; ++i) if (q->v[i].state == E_RELEASE) v = &q->v[i];
+    if (!v) v = &q->v[0];
+    memset(v, 0, sizeof *v);
+    v->env = -904.f; v->len = len > 0 ? len : -1; v->wave = in.wave; v->state = E_ATTACK; v->track = (uint8_t)t;
+    v->key = (uint8_t)key; v->okey = in.key; v->a = in.a; v->d = in.d; v->s = in.s; v->r = in.r;
+    v->vel = (uint8_t)vel; v->vol = in.vol;
+    v->gain = in.a >= 127 ? 1.f : powf(10.f, -904.f / 200.f);
+}
+static int32_t varlen(Seq *q, Track *k)
+{
+    uint32_t r = 0, b;
+    do { if (k->pc >= q->end) return 0; b = D[k->pc++]; r = r << 7 | (b & 127); } while (b & 128);
+    return (int32_t)r;
+}
+/* one command of track t: 0 = the track is over */
+static int command(Seq *q, int t)
+{
+    Track *k = &q->t[t];
+    if (k->pc + 5 > q->end) return 0;                    /* (the files are padded past their last command) */
+    uint8_t c = D[k->pc++];
+    if (c < 0x80) {
+        int vel = D[k->pc++] & 127;
+        int32_t len = varlen(q, k);
+        note_on(q, t, c, vel, len);
+        if (k->notewait) k->wait = len;
+        return 1;
+    }
+    switch (c) {
+    case 0x80: k->wait = varlen(q, k); return 1;
+    case 0x81: k->prg = (uint8_t)varlen(q, k); return 1;
+    case 0x88: {
+        int id = D[k->pc];
+        uint32_t pc = q->base + u24(k->pc + 1);
+        k->pc += 4;
+        for (int i = 1; i < TRACKS; ++i) if (!q->t[i].open) { open_track(q, i, id, pc); break; }
+        return 1; }
+    case 0x89: k->pc = q->base + u24(k->pc); return 1;
+    case 0x8A: {
+        uint32_t pc = q->base + u24(k->pc);
+        k->pc += 3;
+        if (k->depth < 3) { k->stack[k->depth++] = k->pc; k->pc = pc; }
+        return 1; }
+    case 0xFD: if (k->depth) k->pc = k->stack[--k->depth]; return 1;
+    case 0xFE: k->pc += 2; return 1;
+    case 0xE1: q->tempo = (uint16_t)u16(k->pc); k->pc += 2; return 1;
+    case 0xB0: q->timebase = D[k->pc++]; return 1;
+    case 0xC0: ++k->pc; return 1;                        /* pan: 64 in all of them */
+    case 0xC1: k->vol = D[k->pc++] & 127; return 1;
+    case 0xC4: k->bend = (int8_t)D[k->pc++]; return 1;
+    case 0xC5: k->range = D[k->pc++]; return 1;
+    case 0xC7: k->notewait = D[k->pc++]; return 1;
+    case 0xCA: k->lfo = D[k->pc++]; return 1;
+    case 0xD5: k->vol2 = D[k->pc++] & 127; return 1;
+    default: return 0;
+    }
+}
+static void tick(Seq *q)
+{
+    int any = 0;
+    /* in the order of their numbers, as they are opened: a track opened now runs in this tick too */
+    for (int t = 0; t < TRACKS; ++t) {
+        Track *k = &q->t[t];
+        if (!k->open) continue;
+        for (int i = 0; i < VOICES; ++i) {
+            Voice *v = &q->v[i];
+            if (!v->state || v->track != t || v->len <= 0) continue;
+            if (!--v->len) v->state = E_RELEASE;
+        }
+        if (!(k->wait > 0 && --k->wait > 0))
+            for (int n = 0; k->open && k->wait <= 0; ++n)
+                if (n > 2000 || !command(q, t)) close_track(q, t);
+        any |= k->open;
+    }
+    if (!any) q->on = 0;
+}
+
+/* ---- sound ---------------------------------------------------------------------------- */
+static float lfo_value(const Voice *v, int depth) { return depth ? sinf(v->lfo * 6.2831853f) * (float)depth / 128.f : 0; }
+static void envelope(Voice *v)
+{
+    if (v->state == E_ATTACK) {
+        float f = attack_rate(v->a);
+        for (int i = 0; i < 3 && v->state == E_ATTACK; ++i) { v->env *= f; if (v->env > -1.f / 32.f) { v->env = 0; v->state = E_DECAY; } }
+        if (v->state == E_ATTACK) return;
+    }
+    if (v->state == E_DECAY) {
+        float to = sustain_level(v->s);
+        v->env -= release_rate(v->d) * 3.f;
+        if (v->env <= to) { v->env = to; v->state = E_SUSTAIN; }
+    } else if (v->state == E_RELEASE) v->env -= release_rate(v->r) * 3.f;
+}
+static int sample(const Wave *w, uint32_t i) { return w->pcm ? w->pcm[i] : (int8_t)w->p[i] * 256; }
+/* n samples of a wave from *pos on, gain g0 to g1: 0 = it is over */
+static int play(const Wave *w, uint64_t *pos, double ratio, float g0, float g1, float *out, uint32_t n)
+{
+    uint64_t inc = (uint64_t)(ratio * (double)w->rate / RATE * 4294967296.0), p = *pos, end = (uint64_t)w->n << 32, loop = (uint64_t)w->loop << 32;
+    float g = g0, dg = (g1 - g0) / (float)n;
+    for (uint32_t i = 0; i < n; ++i, g += dg, p += inc) {
+        if (p >= end) { if (!loop) return 0; while (p >= end) p -= loop; }
+        uint32_t a = (uint32_t)(p >> 32), b = a + 1 < w->n ? a + 1 : w->loop ? w->n - w->loop : a;
+        float f = (float)(uint32_t)p / 4294967296.f;
+        out[i] += g * ((float)sample(w, a) * (1.f - f) + (float)sample(w, b) * f);
+    }
+    *pos = p;
+    return 1;
+}
+static void effect_wave(int id, Wave *w, float *vol);
+
+/* one 3 ms step or the rest of it: the sequencer and the envelopes move at its start */
+static void render_seq(Seq *q, float gain, float *out)
+{
+    float per = (float)(q->tempo ? q->tempo : 1) * (float)q->timebase / 60000.f, rest = 3.f, next = q->frac / per;
+    while (q->on && next < rest) {
+        rest -= next;
+        tick(q);
+        per = (float)(q->tempo ? q->tempo : 1) * (float)q->timebase / 60000.f;
+        next = 1.f / per;
+    }
+    q->frac = (next - rest) * per;
+    for (int i = 0; i < VOICES; ++i) {
+        Voice *v = &q->v[i];
+        if (!v->state) continue;
+        const Track *k = &q->t[v->track];
+        float vol = sq(v->vel) * sq(k->vol) * sq(k->vol2) * (float)v->vol / 127.f * gain, g0 = v->gain;
+        if (v->state == E_RELEASE && v->env <= -904.f && g0 <= 0) { v->state = E_OFF; continue; }
+        double cent = (double)(v->key - v->okey) + (double)k->bend / 128.0 * k->range + (double)lfo_value(v, k->lfo);
+        v->lfo += 6.25f * 3.f / 1000.f; if (v->lfo >= 1.f) v->lfo -= 1.f;
+        envelope(v);
+        v->gain = v->env <= -904.f ? 0 : powf(10.f, v->env / 200.f);
+        if (!play(&s_wave[v->wave], &v->pos, pow(2.0, cent / 12.0), vol * g0, vol * v->gain, out, STEP)) v->state = E_OFF;
+    }
+}
+static void render_step(uint8_t audible, float *out)
+{
+    memset(out, 0, STEP * sizeof *out);
+    uint8_t held = mm6_music9_channels();
+    float tmp[STEP];
+    if (S.song && !S.paused) {
+        for (int c = 0; c < SEQS; ++c) {
+            if (!S.q[c].on) { int v = 0; for (int i = 0; i < VOICES; ++i) v |= S.q[c].v[i].state; if (!v) continue; }
+            memset(tmp, 0, sizeof tmp);
+            render_seq(&S.q[c], 64.f / 127.f * S.fade, tmp);
+            if (audible & ~held & 1 << c) for (unsigned i = 0; i < STEP; ++i) out[i] += tmp[i];
+        }
+        if (S.fading && (S.fade -= 3.f / 1000.f) <= 0) mm6_music9_stop();
+    }
+    for (int i = 0; i < SE_VOICES; ++i) {
+        Wave w; float g;
+        if (!S.e[i].on) continue;
+        effect_wave(S.e[i].id, &w, &g);
+        w.loop = 0;
+        if (!play(&w, &S.e[i].pos, 1.0, g, g, out, STEP)) S.e[i].on = 0;
+    }
+}
+
+/* ---- songs ------------------------------------------------------------------------------ */
+static int song_sound(int song)                          /* MM9's table: the first of its four sequences */
+{
+    switch (song) {
+    case M9_GAMESTART: return 100;
+    case M9_GETWEAPON: return 112;
+    case M9_STAGECLEAR: return 116;
+    case M9_GAMEOVER: return 128;
+    case M9_SHOP: return 132;
+    case M9_BOSS: return 136;
+    case M9_CONCRETEMAN: return 140;
+    default: return -1;
+    }
+}
+void mm6_music9_stop(void) { memset(S.q, 0, sizeof S.q); S.song = S.paused = S.fading = 0; S.fade = 1.f; }
+void mm6_music9_start(int song)
+{
+    int n = song_sound(song);
+    mm6_music9_stop();
+    if (!D || n < 0) return;
+    for (int c = 0; c < SEQS; ++c) {
+        Seq *q = &S.q[c];
+        uint32_t e = sound((uint32_t)(n + c)), data, waves, b;
+        locate(u32(e + 4), &data, &waves);
+        b = data + u32(data + 16);                       /* its DATA block */
+        q->base = b + u32(b + 8); q->end = b + u32(b + 4);
+        q->tempo = 120; q->timebase = 48; q->on = 1;
+        open_track(q, 0, 0, q->base + u32(ref(e + 24)));
+    }
+    S.song = (uint8_t)(song + 1);
+}
+void mm6_music9_pause(int on) { S.paused = S.song && on; }
+void mm6_music9_fade(void) { if (S.song) S.fading = 1; }
+int mm6_music9_song(void) { return S.song - 1; }
+
+/* ---- effects ------------------------------------------------------------------------------ */
+typedef struct { uint8_t id, snd, chan, prio; } Se;
+static const Se k_se[] = {
+    {SE9_CURSOR, 39, 2, 2}, {SE9_SELECT, 40, 3, 2}, {SE9_ERROR, 42, 6, 2}, {SE9_BUY, 48, 10, 2}, {SE9_CANCEL, 49, 2, 2}, {SE9_GET_SCREW, 50, 1, 2},
+    {SE9_EXPLOSION, 25, 10, 2}, {SE9_HIT, 26, 10, 2}, {SE9_CONGEAL, 27, 8, 2}, {SE9_CEMENT_SHOT, 13, 4, 4}, {SE9_BLOCK_UP, 92, 4, 2},
+    {SE9_BLOCK_DOWN, 93, 4, 2}, {SE9_REFLECT, 54, 4, 4}, {SE9_CANNON, 71, 14, 4}, {SE9_LANDING, 73, 10, 4}, {SE9_ELEPHANT, 78, 8, 7},
+    {SE9_BIRD, 81, 8, 4}, {SE9_FOE_CEMENT, 63, 4, 4}, {SE9_BODY, 64, 14, 2},
+};
+static const Se *se_of(int id)
+{
+    for (unsigned i = 0; i < sizeof k_se / sizeof k_se[0]; ++i) if (k_se[i].id == id) return &k_se[i];
+    return NULL;
+}
+static void effect_wave(int id, Wave *w, float *vol)
+{
+    uint32_t e = sound(se_of(id)->snd), data, waves;
+    locate(u32(e + 4), &data, &waves);
+    uint32_t o = data + u32(data + 16) + 8, s = o + u32(o + 4 + 8 * u32(ref(e + 24)) + 4), n = o + u32(o + u32(s + 20) + 8);
+    wave(waves, u32(n), w);                              /* (8-bit, all of MM9's) */
+    *vol = (float)D[e + 20] / 127.f;
+}
+uint8_t mm6_music9_channels(void)
+{
+    uint8_t m = 0;
+    for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on) m |= se_of(S.e[i].id)->chan;
+    return m;
+}
+int mm6_music9_sfx(int id)
+{
+    const Se *n = se_of(id);
+    if (!D || !n) return 0;
+    if (cyc_mod_isolated()) return 1;
+    for (int i = 0; i < SE_VOICES; ++i) {
+        const Se *o = S.e[i].on ? se_of(S.e[i].id) : NULL;
+        if (o && o->chan & n->chan && o->prio < n->prio) return 1;
+    }
+    if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 effect %02X\n", (unsigned)cyc_ring_frame, id);
+    int at = -1;
+    for (int i = 0; i < SE_VOICES; ++i) {
+        if (S.e[i].on && se_of(S.e[i].id)->chan & n->chan) S.e[i].on = 0;
+        if (!S.e[i].on && at < 0) at = i;
+    }
+    if (at < 0) return 1;
+    S.e[at].id = (uint8_t)id; S.e[at].on = 1; S.e[at].pos = 0;
+    return 1;
+}
+
+/* ---- host ------------------------------------------------------------------------------------ */
+void mm6_music9_frame(uint8_t audible)
+{
+    if (!D) return;
+    int idle = !S.song || S.paused;
+    for (int i = 0; i < SE_VOICES; ++i) idle &= !S.e[i].on;
+    if (idle && !S.step) return;
+    if (s_rd == s_wr) for (uint32_t i = 0; i < CUSHION; ++i) s_ring[s_wr++ % RING] = 0;
+    S.cycles += FRAME_CYCLES2 * (RATE / 6u);             /* (CPU_HZ is a multiple of 3) */
+    uint32_t n = S.cycles / (CPU_HZ / 3u);
+    S.cycles %= CPU_HZ / 3u;
+    while (n--) {
+        if (!S.step) { render_step(audible, S.out); S.step = STEP; }
+        float v = S.out[STEP - S.step--] * GAIN;
+        S.dc += (v - S.dc) * 0.0026f;                    /* 20 Hz */
+        v -= S.dc;
+        if (s_wr - s_rd < BACKLOG) s_ring[s_wr++ % RING] = (int16_t)(v > 32767.f ? 32767.f : v < -32768.f ? -32768.f : v);
+    }
+}
+void mm6_music9_mix(int16_t *out, size_t count)
+{
+    for (size_t i = 0; i < count && s_rd != s_wr; ++i) {
+        int v = out[i] + s_ring[s_rd++ % RING];
+        out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
+}
+/* the record is empty while nothing plays; in it, all offsets are inside the one archive load() accepts */
+static int ss_get(uint8_t *out, int cap)
+{
+    int idle = !S.song;
+    for (int i = 0; i < SE_VOICES; ++i) idle &= !S.e[i].on;
+    if (idle) return 0;
+    if (cap < (int)sizeof S) return -1;
+    memcpy(out, &S, sizeof S);
+    return (int)sizeof S;
+}
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof S); }
+static int ss_set(const uint8_t *in, int len)
+{
+    if (!ss_valid(in, len)) return 0;
+    memset(&S, 0, sizeof S);
+    S.fade = 1.f;
+    s_rd = s_wr;
+    if (len && D) {
+        memcpy(&S, in, sizeof S);
+        if (S.step > STEP) S.step = 0;
+        for (int c = 0; c < SEQS; ++c) {
+            Seq *q = &S.q[c];
+            int ok = q->base <= q->end && q->end <= FILE_SIZE;
+            for (int i = 0; i < VOICES; ++i) ok &= q->v[i].wave < s_waves && q->v[i].track < TRACKS && q->v[i].a < 128 && q->v[i].r < 128;
+            if (!ok) { memset(&S, 0, sizeof S); S.fade = 1.f; return 0; }
+        }
+        for (int i = 0; i < SE_VOICES; ++i) if (!se_of(S.e[i].id)) S.e[i].on = 0;
+    }
+    return 1;
+}
+void mm6_music9_register(void)
+{
+    mm6_music9_stop();
+    nes_mod_register_presentation_savestate_hook("mm6.music9", ss_get, ss_set);
+    nes_mod_register_savestate_validator("mm6.music9", ss_valid);
+}

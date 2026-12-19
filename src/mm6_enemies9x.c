@@ -23,6 +23,7 @@
 #include "mm6_enemies9x.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
+#include "mm6_music9.h"
 #include "mm6_select.h"
 #include "mm6_shop.h"
 #include <stdio.h>
@@ -609,6 +610,9 @@ int mm6_en9x_build(void)
     return n;
 }
 
+/* an MM9 sound, or the MM6 one that stands in for it without MM9's sound file */
+#define SFX9(id, mm6) do { if (!mm6_music9_sfx(id)) SOUND(mm6); } while (0)
+
 /* ---- moving blocks ----------------------------------------------------------- */
 enum { B_WAIT, B_PRESS, B_DIP, B_START, B_MOVE };
 #define HEAD 12                                          /* Mega Man's half height (MM6 hitbox $00) */
@@ -632,6 +636,7 @@ static void ai_block(Obj *o)
         break;
     case B_START:
         o->vy = up ? -0x180 : 0x180; o->phase = B_MOVE;
+        mm6_music9_sfx(up ? SE9_BLOCK_UP : SE9_BLOCK_DOWN);
         /* fallthrough */
     default:
         o->aux = (o->aux + 1) & 15;
@@ -701,7 +706,7 @@ static void ai_gab(Obj *o)
     box(o, 6, 3, 16, 8);
     if (v && v != 0x20 && v != 0x30 && v != 0x40) {
         if (v >> 4 == 1) o->timer = 0x78;
-        else { SOUND(0x35); o->fate = 1; return; }
+        else { SFX9(SE9_HIT, 0x35); o->fate = 1; return; }
     }
     int x, y; en_player_pos(&x, &y);
     y += HEAD;
@@ -765,7 +770,7 @@ static void ai_spider(Obj *o)
         o->y += o->vy; o->timer += o->vy >> 8; o->vy += 0x40;
         if (o->timer >= 14 && en_count(o->stage, T_SPIDER) < 7) { child(o, px(o->x), feet(o) - 7, 0, SP_THREAD); o->timer = 0; }
         down = floor_at(o, px(o->x)) | floor_at(o, px(o->x) - 14) | floor_at(o, px(o->x) + 13);
-        if (down) { o->phase = SP_LAND; o->timer = 20; o->vy = 0; SOUND(0x3B); spider_choose(o, 1); }
+        if (down) { o->phase = SP_LAND; o->timer = 20; o->vy = 0; SFX9(SE9_LANDING, 0x3B); spider_choose(o, 1); }
         break;
     case SP_LAND:
         if (o->aux & 0x10) en_face_player(o);
@@ -797,7 +802,7 @@ static void ai_spider(Obj *o)
         down = floor_at(o, px(o->x)) | floor_at(o, px(o->x) - 15) | floor_at(o, px(o->x) + 14);
         if (!down) break;
         if (o->aux & 1) { o->aux &= ~1; o->phase = SP_JUMP; break; }
-        SOUND(0x3B); o->phase = SP_LAND; o->timer = 20; spider_choose(o, 0); o->aux |= 0x10;
+        SFX9(SE9_LANDING, 0x3B); o->phase = SP_LAND; o->timer = 20; spider_choose(o, 0); o->aux |= 0x10;
         break;
     }
 }
@@ -833,7 +838,7 @@ static void ai_cannon(Obj *o)
         o->x += o->vx; o->y += o->vy; o->vy += 0x40;
         if (px(o->y) >= 0 && (wall(o, px(o->x), px(o->y)) || touches_player(o, 10, 8))) {
             o->phase = CA_BURST; o->timer = 12; o->vx = o->vy = 0; box(o, 0xD, 4, 32, 32);
-            SOUND(0x27); en_show_burst(o);
+            SFX9(SE9_EXPLOSION, 0x27); en_show_burst(o);
         }
         return;
     }
@@ -850,7 +855,7 @@ static void ai_cannon(Obj *o)
         int a = cannon_aim(o);
         o->vx = a; o->phase = CA_FIRE; o->timer = 3;
         child(o, px(o->x) + (o->right ? mx[a] : -mx[a]), feet(o) - my[a], o->right, CA_BALL | a);
-        SOUND(0x27);
+        SFX9(SE9_CANNON, 0x27);
     }
     en_hold(o, o->timer ? o->vx & 3 : 4 + (o->vx & 3));
     if (!o->timer) { o->phase = CA_WAIT; o->timer = 0x5A; o->aux = 8; } else --o->timer;
@@ -889,12 +894,12 @@ static void ai_jump(Obj *o)
         int top = feet(o) - 30;
         if (top >= 0 && wall(o, px(o->x), top)) { if (o->vy < 0) o->vy = 0; set_feet(o, (top & ~15) + 16 + 30); }
         if (o->phase == JU_UP && o->vy >= 0) {
-            o->phase = JU_DOWN; o->timer = 6; SOUND(0x27);
+            o->phase = JU_DOWN; o->timer = 6; SFX9(SE9_CANNON, 0x27);
             child(o, px(o->x), feet(o) - 28, 0, JU_SHOT); child(o, px(o->x), feet(o) - 28, 0, JU_SHOT | 1);
         }
         en_hold(o, o->phase == JU_UP ? 2 : o->timer ? 3 : 4);
         if (o->timer) --o->timer;
-        if (o->vy > 0 && floor_at(o, px(o->x))) { o->phase = JU_LAND; o->timer = 8; o->vy = 0; SOUND(0x3B); }
+        if (o->vy > 0 && floor_at(o, px(o->x))) { o->phase = JU_LAND; o->timer = 8; o->vy = 0; SFX9(SE9_LANDING, 0x3B); }
         break; }
     default:
         en_hold(o, 1);
@@ -1006,7 +1011,7 @@ static void ai_bard(Obj *o)
         }
         if (!broken) return;
         for (int i = 0; i < 4; ++i) child(o, px(o->x), px(o->y), 0, BA_BIT | i);
-        SOUND(0x35); o->fate = 2;
+        SFX9(SE9_BIRD, 0x35); o->fate = 2;
         return;
     }
     if (o->phase == BA_BIRD) {
@@ -1127,7 +1132,7 @@ static void ai_ele_ball(Obj *o)
     uint8_t *m = sram();
     int bound = o->kd->type == T_ELE_B, cam = (px(o->x) >> 8) << 8, home = cam + ELE_X - 60;
     W(O_INBOX + o->slot, 0);
-    if (!m[SR_STATE] || m[SR_STATE] == EL_DIE) { SOUND(0x27); o->fate = 5; return; }   /* goes with its elephant */
+    if (!m[SR_STATE] || m[SR_STATE] == EL_DIE) { SFX9(SE9_EXPLOSION, 0x27); o->fate = 5; return; }   /* goes with its elephant */
     box(o, 6, 4, 26, 26);
     if (o->phase == EL_BALL) {
         o->aux = 0; o->timer = 0; en_hold(o, EF_BALL);
@@ -1220,7 +1225,7 @@ static void ai_elephant(Obj *o)
     int hit = en_take_hits(o);
     if (hit == 1) m[SR_FLASH] = 3;
     o->flash = 0;                                        /* (the body cannot blink: it turns white) */
-    if (hit == 2) { o->fate = 0; o->hp = 1; o->phase = m[SR_STATE] = EL_DIE; o->timer = 8; o->hidden = 1; SOUND(0x27); return; }
+    if (hit == 2) { o->fate = 0; o->hp = 1; o->phase = m[SR_STATE] = EL_DIE; o->timer = 8; o->hidden = 1; SFX9(SE9_EXPLOSION, 0x27); return; }
     int f = 0, ball = m[SR_BALL], bx = en_slot_kind(ball) == o->kd->type && R(O_PHASE + ball) >= EL_BALL && R(O_PHASE + ball) < EL_TRUNK ? px(en_get_x(ball)) : -1;
     if (bx < 0 && o->phase < EL_I0) {                    /* the ball is gone (no object was free): a new one */
         int s = child(o, cam + ELE_X - 60, feet(o) + ELE_FEET - 14, 0, EL_BALL);
@@ -1234,7 +1239,7 @@ static void ai_elephant(Obj *o)
     case EL_A3: if (bx >= 0 && bx < cam + 60) { o->phase = EL_I0; o->timer = 9; } break;
     case EL_I0:
         if (--o->timer) break;
-        o->phase = EL_I1; SOUND(0x3B);
+        o->phase = EL_I1; SFX9(SE9_ELEPHANT, 0x3B);
         { int s = child(o, cam + ELE_X - 48, feet(o) - 21, 0, EL_TRUNK); if (s >= 0) W(O_AUX + s, o->slot); }
         break;
     case EL_I1:
@@ -1308,7 +1313,7 @@ static void con_shot(Obj *o, int kind)                       /* 0 past him, 1 sh
 {
     int x, y, t, sx = px(o->x) + (o->right ? 24 : -24); en_player_pos(&x, &y);
     int s = child(o, sx, feet(o) - 23, o->right, C_AIR), d = x - sx;
-    SOUND(0x27);
+    SFX9(SE9_FOE_CEMENT, 0x27);
     if (s < 0) return;
     if (kind == 2) { en_set_speed(s, o->right ? 0x200 : -0x200, 0); return; }
     int v = rise(kind == 3 ? 0x3800 : 0x1000, &t), dir = d < 0 ? -1 : 1;
@@ -1395,7 +1400,7 @@ static void ai_con_body(Obj *o)
         en_hold(o, 8 + (R(0xF3) >> 1 & 1));
         o->x += o->vx;
         if (!con_wall(o, 14)) break;
-        SOUND(0x3B); o->vy = -0x500; o->vx = o->right ? -0x80 : 0x80; o->phase++;
+        SFX9(SE9_BODY, 0x3B); o->vy = -0x500; o->vx = o->right ? -0x80 : 0x80; o->phase++;
         break;
     case CM_RUN << 4 | 3:
         o->y += o->vy; o->x += o->vx; o->vy += 0x40;
@@ -1433,7 +1438,7 @@ static void ai_con_body(Obj *o)
         big = 1; en_hold(o, 4);
         o->y += o->vy; o->vy += 0x40;
         if (!floor_at(o, px(o->x))) break;
-        SOUND(0x3B); o->vy = 0; o->timer = 48; o->phase++;
+        SFX9(SE9_BODY, 0x3B); o->vy = 0; o->timer = 48; o->phase++;
         /* fallthrough */
     case CM_JUMP << 4 | 5:
         big = 1; en_hold(o, o->timer > 45 ? 6 : o->timer > 42 ? 5 : o->timer > 39 ? 7 : 5);
@@ -1462,7 +1467,7 @@ static void con_stop_shots(const Obj *o)
     for (int s = 1; s <= 3; ++s) {
         uint8_t t = R(O_TYPE + s);
         if (t < 0x09 || t > 0x0F || abs(px(en_get_x(s)) - px(o->x)) > 11 || abs(px(en_get_y(s)) - px(o->y)) > 10) continue;
-        W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); SOUND(0x27);
+        W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); SFX9(SE9_REFLECT, 0x27);
         CTRACE("block stops shot\n");
     }
 }
@@ -1489,7 +1494,7 @@ static void ai_con_shot(Obj *o)
         e = px(o->y) + (o->vy < 0 ? -7 : 7);
         if (e < 240 && wall(o, px(o->x), e)) { hit = 1; o->y = (int32_t)(o->vy < 0 ? (e & ~15) + 16 + 8 : (e & ~15) - 8) * 256; }
         if (!hit) break;
-        o->vx = o->vy = 0; o->right = 0; o->phase = C_HARDEN; o->timer = 8; SOUND(0x3B); ++m[SC_LANDED];
+        o->vx = o->vy = 0; o->right = 0; o->phase = C_HARDEN; o->timer = 8; SFX9(SE9_CONGEAL, 0x3B); ++m[SC_LANDED];
         CTRACE("block at %d,%d\n", px(o->x) & 255, px(o->y));
         break; }
     case C_HOLD:

@@ -29,6 +29,8 @@
 #include "mm6_shop.h"
 #include "mm6_coop.h"
 #include "mm6_enemies9x.h"
+#include "mm6_music.h"
+#include "mm6_music9.h"
 #include "mm6_proto.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
@@ -47,6 +49,8 @@
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 enum { PAD_A = 0x80, PAD_B = 0x40, PAD_UP = 8, PAD_DOWN = 4, PAD_LEFT = 2, PAD_RIGHT = 1 };
 enum { SFX_CURSOR = 0x32, SFX_OK = 0x33, SFX_ERROR = 0x38, SFX_ITEM = 0x2F, SFX_BEAM = 0x2A };
+/* the shop's own sounds: MM9's, MM6's without its sound file */
+static void sfx(int mm9, int mm6) { if (!mm6_music9_sfx(mm9)) cyc_mod_poke(0xDC, (uint8_t)mm6); }
 enum { LIVES = 0xA9, ETANKS = 0x06A1, BALANCER = 0x0696, HP = 0x03E5, BLINK = 0xA2,
        P_XPAGE = 0x046F, P_X = 0x0486, P_YPAGE = 0x04B4, P_Y = 0x04CB, P_VYSUB = 0x05B1, P_VY = 0x05C8,
        PAL_BUF = 0x0360, PAL_DIRTY = 0x46, OAM = 0x0200 };
@@ -476,7 +480,8 @@ void mm6_shop_show(void)
     S.open = 1; S.cursor = 0; S.mode = M_SAY; S.say = SAY_WELCOME; S.shown = S.own.screws;
     S.tick = S.turn_tick = 0; S.roll_turn = S.mega_turn = 0;
     S.closing = 0;
-    W(0xDC, SFX_OK);
+    mm6_music_shop(1);
+    sfx(SE9_SELECT, SFX_OK);
     go_black();
 }
 static void close_shop(void)
@@ -487,6 +492,7 @@ static void close_shop(void)
     for (int i = 0; i < OAM_BYTES; ++i) W(OAM + i, S.oam[i]);
     W(PAL_DIRTY, 1);
     S.open = 0;
+    mm6_music_shop(0);
 }
 static void buy(int i)
 {
@@ -526,21 +532,21 @@ void mm6_shop_select_frame(uint8_t pressed)
     if (S.mode == M_ASK) {
         if (pressed & PAD_A) {
             S.mode = M_SAY;
-            if (S.own.screws < k_item[S.cursor].price) { S.say = SAY_POOR; W(0xDC, SFX_ERROR); }
-            else { buy(S.cursor); S.say = SAY_THANKS; W(0xDC, SFX_ITEM); }
+            if (S.own.screws < k_item[S.cursor].price) { S.say = SAY_POOR; sfx(SE9_ERROR, SFX_ERROR); }
+            else { buy(S.cursor); S.say = SAY_THANKS; sfx(SE9_BUY, SFX_ITEM); }
             redraw = 1;
-        } else if (pressed & PAD_B) { S.mode = M_SAY; S.say = SAY_NO; W(0xDC, SFX_CURSOR); redraw = 1; }
-    } else if (pressed & PAD_B) { W(0xDC, SFX_OK); S.closing = 1; go_black(); return; }
+        } else if (pressed & PAD_B) { S.mode = M_SAY; S.say = SAY_NO; sfx(SE9_CANCEL, SFX_CURSOR); redraw = 1; }
+    } else if (pressed & PAD_B) { sfx(SE9_CANCEL, SFX_OK); S.closing = 1; go_black(); return; }
     else if (pressed & PAD_A) {
-        if (full(S.cursor)) { S.mode = M_SAY; S.say = SAY_FULL; W(0xDC, SFX_ERROR); }
-        else { S.mode = M_ASK; W(0xDC, SFX_CURSOR); }
+        if (full(S.cursor)) { S.mode = M_SAY; S.say = SAY_FULL; sfx(SE9_ERROR, SFX_ERROR); }
+        else { S.mode = M_ASK; sfx(SE9_SELECT, SFX_CURSOR); }
         redraw = 1;
     } else if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) {
         int c = S.cursor;
         if (pressed & (PAD_UP | PAD_DOWN)) c = (c + 5) % 10;
         else c = c / 5 * 5 + (c % 5 + (pressed & PAD_RIGHT ? 1 : 4)) % 5;
         S.cursor = (uint8_t)c; S.mode = M_BROWSE;
-        W(0xDC, SFX_CURSOR);
+        sfx(SE9_CURSOR, SFX_CURSOR);
         redraw = 1;
     }
     if (redraw || !s_built) draw();

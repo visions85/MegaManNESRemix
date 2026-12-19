@@ -4,7 +4,7 @@ Source: the player's own Mega Man 9 (WiiWare, USA), decrypted and unpacked. No g
 repository: `src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
 
 Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9-concrete.route`
-(pad only, start to the boss room). DIR holds `st08.bin`, `shp.bin` (the shop), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), or is a folder above `02_0000000d/` or
+(pad only, start to the boss room). DIR holds `st08.bin`, `shp.bin` (the shop), `rockman9.brsar` (music and sounds; without it MM6's play), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), or is a folder above `02_0000000d/` or
 `game/02_0000000d/`. The option is optional: without it nothing else changes.
 
 ## State (2026-12-19)
@@ -12,13 +12,14 @@ Run: `--mm9-dir DIR --mm2-stage concrete`. Route: `tools/crossover/qa/routes/mm9
 | | |
 |---|---|
 | Concrete Man (st08, crossover stage 83) | terrain, ladders, spikes, camera rooms, two checkpoints, boss doors |
-| Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only. Not in: MM9's sounds for them ($38 / $39) |
+| Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only |
 | Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`); the 3 screws are E-tank objects of their own kinds (`mm6_tanks.c`, `mm6_shop.c`). They stay where they are placed; not checked: whether MM9 lets placed items fall |
 | Shop and screws | done (`src/mm6_shop.c`, below) |
 | Enemies | done, all seven kinds (below) |
 | Boss | done: Concrete Man (below) |
 | Weapon | done: Concrete Shot (below) |
-| Not done in it | his own intro screen (MM6's stock one is shown), music and MM9's sounds, stage select entry, water and waterfall animation, things drawn in front of the player |
+| Music and sounds | done (`src/mm6_music9.c`, below) |
+| Not done in it | his own intro screen (MM6's stock one is shown, with MM9's tune), stage select entry, water and waterfall animation, things drawn in front of the player |
 | Other seven Robot Masters (76-82), Wily 1-4 | numbers reserved for 76-82; no routes |
 
 ## Stage file (stNN.bin, big-endian)
@@ -115,10 +116,29 @@ An enemy it kills becomes a falling block where it was; one that survives takes 
 - Ownership is `s9_concrete`, not a bit of the beaten mask (64 bits, stage 83). Save: byte 50, still version 17.
 - Menu: its own column MM9 at the right end, so last in the L / R order.
 - Differs from MM9: every ordinary enemy up to 40 px wide can become a block (MM9 lists 37 kinds); conveyor belts do not move
-  blocks; bosses take buster damage (1), as the boss weak to it in MM9 is not in; sounds are MM6's.
+  blocks; bosses take buster damage (1), as the boss weak to it in MM9 is not in.
 - Savestates belong to one build (the engine checks the patched cartridge), so ones from before the weapon do not load.
 - QA: `MM6_WPN_CONCRETE=1` owns it, with `MM6_WPN_EQUIP=50` it stays equipped. With the buster selected the pause menu opens on
   the row above the weapons: a route needs DOWN before LEFT / RIGHT scroll.
+
+## Music and sounds
+
+`src/mm6_music9.c`: a sequencer and sample player for `rockman9.brsar` (NW4R sound archive; its head comment has the format
+and the rules). Not a 2A03: MM9 plays short sampled pulse / triangle loops and drum samples from four sequences a song.
+
+- Songs: the stage, the boss fight, the stage start (also under MM6's boss intro), stage clear, weapon get, game over and the
+  shop (what played before comes back after it). Asked for by MM6's own requests (`mm9_song_for`, `mm6_music.c`); the other
+  stages need only their song's number there. The continue screen keeps its random pick of the six games.
+- Effects: the blocks, all enemies that have one in MM9, the boss, Concrete Shot (in every game's stages), the shop and screw
+  pickups. Mega Man's own sounds, enemy hits and the boss bar stay MM6's. `SFX9(mm9, mm6)` names the MM6 stand-in. The pit
+  robot's shot and rubble keep MM6's: no call for them was found in MM9's code.
+- MM9's rule is kept: an effect takes NES channels (music is silent on them meanwhile) and yields to a more important one.
+- Loudness: `GAIN` puts the stage music at the A-weighted level of the other games' (about 1,060 against 830-1,470).
+- Checked: pitch and time of the notes in recordings against a separate decoder of the sequences (best at 0 ms and at the
+  right key); not against a recording of the real MM9. State: `mm6.music9`, empty while nothing plays.
+- Trap: the waves sound an octave above their key numbers (key 60 plays 523 Hz), so sequence keys read an octave low.
+- Trap: a wave's loop end is the last sample played, not one past it.
+- QA: `MM6_MUSIC_DEBUG=1` prints each song and effect; record with `--wav-out`.
 
 ## Item shop and screws
 

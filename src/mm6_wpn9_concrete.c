@@ -12,6 +12,7 @@
  * became of it); hardened it is a platform object (wpn_plat_*): phase $060D below, timer $0624, y speed $05F6.$05DF,
  * $03CE = 1 once Mega Man is out of it (solid only then). */
 #include "mm6_weapons_ai.h"
+#include "mm6_music9.h"
 #include <stdlib.h>
 
 #define K 50
@@ -54,7 +55,7 @@ static void harden(int32_t x, int32_t y, int phase)
     put(s, x, y);
     W(O_PHASE + s, phase); W(O_TIMER + s, 8); W(O_HITBOX + s, wpn_hitbox(16, 16));
     wpn_plat_frame(s, K, 0, A_HARDEN);
-    SOUND(0x3B);
+    if (!mm6_music9_sfx(SE9_CONGEAL)) SOUND(0x3B);
 }
 
 static int fire(int k)
@@ -72,6 +73,7 @@ static int fire(int k)
         wpn_set_speed(s, right ? 0x380 : -0x380, 0);
     }
     wpn_use(k, 2);
+    if (!mm6_music9_sfx(SE9_CEMENT_SHOT)) SOUND(0x23);
     return 1;
 }
 
@@ -166,5 +168,5 @@ static void platform(int s)
     wpn_plat_frame(s, K, 0, anim);
 }
 
-static const WpnDef k_def = {fire, shot, 0, platform, 0, rubble_only};
+static const WpnDef k_def = {fire, shot, 1, platform, 0, rubble_only};
 const WpnDef *mm6_wpn9_concrete(void) { return &k_def; }

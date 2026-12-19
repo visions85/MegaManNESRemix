@@ -1,6 +1,6 @@
 /* Mega Man 9 stages in the crossover (crossover stages 76-83 = MM9 stages st01-st08: magma hornet galaxy
  * tornado jewel splash plug concrete). Only Concrete Man has a route so far; terrain, and its
- * blocks, items, enemies and boss (mm6_enemies9x.c); no MM9 music yet.
+ * blocks, items, enemies and boss (mm6_enemies9x.c), music and sounds (mm6_music9.c).
  *
  * The data: --mm9-dir DIR, the player's own unpacked MM9 (WiiWare, USA) stage files, read at start and
  * checked by FNV. Nothing of them is in this source, which holds offsets and the decoded routes only.
@@ -31,6 +31,7 @@
 #include "mm6_crossover9.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
+#include "mm6_music9.h"
 #include "mm6_shop.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
@@ -102,7 +103,7 @@ int mm6_crossover_set_mm9_dir(const char *dir)
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) mm6_shop_load(path);
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) { mm6_shop_load(path); mm6_music9_load(path); }
                 any = 1;
                 break;
             }
