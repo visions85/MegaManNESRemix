@@ -741,6 +741,12 @@ static int mm4_switch_kind(int s, int page, int x16, int y16)
         int mt = mm4_metatile_id(s, page, x16, y16);
         if (mt == 0x09 || mt == 0x8C) return 5;
     }
+    if (s == 4 && nib) {   /* Ring's first hive room: MM4's 32x32 blocks $29 $2A $2B $32 $3A (3D:$A8BE, fixed $D691) */
+        const M4Layout *L = mm6x4_layout(s);
+        int blk = (y16 >> 1) * 8 + (x16 >> 1);
+        if (L && page >= 0 && page < L->pages && L->screen[page] == 0x0A &&
+            (blk == 0x29 || blk == 0x2A || blk == 0x2B || blk == 0x32 || blk == 0x3A)) return SW_RING_HIVE;
+    }
     return 0;
 }
 /* [E3] MM4 metatile id of an MM6 page's cell (bank stage | $20 at $A000: $B500 the

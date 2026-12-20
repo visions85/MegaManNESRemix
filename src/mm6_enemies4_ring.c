@@ -203,6 +203,7 @@ void mm6_tick4_ring(void)
 {
     uint8_t *r = en_stage_ram();
     int k = 20;
+    if (R(O_TYPE + 0) == 0x03) mm6_crossover_unswitch_group(k, SW_RING_HIVE);   /* a restart closes the hive's floor (MM4 clears $3E) */
     /* bridges active last frame but not this one: draw their cells back */
     for (int i = 0; i < 3; ++i) {
         int rec = r[6 + 2 * i] - 1, page = r[7 + 2 * i], live = 0;
@@ -449,9 +450,17 @@ static void eddie(Obj *o)
  *   random 6/10/16/16 frames out and as many back, and SLEEPS (inert: no contact);
  *   the first bit home deletes itself and wakes it at anim phase 1, tick 0; at tick 4
  *   the core goes and the hive closes (sub $52, shape $93, its 121 frames again).
- * phase: 0 closed, 1 open; $80 core out, $81 asleep, $82 closing; $C0 | dir bit:
+ * Death (transform $3A, 3D:$A877): on screen $0A one 32x32 block of the machine and of the
+ *   floor under it is blanked a frame, and after the fifth they are open ($3E: the way
+ *   down); then, on any screen, the $3C spawner (5 frames later on screen $0A, from
+ *   (80, 192); at once elsewhere) with the explosions of the pillar's death (pl_child).
+ *   Here the five blocks go together on the fifth frame (cells share ids by picture);
+ *   a restart closes the floor again (MM4 clears $3E), mm6_tick4_ring.
+ * phase: 0 closed, 1 open; $90 destroyed (timer = frames); $80 core out, $81 asleep, $82 closing; $C0 | dir bit:
  * timer = frames left, aux = duration (bit 7: returning). */
-enum { HV_CLOSED, HV_OPEN, HV_CORE = 0x80, HV_SLEEP, HV_CLOSE, HV_BIT = 0xC0 };
+enum { HV_CLOSED, HV_OPEN, HV_CORE = 0x80, HV_SLEEP, HV_CLOSE, HV_DEAD = 0x90, HV_BIT = 0xC0 };
+enum { PR_MINION = 0x80, PR_BREAK = 0x90, PR_DEATH = 0xA0, PR_BLAST = 0xB0, PR_MINION_ON = 0xC0, PR_DEBRIS = 0xD0 };   /* pl_child's roles */
+static void pl_child(Obj *o);
 static int find_same(const Obj *o, int phase)
 {
     for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s)
@@ -506,8 +515,23 @@ static void hive_core(Obj *o)
         W(O_PHASE + s, HV_BIT); W(O_TIMER + s, dur); W(O_AUX + s, dur);
     }
 }
+static void hive_dead(Obj *o)
+{
+    int opens = o->kd && mm6_crossover_cell_at(o->stage, (px(o->x) & ~255) + 72, 200, SW_RING_HIVE, NULL) >= 0;   /* screen $0A */
+    o->cls = 0; o->hidden = 1;
+    W(O_INBOX + o->slot, 0);
+    if (opens) {
+        if (++o->timer < 5) return;
+        mm6_crossover_switch_group(o->stage, SW_RING_HIVE);
+        o->x = (int32_t)((px(o->x) & ~255) + 0x50) << 8; o->y = 0xC0 << 8;
+    }
+    o->phase = PR_DEATH; o->timer = opens ? 5 : 0; o->aux = 0;
+}
 static void hive(Obj *o)
 {
+    int role = o->phase & 0xF0;
+    if (o->phase == HV_DEAD) { hive_dead(o); return; }
+    if (role == PR_DEATH || role == PR_BLAST || role == PR_DEBRIS) { pl_child(o); return; }
     if (o->phase >= HV_BIT) { hive_bit(o); return; }
     if (o->phase >= HV_CORE) { hive_core(o); return; }
     if (o->phase == HV_CLOSED) {
@@ -525,6 +549,7 @@ static void hive(Obj *o)
         en_anim(o, 0x53, o->timer++, 1);
     }
     en_take_hits(o);
+    if (o->fate == 1) { o->fate = 0; o->hp = 1; o->phase = HV_DEAD; o->timer = o->aux = 0; o->cls = 0; o->hidden = 1; }
 }
 
 /* ---- $24 pillar mid-boss, $25 minions, $26 segments (3D:$A33B-$A5CE) ----------
@@ -569,7 +594,6 @@ static void hive(Obj *o)
  *   $3B (aux = chain stage, timer = wave delay), $D0 debris (timer = anim clock);
  *   en_stage_ram [12] segment type, [14] split line. */
 enum { PL_CAM, PL_WAIT, PL_RISE, PL_DROP, PL_BOB, PL_FIGHT };
-enum { PR_MINION = 0x80, PR_BREAK = 0x90, PR_DEATH = 0xA0, PR_BLAST = 0xB0, PR_MINION_ON = 0xC0, PR_DEBRIS = 0xD0 };
 enum { PL_RAM_SEG = 12, PL_RAM_LINE = 14 };
 #define PL_SCREEN 0x1A
 void mm6x4_bg_row(int k, int row, const uint8_t c[3]);
