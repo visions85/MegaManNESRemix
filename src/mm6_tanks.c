@@ -479,10 +479,14 @@ static int on_pickup(uint16_t addr)
  * for the E-tank object, 0 = no tank.
  * Mixes $DF, $E0 and the frame count. Not $E1 / $E2: MM6's random routine (3E:C88D) uses $E1 as scratch, which
  * leaves $E2 at 0 and $E1 one of 4 values. Never a W- and an M-tank at once (one plate tile). */
+unsigned mm6_tanks_random(void)
+{
+    return (((uint32_t)R(0xDF) << 16 | (uint32_t)R(0xE0) << 8 | R(0xF3)) * 0x9E3779B1u) >> 16;
+}
 int mm6_tanks_drop_roll(int n)
 {
     if (!s_on || cyc_mod_isolated()) return 0;
-    uint32_t r = (((uint32_t)R(0xDF) << 16 | (uint32_t)R(0xE0) << 8 | R(0xF3)) * 0x9E3779B1u >> 16) % (uint32_t)n;
+    unsigned r = mm6_tanks_random() % (unsigned)n;
     int plate_free = !mm6_shop_plate_busy();                        /* Eddie's */
     if (r < 12) return plate_free && alive(K_M) < 0 ? MM6_TANKS_DROP_W : 0;
     if (r < 20) return MM6_TANKS_DROP_E;

@@ -604,7 +604,7 @@ static void eddie_gift(void)
 {
     static const struct { uint8_t weight, type, kind; } k_gift[7] = {   /* MM9's items 0-4, 7, 8 */
         {76, 0x38, 0}, {40, 0x39, 0}, {48, 0x49, 0}, {24, 0x4A, 0}, {18, 0x37, 0}, {32, 0x1D, MM6_TANK_SCREW_S}, {18, 0x1D, MM6_TANK_SCREW_L}};
-    int r = R(0xE1), i = 0;                                   /* MM6's random bytes $DF-$E2 */
+    int r = mm6_tanks_random() & 0xFF, i = 0;
     const char *qa = getenv("MM6_EDDIE_GIFT");
     while (i < 6 && r >= k_gift[i].weight) r -= k_gift[i++].weight;
     if (qa) i = atoi(qa) % 7;
@@ -653,7 +653,7 @@ static void unhide(void)
 static int on_no_drop(uint16_t addr)
 {
     (void)addr;
-    if (cyc_mod_isolated() || !mm6_shop_drop_roll((unsigned)R(0xE1) << 8 | R(0xE2))) return 0;
+    if (cyc_mod_isolated() || !mm6_shop_drop_roll(mm6_tanks_random())) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
     W(0x03FC + r.x, 0xFE);

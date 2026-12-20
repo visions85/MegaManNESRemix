@@ -17,6 +17,7 @@ void mm6_tanks_button(int seat);
 int mm6_tanks_busy(void);                     /* an in-play refill freezes the game */
 /* enemy drops: object type $1D with one of these in $03FC is a dropped W- / E- / M-tank */
 enum { MM6_TANKS_DROP_W = 0xFF, MM6_TANKS_DROP_E = 0xFC, MM6_TANKS_DROP_M = 0xFB };
+unsigned mm6_tanks_random(void);              /* 16 random bits from MM6's RAM (read only; $E1 / $E2 alone are not random) */
 int mm6_tanks_drop_roll(int n);               /* 12 in n a W-tank, 8 an E-tank, 3 an M-tank, else 0 */
 /* host frame end: the W / M plate tile */
 void mm6_tanks_frame(void);

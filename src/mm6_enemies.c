@@ -2196,7 +2196,7 @@ static void small_explosion(int s, int stage, int local)
          * energy drops, as often per kill as mm6_tanks.c's on_drop */
         int n = s_force_drop1 >= 0 ? s_force_drop1 : en1_random(100), i = n < 65 ? -1 : n < 80 ? 0 : n < 95 ? 1 : n < 97 ? 2 : n < 99 ? 3 : 4;
         if (s_trace) fprintf(stderr, "[enemies] MM1 drop roll %d: %s\n", n, i < 0 ? "none" : "item");
-        if (i < 0 && mm6_shop_drop_roll((unsigned)R(0xE1) << 8 | R(0xE2))) {   /* [MM9] a screw */
+        if (i < 0 && mm6_shop_drop_roll(mm6_tanks_random())) {   /* [MM9] a screw */
             mm6_tanks_make_item(s, 0x1D, MM6_TANK_SCREW_S, px(o.x), R(O_Y + s));
             return;
         }
