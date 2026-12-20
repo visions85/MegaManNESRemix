@@ -156,7 +156,7 @@ const uint8_t *mm6_en9x_weapon_chr(void)
     const uint8_t *f = part(F_FNT, SET_WPN, &n);
     if (!f || n < 12 + N * 32) return NULL;                /* (no palette: its header is 12 bytes) */
     for (int i = 0; i < N * 64 && !done; ++i) {
-        unsigned c = f[12 + i / 2] >> (i & 1 ? 0 : 4) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
+        unsigned c = f[12 + i / 2] >> (i & 1 ? 4 : 0) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
         uint8_t *t = chr + i / 64 * 16 + (i >> 3 & 7);
         t[0] |= (uint8_t)((v & 1) << bit); t[8] |= (uint8_t)((v >> 1 & 1) << bit);
     }
