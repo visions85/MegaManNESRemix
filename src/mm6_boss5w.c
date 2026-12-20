@@ -145,6 +145,7 @@ int b5w_buster_selected(void)
 {
     int k = mm6_weapons_selected();
     if (k == 17 || k == 18 || k == 19) return 1;                  /* MM3's Rush (Coil / Jet / Marine) fires the buster */
+    if (mm6_controls_buster_out()) return 1;                      /* the X button: the buster, the weapon kept equipped */
     return !k && R(0x0699) == 0;                                  /* MM6's buster */
 }
 void b5w_barrier_class(Obj *o, int contact)

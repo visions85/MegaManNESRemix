@@ -372,6 +372,9 @@ void mm6_crossover_unswitch_group(int k, int group);
 #define SW_MM1_GONE 11
 /* [D5b] MM5 Dark Man 4's room (stage $0B screen 3): the ledge cells of 1B:$8F7F (switched = air; mm6_set5_crusher.c) */
 #define SW_DM4_LEDGE 12
+/* MM4 Ring Man screen $0A: the hive's machine and the floor under it, switched = air and blank once the hive
+ * is destroyed (3D:$A877; mm6_enemies4_ring.c) */
+#define SW_RING_HIVE 13
 int mm6x5_switch_kind(int s, int page, int x16, int y16);   /* [D5b] MM5 switch cells (0 none) */
 /* [E3] The cell of the group (0 = any) at world px (x, y) of stage k, switched or
  * not, or -1; *on (may be NULL) = 1 while it is switched. */

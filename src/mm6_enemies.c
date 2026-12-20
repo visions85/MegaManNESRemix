@@ -1420,6 +1420,7 @@ int en1_class(int stage, int x, int y)
     int page = x >> 8, x16 = (x & 255) >> 4, y16 = y >> 4;
     int ov = mm6x1_override(mm6x_mm1_stage(stage), page, x16, y16, NULL);   /* [S1] 0-9 */
     if (ov == 1 || ov == 2) return 1;
+    if (mm6x1_shut_behind(mm6x_mm1_stage(stage), page, x16, y16)) return 1;   /* the boss stays in his room */
     int c = mm6x1_cell(mm6x_mm1_stage(stage), page, x16, y16, NULL, NULL);
     return c < 0 ? 0 : c;
 }

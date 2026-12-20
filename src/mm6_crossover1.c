@@ -117,6 +117,7 @@ static int s_door_wide[NST];              /* door 1 is 2 cells wide (x 224-255) 
 static int s_blank[NST];                  /* an all-zero BG tile */
 static int8_t s_ov[NST][M4_MAX_PAGES][16][16];   /* override type per cell (-1 none) */
 static uint8_t s_ov_rec[NST][M4_MAX_PAGES][16][16];
+static uint16_t s_behind[NST][M4_MAX_PAGES];       /* rows of column 0 shut behind a boss door (mm6x1_shut_behind) */
 
 const M4Layout *mm6x1_layout(int s) { return s >= 0 && s < NST && s_have[s] ? &s_lay[s] : NULL; }
 const uint8_t *mm6x1_chr(int s) { return s_chr[s]; }
@@ -135,6 +136,15 @@ int mm6x1_override(int s, int page, int x16, int y16, int *rec)
     if (s < 0 || s >= NST || !s_have[s] || page < 0 || page >= s_lay[s].pages || x16 < 0 || x16 > 15 || y16 < 0 || y16 > 15) return -1;
     if (rec) *rec = s_ov_rec[s][page][y16][x16];
     return s_ov[s][page][y16][x16];
+}
+
+/* the shutter behind a boss door: solid in MM1 (an override record), left out of MM6's map because
+ * MM6's door closes itself and holds the player. MM1's own movers still need it: without it a boss
+ * walks out of his room through the doorway. */
+int mm6x1_shut_behind(int s, int page, int x16, int y16)
+{
+    if (s < 0 || s >= NST || !s_have[s] || page < 0 || page >= s_lay[s].pages || x16 != 0 || y16 < 0 || y16 > 15) return 0;
+    return s_behind[s][page] >> y16 & 1;
 }
 
 /* one 16x16 quarter (x16 / y16 & 1) of 32x32 metatile mt: tiles TL TR BL BR, palette, MM1 class */
@@ -311,6 +321,7 @@ static int build_stage(int s)
     /* override records -> cells (MM1 screens -> pages) */
     memset(s_ov[s], -1, sizeof s_ov[s]);
     memset(s_ov_rec[s], 0, sizeof s_ov_rec[s]);
+    memset(s_behind[s], 0, sizeof s_behind[s]);
     s_door_row[s] = -1; s_door_wide[s] = 0;
     int from_above = dir_of(S->desc[S->boss - 1]) == 'D';
     int door_pg = L->door_page;
@@ -319,8 +330,11 @@ static int build_stage(int s)
         int x2 = o[4] ? o[4] : 256, y2 = o[5] ? o[5] : 256, sc = o[1] - S->sc0;
         if (sc < 0 || sc >= L->pages || o[2] >= x2 || o[3] >= y2) continue;   /* empty: a flame pillar's slot */
         if (o[0] == 3 && sc == door_pg && y2 - o[3] == 64) { s_door_row[s] = (int8_t)(o[3] >> 4); s_door_wide[s] = o[2] <= 224; }
-        /* the shutter behind a boss door (MM6's door closes itself) */
-        if (o[0] == 1 && o[2] == 0 && x2 == 16 && sc > 0 && ((S->door1 != 0xFF && sc - 1 == S->door1) || (S->door2 != 0xFF && sc - 1 == S->door2))) continue;
+        /* the shutter behind a boss door (MM6's door closes itself): for MM1's movers only */
+        if (o[0] == 1 && o[2] == 0 && x2 == 16 && sc > 0 && ((S->door1 != 0xFF && sc - 1 == S->door1) || (S->door2 != 0xFF && sc - 1 == S->door2))) {
+            for (int y = o[3] >> 4; y < (y2 + 15) >> 4 && y < 16; ++y) s_behind[s][sc] |= (uint16_t)(1u << y);
+            continue;
+        }
         for (int y = o[3] >> 4; y < (y2 + 15) >> 4 && y < 16; ++y)
             for (int x = o[2] >> 4; x < (x2 + 15) >> 4 && x < 16; ++x) {
                 /* a boss room entered from above: its ceiling over the drop-in stays open */
@@ -402,6 +416,15 @@ static void beam_column(int s, int page)
 {
     if (R(0x03A0) != 0x03 || R(0x0486) != 0x80 || R(0x046F) != page || R(0x04B4)) return;
     if (beam_row(s, page, 7, 8, floor_cell) != beam_row(s, page, 8, 8, floor_cell)) W(0x0486, 0x7F);
+}
+
+/* The page before a boss room as a restart (MM6's $0684 after a death there, the rematch room): Bomb Man's and
+ * Elec Man's are open ladder shafts with no floor, where the teleport beam falls forever. MM1 restarts at
+ * checkpoint 2 (a floor): that page then. */
+int mm6x1_restart_page(int s, int page)
+{
+    if (s < 0 || s >= NST || !s_have[s] || s_lay[s].cp_start[1] <= 0 || s_lay[s].cp_start[1] >= page) return page;
+    return beam_row(s, page, 7, 8, floor_cell) < 0 ? s_lay[s].cp_start[1] : page;
 }
 
 /* ---- runtime ------------------------------------------------------------- */
@@ -764,10 +787,11 @@ void mm6x1_frame(int k)
             int now = R(0x0684) == L->cp_start[1] && L->cp_start[1] > 0 ? 2 : R(0x0684) == L->cp_start[0] && L->cp_start[0] > 0 ? 1 : 0;
             if (now < cp + 1) { W(0x0684, L->cp_start[cp]); W(0x0685, 0); W(0x0686, 0); }
         }
-    /* Elec Man: MM6 makes the page before the boss room ($0684 = boss page - 1) the restart, but
-     * that is the open ladder shaft, where the teleport beam falls forever; MM1 restarts at
-     * checkpoint 2 (a floor) */
-    if (s == ELEC && L->cp_start[1] > 0 && R(0x0684) == boss_page(s) - 1) { W(0x0684, L->cp_start[1]); W(0x0685, 0); W(0x0686, 0); }
+    /* MM6 makes the page before the boss room ($0684 = boss page - 1) the restart: not a shaft (Bomb, Elec) */
+    if (s < 6 && R(0x0684) == boss_page(s) - 1) {
+        int p = mm6x1_restart_page(s, R(0x0684));
+        if (p != R(0x0684)) { W(0x0684, p); W(0x0685, 0); W(0x0686, 0); }
+    }
 }
 
 /* ---- savestate ------------------------------------------------------------ */

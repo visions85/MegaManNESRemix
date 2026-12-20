@@ -26,6 +26,7 @@ int mm6x1_open_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t
  * a boss room's ceiling over its drop-in) and Fire Man's flame pillar slots
  * (empty until frozen) are -1 here. */
 int mm6x1_override(int s, int page, int x16, int y16, int *rec);
+int mm6x1_shut_behind(int s, int page, int x16, int y16);   /* the shutter behind a boss door (MM1's movers only) */
 /* QA / step F: override record i of stage s (type, screen, x1, y1, x2, y2), 0 past the end. */
 int mm6x1_override_record(int s, int i, uint8_t out[6]);
 /* BG CHR (256 tiles of the stage's CHR list at PPU $1000) and its 16 BG colours. */
@@ -37,6 +38,7 @@ int mm6x1_door_row(int s);
 int mm6x1_door_top(int s);
 /* MM6 teleport-in first floor test Y (3F:E092) for a restart page of stage s. */
 uint8_t mm6x1_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
+int mm6x1_restart_page(int s, int page);   /* page, or checkpoint 2's when page has no floor to land on */
 
 void mm6x1_frame(int k);                   /* per frame while crossover stage k (32-37, [S1] 63-66) is chosen */
 /* Gimmicks of the current MM1 stage (mm6_gimmick1.c, mm6_weapons):

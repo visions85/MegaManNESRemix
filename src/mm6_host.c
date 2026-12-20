@@ -38,10 +38,13 @@ static void audio_mix(void *ctx,int16_t *s,size_t n){(void)ctx;mm6_music_mix(s,n
 #include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
-/* buster: the X button (CYC_GAME_X) holds the plain buster whatever weapon is
- * equipped. 1 wanted, 2 on (B is held for the player while X is), 3 X let go
- * (the game sees B released: a charged shot fires), 4 put the stashed weapon
- * back (dispatch, a frame later). slide: the Y button (CYC_GAME_Y) is Down +
+/* buster: the X button (CYC_GAME_X) fires the plain buster whatever weapon is
+ * equipped, without unequipping it: 1 wanted, 2 on (B is held for the player
+ * while X is, and 38:856A runs MM6's buster routine 38:862C in place of the
+ * weapon's: mm6_controls_buster_fire), 3 X let go (the game sees B released:
+ * a charged shot fires), then idle. $0699, Mega Man's colours and tiles and
+ * the shots on screen are left alone. 4 is only met in an older save state
+ * (the weapon was swapped out then): it is put back. slide: the Y button (CYC_GAME_Y) is Down +
  * a fresh A for one frame; with A already held, A is let go for a frame first
  * (slide = 1: press next frame). tank: the Z button (CYC_GAME_Z) was pressed, the
  * equipped tank is used at the next dispatch (mm6_tanks.c). Offline only: X, Y
@@ -178,13 +181,9 @@ static int dispatch(uint16_t address) {
     if(tank){mm6_tanks_button(mm6_coop_seat());return 0;}
     if(S.buster==BUSTER_WANT){
         if(mm6_weapons_busy())return 0;
-        /* MM5 weapons share $0699 = $3E: keep mm6_weapons_cycle()'s own value for this one */
-        S.stash=(uint8_t)(R(0x699)>9?mm6_weapons_cycle(mm6_weapons_cycle(R(0x699),1),-1):R(0x699));
-        mm6_wname_hide();
-        if(S.stash)equip(0,1);
         S.buster=BUSTER_ON;return 0;
     }
-    if(S.buster==BUSTER_RESTORE){
+    if(S.buster==BUSTER_RESTORE){                   /* (a state saved by an older build) */
         if(mm6_weapons_busy())return 0;
         if(S.stash && !R(0x699))equip(S.stash,0);   /* the buster's shots stay out */
         S.buster=BUSTER_IDLE;S.stash=0;return 0;
@@ -194,12 +193,44 @@ static int dispatch(uint16_t address) {
     if(next!=current && equip(next,1))mm6_wname_show(weapon_name(next));
     return 0;
 }
+/* 38:856A, the player's per-frame fire dispatch (JMP through a table by
+ * $0699), while the X buster is on or just let go: $0699 reads 0 for that one
+ * dispatch, so it jumps to MM6's buster routine 38:862C, whose first
+ * instruction (hook mm6.controls.buster-entry) puts the weapon back before any
+ * of it runs (862C..86CD never reads $0699). Nothing is swapped: a charged
+ * shot's palette reload (C9EF with $AE) loads the equipped weapon's colours.
+ * Called first by mm6_weapons.c's own 856A hook too (whichever runs first);
+ * 1 = the buster runs this frame (the caller then leaves 856A to MM6). */
+static uint8_t s_buster_weapon;   /* $0699 while 856A..862C sees 0, 0 = none */
+int mm6_controls_buster_fire(void) {
+    if(s_buster_weapon)return 1;
+    if(!mm6_controls_buster_held() || !R(0x699) || R(0x9B))return 0;
+    s_buster_weapon=R(0x699);P(0x699,0);if(s_buster_weapon>9)mm6_weapons_buster_shot();return 1;
+}
+int mm6_controls_buster_held(void){return s_on && (S.buster==BUSTER_ON || S.buster==BUSTER_RELEASED);}
+int mm6_controls_buster_pressed(void){return s_on && S.buster>=BUSTER_WANT && S.buster<=BUSTER_RELEASED;}
+/* MM6 buster shots count as the buster whatever is equipped: X is on, or a buster shot (shot
+ * byte $1x: plain $11 .. full charge $13) is in slots 1-7 */
+int mm6_controls_buster_out(void){
+    if(mm6_controls_buster_held())return 1;
+    for(int s=1;s<=7;s++)if(R(0x3A0+s) && (R(0x583+s)&0xF0)==0x10)return 1;
+    return 0;
+}
+int mm6_controls_buster_tiles(uint8_t out[2048]){return s_cart && out && graphics(prg(0x38,0x96C7),0,out);}
+static int buster_fire(uint16_t address){(void)address;mm6_controls_buster_fire();return 0;}
+static int buster_entry(uint16_t address){
+    (void)address;
+    if(s_buster_weapon){P(0x699,s_buster_weapon);s_buster_weapon=0;}
+    return 0;
+}
 void mm6_controls_refresh(void) {
     int active=s_on || mm6_proto_enabled() || mm6_coop_enabled();
     nes_mod_set_function_hook_enabled("mm6.player.inventory",active);
     nes_mod_set_function_hook_enabled("mm6.controls.hurt",active);
     nes_mod_set_function_hook_enabled("mm6.controls.hurt-end",active);
     nes_mod_set_function_hook_enabled("mm6.controls.arrival",active);
+    nes_mod_set_function_hook_enabled("mm6.controls.buster",s_on);
+    nes_mod_set_function_hook_enabled("mm6.controls.buster-entry",s_on);
 }
 static void enabled(int on) {s_on=on!=0;mm6_wname_enable(s_on);for(int i=0;i<2;i++)s_players[i].previous=s_players[i].pending=0;mm6_controls_refresh();}
 static void input(void *ctx,uint8_t buttons[2]) {
@@ -227,7 +258,7 @@ static void input(void *ctx,uint8_t buttons[2]) {
         }
         else if(p->buster==BUSTER_WANT)p->buster=BUSTER_IDLE;
         else if(p->buster==BUSTER_ON)p->buster=BUSTER_RELEASED;
-        else if(p->buster==BUSTER_RELEASED)p->buster=BUSTER_RESTORE;
+        else if(p->buster==BUSTER_RELEASED)p->buster=BUSTER_IDLE;
     }
     mm6_menu_input(buttons);mm6_coop_input(buttons);
 }
@@ -249,7 +280,7 @@ static void require_all_games(void) {
     exit(1);
 }
 static void power(void *ctx) {
-    (void)ctx;require_all_games();memset(s_players,0,sizeof s_players);mm6_coop_power();mm6_proto_power();mm6_wide_power();free(s_cart);s_cart=NULL;
+    (void)ctx;require_all_games();memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_coop_power();mm6_proto_power();mm6_wide_power();free(s_cart);s_cart=NULL;
     mm6_crossover_power();
     mm6_select_power();
     s_size=cyc_mod_copy_cart_payload(NULL,0);
@@ -405,6 +436,8 @@ NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     nes_mod_register_function_entry_plugin("mm6.controls.hurt",0x84b0,hurt_begin);
     nes_mod_register_function_entry_plugin("mm6.controls.hurt-end",0x851a,hurt_end);
     nes_mod_register_function_entry_plugin("mm6.controls.arrival",0x802d,hurt_end);
+    nes_mod_register_function_entry_plugin("mm6.controls.buster",0x856a,buster_fire);
+    nes_mod_register_function_entry_plugin("mm6.controls.buster-entry",0x862c,buster_entry);
     nes_mod_register_savestate_hook("mm6.controls",get,set);nes_mod_register_savestate_validator("mm6.controls",valid);
     nes_mod_register_reset_callback(reset);nes_mod_register_activation_plugin("mega-man-6-usa.weapons",activate);
     nes_mod_register_activation_plugin("mega-man-6-usa.noflicker",no_flicker);

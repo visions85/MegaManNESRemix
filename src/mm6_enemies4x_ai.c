@@ -622,7 +622,10 @@ static void jaws(Obj *o)
     o->phase = INIT | pc << 4 | n6; o->aux = ph; o->vx = PACK(dir, v3); o->timer = tm;
     hold(o, sub, ph);
     o->cls = cls_of(0xF4, t, 0);
-    o->hitbox = (uint8_t)hitbox_of(0xF4);
+    /* MM4 touches at |dx| < 14, and the open jaws hang 14 px either side of the ladder: the gap he climbs
+     * through. The nearest MM6 box ($05, 8x8) reaches 16 px and closes it. $16 (4x7) reaches 12 px (MM6 may
+     * hold him 1 px off the ladder's middle) and keeps MM4's height; the closed jaws (10 px) still bite. */
+    o->hitbox = 0x16;
     en_take_hits(o);
     if (tracing()) fprintf(stderr, "[e4] $%02X s%X %04X,%02X pc %d ph %d tm %d dir %X\n", t, o->slot, px(o->x), px(o->y), pc, ph, tm, dir);
 }

@@ -166,6 +166,7 @@ static void floater(Obj *o)
     o->cls = 0x50;
     if (a) en_anim_hold(o, id, 11);
     rider = en_rider(o);
+    W(O_INBOX + o->slot, 0);                                 /* his next pass sets it again if he still stands there */
     if (o->phase == 2) { if (rider) o->phase = 3; return; }
     int32_t y0 = o->y;
     o->y += rider ? 0x80 : -0x180;

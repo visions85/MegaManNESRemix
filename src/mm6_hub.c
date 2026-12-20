@@ -392,7 +392,9 @@ void mm6_hub_frame(void)
         if (c == 0x8DFD && R(0x05B1) > 1) W_(0x05B1, 1);
         else if (c != 0x8DFD && c != 0x8DE2 && R(0x04CB) <= 0x30 && R(0x04CB) < S.ly) { W_(0x04CB, S.ly); S.land = 0; }
     }
-    if (S.slot != NONE || R(0xFB) == 0 || R(0x56) != 0 || !player_free()) return;
+    /* $FB = 0: a scroll between floors runs. The camera ($56) is not asked: it stands between the floor's two
+     * pages at most capsules */
+    if (S.slot != NONE || R(0xFB) == 0 || !player_free()) return;
     static int go = -2;
     if (go == -2) { const char *e = getenv("MM6_HUB_GO"); go = e && *e ? atoi(e) : -1; }
     if (go >= 0 && go <= MM6_HUB_RMS) {                              /* QA: straight into one capsule */

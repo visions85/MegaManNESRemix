@@ -289,6 +289,10 @@ void mm6_set3_frame(void)
     if (mm6_crossover_current() == DOC_NEEDLE && R(0x51) == 0) { gm_frame(); return; }
     if (mm6_crossover_current() != WILY3) return;
     uint8_t *ram = en_stage_ram();
+    /* the rows left behind (screen 11, the corridor to the boss): give their bytes back. Byte 12 (the last
+     * row's travel) is also the boss base's death state (b3w_dying): left set, Holograph Mega Man never
+     * started. Not on screen 12: there bytes 12-14 are the boss's. */
+    if (R(0x57) < 12 && ram[SR_PAGE] && ram[SR_PAGE] != (uint8_t)(R(0x57) + 1)) memset(ram + SR_ROW, 0, SR_SEEN - SR_ROW + 1);
     if (strips_live() && !(getenv("MM6_SET3_OFF") && *getenv("MM6_SET3_OFF"))) {
         W(0xF4, 1); W(0x0677, MM6_IRQ_A_ROW24); W(0x0672, k_row_y[0] - 8 - 1);
         ram[SR_ARMED] = 1;

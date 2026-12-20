@@ -32,6 +32,10 @@ void mm6_view_draw_adapter_head(uint32_t *out,int width,int origin,const Mm6Prot
 int mm6_view_adapter_head_mask(const Mm6ProtoBody *body,int x,int y);
 int mm6_view_panel_painting(void);
 int mm6_controls_hurt(void);
+int mm6_controls_buster_fire(void);   /* the X buster fires through 38:856A: 1 = MM6's buster runs */
+int mm6_controls_buster_held(void);   /* the X buster is on (held or just let go) */
+int mm6_controls_buster_out(void);    /* ...or one of its shots is out */
+int mm6_controls_buster_tiles(uint8_t out[2048]);   /* sprite CHR $1000-$17FF as the plain buster has it */
 void mm6_controls_refresh(void);
 int mm6_controls_restore_palette(void);
 int mm6_controls_restore_graphics(void);

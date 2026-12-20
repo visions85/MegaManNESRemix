@@ -611,12 +611,13 @@ void mm6_crossover_switch(int k, int i)
     uint8_t tl[4], alt[4];                    /* drawn and alternate tiles: TL, TR, BL, BR */
     for (int t = 0; t < 4; ++t) { tl[t] = s_tsa_copy[k][0x100 * t + c->id]; alt[t] = s_tsa_copy[k][0x1B00 + 0x100 * t + c->id]; }
     if (!memcmp(tl, alt, 4)) return;          /* same picture (Crash Bomber walls: the sprite was the wall) */
+    const int gem = c->group == 2 && mm6x_game_of(k) == 3;   /* Gemini's blocks: Doc Gemini's ids are shared */
     for (int j = 0; j < s_nsw[k]; ++j) {      /* every cell with this id (MM4 cells share ids) */
         const SwCell *d = &s_sw[k][j];
-        if (d->id != c->id || (j != i && mm23(k))) continue;   /* MM2 / MM3: one cell per id */
+        if (d->id != c->id || (j != i && mm23(k) && !gem)) continue;   /* MM2 / MM3: one cell per id */
         size_t off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         int dp = d->page - cyc_mod_peek(0x57);      /* [E3] Ring: ids shared across pages, */
-        const int own = c->group == 5 || mm6x_mm9_stage(k) >= 0;   /* (MM9: the two shutters look the same) */
+        const int own = c->group == 5 || gem || mm6x_mm9_stage(k) >= 0;   /* (MM9: the two shutters look the same) */
         if (dp == 1 && mm6x_mm9_stage(k) >= 8 && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;   /* (MM6 wraps the next page into the same nametable: en_put_cell) */
         if (own && (dp < 0 || dp > 1)) continue;   /* only the cell's page's nametable */
         for (size_t nt = 0; nt < 0x800; nt += 0x400)
@@ -729,6 +730,16 @@ typedef struct {
 } Stage;
 
 
+/* Doc Gemini's breakable blocks: which cells share an id. MM3 keeps one bit per block for
+ * the two pages of each parity ($0110, index (page & 1) << 5 | block; cleared at stage
+ * init only), so every second page shares. That takes 176 ids and MM6 has about 160 left:
+ * the blocks along the top and edge of the field go in pairs, one above the other. */
+static int gem3x_key(int page, int x16, int y16)
+{
+    int pair = page & 1 ? x16 >= 14 && y16 < 10 : x16 >= 8 && y16 < 6;
+    return (page & 1) << 8 | x16 << 4 | (pair ? y16 & ~1 : y16);
+}
+
 /* MM3 cells that change at run time: 1 = Proto Man's wall / floor (all at once when
  * he leaves; MM3 proto_man_wall_override + bank09 metatile clears: 32x32 blocks by
  * screen layout index), 2 = a Gemini breakable block (collision $70, one at a time). */
@@ -784,6 +795,12 @@ static int mm4_switch_kind(int s, int page, int x16, int y16)
     if (s == 4 && nib == 1) {                       /* [E3] Ring's bridge metatiles: group 5 */
         int mt = mm4_metatile_id(s, page, x16, y16);
         if (mt == 0x09 || mt == 0x8C) return 5;
+    }
+    if (s == 4 && nib) {   /* Ring's first hive room: MM4's 32x32 blocks $29 $2A $2B $32 $3A (3D:$A8BE, fixed $D691) */
+        const M4Layout *L = mm6x4_layout(s);
+        int blk = (y16 >> 1) * 8 + (x16 >> 1);
+        if (L && page >= 0 && page < L->pages && L->screen[page] == 0x0A &&
+            (blk == 0x29 || blk == 0x2A || blk == 0x2B || blk == 0x32 || blk == 0x3A)) return SW_RING_HIVE;
     }
     return 0;
 }
@@ -1120,6 +1137,9 @@ static int convert_stage(int stage, Stage *out)
                         const int share = mm4 || (mm3x && sk == 2) || sk == SW_SHUT3;   /* [G2] MM5 Wily 1's bricks: one id per 16x16 cell, as MM5 (Wily 1 then uses all 256 32x32 blocks); [D3] shutters: one id per picture (only one is open at a time); [S3] Doc Gemini's many blocks: as MM4's (a 32 px band of a page) */
                         for (int i = 0; share && i < out->nsw && shared < 0; ++i) {
                             const SwCell *o = &s_sw[stage][i];
+                            if (mm3x && sk == 2) {           /* Doc Gemini: one id per block, as MM3 */
+                                if (o->group != 2 || gem3x_key(o->page, o->x16, o->y16) != gem3x_key(page, x16, y16) || out->tsa[0x400 + o->id] != attr) continue;
+                            } else
                             if (o->group != sk || (sk == 2 && (o->page != page || o->y16 >> 1 != y16 >> 1)) || out->tsa[0x400 + o->id] != attr) continue;
                             if (sk == 5 && ring_slot(o->page, o->x16, o->y16) != ring_slot(page, x16, y16)) continue;   /* [E3] Ring */
                             if (out->tsa[o->id] == tiles[0] && out->tsa[0x100 + o->id] == tiles[1] &&
@@ -1367,7 +1387,8 @@ static int convert_hub(int stage, Stage *out)
 int mm6_crossover_boss_corridor(int k)
 {
     if (!mm6_crossover_stage_ready(k)) return 0;
-    return s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
+    int page = s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
+    return k >= 32 && k < 38 ? mm6x1_restart_page(mm6x_mm1_stage(k), page) : page;   /* MM1: a floor to land on */
 }
 /* [HUB] the $0340 id of stage k's switch cell (page, x16, y16), or -1 */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16)
