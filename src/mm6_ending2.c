@@ -35,6 +35,7 @@
  *
  * State: the savestate record "mm6.ending2" (no NES RAM claimed). The stack edits are machine
  * state, the nametables and CHR are PPU state, so a savestate taken mid-ending resumes it. */
+#include "mm6_scene9.h"   /* [MM9] */
 #include "mm6_ending2.h"
 #include "mm6_scene3.h"
 #include "mm6_scene4.h"
@@ -589,6 +590,7 @@ static int on_select(uint16_t addr)
     if (mm6_scene3_on_select()) return 1;                            /* after MM3's ending (mm6_scene3.c) */
     if (mm6_scene4_on_select()) return 1;                            /* [C4] after MM4's ending (mm6_scene4.c) */
     if (mm6_scene5_on_select()) return 1;                            /* [C5] after MM5's ending (mm6_scene5.c) */
+    if (mm6_scene9_on_select()) return 1;                            /* [MM9] after MM9's ending (mm6_scene9.c) */
     if (mm6_scene1_on_select()) return 1;                            /* [C1] after MM1's ending (mm6_scene1.c) */
     if (S.phase != P_SELECT || cyc_mod_isolated()) return 0;
     memset(&S, 0, sizeof S);

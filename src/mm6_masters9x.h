@@ -39,6 +39,11 @@ static const struct {
     {6, T_PLUG, 72, 13, {9, 10, 11}, {9, 6, 7}, {0, BK, WH, WH, 0, BK, WH, 0x33, 0, BK, 0x22, 0x23, 0, BK, WH, 0x13},
      {0, 2, 0, 2}, {0}, 0, 17,
      {{2, 1}, {0, 3}, {9, 6}, {10, 20}, {11, 4}, {12, 4}, {13, 4}, {12, 4}, {11, 4}, {12, 4}, {13, 4}, {12, 4}, {11, 4}, {12, 4}, {13, 4}, {12, 4}, {0, 1}}},
+    /* the special stage's */
+    {12, T_FAKE, 72, 14, {9, 10, 11}, {9, 6, 15}, {0, BK, WH, WH, 0, BK, WH, 0x13, 0, BK, 0x22, 0x23, 0, BK, WH, 0x33},
+     {0, 2, 0, 2}, {0}, 0, 21,
+     {{1, 1}, {2, 2}, {3, 2}, {4, 2}, {2, 2}, {3, 2}, {4, 2}, {0, 20}, {2, 2}, {3, 2}, {4, 2}, {2, 2}, {3, 2}, {4, 2}, {2, 2}, {3, 2}, {4, 2},
+      {0, 30}, {20, 6}, {14, 14}, {15, 1}}},
     /* two mini-bosses drawn the same way (no intro: placed like enemies) */
     {0, T_DRAGON, 72, 0, {9, 14, 15}, {9, 10, 11}, {0, BK, WH, WH, 0, BK, WH, 0x13, 0, BK, 0x32, 0x33, 0, WH, 0x22, 0x23},
      {0, 2, 0, 0}, {0}, 0, 0, {{0, 0}}},
@@ -846,6 +851,110 @@ static void ai_plug(Obj *o)
         en_hold(o, 0);
         if (t >= 66) pm_choose(o);
         break; }
+    }
+}
+
+/* ---- Fake Man (the special stage, 1:$80022F84, $80023230): walks after Mega Man; a shot fired at him starts his round: back
+ * with a hop and two low shots, across the room with two at Mega Man from the air, straight up with two level ones, then he
+ * reloads. m: A frames until he may turn again, B floor line, C shots of this jump, D where the long jump ends */
+enum { FK_INIT, FK_WALK, FK_ROUND };
+enum { FK_SHOT = 0x80 };
+static void fk_bullet(Obj *o)
+{
+    if (!master_alive(T_FAKE) || outside(o, 8)) { o->fate = 2; return; }
+    shot_box(o, 4, 6, 6); en_hold(o, FAKE_SHOT);
+    if (!o->vx && !o->vy) o->vx = o->right ? 0x400 : -0x400;
+    en_move_free(o);
+}
+static void fk_shoot(Obj *o, int down)                       /* level, or down at Mega Man: 17 to 76 degrees */
+{
+    int d = o->right ? 1 : -1, x = px(o->x) + (down ? 14 : 18) * d, y = feet(o) - (down ? 6 : 14), s = child(o, x, y, o->right, FK_SHOT);
+    if (s >= 0 && down) {
+        Obj b = {0};
+        int dx = (player_x() - x) * d, dy = player_feet() - 11 - y;
+        if (dx < 1) dx = 1;
+        if (dy * 100 < dx * 31) { dx = 100; dy = 31; } else if (dy > dx * 4) { dx = 10; dy = 40; }
+        aim_at(&b, 0, 0, dx * d, dy, 0x400);
+        en_set_speed(s, b.vx, b.vy);
+    }
+    ++sram()[MS_C]; sound9(0x5B);
+}
+static int fk_air(Obj *o)                                     /* 1: down again */
+{
+    uint8_t *m = sram();
+    o->x += o->vx; o->y += o->vy + 0x20; o->vy += 0x40;
+    keep_in(o, 16);
+    return o->vy > 0 && feet(o) >= m[MS_B];
+}
+static void fk_land(Obj *o) { set_feet(o, sram()[MS_B]); o->vx = o->vy = 0; step(o); }
+static void fk_up(Obj *o, int vx) { o->vx = vx; o->vy = -0x6EC; sram()[MS_C] = 0; step(o); }
+static void ai_fake(Obj *o)
+{
+    if (o->phase >= 0x80) { fk_bullet(o); return; }
+    uint8_t *m = sram();
+    box(o, 1, 4, 15, 31);
+    if (en_boss_hits(o) == 2) return;
+    int t = ++o->timer, dir = o->right ? 1 : -1, shown = t >> 1;
+    static const uint8_t walk[4] = {11, 12, 13, 12};
+    switch (o->phase) {
+    case FK_INIT << 4:
+        for (int i = MS_LAST; i <= MS_J; ++i) m[i] = 0;
+        settle(o); m[MS_B] = (uint8_t)feet(o); en_face_player(o); en_hold(o, 0); go(o, FK_WALK);
+        break;
+    case FK_WALK << 4: {
+        int d = (player_x() - px(o->x)) * dir;
+        en_hold(o, walk[t / 7 & 3]);
+        if (t >= 252) o->timer = 0;
+        o->x += dir * 0x1C0;
+        if (m[MS_A]) --m[MS_A];
+        else if (d < -32) { o->right = !o->right; m[MS_A] = 30; }
+        if (keep_in(o, 16)) { o->right = px(o->x) - page_x(o) < 128; m[MS_A] = 30; }
+        if ((R(0x42) & 0x40) && pl_alive()) go(o, FK_ROUND);
+        break; }
+    case FK_ROUND << 4:                                       /* back */
+        en_face_player(o); en_hold(o, 1);
+        fk_up(o, o->right ? -0x200 : 0x200);
+        break;
+    case FK_ROUND << 4 | 1: {
+        int down = fk_air(o);
+        if (!m[MS_C] && o->vy > 0 && feet(o) > m[MS_B] - 46) fk_shoot(o, 0);
+        en_hold(o, m[MS_C] ? 5 + shown % 3 : 1);
+        if (down) { fk_shoot(o, 0); fk_land(o); }
+        break; }
+    case FK_ROUND << 4 | 2: case FK_ROUND << 4 | 6:
+        en_hold(o, t <= 20 ? 0 : 20);
+        if (t < 30) break;
+        if ((o->phase & 15) == 2) {                           /* 96 px past the middle, on the side he looks to */
+            int to;
+            en_face_player(o);
+            to = page_x(o) + 128 + (o->right ? 96 : -96);
+            m[MS_D] = o->right;
+            fk_up(o, (to - px(o->x)) * 256 / 55);
+        } else { en_face_player(o); fk_up(o, 0); fk_shoot(o, 0); }
+        break;
+    case FK_ROUND << 4 | 3: {
+        int down = fk_air(o), high = feet(o) < m[MS_B] - 42;
+        if (o->vy >= 0 && o->vy < 0x40) en_face_player(o);    /* (turns at the top) */
+        if (!m[MS_C] ? high : m[MS_C] == 1 && o->vy > 0 && !high) fk_shoot(o, 1);
+        en_hold(o, m[MS_C] ? 8 + shown % 3 : 1);
+        if (down) { fk_land(o); o->phase = FK_ROUND << 4 | 6; }
+        break; }
+    case FK_ROUND << 4 | 7: {
+        int down = fk_air(o);
+        if (m[MS_C] == 1 && feet(o) < m[MS_B] - 22) fk_shoot(o, 0);
+        en_hold(o, 5 + shown % 3);
+        if (down) { fk_land(o); sound9(0x5C); }
+        break; }
+    case FK_ROUND << 4 | 8: {                                 /* reloads */
+        static const uint8_t pic[8] = {16, 17, 18, 19, 17, 18, 19, 17}, until[8] = {14, 22, 24, 26, 28, 30, 32, 34};
+        int i = 0;
+        while (i < 7 && t > until[i]) ++i;
+        en_hold(o, pic[i]);
+        if (t >= 34) step(o);
+        break; }
+    default:
+        en_hold(o, 0);
+        if (t >= 10) { en_face_player(o); go(o, FK_WALK); }
     }
 }
 

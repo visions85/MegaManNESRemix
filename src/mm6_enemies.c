@@ -75,6 +75,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_enemies1x.h"
 #include "mm6_enemies5x.h"   /* [D5a] MM5 endgame kinds */
 #include "mm6_enemies9x.h"   /* [MM9] MM9 stage objects */
+#include "mm6_crossover9.h"
 #include "mm6_music.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
@@ -93,6 +94,7 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
                       : mm6x_is_wily2(k) ? MM6X_WILY2_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY2_FIRST) \
                       : mm6x_is_mm4x(k) ? MM6X_MM4X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM4X_FIRST) \
                       : mm6x_is_wily1(k) ? MM6X_WILY1_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY1_FIRST) \
+                      : mm6x_is_spec9(k) ? MM6X_SPEC9_ENEMIES \
                       : mm6x_is_wily9(k) ? MM6X_WILY9_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY9_FIRST) \
                       : mm6x_is_mm9(k) ? MM6X_MM9_ENEMIES + 2u * (unsigned)((k) - MM6X_MM9_FIRST) \
                       : mm6x_is_mm5x(k) ? MM6X_MM5X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM5X_FIRST) \
@@ -103,6 +105,7 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
  * chosen set's banks (mm6_enemies_choose, from mm6_crossover_choose: stage entry, savestate load) */
 #define BANK_ALIAS(k) (!mm6x_alias_set(k) ? ((k) < 8 ? 0x60u + 2u * (unsigned)(k) : 0x90u + 2u * (unsigned)((k) - 8)) \
                        : 0xC0u + 2u * (unsigned)mm6x_set_index(k))
+#define PAIRS(k) (mm6x_is_spec9(k) ? 2u : 1u)   /* [MM9] its special stage: a second pair of sprite banks, right after the first (aliases $C2/$C3) */
 
 /* MM4 weapons (worker W, mm6_weapons.c): MM4 table damage of the selected MM4 weapon's shot
  * byte against an MM4 type (enemy or Robot Master routine type; 0 = tink, $FF = Flash Stopper
@@ -184,11 +187,13 @@ typedef struct {
     uint8_t fs_len[NFS];              /* byte0 & $7F */
     uint8_t fs_empty[NFS];            /* frame with no sprites (draw hidden) */
     uint8_t hitbox[30], hp[30];
+    uint8_t pair[30];                 /* the sprite bank pair the kind is in (PAIRS) */
     int boss;                         /* stage-local kind of the Robot Master's body, -1 none */
     uint16_t fall_ptr, pose_ptr;      /* the intro's framesets: frame boss_f0; boss_f0 .. + boss_n, held */
     uint8_t boss_f0, boss_n;
 } StageSprites;
 static StageSprites s_st[NSTAGES];
+#define KIND_ALIAS(stage, local) (BANK_ALIAS(stage) + 2u * s_st[stage].pair[local])
 static uint8_t s_have[NSTAGES];        /* stage built */
 static int s_local_of_type[256];      /* type id -> stage-local kind, -1 = not ours */
 static int s_built;
@@ -421,12 +426,13 @@ static int build_stage(uint8_t *img, unsigned k)
 {
     const Mm2Stage *g = stage_def((int)k);
     StageSprites *st = &s_st[k];
-    memset(bank_at(img, k, 0x8000), 0, 0x4000);
+    memset(bank_at(img, k, 0x8000), 0, 0x4000u * PAIRS(k));
     st->nkinds = 0;
     /* frameset ids 0-7 are kept free: MM6's boss intro object ($93) shows ids
      * F1FC[0] (falling) and F204[0] (pose) from slot 8's sprite bank */
-    unsigned at = 0x8800, sid = 0, fsid = 8;
-    #define PUT(v) (*bank_at(img, k, at++) = (uint8_t)(v))
+    unsigned at = 0x8800, sid = 0, fsid = 8, pair = 0, pair_at[2] = {0x8800, 0x8800}, pair_sid[2] = {0, 0};
+    #define SPR_AT(addr) bank_at(img, k, 0x4000u * pair + (addr))
+    #define PUT(v) (*SPR_AT(at++) = (uint8_t)(v))
     for (unsigned i = 0; i < g->nkinds; ++i) {
         if (st->nkinds == 30) { fprintf(stderr, "[enemies] %s: more than 30 kinds\n", g->name); return 0; }
         int ki = (int)stage_kind((int)k, i);
@@ -446,6 +452,13 @@ static int build_stage(uint8_t *img, unsigned k)
         if (dup >= 0) { st->fs_base[local] = st->fs_base[dup]; continue; }
         if (fsid + kd->frames + 1 > NFS) { fprintf(stderr, "[enemies] %s: too many frames\n", g->name); return 0; }
         st->fs_base[local] = (uint16_t)fsid;
+        if (PAIRS(k) > 1) {                                /* the pair it fits in (in full, not counting shared pictures) */
+            unsigned bytes = 2u * kd->frames + 1;
+            for (unsigned a = 0; a < kd->frames; ++a) bytes += 4u * (FRAME(kd->frame + a)->n ? FRAME(kd->frame + a)->n : 1u) + 5u;
+            for (pair = 0; pair < PAIRS(k) - 1 && (pair_at[pair] + bytes > 0xBE00 || pair_sid[pair] + kd->frames > 255); ) ++pair;
+            at = pair_at[pair]; sid = pair_sid[pair];
+        }
+        st->pair[local] = (uint8_t)pair;
         uint8_t sid_of[256];              /* sprite id of each frame (kd->frames < 256) */
         for (unsigned a = 0; a < kd->frames; ++a) {
             const Mm2Frame *fr = FRAME(kd->frame + a);
@@ -458,19 +471,19 @@ static int build_stage(uint8_t *img, unsigned k)
                 sid_of[a] = sid_of[same];
                 uint16_t fs = (uint16_t)at;
                 st->fs_ptr[fsid + a] = fs; st->fs_len[fsid + a] = 2; st->fs_empty[fsid + a] = !fr->n;
-                if (fsid + a < 256) { *bank_at(img, k, 0x8600 + fsid + a) = (uint8_t)fs; *bank_at(img, k, 0x8700 + fsid + a) = (uint8_t)(fs >> 8); }
+                if (fsid + a < 256) { *SPR_AT(0x8600 + fsid + a) = (uint8_t)fs; *SPR_AT(0x8700 + fsid + a) = (uint8_t)(fs >> 8); }
                 PUT(2); PUT(sid_of[a]); PUT(255);
                 continue;
             }
             if (sid >= 256) { fprintf(stderr, "[enemies] %s: too many frames\n", g->name); return 0; }
             sid_of[a] = (uint8_t)sid;
             /* coords [dy, dx]; sprite [count-1][coord id][tile, attr]... */
-            *bank_at(img, k, 0x8400 + sid) = (uint8_t)at; *bank_at(img, k, 0x8500 + sid) = (uint8_t)(at >> 8);
+            *SPR_AT(0x8400 + sid) = (uint8_t)at; *SPR_AT(0x8500 + sid) = (uint8_t)(at >> 8);
             for (unsigned s = 0; s < n; ++s) {
                 if (fr->n) { PUT(SPR(fr->spr + s)->y); PUT(SPR(fr->spr + s)->x); }
                 else { PUT(0); PUT(0); }
             }
-            *bank_at(img, k, 0x8000 + sid) = (uint8_t)at; *bank_at(img, k, 0x8200 + sid) = (uint8_t)(at >> 8);
+            *SPR_AT(0x8000 + sid) = (uint8_t)at; *SPR_AT(0x8200 + sid) = (uint8_t)(at >> 8);
             PUT(n - 1); PUT(sid);
             for (unsigned s = 0; s < n; ++s) {
                 uint8_t tile = 0xA0, attr = 0;
@@ -488,7 +501,7 @@ static int build_stage(uint8_t *img, unsigned k)
             /* single frame, held */
             uint16_t fs = (uint16_t)at;
             st->fs_ptr[fsid + a] = fs; st->fs_len[fsid + a] = 2; st->fs_empty[fsid + a] = !fr->n;
-            if (fsid + a < 256) { *bank_at(img, k, 0x8600 + fsid + a) = (uint8_t)fs; *bank_at(img, k, 0x8700 + fsid + a) = (uint8_t)(fs >> 8); }
+            if (fsid + a < 256) { *SPR_AT(0x8600 + fsid + a) = (uint8_t)fs; *SPR_AT(0x8700 + fsid + a) = (uint8_t)(fs >> 8); }
             PUT(2); PUT(sid); PUT(255);
             ++sid;
             if (at > 0xBF00) { fprintf(stderr, "[enemies] %s: sprite bank full\n", g->name); return 0; }
@@ -497,10 +510,11 @@ static int build_stage(uint8_t *img, unsigned k)
         unsigned loop = fsid + kd->frames;
         uint16_t fs = (uint16_t)at;
         st->fs_ptr[loop] = fs; st->fs_len[loop] = (uint8_t)(2 * kd->frames); st->fs_empty[loop] = 0;
-        if (loop < 256) { *bank_at(img, k, 0x8600 + loop) = (uint8_t)fs; *bank_at(img, k, 0x8700 + loop) = (uint8_t)(fs >> 8); }
+        if (loop < 256) { *SPR_AT(0x8600 + loop) = (uint8_t)fs; *SPR_AT(0x8700 + loop) = (uint8_t)(fs >> 8); }
         PUT(2 * kd->frames);
         for (unsigned a = 0; a < kd->frames; ++a) { PUT(sid_of[a]); PUT(FRAME(kd->frame + a)->dur); }
         fsid = loop + 1;
+        pair_at[pair] = at; pair_sid[pair] = sid;
         if (at > 0xBF00) { fprintf(stderr, "[enemies] %s: sprite bank full\n", g->name); return 0; }
     }
     /* Boss intro: falling = body anim 0 held; pose = anims 0..pose with MM2's
@@ -514,7 +528,8 @@ static int build_stage(uint8_t *img, unsigned k)
         if (kind_of((int)k, l)->type == bd->body && kind_of((int)k, l)->game == game_of((int)k)) st->boss = l;
     if (st->boss >= 0) {
         const Mm2Kind *kd = kind_of((int)k, st->boss);
-        #define SID_OF(a) (*bank_at(img, k, st->fs_ptr[st->fs_base[st->boss] + (a)] + 1u))   /* [2][sid][255] */
+        #define SID_OF(a) (*SPR_AT(st->fs_ptr[st->fs_base[st->boss] + (a)] + 1u))   /* [2][sid][255] */
+        pair = st->pair[st->boss]; at = pair_at[pair];
         uint8_t fall = img[0x7E000 + 0x11FC], pose = img[0x7E000 + 0x1204];
         unsigned n = bd->pose < kd->frames ? bd->pose : kd->frames - 1u;
         unsigned f0 = 0;                                   /* frame index of the intro's first state */
@@ -528,11 +543,11 @@ static int build_stage(uint8_t *img, unsigned k)
         }
         if (fall > 7 || pose > 7) { fprintf(stderr, "[enemies] boss intro frameset ids not free\n"); return 0; }
         uint16_t fs = (uint16_t)at;
-        *bank_at(img, k, 0x8600 + fall) = (uint8_t)fs; *bank_at(img, k, 0x8700 + fall) = (uint8_t)(fs >> 8);
+        *SPR_AT(0x8600 + fall) = (uint8_t)fs; *SPR_AT(0x8700 + fall) = (uint8_t)(fs >> 8);
         PUT(2); PUT(SID_OF(f0)); PUT(255);
         st->fall_ptr = fs; st->pose_ptr = (uint16_t)at; st->boss_f0 = (uint8_t)f0; st->boss_n = (uint8_t)n;
         fs = (uint16_t)at;
-        *bank_at(img, k, 0x8600 + pose) = (uint8_t)fs; *bank_at(img, k, 0x8700 + pose) = (uint8_t)(fs >> 8);
+        *SPR_AT(0x8600 + pose) = (uint8_t)fs; *SPR_AT(0x8700 + pose) = (uint8_t)(fs >> 8);
         PUT(2 * (n + 2));
         for (unsigned a = 0; a <= n; ++a) { PUT(SID_OF(f0 + a)); PUT(FRAME(kd->frame + f0 + a)->dur); }
         PUT(SID_OF(f0 + n)); PUT(255);
@@ -540,6 +555,7 @@ static int build_stage(uint8_t *img, unsigned k)
         if (at > 0xBF00) { fprintf(stderr, "[enemies] %s: sprite bank full\n", g->name); return 0; }
     }
     #undef PUT
+    #undef SPR_AT
     return 1;
 }
 
@@ -715,6 +731,24 @@ int mm6_enemies_wily_skipped(int k, int t)
     return mm6x_is_wily2(k) && t >= 0 && t < 256 ? s_wily[k - MM6X_WILY2_FIRST].skipped[t] : 0;
 }
 
+static int s_alias_game;
+/* [MM9] MM9's objects into img, for the mode chosen (mm6_en9x_set_mode); 0: a stage whose objects do not fit */
+int mm6_enemies_build9(uint8_t *img)
+{
+    int ok = 1;
+    mm6_en9x_build();
+    for (int i = 0; i < MM6X_MM9_STAGES; ++i) {
+        const int k = MM6X_MM9_FIRST + i;
+        Mm2Boss b = {.probe_x = 11, .probe_y = 16, .iframes = 20};
+        s_boss9[i] = mm6_en9x_boss(k, &b.body, &b.intro, &b.pose, b.pal, &b.probe_y) ? b : k_no_boss;
+        if (s_boss9[i].body == 0xFF) s_boss9[i].body = 0;
+        s_keep_hp[k] = 0;
+        s_have[k] = (uint8_t)(mm6_en9x_ready(k) && build_stage(img, (unsigned)k));
+        ok &= s_have[k] || !mm6_crossover_has_mm9(i);
+    }
+    s_alias_game = 0;
+    return ok;
+}
 int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom)
 {
     s_mm2 = mm2_prg; s_mm3 = mm3_rom; s_mm4 = mm6_crossover_mm4(); s_mm5 = mm6_crossover_mm5(); s_mm1 = mm6_crossover_mm1(); s_built = 0;
@@ -752,15 +786,10 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
         mm6_en1x_build(s_mm1, &st1);
     }
     if (s_mm5) mm6_en5x_build(s_mm5);                                                  /* [D5a] MM5 endgame */
-    mm6_en9x_build();                                                                  /* [MM9] */
-    for (int i = 0; i < MM6X_MM9_STAGES; ++i) {
-        Mm2Boss b = {.probe_x = 11, .probe_y = 16, .iframes = 20};
-        s_boss9[i] = mm6_en9x_boss(MM6X_MM9_FIRST + i, &b.body, &b.intro, &b.pose, b.pal, &b.probe_y) ? b : k_no_boss;
-        if (s_boss9[i].body == 0xFF) s_boss9[i].body = 0;
-    }
+    mm6_enemies_build9(img);                                                           /* [MM9] */
     for (unsigned k = 0; k < NSTAGES; ++k) {
         static const uint8_t *const *const rom_of[6] = {NULL, &s_mm1, &s_mm2, &s_mm3, &s_mm4, &s_mm5};
-        if (mm6x_is_mm9((int)k)) { s_keep_hp[k] = 0; s_have[k] = (uint8_t)(mm6_en9x_ready((int)k) && build_stage(img, k)); continue; }   /* [MM9] */
+        if (mm6x_is_mm9((int)k)) continue;                  /* [MM9] (done) */
         if (mm6x_is_hub((int)k)) continue;                  /* [HUB] the rematch room: no enemies */
         if (!*rom_of[game_of((int)k)]) continue;
         if (mm6x_is_wily2((int)k) && !build_wily((int)k)) continue;   /* (not converted: mm6_crossover.c drops it) */
@@ -783,16 +812,13 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
 }
 
 /* $C0-$CF: MM4's (game 4), MM5's (5) or MM1's (1) stage banks; host policy like the stage TSA aliases */
-static int s_alias_game;
 static int game_aliases(int game)             /* game: an alias set (mm6x_alias_set: 4, 5, 1, 6 = MM2 Wily) */
 {
     if (game == s_alias_game) return 1;
     int ok = 1;
     for (int j = 0; j < mm6x_set_count(game) && ok; ++j) {
         unsigned k = (unsigned)mm6x_set_first(game) + (unsigned)j;
-        if (s_have[k])
-            ok = cyc_mod_set_prg_alias((uint8_t)BANK_ALIAS(k), BANK_PHYS(k)) &&
-                 cyc_mod_set_prg_alias((uint8_t)(BANK_ALIAS(k) + 1), BANK_PHYS(k) + 1);
+        for (unsigned b = 0; s_have[k] && ok && b < 2 * PAIRS(k); ++b) ok = cyc_mod_set_prg_alias((uint8_t)(BANK_ALIAS(k) + b), BANK_PHYS(k) + b);
     }
     if (ok) s_alias_game = game;
     return ok;
@@ -1731,7 +1757,7 @@ int en_spawn(int stage, uint8_t mm2, int x, int y, int right)
     for (int s = LAST_SLOT; s >= FIRST_SLOT; --s) {
         if (R(O_TYPE + s)) continue;
         W(O_TYPE + s, k_types[local]); W(O_CONT_LO + s, 0); W(O_CONT_HI + s, 0x80); W(O_BANK + s, 0x39);
-        W(O_SPRBANK + s, BANK_ALIAS(stage)); W(O_FLAGS + s, 1 | (right ? 0x40 : 0)); W(O_INDEX + s, 0xFF);
+        W(O_SPRBANK + s, KIND_ALIAS(stage, local)); W(O_FLAGS + s, 1 | (right ? 0x40 : 0)); W(O_INDEX + s, 0xFF);
         static const uint16_t clr[] = {O_VXSUB, O_VX, O_VYSUB, O_VY, O_PHASE, O_TIMER, O_AUX, O_CLASS, O_INBOX, O_YPAGE, O_XSUB, O_YSUB};
         for (unsigned i = 0; i < sizeof clr / sizeof clr[0]; ++i) W(clr[i] + s, 0);
         W(O_XPAGE + s, x >> 8); W(O_X + s, x); W(O_Y + s, y);
@@ -2117,7 +2143,7 @@ static void init_obj(int s, int stage, int local)
         static const uint16_t clr[] = {O_VXSUB, O_VX, O_VYSUB, O_VY, O_AUX, O_PHASE, O_TIMER, O_INBOX};
         for (unsigned i = 0; i < sizeof clr / sizeof clr[0]; ++i) W(clr[i] + s, 0);
     }
-    W(O_SPRBANK + s, BANK_ALIAS(stage));
+    W(O_SPRBANK + s, KIND_ALIAS(stage, local));
     W(O_HITBOX + s, st->hitbox[local]);
     if (local != st->boss) W(O_HP + s, st->hp[local]);       /* the boss keeps the filled bar ($1B) */
     int id = R(O_INDEX + s);
@@ -2152,8 +2178,8 @@ static void boss_intro(void)
 {
     int stage = stage_now();
     /* (MM1: the boss kind's frames even before its AI exists: the room stays empty after the intro) */
-    if (stage < 0 || (game_of(stage) == 1 ? s_st[stage].boss < 0 : mm6_enemies_boss_type(stage) < 0) || R(O_SPRBANK + 8) == BANK_ALIAS(stage)) return;
-    W(O_SPRBANK + 8, BANK_ALIAS(stage));
+    if (stage < 0 || (game_of(stage) == 1 ? s_st[stage].boss < 0 : mm6_enemies_boss_type(stage) < 0) || R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss)) return;
+    W(O_SPRBANK + 8, KIND_ALIAS(stage, s_st[stage].boss));
     int room = room_of(stage, page_now());
     if (room >= 0) load_room(stage, room);
 }

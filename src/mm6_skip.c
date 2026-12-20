@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "mm6_scene9.h"   /* [MM9] */
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_runtime.h"
@@ -71,6 +72,7 @@ static int skippable(int now)
     if (mm6_scene3_skip_ending(now)) return 1;
     if (mm6_scene4_skip_ending(now)) return 1;
     if (mm6_scene5_skip_ending && mm6_scene5_skip_ending(now)) return 1;
+    if (mm6_scene9_skip_ending(now)) return 1;                      /* [MM9] */
     return mm6_skippable(now);
 }
 

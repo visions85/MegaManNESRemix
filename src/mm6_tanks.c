@@ -153,7 +153,8 @@ static int key_of(int s)
     int i = R(O_LIST + s), st = mm6_crossover_current();
     if (i & 0x80 || kind_of(s) >= MM6_TANK_SCREW_S) return -1;      /* screws come back */
     if (st < 0 || R(0x51)) return 0x8000 | (R(0x51) & 0x7F) << 8 | i;
-    return st < MM6X_STAGES ? st << 8 | i : -1;
+    if (mm6x_is_mm9(st) && !mm6x_is_spec9(st) && mm6_crossover_mm9_mode()) st += 12 + 12 * mm6_crossover_mm9_mode();   /* [MM9] Hero / Superhero Mode: lists of their own (100-123) */
+    return st < 128 ? st << 8 | i : -1;
 }
 static int got(int key) { for (int i = 0; i < s_ngot; ++i) if (s_got[i] == key) return 1; return 0; }
 /* a tank collected earlier in this game: gone before MM6 draws it (3F:E1E1) */

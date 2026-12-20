@@ -465,6 +465,9 @@ int mm6_music9_sfx(int id)
     return 1;
 }
 
+int mm6_music9_sfx_on(int id) { for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on && S.e[i].id == id) return 1; return 0; }
+void mm6_music9_sfx_stop(int id) { for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].id == id) S.e[i].on = 0; }
+
 /* ---- host ------------------------------------------------------------------------------------ */
 void mm6_music9_frame(uint8_t audible)
 {

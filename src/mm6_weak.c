@@ -89,7 +89,7 @@ int mm6_weak_pick(int boss, int g)
 /* [MM9] besides MM9's own weapons (k_dmg9 below): the kind of weapon each is weak to in MM9. Concrete Man: bombs, drills and, as
  * concrete cracks in it, fire */
 #define MM9_FIRST 76
-static const Weak k_weak9[8] = {
+static const Weak k_weak9[9] = {
     {{45,  2, 13, 24, 34, 0x6}, 4},   /* Magma    Ice Air Top Rain Water Wind (MM9: Tornado Blow; puts his fire out) */
     {{47,  1, 15, 26, 39, 0x8}, 4},   /* Hornet   Fire Atomic Spark Pharaoh Napalm Flame (MM9: Magma Bazooka) */
     {{44,  8, 12, 28, 35, 0xA}, 4},   /* Galaxy   Arm Crash Hard Dust Stone Knight (MM9: Concrete Shot) */
@@ -98,22 +98,26 @@ static const Weak k_weak9[8] = {
     {{48,  5, 10, 29, 36, 0x5}, 4},   /* Splash   Thunder Quick Magnet Dive Gyro Yamato (MM9: Hornet Chaser) */
     {{44,  3, 12, 30, 37, 0x9}, 4},   /* Plug     Arm Leaf Hard Skull Star Plant (MM9: Jewel Satellite) */
     {{46,  8, 12, 25, 39, 0x8}, 3},   /* Concrete Bomb Crash Hard Drill Napalm Flame */
+    {{44,  3, 12, 30, 37, 0x9}, 3},   /* Fake Man (special stage): as Plug Man (MM9: Jewel Satellite too) */
 };
-static int is_mm9(int stage) { return stage >= MM9_FIRST && stage < MM9_FIRST + 8; }
+#define SPECIAL9 88                    /* MM6X_SPEC9 */
+static int is_mm9(int stage) { return (stage >= MM9_FIRST && stage < MM9_FIRST + 8) || stage == SPECIAL9; }
+static int row9(int stage) { return stage == SPECIAL9 ? 8 : stage - MM9_FIRST; }
 
 int mm6_weak_hit(int stage, uint8_t v)
 {
     if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage))) return -1;
-    const Weak *b = is_mm9(stage) ? &k_weak9[stage - MM9_FIRST] : &k_weak[stage];
+    const Weak *b = is_mm9(stage) ? &k_weak9[row9(stage)] : &k_weak[stage];
     int w = v >> 4, own = is_mm9(stage) ? 9 : own_game(stage);
     if (w == 0xE && is_mm9(stage) && mm6_weapons_selected() >= 50) {   /* MM9's own weapon: MM9's table ($80274588), by stage slot and weapon - 50 */
-        static const uint8_t k_dmg9[8][8] = {
+        static const uint8_t k_dmg9[9][8] = {
             /*            Concrete Magma Hornet Hole Tornado Jewel Trident Plug */
             /* Magma   */ {1, 1, 1, 1, 6, 1, 1, 1}, /* Hornet   */ {1, 2, 1, 1, 1, 1, 1, 1},
             /* Galaxy  */ {4, 1, 1, 1, 1, 1, 1, 1}, /* Tornado  */ {1, 1, 1, 1, 1, 1, 1, 3},
             /* Jewel   */ {1, 1, 1, 5, 1, 2, 1, 1}, /* Splash   */ {1, 1, 4, 1, 1, 1, 2, 1},
-            /* Plug    */ {1, 1, 1, 1, 1, 4, 1, 1}, /* Concrete */ {1, 1, 1, 1, 1, 1, 3, 1}};
-        int k = mm6_weapons_selected(), d = k <= 57 ? k_dmg9[stage - MM9_FIRST][k - 50] : 1;
+            /* Plug    */ {1, 1, 1, 1, 1, 4, 1, 1}, /* Concrete */ {1, 1, 1, 1, 1, 1, 3, 1},
+            /* Fake Man */ {1, 1, 1, 1, 1, 3, 1, 1}};
+        int k = mm6_weapons_selected(), d = k <= 57 ? k_dmg9[row9(stage)][k - 50] : 1;
         return k == 51 && d == 2 && (v & 0x0F) >= 3 ? 4 : d;   /* Hornet Man: the charged bazooka 4 */
     }
     if (w == 0xE) {

@@ -155,6 +155,7 @@ static int motion_frame(unsigned set, int m, int t, int *over)
 }
 int mm6_shop_frame_sprites(unsigned set, int frame, Mm6Spr9 *out, int cap) { return frame_sprites(set, frame, out, cap); }
 int mm6_shop_motion_frame(unsigned set, int motion, int tick) { return motion_frame(set, motion, tick, NULL); }
+int mm6_shop_motion_over(unsigned set, int motion, int tick) { int o; (void)motion_frame(set, motion, tick, &o); return o; }
 static uint32_t rgb555(unsigned v) { return (v >> 11) * 255 / 31 << 16 | (v >> 6 & 31) * 255 / 31 << 8 | (v >> 1 & 31) * 255 / 31; }   /* MM9's colours: 5-5-5 and a 0 bit */
 static long dist(uint32_t a, uint32_t b)
 {
@@ -468,6 +469,7 @@ static void go_black(void)
     S.fade = 3;
 }
 int mm6_shop_is_open(void) { return S.open; }
+int mm6_shop_costume(void) { return (S.own.flags & F_COSTUME) != 0; }
 void mm6_shop_show(void)
 {
     size_t len = 0;

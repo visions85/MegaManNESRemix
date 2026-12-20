@@ -7,8 +7,8 @@ this file in the same commit. `MM9_STAGES.md` says how things work; this file on
 - **choice**: we decided it; can be changed.
 - **to do**: simply not made yet.
 
-State: 2026-12-20, branch `crossover/mm9-select`, with the work of `crossover/mm9` (music, sounds, Concrete Shot) merged into it. "To do" is only
-Wily's castle: the map before its stages and the ending.
+State: 2026-12-20, branch `crossover/mm9-select`, with the work of `crossover/mm9` (music, sounds, Concrete Shot) merged into it. Nothing is "to do" any
+more.
 
 ## Everywhere
 
@@ -85,7 +85,6 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 
 | Stage | Difference | Kind |
 |---|---|---|
-| all | No castle map before a stage, no ending after Wily 4: back to the stage select | to do |
 | all | Weapon energy is filled up at the start of each stage; MM9's rule was not looked up | choice |
 | Wily 1 | The boss doors are MM6's | choice |
 | Wily 1 | Boss: totems and balls that stand still are drawn in the background in three colours each (MM9: about eight); a rolling ball and a totem walking in are sprites | limit |
@@ -114,7 +113,6 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Wily 4 | A part that is hit turns the whole machine (or capsule) white for a few frames | limit |
 | Wily 4 | The capsule fades in four steps and has one hurt box for MM9's two | limit |
 | Wily 4 | The last fights' song is $19, taken by its name in the sound file, not traced in the code | choice |
-| Wily 4 | After Wily has run off the stage is cleared; his begging belongs to the ending | to do |
 | Wily 2 | The shutters of the corridor to the boss open and close while Mega Man walks; MM9's stop him | choice |
 | Wily 2 | Boss: the shark is drawn in the background. Every 16 x 16 cell has one of three rows of three colours, so a few pixels have the nearest colour (grey becomes black, cream becomes gold) | limit |
 | Wily 2 | Boss: a part that is hit turns white for two frames, the rest of the shark does not | limit |
@@ -140,3 +138,39 @@ Not known differences, but nobody has compared them yet:
 - the music and sound effects against a recording of the Wii game;
 - the welding robot taking damage from behind;
 - whether placed items fall in MM9 (here they stay where they are).
+
+## Hero and Superhero Mode
+
+| Difference | Kind |
+|---|---|
+| Chosen for each stage: picking a stage (or the castle) on the MM9 page asks normal, Hero or Superhero and shows which are cleared; MM9 asks once, when a game begins | choice |
+| One save holds all three versions: each has its own cleared stages, castle progress and placed energy tanks; weapons and screws are shared. A boss beaten in any version shows as beaten on the page and gives its weapon; the castle opens when all eight are beaten, in any mix of versions | choice |
+| Enemies of two kinds that share a sprite colour row are more frequent: colour clashes a stage (normal / Hero / Superhero): Magma 10 / 23 / 28, Hornet 8 / 23 / 18, Galaxy 0 / 3 / 7, Tornado 4 / 4 / 7, Jewel 6 / 8 / 25, Splash 4 / 5 / 5, Plug 9 / 8 / 9, Concrete 0 / 6 / 6 | limit |
+| Superhero, Wily 2: it has more placements than MM6's 128 a stage, so fish, mines and saucers that stand exactly above each other come in together, and come back together | limit |
+
+## Special stage (Fake Man)
+
+| Difference | Kind |
+|---|---|
+| He is on the last page of the stage select (BOSS REMATCH), grey until all eight bosses and the castle are beaten in every MM9 version installed. In MM9 it is a paid extra, not tied to the three modes | choice |
+| The corridor on pages 25-21 scrolls freely both ways; MM9 has gates there that only let him through one way | choice |
+| Two pairs of sprite banks; two enemies that share a sprite colour row have one's colours when both are in view | limit |
+| Fake Man: two of his blues are MM6 palette colours picked to look nearest to MM9's | limit |
+| Weapons of MM1-6 of Jewel Satellite's kind (as for Plug Man) do 3 to him too | choice |
+| No boss intro screen before the stage | not checked |
+| Song $1C was not compared with a recording | not checked |
+
+## Castle map and ending
+
+| Difference | Kind |
+|---|---|
+| The picture is 224 lines high as in MM9, 8 lines lower, with black above and below | limit |
+| Both are painted over MM6's picture in MM9's own colours. `--screenshot` does not see them, `--present-out` does | choice |
+| Map: after the path the stage loads; MM9's fades are the same length, but loading takes MM6's time | limit |
+| Messages go on with A, B or START; only B held writes faster (MM9: any button), because A held 3 seconds skips the ending as in the other games | choice |
+| Messages: the place of the box and its small arrow (drawn by us) are set by eye, and B's speed (2 frames a letter) is ours | choice |
+| Wily runs off as soon as he has landed; the code there can also be read as "after the police robots" | choice |
+| Debris: left or right handed by MM6's random numbers | choice |
+| What stands in front of what among the actors is set by eye | choice |
+| Cast: Mega Man always has his helmet, here and on the last screen; MM9 shows him without when the shop's hairstyle is on | choice |
+| After the last screen the MM9 page of the stage select comes, and the game is saved; MM9 goes to its records and title | choice |
