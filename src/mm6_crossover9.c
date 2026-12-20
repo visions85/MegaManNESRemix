@@ -61,8 +61,9 @@ typedef struct {
     /* The castle's routes also go left, so their pages are not in the player's order: pages of a row stand from left to right, */
     uint8_t nlink, link[4][2];                          /* and these ways (from, to) replace the one from a section to the next page */
     uint8_t loose;                                      /* the first page reached by teleporter only (0: none) */
+    uint8_t col;                                        /* [E9] the column the beam lands in on page 0 (0: 8, MM6's x $80) */
 } Route;
-static const Route k_route[NST] = {
+static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
     /* Magma Man */
     [0] = {0xed402ea7u, 23, 20, 5, {11, 21}, {9, 16}, {10, 14, 9},
            {{1, 4}, {2, 4}, {3, 4}, {4, 4}, {4, 3}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {7, 3}, {7, 4}, {8, 4}, {9, 4},
@@ -124,6 +125,74 @@ static const Route k_route[NST] = {
             {11, 2}, {12, 2}, {13, 2}}, 1u << 13 | 1u << 14 | 1u << 16 | 1u << 18, 2, {{20, 25}, {21, 26}}},
 };
 
+/* [E9] Endless Attack (st0d, MM9 stages 13-54 = crossover 89-130): MM9's segments (DOL $80268C20, 34) and boss arenas ($80268BC0, 8),
+ * each a stage of its own: its first room, the way through its rooms (to the room of its teleporter, TRANSFER_AUTO 01051300), and MM9's
+ * start: the player's place in the stage (px) and facing (1 right). An arena is a corridor, the boss's room and the teleporter's room. */
+#define END9 13
+static const Mm9End k_end9[MM6X_END9_STAGES] = {
+    { 1,  6, "UUUUR",  304, 1552, 1},
+    { 1,  8, "RRRRD",  304, 1904, 1},
+    { 1, 10, "DRRRR",  304, 2320, 1},
+    { 1, 17, "UUUUR",  304, 4016, 1},
+    { 3,  6, "RUUUU",  816, 1408, 1},
+    { 3, 17, "RUUUU",  816, 3872, 1},
+    { 6, 17, "UURRR", 1568, 4000, 1},
+    { 6, 13, "RRRRR", 1584, 3120, 1},
+    { 6,  6, "RRRRR", 1600, 1504, 1},
+    { 6,  2, "DDRRR", 1680,  512, 0},
+    { 7,  8, "RRRRD", 1824, 2000, 1},
+    { 7, 10, "DRRRR", 1840, 2320, 1},
+    { 8,  2, "RRRDD", 2112,  512, 1},
+    { 8, 17, "RRRUU", 2176, 3920, 1},
+    {13,  2, "DDRRR", 3376,  512, 1},
+    {13, 17, "UURRR", 3392, 3984, 1},
+    {13, 13, "RRRRR", 3456, 3088, 1},
+    {15,  2, "RRRDD", 3888,  592, 1},
+    {15, 17, "RRRUU", 3888, 3872, 1},
+    {17, 11, "URRRD", 4496, 2576, 0},
+    {20, 13, "RRRRR", 5168, 3088, 1},
+    {20, 17, "UURRR", 5312, 3888, 1},
+    {20,  2, "DDRRR", 5328,  512, 0},
+    {22,  2, "RRR",   5648,  576, 1},
+    {22, 17, "RRRUU", 5680, 3936, 1},
+    {26, 11, "UUUUU", 6688, 2656, 1},
+    {27,  2, "DDRRR", 6960,  544, 1},
+    {27, 13, "RRRRR", 6960, 3040, 1},
+    {27, 17, "UURRR", 7040, 4016, 1},
+    {28, 11, "UUUUU", 7264, 2624, 1},
+    {29, 17, "RRRUU", 7456, 4016, 1},
+    {29,  2, "RRRDD", 7488,  512, 1},
+    {30,  6, "DDDDD", 7712, 1456, 1},
+    {32,  6, "DDDDD", 8224, 1456, 1},
+    {13, 10, "RR",    3360, 2448, 1},
+    {22, 10, "RR",    5664, 2416, 1},
+    {22,  6, "RR",    5680, 1408, 1},
+    {22,  8, "RR",    5664, 1968, 1},
+    {17,  6, "RR",    4384, 1552, 1},
+    {13,  6, "RR",    3360, 1536, 1},
+    {17,  8, "RR",    4384, 2000, 1},
+    {13,  8, "RR",    3392, 1936, 1},
+};
+const Mm9End *mm6x9_end(int e) { return e >= 0 && e < MM6X_END9_STAGES ? &k_end9[e] : NULL; }
+static void end9_routes(void)
+{
+    for (int e = 0; e < MM6X_END9_STAGES; ++e) {
+        Route *r = &k_route[END9 + e];
+        const Mm9End *d = &k_end9[e];
+        memset(r, 0, sizeof *r);
+        r->fnv = 0xa9e99be5u; r->door_page = r->door_row = -1; r->cp[0] = r->cp[1] = -1;
+        int x = d->x, y = d->y;
+        r->at[0].x = (uint8_t)x; r->at[0].y = (uint8_t)y; r->pages = 1;
+        for (const char *m = d->way; *m && r->pages < M4_MAX_PAGES; ++m) {
+            x += *m == 'R' ? 1 : *m == 'L' ? -1 : 0; y += *m == 'D' ? 1 : *m == 'U' ? -1 : 0;
+            r->at[r->pages].x = (uint8_t)x; r->at[r->pages++].y = (uint8_t)y;
+        }
+        r->spawn_row[0] = r->spawn_row[1] = r->spawn_row[2] = d->py % (ROOM_ROWS * 16) / 16 + 1;
+        r->col = (uint8_t)(d->px % 256 / 16);
+        if (e >= MM6X_END9_SEGS) r->gates = 3;           /* an arena: the Robot Master's room (MM9's GATE_L_BOSS shutters) is one of its own */
+    }
+}
+
 enum { ROOM_PX = ROOM_ROWS * 16 };
 static uint8_t *s_file[NST];
 static uint32_t s_size[NST];
@@ -164,7 +233,7 @@ int mm6_crossover_set_mm9_dir(const char *dir)
     static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
     int any = 0;
     for (int s = 0; s < NST; ++s) {
-        if (!k_route[s].pages || s == SPECIAL) continue;
+        if (!k_route[s].pages || s >= SPECIAL) continue;
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
@@ -178,6 +247,12 @@ int mm6_crossover_set_mm9_dir(const char *dir)
     else if (mm6_en9x_special_dir()) {                   /* the DLC's special stage, beside its objects */
         char path[1200];
         if (snprintf(path, sizeof path, "%s/st0e.bin", mm6_en9x_special_dir()) < (int)sizeof path) load_stage(SPECIAL, path);
+    }
+    if (any && mm6_en9x_endless_dir()) {                 /* [E9] Endless Attack: one file for all its stages */
+        char path[1200];
+        end9_routes();
+        if (snprintf(path, sizeof path, "%s/st0d.bin", mm6_en9x_endless_dir()) < (int)sizeof path && load_stage(END9, path))
+            for (int s = END9 + 1; s < END9 + MM6X_END9_STAGES; ++s) { s_file[s] = s_file[END9]; s_size[s] = s_size[END9]; }
     }
     return any;
 }
@@ -589,6 +664,56 @@ static void build_flow(int s)
 }
 
 static void build_cycles(int s);
+static uint8_t s_taken9;                                 /* [E9] (bits 8-15: numbers given to groups in this stage) */
+static int groups(int s, unsigned q, unsigned none, const uint8_t *pals, unsigned npals, const uint16_t in_pal[NPAL], uint8_t pal9[M4_MAX_PAGES][16][16],
+                  const uint16_t used9[M4_MAX_PAGES][16][16], uint8_t slot[NPAL][16], uint16_t colour[NPAL][4], uint8_t source[NPAL][4])
+{
+    const Route *r = &k_route[s];
+    unsigned grp[NPAL] = {0}, ng = 0, canon[16];
+    int id[NPAL];
+    for (int i = 0; i < 16; ++i) {                       /* (colour numbers of the same colour count as one) */
+        canon[i] = (unsigned)i;
+        for (int j = 1; j < i && canon[i] == (unsigned)i; ++j) if (be16(pals + 32 * q + 2 * i) == be16(pals + 32 * q + 2 * j)) canon[i] = (unsigned)j;
+    }
+#define CANON(m) ({ unsigned c_ = 0; for (int i_ = 1; i_ < 16; ++i_) if ((m) >> i_ & 1) c_ |= 1u << canon[i_]; c_; })
+    for (int want = 15; want >= 1; --want)               /* the masks with most colours first */
+        for (int p = 0; p < r->pages; ++p)
+            for (int i = 0; i < 256; ++i) {
+                if (pal9[p][i >> 4][i & 15] != q) continue;
+                const unsigned m = CANON(used9[p][i >> 4][i & 15] & ~none & 0xFFFEu);
+                if (bits(m) != want) continue;
+                if (want > 3) return 0;
+                unsigned g = 0;
+                while (g < ng && bits(grp[g] | m) > 3) ++g;
+                if (g == ng) { if (ng == NPAL) return 0; grp[ng++] = 0; }
+                grp[g] |= m;
+            }
+    if (!ng) return 1;
+    id[0] = (int)q;
+    for (unsigned g = 1; g < ng; ++g) {
+        int v = 15;
+        while (v >= 8 && (in_pal[v] || (unsigned)v < npals || (s_taken9 >> (v - 8) & 1))) --v;
+        if (v < 8) return 0;
+        id[g] = v; s_taken9 |= (uint8_t)(1u << (v - 8));
+    }
+    for (unsigned g = 0; g < ng; ++g) {
+        const int v = id[g];
+        memset(slot[v], 0, 16); memset(colour[v], 0, sizeof colour[0]); memset(source[v], 0xFF, sizeof source[0]);
+        for (int i = 1, n = 1; i < 16; ++i)
+            if (grp[g] >> i & 1) { colour[v][n] = (uint16_t)be16(pals + 32 * q + 2 * i); source[v][n] = (uint8_t)(q << 4 | (unsigned)i); slot[v][i] = (uint8_t)n++; }
+        for (int i = 1; i < 16; ++i) if (canon[i] != (unsigned)i && (grp[g] >> canon[i] & 1)) slot[v][i] = slot[v][canon[i]];
+    }
+    for (int p = 0; p < r->pages; ++p)
+        for (int i = 0; i < 256; ++i) {
+            if (pal9[p][i >> 4][i & 15] != q) continue;
+            const unsigned m = CANON(used9[p][i >> 4][i & 15] & ~none & 0xFFFEu);
+            unsigned g = 0;
+            while (g + 1 < ng && (grp[g] | m) != grp[g]) ++g;
+            pal9[p][i >> 4][i & 15] = (uint8_t)id[g];
+        }
+#undef CANON
+    return 1;
+}
 static int build_stage(int s)
 {
     const Route *r = &k_route[s];
@@ -604,6 +729,7 @@ static int build_stage(int s)
     if (w > stride || g0 + 4 + stride * h > n6) return 0;
 
     memset(s_chr[s], 0, sizeof s_chr[s]);
+    s_taken9 = 0;
     int ntiles = 1;
     uint16_t need[M4_MAX_PAGES] = {0};
     static uint8_t pal9[M4_MAX_PAGES][16][16];
@@ -636,6 +762,15 @@ static int build_stage(int s)
                 c->attr = (uint16_t)be16(s0 + attrs + b * 2);
                 /* the half of a boss shutter on the far side of the page edge: MM6's door is one cell wide */
                 if (x == 0 && ((r->door_page >= 0 && p > r->door_page && y >= r->door_row && y < r->door_row + 4) || (p && shutter(s, p - 1, y)))) c->attr &= M9_WATER;
+                /* [E9] an arena's shutters (GATE_L_BOSS, columns 15 | 0 between its rooms): open in the rows both rooms are open
+                 * beside them, columns 14 and 1 (mm6_end9.c keeps him in the fight) */
+                if (s >= END9 + MM6X_END9_SEGS && ((x == 15 && p < 2) || (x == 0 && p > 0))) {
+                    const int lp = x ? p : p - 1;           /* the room left of the shutter */
+                    const uint32_t lroom = grid[(unsigned)r->at[lp].y * stride + r->at[lp].x], rroom = grid[(unsigned)r->at[lp + 1].y * stride + r->at[lp + 1].x];
+                    const uint32_t li = lroom < nroom ? be16(s0 + rooms + lroom * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + 14) * 2) : nblock;
+                    const uint32_t ri = rroom < nroom ? be16(s0 + rooms + rroom * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + 1) * 2) : nblock;
+                    if (li < nblock && ri < nblock && !(be16(s0 + attrs + li * 2) & 1) && !(be16(s0 + attrs + ri * 2) & 1)) c->attr &= M9_WATER;
+                }
                 block9[p][y][x] = b;
                 used9[p][y][x] = 0;
                 int pal = -1;
@@ -653,7 +788,7 @@ static int build_stage(int s)
                 if (pal >= 0) in_pal[pal] |= used9[p][y][x];
             }
     }
-    if (s == 8 || s == 9) {                              /* the castle's cells that change */
+    if (s == 8 || s == 9 || s >= END9) {               /* the castle's cells that change; [E9] Endless Attack's breakable blocks too */
         int x, y;
         for (int i = 0; mm6_en9x_place(s, 0x01050100u, i, &x, &y); ++i)
             for (int p = 0; p < r->pages; ++p)
@@ -684,8 +819,9 @@ static int build_stage(int s)
     uint8_t source[NPAL][4];                            /* the same colours' places in the file: palette << 4 | colour */
     memset(source, 0xFF, sizeof source);
     memset(slot, 0, sizeof slot); memset(colour, 0, sizeof colour);
-    for (unsigned q = 0; q < NPAL; ++q) {
+    for (unsigned q = 0; q < NPAL; ++q)                  /* (first, all: a palette's second half, q + 8, is filled in while q's turn) */
         for (int i = 1; i < 4; ++i) { slot[q][i] = (uint8_t)i; colour[q][i] = q < npals ? (uint16_t)be16(pals + 32 * q + 2 * i) : 0; source[q][i] = (uint8_t)(q << 4 | (unsigned)i); }
+    for (unsigned q = 0; q < NPAL; ++q) {
         if (!in_pal[q]) continue;
         if (q >= npals) return 0;
         if (!(in_pal[q] >> 4)) continue;
@@ -699,7 +835,13 @@ static int build_stage(int s)
             }
         int two = bits(set[0] | set[1]) > 3;
         if (!two) { set[0] |= set[1]; set[1] = 0; }
-        if (bits(set[0]) > 3 || bits(set[1]) > 3 || (two && (q >= 8 || in_pal[q + 8]))) return 0;
+        if (bits(set[0]) > 3 || bits(set[1]) > 3 || (two && (q >= 8 || in_pal[q + 8] || (s_taken9 >> q & 1)))) {
+            /* [E9] Endless Attack's palettes hold up to five themes' colours: the cells go into groups of at most three colours, the first
+             * keeps q, the others take free numbers from 15 down (not those of the file's palettes or of their second halves, q + 8) */
+            if (!groups(s, q, none, pals, npals, in_pal, pal9, used9, slot, colour, source)) return 0;
+            continue;
+        }
+        if (two) s_taken9 |= (uint8_t)(1u << q);
         for (int k = 0; k <= two; ++k) {
             memset(slot[q + 8u * (unsigned)k], 0, 16); memset(colour[q + 8u * (unsigned)k], 0, sizeof colour[0]); memset(source[q + 8u * (unsigned)k], 0xFF, sizeof source[0]);
             for (int i = 1, n = 1; i < 16; ++i) if (set[k] >> i & 1) { colour[q + 8u * (unsigned)k][n] = (uint16_t)be16(pals + 32 * q + 2 * i); source[q + 8u * (unsigned)k][n] = (uint8_t)(q << 4 | (unsigned)i); slot[q + 8u * (unsigned)k][i] = (uint8_t)n++; }
@@ -798,7 +940,7 @@ uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
 {
     if (s < 0 || s >= NST || !s_have[s]) return 0x70;
     const Route *r = &k_route[s];
-    const int col = s == 10 && page == r->cp[1] ? 5 : 8;   /* Wily 3's second restart is beside the shutter, at x $50 */
+    const int col = s == 10 && page == r->cp[1] ? 5 : !page && r->col ? r->col : 8;   /* Wily 3's second restart is beside the shutter, at x $50; [E9] MM9's start */
     int from = page == 0 ? r->spawn_row[0] : page == r->cp[0] ? r->spawn_row[1] : page == r->cp[1] ? r->spawn_row[2] : 7;
     for (int pass = 0; pass < 2; ++pass, from = 1)
         for (int y16 = from; y16 < 15; ++y16)

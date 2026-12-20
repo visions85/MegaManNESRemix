@@ -46,7 +46,8 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
        T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE };   /* our kind numbers (Mm2Kind.type) */
-enum { MAXK = 192, MAXF = 2048, MAXS = 65536, MAXT = 4096, MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
+enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
+        MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
  * row[g]: the sprite colour row of colours 4g+1 .. 4g+3 (2 / 3: the room's, 1: MM6's own black / white / skin, | OWN:
@@ -171,13 +172,14 @@ int mm6_en9x_item(uint8_t type)
 }
 
 /* ---- the files ------------------------------------------------------------ */
-enum { F_WSC, F_DAT, F_FNT, NFILE, F_HRD = NFILE, F_EXP, F_SPW, F_SPO, F_SPF, NALL };   /* (after the first three: the DLC's placements for Hero and Superhero Mode; its special stage's, and Fake Man's sprite set; optional) */
+enum { F_WSC, F_DAT, F_FNT, NFILE, F_HRD = NFILE, F_EXP, F_SPW, F_SPO, F_SPF, F_ATO, NALL };   /* [E9] F_ATO: Endless Attack's placements */   /* (after the first three: the DLC's placements for Hero and Superhero Mode; its special stage's, and Fake Man's sprite set; optional) */
 static const struct { const char *name; uint32_t size, fnv; } k_file[NALL] = {
     {"wsc_nrm.bin", 24604, 0x39a71f3fu}, {"obj_dat.bin", 87320, 0x0d524783u}, {"obj_fnt.bin", 344864, 0x662cf3fcu},
     {"wsc_hrd.bin", 25412, 0xd96baf13u}, {"wsc_exp.bin", 26860, 0x0c19f672u},
-    {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}};
+    {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}, {"wsc_ato.bin", 9320, 0x3dead8c0u}};
 static uint8_t *s_file[NALL];
 static char s_special[1024];                             /* the folder of the special stage's files, "" without them */
+static char s_endless[1024];                             /* [E9] Endless Attack's (st0d.bin, wsc_ato.bin), "" without them */
 static int s_mode;                                       /* 0 normal, 1 Hero, 2 Superhero */
 
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
@@ -215,15 +217,21 @@ int mm6_en9x_load(const char *dir)
         for (int i = F_SPW; i <= F_SPF; ++i)
             if (snprintf(path, sizeof path, "%.1000s/%s", s_special, k_file[i].name) >= (int)sizeof path || !load_file(i, path)) { s_special[0] = 0; break; }
     }
+    for (int q = 0; q < 8 && !s_endless[0]; ++q) {      /* [E9] */
+        if (snprintf(s_endless, sizeof s_endless, "%s%s%s", dir, up[q / 2], q & 1 ? "/04_00000004" : "") >= (int)sizeof s_endless) break;
+        if (snprintf(path, sizeof path, "%.1000s/%s", s_endless, k_file[F_ATO].name) >= (int)sizeof path || !load_file(F_ATO, path)) s_endless[0] = 0;
+    }
     return 1;
 }
 const char *mm6_en9x_special_dir(void) { return s_special[0] ? s_special : NULL; }
+const char *mm6_en9x_endless_dir(void) { return s_endless[0] ? s_endless : NULL; }
 int mm6_en9x_modes(void) { return !s_file[F_WSC] ? 0 : 1 | (s_file[F_HRD] ? 2 : 0) | (s_file[F_EXP] ? 4 : 0); }
 void mm6_en9x_set_mode(int mode) { s_mode = mode; }
 /* part i of file f: its data, *len its length */
 static const uint8_t *part(int f, unsigned i, uint32_t *len)
 {
     if (f == F_WSC && i == SPECIAL + 1) { f = F_SPW; i = 14; }   /* (st0e's; the same in every mode) */
+    else if (f == F_WSC && i > SPECIAL + 1) { f = F_ATO; i = 13; }   /* [E9] Endless Attack: all its stages are st0d's rooms */
     else if (f == F_WSC && s_mode) f = F_HRD + s_mode - 1;
     if (i == FAKE_SET && (f == F_DAT || f == F_FNT)) {   /* Fake Man's set: files of their own, without a list of parts */
         f = f == F_DAT ? F_SPO : F_SPF;
@@ -855,7 +863,7 @@ static int build(int s)
     memset(&s_st[s], 0, sizeof s_st[s]);
     Mm2Stage *g = &s_st[s].def;
     static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9"};
-    g->name = names[s];
+    g->name = s < 13 ? names[s] : "endless9";   /* [E9] */
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
     if (!L || !w || n < 16) return 0;
@@ -904,7 +912,7 @@ static int build(int s)
         if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_master(s, t)) return 0; }
         on[k_guard[i].page] |= (Kinds)1 << t;
     }
-    if (!g->nobj) return 0;
+    if (!g->nobj && s < 13) return 0;                 /* [E9] an Endless arena or quiet segment may have none */
     for (int t = 0; t < NTYPE; ++t) {                    /* the Robot Master: MM6's intro puts him in the last room */
         const int b = master_of(k_type[t].type);
         if (s == 7 ? k_type[t].type != T_CONC : b < 0 || k_master[b].stage != s || !k_master[b].nintro) continue;
@@ -1104,6 +1112,7 @@ int mm6_en9x_build(void)
         if (s_st[s].ok) ++n;
         else fprintf(stderr, "[enemies9x] MM9 stage %d: objects not decoded\n", s + 1);
     }
+    if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] kinds %u/%d frames %u/%d sprites %u/%d anims %u tiles %u/%d chr %u/%d\n", s_nk, MAXK, s_nf, MAXF, s_ns, MAXS, s_na, s_nt, MAXT, s_nc, MAXC);
     built_copy(1);
     return n;
 }

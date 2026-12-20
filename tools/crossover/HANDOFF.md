@@ -1336,6 +1336,32 @@ MM4 ROM at run time (offsets in comments). Entry points in `src/mm6_scene4.h` (S
    reuse `mm6_wily2.c` / `mm6_scene2.c` / `mm6_boss2w.c` as the pattern); growing
    `tools/crossover/qa/` (a route per crossover stage); older-macOS / Intel builds (libraries built from source with
    a deployment target).
+6. **Milestone (user, 2026-12-20): an Endless stage for each game, then a Super Endless.** Model: MM9's Endless
+   Attack as ported (`src/mm6_end9.c`, `tools/crossover/mm9/MM9_STAGES.md` "Endless Attack").
+   - **Per game (MM1-MM6):** each game's own Endless, made from its own stages: short segments cut from its
+     stage rooms (each ending at a teleporter, as MM9's) and arenas with its Robot Masters. MM9's rules: five
+     segments, then a boss not yet met in this cycle (MM1: six bosses, the others eight); no segment twice
+     between bosses; after a full cycle the level rises and adds to the damage taken; screens counted; one
+     life; a best count per game in the save.
+     MM9 has its own Endless map; the NES games have none, so for each game we pick the segments ourselves:
+     the room runs to use, where each starts and ends, and where to put the teleporter.
+   - **Super Endless:** one run mixing segments and arenas from every game (MM1-MM6 and MM9), each in its own
+     game's terrain, enemies, music and boss; its own record.
+   - **Open (ask the user when started):** where the cells go (each game's select page or BOSS REMATCH); how
+     segments are picked and cut (by hand per game, or by a tool from the stage routes); whether Super Endless
+     takes the weapons and loadout from the save; music per segment's game.
+   - Reuse: `mm6_end9.c`'s chooser, room count, teleport-by-reload, arena guest bosses (`mm6_wily9h`'s pattern)
+     and the count overlay (`mm6_end9_paint`) should become common code, with per-game segment tables.
+7. **Milestone (user, 2026-12-20): MM9's eight Robot Masters in the boss rematch room** (stage 67, `src/mm6_hub.c`,
+   `tools/crossover/hub/BOSSROOM_DESIGN.md`). The hall has 47 capsules (46 Robot Masters of MM1-MM6 and the exit)
+   on four floors two pages wide, so 8 more cubicles are needed (9 with Fake Man): a fifth floor or wider floors. The rules stay the
+   user's: capsules anonymous, each in its own cubicle, shuffled in with the others, every one reachable without
+   passing another. Each fight is in his own MM9 boss room, as the other games' rematches are. Only with the MM9
+   files installed (otherwise the hall stays as it is); "all won" counts them, and the save's rematch mask
+   needs 8 more bits. **Fake Man (user):** in the hall too, but only once he has been beaten in his special stage
+   (`mm6_bosses_special9()`); till then his cubicle stays empty. His rematch is in his own room (stage 88's last
+   page). **Unlock (user):** the room opens only when every Robot Master is beaten, the MM9 eight included
+   (when MM9 is installed); Fake Man is not needed to open it.
 
 ## Done (2026-12-17, C5): MM5's endgame cutscenes (WILY5_DESIGN.md work item 2; not committed)
 

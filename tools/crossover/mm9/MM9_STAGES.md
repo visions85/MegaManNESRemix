@@ -27,6 +27,7 @@ finds a difference.
 | Other seven Robot Masters (76-82) | terrain, moving parts, enemies, two mini-bosses and the bosses are done (below). Not played from start to finish; only single rooms and the boss rooms were tested |
 | Wily 1-4 (84-87) | terrain, floating, moving colours, the enemies they share with the eight stages, songs, flow and save, the castle's own enemies, moving things and items (below). All bosses, Wily 2's mini-boss, Wily 4's teleporters and rematches, castle map and ending (below). Tested fight by fight, not played from start to finish |
 | Special stage (88) | terrain, enemies, four mini-bosses, Fake Man, entry on the last select page, save (below). Every room change and the fight were tested one by one, not played from start to finish |
+| Endless Attack (89-130) | 34 segments and 8 arenas: terrain, enemies, breakable blocks, the chooser, teleporters, the arenas' Robot Masters, screen count, level, one life, record in the save, entry on the last select page (below). All 42 starts, a teleporter chain, the record and 7 of the 8 arenas were tested; not played for long. The count shows at the top right in play (`mm6_end9_paint`, over the picture) |
 
 ## Stage file (stNN.bin, big-endian)
 
@@ -267,6 +268,32 @@ the game's or in `dlc/05_00000005`. All optional and checked by hash; without th
   that is installed. Picked while grey, a box shows what is missing in each version.
 - **Beaten**: no weapon and no weapon-get screen; `mm6_bosses_special9()`, save version 20, byte 60 bit 0.
 - QA: `--mm2-stage special9`, `MM6_SPECIAL9_OPEN=1` opens him on the select page.
+
+## Endless Attack (DLC)
+
+Stage 13 of MM9's files (`END9` in `src/mm6_crossover9.c`), crossover stages 89-130 (`MM6X_END9_FIRST`; `endless0` .. `endless33` and `endless-b0` .. `endless-b7` for
+`--mm2-stage`). Files: `st0d.bin` (the whole map, 34 x 19 rooms) and `wsc_ato.bin` (placements, part 13) in `dlc/04_00000004` or beside the game's; optional, checked by hash.
+Flow: `src/mm6_end9.c`.
+
+- **Map to stages**: MM9's map is one stage; here each segment (`k_end9[0-33]`: MM9's start, way through the grid, start place, table $80268C20) and each arena
+  (`k_end9[34-41]`, table $80268BC0: corridor, the Robot Master's room, the teleporter's room) is a stage of its own, so one alias set and banks each
+  (`MM6X_SET_END9 + e`, banks 1076-1354). Every segment is 6 rooms (segment 23: 4).
+- **Palettes**: the file's palettes hold up to five themes; `groups()` splits a palette's cells into groups of at most three colours (numbers of the same colour
+  count as one) and gives the others free numbers 8-15. Bank $37 has palette room up to stage 111 only: stages 112-130 read theirs through PRG read
+  overrides over stage 89's place (`end9_palette`, set on each `mm6_crossover_choose`).
+- **Chooser** ($80072674, state $80304B68): five segments, then an arena; a segment not played since the last boss and not the last; the boss one not fought in
+  this cycle of eight, not the last. After the eighth, each segment after a boss raises the level (at most 28), added to the damage he takes ($8009A044:
+  `on_hurt` in `mm6_enemies.c`). Random numbers r = r * $41C64E6D + $3039; `(r >> 16) % 34`, `(r >> 16) & 7`.
+- **Teleporters** (TRANSFER_AUTO 01051300, class $80280360): one in each stage's last room (`k_gate` in `src/mm6_end9.c`); drawn by the background (the hatch over the
+  pad). Mega Man on it is taken by MM6's reload ($F0 = 2, no life lost), his energy kept, landing at MM9's start place.
+- **Arenas**: boss ids 09 0A 05 07 06 04 0B 0C (scripts $80271F58) = Galaxy, Concrete, Splash, Plug, Tornado, Magma, Jewel, Hornet (the same order as Wily 4's
+  teleporters). The Robot Master is a guest as in Wily 4's rematches (`mm6_end9_guest`, `mm6_wily9h_intro`). The rooms are gates (`gates = 3`); the shutters'
+  doorways are opened at conversion, and `fight()` keeps him in the room till the boss is beaten.
+- **Screen count** ($8007245C): a room not among the last 8 adds 1 (at most 99999). One life: a death ends the run, back to the select page; the best count is
+  save version 21, bytes 61-63; the select cell shows BEST and LAST.
+- **Select page**: `ENDLESS_CELL` (2), above Fake Man on BOSS REMATCH, open from the start; its picture is an infinity sign made here (`k_end_pic` in `src/mm6_select.c`: MM9 has no NES-size picture for it), fitted with Fake Man's into the page's colours (`s_fit_hub`).
+- QA: `MM6_END9_SEED=n`, `MM6_END9_WARP=n` (take the teleporter n frames in), `MM6_END9_STAGES=m` (die in the m-th), `MM6_END9_BOSS_HP=n`, `MM6_END9_LEVEL=n`,
+  `MM6_END9_TRACE=1`.
 
 ## Wily's castle
 

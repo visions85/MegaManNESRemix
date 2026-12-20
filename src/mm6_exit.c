@@ -44,7 +44,8 @@
 #include "mm6_wily3.h"
 #include "mm6_wily4.h"
 #include "mm6_wily1.h"
-#include "mm6_wily9.h"   /* [MM9] */
+#include "mm6_wily9.h"
+#include "mm6_end9.h"   /* [MM9] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_wily5h.h"   /* [H5] */
@@ -262,6 +263,7 @@ static int on_fade_in(uint16_t addr)
     mm6_wily1_leave();                                              /* [S1] */
     mm6_wily5_leave();                                              /* [S5] (castle progress and W3's refights stay) */
     mm6_wily9_leave();                                              /* [MM9] its castle */
+    mm6_end9_leave();                                               /* [E9] Endless Attack: the run ends, its count kept */
     mm6_hub_leave();                                                /* [HUB] (the select shows the room's page) */
     W(0xF0, 2);                                                     /* the play loop ends after this frame */
     go(0x9611);                                                     /* skip the fade-in: stays black */
@@ -283,6 +285,7 @@ static int on_result(uint16_t addr)
             return 1;
         }
         if (hub) return 0;                                          /* a stage loads ($F0 = 2) */
+        if (mm6_end9_result()) return 1;                            /* [E9] Endless Attack: a teleporter, or the run ends */
         if (mm6_wily9_result()) return 1;                           /* [MM9] its castle */
         if (mm6_wily5_result()) return 1;                           /* [S5] MM5's castle flow (no hooks of its own) */
         return mm6_wily1_result();                                  /* [S1] MM1's castle flow (no hooks of its own) */
@@ -304,7 +307,7 @@ static int on_result(uint16_t addr)
         mm6_select_show_game(6);
     } else {
         W(0x51, 0);
-        mm6_select_show_game(mm6x_is_spec9(code) ? MM6_HUB_PAGE : mm6x_game_of(code));   /* [MM9] (Fake Man is on the last page) */
+        mm6_select_show_game(mm6x_is_spec9(code) || mm6x_is_end9(code) ? MM6_HUB_PAGE : mm6x_game_of(code));   /* [MM9] (Fake Man is on the last page) */
     }
     if (mm6_hub_take_left()) mm6_select_show_game(MM6_HUB_PAGE);   /* [HUB] left the room or a rematch */
     W(0xF0, 0);
@@ -336,6 +339,7 @@ static int on_stage_begin(uint16_t addr)
     mm6_wily1_stage_begin();                                        /* [S1] first: puts $51 back after MM1's intro */
     mm6_wily5_stage_begin();                                        /* [S5] puts $51 back after C5's scene */
     mm6_wily9_stage_begin();                                        /* [MM9] */
+    mm6_end9_stage_begin();                                         /* [E9] */
     mm6_hub_stage_begin();                                          /* [HUB] the dark capsules */
     if (R(0x51) & 8) M.fort = R(0x51);
     if (R(0x51) == CAPS_STAGE) restore_caps();

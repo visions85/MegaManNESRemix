@@ -10,6 +10,8 @@ int mm6_wily9h_gate(int x, int y);
  * kinds, with the sprites and colours of its boss room; the terrain stays Wily 4's. */
 int mm6_wily9h_guest(void);
 int mm6_wily9h_guest_page(void);
+/* MM6's intro object $93 in slot 8 (the boss of the stage slot's boss bytes comes down); [E9] the arenas too */
+void mm6_wily9h_intro(void);
 /* from mm6_wily9.c */
 void mm6_wily9h_leave(void);
 void mm6_wily9h_result(void);              /* the stage is left or reloaded */
