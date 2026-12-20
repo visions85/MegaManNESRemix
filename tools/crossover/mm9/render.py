@@ -4,14 +4,14 @@ from mm9lib import *
 import numpy as np, collections
 from PIL import Image
 def rgb(v):
-    return ((v>>11)*255//31,(v>>5&63)*255//63,(v&31)*255//31)   # RGB565
+    return ((v>>11)*255//31,(v>>6&31)*255//31,(v>>1&31)*255//31)   # RGB 5-5-5, then a 0 bit
 for si in range(1,13):
     s=stage(si)
     a,b,c=struct.unpack('>3I',s[0][:12])
     mt=np.frombuffer(s[0][a:b],'>u2').reshape(-1,4); at=np.frombuffer(s[0][b:c],'>u2')
     n=(len(s[0])-c)//448; rooms=np.frombuffer(s[0][c:c+n*448],'>u2').reshape(n,14,16)
     g=s[1]; gh=struct.unpack('>5I',g[:20]); tl=(gh[1]>>16)*8; raw=np.frombuffer(g[20:20+tl],np.uint8); bp=g[20+tl:20+tl+(gh[4]>>16)]
-    px=np.stack([raw>>4,raw&15],1).reshape(-1,8,8)
+    px=np.stack([raw&15,raw>>4],1).reshape(-1,8,8)
     p=s[2]; eo=struct.unpack('>I',p[4:8])[0]; e=p[eo:]; cnt=struct.unpack('>I',e[:4])[0]
     rec=[struct.unpack('>2I',e[4+8*i:12+8*i]) for i in range(cnt+1)]
     pal={}

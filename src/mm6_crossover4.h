@@ -8,6 +8,7 @@
 
 #define M4_MAX_PAGES 32
 #define M4_MAX_OBJS 64
+#define M4_MAX_PARTS 4
 /* One MM6 scroll object: (page, x), scroll flags (1 right, 2 left), door (1 A,
  * 2 B, 3 boss room) and exits (MM6 kinds 1 fall, 2 climb, 3 fall back, 4 climb
  * back, 5 right edge) with an explicit page byte (dest, 0xFF = none). */
@@ -24,9 +25,16 @@ typedef struct {
     M4Obj obj[M4_MAX_OBJS];
     int door_page;                     /* page before the corridor (door A in its column 15); [S4] -1: no MM6 doors */
     int cp_trigger[2], cp_start[2];    /* checkpoint pages, -1 none */
-    int split;                         /* [MM9] 0, or the first page that needs the stage's second TSA/map (a vertical room change) */
+    int split[M4_MAX_PARTS - 1];       /* [MM9] the first pages of the stage's second, third, fourth TSA/map part (vertical room changes); 0 = none */
     int dropped;                       /* MM4 screens left out (the 32-page limit) */
 } M4Layout;
+/* the part of a split stage that holds the view from page `page` (parts overlap by the page on each side of a split) */
+static inline int m4_part(const int split[M4_MAX_PARTS - 1], int page)
+{
+    int part = 0;
+    while (part < M4_MAX_PARTS - 1 && split[part] > 0 && page >= split[part]) ++part;
+    return part;
+}
 
 const M4Layout *mm6x4_layout(int s);       /* after mm6x4_build, or NULL */
 int mm6x4_build(void);                     /* analyse all 8 stages; 0 when no MM4 ROM */

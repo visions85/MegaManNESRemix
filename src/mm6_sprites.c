@@ -1,6 +1,9 @@
 /* Immutable full native sprite packets, independent of physical OAM capacity. */
 #include "mm6_sprites.h"
 #include "mm6_wide.h"
+#include "mm6_crossover.h"
+#include "mm6_crossover9.h"
+#include "mm6_enemies9x.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_savestate.h"
@@ -21,11 +24,13 @@ void mm6_sprites_part(void){
         if(B.count==PART_CAP)s_failed=1;
         else{
             Part *p=&B.parts[B.count++];p->x=(int16_t)(R(0x203+offset)+(B.world?s_world_x-128:0));p->y=(uint8_t)top;p->owner=(uint8_t)s_owner;p->attr=R(0x202+offset);
+            if(!R(0x58) && mm6x9_front(B.world?p->x:B.camera+p->x,top))p->attr|=32;   /* [MM9] */
             for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
             int tile=R(0x201+offset),table=cyc_render_line_sprite_table(top);
+            const uint8_t *own=mm6_en9x_vtile(mm6_crossover_current(),p->attr,tile);   /* [MM9] */
             for(int y=0;y<8;y++){
                 int row=(p->attr&128)?7-y:y,address=table+tile*16+row;
-                int low=cyc_render_chr((uint16_t)address),high=cyc_render_chr((uint16_t)(address+8));
+                int low=own?own[row]:cyc_render_chr((uint16_t)address),high=own?own[row+8]:cyc_render_chr((uint16_t)(address+8));
                 for(int x=0;x<8;x++){int bit=(p->attr&64)?x:7-x;p->pixels[y*8+x]=(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
             }
             if(!s_owner)s_body=1;

@@ -18,10 +18,21 @@ int mm6x9_row_free(int s, int page, int r);           /* neither the page nor th
 const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 /* Metatile of MM6 page `page` cell (x16, y16): BG tiles (TL TR BL BR), palette; returns the MM9 collision
  * attribute (M9_*), -1 outside. */
-enum { M9_AIR = 0, M9_WALL = 1, M9_LADDER = 2, M9_LTOP = 3, M9_FRONT = 0x200, M9_SPIKE = 0x801 };
+enum { M9_AIR = 0, M9_WALL = 1, M9_LADDER = 2, M9_LTOP = 3, M9_FRONT = 0x200, M9_SPIKE = 0x801,
+       M9_ICE = 0x1001, M9_WATER = 0x8000 /* a flag */ };
 int mm6x9_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);
 int mm6x9_page_of(int s, int gx, int gy);  /* the MM6 page of a room of the grid, -1 not on the route */
 int mm6x9_door_row(int s);                 /* the first of boss door A's 4 rows */
 uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
+int mm6x9_front(int x, int y);             /* an 8 x 8 sprite part at stage x, screen y is behind what MM9 draws in front */
+void mm6x9_register(void);                 /* hooks and savestate record */
 void mm6x9_frame(int k);                   /* per frame while crossover stage k (76-83) is chosen */
+/* Magma Man's lava falls are drawn into the background: the cell (x16, y16) of the page as lava and, for a half that is
+ * not (yet) lava, as itself in the lava's colours. Tiles TL TR BL BR, all in BG row MM9_LAVA_ROW. 0 = no lava comes there. */
+enum { MM9_LAVA_ROW = 2 };
+typedef struct { int8_t page, x, y; uint8_t lava[4], self[4]; } Mm9Lava;
+const Mm9Lava *mm6x9_lava(int page, int x16, int y16);
+enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
+int mm6x9_switch(int s, int page, int x16, int y16);    /* the cell's switch group, 0 none */
+int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1 */
 #endif

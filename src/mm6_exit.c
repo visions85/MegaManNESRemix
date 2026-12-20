@@ -51,6 +51,7 @@
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -90,9 +91,12 @@ static struct {
     uint8_t mm6[9];          /* $0689-$0691 */
     uint8_t xw[WPN_N];       /* crossover weapons 1-49 */
     uint8_t caps[CAPS_N];    /* MM6 Wily 3's capsule-room bits ($0348-$034B) as left, put back once on entry */
+    uint8_t xw9;             /* [MM9] weapon 50 (version 3) */
 } M;
-#define SS_VERSION 2
-#define SS_V1_SIZE (sizeof M - CAPS_N)
+#define SS_VERSION 3
+#define SS_V1_SIZE (sizeof M - 1 - CAPS_N)
+#define SS_V2_SIZE (sizeof M - 1)
+_Static_assert(offsetof(__typeof__(M), xw9) == SS_V2_SIZE, "xw9 is the last byte");
 
 static int s_on;
 
@@ -284,7 +288,9 @@ static int on_result(uint16_t addr)
     if (kept(code)) {
         M.snap = (uint8_t)code;
         for (int i = 0; i < 9; ++i) M.mm6[i] = R(0x0689 + i);
-        mm6_weapons_energies(M.xw, WPN_N);
+        uint8_t e[WPN_N + 1];
+        mm6_weapons_energies(e, WPN_N + 1);
+        memcpy(M.xw, e, WPN_N); M.xw9 = e[WPN_N];
     }
     if (code & 0x80) {
         if (code & 8) {                                             /* else $51 stays (MM6 stage) */
@@ -335,7 +341,9 @@ static int on_stage_begin(uint16_t addr)
     if (M.snap == NO_STAGE || code != M.snap) return 0;
     for (int i = 0; i < 9; ++i)
         if (M.mm6[i] != 0x80 && R(0x0689 + i) != 0x80) W(0x0689 + i, M.mm6[i]);
-    mm6_weapons_set_energies(M.xw, WPN_N);
+    uint8_t e[WPN_N + 1];
+    memcpy(e, M.xw, WPN_N); e[WPN_N] = M.xw9;
+    mm6_weapons_set_energies(e, WPN_N + 1);
     M.snap = NO_STAGE;
     fprintf(stderr, "[exit] %s %d entered again: energy as left\n", code & 0x80 ? "MM6 stage" : "crossover stage", code & 0x7F);
     return 0;
@@ -380,7 +388,7 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    return in && ((len == (int)sizeof M && in[0] == SS_VERSION) || (len == (int)SS_V1_SIZE && in[0] == 1)) && in[1] <= 2 && in[2] <= 1 && in[3] <= 2 && in[4] <= 2;
+    return in && ((len == (int)sizeof M && in[0] == SS_VERSION) || (len == (int)SS_V1_SIZE && in[0] == 1) || (len == (int)SS_V2_SIZE && in[0] == 2)) && in[1] <= 2 && in[2] <= 1 && in[3] <= 2 && in[4] <= 2;
 }
 static void reset(void) { memset(&M, 0, sizeof M); M.snap = NO_STAGE; M.stage = NO_STAGE; }
 static int ss_set(const uint8_t *in, int len)
@@ -388,6 +396,7 @@ static int ss_set(const uint8_t *in, int len)
     if (!ss_valid(in, len)) return 0;
     reset();
     if (len) memcpy(&M, in, (size_t)len);                          /* version 1: no capsules */
+    if (len && len < (int)sizeof M) M.xw9 = 0x80;
     M.version = SS_VERSION;
     return 1;
 }

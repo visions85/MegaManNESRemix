@@ -1209,6 +1209,43 @@ addr = 0xD614
 length = 8
 crc32 = 0x68366B21
 
+# [MM9] parts of objects behind what MM9 draws in front (src/mm6_crossover9.c on_part9)
+[[mod_function_hook]]
+id = "mm6.mm9.front0"
+addr = 0xE349
+length = 8
+crc32 = 0x8624B08A
+
+[[mod_function_hook]]
+id = "mm6.mm9.front1"
+addr = 0xE387
+length = 8
+crc32 = 0xB412D208
+
+[[mod_function_hook]]
+id = "mm6.mm9.front2"
+addr = 0xE3C6
+length = 8
+crc32 = 0x9F3F81CB
+
+[[mod_function_hook]]
+id = "mm6.mm9.front3"
+addr = 0xE40E
+length = 8
+crc32 = 0x9F3F81CB
+
+[[mod_function_hook]]
+id = "mm6.mm9.up"
+addr = 0xD60E
+length = 8
+crc32 = 0x4809B6DE
+
+[[mod_function_hook]]
+id = "mm6.mm9.up-end"
+addr = 0xD614
+length = 8
+crc32 = 0x68366B21
+
 [[mod_function_hook]]
 id = "mm6.grav5.draw"
 addr = 0xE263

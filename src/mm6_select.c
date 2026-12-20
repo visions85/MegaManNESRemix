@@ -1,4 +1,4 @@
-/* Paged stage select (Mega Man 1-6). See mm6_select.h and
+/* Paged stage select (Mega Man 1-6, and 9 with --mm9-dir). See mm6_select.h and
  * tools/crossover/portraits/MM6_SELECT_NOTES.md for the MM6 side.
  *
  * Page 6 is MM6's own screen, untouched. Pages 1-5 replace the 8 portrait
@@ -11,7 +11,8 @@
  *     palettes 0-2 fixed, palette 3 chosen per page), within the 8 sprites
  *     per line limit (2 kept for the cursor, plus Mega Man's face);
  *   - anything left takes the nearest color.
- * The fit is a pure function of the ROMs, computed once at power-on. */
+ * The fit is a pure function of the ROMs, computed once at power-on.
+ * [MM9] Mega Man 9's page (fit_mm9) takes its portraits from the player's obj_fnt.bin and is fitted the same way. */
 #include "mm6_exit.h"
 #include "mm6_select.h"
 #include "mm6_select_data.h"
@@ -33,33 +34,46 @@ void mm6_scene4_centre_sprites(void) __attribute__((weak));    /* [C4] hides MM6
 void mm6_scene5_centre_sprites(void) __attribute__((weak));    /* [C5] */
 #include "cyc_core.h"
 #include "cyc_mod.h"
+#include "cyc_render.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <dirent.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* [MM9] mm6_enemies9x.h (its enemy tables clash with k_mm2_stage here) */
 #define GAMES 5                 /* pages 1-5; page 6 is MM6 */
 #define PAGE_MM6 6
 #define PAGE_HUB MM6_HUB_PAGE   /* [HUB] the boss rematch room, once it is built */
-static int pages_now(void) { return mm6_crossover_stage_ready(MM6X_HUB) ? PAGE_HUB : PAGE_MM6; }
-/* the page after (step 1) or before (-1) `page`, in game order MM1-MM6, then the room's page (when built)
+#define PAGE_MM9 9              /* [MM9] = its game number (mm6_select_show_game); there with a stage of it */
+static int page_there(int page)
+{
+    if (page == PAGE_HUB) return mm6_crossover_stage_ready(MM6X_HUB);
+    if (page == PAGE_MM9) {
+        for (int s = 0; s < MM6X_MM9_STAGES; ++s) if (mm6_crossover_stage_ready(MM6X_MM9_FIRST + s)) return 1;
+        return 0;
+    }
+    return page >= 1 && page <= PAGE_MM6;
+}
+/* the page after (step 1) or before (-1) `page`, in game order MM1-MM6, MM9 (with its files), then the room's page (when built)
  * last, so it wraps back to MM1's */
 static int page_step(int page, int step)
 {
-    static const uint8_t order[] = {1, 2, 3, 4, 5, PAGE_MM6, PAGE_HUB};
-    const int n = pages_now() == PAGE_HUB ? 7 : 6;
+    static const uint8_t order[] = {1, 2, 3, 4, 5, PAGE_MM6, PAGE_MM9, PAGE_HUB};
+    const int n = (int)sizeof order;
     int at = 0;
     for (int i = 0; i < n; ++i) if (order[i] == page) at = i;
-    return order[(at + step + n) % n];
+    do at = (at + step + n) % n; while (!page_there(order[at]));
+    return order[at];
 }
 /* The page the select first opens on (S.page 0 until then): MM1's when its stages are installed, else
  * MM6's; MM6's too with a QA stage (--mm2-stage ..), which is picked from MM6's page, and MM6_SELECT_PAGE=N. */
 static int first_page(void)
 {
     const char *qa = getenv("MM6_SELECT_PAGE");   /* QA: routes written for another opening page (regress scripts: 6) */
-    if (qa && atoi(qa) >= 1 && atoi(qa) <= PAGE_HUB) return atoi(qa);
+    if (qa && page_there(atoi(qa))) return atoi(qa);
     return mm6_crossover_qa_stage() < 0 && mm6_crossover_stage_ready(32) ? 1 : PAGE_MM6;
 }
 #define BLACK 0x0F
@@ -97,9 +111,12 @@ static const int8_t k_mm2_stage[9] = {3, 1, 4, 0, -1, 2, 6, 5, 7};
 static const int8_t k_mm3_stage[9] = {14, 13, 8, 11, -1, 12, 10, 9, 15};
 static const int8_t k_mm4_stage[9] = {20, 22, 23, 19, -1, 16, 17, 18, 21};
 static const int8_t k_mm5_stage[9] = {26, 24, 31, 29, -1, 30, 25, 28, 27};
+/* [MM9] its own grid: the cell -> stage table at DOL $80280770 (8 5 2 4 - 7 3 1 6, 1 = st01) */
+static const int8_t k_mm9_stage[9] = {7, 4, 1, 3, -1, 6, 2, 0, 5};
 static int cell_stage(int page, int cell)
 {
     if (cell < 0 || cell > 8) return -1;
+    if (page == PAGE_MM9) return k_mm9_stage[cell] < 0 ? -1 : MM6X_MM9_FIRST + k_mm9_stage[cell];
     int w3 = page == 3 ? mm6_wily3_cell_stage(cell) : -2;   /* [S3] MM3's Doc / Break Man / castle tiers */
     if (w3 != -2) return w3;
     int w4 = page == 4 ? mm6_wily4_cell_stage(cell) : -2;   /* [S4] MM4's centre: the castle */
@@ -125,7 +142,7 @@ typedef struct {
 } Page;
 
 static uint8_t *s_rom[GAMES + 1]; static size_t s_rom_size[GAMES + 1];
-static Page s_fit[GAMES + 1];
+static Page s_fit[GAMES + 1], s_fit_mm9;
 static int s_fitted;
 static uint8_t s_mm6_tiles[0x800];      /* MM6's portrait tiles $80-$FF (CHR $0800-$0FFF) */
 static int s_have_mm6_tiles;
@@ -196,9 +213,27 @@ static int tile_px(const uint8_t *rom, size_t size, uint32_t off, int r, int c)
     return ((rom[off + r] >> (7 - c)) & 1) | (((rom[off + r + 8] >> (7 - c)) & 1) << 1);
 }
 
+/* [MM9] The portraits: sprite set $03 of obj_fnt.bin (mm6_en9x_part), 16 4bpp tiles each, in the order of the cells
+ * (DOL $80280760: cell n shows motion n + 1, whose frame starts at tile 16 (n + 1)), and the set's palette each takes
+ * (DOL $80280790, by motion). What stands out above two of the frames (tiles 244 and 252) is left out. */
+enum { SET_PORTRAIT = 3 };
+static const struct { const char *word; uint8_t cell, pal; } k_mm9_boss[8] = {
+    {"CONCRETE", 0, 1}, {"JEWEL", 1, 3}, {"HORNET", 2, 1}, {"TORNADO", 3, 2}, {"PLUG", 5, 1}, {"GALAXY", 6, 3}, {"MAGMA", 7, 4}, {"SPLASH", 8, 5}};
+static Mm6SelBoss s_mm9_boss[8];        /* tiles: offsets in the set; pal: the 16 colours, four by four */
+static const uint8_t *s_mm9_set;
+static void compose9(const Mm6SelBoss *b, uint8_t img[32][32])
+{
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x) {
+            int v = s_mm9_set[b->tiles[(y / 8) * 4 + x / 8] + (uint32_t)(4 * (y & 7) + (x & 7) / 2)] >> (x & 1 ? 4 : 0) & 15;
+            img[y][x] = v ? b->pal[v / 4][v % 4] : BLACK;
+        }
+}
+
 /* One boss as a 32x32 picture of NES colors. */
 static void compose(int game, const Mm6SelBoss *b, uint8_t img[32][32])
 {
+    if (game == PAGE_MM9) { compose9(b, img); return; }
     const uint8_t *rom = s_rom[game]; size_t size = s_rom_size[game];
     uint8_t idx[32][32];
     for (int y = 0; y < 32; ++y)
@@ -289,6 +324,27 @@ static void fit_doc(void)
         for (int k = 0; k < 4; ++k) { doc[i].attr[k] = 1; for (int c = 0; c < 4; ++c) doc[i].pal[k][c] = pal[4 * k + c] & 0x3F; }
     }
     fit_list(&s_fit_doc, 3, doc, 4);
+}
+/* [MM9] */
+static unsigned be16(const uint8_t *p) { return (unsigned)p[0] << 8 | p[1]; }
+static void fit_mm9(void)
+{
+    memset(&s_fit_mm9, 0, sizeof s_fit_mm9);
+    uint32_t n;
+    const uint8_t *f = mm6_en9x_part(1, SET_PORTRAIT, &n);
+    if (!f || n < 20) return;
+    uint32_t pal = 20 + be16(f + 4) * 8u;                     /* after the header and the tiles */
+    if (pal < 20 + 9 * 16 * 32 || pal + 6 * 32 > n) return;
+    s_mm9_set = f;
+    for (int i = 0; i < 8; ++i) {
+        Mm6SelBoss *b = &s_mm9_boss[i];
+        memset(b, 0, sizeof *b);
+        b->word = k_mm9_boss[i].word; b->cell = k_mm9_boss[i].cell;
+        for (int t = 0; t < 16; ++t) b->tiles[t] = 20u + 32u * (uint32_t)(16 * (i + 1) + t);
+        for (int c = 0; c < 16; ++c) b->pal[c / 4][c % 4] = mm6_select_mm9_color(be16(f + pal + 32 * k_mm9_boss[i].pal + 2 * c));
+        for (int k = 0; k < 4; ++k) b->attr[k] = (uint8_t)k;   /* fit_list's palette candidates: all four groups */
+    }
+    fit_list(&s_fit_mm9, PAGE_MM9, s_mm9_boss, 8);
 }
 static void fit_list(Page *p, int game, const Mm6SelBoss *list, int nlist)
 {
@@ -455,6 +511,44 @@ static void nt_text(int row, int col0, int col1, int centre, const char *text)
     for (int i = 0; i < len; ++i) if (start + i >= 0 && start + i < n) line[start + i] = font(text[i]);
     nt_write(row, col0, line, n);
 }
+/* [MM9] The page's eight portraits use 18 colours; three BG palettes cannot hold them (Magma Man's red came out
+ * brown). So the picture that is presented gets them in their own colours (mm6_view.c's compositor): presentation
+ * only, the NES screen below keeps the fitted ones. A portrait is painted while exactly its fitted tiles are on the
+ * screen, at the level of MM6's fade, read off the frame's white ($20 - level, as 3E:CA3D fades). */
+void mm6_view_overlay_select(int on);
+static int portrait_on(int i)
+{
+    const int cell = k_mm9_boss[i].cell;
+    if (!s_fit_mm9.ok) return 0;
+    for (int t = 0; t < 16; ++t) {
+        const int id = k_cell_tile[cell] + t / 4 * 16 + t % 4;
+        const unsigned at = 0x2000u + (unsigned)((4 + cell / 3 * 8 + t / 4) * 32 + 4 + cell % 3 * 10 + t % 4);
+        if (cyc_render_nametable((uint16_t)at) != id) return 0;
+        for (int b = 0; b < 16; ++b) if (cyc_render_chr((uint16_t)(id * 16 + b)) != s_fit_mm9.chr[cell][t][b]) return 0;
+    }
+    return 1;
+}
+int mm6_select_paint(uint32_t *out, int width, int origin)
+{
+    int any = 0;
+    const int white = cyc_render_palette(1), level = white == 0x20 ? 4 : white == 0x10 ? 2 : white == 0x00 ? 1 : 0;   /* of 4 */
+    for (int i = 0; i < 8; ++i) {
+        if (!portrait_on(i)) continue;
+        any = 1;
+        if (!out) break;
+        const int x0 = origin + 32 + k_mm9_boss[i].cell % 3 * 80, y0 = 32 + k_mm9_boss[i].cell / 3 * 64;
+        const uint8_t *pal = s_mm9_set + 20 + be16(s_mm9_set + 4) * 8u + 32 * k_mm9_boss[i].pal;
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x) {
+                const uint8_t *row = s_mm9_set + s_mm9_boss[i].tiles[(y / 8) * 4 + x / 8] + 4 * (y & 7);
+                const int v = row[(x & 7) / 2] >> (x & 1 ? 4 : 0) & 15;
+                const unsigned c = v ? be16(pal + 2 * v) : 0;
+                const uint32_t r = (c >> 11) * 255 / 31 * (unsigned)level / 4, g = (c >> 6 & 31) * 255 / 31 * (unsigned)level / 4, b = (c >> 1 & 31) * 255 / 31 * (unsigned)level / 4;
+                if (x0 + x >= 0 && x0 + x < width) out[(y0 + y) * width + x0 + x] = 0xFF000000u | r << 16 | g << 8 | b;
+            }
+    }
+    return any;
+}
 static void title(int page)
 {
     if (page == PAGE_HUB) { nt_text(2, 8, 23, 16, "BOSS REMATCH"); return; }   /* [HUB] */
@@ -482,12 +576,15 @@ static void palettes(const uint8_t *colors32)
  * small face (MM6's sprite tiles $98/$97, sprite palettes 0 and 2) centred. */
 static int beaten(int page, int cell)
 {
-    return cell_stage(page, cell) >= 0 && mm6_crossover_stage_ready(cell_stage(page, cell)) && (mm6_bosses_beaten() >> cell_stage(page, cell) & 1);
+    int k = cell_stage(page, cell);
+    if (k < 0 || !mm6_crossover_stage_ready(k)) return 0;
+    return mm6x_is_mm9(k) ? mm6_bosses_beaten9() >> mm6x_mm9_stage(k) & 1 : (int)(mm6_bosses_beaten() >> k & 1);
 }
 static int shown(const Page *p, int page, int cell) { return p->ok && p->present[cell] && !beaten(page, cell); }
 
 static void draw_page(int page)
 {
+    mm6_view_overlay_select(page == PAGE_MM9);   /* [MM9] */
     if (page == PAGE_MM6) {
         if (S.saved) {
             cyc_mod_ciram_upload(0, S.nametable, sizeof S.nametable);
@@ -502,8 +599,9 @@ static void draw_page(int page)
     }
     const int doc = page == 3 && mm6_wily3_tier() >= 1 && s_fit_doc.ok;   /* [S3] MM3's Doc tier and after */
     static const Page k_none;                                            /* [HUB] the room's page: black cells */
-    const Page *p = page == PAGE_HUB ? &k_none : doc ? &s_fit_doc : &s_fit[page];
-    const Mm6SelGame *g = page == PAGE_HUB ? NULL : &k_sel_games[page - 1];
+    const Page *p = page == PAGE_HUB ? &k_none : page == PAGE_MM9 ? &s_fit_mm9 : doc ? &s_fit_doc : &s_fit[page];
+    const Mm6SelBoss *list = page == PAGE_HUB ? NULL : page == PAGE_MM9 ? s_mm9_boss : &k_sel_bosses[k_sel_games[page - 1].boss];
+    const int nlist = page == PAGE_HUB ? 0 : page == PAGE_MM9 ? 8 : k_sel_games[page - 1].bosses;
     for (int i = 0; i < 8; ++i) cyc_mod_poke((uint16_t)(0x3A0 + 0x0F + i), 0);   /* MM6's overlays off */
     uint8_t colors[32];
     for (int i = 0; i < 32; ++i) colors[i] = S.saved ? S.palette[i] : cyc_mod_peek((uint16_t)(0x360 + i));
@@ -581,11 +679,11 @@ static void draw_page(int page)
         }
         for (int k = 0; k < 4; ++k) set_block_palette(cell, k, shown(p, page, cell) ? p->block_pal[cell][k] : 0);
         const char *word = "";
-        for (int i = 0; g && i < g->bosses; ++i) if (k_sel_bosses[g->boss + i].cell == cell) word = k_sel_bosses[g->boss + i].word;
+        for (int i = 0; i < nlist; ++i) if (list[i].word && list[i].cell == cell) word = list[i].word;
         int name_row = 9 + (cell / 3) * 8, c0 = 1 + (cell % 3) * 10;
         int dname = doc && p->present[cell];                   /* [S3] "DOC" over the Robot Master's name */
         nt_text(name_row, c0, c0 + 9, c0 + 5, dname ? "DOC" : word);
-        nt_text(name_row + 1, c0, c0 + 9, c0 + 6, dname ? word : word[0] ? "MAN" : "");
+        nt_text(name_row + 1, c0, c0 + 9, c0 + 6, dname ? word : page == PAGE_MM9 && cell == 8 ? "WOMAN" : word[0] ? "MAN" : "");   /* [MM9] Splash Woman */
     }
     for (int i = 0; i < p->sprites; ++i)
         for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1000 + p->sprite[i].tile * 16 + b), p->sprite[i].pattern[b]);
@@ -636,8 +734,9 @@ static void inject_sprites(void)
 {
     int next = 0;
     if (S.page) inject_arrows(&next);
-    if (!S.page || S.page == PAGE_MM6 || S.page > GAMES || !s_fit[S.page].ok) return;
-    const Page *p = S.page == 3 && mm6_wily3_tier() >= 1 && s_fit_doc.ok ? &s_fit_doc : &s_fit[S.page];   /* [S3] */
+    if (S.page != PAGE_MM9 && (!S.page || S.page > GAMES)) return;
+    if (!(S.page == PAGE_MM9 ? &s_fit_mm9 : &s_fit[S.page])->ok) return;
+    const Page *p = S.page == PAGE_MM9 ? &s_fit_mm9 : S.page == 3 && mm6_wily3_tier() >= 1 && s_fit_doc.ok ? &s_fit_doc : &s_fit[S.page];   /* [S3] */
     uint8_t line[240] = {0};
     for (int y = 0; y < 32; ++y) line[96 + y] = k_sel_face_lines[y];
     for (int cell = 0; cell < 9; ++cell) {
@@ -797,21 +896,23 @@ static int on_choose(uint16_t addr)
 }
 
 void mm6_select_show_mm2(void) { S.page = PAGE_MM2; }
-void mm6_select_show_game(int g) { if (g >= 1 && g <= pages_now()) S.page = (uint8_t)g; }
+void mm6_select_show_game(int g) { if (page_there(g)) S.page = (uint8_t)g; }
 
 void mm6_select_power(void)
 {
     memset(&S, 0, sizeof S);   /* page 0: first_page() when the select opens */
+    mm6_view_overlay_select(0);
     cyc_mod_remove_prg_read_override(CENTRE_OFF);
     if (!s_fitted) {
         dist_init();
         for (int g = 1; g <= GAMES; ++g) fit_page(g);
         fit_doc();                                                 /* [S3] */
+        fit_mm9();                                                 /* [MM9] */
         s_fitted = 1;
         char line[256] = ""; int n = 0;
         for (int g = 1; g <= GAMES; ++g)
             n += snprintf(line + n, sizeof line - (size_t)n, " MM%d:%s", g, s_fit[g].ok ? "ok" : "-");
-        fprintf(stderr, "[select] portrait pages%s\n", line);
+        fprintf(stderr, "[select] portrait pages%s%s\n", line, s_fit_mm9.ok ? " MM9:ok" : "");
     }
     size_t size = cyc_mod_copy_cart_payload(NULL, 0);
     uint8_t *img = size >= 0x22000 + 0x1000 ? malloc(size) : NULL;
@@ -846,12 +947,13 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    return in && len == (int)sizeof S && !memcmp(in, "M6SL", 4) && in[4] <= PAGE_HUB && in[5] <= 1 && in[6] <= 3;
+    return in && len == (int)sizeof S && !memcmp(in, "M6SL", 4) && in[4] <= PAGE_MM9 && in[4] != 8 && in[5] <= 1 && in[6] <= 3;
 }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     if (len) memcpy(&S, in, sizeof S); else memset(&S, 0, sizeof S);
+    mm6_view_overlay_select(S.page == PAGE_MM9);
     return 1;
 }
 

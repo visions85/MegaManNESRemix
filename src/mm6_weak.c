@@ -86,15 +86,27 @@ int mm6_weak_pick(int boss, int g)
     return boss >= 0 && boss < MM6_WEAK_BOSSES && g >= 1 && g <= 6 ? k_weak[boss].pick[g - 1] : 0;
 }
 
-/* [MM9] Concrete Man (no weapon of his own game here): bombs, drills and, as concrete cracks in it, fire */
-#define CONCRETE_MAN 83
-static const Weak k_concrete = {{46,  8, 12, 25, 39, 0x8}, 3};   /* Bomb Crash Hard Drill Napalm Flame */
+/* [MM9] no weapon of their own game here: the kind of weapon each is weak to in MM9. Concrete Man: bombs, drills and, as
+ * concrete cracks in it, fire */
+#define MM9_FIRST 76
+static const Weak k_weak9[8] = {
+    {{45,  2, 13, 24, 34, 0x6}, 4},   /* Magma    Ice Air Top Rain Water Wind (MM9: Tornado Blow; puts his fire out) */
+    {{47,  1, 15, 26, 39, 0x8}, 4},   /* Hornet   Fire Atomic Spark Pharaoh Napalm Flame (MM9: Magma Bazooka) */
+    {{44,  8, 12, 28, 35, 0xA}, 4},   /* Galaxy   Arm Crash Hard Dust Stone Knight (MM9: Concrete Shot) */
+    {{48,  7, 15, 25, 33, 0xA}, 4},   /* Tornado  Thunder Metal Spark Drill Gravity Knight (MM9: Plug Ball) */
+    {{46,  7, 10, 25, 33, 0xB}, 4},   /* Jewel    Bomb Metal Magnet Drill Gravity Tomahawk (MM9: Black Hole Bomb) */
+    {{48,  5, 10, 29, 36, 0x5}, 4},   /* Splash   Thunder Quick Magnet Dive Gyro Yamato (MM9: Hornet Chaser) */
+    {{44,  3, 12, 30, 37, 0x9}, 4},   /* Plug     Arm Leaf Hard Skull Star Plant (MM9: Jewel Satellite) */
+    {{46,  8, 12, 25, 39, 0x8}, 3},   /* Concrete Bomb Crash Hard Drill Napalm Flame */
+};
+static int is_mm9(int stage) { return stage >= MM9_FIRST && stage < MM9_FIRST + 8; }
 
 int mm6_weak_hit(int stage, uint8_t v)
 {
-    if (stage < 0 || (stage >= MM6_WEAK_MM6 && stage != CONCRETE_MAN)) return -1;
-    const Weak *b = stage == CONCRETE_MAN ? &k_concrete : &k_weak[stage];
-    int w = v >> 4, own = stage == CONCRETE_MAN ? 9 : own_game(stage);
+    if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage))) return -1;
+    const Weak *b = is_mm9(stage) ? &k_weak9[stage - MM9_FIRST] : &k_weak[stage];
+    int w = v >> 4, own = is_mm9(stage) ? 9 : own_game(stage);
+    if (w == 0xE && stage == MM9_FIRST + 2 && mm6_weapons_selected() == 50) return b->dmg;   /* Galaxy Man: Concrete Shot, as in MM9 */
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
         return g && g != own && b->pick[g - 1] == k ? b->dmg : -1;

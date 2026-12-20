@@ -8,6 +8,9 @@
  * stone gyro star charge napalm crystal), MM1 32-37 (cut ice bomb fire elec guts) */
 uint64_t mm6_bosses_beaten(void);
 void mm6_bosses_set_beaten(uint64_t mask);   /* a loaded save (mm6_save.c) */
+/* [MM9] its own mask: bit s = the boss of MM9 stage s (0 magma .. 7 concrete, stage MM6X_MM9_FIRST + s) */
+uint8_t mm6_bosses_beaten9(void);
+void mm6_bosses_set_beaten9(uint8_t mask);
 /* The weapon crossover boss k gives (mm6_weapons.c numbering), 0 = none (yet). */
 int mm6_bosses_weapon(int k);
 void mm6_bosses_register(void);

@@ -10,7 +10,7 @@ for si in range(1,13):
     R=np.frombuffer(s[0][c:c+n*448],'>u2').reshape(n,14,16).astype(int)
     m=s[6][struct.unpack('>I',s[6][:4])[0]:];st,_,w,h=m[:4]
     used=sorted(set(np.frombuffer(m[4:4+st*h],np.uint8).reshape(h,st)[:,:w].ravel().tolist()))
-    t=(int.from_bytes(s[1][4:6],'big')*8)//32; g=np.frombuffer(s[1][20:20+t*32],np.uint8);px=np.stack([g>>4,g&15],1).reshape(-1,64)
+    t=(int.from_bytes(s[1][4:6],'big')*8)//32; g=np.frombuffer(s[1][20:20+t*32],np.uint8);px=np.stack([g&15,g>>4],1).reshape(-1,64)
     cells=sorted(set(R[used].ravel().tolist()))
     blank=[not px[i].any() for i in range(t)]
     def pals(k): return {v&15 for v in mt[k] if not blank[v>>6]}

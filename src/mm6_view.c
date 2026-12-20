@@ -6,6 +6,7 @@
 #include "mm6_wide.h"
 #include "mm6_hud.h"
 #include "mm6_menu.h"
+#include "mm6_crossover9.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "cyc_video.h"
@@ -88,7 +89,7 @@ static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
         if(origin+px<0 || origin+px>=W || py<0 || py>=240 || !(cyc_render_line_mask(py)&16) ||
             (!s_panel_drawing && origin+px<8 && !(cyc_render_line_mask(py)&4)))continue;
         int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
-        if(!b->behind || !s_opaque[at])out[at]=color(index,b);
+        if(!s_opaque[at] || !(b->behind || (!cyc_mod_peek(0x58) && mm6x9_front(((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56))+px-4,py-4))))out[at]=color(index,b);
     }
 }
 void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *b){body(out,width,origin,b);}
@@ -173,13 +174,15 @@ static int panels(uint32_t *out,int width,int height){
 }
 int mm6_skip_visible(void);                                  /* mm6_skip.c: the hold-A-to-skip icon */
 void mm6_skip_draw(uint32_t *out,int width,int height,int origin);
-static int s_overlay;
+int mm6_select_paint(uint32_t *out,int width,int origin);      /* mm6_select.c: [MM9] the portraits in their own colours; NULL: any on screen? */
+static int s_overlay;                                          /* bit 0 the skip icon, bit 1 the MM9 select page */
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx);
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
  * when the view leaves this frame to it). */
 static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
     int r=render_view(out,W,H,native_x0,native,ctx);
-    if(!mm6_skip_visible() || H!=240)return r;
+    int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
+    if((!mm6_skip_visible() && !portraits) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -188,6 +191,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
         for(int y=0;y<H;y++)memcpy(out+y*W+native_x0,native+y*256,256*sizeof *out);
         origin=native_x0;cyc_render_set_native_origin(origin);
     }
+    if(portraits)mm6_select_paint(out,W,origin);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
@@ -250,10 +254,12 @@ static void refresh(void) {
     if(s_capture_policy!=active){cyc_render_capture_background(active);s_capture_policy=active;}
 }
 /* mm6_skip.c: the skip icon shows (compositor needed even with every view feature off) */
-void mm6_view_overlay(int on){
-    s_overlay=on!=0;int active=s_enabled || s_coop || s_no_flicker || s_wide;
+static void overlay(int bit,int on){
+    s_overlay=on?s_overlay|bit:s_overlay&~bit;int active=s_enabled || s_coop || s_no_flicker || s_wide;
     cyc_render_set_compositor(active || s_overlay?render:NULL,NULL);cyc_render_set_stock_compositing(active || s_overlay);
 }
+void mm6_view_overlay(int on){overlay(1,on);}
+void mm6_view_overlay_select(int on){overlay(2,on);}      /* mm6_select.c: the MM9 page is the select's page */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}
 void mm6_view_no_flicker(int enabled){s_no_flicker=enabled!=0;refresh();}

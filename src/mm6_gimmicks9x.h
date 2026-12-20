@@ -1,0 +1,690 @@
+/* [MM9] The stages' gimmicks; included by mm6_enemies9x.c, whose tables and helpers it uses. Numbers are MM9's (DOL,
+ * classes from the master table $80280390): appearing blocks $8027FB38, warp holes $8027FB08, swings $8027F8A0, wall
+ * blocks $8027FAE8, rope platforms $80280080, bubbles $80280010. An MM9 "frame counter" of theirs is MM6's $F3: all
+ * their periods divide 256. */
+
+/* the placement this object came from (its id's and its record's parameters): index in s_st[].obj, -1 none */
+static int placed(const Obj *o)
+{
+    const int s = mm6x_mm9_stage(o->stage);
+    for (int i = 0; i < s_st[s].def.nobj; ++i) {
+        const Mm2Obj *b = &s_st[s].obj[i];
+        if (b->type == o->kd->type && b->screen == px(o->x) >> 8 && b->x == (px(o->x) & 255) && abs(b->y - px(o->y)) < 2) return i;
+    }
+    return -1;
+}
+static const Mm2Obj *place_of(const Obj *o, int i) { return &s_st[mm6x_mm9_stage(o->stage)].obj[i]; }
+static int param(const Obj *o, int i) { return s_st[mm6x_mm9_stage(o->stage)].par[i]; }
+static int param2(const Obj *o, int i) { return s_st[mm6x_mm9_stage(o->stage)].par2[i]; }
+static void solid_box(Obj *o, int cls, int w, int h) { o->cls = (uint8_t)cls; o->hitbox = (uint8_t)en_hitbox(w, h); o->right = 0; }
+
+/* Appearing blocks (Plug Man): kind n is there for 128 frames from frame 64 n of every 256. */
+static void ai_buwn(Obj *o)
+{
+    int t = (R(0xF3) - 64 * (o->kd->type - T_BUWN0)) & 255;
+    W(O_INBOX + o->slot, 0);
+    o->hidden = t >= 128;
+    if (o->hidden) { o->cls = 0; return; }
+    if (!t && px(o->x) > CAM_X - 8 && px(o->x) < CAM_X + 264) mm6_music9_sfx(SE9_APPEAR_BLOCK);
+    solid_box(o, 0x50, 16, 16);
+    en_hold(o, t < 35 ? t / 7 : 1);
+}
+
+/* Warp holes (Galaxy Man): n and n ^ 1 are a pair. Touched (20 x 8 px), a hole takes Mega Man, unseen, to the other in
+ * 32 frames on a straight line; he comes out 16 px above it, upwards at $700. The flight is in the stage RAM and run
+ * by mm6_en9x_tick: the hole he entered can scroll out of the picture. */
+enum { WR_TIME = 8, WR_TO, WR_XS, WR_YS, WR_XF, WR_YF };   /* stage RAM: frames left, the placement he flies to, speeds (1/256 px: hi, lo) */
+enum { WARP_FRAMES = 32 };
+static void ai_warp(Obj *o)
+{
+    W(O_INBOX + o->slot, 0);
+    if (!o->phase) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = 1; }
+    o->cls = 0; o->right = 0; o->hidden = 0;
+    uint8_t *m = sram();
+    const int s = mm6x_mm9_stage(o->stage);
+    if (m[WR_TIME]) { en_hold(o, 3 + o->timer / 3 % 3); o->timer = (o->timer + 1) % 9; return; }   /* (white while he flies) */
+    o->timer = (o->timer + 1) & 15;
+    en_hold(o, o->timer >> 3);
+    if (!pl_alive() || !touches_player(o, 20, 8)) return;
+    for (int i = 0; i < s_st[s].def.nobj; ++i) {
+        const Mm2Obj *b = &s_st[s].obj[i];
+        if (b->type != T_WARP || s_st[s].par[i] != (param(o, o->aux) ^ 1)) continue;
+        int vx = (b->screen * 256 + b->x - px(o->x)) * 256 / WARP_FRAMES, vy = (b->y - 16 - px(o->y)) * 256 / WARP_FRAMES;
+        mm6_music9_sfx(SE9_WARP);
+        m[WR_TIME] = WARP_FRAMES; m[WR_TO] = (uint8_t)i;
+        m[WR_XS] = (uint8_t)(vx >> 8); m[WR_XF] = (uint8_t)vx; m[WR_YS] = (uint8_t)(vy >> 8); m[WR_YF] = (uint8_t)vy;
+        W(O_XPAGE, (uint8_t)(o->x >> 16)); W(O_X, (uint8_t)(o->x >> 8)); W(O_XSUB, 0);
+        W(O_YPAGE, 0); W(O_Y, px(o->y) - HEAD); W(O_YSUB, 0);
+        o->timer = 0;
+        return;
+    }
+}
+/* Jewel Man's mini-boss room: a shutter opens from below, a cell every 4 frames, when he stands before it
+ * (not while the mini-boss lives) */
+static void shutters(int k)
+{
+    uint8_t *t = &sram()[0];                             /* (Jewel Man's only use of the stage's bytes) */
+    const int p = R(O_XPAGE), y = R(O_Y);
+    if (*t) { --*t; return; }
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) if (en_slot_kind(s) == T_STONE) return;   /* (the mini-boss lives) */
+    if (!pl_alive() || R(O_X) < 0xE0 || R(0x57) != p || R(0xF9) || y < 0xA0) return;
+    for (int c = 0xD8; c >= 0xA8; c -= 16) {
+        int i = mm6_crossover_switch_at(k, p * 256 + 0xF8, c, M9_SW_SHUT);
+        if (i < 0) continue;
+        if (c == 0xD8) SFX9(SE9_SHUTTER, 0x30);
+        mm6_crossover_switch(k, i); *t = 3;
+        return;
+    }
+}
+static void bubble_lift(int k);
+/* once a frame in an MM9 stage */
+void mm6_en9x_tick(int k)
+{
+    const int s = mm6x_mm9_stage(k);
+    if (s == 4) shutters(k);
+    for (int i = FIRST_SLOT; s == 0 && i <= LAST_SLOT; ++i)  /* the dragon's room: MM9's gate does not react while it lives */
+        if (en_slot_kind(i) == T_DRAGON && R(O_XPAGE) == R(0x57) && R(O_X) > 0xE8) W(O_X, 0xE8);
+    if (s == 3 && pl_alive() && !R(0xAD) && R(0x94) > 2 && R(0x94) != 4 && !R(O_YPAGE)) {
+        /* Tornado Man's wind (zone map 802775F8, handlers 800A0C4C / 800A0DA0 / 800A0E8C): $80 to the left in the upper rooms and to
+         * the right in the lower ones, and only while Mega Man is in the air (his states on the ground leave it out) */
+        int p = R(O_XPAGE);
+        if (p >= 16 && p <= 25) en_push_player(k, p <= 20 ? -0x80 : 0x80);
+    }
+    if (s == 5 && s_st[s].ok) bubble_lift(k);
+    if (s != 2 || !s_st[s].ok) return;
+    uint8_t *m = sram();
+    if (!m[WR_TIME]) return;
+    if (!pl_alive()) { m[WR_TIME] = 0; return; }
+    int32_t x = en_get_x(0) + (int16_t)(m[WR_XS] << 8 | m[WR_XF]), y = en_get_y(0) + (int16_t)(m[WR_YS] << 8 | m[WR_YF]);
+    int vy = 0;
+    if (!--m[WR_TIME]) {
+        const Mm2Obj *b = &s_st[s].obj[m[WR_TO]];
+        x = (b->screen * 256 + b->x) * 256; y = (b->y - 16 - HEAD) * 256; vy = -0x700;
+    }
+    W(O_XPAGE, (uint8_t)(x >> 16)); W(O_X, (uint8_t)(x >> 8)); W(O_XSUB, (uint8_t)x);
+    W(O_YPAGE, (uint8_t)(y >> 16)); W(O_Y, (uint8_t)(y >> 8)); W(O_YSUB, (uint8_t)y);
+    /* his y speed is $05C8.$05B1; a rise whose fraction is not $xC is not cut short when A is not held (38:8456) */
+    W(O_VX, (uint8_t)(vy >> 8)); W(O_VXSUB, (uint8_t)vy);
+    no_input(!m[WR_TIME]);
+}
+/* Swings (Jewel Man): a platform (78 x 14) on a pendulum of 78 px from a hub under the ceiling; weight to one side
+ * pushes it off at $120, it is pulled back by 8 a frame, loses 1/256 a frame and stays within $1C0; with Mega Man
+ * walking on it, $10 or 2 more each frame he moves. Near rest (|speed| < $20, last turn within $800, now within $100 of
+ * straight down) it stops. MM9 makes it of 5 objects; here it is one, and mm6_en9x_draw adds the four rings of its rope.
+ * aux = its placement, vx = speed, vy = the angle from straight down, hp = 128 + (swing - Mega Man) / 2 when last looked at,
+ * timer: the bits below. Frames: the platform in SW_TURNS orders (it is 10 sprites wide and a line holds 8, so another two
+ * are left out each frame), then a ring. */
+enum { SW_L = 78, SW_TURNS = 3, SW_MOVED = 1, SW_RIDE = 2, SW_PULL = 4, SW_DIR = 8, SW_HASDIR = 16, SW_SMALL = 32 };
+/* 256 sin(a), a = 0-$FFFF a turn */
+static int sin256(int a)
+{
+    static const uint16_t q[17] = {0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256};
+    a &= 0xFFFF;
+    int neg = a >= 0x8000; a &= 0x7FFF;
+    if (a > 0x4000) a = 0x8000 - a;
+    int i = a >> 10, v = q[i] + (i < 16 ? (q[i + 1] - q[i]) * (a & 0x3FF) / 0x400 : 0);
+    return neg ? -v : v;
+}
+/* Hornet Man's mini-boss (class $80262090): a flower that grows on one of the eight platforms around a clock hand of six
+ * balls (23 px apart, a turn in 512 frames), throws its four petals at Mega Man, 32 frames apart, and withers; a hit
+ * makes it wither sooner. 15 hp. Beaten: the balls burst one by one, and after 74 frames the hatch to the page below opens.
+ * Frames: 0-2 it grows, 39-41 / 27-38 / 15-26 / 3-14 / 42-44 it turns with 4 .. 0 petals, 45-46 it withers, 48-51 the
+ * petal (up, up left, left, down left), 52 a ball, 53 the petal down. Its vx is the platform, vy the petals left. */
+enum { PI_INIT, PI_HIDE, PI_GROW, PI_TURN, PI_THROW, PI_WAIT, PI_WITHER, PI_DEAD, PI_PETAL, PI_FLY, PI_BOOM, PI_BALL };
+enum { PR_LO, PR_HI, PR_STATE };                        /* stage RAM: the clock hand's frames; 1 the fight is on, 2 won */
+enum { PIF_PETAL = 48, PIF_BALL = 52, PI_HUBY = 144 };
+static const int8_t k_spot[8][2] = {{0, -80}, {64, -48}, {96, 0}, {64, 48}, {0, 64}, {-64, 48}, {-96, 0}, {-64, -48}};
+static int hand(void) { const uint8_t *m = sram(); return ((m[PR_HI] << 8 | m[PR_LO]) >> 1) & 0xF8; }   /* 256 = a turn, 0 = right */
+static void piero_spot(Obj *o, int cam)
+{
+    int x, y, a = (hand() + 0x30) & 255; en_player_pos(&x, &y);
+    uint32_t r = R(0xF3) * 0x10001u + (uint32_t)x * 0x101u + (uint32_t)y;
+    for (int i = 0; i < 64; ++i) {
+        r = r * 0x343FDu + 0x269EC3u;
+        int n = r >> 16 & 7, f = y + HEAD - (146 + k_spot[n][1]);
+        if (n == o->vx || (f >= -28 && f <= 8)) continue;   /* not twice, not at his height, */
+        if (a < n * 32 && a + 0x40 > n * 32) continue;      /* not where the hand comes by */
+        o->vx = n;
+        break;
+    }
+    if (o->vx < 0) o->vx = 0;
+    o->x = (cam + 128 + k_spot[o->vx][0]) * 256; o->y = (133 + k_spot[o->vx][1]) * 256;
+}
+static void ai_piero(Obj *o)
+{
+    uint8_t *m = sram();
+    const int page = px(o->x) >> 8, cam = page << 8;
+    int x, y; en_player_pos(&x, &y);
+    if (o->phase == PI_BOOM) { W(O_INBOX + o->slot, 0); SFX9(SE9_EXPLOSION, 0x27); o->fate = 5; return; }
+    if (o->phase >= PI_BALL) {
+        int i = o->phase - PI_BALL, a = hand() << 8;
+        W(O_INBOX + o->slot, 0);
+        o->hidden = 0; o->right = 0; o->cls = 0xD3; o->hitbox = (uint8_t)en_hitbox(12, 12);
+        en_hold(o, PIF_BALL);
+        if (m[PR_STATE] == 2) { o->cls = 0; if (++o->timer > 21 + 8 * i) { SFX9(SE9_EXPLOSION, 0x27); o->fate = 5; } return; }
+        o->x = (cam + 128) * 256 + sin256(a + 0x4000) * 23 * i; o->y = PI_HUBY * 256 + sin256(a) * 23 * i;
+        return;
+    }
+    if (o->phase == PI_PETAL || o->phase == PI_FLY) {
+        if (o->phase == PI_PETAL) {
+            /* thrown at him at $300; one of eight pictures by the way it flies (0 right, 2 down, 4 left, 6 up) */
+            static const uint8_t pic[8] = {2, 3, 5, 3, 2, 1, 0, 1}, flip[8] = {1, 1, 0, 0, 0, 0, 0, 1};
+            int dx = x - px(o->x), dy = y - px(o->y), d = (int)isqrt((uint32_t)(dx * dx + dy * dy));
+            if (!d) d = 1;
+            o->vx = dx * 0x300 / d; o->vy = dy * 0x300 / d; o->phase = PI_FLY;
+            int ax = abs(dx), ay = abs(dy), e = ay * 2 < ax ? (dx > 0 ? 0 : 4) : ax * 2 < ay ? (dy > 0 ? 2 : 6) : dy > 0 ? (dx > 0 ? 1 : 3) : dx > 0 ? 7 : 5;
+            o->aux = pic[e] | flip[e] << 4;
+        }
+        o->x += o->vx; o->y += o->vy;
+        o->cls = 0x13; o->hitbox = (uint8_t)en_hitbox(8, 8); o->hidden = 0; o->right = o->aux >> 4;
+        en_hold(o, PIF_PETAL + (o->aux & 15));
+        if (en_take_hits(o) == 2) { o->fate = 5; return; }
+        if (px(o->x) < cam || px(o->x) > cam + 255 || px(o->y) < 8 || px(o->y) > 240) o->fate = 2;
+        return;
+    }
+    if (o->phase == PI_INIT) {
+        W(O_INBOX + o->slot, 0); o->cls = 0; o->hidden = 1;
+        if (mm6_crossover_switch_at(o->stage, cam + 40, 13 * 16 + 8, M9_SW_HATCH) < 0) { o->fate = 2; return; }   /* (beaten before) */
+        if (R(0x57) != page || R(0xF9)) return;
+        m[PR_LO] = 0x10; m[PR_HI] = 0; m[PR_STATE] = 1;
+        for (int i = 0; i < 6; ++i) child(o, cam + 128 + 23 * i, PI_HUBY, 0, PI_BALL + i);
+        o->phase = PI_HIDE; o->timer = 30; o->vx = -1; o->vy = 4; o->aux = 0;
+    }
+    if (o->phase == PI_DEAD) {
+        W(O_INBOX + o->slot, 0); o->cls = 0; o->hidden = 1;
+        if (--o->timer) return;
+        child(o, cam + 40, 228, 0, PI_BOOM);
+        mm6_crossover_switch_group(o->stage, M9_SW_HATCH);
+        o->fate = 2;
+        return;
+    }
+    if (!++m[PR_LO]) ++m[PR_HI];
+    if (o->phase == PI_HIDE || o->phase == PI_WITHER || o->phase == PI_GROW) {
+        W(O_INBOX + o->slot, 0); o->cls = 0; o->hidden = o->phase == PI_HIDE;
+        if (o->phase == PI_WITHER) en_hold(o, o->timer > 5 ? 45 : 46);
+        if (o->phase == PI_GROW) en_hold(o, o->timer > 12 ? 0 : o->timer > 6 ? 1 : 2);
+        if (--o->timer) return;
+        if (o->phase == PI_HIDE) { piero_spot(o, cam); o->phase = PI_GROW; o->timer = 16; o->right = x > px(o->x); o->vy = 4; }
+        else if (o->phase == PI_GROW) { o->phase = PI_TURN; o->timer = 30; o->aux = 0; }
+        else { o->phase = PI_HIDE; o->timer = 140; }
+        return;
+    }
+    static const uint8_t turn[5][2] = {{42, 3}, {3, 12}, {15, 12}, {27, 12}, {39, 3}};   /* by the petals left: first frame, frames */
+    o->hidden = 0; box(o, 1, 4, 10, 20);
+    int hit = en_take_hits(o);
+    if (hit == 2) {
+        o->fate = 0; o->hp = 1; o->phase = PI_DEAD; o->timer = 74; o->hidden = 1; o->cls = 0; m[PR_STATE] = 2;
+        child(o, px(o->x), px(o->y), 0, PI_BOOM);
+        return;
+    }
+    if (hit == 1 && o->phase != PI_WAIT) { o->phase = PI_WAIT; o->timer = 30; }
+    switch (o->phase) {
+    case PI_TURN:
+        if (!--o->timer) { o->phase = PI_THROW; o->timer = 1; o->right = x > px(o->x); }
+        break;
+    case PI_THROW:
+        if (--o->timer) break;
+        if (!o->vy) { o->phase = PI_WAIT; o->timer = 30; break; }
+        child(o, px(o->x), px(o->y) - 3, 0, PI_PETAL);
+        o->timer = --o->vy ? 32 : 16;
+        break;
+    default:
+        if (!--o->timer) { o->phase = PI_WITHER; o->timer = 10; }
+    }
+    o->aux = (o->aux + 1) % 72;
+    en_hold(o, turn[o->vy][0] + o->aux / 6 % turn[o->vy][1]);
+}
+
+/* its frames, from layouts 0 (ring) and 1 (platform); 0 = no room */
+static int make_swing(int s, int t, uint16_t ids[MAXID], int *nid)
+{
+    if (s_nk == MAXK || s_nf + 3 + SW_TURNS > MAXF) return 0;
+    const unsigned f0 = s_nf;
+    if (!make_frame(k_type[t].set, 1, 0, k_type[t].row, ids, nid)) return 0;
+    const Mm2Frame plat = s_frame[f0];
+    Mm2Kind *kd = &s_kind[s_nk];
+    memset(kd, 0, sizeof *kd);
+    kd->type = k_type[t].type; kd->game = 9; kd->name = k_type[t].name; kd->hp = k_type[t].hp; kd->buster = 1;
+    kd->hit_w = k_type[t].w; kd->hit_h = k_type[t].h;
+    /* the source frame stays out of the kind: build() moves the tile numbers of its frames only */
+    kd->frame = (uint16_t)(MM6_EN9X_FBASE + s_nf); kd->frames = SW_TURNS + 1; kd->anim = (uint16_t)(MM6_EN9X_ABASE + s_na); kd->nanims = 1;
+    for (int n = 0; n < SW_TURNS; ++n) {
+        Mm2Frame *fr = &s_frame[s_nf++];
+        fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
+        if (s_ns + plat.n > MAXS) return 0;
+        for (int c = 0; c < 10; ++c)                     /* (column by column, from a third way on each time) */
+            for (unsigned q = 0; q < plat.n; ++q) {
+                const Mm2Spr *p = &s_spr[plat.spr - MM6_EN9X_SBASE + q];
+                if ((p->x + 40) / 8 != (c + n * 4) % 10) continue;
+                s_spr[s_ns] = *p; s_spr[s_ns].y = (int8_t)(p->y - 8); ++s_ns; ++fr->n;
+            }
+    }
+    if (!make_frame(k_type[t].set, 0, 0, k_type[t].row, ids, nid)) return 0;
+    Mm2Anim *a = &s_anim[s_na++];
+    a->id = 0; a->first = 0; a->n = kd->frames;
+    s_kt[s_nk] = (uint8_t)t;
+    s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
+    return 1;
+}
+/* the hub under the ceiling above a swing's place */
+static void swing_hub(int stage, const Mm2Obj *b, int *hx, int *hy)
+{
+    int x = b->screen * 256 + b->x, y = b->y - 6;
+    while (y > 16 && !en_solid(en_tile(stage, x, y))) --y;
+    *hx = x; *hy = y + 13;                               /* MM9: 12 px under the ceiling */
+}
+/* the sprite pass: the rings, 0, 21, 42 and 63 px from the hub */
+static void draw_swings(int k, int s)
+{
+    for (int slot = 8; slot < 22; ++slot) {
+        if (en_slot_kind(slot) != T_SWING || R(O_PHASE + slot) != 2) continue;
+        const Mm2Frame *fr = NULL;
+        for (int i = 0; i < s_st[s].def.nkinds && !fr; ++i) {
+            const Mm2Kind *kd = &s_kind[s_st[s].kind[i] - MM6_EN9X_KBASE];
+            if (kd->type == T_SWING) fr = &s_frame[kd->frame - MM6_EN9X_FBASE + SW_TURNS];
+        }
+        int a = (int16_t)(R(O_VY + slot) << 8 | R(O_VYSUB + slot)), hx, hy, cam = R(0x57) << 8 | R(0x56);
+        if (!fr || R(O_AUX + slot) >= s_st[s].def.nobj) continue;
+        swing_hub(k, &s_st[s].obj[R(O_AUX + slot)], &hx, &hy);
+        for (int d = 0; d < 84; d += 21)
+            for (unsigned q = 0; q < fr->n; ++q) {
+                const Mm2Spr *p = &s_spr[fr->spr - MM6_EN9X_SBASE + q];
+                int x = hx - sin256(a) * d / 256 + p->x - cam, y = hy + sin256(a + 0x4000) * d / 256 + p->y, o = R(0x8C);
+                if (x < 0 || x > 255 || y < 0 || y >= 240) continue;
+                if (o >= 0xFC) return;
+                W(0x0200 + o, (uint8_t)y); W(0x0201 + o, p->chr); W(0x0202 + o, p->attr); W(0x0203 + o, (uint8_t)x);
+                W(0x8C, o + 4);
+            }
+    }
+}
+static void ai_swing(Obj *o)
+{
+    if (!o->phase) {
+        int i = placed(o);
+        if (i < 0) { o->fate = 2; return; }
+        o->aux = i; o->phase = 1; o->vx = o->vy = 0; o->timer = 0; o->hp = 128;
+    }
+    const Mm2Obj *b = place_of(o, o->aux);
+    int hx, hy, ride = en_rider(o), walked = 0, f = o->timer, v = o->vx, a = o->vy;
+    int32_t x0 = o->x, y0 = o->y;
+    swing_hub(o->stage, b, &hx, &hy);
+    W(O_INBOX + o->slot, 0);
+    int pull = a > 0 ? -8 : 8;
+    if (ride) {
+        int rel = px(o->x - en_get_x(0)) / 2 + 128;
+        if (!(f & SW_RIDE)) {
+            if (!v && !a) { mm6_music9_sfx(SE9_SWING); f = (f & ~SW_DIR) | SW_MOVED | SW_HASDIR; if (rel < 128) v = 0x120; else { v = -0x120; f |= SW_DIR; } }
+            o->hp = rel;
+        }
+        f |= SW_RIDE | SW_PULL;
+        if (rel != o->hp) {
+            int right = rel < o->hp;
+            f |= SW_MOVED; walked = 1;
+            if (!v) { if (!a) { v = right ? -0x120 : 0x120; f = (f & ~SW_DIR) | SW_HASDIR | (right ? SW_DIR : 0); } }
+            else if (right) v -= a > 0 ? 0x10 : 2;
+            else v += a > 0 ? 2 : 0x10;
+            o->hp = rel;
+        }
+    } else f &= ~SW_RIDE;
+    if (f & SW_MOVED) v = (v + (f & SW_PULL ? pull : 0)) * 255 / 256;
+    if (v < -0x1C0) v = -0x1C0;
+    if (v > 0x1C0) v = 0x1C0;
+    /* a turn: where it was, and the way it goes now */
+    int dir = v > 0 ? 0 : SW_DIR;
+    if ((f & SW_HASDIR) && v && dir != (f & SW_DIR)) f = (f & ~(SW_DIR | SW_SMALL)) | dir | (abs(a) <= 0x800 ? SW_SMALL : 0);
+    if ((f & SW_SMALL) && abs(v) < 0x20 && !walked && abs(a) <= 0x100) { v = a = 0; f &= SW_RIDE; }
+    a += v;
+    o->vx = v; o->vy = a; o->timer = f;
+    o->x = hx * 256 - sin256(a) * SW_L; o->y = hy * 256 + sin256(a + 0x4000) * SW_L + 8 * 256;   /* (+ 8: the box's centre) */
+    solid_box(o, CLS_ONEWAY, 120, 40); o->hidden = 0;     /* (its real box: mm6_en9x_platform) */
+    en_hold(o, R(0xF3) % SW_TURNS);
+    if (f & SW_MOVED || o->phase == 2) en_carry(o, ride, x0, y0);
+    o->phase = 2;
+}
+
+/* Wall blocks (Splash Woman; ids $010507vd): every 512 frames one comes half out of the wall (its place), shakes for 32
+ * frames and slides d x 16 px across the room at v x $80. First after 16 frames times the record's parameter.
+ * aux = its placement, vx = frames to the next time, vy = the shake's speed / the way gone (px), timer = shaking. */
+enum { MV_INIT, MV_WAIT, MV_SHAKE, MV_SLIDE };
+static void ai_move(Obj *o)
+{
+    if (o->phase == MV_INIT) {
+        int i = placed(o);
+        if (i < 0) { o->fate = 2; return; }
+        o->aux = i; o->phase = MV_WAIT; o->vx = 16 * param2(o, i);
+    }
+    const Mm2Obj *b = place_of(o, o->aux);
+    int right = b->x < 128, v = (param(o, o->aux) >> 4) * 0x80, d = (param(o, o->aux) & 15) * 16, ride = en_rider(o);
+    int32_t home = (b->screen * 256 + (b->x & 0xF0) + (right ? 0 : 16)) * 256, x0 = o->x, y0 = o->y;
+    W(O_INBOX + o->slot, 0);
+    if (o->vx > 0) --o->vx;
+    if (o->phase == MV_WAIT) {
+        o->x = home; o->y = b->y * 256; o->hidden = 1; o->cls = 0;
+        if (o->vx > 0) return;
+        o->vx = 0x200; o->phase = MV_SHAKE; o->timer = 32; o->vy = 0x80;
+        return;
+    }
+    o->hidden = 0; solid_box(o, 0x50, 32, 16);
+    if (o->phase == MV_SHAKE) {
+        o->y += o->vy;
+        if (o->y <= (b->y - 1) * 256 || o->y >= (b->y + 1) * 256) o->vy = -o->vy;
+        en_hold(o, right ? 7 : 6);
+        if (!--o->timer) o->phase = MV_SLIDE;
+    } else {
+        o->x += right ? v : -v;
+        int way = abs(px(o->x - home)), n = d ? (way - 32) / (d / 6 ? d / 6 : 1) : 0;
+        if (way >= d) { o->phase = MV_WAIT; o->hidden = 1; o->cls = 0; return; }
+        en_hold(o, way < 32 ? (right ? 7 : 6) : n > 5 ? 5 : n);
+    }
+    en_carry(o, ride, x0, y0);
+}
+
+/* Rope platforms (Tornado Man; ids $04050B80-83): 64 px to either side of their place and back in 256 frames, all of
+ * them by one clock. 0 / 1 start at the right / left end, 2 / 3 in the middle going right / left. MM9 also turns Mega Man
+ * around the rope while he stands on one; here he stands upright. aux = its placement. */
+static void ai_roll(Obj *o)
+{
+    if (!o->phase) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = 1; }
+    const Mm2Obj *b = place_of(o, o->aux);
+    int t = R(0xF3), up = t > 128 ? 256 - t : t, mid = t > 128 ? t - 128 : t, dx, ride = en_rider(o);
+    int32_t x0 = o->x, y0 = o->y;
+    if (mid > 64) mid = 128 - mid;
+    if (t > 128) mid = -mid;
+    switch (param(o, o->aux) & 3) { case 0: dx = 64 - up; break; case 1: dx = up - 64; break; case 2: dx = mid; break; default: dx = -mid; break; }
+    o->x = (b->screen * 256 + b->x + dx) * 256; o->y = b->y * 256;
+    solid_box(o, CLS_ONEWAY, 32, 16); o->hidden = 0;
+    W(O_INBOX + o->slot, 0);
+    o->timer = (o->timer + 1) & 31;
+    en_hold(o, o->timer / 11);
+    if (o->phase == 2) en_carry(o, ride, x0, y0);
+    o->phase = 2;
+}
+
+/* Bubbles (Splash Woman): an unseen place lets one out every 80 frames, in five columns by turns: small ones (up at $100,
+ * gone 30 frames after Mega Man stood on one) and big ones ($80; they last). They carry him, and burst at a wall and at the
+ * water's surface. Kind G: out of the floor, the big ones growing first. Place: aux = its turn, timer. Bubble: phase. */
+enum { BU_INIT, BU_PLACE, BU_SMALL = 0x80, BU_BIG, BU_GROW, BU_POP = 0x90, BU_POPBIG };
+static void ai_bubble(Obj *o)
+{
+    int ride = en_rider(o);
+    int32_t x0 = o->x, y0 = o->y;
+    if (o->phase == BU_INIT) { o->phase = BU_PLACE; o->aux = 0; o->timer = 80; }
+    if (o->phase == BU_PLACE) {
+        static const int8_t dx[5] = {104, 56, 8, -40, -88};
+        static const uint8_t big[5] = {0, 1, 0, 0, 1};
+        W(O_INBOX + o->slot, 0);
+        o->cls = 0; o->hidden = 1;
+        if (o->timer) { --o->timer; return; }
+        int i = (o->aux + (o->kd->type == T_BUB_B ? 2 : 0)) % 5, x = px(o->x) + dx[i], y = 238, floor = o->kd->type == T_BUB_G;
+        if (floor) for (y = px(o->y); y < 240 && !wall(o, x, y); ++y) {}
+        child(o, x, floor ? y + (big[i] ? 0 : -4) : y, 0, big[i] ? (floor ? BU_GROW : BU_BIG) : BU_SMALL);
+        o->aux = (o->aux + 1) % 5; o->timer = 80;
+        return;
+    }
+    W(O_INBOX + o->slot, 0);
+    o->right = 0; o->hidden = 0;
+    if (o->phase >= BU_POP) {
+        o->cls = 0;
+        en_hold(o, o->phase == BU_POP ? 3 : 11);
+        if (++o->timer > 3) o->fate = 2;
+        return;
+    }
+    if (o->phase == BU_GROW) {
+        static const uint8_t f[4] = {11, 24, 37, 51};
+        int i = 0; while (i < 3 && o->timer >= f[i]) ++i;
+        o->cls = 0; en_hold(o, 4 + i);
+        if (++o->timer > 51) { o->phase = BU_BIG; o->timer = 0; o->y -= 18 * 256; }
+        return;
+    }
+    int big = o->phase == BU_BIG, top = px(o->y) - (big ? 11 : 4);
+    o->y -= big ? 0x80 : 0x100;
+    o->timer = (o->timer + 1) % 36;
+    if (big) { static const uint8_t f[4] = {8, 9, 8, 10}; en_hold(o, ride ? 12 : f[o->timer / 9]); }
+    else { static const uint8_t f[4] = {0, 2, 0, 1}; en_hold(o, f[o->timer / 9]); }
+    if (big) solid_box(o, CLS_ONEWAY, 22, 20); else solid_box(o, CLS_ONEWAY, 16, 8);
+    if (!big && (ride || o->aux)) ++o->aux;
+    if (top < 0 || en_tile(o->stage, px(o->x), top) != 8 || o->aux > 30) { o->phase = big ? BU_POPBIG : BU_POP; o->timer = 0; o->cls = 0; return; }
+    en_carry(o, ride, x0, y0);
+}
+/* Up Splash Woman's shaft (pages 13-16) there is no ladder: the bubbles carry him. MM6 changes rooms upwards only while he
+ * climbs ($94 = 4, y < $0B; 3E:D60E), so with a bubble under him above y 8 that one test sees $94 = 4 (as mm6_jetski5.c does
+ * for Wave Man's). The change deletes every object; when it is over a bubble of the same size is put back under him.
+ * Stage RAM: LF_PHASE the bubble's phase (0 none), its x from his, its y below his. */
+enum { LF_PHASE = 0, LF_DX, LF_DY, LF_PAGE };
+static uint8_t s_up94;                                  /* inside one such test: the real $94, + 1 */
+static int is_bubble(int slot)
+{
+    const int t = en_slot_kind(slot), ph = R(O_PHASE + slot);
+    return t >= T_BUB_A && t <= T_BUB_G && (ph == BU_SMALL || ph == BU_BIG);
+}
+static int on_up9(uint16_t a)
+{
+    (void)a;
+    if (s_up94) { W(0x94, s_up94 - 1); s_up94 = 0; }
+    if (cyc_mod_isolated() || mm6x_mm9_stage(mm6_crossover_current()) != 5 || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
+    for (int i = 8; i <= 0x15; ++i) {
+        if (!is_bubble(i) || R(O_YPAGE + i)) continue;
+        const int dx = (px(en_get_x(i)) - px(en_get_x(0))), dy = R(O_Y + i) - R(O_Y);
+        if (abs(dx) > 18 || dy < 8 || dy > 28) continue;
+        uint8_t *m = sram();
+        m[LF_PHASE] = R(O_PHASE + i); m[LF_DX] = (uint8_t)dx; m[LF_DY] = (uint8_t)dy; m[LF_PAGE] = R(O_XPAGE);
+        s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4);
+        return 0;
+    }
+    return 0;
+}
+static int on_up9_end(uint16_t a) { (void)a; if (s_up94) { W(0x94, s_up94 - 1); s_up94 = 0; } return 0; }
+static void bubble_lift(int k)
+{
+    uint8_t *m = sram();
+    if (!m[LF_PHASE]) return;
+    if (!pl_alive()) { m[LF_PHASE] = 0; return; }
+    if (R(O_XPAGE) == m[LF_PAGE] || R(0x58) || R(O_YPAGE) || R(O_Y) < 0xB0) return;   /* (the change still runs) */
+    const M4Layout *L = mm6x9_layout(5);
+    for (int i = 0; L && i < s_st[5].def.nobj; ++i) {
+        const Mm2Obj *b = &s_st[5].obj[i];
+        if (b->screen != R(O_XPAGE) || b->type < T_BUB_A || b->type > T_BUB_G) continue;
+        int y = R(O_Y) + m[LF_DY], s = en_spawn(k, b->type, px(en_get_x(0)) + (int8_t)m[LF_DX], y > 238 ? 238 : y, 0);
+        if (s >= 0) W(O_PHASE + s, m[LF_PHASE]);
+        break;
+    }
+    m[LF_PHASE] = 0;
+}
+__attribute__((constructor)) static void up9_register(void)
+{
+    static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback cb; } h[] = {
+        {"mm6.mm9.up", 0xD60E, on_up9}, {"mm6.mm9.up-end", 0xD614, on_up9_end}};
+    for (int i = 0; i < 2; ++i)
+        if (!nes_mod_register_function_entry_plugin(h[i].id, h[i].addr, h[i].cb) || !nes_mod_set_function_hook_enabled(h[i].id, 1))
+            fprintf(stderr, "[mm9] hook %s not registered\n", h[i].id);
+}
+/* Lava falls (Magma Man): 32 frames of drops from the hole, then lava for 120 frames, $4C0 a frame down to the bottom of the
+ * picture, then its end falls the same way; again after 60. The first time after 40. Touching it kills. The column (32 px
+ * wide) is background: mm6x9_lava has its cells, drawn in steps of 8 px. Its edges are MM9's pink as the stage's $27.
+ * vx = the time (from -40), phase 2 = cells to put back. */
+enum { LV_WARN = 32, LV_POUR = 120, LV_WAIT = 60, LV_SPEED = 0x4C0 };
+/* only frames 3 and 4 of the set are sprites here: the drops */
+static int make_drip(int s, int t, uint16_t ids[MAXID], int *nid)
+{
+    if (s_nk == MAXK) return 0;
+    Mm2Kind *kd = &s_kind[s_nk];
+    memset(kd, 0, sizeof *kd);
+    kd->type = k_type[t].type; kd->game = 9; kd->name = k_type[t].name; kd->hp = k_type[t].hp; kd->buster = 1;
+    kd->hit_w = k_type[t].w; kd->hit_h = k_type[t].h;
+    kd->frame = (uint16_t)(MM6_EN9X_FBASE + s_nf); kd->frames = 2; kd->anim = (uint16_t)(MM6_EN9X_ABASE + s_na); kd->nanims = 1;
+    if (!make_frame(k_type[t].set, 3, 0, k_type[t].row, ids, nid) || !make_frame(k_type[t].set, 4, 0, k_type[t].row, ids, nid)) return 0;
+    Mm2Anim *a = &s_anim[s_na++];
+    a->id = 0; a->first = 0; a->n = 2;
+    s_kt[s_nk] = (uint8_t)t;
+    s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
+    return 1;
+}
+/* the column at x from y0 to y1, the stage's own cells elsewhere */
+static void draw_lava(const Obj *o, int y0, int y1)
+{
+    const int s = mm6x_mm9_stage(o->stage), x = px(o->x), a = y0 >> 3, b = y1 >> 3;
+    for (int c = (x - 16) >> 4; c <= (x + 15) >> 4; ++c)
+        for (int r = 0; r < 15; ++r) {
+            const Mm9Lava *l = mm6x9_lava(c >> 4, c & 15, r);
+            uint8_t t[4], pal;
+            if (!l || mm6x9_cell(s, c >> 4, c & 15, r, t, &pal) < 0) continue;
+            int top = 2 * r >= a && 2 * r < b, low = 2 * r + 1 >= a && 2 * r + 1 < b;
+            if (top || low) { memcpy(t, top ? l->lava : l->self, 2); memcpy(t + 2, (low ? l->lava : l->self) + 2, 2); pal = MM9_LAVA_ROW; }
+            en_put_cell(c * 16, r * 16, t, pal);
+        }
+}
+static void ai_lava(Obj *o)
+{
+    W(O_INBOX + o->slot, 0);
+    if (!o->phase) { o->phase = 1; o->vx = -40; }
+    o->cls = 0; o->right = 0;
+    const int src = (px(o->y) & ~15) + 16;
+    int t = o->vx, y0 = 0, y1 = 0;
+    if (++o->vx == LV_WARN + LV_POUR + LV_WAIT) o->vx = 0;
+    o->hidden = t < 0 || t >= LV_WARN;
+    en_hold(o, t >> 2 & 1);
+    if (t == LV_WARN && px(o->x) > CAM_X - 16 && px(o->x) < CAM_X + 272) mm6_music9_sfx(SE9_LAVA);
+    if (t >= LV_WARN) {
+        int fell = (t < LV_WARN + LV_POUR ? t - LV_WARN + 1 : t - LV_WARN - LV_POUR) * LV_SPEED >> 8;
+        if (t < LV_WARN + LV_POUR) { y0 = src; y1 = src + fell; } else { y0 = src + fell; y1 = 240; }
+        if (y1 > 240) y1 = 240;
+    }
+    if (y0 < y1) {
+        draw_lava(o, y0, y1); o->phase = 2;
+        int x, y; en_player_pos(&x, &y);
+        if (pl_alive() && abs(x - px(o->x)) < 8 + 12 && y + 12 > y0 && y - 12 < y1) W(O_HP, 0x80);   /* MM6 runs his death */
+    } else if (o->phase == 2) { draw_lava(o, 0, 0); o->phase = 1; }
+}
+
+/* Drawers (Hornet Man; ids $04050Cwd, d 0 = to the left, 1 = to the right): the knob stands 32 px inside the first of 8
+ * cells, of which 3 are floor. Shot from its open side it shoots out at $500 (- $20 a frame, at least $80) to 92 px, pushing
+ * what is in its way, the floor growing behind it; stays 70 frames (w: 24); comes back at $400 (- $10, at least $100) to
+ * 32 px, stays 90 and goes in. The knob: vx = speed, vy = the way out (8.8), aux = its placement. The floor beyond the 3 cells
+ * is a second object (DR_FLOOR: aux = the knob's slot, timer = half its width), its picture the stage's own drawer cell. */
+enum { DR_INIT, DR_IN, DR_OUT, DR_STAY, DR_BACK, DR_STAY2, DR_CLOSE, DR_FLOOR = 0x80, DR_WAY = 92 * 256, DR_REST = 32 * 256 };
+/* the cells that are floor now */
+static int drawer_cells(int phase, int way, int x0, int cell0, int left)
+{
+    int x = way >> 8, lead = phase == DR_BACK || phase >= DR_STAY2 ? 4 : 10, at = left ? cell0 + 15 - (x0 - x - lead) : x0 + x + lead - cell0, n;
+    n = phase == DR_BACK || phase >= DR_STAY2 ? at >> 4 : (at >> 4) + 1;
+    return phase <= DR_IN || n < 3 ? 3 : n > 8 ? 8 : n;
+}
+static void ai_drawer(Obj *o)
+{
+    const int s = mm6x_mm9_stage(o->stage), knob = o->phase >= DR_FLOOR ? o->aux : o->slot;
+    uint8_t shot = R(O_INBOX + o->slot);
+    W(O_INBOX + o->slot, 0);
+    if (o->phase == DR_INIT) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = DR_IN; }
+    if (o->phase >= DR_FLOOR && (en_slot_kind(knob) != T_DRAW || R(O_PHASE + knob) <= DR_IN || R(O_PHASE + knob) >= DR_FLOOR)) { o->fate = 2; return; }
+    const int i = o->phase >= DR_FLOOR ? R(O_AUX + knob) : o->aux;
+    const Mm2Obj *b = place_of(o, i);
+    const int left = !(param(o, i) & 15), side = left ? -1 : 1, bx = b->screen * 256 + b->x, x0 = bx + 4 * side, cell0 = bx & ~15;
+    if (o->phase >= DR_FLOOR) {
+        int n = drawer_cells(R(O_PHASE + knob), R(O_VY + knob) << 8 | R(O_VYSUB + knob), x0, cell0, left), w = 16 * (n - 3);
+        o->timer = w / 2; o->hidden = 1; o->right = 0;
+        o->x = (left ? cell0 - 32 - w / 2 : cell0 + 48 + w / 2) * 256; o->y = (((b->y + 8) & ~15) + 7) * 256;
+        if (w) solid_box(o, CLS_ONEWAY, 120, 40); else o->cls = 0;
+        uint8_t in[4], pin;
+        int row = (b->y + 8) >> 4, c1 = (cell0 >> 4) + side;
+        if (mm6x9_cell(s, c1 >> 4, c1 & 15, row, in, &pin) < 0) return;
+        for (int q = 3; q < 8; ++q) {
+            int c = (cell0 >> 4) + side * q;
+            uint8_t t[4], p;
+            if (mm6x9_cell(s, c >> 4, c & 15, row, t, &p) < 0) continue;
+            en_put_cell(c * 16, row * 16, q < n ? in : t, q < n ? pin : p);
+        }
+        return;
+    }
+    int plx, ply, way = o->vy;
+    en_player_pos(&plx, &ply);
+    switch (o->phase) {
+    case DR_IN:
+        way = 0;
+        if (shot && shot != 0x20 && shot != 0x30 && shot != 0x40 && (plx - px(o->x)) * side > 0) {
+            mm6_music9_sfx(SE9_EXTEND); o->phase = DR_OUT; o->vx = 0x500;
+            int q = child(o, x0, b->y, 0, DR_FLOOR);
+            if (q >= 0) W(O_AUX + q, o->slot);
+        }
+        break;
+    case DR_OUT:
+        way += o->vx; o->vx -= 0x20; if (o->vx < 0x80) o->vx = 0x80;
+        if (way >= DR_WAY) { way = DR_WAY; o->phase = DR_STAY; o->timer = param(o, i) >> 4 ? 24 : 70; }
+        break;
+    case DR_STAY: if (!--o->timer) { o->phase = DR_BACK; o->vx = 0x400; } break;
+    case DR_BACK:
+        way -= o->vx; o->vx -= 0x10; if (o->vx < 0x100) o->vx = 0x100;
+        if (way <= DR_REST) { way = DR_REST; o->phase = DR_STAY2; o->timer = 90; }
+        break;
+    case DR_STAY2: if (!--o->timer) o->phase = DR_CLOSE; break;
+    default: way -= 0x100; if (way <= 0) { way = 0; o->phase = DR_IN; } break;
+    }
+    o->vy = way; o->x = x0 * 256 + side * way; o->y = (b->y + 4) * 256;
+    solid_box(o, o->phase == DR_IN ? 0x10 : 0x50, 20, 20);
+    o->hidden = 0; o->right = 0;
+    en_hold(o, o->phase == DR_STAY ? 3 : way > 84 * 256 ? 2 : way >> 11 & 1);
+}
+
+/* Pitcher plants (Hornet Man; enemy class $80267DC0): 28 hits, no contact damage. Every time after 32 frames three drops, each
+ * 8 frames after it leans back and 30 before the next: up 32 px and down again to where Mega Man is (gravity $40), damage 4.
+ * A drop goes through the terrain, but breaks the first of the placed blocks it meets: the only way down the shafts. (That the first 32 frames are its
+ * idle animation once through is inferred.) aux = drops left, timer. Drop: phase PL_DROP / PL_FALL,
+ * aux = px it is above the picture (MM6 deletes what is there: it waits at the edge, unseen). */
+enum { PL_INIT, PL_IDLE, PL_LEAN, PL_SPIT, PL_DROP = 0x80, PL_FALL };
+static void ai_plant(Obj *o)
+{
+    int x, y; en_player_pos(&x, &y);
+    if (o->phase >= PL_DROP) {
+        W(O_INBOX + o->slot, 0);
+        if (o->phase == PL_DROP) {
+            /* frames: 16 up (32 px at $40), then down to his level */
+            int down = y + HEAD - (px(o->y) - 32), t = 16 + (down > 0 ? (int)isqrt((uint32_t)down * 8) : 0);
+            o->vy = -16 * 0x40; o->vx = (x - px(o->x)) * 256 / t; o->phase = PL_FALL;
+        }
+        o->hitbox = (uint8_t)en_hitbox(13, 13);
+        int32_t ty = o->y - o->aux * 256 + o->vy + 0x20;
+        o->x += o->vx; o->vy += 0x40;
+        o->aux = ty < 0 ? (int)((-ty + 255) >> 8) : 0; o->y = ty + o->aux * 256;
+        o->hidden = o->aux > 0; o->cls = o->hidden ? 0 : 0xD4;
+        en_hold(o, 0);
+        for (int i = 0; i < 4 && !o->hidden; ++i) {
+            int cx = px(o->x) + (i & 1 ? 5 : -5), cy = px(o->y) + (i & 2 ? 5 : -5), c = mm6_crossover_switch_at(o->stage, cx, cy, 2);
+            if (c >= 0) { mm6_crossover_switch(o->stage, c); o->fate = 5; return; }
+        }
+        if (px(o->y) > 240) o->fate = 2;
+        return;
+    }
+    if (o->phase == PL_INIT) { o->phase = PL_IDLE; o->timer = 0; o->y += 8 * 256; }
+    o->cls = 0x10; o->hitbox = (uint8_t)en_hitbox(20, 41); o->hidden = 0;
+    o->right = px(o->x) < CAM_X + 128;
+    if (en_take_hits(o) == 2) return;
+    switch (o->phase) {
+    case PL_IDLE:
+        en_hold(o, o->timer < 16 ? 1 : 5);
+        if (++o->timer == 32) { o->phase = PL_LEAN; o->timer = 0; o->aux = 3; }
+        break;
+    case PL_LEAN:
+        en_hold(o, 4);
+        if (++o->timer == 9) { o->phase = PL_SPIT; o->timer = 0; child(o, px(o->x), px(o->y) + 4 - 20, 0, PL_DROP); }
+        break;
+    default:
+        en_hold(o, o->timer < 8 ? 2 : 3);
+        if (++o->timer < 31) break;
+        o->timer = 0; o->phase = --o->aux ? PL_LEAN : PL_IDLE;
+    }
+}
+
+/* a platform of a size MM6 has no hit box for (it has one around it): its half width and height */
+int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
+{
+    if (type != T_SWING && !(type == T_DRAW && R(O_PHASE + slot) == DR_FLOOR)) return 0;
+    *hw = type == T_SWING ? 39 : R(O_TIMER + slot); *hh = 7;
+    return 1;
+}
+/* the sprite pass: Mega Man is not drawn while he flies; the swings' rings */
+void mm6_en9x_draw(int k)
+{
+    if (mm6x_mm9_stage(k) == 4 && mm6_en9x_ready(k)) draw_swings(k, 4);
+    if (mm6x_mm9_stage(k) == 2 && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
+}
+/* how far outside the picture (px) a kind is kept */
+int mm6_en9x_margin(uint8_t type) { return type == T_DRAGON ? 255 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER ? 72 : type == T_LAVA ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : -1; }

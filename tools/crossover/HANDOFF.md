@@ -68,7 +68,7 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
 - Headless QA: `--headless --frames N --input route.txt --screenshot out.png --shot-every K`,
   `--mem-frame F --mem-out mem.txt`, `--save-state F:file` / `--load-state file`, `--mm2-checkpoint 2440:PAGE`
   (+ route line `2450 POKE 03E5 80`) jumps to a page; `FRAME HOLD 03E5 1B` keeps HP full (start it after the POKE, or the jump never happens; `UNHOLD` ends it). Env:
-  `MM6_ENEMY_TRACE=1`, `MM6_WPN_BEATEN=<hex 64-bit mask>` (all: `FFFFFFFFFFFF`), `MM6_WPN_MAGNET=1`, `MM6_WPN_EQUIP=<1-49>` (keep that weapon equipped),
+  `MM6_ENEMY_TRACE=1`, `MM6_WPN_BEATEN=<hex 64-bit mask>` (all: `FFFFFFFFFFFF`), `MM6_WPN_MAGNET=1`, `MM6_WPN_CONCRETE=1`, `MM6_WPN_EQUIP=<1-50>` (keep that weapon equipped),
   `--weapon-cycle on` (L/R cycle weapons).
 - **Regression rule:** MM6's own stages need not stay stock (user, 2026-12-11): mod features may change them,
   but every stock difference must be explained. Durable suite (2026-12-09):
@@ -150,7 +150,7 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
 ## Mega Man 9 (2026-12-19, branch crossover/mm9)
 
 Optional seventh source: `--mm9-dir DIR` (the player's unpacked WiiWare files), `src/mm6_crossover9.c`. Concrete Man's
-terrain, moving blocks, items, its seven enemies and the boss are in, and MM9's item shop and screws for the whole game; music and the other stages are not. Everything is in `mm9/MM9_STAGES.md`.
+terrain, moving blocks, items, its seven enemies, the boss and his weapon (Concrete Shot) are in, and MM9's item shop and screws for the whole game, and MM9's music and sounds (`src/mm6_music9.c`); the other stages are not. Everything is in `mm9/MM9_STAGES.md`.
 
 ## Fixed (2026-12-13): widescreen jerk
 - In widescreen the picture jumped sideways every few frames while scrolling (all stages; worst on crossover

@@ -28,6 +28,7 @@
 #include "mm6_wily5h.h"   /* [H5] */
 #include "cyc_mod.h"
 #include "mod_savestate.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,8 +64,11 @@ static struct {
     uint16_t frames;      /* frames played since the stage started (QA timers; deaths do not reset it) */
     uint16_t flash_t;     /* the centre flash's frame */
     uint8_t mm6[9], xw[XW];   /* the energies carried over a scene (MM6 weapons $0689-$0691, crossover 1-49) */
+    uint8_t xw9, spare;   /* [MM9] weapon 50 (version 2) */
 } S;
-#define SS_VERSION 1
+#define SS_VERSION 2
+#define SS_V1_SIZE offsetof(__typeof__(S), xw9)
+_Static_assert(sizeof S == offsetof(__typeof__(S), xw9) + 2, "xw9 and spare are the last bytes");
 static int s_on;
 static int cur(void) { return mm6_crossover_current(); }
 static int trace(void) { static int t = -1; if (t < 0) t = getenv("MM6_WILY5_TRACE") != NULL; return t; }
@@ -192,7 +196,9 @@ static void next_stage(int k, int scene, int arg)
     S.frames = 0; S.jumped = 0; S.stage = (uint8_t)k;
     if (scene && mm6_scene5_begin && mm6_scene5_begin(scene, arg)) {
         for (int i = 0; i < 9; ++i) S.mm6[i] = R(0x0689 + i);
-        mm6_weapons_energies(S.xw, XW);
+        uint8_t e[XW + 1];
+        mm6_weapons_energies(e, XW + 1);
+        memcpy(S.xw, e, XW); S.xw9 = e[XW];
         S.snap = 1; S.map = 1;
         W_(0x51, MAP_51);
         W_(0xF0, 4);
@@ -242,7 +248,9 @@ void mm6_wily5_stage_begin(void)
     if (k < 0 || !mm6x_is_mm5x(k) || R(0x51) != 0) { S.live = 0; return; }
     if (S.snap) {                                        /* MM5: weapons carried over the scene's CE58 refill */
         for (int i = 0; i < 9; ++i) if (S.mm6[i] != 0x80 && R(0x0689 + i) != 0x80) W_(0x0689 + i, S.mm6[i]);
-        mm6_weapons_set_energies(S.xw, XW);
+        uint8_t e[XW + 1];
+        memcpy(e, S.xw, XW); e[XW] = S.xw9;
+        mm6_weapons_set_energies(e, XW + 1);
         S.snap = 0;
     }
     if (S.stage != k) { S.stage = (uint8_t)k; S.frames = 0; S.jumped = 0; }
@@ -311,12 +319,13 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(out, &S, sizeof S);
     return (int)sizeof S;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof S && in[0] == SS_VERSION); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && ((len == (int)sizeof S && in[0] == SS_VERSION) || (len == (int)SS_V1_SIZE && in[0] == 1))); }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     memset(&S, 0, sizeof S);
-    if (len) memcpy(&S, in, sizeof S);
+    if (len) memcpy(&S, in, (size_t)len);
+    if (len && len < (int)sizeof S) S.xw9 = 0x80;                 /* version 1 */
     return 1;
 }
 

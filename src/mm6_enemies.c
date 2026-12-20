@@ -449,9 +449,9 @@ static int build_stage(uint8_t *img, unsigned k)
             const Mm2Frame *fr = FRAME(kd->frame + a);
             unsigned n = fr->n ? fr->n : 1;
             /* MM4: a frame equal to an earlier one of the kind (MM4 anims repeat their
-             * records, e.g. the pillar's $0C) shares its sprite id */
+             * records, e.g. the pillar's $0C) shares its sprite id. MM9: the boss intros' */
             int same = -1;
-            for (unsigned b = 0; b < a && kd->game == 4 && same < 0; ++b) if (same_frame(fr, FRAME(kd->frame + b))) same = (int)b;
+            for (unsigned b = 0; b < a && (kd->game == 4 || kd->game == 9) && same < 0; ++b) if (same_frame(fr, FRAME(kd->frame + b))) same = (int)b;
             if (same >= 0) {
                 sid_of[a] = sid_of[same];
                 uint16_t fs = (uint16_t)at;
@@ -753,7 +753,7 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
     mm6_en9x_build();                                                                  /* [MM9] */
     for (int i = 0; i < MM6X_MM9_STAGES; ++i) {
         Mm2Boss b = {.probe_x = 11, .probe_y = 16, .iframes = 20};
-        s_boss9[i] = mm6_en9x_boss(MM6X_MM9_FIRST + i, &b.body, &b.intro, &b.pose, b.pal) ? b : k_no_boss;
+        s_boss9[i] = mm6_en9x_boss(MM6X_MM9_FIRST + i, &b.body, &b.intro, &b.pose, b.pal, &b.probe_y) ? b : k_no_boss;
         if (s_boss9[i].body == 0xFF) s_boss9[i].body = 0;
     }
     for (unsigned k = 0; k < NSTAGES; ++k) {
@@ -1585,6 +1585,7 @@ int en_offscreen(const Obj *o)
         if (t == 0x4A || t == 0x4B || t == 0x78 || t == 0xAB || t == 0xBA) return 0;
         m = (o->kd->sflags & 0x08) ? 48 : 0;
     }
+    if (o->kd->game == 9) { int g = mm6_en9x_margin(o->kd->type); if (g >= 0) m = g; }
     return y < 0 || y >= 0xF8 || sx < 4 - m || sx > 255 + m;
 }
 
@@ -2335,7 +2336,9 @@ static int on_sprites9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now(), f = -1;
-    if (!mm6x_is_mm9(stage) || cyc_mod_isolated() || s_st[stage].boss < 0) return 0;
+    if (!mm6x_is_mm9(stage) || cyc_mod_isolated()) return 0;
+    mm6_en9x_draw(stage);
+    if (!mm6_en9x_boss_tiles(stage) || s_st[stage].boss < 0) return 0;
     const StageSprites *st = &s_st[stage];
     if ((R(O_TYPE + 8) == 0x93 || R(O_TYPE + 8) == k_types[st->boss]) && R(O_SPRBANK + 8) == BANK_ALIAS(stage)) {
         int p = R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8), pair = R(O_ANIM_PAIR + 8);
@@ -2353,7 +2356,9 @@ static int on_dma9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now();
-    if (mm6x_is_mm9(stage) && s_sram_stage == stage && !cyc_mod_isolated() && s_st[stage].boss >= 0) mm6_en9x_boss_dma();
+    if (!mm6x_is_mm9(stage) || cyc_mod_isolated()) return 0;
+    if (s_sram_stage == stage && mm6_en9x_boss_tiles(stage) && s_st[stage].boss >= 0) mm6_en9x_boss_dma();
+    mm6_en9x_dma(stage, s_room);
     return 0;
 }
 /* 3E:C5F6 (wait A frames) from MM6's bar fill (3F:EF3F `LDA #$04 / JSR C5F6`, 28 steps):
@@ -2425,6 +2430,14 @@ static int on_platform(uint16_t addr)
     if (r.y < 1 || r.y > LAST_SLOT || R(O_CLASS + r.y) != CLS_ONEWAY) return 0;
     if ((int8_t)R(0x05C8) < 0 || !((int8_t)R(0xEE) < 0)) return 1;
     uint8_t pen = R(0xEC);
+    int hw, hh, st9 = stage_now(), kt9 = -1;
+    if (mm6x_is_mm9(st9)) for (int i = 0; i < s_st[st9].nkinds; ++i) if (k_types[i] == R(O_TYPE + r.y)) { kt9 = kind_of(st9, i)->type; break; }
+    if (kt9 >= 0 && mm6_en9x_platform((uint8_t)kt9, r.y, &hw, &hh)) {   /* [MM9] the part of MM6's box it fills */
+        int x, y; en_player_pos(&x, &y); (void)y;
+        int in = pen - (s_hbh[R(O_HITBOX + r.y)] - hh);
+        if (abs(x - px(en_get_x(r.y))) >= hw + s_hbw[R(O_HITBOX)] || in <= 0) return 1;
+        pen = (uint8_t)in;
+    }
     W(0xEB, 0xFF);                                            /* take the vertical case */
     W(0xEE, (uint8_t)-(pen > 8 ? 8 : pen));
     return 0;

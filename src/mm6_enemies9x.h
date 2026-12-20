@@ -13,6 +13,7 @@
 
 int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set */
+const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
 int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
 int mm6_en9x_ready(int k);
@@ -26,8 +27,16 @@ const Mm2Spr *mm6_en9x_spr(unsigned i);
 const Mm2Anim *mm6_en9x_anim(unsigned i);
 const Mm2Tile *mm6_en9x_tile(unsigned i);        /* off = offset in mm6_en9x_chr() */
 const uint8_t *mm6_en9x_chr(void);               /* the sprite tiles, converted to NES 2bpp */
-int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3]);   /* the Robot Master; 0 = none */
+int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y);   /* the Robot Master; 0 = none */
+int mm6_en9x_boss_tiles(int k);                  /* 1: the Robot Master of crossover stage k loads his own tiles (Concrete Man; the next two) */
 void mm6_en9x_boss_drawn(int f);                 /* the sprite pass: his frame in it, -1 none */
+void mm6_en9x_dma(int k, int room);               /* the same moment: the tiles of all other sprites; room: the index in mm6_en9x_room, -1 none */
+const uint8_t *mm6_en9x_vtile(int k, int attr, int tile);   /* the 16 bytes of a tile mm6_en9x_dma has not placed yet; NULL: a real tile number */
 void mm6_en9x_boss_dma(void);                    /* the sprite DMA: that frame's tiles into CHR-RAM */
+int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y);   /* MM9 stage s (0-7): where the n-th object with this id is (stage px); 0 = no more */
+int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
+int mm6_en9x_margin(uint8_t type);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
+void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
+void mm6_en9x_draw(int k);                       /* the sprite pass: Mega Man is not drawn in that flight */
 AiFn mm6_ai9(uint8_t type);
 #endif

@@ -1,4 +1,4 @@
-/* Paged stage select: one page per game, Mega Man 1 to 6, each a 3x3 grid of
+/* Paged stage select: one page per game, Mega Man 1 to 6 and (with its files) 9, each a 3x3 grid of
  * that game's bosses. Portraits are read from the player's own ROMs and fitted
  * to MM6's select screen (3 free BG palettes, 1 free sprite palette, the
  * sprite-per-line limit). MM6 and (with the crossover) MM1-MM5 are playable. */
@@ -14,10 +14,12 @@ void mm6_select_power(void);
 void mm6_select_register(void);
 /* The next stage select opens on the MM2 page (after MM2's ending, mm6_ending2.c). */
 void mm6_select_show_mm2(void);
-/* The next stage select opens on game g's page (1-5, 6 = MM6; mm6_exit.c). */
+/* The next stage select opens on game g's page (1-5, 6 = MM6, 9 = MM9; mm6_exit.c). */
 void mm6_select_show_game(int g);
 /* [MM9] The NES colour nearest to an RGB one (the select's colour table). */
 unsigned char mm6_select_nes_color(int r, int g, int b);
+/* [MM9] the NES colour nearest to one of Mega Man 9's: 5 bits each of red, green, blue, then a 0 bit */
+static inline unsigned char mm6_select_mm9_color(unsigned v) { return mm6_select_nes_color((int)(v >> 11) * 255 / 31, (int)(v >> 6 & 31) * 255 / 31, (int)(v >> 1 & 31) * 255 / 31); }
 unsigned mm6_select_nes_rgb(int c);               /* the RGB that uses */
 /* JSON fields (no braces) for the TCP command. */
 int mm6_select_json(char *out, unsigned long cap);
