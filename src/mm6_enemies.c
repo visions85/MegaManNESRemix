@@ -69,6 +69,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_wily2.h"
 #include "mm6_wily3h.h"
 #include "mm6_wily4h.h"
+#include "mm6_end9.h"
 #include "mm6_wily9h.h"
 #include "mm6_enemies3x.h"
 #include "mm6_enemies4x.h"
@@ -94,6 +95,7 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
                       : mm6x_is_wily2(k) ? MM6X_WILY2_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY2_FIRST) \
                       : mm6x_is_mm4x(k) ? MM6X_MM4X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM4X_FIRST) \
                       : mm6x_is_wily1(k) ? MM6X_WILY1_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY1_FIRST) \
+                      : mm6x_is_end9(k) ? MM6X_END9_ENEMIES + 2u * (unsigned)((k) - MM6X_END9_FIRST) \
                       : mm6x_is_spec9(k) ? MM6X_SPEC9_ENEMIES \
                       : mm6x_is_wily9(k) ? MM6X_WILY9_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY9_FIRST) \
                       : mm6x_is_mm9(k) ? MM6X_MM9_ENEMIES + 2u * (unsigned)((k) - MM6X_MM9_FIRST) \
@@ -848,12 +850,13 @@ static int stage_now(void)
     if (g < 0) g = mm6_wily3h_guest();                    /* [H3] MM3 Wily 4's refight arenas */
     if (g < 0) g = mm6_wily4h_guest();                    /* [H4] MM4 Wily 3's refight arenas */
     if (g < 0) g = mm6_wily9h_guest();                    /* [MM9] Wily 4's rematches */
+    if (g < 0) g = mm6_end9_guest();                      /* [E9] Endless Attack's arenas */
     if (g >= 0 && g < NSTAGES && s_have[g]) return g;
     return k >= 0 && k < NSTAGES && s_have[k] ? k : -1;
 }
 /* the page whose room the camera shows ([H2] the refight arena: its Robot Master's boss room) */
 static int page_now(void) { return mm6_wily2_guest() >= 0 ? mm6_wily2_guest_page() : mm6_wily3h_guest() >= 0 ? mm6_wily3h_guest_page() :
-                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : R(0x57); }   /* [H4] */
+                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : mm6_end9_guest() >= 0 ? mm6_end9_guest_page() : R(0x57); }   /* [H4] */
 static int room_of(int stage, int page)
 {
     const Mm2Stage *g = stage_def(stage);
@@ -2485,14 +2488,16 @@ static int on_hurt(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     int stage = s_built ? stage_now() : -1;
-    if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT || R(0x04) != 15) return 0;
+    if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
     uint8_t type = R(O_TYPE + r.y);
-    for (int i = 0; i < s_st[stage].nkinds; ++i)
+    for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)
         if (k_types[i] == type) {
             uint8_t c = kind_of(stage, i)->contact;
             if (c > 15) W(0x04, c);
             break;
         }
+    const int lv = mm6_end9_level();                          /* [E9] Endless Attack: MM9 adds its level ($8009A044) */
+    if (lv && R(0x04)) W(0x04, R(0x04) + lv > 0x7F ? 0x7F : R(0x04) + lv);
     return 0;
 }
 int en_oneway(Obj *o)

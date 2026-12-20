@@ -174,3 +174,22 @@ Not known differences, but nobody has compared them yet:
 | What stands in front of what among the actors is set by eye | choice |
 | Cast: Mega Man always has his helmet, here and on the last screen; MM9 shows him without when the shop's hairstyle is on | choice |
 | After the last screen the MM9 page of the stage select comes, and the game is saved; MM9 goes to its records and title | choice |
+
+## Endless Attack
+
+| Difference | Kind |
+|---|---|
+| It is a cell on the last page of the stage select (BOSS REMATCH), above Fake Man, open from the start; its best screen count is in the save. Its picture is an infinity sign drawn for this port. In MM9 it is a paid extra with its own menu and online records | choice |
+| The weapons, Rush and tanks are those the save owns, and tanks used are spent. MM9 starts with the buster and its own items | choice |
+| Each of MM9's 34 segments and 8 boss arenas is a stage of its own; a teleporter loads the next one (MM6's reload, about a second of black). MM9's map is one stage, its teleporter a fade | limit |
+| Mega Man lands from the last frames of MM6's beam, 9 px above MM9's place, not by a fall from the top of the screen (over the arenas' starts there is wall) | choice |
+| The chooser, its random numbers, the level and the screen count follow MM9's code; the numbers start from the clock, not from MM9's running random number | choice |
+| The run's end: back to the select page, which shows the count of the last run and the best; MM9 shows its result screen | choice |
+| The count is shown at the top right in MM6's menu digits, white with a black outline, drawn over the picture (the view's compositor), not by the NES picture itself | choice |
+| The arenas' Robot Masters come down as in Wily 4's rematches (MM6's boss intro object, his own stage's sprites and colours); no boss intro screen | choice |
+| The arenas' shutters stay drawn; their doorways (the rows open on both sides) are open cells, and till the Robot Master is beaten Mega Man is kept 24 px from the right edge of his room. The left shutter is MM6's one-way room change | choice |
+| A segment's other camera gates (GATE_L, GATE_U, GATE_UD) are left out: those rooms scroll freely | choice |
+| The level is added to the damage of what touches him (MM6's hurt handler, 38:8F80), at most 127 | choice |
+| Breakable blocks (BREAK_BLOCK) break to the Laser Trident only, as in Wily's castle | not checked |
+| Pausing and leaving the stage ends the run; its count is kept as a run's | choice |
+| Song $1B was not compared with a recording | not checked |

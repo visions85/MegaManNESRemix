@@ -14,6 +14,7 @@
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 typedef struct {
     char magic[4];uint8_t valid,owner,owners[64];Mm6ProtoBody body;
@@ -176,7 +177,8 @@ int mm6_skip_visible(void);                                  /* mm6_skip.c: the 
 void mm6_skip_draw(uint32_t *out,int width,int height,int origin);
 int mm6_select_paint(uint32_t *out,int width,int origin);      /* mm6_select.c: [MM9] the portraits in their own colours; NULL: any on screen? */
 int mm6_scene9_paint(uint32_t *out,int width,int origin);      /* mm6_scene9.c: [MM9] the castle map and the ending; NULL: any on screen? */
-static int s_overlay;                                          /* bit 0 the skip icon, bit 1 the MM9 select page, bit 2 MM9's scenes */
+int mm6_end9_paint(uint32_t *out,int width,int origin);        /* mm6_end9.c: [E9] Endless Attack's screen count; NULL: on screen? */
+static int s_overlay;                                          /* bit 0 the skip icon, bit 1 the MM9 select page, bit 2 MM9's scenes, bit 3 Endless's count */
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx);
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
  * when the view leaves this frame to it). */
@@ -184,7 +186,8 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int r=render_view(out,W,H,native_x0,native,ctx);
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
-    if((!mm6_skip_visible() && !portraits && !scene) || H!=240)return r;
+    int count=(s_overlay&8) && H==240 && mm6_end9_paint(NULL,0,0);
+    if((!mm6_skip_visible() && !portraits && !scene && !count) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -195,6 +198,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     }
     if(portraits)mm6_select_paint(out,W,origin);
     if(scene)mm6_scene9_paint(out,W,origin);
+    if(count)mm6_end9_paint(out,W,origin);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
@@ -264,6 +268,7 @@ static void overlay(int bit,int on){
 void mm6_view_overlay(int on){overlay(1,on);}
 void mm6_view_overlay_select(int on){overlay(2,on);}      /* mm6_select.c: the MM9 page is the select's page */
 void mm6_view_overlay_scene9(int on){overlay(4,on);}      /* mm6_scene9.c: a scene is on */
+void mm6_view_overlay_end9(int on){if(!!(s_overlay&8)!=!!on)overlay(8,on);}   /* mm6_end9.c: a run is on */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}
 void mm6_view_no_flicker(int enabled){s_no_flicker=enabled!=0;refresh();}

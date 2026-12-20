@@ -18,6 +18,7 @@ int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item beco
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
 int mm6_en9x_fake_portrait(uint8_t img[32][32]);         /* Fake Man for the stage select, NES colours; 0 = not there */
 const char *mm6_en9x_special_dir(void);                 /* the folder the DLC's special stage (wsc_sp0.bin, o182.bin, f182.bin) is in, NULL none */
+const char *mm6_en9x_endless_dir(void);                    /* [E9] the folder of Endless Attack's st0d.bin and wsc_ato.bin, NULL none */
 int mm6_en9x_modes(void);                        /* bit m: the placements of mode m are loaded (0 normal, 1 Hero, 2 Superhero) */
 void mm6_en9x_set_mode(int mode);                /* whose placements the next build (terrain too) takes */
 int mm6_en9x_ready(int k);

@@ -87,7 +87,7 @@ static void warp(int page, int x, int feet)
 static uint8_t s_ram[0x800];
 static void ram_take(void) { for (int i = 0; i < 0x800; ++i) s_ram[i] = R(i); }
 static void ram_put(void) { for (int i = 0; i < 0x800; ++i) if (R(i) != s_ram[i]) W_(i, s_ram[i]); }
-static void make_intro(void)
+void mm6_wily9h_intro(void)
 {
     CycModRegs r, q;
     cyc_mod_regs(&r);
@@ -141,7 +141,7 @@ static void rematch(void)
     case ST_LAND:
         if (S.land || !player_free() || !grounded()) return;
         S.st = ST_FIGHT;
-        guest(); make_intro(); SOUND(0x0C);
+        guest(); mm6_wily9h_intro(); SOUND(0x0C);
         TR("rematch with stage %d's\n", mm6_wily9h_guest());
         break;
     case ST_FIGHT:

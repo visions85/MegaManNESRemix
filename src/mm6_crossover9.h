@@ -42,4 +42,7 @@ const Mm9Paint *mm6x9_paint(int v, int i);
 enum { MM9_FLOW_ROW = 3 };
 typedef struct { uint8_t body[4], front[2][4], back[2][4]; } Mm9Flow;
 const Mm9Flow *mm6x9_flow(void);
+/* [E9] Endless Attack stage e (0-33 segments, 34-41 boss arenas): first room of the grid, the way on (R L U D), MM9's start (stage px), facing */
+typedef struct { uint8_t x, y; const char *way; uint16_t px, py; uint8_t right; } Mm9End;
+const Mm9End *mm6x9_end(int e);
 #endif
