@@ -44,6 +44,7 @@
 #include "mm6_wily3.h"
 #include "mm6_wily4.h"
 #include "mm6_wily1.h"
+#include "mm6_wily9.h"   /* [MM9] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_wily5h.h"   /* [H5] */
@@ -91,12 +92,13 @@ static struct {
     uint8_t mm6[9];          /* $0689-$0691 */
     uint8_t xw[WPN_N];       /* crossover weapons 1-49 */
     uint8_t caps[CAPS_N];    /* MM6 Wily 3's capsule-room bits ($0348-$034B) as left, put back once on entry */
-    uint8_t xw9;             /* [MM9] weapon 50 (version 3) */
+    uint8_t xw9[8];          /* [MM9] weapons 50 (version 3), 51-57 (version 4) */
 } M;
-#define SS_VERSION 3
-#define SS_V1_SIZE (sizeof M - 1 - CAPS_N)
-#define SS_V2_SIZE (sizeof M - 1)
-_Static_assert(offsetof(__typeof__(M), xw9) == SS_V2_SIZE, "xw9 is the last byte");
+#define SS_VERSION 4
+#define SS_V1_SIZE (sizeof M - 8 - CAPS_N)
+#define SS_V2_SIZE (sizeof M - 8)
+#define SS_V3_SIZE (sizeof M - 7)
+_Static_assert(offsetof(__typeof__(M), xw9) == SS_V2_SIZE, "xw9 is last");
 
 static int s_on;
 
@@ -259,6 +261,7 @@ static int on_fade_in(uint16_t addr)
     mm6_wily4_leave();                                              /* [S4] (MM4's castle: energy refilled on entry, not kept) */
     mm6_wily1_leave();                                              /* [S1] */
     mm6_wily5_leave();                                              /* [S5] (castle progress and W3's refights stay) */
+    mm6_wily9_leave();                                              /* [MM9] its castle */
     mm6_hub_leave();                                                /* [HUB] (the select shows the room's page) */
     W(0xF0, 2);                                                     /* the play loop ends after this frame */
     go(0x9611);                                                     /* skip the fade-in: stays black */
@@ -280,6 +283,7 @@ static int on_result(uint16_t addr)
             return 1;
         }
         if (hub) return 0;                                          /* a stage loads ($F0 = 2) */
+        if (mm6_wily9_result()) return 1;                           /* [MM9] its castle */
         if (mm6_wily5_result()) return 1;                           /* [S5] MM5's castle flow (no hooks of its own) */
         return mm6_wily1_result();                                  /* [S1] MM1's castle flow (no hooks of its own) */
     }
@@ -288,9 +292,9 @@ static int on_result(uint16_t addr)
     if (kept(code)) {
         M.snap = (uint8_t)code;
         for (int i = 0; i < 9; ++i) M.mm6[i] = R(0x0689 + i);
-        uint8_t e[WPN_N + 1];
-        mm6_weapons_energies(e, WPN_N + 1);
-        memcpy(M.xw, e, WPN_N); M.xw9 = e[WPN_N];
+        uint8_t e[WPN_N + 8];
+        mm6_weapons_energies(e, WPN_N + 8);
+        memcpy(M.xw, e, WPN_N); memcpy(M.xw9, e + WPN_N, 8);
     }
     if (code & 0x80) {
         if (code & 8) {                                             /* else $51 stays (MM6 stage) */
@@ -331,6 +335,7 @@ static int on_stage_begin(uint16_t addr)
     if (!s_on || cyc_mod_isolated()) return 0;
     mm6_wily1_stage_begin();                                        /* [S1] first: puts $51 back after MM1's intro */
     mm6_wily5_stage_begin();                                        /* [S5] puts $51 back after C5's scene */
+    mm6_wily9_stage_begin();                                        /* [MM9] */
     mm6_hub_stage_begin();                                          /* [HUB] the dark capsules */
     if (R(0x51) & 8) M.fort = R(0x51);
     if (R(0x51) == CAPS_STAGE) restore_caps();
@@ -341,9 +346,9 @@ static int on_stage_begin(uint16_t addr)
     if (M.snap == NO_STAGE || code != M.snap) return 0;
     for (int i = 0; i < 9; ++i)
         if (M.mm6[i] != 0x80 && R(0x0689 + i) != 0x80) W(0x0689 + i, M.mm6[i]);
-    uint8_t e[WPN_N + 1];
-    memcpy(e, M.xw, WPN_N); e[WPN_N] = M.xw9;
-    mm6_weapons_set_energies(e, WPN_N + 1);
+    uint8_t e[WPN_N + 8];
+    memcpy(e, M.xw, WPN_N); memcpy(e + WPN_N, M.xw9, 8);
+    mm6_weapons_set_energies(e, WPN_N + 8);
     M.snap = NO_STAGE;
     fprintf(stderr, "[exit] %s %d entered again: energy as left\n", code & 0x80 ? "MM6 stage" : "crossover stage", code & 0x7F);
     return 0;
@@ -388,7 +393,7 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    return in && ((len == (int)sizeof M && in[0] == SS_VERSION) || (len == (int)SS_V1_SIZE && in[0] == 1) || (len == (int)SS_V2_SIZE && in[0] == 2)) && in[1] <= 2 && in[2] <= 1 && in[3] <= 2 && in[4] <= 2;
+    return in && ((len == (int)sizeof M && in[0] == SS_VERSION) || (len == (int)SS_V1_SIZE && in[0] == 1) || (len == (int)SS_V2_SIZE && in[0] == 2) || (len == (int)SS_V3_SIZE && in[0] == 3)) && in[1] <= 2 && in[2] <= 1 && in[3] <= 2 && in[4] <= 2;
 }
 static void reset(void) { memset(&M, 0, sizeof M); M.snap = NO_STAGE; M.stage = NO_STAGE; }
 static int ss_set(const uint8_t *in, int len)
@@ -396,7 +401,7 @@ static int ss_set(const uint8_t *in, int len)
     if (!ss_valid(in, len)) return 0;
     reset();
     if (len) memcpy(&M, in, (size_t)len);                          /* version 1: no capsules */
-    if (len && len < (int)sizeof M) M.xw9 = 0x80;
+    if (len && len < (int)sizeof M) memset(M.xw9 + (len == (int)SS_V3_SIZE), 0x80, 8u - (len == (int)SS_V3_SIZE));
     M.version = SS_VERSION;
     return 1;
 }

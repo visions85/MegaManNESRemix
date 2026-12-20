@@ -89,8 +89,8 @@ static const uint8_t *s_mm2, *s_mm3, *s_mm4, *s_mm5, *s_mm1;
  * weapon 32 + s5_cur, 0 none), the others' energies, Beat letter plates picked
  * up (bit j = letter j), $0699 kept while a scene reloads gfx (was RAM $06C6,
  * now W5_LIVE), and MM1's Magnet Beam picked up (s1_magnet) */
-#define SHARED_N 18
-static uint8_t s5_cur, s5_en[SHARED_N], s5_letters, s_stash, s1_magnet, s9_concrete;   /* s9_concrete: [MM9] weapon 50 won */
+#define SHARED_N 25
+static uint8_t s5_cur, s5_en[SHARED_N], s5_letters, s_stash, s1_magnet, s9_won;   /* s9_won: [MM9] bosses whose weapon is won, bit = stage slot (mm6_weapons_mm9) */
 /* MM1 Ice Slasher (savestate): frames each enemy slot 8-$15 stays frozen, and
  * the object type it was frozen as (a new object in the slot is not frozen) */
 #define FRZ_N 14
@@ -126,7 +126,7 @@ static uint16_t s_expl_ptr;
 static uint8_t s_expl_len, s_expl_frames;
 static int bank_of(int ki) { return ki >= WPN_KINDS1_FIRST ? 3 : ki >= WPN_KINDS5_FIRST ? 2 : ki >= WPN_KINDS4_FIRST; }
 static uint8_t alias_of(int ki) { static const uint8_t a[4] = {BANK_ALIAS, BANK4_ALIAS, BANK5_ALIAS, BANK1_ALIAS}; return a[bank_of(ki)]; }
-/* $0699 value of weapon k and back (k 1-22: $27 + k; 23-32: $45 + k; 33-49: $3E, s5_cur) */
+/* $0699 value of weapon k and back (k 1-22: $27 + k; 23-32: $45 + k; 33-57: $3E, s5_cur) */
 static int is_shared(int k) { return k >= MM6_WEAPONS_MM5_FIRST && k <= MM6_WEAPONS_MM5_FIRST + SHARED_N - 1 && k <= WPN_COUNT; }
 static int is5(int k) { return k >= MM6_WEAPONS_MM5_FIRST && k < MM6_WEAPONS_MM1_FIRST; }   /* MM5's own (33-42) */
 static int val_of(int k) { return k <= 22 ? 0x27 + k : is_shared(k) ? VAL5 : 0x45 + k; }
@@ -161,10 +161,11 @@ static const WpnDef *def_of(int k)
         mm6_wpn4_pharaoh, mm6_wpn4_ring, mm6_wpn4_dust, mm6_wpn4_dive, mm6_wpn4_skull, mm6_wpn4_wire, mm6_wpn4_balloon,
         mm6_wpn5_gravity, mm6_wpn5_water, mm6_wpn5_stone, mm6_wpn5_gyro, mm6_wpn5_star, mm6_wpn5_charge,
         mm6_wpn5_napalm, mm6_wpn5_crystal, mm6_wpn5_arrow, mm6_wpn5_beat, mm6_wpn1_cutter, mm6_wpn1_arm, mm6_wpn1_ice,
-        mm6_wpn1_bomb, mm6_wpn1_fire, mm6_wpn1_thunder, mm6_wpn1_magnet, mm6_wpn9_concrete};
+        mm6_wpn1_bomb, mm6_wpn1_fire, mm6_wpn1_thunder, mm6_wpn1_magnet, mm6_wpn9_concrete,
+        mm6_wpn9_magma, mm6_wpn9_hornet, mm6_wpn9_hole, mm6_wpn9_tornado, mm6_wpn9_jewel, mm6_wpn9_trident, mm6_wpn9_plug};
     return k >= 1 && k <= WPN_COUNT && src_of(k) ? f[k - 1]() : NULL;
 }
-/* crossover weapon selected: 1-50, else 0 */
+/* crossover weapon selected: 1-57, else 0 */
 static int sel(void) { return s_on ? k_of(R(0x0699)) : 0; }
 static int s_tbl_k;
 static void boss_tables(int on);
@@ -502,6 +503,18 @@ int wpn_find(int k, int kind, int phase)
     }
     return -1;
 }
+/* [MM9] for things that are no enemies: a flying shot of weapon k whose box meets x0-x1, y0-y1 (world px): its slot or -1 */
+int mm6_wpn_shot_in(int k, int x0, int y0, int x1, int y1)
+{
+    for (int s = 1; s <= 7; ++s) {
+        if (!mine(s) || R(S_AUX + s - 1) == EXPL_MARK || !R(O_CLASS + s)) continue;
+        int ki = R(S_KIND + s - 1) - 1, h = R(O_HITBOX + s), x = R(O_XPAGE + s) << 8 | R(O_X + s), y = R(O_Y + s);
+        if (ki < k_wpn[k - 1].kind || ki >= k_wpn[k - 1].kind + k_wpn[k - 1].nkinds || h >= 0x69 || R(O_YPAGE + s)) continue;
+        if (x + s_hbw[h] > x0 && x - s_hbw[h] < x1 && y + s_hbh[h] > y0 && y - s_hbh[h] < y1) return s;
+    }
+    return -1;
+}
+void mm6_wpn_shot_end(int slot) { wpn_kill(slot); }
 void wpn_kill(int s)
 {
     if (s < 1 || s > 7) return;
@@ -930,16 +943,16 @@ void wpn_draw_frame(int k, int kind, int anim, int x, int y, int right)
 static int on_frame(uint16_t addr)
 {
     (void)addr;
-    /* QA: MM6_WPN_EQUIP=k (1-50) keeps weapon k equipped while the player is in play (routes
+    /* QA: MM6_WPN_EQUIP=k (1-57) keeps weapon k equipped while the player is in play (routes
      * cannot press L / R; owned weapons only: pair it with MM6_WPN_BEATEN) */
     const char *eq = s_on ? getenv("MM6_WPN_EQUIP") : NULL;
     if (eq) {
         int qk = atoi(eq);
-        if (qk >= 1 && qk <= WPN_COUNT && sel() != qk && R(0x03A0) == 0x04 && en_get(qk) != 0x80)
+        if (qk >= 1 && qk <= WPN_COUNT && sel() != qk && R(0x03A0) == 0x04 && !R(W_GET) && en_get(qk) != 0x80)   /* (the weapon-get demo shows its own) */
             mm6_weapons_equip(is_shared(qk) ? 0xA0 + qk - 33 : val_of(qk), 1);   /* VIRT5 (below) */
     }
     if (s_on && getenv("MM6_WPN_FULL") && R(0x03A0) == 0x04)    /* QA: owned weapons kept full (routes that fire all fight) */
-        for (int qk = 1; qk <= WPN_COUNT; ++qk) if (src_of(qk) && !is_shared(qk) && en_get(qk) != 0x80) en_set(qk, 0x1B);
+        for (int qk = 1; qk <= WPN_COUNT; ++qk) if (src_of(qk) && (!is_shared(qk) || qk >= 50) && en_get(qk) != 0x80) en_set(qk, 0x1B);
     int k = sel();
     if (k && src_of(k) && R(0x07F8) == R(0x07F9)) poke_tiles(k);
     if (s_on && k != s_tbl_k) boss_tables(1);
@@ -962,7 +975,7 @@ static int owned_by(uint64_t beaten, int k)
     if (!src_of(k)) return 0;
     static const uint8_t k_mm1_boss[6] = {32, 37, 33, 34, 35, 36};   /* weapons 43-48: Cut Guts Ice Bomb Fire Elec */
     if (k == 49) return s1_magnet;
-    if (k == 50) return s9_concrete;                             /* [MM9] Concrete Man (stage 83: no bit in the mask) */
+    if (k >= 50) return (s9_won | mm6_bosses_beaten9()) >> (k == 50 ? 7 : k - 51) & 1;   /* [MM9] stages 76-83: no bit in the mask */
     if (k >= MM6_WEAPONS_MM1_FIRST) return beaten >> k_mm1_boss[k - MM6_WEAPONS_MM1_FIRST] & 1;
     if (k == 41) return beaten >> 28 & 1;                       /* MM5: Super Arrow with Star Man's weapon get */
     if (k == 42) return s5_letters == 0xFF;                      /* MM5 Beat: all eight letter plates (M E G A M A N V) */
@@ -983,7 +996,8 @@ static int on_stage_entry(uint16_t addr)
     if (qa) beaten |= (uint64_t)strtoull(qa, NULL, 16);
     if ((qa = getenv("MM6_WPN_LETTERS")) != NULL) s5_letters |= (uint8_t)strtoul(qa, NULL, 16);   /* QA: Beat plates */
     if (getenv("MM6_WPN_MAGNET")) s1_magnet = 1;                 /* QA: MM1's Magnet Beam picked up */
-    if (getenv("MM6_WPN_CONCRETE")) s9_concrete = 1;             /* QA: [MM9] Concrete Shot owned */
+    if (getenv("MM6_WPN_CONCRETE")) s9_won |= 0x80;              /* QA: [MM9] Concrete Shot owned */
+    if (getenv("MM6_WPN_MM9")) s9_won = 0xFF;                    /* QA: [MM9] all eight */
     const int keep = mm6_wily2_keep_ammo() || mm6_wily3_keep_ammo();   /* MM2 / [S3] MM3 Wily chained: energy carried over */
     for (int k = 1; k <= WPN_COUNT && !keep; ++k) en_set(k, owned_by(beaten, k) ? 0x1B : 0x80);
     W(W_FROZEN, 0); s_stash = 0; W(W_GET, 0); W(W4_RAIN_HIT, 0); W(W4_RAIN_HIT + 1, 0); W(W4_RAIN_SHOW, 0);
@@ -1067,7 +1081,7 @@ static void put(int row, int col, const uint8_t *t, int n) { cyc_mod_ciram_uploa
 /* The menu is one strip of 5-row columns, two of them on the screen (MM6's ten cells: column 0 = cells
  * 0-4, column 1 = cells 5-9). Strip order: MM1, MM2, MM3, MM4, MM5, MM6, then Rush + the items, MM9 (Rush
  * Coil / Jet / Marine, MM4's Wire / Balloon | MM2's Items 1-3, MM5's Super Arrow and Beat). The MM1
- * column starts with MM6's buster (also kept in MM6's own column, which must stay native). Entries: 1-50 a
+ * column starts with MM6's buster (also kept in MM6's own column, which must stay native). Entries: 1-57 a
  * crossover weapon, NAT(n) MM6's own menu position n, 0 none. A column with nothing owned is left out
  * (MM6's two always stay). Left on the left column / Right on the right one scrolls one column
  * (38:9477, before MM6 toggles the column); at the strip's ends the press does nothing.
@@ -1089,7 +1103,7 @@ static const uint8_t k_strip[NCOLS][5] = {
     {33, 34, 35, 36, 37}, {38, 39, 40, 0, 0},                               /* MM5 */
     {NAT(0), NAT(1), NAT(2), NAT(3), NAT(4)}, {NAT(5), NAT(6), NAT(7), NAT(8), NAT(9)},   /* MM6 */
     {17, 18, 19, 31, 32}, {20, 21, 22, 41, 42},                             /* Rush + items */
-    {50, 0, 0, 0, 0}, {0, 0, 0, 0, 0},                                      /* MM9 (last: savestates hold column numbers) */
+    {50, 51, 52, 53, 54}, {55, 56, 57, 0, 0},                                    /* MM9 (last: savestates hold column numbers) */
 };
 static const char *const k_col_name[NCOLS / 2] = {"MM1", "MM2", "MM3", "MM4", "MM5", "MM6", "RUSH", "MM9"};
 /* savestate: the strip (s_ncols = 0: menu shut), the left column shown, MM6's own energies, the pick */
@@ -1463,8 +1477,8 @@ int mm6_weapons_mm5_gravity_kill(int slot)
 }
 int mm6_weapons_mm1_magnet(void) { return s1_magnet; }
 void mm6_weapons_mm1_set_magnet(int on) { s1_magnet = on ? 1 : 0; }
-int mm6_weapons_concrete(void) { return s9_concrete; }
-void mm6_weapons_set_concrete(int on) { s9_concrete = on ? 1 : 0; }
+int mm6_weapons_mm9(void) { return s9_won; }
+void mm6_weapons_set_mm9(int mask) { s9_won = (uint8_t)mask; }
 void mm6_weapons_mm1_magnet_pickup(void)
 {
     int had = s1_magnet;
@@ -1507,7 +1521,7 @@ __attribute__((weak)) int mm6_enemies_mm5_type(int slot) { (void)slot; return -1
 
 /* ---- host controls (mm6_host.c): L/R cycling and the X buster button -------- */
 /* MM5 / MM1 weapons share $0699 = $3E: cycle() names shared weapon 33 + j as
- * the virtual value $A0 + j (distinct per weapon, $A0-$B1), which equip() accepts */
+ * the virtual value $A0 + j (distinct per weapon, $A0-$B8), which equip() accepts */
 #define VIRT5 0xA0
 static int value_k(int v) { return v >= VIRT5 && v < VIRT5 + SHARED_N ? 33 + v - VIRT5 : k_of(v); }
 int mm6_weapons_value_k(int v) { return v >= 0 && v <= 9 ? 0 : value_k(v); }
@@ -1670,8 +1684,10 @@ static int foe_ss_set(const uint8_t *in, int len)
  * 63 columns in the strip (0 = menu shut), 64-73 MM6's own energies, 74-87 the strip). Older states load
  * with the MM1 energies at $80 and nothing frozen; one saved with a page > 0 of the old page menu shown
  * (byte 0) is put back to MM6's own cells at the next menu hook (legacy_flush);
- * 92: + weapon 50's energy (88), won (89), the strip's columns 14-15 (90-91). */
-#define SS_LEN 92
+ * 92: + weapon 50's energy (88), won (89), the strip's columns 14-15 (90-91);
+ * 99: + the energies of weapons 51-57 (92-98); byte 89 is the mask of MM9 bosses then. */
+#define SS_LEN 99
+#define SS_LEN92 92
 #define SS_LEN88 88
 #define SS_LEN60 60
 static int ss_get(uint8_t *out, int cap)
@@ -1683,23 +1699,24 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(out + 32, s1_frz, FRZ_N); memcpy(out + 32 + FRZ_N, s1_frz_type, FRZ_N);
     out[60] = s_view; out[61] = s_swapped; out[62] = s_pick; out[63] = s_ncols;
     memcpy(out + 64, s_nat, 10); memcpy(out + 74, s_cols, NCOLS14);
-    out[88] = s5_en[17]; out[89] = s9_concrete; memcpy(out + 90, s_cols + NCOLS14, NCOLS - NCOLS14);
+    out[88] = s5_en[17]; out[89] = s9_won; memcpy(out + 90, s_cols + NCOLS14, NCOLS - NCOLS14);
+    memcpy(out + SS_LEN92, s5_en + 18, SHARED_N - 18);
     return SS_LEN;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    if (len == SS_LEN || len == SS_LEN88) {                     /* the strip: known columns, the view inside it */
-        const int nc = len == SS_LEN ? NCOLS : NCOLS14;
+    if (len == SS_LEN || len == SS_LEN92 || len == SS_LEN88) {                     /* the strip: known columns, the view inside it */
+        const int nc = len != SS_LEN88 ? NCOLS : NCOLS14;
         if (!in || in[63] > nc || in[61] > 1 || (in[63] && in[60] + 1 >= in[63])) return 0;
         for (int i = 0; i < in[63]; ++i) if (in[i < NCOLS14 ? 74 + i : 76 + i] >= nc) return 0;
-        if (len == SS_LEN && in[89] > 1) return 0;
+        if (len == SS_LEN92 && in[89] > 1) return 0;
     }
-    return !len || (in && (len == 11 || (len == 24 && in[12] <= 10) || ((len == 32 || len == SS_LEN60 || len == SS_LEN88 || len == SS_LEN) && in[12] <= SHARED_N && in[31] <= 1)) &&
+    return !len || (in && (len == 11 || (len == 24 && in[12] <= 10) || ((len == 32 || len == SS_LEN60 || len == SS_LEN88 || len == SS_LEN92 || len == SS_LEN) && in[12] <= SHARED_N && in[31] <= 1)) &&
                     in[0] < NPAGES && in[1] <= WPN_COUNT);
 }
 static void reset5(void)
 {
-    s5_cur = 0; memset(s5_en, 0x80, sizeof s5_en); s5_letters = 0; s_stash = 0; s1_magnet = 0; s9_concrete = 0;
+    s5_cur = 0; memset(s5_en, 0x80, sizeof s5_en); s5_letters = 0; s_stash = 0; s1_magnet = 0; s9_won = 0;
     memset(s1_frz, 0, sizeof s1_frz); memset(s1_frz_type, 0, sizeof s1_frz_type);
 }
 static int ss_set(const uint8_t *in, int len)
@@ -1716,7 +1733,8 @@ static int ss_set(const uint8_t *in, int len)
         s_view = in[60]; s_swapped = in[61]; s_pick = in[62]; s_ncols = in[63];
         memcpy(s_nat, in + 64, 10); memcpy(s_cols, in + 74, NCOLS14);
     }
-    if (len == SS_LEN) { s5_en[17] = in[88]; s9_concrete = in[89]; memcpy(s_cols + NCOLS14, in + 90, NCOLS - NCOLS14); }
+    if (len >= SS_LEN92) { s5_en[17] = in[88]; s9_won = len == SS_LEN92 ? (in[89] ? 0x80 : 0) : in[89]; memcpy(s_cols + NCOLS14, in + 90, NCOLS - NCOLS14); }
+    if (len == SS_LEN) memcpy(s5_en + 18, in + SS_LEN92, SHARED_N - 18);
     return 1;
 }
 

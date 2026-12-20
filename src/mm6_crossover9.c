@@ -1,5 +1,5 @@
 /* Mega Man 9 stages in the crossover (crossover stages 76-83 = MM9 stages st01-st08: magma hornet galaxy
- * tornado jewel splash plug concrete): terrain; blocks, items, enemies and bosses: mm6_enemies9x.c;
+ * tornado jewel splash plug concrete; 84-87 = st09-st0c, Wily 1-4): terrain; blocks, items, enemies and bosses: mm6_enemies9x.c;
  * music and sounds: mm6_music9.c.
  *
  * The data: --mm9-dir DIR, the player's own unpacked MM9 (WiiWare, USA) stage files, read at start and
@@ -32,6 +32,7 @@
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
 #include "mm6_shop.h"
+#include "mm6_intro9.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -55,6 +56,9 @@ typedef struct {
     int spawn_row[3];                                   /* the floor row (MM6 rows) under the start and the two restarts, column 8 */
     RoomAt at[M4_MAX_PAGES];
     uint32_t gates;                                     /* pages with a one-way gate at the right edge (GATE_L): the next is a room of its own */
+    /* The castle's routes also go left, so their pages are not in the player's order: pages of a row stand from left to right, */
+    uint8_t nlink, link[4][2];                          /* and these ways (from, to) replace the one from a section to the next page */
+    uint8_t loose;                                      /* the first page reached by teleporter only (0: none) */
 } Route;
 static const Route k_route[NST] = {
     /* Magma Man */
@@ -93,6 +97,23 @@ static const Route k_route[NST] = {
     [7] = {0xba01bc7cu, 24, 21, 8, {12, 22}, {13}, {12, 12, 12},
            {{2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {7, 4}, {7, 3}, {7, 2}, {8, 2}, {9, 2}, {10, 2}, {11, 2}, {11, 3}, {11, 4},
             {12, 4}, {13, 4}, {13, 3}, {13, 2}, {14, 2}, {15, 2}, {16, 2}, {17, 2}, {18, 2}, {19, 2}}},
+    /* Wily 1: right and up; (8, 9) is the dragon's room, (12, 1) the boss's */
+    [8] = {0xe972bbe2u, 24, 21, 6, {12, 22}, {9, 17}, {12, 14, 10},
+           {{2, 14}, {3, 14}, {4, 14}, {5, 14}, {6, 14}, {6, 13}, {6, 12}, {7, 12}, {8, 12}, {8, 11}, {8, 10}, {8, 9}, {9, 9}, {10, 9},
+            {10, 8}, {10, 7}, {10, 6}, {10, 5}, {10, 4}, {10, 3}, {10, 2}, {10, 1}, {11, 1}, {12, 1}}, 1u << 11},
+    /* Wily 2: from (10, 5) up into (10, 4) and left, up the shaft, and left again to the boss, who goes on from room to room there. No MM6 doors */
+    [9] = {0x7589c658u, 29, -1, -1, {10, 26}, {5, 11, 18}, {13, 11, 12},
+           {{1, 8}, {1, 7}, {1, 6}, {2, 6}, {3, 6}, {3, 5}, {3, 4}, {4, 4}, {5, 4}, {5, 5}, {5, 6}, {5, 7}, {6, 7}, {7, 7},
+            {7, 6}, {8, 6}, {9, 6}, {10, 6}, {10, 5}, {9, 4}, {10, 4}, {9, 3},
+            {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {8, 2}, {9, 2}}, 1u << 2 | 1u << 6 | 1u << 7 | 1u << 14, 3, {{18, 20}, {19, 21}, {21, 28}}},
+    /* Wily 3: the two shafts he floats up in are (5, 3)-(5, 6) and (10, 2)-(10, 5); down to the boss through doors in the floor */
+    [10] = {0x79418b02u, 29, -1, -1, {14, 26}, {12, 19}, {13, 13, 12},
+           {{2, 6}, {3, 6}, {4, 6}, {5, 6}, {5, 5}, {5, 4}, {5, 3}, {5, 2}, {6, 2}, {7, 2}, {7, 3}, {7, 4}, {7, 5}, {8, 5}, {9, 5},
+            {10, 5}, {10, 4}, {10, 3}, {10, 2}, {10, 1}, {11, 1}, {12, 1}, {13, 1}, {14, 1}, {15, 1}, {16, 1}, {16, 2}, {16, 3}, {16, 4}}, 1u << 2 | 1u << 14},
+    /* Wily 4: down to the teleporters (page 9); 10-17 the eight rooms of the rematches, 18 the last fights' */
+    [11] = {0x1084e947u, 19, -1, -1, {9, -1}, {6}, {6, 13, 13},
+           {{1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 5}, {2, 6}, {2, 7}, {2, 8}, {2, 9},
+            {4, 1}, {6, 1}, {4, 3}, {6, 3}, {4, 6}, {6, 5}, {4, 9}, {6, 7}, {7, 10}}, 0, 0, {{0}}, 10},
 };
 
 enum { ROOM_PX = ROOM_ROWS * 16 };
@@ -139,7 +160,7 @@ int mm6_crossover_set_mm9_dir(const char *dir)
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) { mm6_shop_load(path); mm6_music9_load(path); }
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) { mm6_shop_load(path); mm6_intro9_load(path); mm6_music9_load(path); }
                 any = 1;
                 break;
             }
@@ -185,37 +206,65 @@ int mm6x9_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal
     return c->attr;
 }
 
-static void add_exit(M4Obj *o, int kind) { if (o->n < 6) { o->kind[o->n] = (uint8_t)kind; o->dest[o->n++] = 0xFF; } }
+static void add_exit(M4Obj *o, int kind, int dest) { if (o->n < 6) { o->kind[o->n] = (uint8_t)kind; o->dest[o->n++] = (uint8_t)(dest < 0 ? 0xFF : dest); } }
+/* the way from page a to b: MM6's kind (1 fall, 2 climb: to the next page; 3 fall, 4 climb: to the page before), with a page byte
+ * when b is neither */
+static void exit_to(M4Obj *o, int dir, int a, int b)
+{
+    if (dir == 'R') add_exit(o, 5, b == a + 1 ? -1 : b - 1);
+    else if (b == a + 1) add_exit(o, dir == 'D' ? 1 : 2, -1);
+    else if (b == a - 1) add_exit(o, dir == 'D' ? 3 : 4, -1);
+    else if (b > 0) add_exit(o, dir == 'D' ? 1 : 2, b - 1);
+    else add_exit(o, dir == 'D' ? 3 : 4, b + 1);
+}
+static int is_door(const Route *r, int p) { return r->door_page >= 0 && p >= r->door_page; }   /* at its end or past it */
+/* the way out of section end page l: the page it goes to, -1 none */
+static int way_from(const Route *r, int l, int i)
+{
+    int own = 0;
+    for (int n = 0; n < r->nlink; ++n) own |= r->link[n][0] == l || r->link[n][1] == l + 1;
+    for (int n = 0; n < r->nlink; ++n) if (r->link[n][0] == l && !i--) return r->link[n][1];
+    return own || i || l + 1 >= r->pages || is_door(r, l) || (r->loose && l + 1 >= r->loose) ? -1 : l + 1;
+}
+static uint32_t s_near[NST][M4_MAX_PAGES];              /* bit q: page q comes after or before page p: side by side, or a room change */
 /* pages -> sections (a row of rooms scrolls; another grid row, a gate or a boss door starts a new one) and scroll objects:
  * one per single-page section, else its first (x $40, may scroll right) and last page (x $C0, left) */
 static int build_layout(int s)
 {
     const Route *r = &k_route[s];
     M4Layout *L = &s_lay[s];
-    memset(L, 0, sizeof *L);
+    M4Obj *of[M4_MAX_PAGES] = {0};
+    memset(L, 0, sizeof *L); memset(s_near[s], 0, sizeof s_near[s]);
     memset(L->page_of, -1, sizeof L->page_of);
     L->pages = r->pages; L->door_page = r->door_page; memcpy(L->split, r->split, sizeof L->split);
     for (int p = 0, n = 0; p < r->pages; ++p) {
-        if (p && (r->at[p].y != r->at[p - 1].y || p > r->door_page || r->gates >> (p - 1) & 1)) ++n;
+        if (p && (r->at[p].y != r->at[p - 1].y || r->at[p].x != r->at[p - 1].x + 1 || (r->loose && p >= r->loose) || is_door(r, p - 1) || r->gates >> (p - 1) & 1)) ++n;
         L->section[p] = (int8_t)n; L->screen[p] = (int8_t)p; L->page_of[p] = (int8_t)p;
+        if (p && !(r->loose && p >= r->loose) && !r->nlink) { s_near[s][p] |= 1u << (p - 1); s_near[s][p - 1] |= 1u << p; }
+        else if (p && L->section[p - 1] == n) { s_near[s][p] |= 1u << (p - 1); s_near[s][p - 1] |= 1u << p; }
     }
     for (int cp = 0; cp < 2; ++cp) L->cp_trigger[cp] = L->cp_start[cp] = r->cp[cp];
-    int dir = 0;                                        /* how the section was entered: 'U', 'D', 'R' */
     for (int f = 0, l; f < r->pages; f = l + 1) {
         for (l = f; l + 1 < r->pages && L->section[l + 1] == L->section[f]; ++l) {}
-        int next = l + 1 == r->pages || l >= r->door_page ? 0 : r->gates >> l & 1 ? 'R' : r->at[l + 1].y < r->at[l].y ? 'U' : 'D';
-        if (next && next != 'R' && r->at[l + 1].x != r->at[l].x) return 0;
         for (int p = f; p <= l; p = p == l ? l + 1 : l) {
             if (L->nobj == M4_MAX_OBJS) return 0;
-            M4Obj *o = &L->obj[L->nobj++];
+            M4Obj *o = of[p] = &L->obj[L->nobj++];
             o->page = (uint8_t)p; o->x = f == l ? 0x80 : p == f ? 0x40 : 0xC0;
             o->flags = f == l ? 0 : p == f ? 1 : 2;
-            o->door = p == r->pages - 1 ? 3 : p == r->door_page ? 1 : p == r->door_page + 1 ? 2 : 0;
-            if (p == l && next) add_exit(o, next == 'D' ? 1 : next == 'U' ? 2 : 5);
-            if (p == f && dir && dir != 'R') add_exit(o, dir == 'D' ? 4 : 3);
+            o->door = r->door_page < 0 ? 0 : p == r->pages - 1 ? 3 : p == r->door_page ? 1 : p == r->door_page + 1 ? 2 : 0;
         }
-        dir = next;
     }
+    for (int pass = 0; pass < 2; ++pass)                /* the ways out of each page, then the ways back */
+        for (int a = 0; a < r->pages; ++a) {
+            for (int i = 0, b; of[a] && (b = way_from(r, a, i)) >= 0; ++i) {
+                if (b == a + 1 && L->section[b] == L->section[a]) break;
+                const int dir = b == a + 1 && r->gates >> a & 1 ? 'R' : r->at[b].y < r->at[a].y ? 'U' : 'D';
+                if (!of[b] || (dir != 'R' && r->at[b].x != r->at[a].x)) return 0;
+                if (!pass) exit_to(of[a], dir, a, b);
+                else if (dir != 'R') exit_to(of[b], dir == 'D' ? 'U' : 'D', b, a);
+                s_near[s][a] |= 1u << b; s_near[s][b] |= 1u << a;
+            }
+        }
     return 1;
 }
 
@@ -259,14 +308,16 @@ static int place(unsigned todo, const uint16_t clash[NPAL], int8_t row[NPAL])
     }
     return 0;
 }
-static int rows_for(int pages, const uint16_t need[M4_MAX_PAGES], int8_t row[NPAL])
+static int rows_for(int s, int pages, const uint16_t need[M4_MAX_PAGES], int8_t row[NPAL])
 {
     uint16_t clash[NPAL] = {0};
     unsigned all = 0;
     for (int p = 0; p < pages; ++p) {
-        unsigned m = need[p];
-        if (p + 1 < pages) m |= need[p + 1];            /* side by side, or in view while a room change scrolls */
-        for (int q = 0; q < NPAL; ++q) if (need[p] >> q & 1 || (p + 1 < pages && need[p + 1] >> q & 1)) clash[q] |= (uint16_t)m;
+        for (int o = p; o < pages; ++o) {               /* side by side, or in view while a room change scrolls */
+            const unsigned m = need[p] | need[o];
+            if (o != p && !(s_near[s][p] >> o & 1)) continue;
+            for (int q = 0; q < NPAL; ++q) if (m >> q & 1) clash[q] |= (uint16_t)m;
+        }
         all |= need[p];
     }
     for (int q = 0; q < NPAL; ++q) { clash[q] &= (uint16_t)~(1u << q); row[q] = -1; }
@@ -291,16 +342,17 @@ static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_
 {
     const int pages = s_lay[s].pages;
     int8_t one[NPAL];
-    for (int bp = 0; bp + 1 < pages; ++bp) {
+    for (int bp = 0; bp < pages; ++bp) for (int np = bp + 1; np < pages; ++np) {
         unsigned pair;
-        while (bits(pair = (unsigned)need[bp] | need[bp + 1]) > 4) {
+        if (!(s_near[s][bp] >> np & 1)) continue;
+        while (bits(pair = (unsigned)need[bp] | need[np]) > 4) {
             int bq = -1, bn = 0;
             for (int q = 0; q < NPAL; ++q) {
                 if (!(pair >> q & 1)) continue;
-                int n = cells_of(pal9[bp], q) + cells_of(pal9[bp + 1], q);
+                int n = cells_of(pal9[bp], q) + cells_of(pal9[np], q);
                 if (bq < 0 || n < bn) { bq = q; bn = n; }
             }
-            for (int p = bp; p <= bp + 1; ++p) {
+            for (int p = bp; p <= np; p += np - bp) {
                 if (!(need[p] >> bq & 1)) continue;
                 unsigned from = need[p] & ~(1u << bq);
                 if (!from) from = pair & ~(1u << bq);
@@ -317,7 +369,7 @@ static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_
             }
         }
     }
-    if (rows_for(pages, need, one)) {
+    if (rows_for(s, pages, need, one)) {
         for (int p = 0; p < pages; ++p) for (int q = 0; q < NPAL; ++q) row[p][q] = need[p] >> q & 1 ? one[q] : -1;
         return 1;
     }
@@ -326,9 +378,14 @@ static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_
     for (int p = 0; p < pages; ++p) {
         unsigned taken = 0, fresh = 0;
         for (int q = 0; q < NPAL; ++q) {
-            if (p && need[p - 1] >> q & 1) taken |= 1u << row[p - 1][q];
+            int was = -1;
+            for (int o = 0; o < p; ++o) {
+                if (!(s_near[s][p] >> o & 1) || !(need[o] >> q & 1)) continue;
+                if (was >= 0 && was != row[o][q]) return 0;   /* (two pages before it that do not agree: no stage has that) */
+                taken |= 1u << (was = row[o][q]);
+            }
             if (!(need[p] >> q & 1)) continue;
-            if (p && need[p - 1] >> q & 1) row[p][q] = row[p - 1][q];
+            if (was >= 0) row[p][q] = (int8_t)was;
             else fresh |= 1u << q;
         }
         for (int pass = 0; pass < 2; ++pass)
@@ -371,24 +428,62 @@ static void build_palettes(int s, unsigned backdrop, const uint16_t need[M4_MAX_
 
 static uint16_t s_breaks[M4_MAX_PAGES][16];             /* Hornet Man's placed blocks, a bit per cell */
 /* Jewel Man's mini-boss room (page 11): shutters, rows 10-13, at the right edge of the page before and of its own */
+/* Wily 2's corridor to the boss (page 26): rows 8-11, at its left edge and over its right one */
+static int shutter9w(int s, int page, int x16, int y16) { return s == 9 && y16 >= 8 && y16 < 12 && ((x16 == 0 && (page == 26 || page == 27)) || (x16 == 15 && page == 26)); }
+/* Wily 3's two, in the floors of pages 26 and 27: the last row, and again as the top of the page below; page 27's own first row is a shutter too */
+static int shutter9f(int s, int page, int x16, int y16) { return s == 10 && x16 >= 6 && x16 < 10 && ((y16 == 14 && (page == 26 || page == 27)) || (!y16 && (page == 27 || page == 28)) || (y16 == 1 && page == 27)); }
 static int shutter(int s, int page, int y16) { return s == 4 && (page == 10 || page == 11) && y16 >= 10 && y16 < 14; }
-/* Hornet Man's mini-boss room (page 10): 3 x 2 blocks of its spike floor open when it is beaten ($C6-$CB, the list at
- * $802621B8); the last row is there twice, and once more as the top of the page below */
-enum { HATCH_PAGE = 10, HATCH_X = 1, HATCH_Y = 13, HATCH_OPEN = 0xC6 };
-static Cell9 s_hatch[6];
-static int hatch(int s, int page, int x16, int y16) { return s == 1 && page == HATCH_PAGE && y16 >= HATCH_Y && x16 >= HATCH_X && x16 < HATCH_X + 3; }
+/* The flower's room (Hornet Man's page 10, Wily 2's page 9): 3 x 2 blocks of its spike floor open when it is beaten ($C6-$CB or
+ * $66-$6B, the lists at $802621B8); the last row is there twice, and once more as the top of the page below */
+enum { HATCH_X = 1, HATCH_Y = 13 };
+static Cell9 s_hatch[2][6];                             /* Hornet Man's, Wily 2's */
+static int hatch_page(int s) { return s == 1 ? 10 : s == 9 ? 9 : -1; }
+static unsigned hatch_open(int s) { return s == 1 ? 0xC6 : 0x66; }
+static int hatch(int s, int page, int x16, int y16) { return page >= 0 && page == hatch_page(s) && y16 >= HATCH_Y && x16 >= HATCH_X && x16 < HATCH_X + 3; }
+/* The castle's cells that change: Wily 1's and 2's blocks for the Laser Trident (object $01050100: 2 x 2 cells, block b becomes
+ * b + 4) and the floors Wily 2's robots paint (DOL, class of $01021D00) */
+typedef struct { uint8_t s, page, x, y, group, pal9; uint16_t block, attr; Cell9 c; } Alt9;
+static Alt9 s_alt[128];
+static int s_nalt;
+static const Mm9Paint k_paint[] = {{0, 0x4F, 0x33, 1, 0x71}, {0, 0x4F, 0x36, 1, 0x72}, {0, 0x4F, 0x39, 1, 0x73}, {1, 0x4A, 0x3D, 2, 0x74},
+    {2, 0x3E, 0x33, 3, 0x77}, {3, 0x3D, 0x3A, 3, 0x7A}, {4, 0x40, 0x48, 1, 0x80}, {4, 0x40, 0x4A, 1, 0x81}, {4, 0x40, 0x4C, 1, 0x82},
+    {5, 0x43, 0x45, 1, 0x83}, {5, 0x43, 0x4B, 1, 0x84}, {5, 0x43, 0x4D, 1, 0x85}, {6, 0x3E, 0xA5, 2, 0x86}, {6, 0x3E, 0xA8, 1, 0x88},
+    {6, 0x3E, 0xAA, 1, 0x89}, {6, 0x3E, 0xAC, 2, 0x8A}, {7, 0x41, 0xA5, 2, 0x8C}, {7, 0x41, 0xAB, 1, 0x8E}, {7, 0x41, 0xAD, 1, 0x8F}};
+const Mm9Paint *mm6x9_paint(int v, int i)
+{
+    for (unsigned n = 0; n < sizeof k_paint / sizeof k_paint[0]; ++n) if (k_paint[n].v == v && !i--) return &k_paint[n];
+    return NULL;
+}
+static Alt9 *alt_at(int s, int page, int x16, int y16)
+{
+    for (int i = 0; i < s_nalt; ++i) if (s_alt[i].s == s && s_alt[i].page == page && s_alt[i].x == x16 && s_alt[i].y == y16) return &s_alt[i];
+    return NULL;
+}
+static void add_alt(int s, int cx, int cy, int group, unsigned block)   /* cx, cy: the stage's cells */
+{
+    for (int p = 0; p < k_route[s].pages; ++p)
+        if (k_route[s].at[p].x == cx >> 4 && k_route[s].at[p].y == cy / ROOM_ROWS && s_nalt < (int)(sizeof s_alt / sizeof s_alt[0])) {
+            Alt9 *a = &s_alt[s_nalt++];
+            memset(a, 0, sizeof *a);
+            a->s = (uint8_t)s; a->page = (uint8_t)p; a->x = (uint8_t)(cx & 15); a->y = (uint8_t)(cy % ROOM_ROWS + 1); a->group = (uint8_t)group; a->block = (uint16_t)block;
+        }
+}
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
+    const Alt9 *a = alt_at(s, page, x16, y16);
+    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
-    const Cell9 *c = &s_hatch[(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
+    const Cell9 *c = &s_hatch[s == 9][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
     return 1;
 }
 int mm6x9_switch(int s, int page, int x16, int y16)
 {
+    const Alt9 *a = alt_at(s, page, x16, y16);
+    if (a) return a->group;
     if (hatch(s, page, x16, y16)) return M9_SW_HATCH;
     if (s == 1 && s_breaks[page][y16] >> x16 & 1) return M9_SW_BREAK;
-    return x16 == 15 && shutter(s, page, y16) ? M9_SW_SHUT : 0;
+    return (x16 == 15 && shutter(s, page, y16)) || shutter9w(s, page, x16, y16) || shutter9f(s, page, x16, y16) ? M9_SW_SHUT : 0;
 }
 
 /* ---- Magma Man's lava falls (mm6_gimmicks9x.h): their cells' tiles, made here so that they load with the stage's ---- */
@@ -446,6 +541,39 @@ static void build_lava(int s)
     if (full) fprintf(stderr, "[crossover] MM9 stage %d: no room for all the lava's tiles\n", s + 1);
 }
 
+/* ---- Wily 1's lava across the room: its sprites' tiles (set $64) in a BG row of their own, light / orange / red as row 0's
+ * light / grey / dark grey, which is the stone */
+static Mm9Flow s_flow;
+const Mm9Flow *mm6x9_flow(void) { return &s_flow; }
+static void build_flow(int s)
+{
+    static const uint32_t ids[5] = {0x01050600u, 0x01050601u, 0x01050609u, 0x0105060au, 0x0105060bu};
+    uint32_t n;
+    const uint8_t *f = mm6_en9x_part(1, 0x64, &n);
+    int full = 0, x, y;
+    if (!f || n < 20 + 16 * 32) return;
+    for (int k = 0; k < 20; ++k) {                       /* body, front right / left, back right / left; 4 rows each */
+        const int w = k / 4, r = k & 3, flip = w == 1 || w == 3, down = w && r > 1;
+        const uint8_t *t = f + 20 + 32 * (!w ? 2 * r : (w < 3 ? 12 : 14) + (down ? 3 - r : r));
+        uint8_t p[64];
+        for (int i = 0; i < 64; ++i) {
+            int c = flip ? 7 - (i & 7) : i & 7, l = down ? 7 - (i >> 3) : i >> 3, v = t[l * 4 + c / 2] >> (c & 1 ? 4 : 0) & 15;
+            p[i] = (uint8_t)(v && v < 4 ? 4 - v : 0);
+        }
+        (!w ? s_flow.body : w < 3 ? s_flow.front[w - 1] : s_flow.back[w - 3])[r] = (uint8_t)lava_tile(s, p, &full);
+    }
+    for (int i = 0; i < 5; ++i)
+        for (int q = 0; mm6_en9x_place(s, ids[i], q, &x, &y); ++q)
+            for (int p = 0; p < k_route[s].pages; ++p) {
+                if (k_route[s].at[p].x != x >> 8 || k_route[s].at[p].y != y / ROOM_PX) continue;
+                uint8_t *c = s_pal[s][p] + 4 * MM9_FLOW_ROW;
+                for (int r = 0; r < 15; ++r) for (int b = 0; b < 16; ++b) full |= s_cell[s][p][r][b].pal == MM9_FLOW_ROW;
+                c[1] = 0x37; c[2] = 0x27; c[3] = 0x16;
+                s_free[s][p] &= (uint8_t)~(1 << MM9_FLOW_ROW);
+            }
+    if (full) fprintf(stderr, "[crossover] MM9 stage %d: no room for all the lava's tiles or colours\n", s + 1);
+}
+
 static void build_cycles(int s);
 static int build_stage(int s)
 {
@@ -475,8 +603,8 @@ static int build_stage(int s)
     while (nbaked < 64 && mm6_en9x_place(s, 0x01051100u, nbaked, &baked[nbaked][0], &baked[nbaked][1])) ++nbaked;
     for (int p = 0; p < r->pages; ++p) {
         if (r->at[p].x >= w || r->at[p].y >= h) return 0;
-        int above = (p && r->at[p - 1].x == r->at[p].x && r->at[p - 1].y + 1 == r->at[p].y) ||
-                    (p + 1 < r->pages && r->at[p + 1].x == r->at[p].x && r->at[p + 1].y + 1 == r->at[p].y);
+        int above = 0;
+        for (int o = 0; o < r->pages; ++o) above |= (s_near[s][p] >> o & 1) && r->at[o].x == r->at[p].x && r->at[o].y + 1 == r->at[p].y;
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
                 int gy = r->at[p].y, ry = y - 1;
@@ -488,12 +616,12 @@ static int build_stage(int s)
                 /* Hornet Man: blocks that MM9 places as objects, and writes into the map when they come into view */
                 for (int n = 0; n < nbaked; ++n)
                     if (baked[n][0] >> 4 == r->at[p].x * 16 + x && baked[n][1] >> 4 == gy * ROOM_ROWS + ry && b < nblock && be16(s0 + attrs + b * 2) != 0x31) { b = 0x150; s_breaks[p][y] |= (uint16_t)(1u << x); }
-                if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = HATCH_OPEN + 3u + (unsigned)(x - HATCH_X);
+                if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
                 if (b >= nblock) return 0;
                 Cell9 *c = &s_cell[s][p][y][x];
                 c->attr = (uint16_t)be16(s0 + attrs + b * 2);
                 /* the half of a boss shutter on the far side of the page edge: MM6's door is one cell wide */
-                if (x == 0 && ((p > r->door_page && y >= r->door_row && y < r->door_row + 4) || (p && shutter(s, p - 1, y)))) c->attr &= M9_WATER;
+                if (x == 0 && ((r->door_page >= 0 && p > r->door_page && y >= r->door_row && y < r->door_row + 4) || (p && shutter(s, p - 1, y)))) c->attr &= M9_WATER;
                 block9[p][y][x] = b;
                 used9[p][y][x] = 0;
                 int pal = -1;
@@ -510,6 +638,30 @@ static int build_stage(int s)
                 pal9[p][y][x] = (uint8_t)(pal < 0 ? 0xFF : pal);
                 if (pal >= 0) in_pal[pal] |= used9[p][y][x];
             }
+    }
+    if (s == 8 || s == 9) {                              /* the castle's cells that change */
+        int x, y;
+        for (int i = 0; mm6_en9x_place(s, 0x01050100u, i, &x, &y); ++i)
+            for (int p = 0; p < r->pages; ++p)
+                if (r->at[p].x == x >> 8 && r->at[p].y == y / ROOM_PX)
+                    for (unsigned q = 0; q < 4; ++q) add_alt(s, (x >> 4) + (int)(q & 1), (y >> 4) + (int)(q >> 1), M9_SW_BLOCK, block9[p][y % ROOM_PX / 16 + 1][x >> 4 & 15] + 4 + q);
+        for (unsigned q = 0; s == 8 && q < 8; ++q)        /* the wall the totems of Wily 1 come through (12, 1); only its picture is used: mm6_castleboss9x.h */
+            add_alt(s, 12 * 16 + 15, ROOM_ROWS + 1 + (int)(q / 2 * 3 + (q & 1)), M9_SW_WALL, 0xC2 + q / 2 * 4 + (q & 1));
+        for (unsigned i = 0; s == 9 && i < sizeof k_paint / sizeof k_paint[0]; ++i)
+            for (unsigned q = 0; q < k_paint[i].n; ++q) add_alt(s, k_paint[i].x + (int)q, k_paint[i].y, M9_SW_PAINT, k_paint[i].block + q);
+    }
+    for (int i = 0; i < s_nalt; ++i) {
+        Alt9 *a = &s_alt[i];
+        if (a->s != s) continue;
+        if (a->block >= nblock) return 0;
+        a->attr = (uint16_t)be16(s0 + attrs + a->block * 2u); a->pal9 = 0xFF;
+        for (unsigned q = 0; q < 4; ++q) {
+            unsigned v = be16(s0 + blocks + a->block * 8u + q * 2), m = 0;
+            if ((v >> 6) * 32 + 32 > tiles) return 0;
+            for (unsigned b = 0; b < 32; ++b) { uint8_t two = s1[20 + (v >> 6) * 32 + b]; m |= 1u << (two >> 4) | 1u << (two & 15); }
+            if (!(m >> 1)) continue;
+            a->pal9 = (uint8_t)(v & 15); in_pal[v & 15] |= (uint16_t)m; need[a->page] |= (uint16_t)(1u << (v & 15));
+        }
     }
     /* Colours. A tile's are 0 (the backdrop) and 1-3, but Magma's and Tornado's palettes have a fourth: a colour that
      * looks like the backdrop becomes 0, and what still does not fit in one palette goes to a second one (q + 8). */
@@ -555,17 +707,24 @@ static int build_stage(int s)
                 if (pal != 0xFF && y < 15) need[p] |= (uint16_t)(1u << pal);
             }
     uint8_t hpal[6];
-    for (unsigned i = 0; s == 1 && i < 6; ++i) {
-        if (HATCH_OPEN + i >= nblock) return 0;
+    for (unsigned i = 0; hatch_page(s) >= 0 && i < 6; ++i) {
+        if (hatch_open(s) + i >= nblock) return 0;
         hpal[i] = 0;
         for (unsigned q = 0; q < 4; ++q) {
-            unsigned v = be16(s0 + blocks + (HATCH_OPEN + i) * 8 + q * 2);
+            unsigned v = be16(s0 + blocks + (hatch_open(s) + i) * 8 + q * 2);
             if (v >> 6) hpal[i] = (uint8_t)(v & 15);    /* (palettes of three colours: no second one) */
             int id = v >> 6 ? add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles) : 0;
             if (id < 0) return 0;
-            s_hatch[i].tile[q] = (uint8_t)id;
+            s_hatch[s == 9][i].tile[q] = (uint8_t)id;
         }
     }
+    for (int i = 0; i < s_nalt; ++i)
+        for (unsigned q = 0; s_alt[i].s == s && s_alt[i].pal9 != 0xFF && q < 4; ++q) {
+            unsigned v = be16(s0 + blocks + s_alt[i].block * 8u + q * 2);
+            int id = add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles);
+            if (id < 0) return 0;
+            s_alt[i].c.tile[q] = (uint8_t)id;
+        }
     s_ntiles[s] = ntiles;
     int8_t row[M4_MAX_PAGES][NPAL];
     if (!fit_palettes(s, need, pal9, colour, row)) return 0;
@@ -577,8 +736,16 @@ static int build_stage(int s)
                 int q = pal9[p][y][x];
                 s_cell[s][p][y][x].pal = (uint8_t)(q == 0xFF || row[p][q] < 0 ? 0 : row[p][q]);
             }
-    for (int i = 0; s == 1 && i < 6; ++i) s_hatch[i].pal = (uint8_t)(row[HATCH_PAGE][hpal[i]] < 0 ? 0 : row[HATCH_PAGE][hpal[i]]);
+    for (int i = 0; hatch_page(s) >= 0 && i < 6; ++i) s_hatch[s == 9][i].pal = (uint8_t)(row[hatch_page(s)][hpal[i]] < 0 ? 0 : row[hatch_page(s)][hpal[i]]);
+    for (int i = 0; i < s_nalt; ++i)
+        if (s_alt[i].s == s && s_alt[i].pal9 != 0xFF) {
+            int q = row[s_alt[i].page][s_alt[i].pal9];
+            if (q < 0) fprintf(stderr, "[crossover] MM9 stage %d page %d: no colours for a cell that changes\n", s + 1, s_alt[i].page);
+            s_alt[i].c.pal = (uint8_t)(q < 0 ? 0 : q);
+        }
     if (s == 0) { build_lava(s); ntiles = s_ntiles[s]; }
+    if (s == 8) { build_flow(s); ntiles = s_ntiles[s]; }
+    if (s == 9) s_free[s][25] |= 1;                      /* (the shark's first room: the corridor beside it is out of view then) */
     if (getenv("MM6X_LAYOUT")) {                        /* QA: the page / object plan */
         const M4Layout *L = &s_lay[s];
         fprintf(stderr, "[crossover] MM9 stage %d: %d pages, %d tiles, door page %d, checkpoints %d %d", s + 1, L->pages, ntiles, L->door_page, L->cp_start[0], L->cp_start[1]);
@@ -601,6 +768,7 @@ static const char *const k_front_hook[4] = {"mm6.mm9.front0", "mm6.mm9.front1", 
 int mm6x9_build(void)
 {
     int any = 0;
+    s_nalt = 0;
     for (int s = 0; s < NST; ++s) {
         s_have[s] = (uint8_t)(s_file[s] && build_stage(s));
         if (s_file[s] && !s_have[s]) fprintf(stderr, "[crossover] MM9 stage %d: layout does not fit MM6\n", s + 1);
@@ -616,10 +784,11 @@ uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
 {
     if (s < 0 || s >= NST || !s_have[s]) return 0x70;
     const Route *r = &k_route[s];
+    const int col = s == 10 && page == r->cp[1] ? 5 : 8;   /* Wily 3's second restart is beside the shutter, at x $50 */
     int from = page == 0 ? r->spawn_row[0] : page == r->cp[0] ? r->spawn_row[1] : page == r->cp[1] ? r->spawn_row[2] : 7;
     for (int pass = 0; pass < 2; ++pass, from = 1)
         for (int y16 = from; y16 < 15; ++y16)
-            if ((solid_top(s, page, 8, y16) && !solid_top(s, page, 8, y16 - 1)) || mm6x9_cell(s, page, 8, y16, NULL, NULL) == M9_LTOP) {
+            if ((solid_top(s, page, col, y16) && !solid_top(s, page, col, y16 - 1)) || mm6x9_cell(s, page, col, y16, NULL, NULL) == M9_LTOP) {
                 int y = y16 * 16 - 0x0B - 15;
                 return (uint8_t)(y < 0x20 ? 0x20 : y);
             }
@@ -631,21 +800,25 @@ uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
  * - 4, the colours: u8 frames, first and last colour, 0; then the frames' colours (u16 as the palettes').
  * - 5, when: u16 offsets (from the set), a sequence each, of u8 frame, u8 ticks; ticks $FE starts again, $FF stays.
  * Which palette a set colours is in the DOL (the stages' handlers $8009F900-$800A3300, call $800BB4E8). Splash Woman's third set
- * has no such call. Three sets do not simply run:
+ * has no such call. Four sets do not simply run:
  * - DEPTH (Splash Woman's water, map $802785BC): the frame is the room's depth;
  * - STORM (Tornado Man's clouds, zone map $802775F8): the sequence goes with the sky: clear, storm, night;
- * - LIGHTS (Plug Man, $800A1860): out in the rooms x 8-17, y 2-3 of the grid: sequence 0 on, 2 going out, 1 out, 3 coming on. */
-enum { CY_RUN, CY_DEPTH, CY_STORM, CY_LIGHTS };
+ * - LIGHTS (Plug Man, $800A1860): out in the rooms x 8-17, y 2-3 of the grid: sequence 0 on, 2 going out, 1 out, 3 coming on;
+ * - ZONE (Wily 1's sky, map $80279CAC / $8027D2D1, $800A2060): the sequence goes with the room: darker on the way up, then a storm. */
+enum { CY_RUN, CY_DEPTH, CY_STORM, CY_LIGHTS, CY_ZONE };
 typedef struct { uint8_t stage, set, pal, kind; } CycleAt;
 static const CycleAt k_cycle[] = {
     {0, 0, 2, CY_RUN}, {0, 1, 4, CY_RUN}, {2, 0, 2, CY_RUN}, {2, 1, 3, CY_RUN}, {2, 2, 4, CY_RUN}, {3, 0, 4, CY_RUN}, {3, 1, 1, CY_RUN},
     {3, 2, 2, CY_STORM}, {3, 3, 5, CY_RUN}, {4, 0, 0, CY_RUN}, {4, 1, 2, CY_RUN}, {5, 0, 0, CY_RUN}, {5, 1, 2, CY_DEPTH}, {6, 0, 3, CY_RUN},
     {6, 1, 4, CY_RUN}, {6, 2, 0, CY_LIGHTS}, {6, 3, 1, CY_LIGHTS}, {6, 4, 2, CY_LIGHTS}, {7, 0, 4, CY_RUN}, {7, 1, 5, CY_RUN},
+    {8, 0, 5, CY_RUN}, {8, 1, 4, CY_RUN}, {8, 2, 1, CY_ZONE}, {9, 0, 0, CY_RUN}, {9, 1, 3, CY_RUN}, {10, 0, 0, CY_RUN}, {10, 1, 1, CY_RUN},
+    {10, 2, 3, CY_RUN}, {11, 0, 0, CY_RUN}, {11, 1, 5, CY_RUN}, {11, 2, 1, CY_RUN}, {11, 3, 3, CY_RUN}, {11, 4, 7, CY_RUN},
 };
+static const uint8_t k_zone[24] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
 enum { NCYCLE = sizeof k_cycle / sizeof k_cycle[0], FADE_OUT = 2, FADE_IN = 3 };
 typedef struct { uint8_t ok, frames, first, last; const uint8_t *colour, *seq, *end; } Cycle;
 static Cycle s_cycle[NCYCLE];
-static const uint8_t k_depth[27] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2, 1, 1, 1};
+static const uint8_t k_depth[M4_MAX_PAGES] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2, 1, 1, 1};
 /* Tornado Man's skies ($802778A4; 5-5-5): clear, two steps to night, night, storm. A change goes through those between. */
 enum { SKY_CLEAR = 0, SKY_NIGHT = 3, SKY_STORM = 4, SKY_STEP = 16 };
 static const uint16_t k_sky[5] = {0x01DD, 0x2013, 0x0CEB, 0x0000, 0x0CEB};
@@ -724,7 +897,8 @@ static void page_colours(int s, int page, uint8_t out[16])
         const Cycle *c = &s_cycle[n];
         if (k_cycle[n].stage != s || !c->ok) continue;
         int over, f = k_cycle[n].kind == CY_DEPTH ? k_depth[page] : k_cycle[n].kind == CY_STORM ? cycle_frame(c, A.sky == SKY_CLEAR || A.sky == 1 ? 0 : A.sky == SKY_STORM ? 1 : 2, A.t, &over) :
-                      k_cycle[n].kind == CY_LIGHTS ? cycle_frame(c, A.lights, A.lights_t, &over) : cycle_frame(c, 0, A.t, &over);
+                      k_cycle[n].kind == CY_LIGHTS ? cycle_frame(c, A.lights, A.lights_t, &over) :
+                      cycle_frame(c, k_cycle[n].kind == CY_ZONE && page < 24 ? k_zone[page] : 0, A.t, &over);
         if (f >= c->frames) continue;
         for (int i = 0; i < 16; ++i) {
             const int src = s_src[s][page][i], k = src & 15;

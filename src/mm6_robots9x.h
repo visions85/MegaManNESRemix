@@ -5,7 +5,10 @@
 static int player_x(void) { int x, y; en_player_pos(&x, &y); return x; }
 static int player_feet(void) { int x, y; en_player_pos(&x, &y); return y + HEAD; }
 /* MM9's sound n (its table's number); silent without MM9's sound file */
-static void sound9(int n) { mm6_music9_sfx(n); }
+static void sound9(int n)                                /* MM9's effect, or (no rockman9.brsar) an MM6 one: a rumble for the heavy ones, a shot */
+{
+    if (!mm6_music9_sfx(n)) SOUND(n == 0x42 || n == 0x47 || n == 0x4F || n == 0x50 || n == 0x51 || n == 0x54 ? 0x3B : 0x23);
+}
 /* from (x0, y0) to (x, y) at speed v */
 static void aim_at(Obj *o, int x0, int y0, int x, int y, int v)
 {
@@ -20,8 +23,9 @@ static void shot_box(Obj *o, int damage, int w, int h) { W(O_INBOX + o->slot, 0)
 /* Met: under its helmet 64 frames, then opens when Mega Man is within 64 px; three pellets ($150, 0 and +-45 degrees) on
  * frame 17, shut again after 48. */
 enum { ME_INIT, ME_HIDE, ME_OPEN, ME_SHOT = 0x80, ME_FLY = 0x84 };
-static void ai_met(Obj *o)
+static void ai_met(Obj *o)                               /* (T_MET_UP: a 1-UP for a helmet; opens within 64 px up and down too) */
 {
+    const int up = o->kd->type == T_MET_UP;
     if (o->phase >= ME_SHOT) {
         if (o->phase < ME_FLY) {
             int a = o->phase & 3;
@@ -29,7 +33,7 @@ static void ai_met(Obj *o)
             if (!o->right) o->vx = -o->vx;
             o->phase = ME_FLY;
         }
-        shot_box(o, 2, 6, 6); en_hold(o, 4); en_move_free(o);
+        shot_box(o, 2, 6, 6); en_hold(o, up ? 2 : 4); en_move_free(o);
         if (touches_player(o, 6, 6)) o->aux = 1; else if (o->aux) o->fate = 2;   /* (used up by him) */
         return;
     }
@@ -39,7 +43,7 @@ static void ai_met(Obj *o)
         box(o, 6, 2, 16, 8); en_hold(o, 0);
         if (en_take_hits(o) == 2) return;
         if (o->timer && --o->timer) return;
-        if (d >= -64 && d < 64) { en_face_player(o); o->phase = ME_OPEN; o->timer = 0; }
+        if (d >= -64 && d < 64 && (!up || abs(player_feet() - feet(o)) < 64)) { en_face_player(o); o->phase = ME_OPEN; o->timer = 0; }
         return;
     }
     box(o, 1, 2, 16, 14);
@@ -395,7 +399,7 @@ static void ai_ninja(Obj *o)
 
 /* Octopus in its pot: 60 frames shut, comes up when Mega Man is within 80 px or its pot is shot, spits an ink ball on frame 41 of 89. Only
  * its head, out on frames 11-80, can be hurt: a second, unseen object (aux = the pot's slot). Never mirrored: the pictures of the
- * right side are its own. (The ink does not blacken Mega Man here.) */
+ * right side are its own. The ink blackens Mega Man (ink_hit). */
 enum { TK_INIT, TK_SHUT, TK_UP, TK_DEAD, TK_HEAD = 0x80, TK_HEADED, TK_BALL = 0x90, TK_FLY };
 static void ai_octopus(Obj *o)
 {
@@ -404,7 +408,8 @@ static void ai_octopus(Obj *o)
         box(o, 1, 2, 12, 12); en_hold(o, 7);
         if (en_take_hits(o)) { o->fate = 5; return; }
         en_move_free(o); o->vy += 0x20;
-        if (wall(o, px(o->x), px(o->y)) || touches_player(o, 8, 8)) o->fate = 5;
+        if (touches_player(o, 8, 8)) { o->fate = 5; ink_hit(); }
+        else if (wall(o, px(o->x), px(o->y))) o->fate = 5;
         return;
     }
     if (o->phase >= TK_HEAD) {

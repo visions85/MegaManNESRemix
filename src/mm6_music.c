@@ -277,10 +277,11 @@ void mm6_music_select_page(int old_page, int page)
 static int mm9_song_for(uint8_t id, int k)
 {
     if (k < 0 || !mm6_music9_ready() || mm6x_game_of(k) != 9) return -1;
-    static const uint8_t stage[8] = {M9_MAGMAMAN, M9_HORNETMAN, M9_GALAXYMAN, M9_TORNADOMAN, M9_JEWELMAN, M9_SPLASHWOMAN, M9_PLUGMAN, M9_CONCRETEMAN};
-    if (id <= 0x07) return stage[mm6x_mm9_stage(k) & 7];
+    static const uint8_t stage[MM6X_MM9_STAGES] = {M9_MAGMAMAN, M9_HORNETMAN, M9_GALAXYMAN, M9_TORNADOMAN, M9_JEWELMAN, M9_SPLASHWOMAN, M9_PLUGMAN, M9_CONCRETEMAN,
+                                                     M9_WILY1, M9_WILY2, M9_WILY3, M9_WILY4};   /* MM9's own table (DOL file offset $26EF26) */
+    if (id <= 0x07) return stage[mm6x_mm9_stage(k)];
     switch (id) {
-    case 0x0C: return M9_BOSS;
+    case 0x0C: return mm6x_mm9_stage(k) == 11 && R(0x57) == 18 ? M9_LASTBOSS : M9_BOSS;   /* (Wily 4's last room) */
     case 0x10: return M9_GAMESTART;
     case 0x13: return M9_STAGECLEAR;
     case 0x14: return M9_GAMEOVER;

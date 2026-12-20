@@ -7,7 +7,8 @@ this file in the same commit. `MM9_STAGES.md` says how things work; this file on
 - **choice**: we decided it; can be changed.
 - **to do**: simply not made yet.
 
-State: 2026-12-19, branch `crossover/mm9-select`, with the work of `crossover/mm9` (music, sounds, Concrete Shot) merged into it.
+State: 2026-12-20, branch `crossover/mm9-select`, with the work of `crossover/mm9` (music, sounds, Concrete Shot) merged into it. "To do" is only
+Wily's castle: the map before its stages and the ending.
 
 ## Everywhere
 
@@ -15,8 +16,8 @@ State: 2026-12-19, branch `crossover/mm9-select`, with the work of `crossover/mm
 |---|---|
 | Mega Man's own sounds (shot, jump, landing, damage), hits on enemies and the boss's energy bar sound like MM6's | choice |
 | The continue screen plays one of the six NES games' songs, not MM9's | choice |
-| Only Concrete Man gives a weapon (Concrete Shot); the other seven bosses give none | to do |
-| The intro screen before a boss stage is MM6's | to do |
+| The screen that shows a new weapon is MM6's, as for the bosses of MM1-5: the weapon's name and colours, MM9's tune, and Mega Man firing it. Each game's own screen comes later, for all games together (user, 2026-12-20). MM9's: code 80098004, same picture file as the boss intro (`st_start.bin`) | choice |
+| Boss intro: the stars' speeds are our own, in MM9's range; it fades in the NES's few steps; Galaxy Man's extra colour effect on it is left out | choice |
 | Bushes, waterfalls, clouds and false floors are in front of Mega Man and the other sprites in whole 8 x 8 px parts: a part half in front goes to the side with the larger share | limit |
 | While a room change scrolls, nothing is in front of the sprites | limit |
 | Moving colours (water, lava, lights) stand still for the few frames in which MM6 sends graphics, as at a restart | limit |
@@ -29,29 +30,41 @@ State: 2026-12-19, branch `crossover/mm9-select`, with the work of `crossover/mm
 | Item drops follow MM6's roll, with small screws added at MM9's rate. MM9's own table (DOL `$80264FC0`, out of 256 kills) is: small life 24, large life 16, small weapon energy 24, large 16, small screw 24, 1-up 1, nothing 151 | choice |
 | Enemies can also drop W, E and M tanks (1 in 384, 576 and 1536 kills); MM9's drop none | choice |
 | Explosions are MM6's | choice |
-| Enemies do not react to MM9's own weapons | to do |
+| MM9's weapons do the same damage to every ordinary enemy (their own power, 1 to 4); whether some enemies take more or less in MM9 was not looked into | choice |
 | Energy tanks stop at 4 | choice |
 
-Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21.
+Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21; Wily 2 page 20 (30 cells).
+
+## Weapons
+
+| Difference | Kind |
+|---|---|
+| Black Hole Bomb does not drag enemies in; it hurts those inside it and swallows small shots | choice |
+| Hit boxes are the nearest of MM6's | limit |
+| Weapons that cost half a unit take one unit every second shot | limit |
+| Black Hole Bomb's two sounds were picked from a gap in MM9's list of sounds; no call for them was found | choice |
+| Concrete Shot: every ordinary enemy up to 40 px wide can become a block (MM9 lists 37 kinds); conveyor belts do not move blocks | choice |
+| The Copy Robot (MM1) cannot use Tornado Blow and Jewel Satellite | choice |
 
 ## Bosses
 
 | Difference | Kind |
 |---|---|
-| Weaknesses: MM9's are MM9 weapons, of which only Concrete Shot is here. Each boss is weak to one weapon of MM1-6 each that is like the MM9 one (`k_weak9` in `src/mm6_weak.c`) | choice |
-| Damage from those: 4 (Concrete Man 3); the same 4 from Concrete Shot on Galaxy Man | choice |
+| MM9's own weapons do MM9's damage (`k_dmg9` in `src/mm6_weak.c`). On top of that each boss is weak to one weapon of each of MM1-6 that is like the MM9 one (`k_weak9`) | choice |
+| Damage from the MM1-6 ones: 4 (Concrete Man 3) | choice |
+| The buster does 1 to Splash Woman; MM9: 2 | choice |
 | Magma Man's fire is put out by any hit of 4 or more, which is what the weapons of `k_weak9` do; in MM9 wind or water does it | choice |
 
-| Boss | MM9's weakness | Weak here to |
+| Boss | MM9's weakness (here too) | Weak here also to |
 |---|---|---|
 | Magma Man | Tornado Blow | Ice Slasher, Air Shooter, Top Spin, Rain Flush, Water Wave, Wind Storm |
 | Hornet Man | Magma Bazooka | Fire Storm, Atomic Fire, Spark Shock, Pharaoh Shot, Napalm Bomb, Flame Blast |
-| Galaxy Man | Concrete Shot | Concrete Shot, Super Arm, Crash Bomber, Hard Knuckle, Dust Crusher, Power Stone, Knight Crusher |
+| Galaxy Man | Concrete Shot | Super Arm, Crash Bomber, Hard Knuckle, Dust Crusher, Power Stone, Knight Crusher |
 | Tornado Man | Plug Ball | Thunder Beam, Metal Blade, Spark Shock, Drill Bomb, Gravity Hold, Knight Crusher |
 | Jewel Man | Black Hole Bomb | Hyper Bomb, Metal Blade, Magnet Missile, Drill Bomb, Gravity Hold, Silver Tomahawk |
 | Splash Woman | Hornet Chaser | Thunder Beam, Quick Boomerang, Magnet Missile, Dive Missile, Gyro Attack, Yamato Spear |
 | Plug Man | Jewel Satellite | Super Arm, Leaf Shield, Hard Knuckle, Skull Barrier, Star Crash, Plant Barrier |
-| Concrete Man | (see `k_weak9`) | Hyper Bomb, Crash Bomber, Hard Knuckle, Drill Bomb, Napalm Bomb, Flame Blast |
+| Concrete Man | Laser Trident | Hyper Bomb, Crash Bomber, Hard Knuckle, Drill Bomb, Napalm Bomb, Flame Blast |
 
 ## Single stages
 
@@ -60,21 +73,70 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Magma | Dragon: only the skull, three flames and the tail flame; no spine or legs (MM9: 11 sprites, up to 176 x 57 px). It flickers | limit |
 | Magma | Dragon: Mega Man is stopped 24 px before the right edge while it lives; MM9 has a gate there | choice |
 | Jewel | Swings: the platform and its rope are one object, with four of the rope's rings drawn (MM9: 5 objects) | limit |
-| Splash | Octopus: its ink does not blacken Mega Man (how MM9 does it was looked for in its code and not found) | to do |
 | Splash | The file has a third set of moving colours that nothing in MM9's code was found to use; it is left out | choice |
 | Tornado | The sky changes from clear to night (page 11) and to storm (page 16) in steps of 16 frames; MM9's own speed was not found | choice |
-| Tornado | Rope platforms: Mega Man stands upright on them; MM9 turns him round the rope | to do |
+| Tornado | Rope platforms: while Mega Man goes round the rope, shots and enemies still meet him where he would stand, on top. He can walk and shoot meanwhile; whether MM9 lets him was not checked | choice |
 | Plug | Shadow: after a jump at a wall it presses against the wall again first; MM9's paces on | choice |
 | Concrete | Elephant: its body is drawn in the background and follows one frame late | limit |
 | Concrete | Eggs and small birds drop nothing | choice |
 | Concrete | Pit robot: its shot and rubble have MM6's sounds; no call for MM9's was found | choice |
-| Jewel | Stone head: its thuds are MM6's sound | to do |
+
+## Wily's castle
+
+| Stage | Difference | Kind |
+|---|---|---|
+| all | No castle map before a stage, no ending after Wily 4: back to the stage select | to do |
+| all | Weapon energy is filled up at the start of each stage; MM9's rule was not looked up | choice |
+| Wily 1 | The boss doors are MM6's | choice |
+| Wily 1 | Boss: totems and balls that stand still are drawn in the background in three colours each (MM9: about eight); a rolling ball and a totem walking in are sprites | limit |
+| Wily 1 | Boss: a ball stops at a multiple of 8 px | limit |
+| Wily 1 | Boss: a totem's shot waits a frame or more when all of MM6's object places are taken | limit |
+| Wily 1 | Boss: its shots are not drawn into a black hole, and no weapon destroys them (in MM9 two can) | choice |
+| Wily 1 | Boss: weapons of MM1-6 roll a ball by the strength of their hit on an enemy; only the buster hurts a totem itself | choice |
+| Wily 1 | The storm's lightning goes on from room to room; MM9 starts it again in a new zone | choice |
+| Wily 1, 2 | Wily 1 has 3 cases, Wily 2 has 6, of enemies that share a sprite colour row. The row takes the colours of whoever is in view; with both in view one has the other's | limit |
+| Wily 1 | Lava across a room moves in 8 px steps (MM9: 4.75 px a frame) and is drawn only where the background is empty | limit |
+| Wily 1 | Lava across a room: the warning light blinks off where MM9's turns another colour; no small effect near Mega Man when he is just above or below hot lava | choice |
+| Wily 1 | Lava turned to stone blinks in the lava's colours in its last second; MM9's two colours there were not compared | choice |
+| Wily 1 | Police robot: one hurt box with its shield in front, where MM9 has body, head and shield | choice |
+| Wily 4 | Teleporters: MM9 fades out and in; here MM6 loads the room, and Mega Man ends the way as the last bit of its beam | choice |
+| Wily 4 | Rematches: the Robot Master comes in with MM6's drop and energy bar, as in his own stage | choice |
+| Wily 4 | Rematches: the life he leaves comes two seconds after him, when his explosion is over; it is MM6's large life | choice |
+| Wily 4 | Beams: the damage box is one 16 px piece that follows Mega Man up and down, so nothing but him is hit by them | choice |
+| Wily 4 | Last fights: the machine, its jaw and the capsule are drawn in the background. Every 16 x 16 cell has one of three rows of three colours, so some pixels have the nearest colour (grey becomes white or lilac, two kinds of orange) | limit |
+| Wily 4 | Machine with its skull: while its glow shows there are up to 28 tiles too many, so tiles that differ in a few pixels are drawn as one; single dots are off | limit |
+| Wily 4 | The glow under the machine is orange and white; MM9's has red and cream too | limit |
+| Wily 4 | Eggs have no black outline and cracks show what is behind them | choice |
+| Wily 4 | Machine: one box that follows Mega Man stands for its nine boxes, and one box over its body turns shots away; shots fly through head and tail | choice |
+| Wily 4 | A Black Hole Bomb or Tornado Blow that meets an egg breaks it at once; flames and balls are not moved by these weapons | choice |
+| Wily 4 | The machine's quake holds Mega Man still for 16 frames when he stands; MM9's own state for it was not compared | choice |
+| Wily 4 | Last fights: MM9's own weapons do what its damage table says (Concrete Shot 4 to the machine, Plug Ball 3 to the capsule, else 1); the table's third column is taken for the full charge; weapons of MM1-6 do their usual damage | choice |
+| Wily 4 | A part that is hit turns the whole machine (or capsule) white for a few frames | limit |
+| Wily 4 | The capsule fades in four steps and has one hurt box for MM9's two | limit |
+| Wily 4 | The last fights' song is $19, taken by its name in the sound file, not traced in the code | choice |
+| Wily 4 | After Wily has run off the stage is cleared; his begging belongs to the ending | to do |
+| Wily 2 | The shutters of the corridor to the boss open and close while Mega Man walks; MM9's stop him | choice |
+| Wily 2 | Boss: the shark is drawn in the background. Every 16 x 16 cell has one of three rows of three colours, so a few pixels have the nearest colour (grey becomes black, cream becomes gold) | limit |
+| Wily 2 | Boss: a part that is hit turns white for two frames, the rest of the shark does not | limit |
+| Wily 2 | Boss: the tail fades in over 32 frames in four steps; MM9's length was not read | choice |
+| Wily 2 | Boss: every part's energy bar fills step by step. In MM9 those of the body and the head are full at once | choice |
+| Wily 2 | Boss: weapons hurt it by the common rule for MM9's enemies, not by its own row of MM9's damage table | choice |
+| Wily 2 | Boss: one box that follows Mega Man stands for the many boxes of its hull; shots fly through the hull | choice |
+| Wily 3 | The two floor shutters before the boss open under Mega Man, a cell every 4 frames, and close above him in the next room. MM9's own timing was not read | choice |
+| Wily 3 | Boss: the Twin Devil's pieces at rest are drawn in the background, the balls on their way are sprites. A 16 x 16 cell with pieces of both colours shows them in one of the two | limit |
+| Wily 3 | Boss: the eye's red is a sprite over the background; white and cream in the pieces become light green | limit |
+| Wily 3 | Boss: one box around the pieces at each side stands for a box on every piece | choice |
+| Wily 3 | Boss: weapons hurt it by the common rule for MM9's enemies, not by its own row of MM9's damage table | choice |
+| Wily 3 | Boss: the stage is cleared 180 frames after its end; MM9's wait was not read | choice |
+| Wily 3 | Floating: he is pushed back by each shot. MM9's own sideways push was read from how it is used, not traced to what starts it | choice |
 
 ## Not checked against the Wii game
 
 Not known differences, but nobody has compared them yet:
 
 - the seven stages played from start to finish (only single rooms and boss rooms were tested);
+- the boss intro, the seven newer weapons and the turn round the rope: made from MM9's code and pictures, not from a recording;
+- Jewel Satellite taking enemy shots (it uses Black Hole Bomb's routine, which was seen to work), and shields turning the new weapons away;
 - the music and sound effects against a recording of the Wii game;
 - the welding robot taking damage from behind;
 - whether placed items fall in MM9 (here they stay where they are).

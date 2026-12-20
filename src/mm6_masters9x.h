@@ -44,6 +44,17 @@ static const struct {
      {0, 2, 0, 0}, {0}, 0, 0, {{0, 0}}},
     {4, T_STONE, 72, 0, {11, 9, 10}, {8, 6, 7}, {0, BK, WH, WH, 0, BK, WH, 0x33, BK, 0x22, 0x23, 0x21, BK, BK, BK, BK},
      {0, 2, 0, 2}, {0}, 0x400, 0, {{0, 0}}},
+    /* Wily 1's totems and balls (mm6_castleboss9x.h); the pictures that are only drawn into the background are left out */
+    {8, T_PUSHER, 72, 0, {12, 15, 10}, {8, 11, 9}, {0, BK, BK, BK, 0, BK, WH, 0x13, BK, 0x33, WH, 0x32, BK, BK, WH, 0x22},
+     {0, 2, 3, 0}, {0}, 0xF18FF, 0, {{0, 0}}},
+    /* Wily 2's shark (as above): torpedoes, small sharks, its shots */
+    {9, T_SHARK, 72, 0, {9, 10, 11}, {9, 7, 14}, {0, 0, 0, 0, 0, BK, WH, 0x32, 0, BK, WH, 0x23, BK, WH, 0x33, 0x33},
+     {0, 2, 2, 0}, {0}, 0xFFC00000u, 0, {{0, 0}}},
+    /* Wily 3's Twin Devil (as above): its balls and the eye's red. (Black is the empty room's) */
+    {10, T_TWIN, 72, 0, {9, 10, 11}, {13, 14, 15}, {0, 0, 0x21, 0x22, 0, 0, WH, WH, 0x21, 0x21, 0x22, 0x23, 0x32, 0x31, 0x32, 0x33},
+     {0, 2, 0, 0}, {0}, 0, 0, {{0, 0}}},
+    /* Wily 4's last fight: wily_canvas's numbers (black, white, skin, the rows' six) */
+    {11, T_WILY, 72, 0, {14, 10, 15}, {9, 10, 11}, {0, 0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x31, 0x32, 0x33}, {0, 2, 0, 0}, {0}, 0, 0, {{0, 0}}},
 #undef BK
 #undef WH
 #undef OT
@@ -72,6 +83,19 @@ static int dragon_canvas(unsigned i, uint8_t c[EB_H][EB_W])
     for (int y = 0; y < EB_H; ++y)
         for (int x = 0; x < EB_W; ++x) c[y][x] = face[y][x] ? k33[face[y][x]] : x - EB_X < 27 ? k34[c[y][x]] : 0;
     return ok;
+}
+/* The last fight's sprites, from three sets: 0-11 the egg (upright, turning, lying, turning; whole, cracked, cracked twice),
+ * 12-15 the flame, 16-24 the large ball growing, 25-26 the small ones, 27 Wily falling, 28-30 running. */
+enum { WILY_PICS = 31 };
+static int wily_canvas(unsigned i, uint8_t c[EB_H][EB_W])
+{
+    static const uint8_t egg[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 5, 9, 0, 0, 4, 6}, fire[16] = {0, 0, 0, 0, 0, 0, 7, 8, 0, 7, 8, 9},   /* (its black is the room's) */
+        large[16] = {0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 6, 5, 4}, small[16] = {0, 0, 0, 0, 0, 0, 7, 7, 0, 7, 8, 9, 0, 7, 8, 9}, man[16] = {0, 1, 2, 2, 0, 1, 2, 3, 1, 1, 2, 3};
+    const uint8_t *to = i < 12 ? egg : i < 16 ? fire : i < 25 ? large : i < 27 ? small : man;
+    const unsigned frame = i < 12 ? (i % 4 == 3 ? 32 + i / 4 : 17 + 5 * (i / 4) + i % 4) : i < 16 ? 13 + i - 12 : i < 27 ? 3 + i - 16 : i == 27 ? 0 : 25 + i - 28;
+    if (!layout_canvas(i < 16 ? 0x48 : i < 27 ? 0x49 : 0x4E, frame, c)) return 0;
+    for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) c[y][x] = to[c[y][x]];
+    return 1;
 }
 #undef MM9X_MASTER_TABLE
 #else
@@ -640,7 +664,7 @@ static void ai_splash(Obj *o)
     static const uint8_t hover[4] = {12, 13, 14, 15};
     switch (o->phase) {
     case SPW_INIT << 4:
-        for (int i = MS_LAST; i <= MS_J; ++i) m[i] = 0;
+        for (int i = MS_LAST; i <= MS_J; ++i) if (i != IK_ON && i != IK_SKIN) m[i] = 0;
         sp_sing(o); en_hold(o, 12);
         break;
     case SPW_SING << 4:
@@ -955,7 +979,7 @@ static void ai_stone(Obj *o)
     switch (o->phase) {
     case ST_SHAKE:
         o->hidden = 1; en_hold(o, 0);
-        if (t == 1) SOUND(0x3B);
+        if (t == 1) SFX9(SE9_QUAKE, 0x3B);
         W(SHAKE_Y, t < 81 && (t & 2) ? 2 : 0);
         if (t >= 81) { o->phase = ST_RAIN; o->timer = 0; o->aux = 0; }
         break;
@@ -973,7 +997,7 @@ static void ai_stone(Obj *o)
         if (t <= 7) break;
         o->y += o->vy; o->vy += 0x40;
         if (t < 20 || !wall(o, px(o->x), px(o->y) + 14)) break;
-        o->y = (((px(o->y) + 14) & ~15) - 14) * 256; o->vy = 0; o->phase = ST_REST; o->timer = 0; SOUND(0x3B);
+        o->y = (((px(o->y) + 14) & ~15) - 14) * 256; o->vy = 0; o->phase = ST_REST; o->timer = 0; SFX9(SE9_QUAKE, 0x3B);
         break;
     case ST_REST:
         en_hold(o, 2);

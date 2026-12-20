@@ -69,6 +69,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_wily2.h"
 #include "mm6_wily3h.h"
 #include "mm6_wily4h.h"
+#include "mm6_wily9h.h"
 #include "mm6_enemies3x.h"
 #include "mm6_enemies4x.h"
 #include "mm6_enemies1x.h"
@@ -92,6 +93,7 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
                       : mm6x_is_wily2(k) ? MM6X_WILY2_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY2_FIRST) \
                       : mm6x_is_mm4x(k) ? MM6X_MM4X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM4X_FIRST) \
                       : mm6x_is_wily1(k) ? MM6X_WILY1_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY1_FIRST) \
+                      : mm6x_is_wily9(k) ? MM6X_WILY9_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY9_FIRST) \
                       : mm6x_is_mm9(k) ? MM6X_MM9_ENEMIES + 2u * (unsigned)((k) - MM6X_MM9_FIRST) \
                       : mm6x_is_mm5x(k) ? MM6X_MM5X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM5X_FIRST) \
                       : (k) < 8 ? 128u + 2u * (unsigned)(k) : (k) < 16 ? 230u + 2u * (unsigned)((k) - 8) \
@@ -819,12 +821,13 @@ static int stage_now(void)
     int g = mm6_wily2_guest();                            /* [H2] Wily 5's refight arena: its Robot Master's kinds */
     if (g < 0) g = mm6_wily3h_guest();                    /* [H3] MM3 Wily 4's refight arenas */
     if (g < 0) g = mm6_wily4h_guest();                    /* [H4] MM4 Wily 3's refight arenas */
+    if (g < 0) g = mm6_wily9h_guest();                    /* [MM9] Wily 4's rematches */
     if (g >= 0 && g < NSTAGES && s_have[g]) return g;
     return k >= 0 && k < NSTAGES && s_have[k] ? k : -1;
 }
 /* the page whose room the camera shows ([H2] the refight arena: its Robot Master's boss room) */
 static int page_now(void) { return mm6_wily2_guest() >= 0 ? mm6_wily2_guest_page() : mm6_wily3h_guest() >= 0 ? mm6_wily3h_guest_page() :
-                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : R(0x57); }   /* [H4] */
+                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : R(0x57); }   /* [H4] */
 static int room_of(int stage, int page)
 {
     const Mm2Stage *g = stage_def(stage);
@@ -1511,7 +1514,7 @@ int en4_metatile(int stage, int screen, int x16, int y16, uint8_t tiles[4], uint
 }
 /* [G1] 1: $2000 and $2400 show the same CIRAM page (MM6's horizontal mirroring: a room scrolls sideways inside
  * one nametable, columns wrapping at 256), 0: side by side (vertical mirroring: the next page is the other one) */
-static int nt_wraps(const uint8_t *ci)
+int en_nt_wraps(const uint8_t *ci)
 {
     for (int i = 0; i < 0x3C0; ++i)
         if (ci[i] != ci[0x400 + i]) return cyc_render_nametable((uint16_t)(0x2000 + i)) == cyc_render_nametable((uint16_t)(0x2400 + i));
@@ -1528,7 +1531,7 @@ void en_put_cell(int x, int y, const uint8_t tiles[4], int pal)
     const uint8_t *ci = cyc_ppu_ciram(&len);
     if (!ci || len < 0x800) return;
     int page = x >> 8, dp = page - R(0x57), cam = R(0x57) << 8 | R(0x56), cx = x & ~15;
-    if (nt_wraps(ci)) { if (cx <= cam - 8 || cx > cam + 248) return; dp = 0; }   /* (the left and right edge part cells */
+    if (en_nt_wraps(ci)) { if (cx <= cam - 8 || cx > cam + 248) return; dp = 0; }   /* (the left and right edge part cells */
                                                               /* share a column: the one not under MM6's 8-px left mask) */
     else if (dp < 0 || dp > 1) return;                        /* not in either nametable now */
     size_t nt = (size_t)((R(0xFA) + dp) & 1) * 0x400u;

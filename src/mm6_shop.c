@@ -104,7 +104,7 @@ int mm6_shop_ready(void) { return s_on && mm6_shop_loaded(); }
 static int active(void) { return mm6_shop_ready() && !mm6_coop_ready() && !cyc_mod_isolated(); }   /* offline only: one Mega Man */
 
 /* ---- sprite sets (the layout and motion formats: mm6_enemies9x.c) --------------------------- */
-typedef struct { int tile, x, y, flip; } Spr9;                /* one 8x8 piece; flip as OAM: $40 x, $80 y */
+typedef Mm6Spr9 Spr9;
 static int frame_sprites(unsigned set, int frame, Spr9 *out, int cap)
 {
     uint32_t n;
@@ -153,6 +153,8 @@ static int motion_frame(unsigned set, int m, int t, int *over)
     for (uint32_t q = p; q + 2 <= end; q += 2) { if (t < d[q + 1]) return d[q]; t -= d[q + 1]; }
     return last;
 }
+int mm6_shop_frame_sprites(unsigned set, int frame, Mm6Spr9 *out, int cap) { return frame_sprites(set, frame, out, cap); }
+int mm6_shop_motion_frame(unsigned set, int motion, int tick) { return motion_frame(set, motion, tick, NULL); }
 static uint32_t rgb555(unsigned v) { return (v >> 11) * 255 / 31 << 16 | (v >> 6 & 31) * 255 / 31 << 8 | (v >> 1 & 31) * 255 / 31; }   /* MM9's colours: 5-5-5 and a 0 bit */
 static long dist(uint32_t a, uint32_t b)
 {

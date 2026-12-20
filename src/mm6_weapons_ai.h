@@ -76,8 +76,10 @@
  *   nibble. MM1's piercing shots (Cutter, Ice, Fire Storm, Thunder, the
  *   Super Arm quarters) hit by themselves (Shot.nohit + wpn_hit_once). MM1
  *   y speeds are + = up: the files negate them.
- * - MM9 weapon 50 (mm6_wpn9_concrete.c): Concrete Shot, the $0699 value and live energy byte shared as above; tiles
- *   converted from the player's own MM9 files (mm6_en9x_weapon_chr). Damage: the nibble everywhere, bosses the buster's.
+ * - MM9 weapons 50 (mm6_wpn9_concrete.c) and 51-57 (mm6_wpn9.c): Concrete Shot, Magma Bazooka, Hornet Chaser, Black Hole
+ *   Bomb, Tornado Blow, Jewel Satellite, Laser Trident, Plug Ball; the $0699 value and live energy byte shared as above;
+ *   tiles converted from the player's own MM9 files (mm6_en9x_weapon_chr). Damage: the nibble (MM9's shot power), on MM9's
+ *   bosses MM9's table (mm6_weak.c), on other bosses the buster's.
  */
 #ifndef MM6_WEAPONS_AI_H
 #define MM6_WEAPONS_AI_H
@@ -332,6 +334,13 @@ const WpnDef *mm6_wpn1_fire(void);
 const WpnDef *mm6_wpn1_thunder(void);
 const WpnDef *mm6_wpn1_magnet(void);
 const WpnDef *mm6_wpn9_concrete(void);
+const WpnDef *mm6_wpn9_magma(void);
+const WpnDef *mm6_wpn9_hornet(void);
+const WpnDef *mm6_wpn9_hole(void);
+const WpnDef *mm6_wpn9_tornado(void);
+const WpnDef *mm6_wpn9_jewel(void);
+const WpnDef *mm6_wpn9_trident(void);
+const WpnDef *mm6_wpn9_plug(void);
 /* MM3: damage table value of weapon k (9-19; Rush = the buster's) against the
  * MM3 enemy of global id mm3_type (bank $0A by the enemy's routine): 0 = tink,
  * $58 = Spark Shock freeze; -1 when unknown. The enemy in a slot:

@@ -59,6 +59,26 @@ static void ai_warp(Obj *o)
         return;
     }
 }
+/* The octopus' ink (80076CD8 -> 800B6534, effect $0E): Mega Man is black with a grey outline and a dark face until he takes
+ * another weapon (800B5FBC) or starts again. IK_ON = the weapon in hand + 1, IK_SKIN = the colour of his face before. MM6 puts
+ * the weapon's colours back by itself (menu, charging), so they are looked at every frame. (The
+ * bytes are ones that Splash Woman leaves alone: MS_F, MS_G.) */
+enum { IK_ON = 11, IK_SKIN, IK_GREY = 0x00, IK_BLACK = 0x0F };
+static void ink_hit(void)
+{
+    uint8_t *m = sram();
+    if (!pl_alive()) return;
+    if (!m[IK_ON]) m[IK_SKIN] = R(0x0377);
+    m[IK_ON] = (uint8_t)(R(0x0699) + 1);
+}
+static void ink(void)
+{
+    uint8_t *m = sram();
+    if (!m[IK_ON]) return;
+    if (!pl_alive() || R(0x0699) + 1 != m[IK_ON]) { m[IK_ON] = 0; W(0x0377, m[IK_SKIN]); W(0x46, 1); return; }
+    if (R(0x0371) == IK_GREY && R(0x0372) == IK_BLACK && R(0x0373) == IK_BLACK && R(0x0377) == IK_BLACK) return;
+    W(0x0371, IK_GREY); W(0x0372, IK_BLACK); W(0x0373, IK_BLACK); W(0x0377, IK_BLACK); W(0x46, 1);
+}
 /* Jewel Man's mini-boss room: a shutter opens from below, a cell every 4 frames, when he stands before it
  * (not while the mini-boss lives) */
 static void shutters(int k)
@@ -77,6 +97,85 @@ static void shutters(int k)
     }
 }
 static void bubble_lift(int k);
+/* Wily 3's two shafts (objects 01051000 / 01051001, DOL 800D2E8C): no ladder, he floats. $48 up against gravity's $40, so 8 a
+ * frame, up to $80; he cannot walk, only turn, and each shot pushes him $80 the other way until a wall stops him. (That the push
+ * is the shot's: read from how it is used, flag 1 of the player's +$124, not traced to the place that sets it.)
+ * Stage RAM: his two speeds, his x after the last frame, the shots there were, 1 = floating. */
+enum { FA_ON = 0, FA_VX, FA_VXF, FA_VY, FA_VYF, FA_PAGE, FA_X, FA_XF, FA_SHOTS };
+static int float_page(int s, int p) { return s == 10 && ((p >= 3 && p <= 6) || (p >= 15 && p <= 18)); }
+static void float_area(int s)
+{
+    uint8_t *m = sram();
+    const int st = R(0x94);
+    if (!pl_alive() || !float_page(s, R(O_XPAGE)) || R(O_TYPE) == 3 || st == 4) { m[FA_ON] = 0; return; }   /* (3: the beam; 4: a ladder) */
+    if (R(0x58) || R(O_YPAGE)) return;                  /* a room change runs */
+    int vx = (int16_t)(m[FA_VX] << 8 | m[FA_VXF]), vy = (int16_t)(m[FA_VY] << 8 | m[FA_VYF]);
+    uint8_t shots = 0;
+    for (int i = 1; i <= 7; ++i) if (R(O_TYPE + i)) shots |= (uint8_t)(1u << i);
+    if (!m[FA_ON]) {
+        m[FA_ON] = 1; m[FA_SHOTS] = shots; vx = 0;
+        vy = (int16_t)(R(O_VX) << 8 | R(O_VXSUB));       /* (his y speed is there) */
+        if (st <= 2) { vy = 0; W(O_Y, R(O_Y) - 1); }      /* off the floor */
+    } else {
+        const int32_t at = (int32_t)((uint32_t)m[FA_PAGE] << 16 | (uint32_t)m[FA_X] << 8 | m[FA_XF]);
+        if (abs(en_get_x(0) - at) < 0x400) { W(O_XPAGE, m[FA_PAGE]); W(O_X, m[FA_X]); W(O_XSUB, m[FA_XF]); }   /* no walking */
+    }
+    if (shots & ~m[FA_SHOTS]) vx += R(O_FLAGS) & 0x40 ? -0x80 : 0x80;
+    m[FA_SHOTS] = shots;
+    const int32_t x0 = en_get_x(0);
+    if (vx) { en_push_player(MM6X_WILY9_FIRST + 2, vx); if (en_get_x(0) == x0) vx = 0; }
+    vy -= 8; if (vy < -0x80) vy = -0x80;
+    W(O_VX, (uint8_t)(vy >> 8)); W(O_VXSUB, (uint8_t)vy);
+    m[FA_VX] = (uint8_t)(vx >> 8); m[FA_VXF] = (uint8_t)vx; m[FA_VY] = (uint8_t)(vy >> 8); m[FA_VYF] = (uint8_t)vy;
+    m[FA_PAGE] = R(O_XPAGE); m[FA_X] = R(O_X); m[FA_XF] = R(O_XSUB);
+}
+static void shark_tick(int s);
+static void twin_draw(int s);
+static void wily_draw(int s);
+/* Wily 3's two, in the floor: one opens under him, a cell every 4 frames, and is closed again when he is in the room below.
+ * Once he falls the rest opens at once: a closed cell at the top of the room below would crush him */
+static void shutters_down(int k)
+{
+    if (!pl_alive() || R(0xF3) & 3 || R(O_YPAGE) || R(0x58) || R(0xF9)) return;
+    const int p = R(O_XPAGE), x = R(O_X), y = R(O_Y);
+    for (int d = 26; d < 28; ++d) {
+        const int open = p == d && y >= 0xC0 && x >= 0x58 && x <= 0xA8, shut = p == d + 1 && y >= 0x30 && y < 0xE0, all = open && y > 0xD8;   /* ($E0 on: still scrolling) */
+        for (int c = 0; (open || shut) && c < 4; ++c) {
+            const int at = d * 256 + 0x68 + 16 * c;
+            int n = 0;
+            for (int q = 0; q < 3; ++q) {
+                int on = 0, i = mm6_crossover_cell_at(k, at + (q ? 256 : 0), q ? 16 * q - 8 : 0xE8, M9_SW_SHUT, &on);
+                if (i < 0 || on == open) continue;
+                if (open) mm6_crossover_switch(k, i); else mm6_crossover_unswitch(k, i);
+                ++n;
+            }
+            if (!n || all) continue;
+            if (!c) SFX9(SE9_SHUTTER, 0x30);
+            return;
+        }
+    }
+}
+/* Wily 2's corridor to the shark: its shutters open from below as he comes to them (from the right) and close behind him, a cell every 4 frames */
+static void shutters_left(int k)
+{
+    if (!pl_alive() || R(0xF3) & 3 || R(O_YPAGE)) return;
+    const int x = px(en_get_x(0));
+    for (int d = 0; d < 2; ++d) {
+        const int edge = (27 - d) * 256, open = x >= edge && x < edge + 0x24, shut = x < edge - 0x18 && x > edge - 0x100;
+        for (int c = 0; (open || shut) && c < 4; ++c) {
+            const int y = (open ? 0xB8 - 16 * c : 0x88 + 16 * c);
+            int on[2] = {0, 0}, i[2] = {mm6_crossover_cell_at(k, edge + 8, y, M9_SW_SHUT, &on[0]), mm6_crossover_cell_at(k, edge - 8, y, M9_SW_SHUT, &on[1])}, n = 0;
+            for (int q = 0; q < 2; ++q) {
+                if (i[q] < 0 || on[q] == open) continue;
+                if (open) mm6_crossover_switch(k, i[q]); else mm6_crossover_unswitch(k, i[q]);
+                ++n;
+            }
+            if (!n) continue;
+            if (!c) SFX9(SE9_SHUTTER, 0x30);
+            return;
+        }
+    }
+}
 /* once a frame in an MM9 stage */
 void mm6_en9x_tick(int k)
 {
@@ -90,7 +189,11 @@ void mm6_en9x_tick(int k)
         int p = R(O_XPAGE);
         if (p >= 16 && p <= 25) en_push_player(k, p <= 20 ? -0x80 : 0x80);
     }
-    if (s == 5 && s_st[s].ok) bubble_lift(k);
+    if (s == 5 && s_st[s].ok) { bubble_lift(k); ink(); }
+    if (s == 9) shutters_left(k);
+    if (s == 9 && s_st[s].ok) shark_tick(s);
+    if (s == 10) { float_area(s); shutters_down(k); if (s_st[s].ok) twin_draw(s); }
+    if (s == 11 && s_st[s].ok) wily_draw(s);
     if (s != 2 || !s_st[s].ok) return;
     uint8_t *m = sram();
     if (!m[WR_TIME]) return;
@@ -380,10 +483,31 @@ static void ai_move(Obj *o)
 }
 
 /* Rope platforms (Tornado Man; ids $04050B80-83): 64 px to either side of their place and back in 256 frames, all of
- * them by one clock. 0 / 1 start at the right / left end, 2 / 3 in the middle going right / left. MM9 also turns Mega Man
- * around the rope while he stands on one; here he stands upright. aux = its placement. */
+ * them by one clock. 0 / 1 start at the right / left end, 2 / 3 in the middle going right / left. aux = its placement.
+ * Who stands on one goes round the rope, once in 64 frames ($800AF550, $800D0580): vx = the angle, $400 a frame. MM6's Mega Man
+ * stays standing on the top for everything that touches him; a second object (phase RO_TURN, timer = the angle's high byte,
+ * aux = 1 as long as the platform writes it) shows MM9's pictures of him in his place, below the rope in the lower half.
+ * A jump there lets go: he drops from below the platform. */
+enum { RO_TURN = 0x80 };
+static int turner(const Obj *o)
+{
+    for (int s = 8; s <= 0x15; ++s) if (en_slot_kind(s) == T_ROLL && R(O_PHASE + s) == RO_TURN) return s;
+    return child(o, px(en_get_x(0)), px(o->y), 0, RO_TURN);
+}
+static void ai_turner(Obj *o)
+{
+    int a = o->timer << 8, i = a < 0x1600 ? 0 : a < 0x4000 ? 1 : a < 0x6A00 ? 2 : a < 0x9600 ? 3 : a < 0xC000 ? 4 : a < 0xEA00 ? -1 : 0;
+    if (!o->aux || !pl_alive()) { o->fate = 2; return; }
+    o->aux = 0; o->cls = 0; W(O_INBOX + o->slot, 0);
+    o->hidden = i < 0;                                       /* upright again: his own picture */
+    o->right = (R(O_FLAGS) & 0x40) != 0;
+    o->x = en_get_x(0);
+    o->y = en_get_y(0) + (i >= 2 ? 29 : 11) * 256;           /* his feet's line; below the rope 9 px under the platform's middle */
+    if (i >= 0) en_hold(o, o->kd->frames - TURNS + i);
+}
 static void ai_roll(Obj *o)
 {
+    if (o->phase == RO_TURN) { ai_turner(o); return; }
     if (!o->phase) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = 1; }
     const Mm2Obj *b = place_of(o, o->aux);
     int t = R(0xF3), up = t > 128 ? 256 - t : t, mid = t > 128 ? t - 128 : t, dx, ride = en_rider(o);
@@ -398,6 +522,17 @@ static void ai_roll(Obj *o)
     en_hold(o, o->timer / 11);
     if (o->phase == 2) en_carry(o, ride, x0, y0);
     o->phase = 2;
+    uint16_t a = ride && pl_alive() ? (uint16_t)(o->vx + 0x400) : 0;
+    o->vx = (int16_t)a;
+    if (!a) return;
+    if (a >= 0x4000 && a < 0xC000 && (R(0x42) & 0x80)) {     /* he lets go */
+        W(0x9A, 0); W(0x42, R(0x42) & 0x7F);
+        W(O_Y, px(o->y) + 21); W(O_YSUB, 0); W(O_VY, 0); W(O_VYSUB, 0);
+        o->vx = 0;
+        return;
+    }
+    int s = turner(o);
+    if (s >= 0) { W(O_TIMER + s, a >> 8); W(O_AUX + s, 1); }
 }
 
 /* Bubbles (Splash Woman): an unseen place lets one out every 80 frames, in five columns by turns: small ones (up at $100,
@@ -461,7 +596,12 @@ static int on_up9(uint16_t a)
 {
     (void)a;
     if (s_up94) { W(0x94, s_up94 - 1); s_up94 = 0; }
-    if (cyc_mod_isolated() || mm6x_mm9_stage(mm6_crossover_current()) != 5 || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
+    const int s = mm6x_mm9_stage(mm6_crossover_current());
+    if (!cyc_mod_isolated() && s == 10 && float_page(s, R(O_XPAGE)) && float_page(s, R(O_XPAGE) + 1) && R(0x94) != 4 && !R(O_YPAGE) && R(O_Y) < 8 && pl_alive()) {
+        s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4);     /* Wily 3's shafts: up into the next room as from a ladder */
+        return 0;
+    }
+    if (cyc_mod_isolated() || s != 5 || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
     for (int i = 8; i <= 0x15; ++i) {
         if (!is_bubble(i) || R(O_YPAGE + i)) continue;
         const int dx = (px(en_get_x(i)) - px(en_get_x(0))), dy = R(O_Y + i) - R(O_Y);
@@ -681,10 +821,20 @@ int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
     return 1;
 }
 /* the sprite pass: Mega Man is not drawn while he flies; the swings' rings */
+static void draw_beams(int s);
+static void view_colours(int k, int s);
 void mm6_en9x_draw(int k)
 {
+    if (mm6x_mm9_stage(k) == 11 && mm6_en9x_ready(k)) draw_beams(11);
+    if (mm6x_mm9_stage(k) >= 8 && mm6_en9x_ready(k)) view_colours(k, mm6x_mm9_stage(k));
     if (mm6x_mm9_stage(k) == 4 && mm6_en9x_ready(k)) draw_swings(k, 4);
+    if (mm6x_mm9_stage(k) == 3 && mm6_en9x_ready(k))         /* on a rope platform: MM9's pictures of him in his place (ai_turner) */
+        for (int s = 8; s <= 0x15; ++s)
+            if (en_slot_kind(s) == T_ROLL && R(O_PHASE + s) == RO_TURN && R(O_AUX + s) <= 1 && !(R(O_FLAGS + s) & 1)) {
+                if (R(O_FLAGS) & 1) W(O_FLAGS + s, R(O_FLAGS + s) | 1);   /* (his blink) */
+                W(O_FLAGS, R(O_FLAGS) | 1);
+            }
     if (mm6x_mm9_stage(k) == 2 && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }
 /* how far outside the picture (px) a kind is kept */
-int mm6_en9x_margin(uint8_t type) { return type == T_DRAGON ? 255 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER ? 72 : type == T_LAVA ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : -1; }
+int mm6_en9x_margin(uint8_t type) { return type == T_DRAGON ? 255 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : -1; }

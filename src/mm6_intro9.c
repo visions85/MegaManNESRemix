@@ -1,0 +1,239 @@
+/* [MM9] Mega Man 9's screen before a boss stage, in place of MM6's "boss show" (3C:80C5).
+ *
+ * Data: the player's own MM9 (WiiWare, USA) files: st_start.bin (the picture: a 32x28 map of 4bpp tiles, then one-line maps;
+ * 1-8 are the bosses' names) and the bosses' sprite sets (mm6_enemies9x.c). Without them MM6's own screen comes.
+ *
+ * MM9 (8008B414): black sky, fade in 16 frames; a band with borders opens from the middle in 32 frames; the stars come and
+ * drift, every 3 lines with their own speed (8008BAF0; its 32 speeds lie between 1.5 and 3.4 px/frame, ours are made up in that
+ * range); 15 frames later the boss arrives: a flash (sprite set 0, motion $0D, 17 frames), then his pose (800D8E48); 32 frames;
+ * his name, a letter in 10 frames for 128 frames; 192 frames; fade out. The weapon-get screen of MM9 uses the same file; it is
+ * not made here.
+ *
+ * How: at 3C:80C5 a second return address goes on the stack, so this RTS lands in the routine's own last loop (3C:825B: draw the
+ * sprites, wait a frame, count $05B1 down), which then fades out and returns as after MM6's screen. The drawing of the
+ * sprites in that loop (3F:E1E1) is ours: the whole picture follows from the tick. MM9's picture is 224 lines high: 8 lines
+ * lower here. State: savestate record "mm6.intro9" (the tick). */
+#include "mm6_intro9.h"
+#include "mm6_crossover.h"
+#include "mm6_enemies9x.h"
+#include "mm6_select.h"
+#include "mm6_shop.h"
+#include "cyc_mod.h"
+#include "mod_function_hooks.h"
+#include "mod_savestate.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define R(a) cyc_mod_peek((uint16_t)(a))
+#define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
+
+enum { FILE_SIZE = 4880, TILES = 40, TOP = 8, LINES = 224 };
+enum { T_OPEN = 16, T_STARS = T_OPEN + 32, T_BOSS = T_STARS + 15, T_NAME = T_BOSS + 32, T_HOLD = T_NAME + 128, T_END = T_HOLD + 192 };
+enum { FLASH = 17, NAME_COL = 10, NAME_LEN = 12, NAME_LINE = 18 * 8 };
+enum { PAL_BUF = 0x0360, PAL_DIRTY = 0x46, FADE = 0x48, MASK = 0xFD, OAM = 0x0200, LOOP = 0x825B, COUNT = 0x05B1 };
+/* stage slot 0-7: his sprite set, pose and height ($80280CA8, $804ED378, $804ED380) */
+static const uint8_t k_boss[8][2] = {{0x37, 1}, {0x4A, 7}, {0x3F, 12}, {0x3B, 6}, {0x44, 1}, {0x3A, 8}, {0x3D, 4}, {0x40, 6}};
+static const uint8_t k_name[8] = {8, 7, 1, 5, 2, 6, 3, 4};
+static uint8_t *s_file;
+static const uint8_t *s_map, *s_tiles, *s_names[8];
+static int s_on;
+static struct { uint8_t on, pad; uint16_t tick; } S;
+
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
+
+int mm6_intro9_load(const char *dir)
+{
+    char path[1100];
+    if (snprintf(path, sizeof path, "%s/st_start.bin", dir) >= (int)sizeof path) return 0;
+    FILE *f = fopen(path, "rb");
+    uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
+    int ok = d && fread(d, 1, FILE_SIZE, f) == FILE_SIZE && fgetc(f) == EOF;
+    if (f) fclose(f);
+    if (ok) {                                                /* sections 0 (maps) and 1 (tiles), each offset checked */
+        uint32_t m = be32(d + 4) >> 1, g = be32(d + 8) >> 1, e = be32(d + 12) >> 1;
+        ok = m >= 32 && m + 72 <= g && g + 20 + TILES * 32 + 64 <= e && e <= FILE_SIZE && be32(d + m) + 8 + 2048 <= g - m;
+        for (int i = 0; ok && i < 8; ++i) ok = be32(d + m + 4 * k_name[i]) + 8 + 64 <= g - m;
+        if (ok) {
+            s_map = d + m + be32(d + m) + 8; s_tiles = d + g + 20;
+            for (int i = 0; i < 8; ++i) s_names[i] = d + m + be32(d + m + 4 * k_name[i]) + 8;
+        }
+    }
+    if (!ok) {
+        free(d);
+        fprintf(stderr, "[intro9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: MM6's boss screen\n", path);
+        return 0;
+    }
+    free(s_file);
+    s_file = d;
+    return 1;
+}
+static int slot(void) { int k = mm6_crossover_current(); return mm6x_is_wily9(k) ? -1 : mm6x_mm9_stage(k); }   /* (its castle has no intro) */
+
+/* ---- the background: every line as MM9 scrolls it, then cut into tiles ----------------------------- */
+static int map_dot(const uint8_t *cell, int x, int y)
+{
+    unsigned t = be16(cell) >> 6;
+    return t < TILES ? s_tiles[t * 32 + (unsigned)(y * 4 + x / 2)] >> (x & 1 ? 4 : 0) & 3 : 0;
+}
+static int star_speed(int strip) { return 391 + (strip * 197 + 83) % 482; }          /* 1/256 px a frame */
+static void background(int t)
+{
+    static uint8_t dot[240][256];
+    uint8_t nt[0x400] = {0}, tile[256][16];
+    int n = 1, half = t < T_OPEN ? 0 : t < T_STARS ? (t - T_OPEN + 1) * 8 * 24 >> 8 : 24, band[15] = {0};
+    const int moving = t >= T_STARS;
+    memset(dot, 0, sizeof dot);
+    memset(tile[0], 0, 16);
+    for (int y = 0; y < LINES; ++y) {
+        int v, sx = 0;
+        if (!moving) v = y >= 0x88 + half ? 0 : y >= 0x70 + half ? y + 24 - half : y >= 0x70 - half ? 0x58 : y >= 0x58 - half ? y - 24 + half : 0;
+        else {
+            v = y >= 0x58 && y < 0x88 ? 0x58 + (y - 0x58) % 32 : y;   /* (the band: 4 rows of the map, again and again) */
+            if ((y >= 16 && y < 64) || (y >= 160 && y < 208)) sx = star_speed(y < 64 ? (y - 16) / 3 : 16 + (y - 160) / 3) * (t - T_STARS) >> 8;
+        }
+        for (int x = 0; x < 256; ++x) {
+            const uint8_t *cell = s_map + 2 * (v / 8 * 32 + ((x + sx) >> 3 & 31));
+            dot[y + TOP][x] = (uint8_t)map_dot(cell, (x + sx) & 7, v & 7);
+            if (!x && (cell[1] & 1)) band[(y + TOP) / 16] = 1;
+        }
+    }
+    if (t >= T_NAME) {
+        int len = (t - T_NAME) / 10 + 1;
+        const uint8_t *cell = s_names[slot()] + 2 * NAME_COL;
+        for (int i = 0; i < len && i < NAME_LEN; ++i)
+            for (int y = 0; y < 8; ++y)
+                for (int x = 0; x < 8; ++x) dot[NAME_LINE + TOP + y][(NAME_COL + i) * 8 + x] = (uint8_t)map_dot(cell + 2 * i, x, y);
+    }
+    for (int c = 0; c < 960; ++c) {
+        uint8_t b[16] = {0};
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x) {
+                int d = dot[c / 32 * 8 + y][c % 32 * 8 + x];
+                b[y] |= (uint8_t)((d & 1) << (7 - x)); b[y + 8] |= (uint8_t)((d >> 1) << (7 - x));
+            }
+        int i = 0;
+        while (i < n && memcmp(tile[i], b, 16)) ++i;
+        if (i == n) { if (n == 256) i = 0; else memcpy(tile[n++], b, 16); }
+        nt[c] = (uint8_t)i;
+    }
+    for (int r = 0; r < 15; ++r) if (band[r]) for (int i = 0; i < 8; ++i) nt[0x3C0 + r / 2 * 8 + i] |= r & 1 ? 0x50 : 0x05;
+    for (int i = 0; i < n; ++i) for (int k = 0; k < 16; ++k) cyc_mod_chr_poke((uint16_t)(i * 16 + k), tile[i][k]);
+    cyc_mod_ciram_upload(0, nt, sizeof nt);
+}
+
+/* ---- the boss: a sprite for every row of colours a tile uses, MM9's 16 colours as the four rows ---------- */
+static unsigned boss_color(int c)                            /* as 5-5-5-0; 0 without a palette */
+{
+    uint32_t n;
+    const uint8_t *f = mm6_en9x_part(1, k_boss[slot()][0], &n);
+    uint32_t p = f && n >= 20 ? 20 + be16(f + 4) * 8u + 2u * (unsigned)c : 0;
+    return p && p + 2 <= n ? be16(f + p) : 0;
+}
+static void palettes(void)
+{
+    const uint8_t *p = s_tiles + be16(s_tiles - 16) * 8;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c) {
+            W(PAL_BUF + 4 * r + c, c ? mm6_select_mm9_color(be16(p + 2 * (16 * (r & 1) + c))) : 0x0F);
+            W(PAL_BUF + 16 + 4 * r + c, c ? mm6_select_mm9_color(boss_color(4 * r + c)) : 0x0F);
+        }
+}
+static void boss(int t)
+{
+    uint8_t oam[64][4];
+    int k = slot(), n = 0, free_tile = 0, set = 0, at;
+    if (t >= T_BOSS) {
+        Mm6Spr9 sp[64];
+        uint32_t size;
+        int time = t - T_BOSS, flash = time < FLASH;
+        if (!flash) { set = k_boss[k][0]; time -= FLASH; }
+        at = mm6_shop_motion_frame((unsigned)set, flash ? 0xD : k_boss[k][1], time);
+        int count = mm6_shop_frame_sprites((unsigned)set, at, sp, 64), dy = !flash && k == 5 ? -12 : 0;
+        const uint8_t *f = mm6_en9x_part(1, (unsigned)set, &size);
+        for (int i = 0; f && i < count; ++i) {
+            uint32_t src = 20 + (uint32_t)sp[i].tile * 32;
+            if (src + 32 > size) continue;
+            for (int r = 0; r < 4 && n < 64 && free_tile < 256; ++r) {
+                uint8_t b[16] = {0};
+                int any = 0;
+                for (int y = 0; y < 8; ++y)
+                    for (int x = 0; x < 8; ++x) {
+                        int c = f[src + (unsigned)(y * 4 + x / 2)] >> (x & 1 ? 4 : 0) & 15;
+                        if (c >> 2 != r || !(c & 3)) continue;
+                        any = 1;
+                        b[y] |= (uint8_t)((c & 1) << (7 - x)); b[y + 8] |= (uint8_t)((c >> 1 & 1) << (7 - x));
+                    }
+                if (!any) continue;
+                for (int q = 0; q < 16; ++q) cyc_mod_chr_poke((uint16_t)(0x1000 + free_tile * 16 + q), b[q]);
+                oam[n][0] = (uint8_t)(128 + dy + TOP + sp[i].y - 1); oam[n][1] = (uint8_t)free_tile++;
+                oam[n][2] = (uint8_t)(r | sp[i].flip); oam[n++][3] = (uint8_t)(128 + sp[i].x);
+            }
+        }
+    }
+    for (int i = 0; i < 64; ++i)                             /* another first one each frame: more than 8 in a line take turns */
+        for (int q = 0; q < 4; ++q) W(OAM + 4 * i + q, i < n ? oam[(i + t * 7) % n][q] : 0xF8);
+}
+
+/* ---- hooks -------------------------------------------------------------------------------------- */
+static int on_boss_show(uint16_t addr)                       /* 3C:80C5 */
+{
+    (void)addr;
+    S.on = 0;
+    if (!s_on || !s_file || cyc_mod_isolated() || slot() < 0 || R(0x51) != 0) return 0;
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    W(0x0100 | r.s, (LOOP - 1) >> 8); W(0x0100 | (uint8_t)(r.s - 1), LOOP - 1);
+    r.s = (uint8_t)(r.s - 2);
+    cyc_mod_set_regs(&r);
+    for (int i = 1; i < 0x17; ++i) W(0x03A0 + i, 0);
+    for (int i = 0; i < 0x20; ++i) W(PAL_BUF + i, 0x0F);
+    W(PAL_DIRTY, 1);
+    W(0xDC, 0x10);                                           /* the song, as MM6's routine */
+    W(COUNT, 2);
+    S.on = 1; S.tick = 0;
+    return 1;
+}
+static int on_sprites(uint16_t addr)                         /* 3F:E1E1 */
+{
+    (void)addr;
+    if (!S.on || cyc_mod_isolated()) return 0;
+    if (slot() < 0) { S.on = 0; return 0; }
+    int t = S.tick;
+    background(t);
+    boss(t);
+    palettes();
+    W(MASK, 0x1E);
+    W(FADE, t < T_OPEN ? 0x40 - t / 4 * 0x10 : 0);
+    if (t <= T_OPEN && t % 4 == 0) W(PAL_DIRTY, 1);
+    if (++S.tick >= T_END) { S.on = 0; W(COUNT, 1); } else W(COUNT, 2);
+    return 1;
+}
+static int ss_get(uint8_t *out, int cap)
+{
+    if (!S.on) return 0;
+    if (cap < 4) return -1;
+    out[0] = 1; out[1] = 0; out[2] = (uint8_t)S.tick; out[3] = (uint8_t)(S.tick >> 8);
+    return 4;
+}
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == 4 && in[0] == 1 && (in[2] | in[3] << 8) < T_END); }
+static int ss_set(const uint8_t *in, int len)
+{
+    if (!ss_valid(in, len)) return 0;
+    S.on = len != 0 && s_file != NULL; S.tick = (uint16_t)(len ? in[2] | in[3] << 8 : 0);
+    return 1;
+}
+void mm6_intro9_enable(int on)
+{
+    s_on = on && s_file;
+    S.on = 0;
+    nes_mod_set_function_hook_enabled("mm6.intro9.show", s_on);
+    nes_mod_set_function_hook_enabled("mm6.intro9.sprites", s_on);
+}
+void mm6_intro9_register(void)
+{
+    nes_mod_register_function_entry_plugin("mm6.intro9.show", 0x80C5, on_boss_show);
+    nes_mod_register_function_entry_plugin("mm6.intro9.sprites", 0xE1E1, on_sprites);
+    nes_mod_register_savestate_hook("mm6.intro9", ss_get, ss_set);
+    nes_mod_register_savestate_validator("mm6.intro9", ss_valid);
+}

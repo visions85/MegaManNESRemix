@@ -24,6 +24,7 @@
 #include "mm6_wily4.h"
 #include "mm6_scene4.h"
 #include "mm6_wily1.h"
+#include "mm6_wily9.h"   /* [MM9] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_scene1.h"
 #include "mm6_hub.h"   /* [HUB] */
@@ -52,7 +53,7 @@ static int page_there(int page)
 {
     if (page == PAGE_HUB) return mm6_crossover_stage_ready(MM6X_HUB);
     if (page == PAGE_MM9) {
-        for (int s = 0; s < MM6X_MM9_STAGES; ++s) if (mm6_crossover_stage_ready(MM6X_MM9_FIRST + s)) return 1;
+        for (int s = 0; s < MM6X_MM9_RMS; ++s) if (mm6_crossover_stage_ready(MM6X_MM9_FIRST + s)) return 1;
         return 0;
     }
     return page >= 1 && page <= PAGE_MM6;
@@ -116,7 +117,8 @@ static const int8_t k_mm9_stage[9] = {7, 4, 1, 3, -1, 6, 2, 0, 5};
 static int cell_stage(int page, int cell)
 {
     if (cell < 0 || cell > 8) return -1;
-    if (page == PAGE_MM9) return k_mm9_stage[cell] < 0 ? -1 : MM6X_MM9_FIRST + k_mm9_stage[cell];
+    if (page == PAGE_MM9 && cell == 4) return mm6_wily9_cell_stage(cell);   /* its castle */
+    if (page == PAGE_MM9) return MM6X_MM9_FIRST + k_mm9_stage[cell];
     int w3 = page == 3 ? mm6_wily3_cell_stage(cell) : -2;   /* [S3] MM3's Doc / Break Man / castle tiers */
     if (w3 != -2) return w3;
     int w4 = page == 4 ? mm6_wily4_cell_stage(cell) : -2;   /* [S4] MM4's centre: the castle */
@@ -651,6 +653,9 @@ static void draw_page(int page)
                     nt_write(17, 11, S.nametable + 17 * 32 + 11, 10);
                     nt_write(18, 11, S.nametable + 18 * 32 + 11, 10);
                 }
+            } else if (page == PAGE_MM9 && mm6_wily9_unlocked()) {   /* [MM9] its castle */
+                nt_text(17, 11, 20, 16, "DR.WILY");
+                nt_text(18, 11, 20, 16, mm6_wily9_cleared() ? "CLEAR" : "CASTLE");
             } else if (page == PAGE_HUB) {                           /* [HUB] the room: progress, or what opens it */
                 char t[16];
                 if (mm6_hub_unlocked()) snprintf(t, sizeof t, "%d OF %d", mm6_hub_won_count(), MM6_HUB_RMS);
@@ -761,7 +766,7 @@ static int playable(int page, int cell)
 {
     if (page == PAGE_HUB) return cell == 4 && mm6_hub_unlocked();   /* [HUB] */
     if (cell == 4) return page == PAGE_MM6 || (page == PAGE_MM2 && mm6_wily2_unlocked()) || (page == 3 && mm6_wily3_tier() >= 2) ||
-                          (page == 4 && mm6_wily4_unlocked()) || (page == 1 && mm6_wily1_unlocked()) || (page == 5 && mm6_wily5_unlocked());   /* [S4] [S1] [S5] */
+                          (page == 4 && mm6_wily4_unlocked()) || (page == 1 && mm6_wily1_unlocked()) || (page == 5 && mm6_wily5_unlocked()) || (page == PAGE_MM9 && mm6_wily9_unlocked());   /* [S4] [S1] [S5] [MM9] */
     if (page == PAGE_MM6) return 1;
     return mm6_crossover_stage_ready(cell_stage(page, cell));
 }
@@ -830,7 +835,8 @@ static int on_input(uint16_t addr)
     if (S.page == 4 && mm6_wily4_reveal_step()) cyc_mod_poke(0x42, 0);   /* [S4] MM4's reveal plays: input ignored */
     if (S.page == 5 && mm6_wily5_flash_step()) cyc_mod_poke(0x42, 0);    /* [S5] MM5's centre flash plays (C5): input ignored */
     if ((S.page == PAGE_MM2 && mm6_wily2_unlocked()) || (S.page == 3 && mm6_wily3_tier() >= 2) || (S.page == 4 && mm6_wily4_unlocked()) ||
-        (S.page == 1 && mm6_wily1_unlocked()) || (S.page == 5 && mm6_wily5_unlocked()) || (S.page == PAGE_HUB && mm6_hub_unlocked()))   /* [S1] [S5] [HUB] */
+        (S.page == 1 && mm6_wily1_unlocked()) || (S.page == 5 && mm6_wily5_unlocked()) || (S.page == PAGE_HUB && mm6_hub_unlocked()) ||
+        (S.page == PAGE_MM9 && mm6_wily9_unlocked()))   /* [S1] [S5] [HUB] [MM9] */
         cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00);
     else cyc_mod_remove_prg_read_override(CENTRE_OFF);
     inject_sprites();

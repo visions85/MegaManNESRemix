@@ -26,7 +26,14 @@
 #include "mm6_crossover9.h"
 #include "mm6_music9.h"
 #include "mm6_select.h"
+#include "mm6_boss2w.h"
+#include "mm6_wily9.h"
+#include "mm6_wily9h.h"
+#include "mm6_boss4w.h"
+#include "mm6_boss5w.h"
 #include "mm6_shop.h"
+#include "mm6_weapons.h"
+#include "mm6_tanks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,8 +43,9 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
        T_BUWN0, T_BUWN1, T_BUWN2, T_BUWN3, T_WARP, T_SWING, T_MOVE, T_ROLL, T_BUB_A, T_BUB_B, T_BUB_G, T_LAVA, T_DRAW, T_UTU, T_PIERO,
        T_MET, T_SHIELD, T_TELLY, T_DISC, T_WELDER, T_JOE, T_WALLC, T_SHADOW, T_NINJA, T_OCTOPUS,
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
-       T_WHEEL, T_TOTEM, T_TOTEM_G };   /* our kind numbers (Mm2Kind.type) */
-enum { MAXK = 96, MAXF = 1024, MAXS = 32768, MAXT = 4096, MAXO = 96, MAXR = 32, MAXC = 12288, MAXID = 256, MAXV = 1792 };
+       T_WHEEL, T_TOTEM, T_TOTEM_G,
+       T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY };   /* our kind numbers (Mm2Kind.type) */
+enum { MAXK = 192, MAXF = 2048, MAXS = 65536, MAXT = 4096, MAXO = 96, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
  * row[g]: the sprite colour row of colours 4g+1 .. 4g+3 (2 / 3: the room's, 1: MM6's own black / white / skin, | OWN:
@@ -89,6 +97,15 @@ static const struct {
     {0x01022b00u, T_WHEEL, 10, 12, 0x62, "MM9 hopping wheel", 2, 2, -6, {0, 0, 2 | OWN, 3 | OWN}, 0x380, 0, -1, 0},
     {0x01022c00u, T_TOTEM, 10, 32, 0x63, "MM9 fire totem", 4, 2, -16, {1, 0, 3 | OWN, 2 | OWN}, 0xF00000, 0, -1, 0},
     {0x01022c01u, T_TOTEM_G, 10, 32, 0x63, "MM9 fire totem (green)", 4, 2, -16, {1, 0, 3 | OWN, 2 | OWN}, 0xF00000, 0, -1, 0, 1},
+    /* Wily's castle (mm6_castle9x.h) */
+    {0x01021b00u, T_POLICE, 26, 36, 0x28, "MM9 police robot", 10, 5, -18, {0, 0, 2 | OWN, 0}, 0x2000, 0, -1, 0},
+    {0x01021b01u, T_POLICE_G, 26, 36, 0x28, "MM9 police robot (green)", 10, 5, -18, {0, 0, 2 | OWN, 0}, 0x2000, 0, -1, 0, 1},
+    {0x01050f00u, T_PROP, 48, 24, 0x36, "MM9 propeller platform", 0x7F, 0, 12, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
+    {0x01050100u, T_BRICK, 32, 32, 0, "MM9 breakable block", 0x7F, 0, 0, {0, 0, 0, 0}, 0, 0, -1, 0},
+    {0x01021d00u, T_PAINTER, 29, 20, 0x2B, "MM9 painting robot", 1, 2, -3, {0, 3 | OWN, 2 | OWN, 0}, 0, 0, -1, 0},
+    {0x01050300u, T_BEAM, 5, 16, 0x18, "MM9 beam", 0x7F, 4, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
+    {0x01050600u, T_FLOW, 32, 32, 0x64, "MM9 lava across the room", 0x7F, 0, 0, {0, 2 | OWN, 0, 0}, 0, 0, -1, 0},
+    {0x01020001u, T_MET_UP, 16, 14, 0x02, "MM9 Met under a 1-UP", 1, 2, -5, {1, 0, 0, 1}, 0, 0, 0, 25},
     /* gimmicks (mm6_gimmicks9x.h); an id's low byte that is a parameter is masked by type_of() */
     {0x01050900u, T_BUWN0, 16, 16, 0x27, "MM9 appearing block 0", 0x7F, 0, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
     {0x01050901u, T_BUWN1, 16, 16, 0x27, "MM9 appearing block 1", 0x7F, 0, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
@@ -113,14 +130,22 @@ static const struct {
     {0xFFFFFFF5u, T_SPLASH, 14, 29, 0x3A, "Splash Woman", 28, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
     {0xFFFFFFF6u, T_PLUG, 14, 28, 0x3D, "Plug Man", 28, 4, -13, {0, 0, 2 | OWN, 3 | OWN}, 0x3C000, 0, -1, 0},
     {0x01010200u, T_DRAGON, 41, 27, 0x33, "MM9 dragon", 15, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
+    {0xFFFFFFE0u, T_PUSHER, 25, 28, 0x35, "MM9 totems and spiked balls", 28, 0, -14, {0, 0, 2 | OWN, 3 | OWN}, 0x1FE00000, 0, -1, 0},   /* (no spawn either: k_guard) */
+    {0xFFFFFFE1u, T_SHARK, 24, 48, 0x2D, "MM9 shark", 28, 0, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
+    {0xFFFFFFE1u, T_WILY, 42, 27, 0x48, "MM9 Wily Machine", 28, 0, 0, {0, 0, 2, 3}, 0, 0, -1, 0},   /* (wily_draw sets its rows) */
+    {0xFFFFFFE2u, T_TWIN, 14, 14, 0x50, "MM9 Twin Devil", 28, 0, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
+    {0x01051200u, T_GATE, 8, 8, 0x4F, "MM9 teleporter light", 0x7F, 0, 0, {0, 2 | OWN, 0, 0}, 0, 0, -1, 0},
     {0x01010800u, T_STONE, 32, 32, 0x3E, "MM9 stone head", 15, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
+typedef unsigned __int128 Kinds;                         /* a bit per k_type entry (128 at most: Stage.flip too) */
+_Static_assert(sizeof k_type / sizeof k_type[0] <= 128, "Kinds");
 /* the type whose id's low bits are a parameter (warp number, distance and speed, direction) */
 static uint32_t type_of(uint32_t id)
 {
     uint32_t f = id & 0xFFFFFF00u;
-    if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u) return f;
+    if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
+    if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
@@ -134,8 +159,10 @@ int mm6_en9x_item(uint8_t type)
     switch (type) {
     case T_ITEM + 0: return 0x38;                       /* small / large life */
     case T_ITEM + 1: return 0x39;
-    case T_ITEM + 3: return 0x4A;                       /* large weapon energy */
+    case T_ITEM + 2: return 0x49;                       /* small / large weapon energy */
+    case T_ITEM + 3: return 0x4A;
     case T_ITEM + 4: return 0x37;                       /* 1-UP */
+    case T_ITEM + 5: case T_ITEM + 6: return 0x1D;      /* E-tank, M-tank (mm6_tanks.c) */
     case T_ITEM + 7: case T_ITEM + 8: return mm6_shop_loaded() ? 0x1D : -1;
     default: return -1;
     }
@@ -216,7 +243,7 @@ static struct {
     Mm2Room room[MAXR];
     uint16_t kind[30];
     uint8_t par[MAXO], par2[MAXO];                       /* per object: its id's low byte, its type record's parameter */
-    uint8_t flip[64];                                    /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
+    uint8_t flip[128];                                   /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
     uint16_t vt[MAXV], nvt;                              /* the tiles loaded as they are needed (mm6_en9x_dma): number -> s_chr tile */
     uint8_t keep[MAXR][12];                              /* per room: sprite tiles $A0-$FF it must not use (a bit each) */
     uint8_t ok;
@@ -234,19 +261,22 @@ const Mm2Anim *mm6_en9x_anim(unsigned i) { return i - MM6_EN9X_ABASE < s_na ? &s
 const Mm2Tile *mm6_en9x_tile(unsigned i) { return i - MM6_EN9X_TBASE < s_nt ? &s_tile[i - MM6_EN9X_TBASE] : NULL; }
 const uint8_t *mm6_en9x_chr(void) { return s_chr; }
 
-/* Concrete Shot's sprite set: colours 1-3 as they are, the highlight (6) as the light one */
+/* The sprite sets of MM9's weapons, one after another (gen_weapon_data.py has the same order): Concrete Shot, then weapons
+ * 51-57. Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those have MM6's other palette) */
 const uint8_t *mm6_en9x_weapon_chr(void)
 {
-    enum { SET_WPN = 0x108, N = 24 };
-    static uint8_t chr[N * 16];
+    static const struct { uint16_t set; uint8_t n; } k[8] = {{0x108, 24}, {0x101, 23}, {0x102, 15}, {0x103, 18}, {0x104, 8}, {0x105, 15}, {0x106, 10}, {0x107, 4}};
+    static uint8_t chr[117 * 16];
     static int done;
-    uint32_t n;
-    const uint8_t *f = part(F_FNT, SET_WPN, &n);
-    if (!f || n < 12 + N * 32) return NULL;                /* (no palette: its header is 12 bytes) */
-    for (int i = 0; i < N * 64 && !done; ++i) {
-        unsigned c = f[12 + i / 2] >> (i & 1 ? 4 : 0) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
-        uint8_t *t = chr + i / 64 * 16 + (i >> 3 & 7);
-        t[0] |= (uint8_t)((v & 1) << bit); t[8] |= (uint8_t)((v >> 1 & 1) << bit);
+    for (int s = 0, base = 0; s < 8; base += k[s++].n) {
+        uint32_t n;
+        const uint8_t *f = part(F_FNT, k[s].set, &n);
+        if (!f || n < 12 + k[s].n * 32u) return NULL;      /* (no palette: its header is 12 bytes) */
+        for (int i = 0; i < k[s].n * 64 && !done; ++i) {
+            unsigned c = f[12 + i / 2] >> (i & 1 ? 4 : 0) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
+            uint8_t *t = chr + (base + i / 64) * 16 + (i >> 3 & 7);
+            t[0] |= (uint8_t)((v & 1) << bit); t[8] |= (uint8_t)((v >> 1 & 1) << bit);
+        }
     }
     done = 1;
     return chr;
@@ -279,13 +309,14 @@ static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
 /* Frame `frame` of sprite set `set` as the kind's next frame. A sprite is a block of (8 << (size >> 3 & 3)) x
  * (8 << (size & 3)) px, size bit 7 = flipped in x, bit 6 in y; its tiles run row by row. A tile with colours of two
  * rows becomes two sprites. A sprite's tile number is for now its place in the kind's list ids[] (*nid long). */
+static int s_row0;                                       /* 1: row 0 (Mega Man's own colours) is drawn too; else a 0 in row[] = left out */
 static int make_frame(unsigned set, unsigned frame, int dy, const uint8_t row[4], uint16_t ids[MAXID], int *nid)
 {
     uint32_t nd, nf;
     const uint8_t *d = part(F_DAT, set, &nd), *f = part(F_FNT, set, &nf);
     if (!d || !f || nd < 8 || nf < 20 || s_nf == MAXF) return 0;
-    uint32_t lay = be32(d) + 4, tiles = be16(f + 4) * 8u;
-    if (lay + 4 * (frame + 1) > nd || 20 + tiles > nf) return 0;
+    uint32_t lay = be32(d) + 4, tiles = be16(f + 4) * 8u, hdr = be32(f) == 12 ? 12 : 20;   /* (Mega Man's set has no palette) */
+    if (lay + 4 * (frame + 1) > nd || hdr + tiles > nf) return 0;
     const uint8_t *e = d + lay + 4 * frame;
     uint32_t at = lay + be16(e);
     if (at + 6u * e[2] > nd) return 0;
@@ -296,10 +327,10 @@ static int make_frame(unsigned set, unsigned frame, int dy, const uint8_t row[4]
         int cols = 1 << (sp[2] >> 3 & 3), rows = 1 << (sp[2] & 3);
         if (sp[3]) return 0;
         for (int c = 0; c < cols * rows; ++c)
-            for (int r = 1; r < 4; ++r) {
+            for (int r = !s_row0; r < 4; ++r) {
                 uint32_t src = (be16(sp) + (unsigned)c) * 32u;
                 if (src + 32 > tiles) return 0;
-                int id = add_tile(f + 20 + src, row, r), j = 0;
+                int id = add_tile(f + hdr + src, row, r), j = 0;
                 if (id == -1) continue;
                 if (id < 0 || s_ns == MAXS) return 0;
                 while (j < *nid && ids[j] != id) ++j;
@@ -324,6 +355,7 @@ static int frame_dy(int t, unsigned i)
     return own ? 0 : -k_type[t].cy;
 }
 /* The kind of k_type[t]: every frame of its sprite set. 0 = not decoded. */
+enum { TURNS = 5 };                                      /* T_ROLL: its last frames */
 static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
 {
     uint32_t nd;
@@ -355,6 +387,18 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
         }
         ++kd->frames;
     }
+    if (k_type[t].type == T_ROLL) {                      /* TURNS more: Mega Man going round the rope (his set, frames 26-30; the last three upside down) */
+        static const uint8_t own[4] = {0, 1, 1, 1};      /* (colours 9-15: none) */
+        for (unsigned i = 0; i < TURNS; ++i) {
+            s_row0 = 1;
+            int ok = make_frame(0x140, 26 + i, 0, own, ids, nid);
+            s_row0 = 0;
+            if (!ok) return 0;
+            const Mm2Frame *fr = &s_frame[s_nf - 1];
+            for (unsigned q = 0; q < fr->n && i >= 2; ++q) { Mm2Spr *sp = &s_spr[fr->spr - MM6_EN9X_SBASE + q]; sp->y = (int8_t)(-8 - sp->y); sp->attr ^= 0x80; }
+        }
+        kd->frames = (uint8_t)(kd->frames + TURNS);
+    }
     Mm2Anim *a = &s_anim[s_na++];
     a->id = 0; a->first = 0; a->n = kd->frames;
     s_kt[s_nk] = (uint8_t)t;
@@ -371,11 +415,11 @@ enum { EB_X = 64, EB_Y = 72, EB_W = 104, EB_H = 80, EF_BEAM = 0, EF_BALL = 3, EF
 static uint8_t s_ele_body[12][EB_H][EB_W];               /* 0 nothing, 1-3 colours 9-11; [y + EB_Y][x + EB_X] */
 static struct { uint16_t ids[8][MAXID]; int n[8], off[8], base; } s_ele[2];   /* [0] T_ELE, [1] T_ELE_B */
 static int s_left = EB_X, s_up = EB_Y;                                  /* columns / rows of the canvas before the origin */
-static int layout_canvas(unsigned set, unsigned frame, uint8_t c[EB_H][EB_W])
+/* a picture of a set, its origin at x0, y0, over what is in c (cw x ch): MM9's 16 colours, 0 nothing */
+static int layout_put(unsigned set, unsigned frame, uint8_t *c, int cw, int ch, int x0, int y0)
 {
     uint32_t nd, nf;
     const uint8_t *d = part(F_DAT, set, &nd), *f = part(F_FNT, set, &nf);
-    memset(c, 0, EB_H * EB_W);
     if (!d || !f || nd < 8 || nf < 20) return 0;
     uint32_t lay = be32(d) + 4, tiles = be16(f + 4) * 8u;
     if (lay + 4 * (frame + 1) > nd || 20 + tiles > nf) return 0;
@@ -390,11 +434,16 @@ static int layout_canvas(unsigned set, unsigned frame, uint8_t c[EB_H][EB_W])
             for (int x = 0; x < w; ++x) {
                 const uint8_t *t = f + 20 + (be16(sp) + (unsigned)(y / 8 * (w / 8) + x / 8)) * 32u;
                 int v = t[y % 8 * 4 + x % 8 / 2] >> (x & 1 ? 4 : 0) & 15;
-                int X = (int8_t)sp[4] + (sp[2] & 0x80 ? w - 1 - x : x) + s_left, Y = (int8_t)sp[5] + (sp[2] & 0x40 ? h - 1 - y : y) + s_up;
-                if (v && X >= 0 && X < EB_W && Y >= 0 && Y < EB_H) c[Y][X] = (uint8_t)v;
+                int X = (int8_t)sp[4] + (sp[2] & 0x80 ? w - 1 - x : x) + x0, Y = (int8_t)sp[5] + (sp[2] & 0x40 ? h - 1 - y : y) + y0;
+                if (v && X >= 0 && X < cw && Y >= 0 && Y < ch) c[Y * cw + X] = (uint8_t)v;
             }
     }
     return 1;
+}
+static int layout_canvas(unsigned set, unsigned frame, uint8_t c[EB_H][EB_W])
+{
+    memset(c, 0, EB_H * EB_W);
+    return layout_put(set, frame, c[0], EB_W, EB_H, s_left, s_up);
 }
 static int make_elephant(int s, int t, int *nid)
 {
@@ -593,7 +642,10 @@ static int make_master(int s, int t)
     const uint8_t *d = part(F_DAT, k_type[t].set, &nd);
     if (b < 0 || !d || nd < 8 || s_nk == MAXK || be32(d) + 6 > nd) return 0;
     const int dragon = k_type[t].type == T_DRAGON;
-    const unsigned frames = dragon ? DRAGON_PICS : be16(d + be32(d) + 4) / 4u, nin = k_master[b].nintro;
+    const unsigned all = dragon ? DRAGON_PICS : be16(d + be32(d) + 4) / 4u, nin = k_master[b].nintro;
+    const int twin = k_type[t].type == T_TWIN;         /* (the rest of the two's sets is only drawn into the background) */
+    const int wily = k_type[t].type == T_WILY;
+    const unsigned frames = wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
     if (!frames || frames > 32 || s_nf + frames + nin > MAXF) return 0;
     Mm2Kind *kd = &s_kind[s_nk];
     memset(kd, 0, sizeof *kd);
@@ -605,7 +657,8 @@ static int make_master(int s, int t)
         fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
         if (k_master[b].unused >> i & 1) continue;
         s_up = k_master[b].up;
-        int ok = dragon ? dragon_canvas(i, raw) : layout_canvas(k_type[t].set, i, raw), least = 1 << 30, gy[4] = {0};
+        int ok = dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
+        if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
         s_up = EB_Y;
         if (!ok) return 0;
         for (int way = 0; way < 27; ++way) {             /* black's, white's and the third colour's row */
@@ -691,7 +744,7 @@ static int want_rows(int s, int t, uint8_t pal[2][3], uint8_t have[2])
     return ok;
 }
 /* the kinds that cannot have their own colours with the others of their page (and the next), all pages of a stage */
-static int row_clashes(int s, const uint64_t *near, int pages)
+static int row_clashes(int s, const Kinds *near, int pages)
 {
     int n = 0;
     for (int q = 0; q < pages; ++q) {
@@ -714,12 +767,47 @@ static void box(Obj *o, int cls, int damage, int w, int h);
 #define SFX9(id, mm6) do { if (!mm6_music9_sfx(id)) SOUND(mm6); } while (0)
 #include "mm6_gimmicks9x.h"
 
+static Mm2Kind *new_kind(int s, int t, int frames)
+{
+    if (s_nk == MAXK) return NULL;
+    Mm2Kind *kd = &s_kind[s_nk];
+    memset(kd, 0, sizeof *kd);
+    kd->type = k_type[t].type; kd->game = 9; kd->name = k_type[t].name; kd->hp = k_type[t].hp; kd->contact = k_type[t].contact; kd->buster = 1;
+    kd->hit_w = k_type[t].w; kd->hit_h = k_type[t].h;
+    kd->frame = (uint16_t)(MM6_EN9X_FBASE + s_nf); kd->frames = (uint8_t)frames; kd->anim = (uint16_t)(MM6_EN9X_ABASE + s_na); kd->nanims = 1;
+    Mm2Anim *a = &s_anim[s_na++];
+    a->id = 0; a->first = 0; a->n = (uint8_t)frames;
+    s_kt[s_nk] = (uint8_t)t;
+    s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
+    return kd;
+}
+static int make_blank(int s, int t)                      /* one empty picture */
+{
+    if (s_nf == MAXF || !new_kind(s, t, 1)) return 0;
+    s_frame[s_nf].spr = MM6_EN9X_SBASE + s_ns; s_frame[s_nf].n = 0; s_frame[s_nf++].dur = 8;
+    return 1;
+}
+/* The Met under a 1-UP: the 1-UP alone, raised with the Met under it, the pellet. (Set 1 has Mega Man's colours: row 0) */
+static int make_met_up(int s, int t, uint16_t ids[MAXID], int *nid)
+{
+    static const uint8_t up[4] = {0, 1, 1, 1}, row1[4] = {1, 1, 1, 1};
+    const int dy = -k_type[t].cy;
+    if (!new_kind(s, t, 3)) return 0;
+    s_row0 = 1;
+    int ok = make_frame(1, 13, dy, up, ids, nid) && make_frame(1, 14, dy, up, ids, nid);
+    s_row0 = 0;
+    if (!ok || !make_frame(2, 3, dy, k_type[t].row, ids, nid)) return 0;
+    --s_nf; s_frame[s_nf - 1].n = (uint8_t)(s_frame[s_nf - 1].n + s_frame[s_nf].n);   /* (their sprites follow each other) */
+    return make_frame(0, 25, 0, row1, ids, nid);
+}
+
+static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY}};
 static int build(int s)
 {
     const M4Layout *L = mm6x9_layout(s);
     memset(&s_st[s], 0, sizeof s_st[s]);
     Mm2Stage *g = &s_st[s].def;
-    static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete"};
+    static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4"};
     g->name = names[s];
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
@@ -728,14 +816,14 @@ static int build(int s)
     if (p < 16 || p > end || end > n) return 0;
     int kind_of[NTYPE], nid[NTYPE] = {0}, base[NTYPE];
     static uint16_t ids[NTYPE][MAXID];
-    uint64_t on[M4_MAX_PAGES] = {0}, in[MAXR] = {0};      /* the kinds placed on a page / drawn in a room */
+    Kinds on[M4_MAX_PAGES] = {0}, in[MAXR] = {0};      /* the kinds placed on a page / drawn in a room */
     for (int t = 0; t < NTYPE; ++t) kind_of[t] = -1;
     for (; p + 8 <= end; p += 8) {
         unsigned x = be16(w + p + 2), y = be16(w + p + 4), ty = be16(w + p + 6);
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
         uint32_t id = be32(w + 16 + 12 * ty);
-        while (t < NTYPE && k_type[t].id != type_of(id) + (id == 0x01022c00u && w[16 + 12 * ty + 4] == 1)) ++t;
+        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u) && w[16 + 12 * ty + 4] == 1)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
         if (!item && t == NTYPE) continue;               /* not here yet */
@@ -747,9 +835,18 @@ static int build(int s)
         if (item) continue;
         if (kind_of[t] < 0) {
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
-        on[page] |= 1ull << t;
+        on[page] |= (Kinds)1 << t;
+    }
+    for (unsigned i = 0; i < sizeof k_guard / sizeof k_guard[0]; ++i) {   /* the castle's bosses: MM9 makes them at their doors */
+        int t = 0;
+        if (k_guard[i].s != s || g->nobj == MAXO) continue;
+        while (k_type[t].type != k_guard[i].type) ++t;
+        Mm2Obj *o = &s_st[s].obj[g->nobj++];
+        o->screen = k_guard[i].page; o->x = 128; o->y = 120; o->type = k_guard[i].type;
+        if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_master(s, t)) return 0; }
+        on[k_guard[i].page] |= (Kinds)1 << t;
     }
     if (!g->nobj) return 0;
     for (int t = 0; t < NTYPE; ++t) {                    /* the Robot Master: MM6's intro puts him in the last room */
@@ -757,10 +854,10 @@ static int build(int s)
         if (s == 7 ? k_type[t].type != T_CONC : b < 0 || k_master[b].stage != s || !k_master[b].nintro) continue;
         kind_of[t] = (int)s_nk;
         if (!(s == 7 ? make_concrete(s, t, ids[t], &nid[t]) : make_master(s, t))) return 0;
-        on[L->pages - 1] |= 1ull << t;
+        on[L->pages - 1] |= (Kinds)1 << t;
     }
     /* Which kinds use rows 2 and 3 the other way round: while a swap of one kind saves a colour clash */
-    uint64_t near[M4_MAX_PAGES];
+    Kinds near[M4_MAX_PAGES];
     for (int q = 0; q < L->pages; ++q) near[q] = on[q] | (q + 1 < L->pages && L->section[q + 1] == L->section[q] ? on[q + 1] : 0);
     for (int best = row_clashes(s, near, L->pages), go = 1; best && go;) {
         go = 0;
@@ -784,7 +881,7 @@ static int build(int s)
      * which shows beside it, get along with the colours so far */
     for (int q = 0; q < L->pages; ++q) {
         Mm2Room *rm = g->nrooms ? &s_st[s].room[g->nrooms - 1] : NULL;
-        uint64_t k = on[q] | (q + 1 < L->pages && L->section[q + 1] == L->section[q] ? on[q + 1] : 0);
+        Kinds k = on[q] | (q + 1 < L->pages && L->section[q + 1] == L->section[q] ? on[q + 1] : 0);
         static uint8_t have[2];
         uint8_t pal[2][3], h[2];
         int ok = rm && L->section[rm->first] == L->section[q];
@@ -813,7 +910,7 @@ static int build(int s)
      * tiles by a number (256 up) whose high bits are in bits 2-4 of the sprite's attributes, which neither MM6 nor the
      * NES looks at: mm6_en9x_dma turns it into a tile that is in CHR-RAM when the sprites are sent. */
     for (int t = 0; t < NTYPE; ++t) {
-        uint64_t with = 0;
+        Kinds with = 0;
         if (kind_of[t] < 0) continue;
         const Mm2Kind *kd = &s_kind[kind_of[t]];
         if (master_of(kd->type) >= 0) continue;          /* (numbered already) */
@@ -862,8 +959,8 @@ static int build(int s)
             for (int i = 0; i < fixed; ++i, ++s_nt, ++rm->ntiles) { s_tile[s_nt].tile = (uint8_t)(0xA0 + base[t] + i); s_tile[s_nt].off = ids[t][i] * 16u; }
         }
         if (getenv("MM6X_DEBUG"))
-            fprintf(stderr, "[enemies9x] %s: pages %d-%d kinds %03llX, %u tiles, colours %02X %02X %02X / %02X %02X %02X\n", g->name, rm->first, rm->last,
-                    (unsigned long long)in[r], rm->ntiles, rm->pal[0][0], rm->pal[0][1], rm->pal[0][2], rm->pal[1][0], rm->pal[1][1], rm->pal[1][2]);
+            fprintf(stderr, "[enemies9x] %s: pages %d-%d kinds %llX:%016llX, %u tiles, colours %02X %02X %02X / %02X %02X %02X\n", g->name, rm->first, rm->last,
+                    (unsigned long long)(in[r] >> 64), (unsigned long long)in[r], rm->ntiles, rm->pal[0][0], rm->pal[0][1], rm->pal[0][2], rm->pal[1][0], rm->pal[1][1], rm->pal[1][2]);
     }
     if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %u rooms, %u objects, %u kinds, %u tiles loaded as needed\n", g->name, g->nrooms, g->nobj, g->nkinds, s_st[s].nvt);
     for (unsigned i = 0; i < g->nkinds && getenv("MM6X_DEBUG"); ++i) {
@@ -1542,6 +1639,8 @@ static void ai_elephant(Obj *o)
         return;
     }
     box(o, 1, 5, 64, 56); o->hidden = 0;
+    if ((R(O_INBOX + o->slot) >> 4) == 0xE && mm6_weapons_selected() >= 50)   /* MM9's own weapons: Plug Ball 3, the others 1 */
+        W(O_INBOX + o->slot, mm6_weapons_selected() == 57 ? 0xE3 : 0xE1);
     int hit = en_take_hits(o);
     if (hit == 1) m[SR_FLASH] = 3;
     o->flash = 0;                                        /* (the body cannot blink: it turns white) */
@@ -1882,12 +1981,57 @@ void mm6_en9x_boss_dma(void)
 }
 
 #include "mm6_robots9x.h"
+#include "mm6_castle9x.h"
+/* The castle: two kinds of a page (or of neighbours) that want sprite row 2 or 3 in different colours. The room has one kind's;
+ * while only others are in view the row gets theirs. (Leaves the row alone unless it shows one of the page's kinds: fades) */
+static void view_colours(int k, int s)
+{
+    const int cam = R(0x57) << 8 | R(0x56);
+    uint8_t have[2] = {0, 0}, want[2][3];
+    for (int slot = FIRST_SLOT; slot <= LAST_SLOT; ++slot) {
+        const int type = en_slot_kind(slot), sx = px(en_get_x(slot)) - cam;
+        int t = 0;
+        if (type < 0 || sx < -16 || sx > 272) continue;
+        while (t < NTYPE && k_type[t].type != type) ++t;
+        for (int g = 0; t < NTYPE && g < 4; ++g) {
+            const int r = row_of(s, t, g) - 2;
+            uint8_t c[3];
+            if (!(k_type[t].row[g] & OWN) || r < 0 || have[r] == 2 || !set_colours(t, g, c)) continue;
+            int same = 1;
+            for (int i = 0; i < 3; ++i) same &= R(0x0379 + r * 4 + i) == c[i];
+            if (same) have[r] = 2;                       /* somebody in view has the colours that are there */
+            else if (!have[r]) { memcpy(want[r], c, 3); have[r] = 1; }
+        }
+    }
+    for (int r = 0; r < 2; ++r) {
+        int planned = 0;
+        for (int t = 0; have[r] == 1 && t < NTYPE && !planned; ++t)
+            for (int g = 0; g < 4 && !planned; ++g) {
+                uint8_t c[3];
+                if (!(k_type[t].row[g] & OWN) || row_of(s, t, g) - 2 != r || !set_colours(t, g, c)) continue;
+                planned = 1;
+                for (int i = 0; i < 3; ++i) planned &= R(0x0379 + r * 4 + i) == c[i];
+            }
+        if (!planned) continue;
+        for (int i = 0; i < 3; ++i) W(0x0379 + r * 4 + i, want[r][i]);
+        W(0x46, 1);
+    }
+    (void)k;
+}
 #include "mm6_masters9x.h"
+#include "mm6_castleboss9x.h"
 
 AiFn mm6_ai9(uint8_t type)
 {
     switch (type) {
-    case T_MET: return ai_met;
+    case T_MET: case T_MET_UP: return ai_met;
+    case T_POLICE: case T_POLICE_G: return ai_police;
+    case T_PROP: return ai_propeller;
+    case T_BRICK: return ai_brick;
+    case T_PAINTER: return ai_painter;
+    case T_BEAM: return ai_beam;
+    case T_GATE: return ai_gate;
+    case T_FLOW: return ai_flow;
     case T_SHIELD: return ai_shield;
     case T_TELLY: return ai_telly;
     case T_DISC: return ai_disc;
@@ -1939,6 +2083,10 @@ AiFn mm6_ai9(uint8_t type)
     case T_PLUG: return ai_plug;
     case T_DRAGON: return ai_dragon;
     case T_STONE: return ai_stone;
+    case T_PUSHER: return ai_pusher;
+    case T_SHARK: return ai_shark;
+    case T_TWIN: return ai_twin;
+    case T_WILY: return ai_wily;
     default: return NULL;
     }
 }

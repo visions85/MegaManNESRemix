@@ -79,8 +79,11 @@ void mm6_weapons_mm5_set_letters(int mask);
 /* the Magnet Beam picked up (savestate, save file), for mm6_save.c */
 int mm6_weapons_mm1_magnet(void);
 void mm6_weapons_mm1_set_magnet(int on);
-int mm6_weapons_concrete(void);               /* [MM9] Concrete Man beaten: weapon 50 owned (save) */
-void mm6_weapons_set_concrete(int on);
+/* [MM9] weapons 50-57 (mm6_wpn9*.c): 50 Concrete Shot, else 51 + the stage slot: 51 Magma Bazooka, 52 Hornet Chaser, 53 Black
+ * Hole Bomb, 54 Tornado Blow, 55 Jewel Satellite, 56 Laser Trident, 57 Plug Ball. The mask of bosses (bit = stage slot)
+ * whose weapon is won (save) */
+int mm6_weapons_mm9(void);
+void mm6_weapons_set_mm9(int mask);
 /* MM1 item $42 touched (the Magnet Beam pickup object, mm6_enemies.c): owned
  * from now on and its energy full (MM1: $5D |= $80, $71 = 28) */
 void mm6_weapons_mm1_magnet_pickup(void);
@@ -144,4 +147,8 @@ int mm6_weapons_foe_can(int k);
 int mm6_weapons_foe_fire(int k, int pad_new, int pad_held);
 int mm6_weapons_foe_shots(int k);
 int mm6_weapons_foe_energy(int k);             /* weapon k's energy (-1 empty); k 0 = MM6's own ($0699; buster: Mega Man's hp) */
+/* [MM9] for the castle's blocks, lava and propellers (mm6_castle9x.h) */
+int mm6_wpn_shot_in(int k, int x0, int y0, int x1, int y1);   /* a flying shot of weapon k in that box (world px): its slot or -1 */
+void mm6_wpn_shot_end(int slot);
+int mm6_wpn9_tornado_age(void);               /* frames since the Tornado Blow, -1 none */
 #endif

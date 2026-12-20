@@ -32,7 +32,14 @@ void mm6x9_frame(int k);                   /* per frame while crossover stage k 
 enum { MM9_LAVA_ROW = 2 };
 typedef struct { int8_t page, x, y; uint8_t lava[4], self[4]; } Mm9Lava;
 const Mm9Lava *mm6x9_lava(int page, int x16, int y16);
-enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
+enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_PAINT = 6, M9_SW_WALL = 7 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
 int mm6x9_switch(int s, int page, int x16, int y16);    /* the cell's switch group, 0 none */
-int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1 */
+int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2 */
+/* Wily 2's painting robots (mm6_castle9x.h): place i of robot v, NULL none: n cells from x on in row y of the stage (16 px) */
+typedef struct { uint8_t v, y, x, n, block; } Mm9Paint;
+const Mm9Paint *mm6x9_paint(int v, int i);
+/* Wily 1's lava across the room: its 4 rows of tiles, [1] flowing to the left; BG row MM9_FLOW_ROW, as stone row 0 */
+enum { MM9_FLOW_ROW = 3 };
+typedef struct { uint8_t body[4], front[2][4], back[2][4]; } Mm9Flow;
+const Mm9Flow *mm6x9_flow(void);
 #endif

@@ -10,7 +10,7 @@ Run: `--mm9-dir DIR --mm2-stage concrete` (or magma, hornet, galaxy, tornado, je
 What is not the same as in Mega Man 9 is listed in [DIFFERENCES.md](DIFFERENCES.md): change it with every change that adds, removes or
 finds a difference.
 
-## State (2026-12-19)
+## State (2026-12-20)
 
 | | |
 |---|---|
@@ -20,12 +20,12 @@ finds a difference.
 | Shop and screws | done (`src/mm6_shop.c`, below) |
 | Enemies | done, all seven kinds (below) |
 | Boss | done: Concrete Man (below) |
-| Weapon | done: Concrete Shot (below) |
+| Weapons | done: Concrete Shot and the other seven bosses' (below) |
 | Music and sounds | done (`src/mm6_music9.c`, below) |
-| Not done in it | his own intro screen (MM6's stock one is shown, with MM9's tune) |
+| Boss intro | done, all eight (`src/mm6_intro9.c`, below) |
 | Stage select | done (`src/mm6_select.c`, below) |
 | Other seven Robot Masters (76-82) | terrain, moving parts, enemies, two mini-bosses and the bosses are done (below). Not played from start to finish; only single rooms and the boss rooms were tested |
-| Wily 1-4 | nothing |
+| Wily 1-4 (84-87) | terrain, floating, moving colours, the enemies they share with the eight stages, songs, flow and save, the castle's own enemies, moving things and items (below). All bosses, Wily 2's mini-boss, Wily 4's teleporters and rematches. Missing: castle map, ending. Tested fight by fight, not played from start to finish |
 
 ## Stage file (stNN.bin, big-endian)
 
@@ -85,7 +85,7 @@ own, and the background follows one frame behind, with the sprites. With the bal
 up to 12 sprites where an NES shows 8, so the ball flickers.
 
 Differs from MM9: one hit box per enemy; kills use MM6's explosion and item roll (MM9's drop table is filled at run time, not
-found), eggs and small birds drop nothing; no reactions to MM9's own weapons; shots use MM6's skin colour row.
+found), eggs and small birds drop nothing; shots use MM6's skin colour row.
 
 Testing: `qa/routes/mm9-concrete.route` was made before the enemies and no longer reaches the boss room (knockback). To reach a room:
 `--mm2-checkpoint 2410:PAGE` with the route line `2450 POKE 04CB EE`.
@@ -121,20 +121,38 @@ An enemy it kills becomes a falling block where it was; one that survives takes 
 - Tiles: sprite set `$108`, 24 tiles after a **12-byte** header (other sets: 20) and no palette. `mm6_en9x_weapon_chr` converts
   them at start. Two tile sets: the rubble and the flying shot do not fit together, so a block that breaks while a shot
   flies shows its cracked picture instead.
-- Ownership is `s9_concrete`, not a bit of the beaten mask (64 bits, stage 83). Save: byte 50, still version 17.
-- Menu: its own column MM9 at the right end, so last in the L / R order.
+- Ownership is `s9_won`, a bit for each MM9 stage, not the beaten mask (64 bits; these are stages 76-83). Save: byte 50, still version 17.
+- Menu: MM9's two columns are at the right end, so last in the L / R order.
 - Differs from MM9: every ordinary enemy up to 40 px wide can become a block (MM9 lists 37 kinds); conveyor belts do not move
   blocks; bosses take buster damage (1), except Galaxy Man, who is weak to it as in MM9 (4).
 - Savestates belong to one build (the engine checks the patched cartridge), so ones from before the weapon do not load.
 - QA: `MM6_WPN_CONCRETE=1` owns it, with `MM6_WPN_EQUIP=50` it stays equipped. With the buster selected the pause menu opens on
   the row above the weapons: a route needs DOWN before LEFT / RIGHT scroll.
 
+## The other seven weapons (51-57)
+
+`src/mm6_wpn9.c`; costs, speeds and powers are in its header comment. 51 Magma Bazooka, 52 Hornet Chaser, 53 Black Hole Bomb,
+54 Tornado Blow, 55 Jewel Satellite, 56 Laser Trident, 57 Plug Ball: 51 + the boss's stage slot. Concrete Man's is 50.
+
+- Pictures: sprite sets `$101`-`$107`, listed in `nines` of `tools/crossover/weapons/gen_weapon_data.py`; the tiles come from the
+  player's files.
+- Boss damage: `k_dmg9` in `src/mm6_weak.c`, read from $80274588. Ordinary enemies take the shot's power.
+- QA: `MM6_WPN_MM9=1` owns all eight, `MM6_WPN_FULL=1` keeps them full, `MM6_WPN_EQUIP=51` to `57`.
+
+## Boss intro
+
+`src/mm6_intro9.c`, from `st_start.bin` (8008B414). The whole picture follows from one tick, so the savestate holds only that. It
+takes over at 3C:80C5 by returning into that routine's own last loop. Without the file MM6's screen comes.
+
+- Trap: the code at 80097CA0-80099048 looks like it but is the weapon-get screen, which shares the file. It is not used: a new weapon is shown on MM6's screen, as for
+  MM1-5 (`on_weapon_get` in `src/mm6_bosses.c`), until every game gets its own.
+
 ## Music and sounds
 
 `src/mm6_music9.c`: a sequencer and sample player for `rockman9.brsar` (NW4R sound archive; its head comment has the format
 and the rules). Not a 2A03: MM9 plays short sampled pulse / triangle loops and drum samples from four sequences a song.
 
-- Songs: the stage, the boss fight, the stage start (also under MM6's boss intro), stage clear, weapon get, game over and the
+- Songs: the stage, the boss fight, the stage start (also under the boss intro), stage clear, weapon get, game over and the
   shop (what played before comes back after it). Asked for by MM6's own requests (`mm9_song_for`, `mm6_music.c`); the other
   stages have theirs, and the MM9 page of the stage select its own theme. The continue screen keeps its random pick of the six games.
 - Effects (`k_se`: the whole table $80280440, u16 sound, u8 channels, u8 priority): the moving parts, all enemies that have one in MM9, the boss, Concrete Shot (in every game's stages), the shop and screw
@@ -154,7 +172,9 @@ and the rules). Not a 2A03: MM9 plays short sampled pulse / triangle loops and d
 `src/mm6_crossover9.c`. `k_cycle` lists stage, set, palette and kind; `cycles_step` runs the clocks, `page_colours` gives the page's 16 colours.
 
 - Most sets just run. Not so: Splash's water goes with the room's depth (map $802785BC); Tornado's clouds go with the sky (five
-  backdrops, $802778A4: clear, two steps, night, storm); Plug's lights are out in rooms x 8-17, y 2-3 ($800A1860).
+  backdrops, $802778A4: clear, two steps, night, storm); Plug's lights are out in rooms x 8-17, y 2-3 ($800A1860); Wily 1's sky goes
+  with the room (`k_zone`, map $80279CAC / $8027D2D1, $800A2060): evening, red, night, lightning.
+- The palette of a set is r7 / $20 at the stage handler's call of $800BB4E8.
 - Trap: MM6's NMI sends graphics ($84, 3E:C79C) only in a frame without a palette upload ($46). One of Galaxy's sets has new colours in
   every frame, so a restart waited forever on a black screen. The clock stands still while $84 is not 0: keep it so.
 - Front: `mm6x9_front(x, y)` says whether an 8 x 8 part is over cells with $200. `on_part9` (hooks `mm6.mm9.front0-3`, where MM6 has
@@ -173,7 +193,7 @@ mini-bosses in `src/mm6_masters9x.h`. The three headers are parts of `src/mm6_en
   and 9 blow).
 - **Warp holes** (Galaxy): the id's fourth byte pairs them (n ^ 1). They use stage bytes 8-13 (`WR_*`), so Galaxy Man may not.
 - **Stage bytes** are 16 per stage and shared by the moving parts, the mini-boss and the boss. Check `WR_*`, `LF_*`, `MS_*`, `STC_*` first.
-- **Limits**: 64 kinds in all (`k_type` is full: the masks are 64 bit), 30 kinds and about 14 KB of sprite layouts per stage. A full bank
+- **Limits**: 128 kinds in all (the masks are 128 bit, `Kinds`), 30 kinds and about 14 KB of sprite layouts per stage. A full bank
   leaves the stage without enemies and prints "sprite bank full"; Hornet Man's is the tightest. Frames that are never shown are left empty.
 
 **Bosses** (`k_master`, `ai_magma` ... `ai_plug`): 28 hp, MM9's moves and speeds; what they shoot is the same kind with phase $80 and up.
@@ -184,11 +204,77 @@ mini-bosses in `src/mm6_masters9x.h`. The three headers are parts of `src/mm6_en
 stone head keeps the far shutter closed, until they are dead. MM9's dragon is 176 x 57 px in 11 sprites: here it is the skull, three
 flames and the tail flame; the spine and legs are left out, and it flickers when its parts share lines.
 
-Not in: the weapons from these bosses and their own intro screens. Two kinds that meet in a room may have to share a colour row: 4 to 10 such
+**Rope platforms** (Tornado, `ai_roll`): one turn in 64 frames while he stands on one. Mega Man himself stays standing on top; a second
+object shows MM9's pictures (set `$140`, frames 26-30) and his own sprite is hidden. Jumping in the lower half lets go.
+
+**Ink** (Splash, `ink_hit`): the octopus' ball gives Mega Man MM9's colour set `$0E` (80076CD8 -> 800B6534) until he takes another weapon
+or starts again. It uses stage bytes 11 and 12, which Splash Woman leaves alone.
+
+Two kinds that meet in a room may have to share a colour row: 4 to 10 such
 clashes a stage (none in Galaxy), printed by `MM6X_DEBUG=1`.
 
 Testing a room: `--mm2-checkpoint 2410:PAGE`, with `2450 POKE 04CB EE`. Where the middle of a page is a pit he falls without dying and enemies
 and warps ignore him: poke $0486 / $04CB / $04B4 (x, y, y page) to solid floor first.
+
+## Wily's castle
+
+Stages 84-87 (`wily9-1` .. `wily9-4` for `--mm2-stage`). Routes [8]-[11] in `k_route`; flow in `src/mm6_wily9.c`, made like `src/mm6_wily5.c`.
+
+- **Way in**: the centre of the MM9 select page, once all eight bosses are beaten. Save version 18: castle beaten, flags, rematches.
+- **Route**: `link` gives ways that do not go to the next page (Wily 2: 18-20, 19-21, 21-28), `loose` the first page reached by teleporter only.
+  Pages: Wily 1 dragon 11, boss door 21, boss 23; Wily 2 mini-boss 9, corridor 26, boss 25-22 (right to left); Wily 3 shafts 3-6 and 15-18,
+  boss 28; Wily 4 teleporters 9, rematches 10-17, last fights 18.
+- **Clear**: every boss calls `mm6_wily9_boss_down`. Trap: $30 is not the player's state, use $94 (0-2: on the ground).
+- **Wily 1's boss** (`ai_pusher` in `src/mm6_castleboss9x.h`; DOL classes 3 / $21 / $2F, set $35): the stage file does not place it, so `k_guard` in
+  `mm6_enemies9x.c` adds it on page 23. Slot 8 owns the bar, four totems, four balls, at most five shots. `pu_draw` draws whatever stands still into the
+  background, into every tile id the room does not use (the camera is locked). The wall's open cells are switch group 7, picture only.
+  Test: `--mm2-checkpoint 2410:22`, walk right. Tornado Blow (weapon 54) is the quickest way to win it.
+- **Wily 4's teleporters and rematches** (`src/mm6_wily9h.c`, like `src/mm6_wily4h.c`; DOL class `$80280310`, links `$80281EB0`, flags `$80280340`):
+  page 9, nine lights (01051200, `ai_gate`), the ninth only when all eight are beaten. A rematch is a guest: `mm6_wily9h_guest` makes `stage_now` /
+  `page_now` in `mm6_enemies.c` answer with the Robot Master's own stage and its last page, so his kinds, sprites, colours and damage are his; all eight
+  together would not fit in one stage's sprite bank (25 KB of 14). The terrain stays Wily 4's (`mm6_crossover_mm2_tile`). `guest()` must also call
+  `mm6_enemies_choose`, or the sprites come from the wrong bank. Won: the large life he leaves is the way back, to the teleporter he was entered by.
+  A death starts at the teleporters with the rematches kept. QA: `MM6_WILY9_MASK=FF` (won ones, hex), `MM6_WILY9_REFIGHT_HP=1`.
+- **Floating** (Wily 3, objects 01051000 / 01051001, DOL 800D2E8C; `float_area`): $48 up against gravity's $40, limit $80 a frame; he cannot walk, each shot pushes
+  him $80 the other way. `on_up9` changes the room at the top as from a ladder. The ladders out are at x $38 (page 6) and x $28 (page 18).
+- **Its own enemies and things** (`src/mm6_castle9x.h`, numbers from the DOL's master table $80280390): police robots 01021b00 (record parameter 1:
+  green), propellers 01050fnn, Trident blocks 01050100, painting robots 01021dnn, beams 01050300, lava across a room 01050600 / 01 / 09 / 0a / 0b,
+  Met under a 1-UP 01020001. Items: 02060002 small weapon energy, 05 E tank, 06 M tank. The low nibble of an attack's type is its weapon: 1 magma,
+  3 black hole, 4 jewel, 5 tornado, 6 trident, 8 concrete.
+- **Cells that change** (`s_alt` in `mm6_crossover9.c`): each has a block id of its own from the top (switch groups 5 blocks, 6 painted floors). Painted
+  floors are pictures without collision. A page in two parts of the map must get the same id in both (`sw_tsa`). Wily 2 needs four parts ({5, 11, 18}).
+  MM6 often shows the next page wrapped in the same nametable: `mm6_crossover_switch` and `en_put_cell` both ask `en_nt_wraps`.
+- **Lava across a room**: background tiles made from sprite set $64 in BG row 3 of pages 14-16; stone is the same tiles in row 0. Broken stone does not
+  restart the cycle: the rest of the stone's time, of the flow and of the wait go by first, as in MM9.
+- **Sprite colours**: `view_colours` gives rows 2 and 3 to the kinds in view (castle only; the other stages keep one choice per page).
+- **Wily 2's shark** (`ai_shark` in `src/mm6_castleboss9x.h`; DOL classes 0 / $1E, sets $2D, $2E): tail, body and head on pages 25, 24, 23, a
+  `k_guard` object on each; page 22 is never entered. `shark_tick` runs once a frame: it composes the parts in view from MM9's pictures
+  (`sk_scene`), fits each 16 x 16 cell to one of three colour rows and writes cells and tiles (`sk_draw`, at most 169 tiles of 253), and
+  holds the camera (`$71`) and Mega Man in the room. State: 15 bytes of stage RAM (`SM_*`). Slot 8 owns the bar and is also what hurts him.
+- **Dying in that fight**: MM6 sets `$71` only from a scroll object, and the corridor (page 26) has none near: `shark_tick` frees it there. The bar's
+  flag `$0642` makes MM6 draw its boss door at the left edge after a restart: `mm6_wily9_stage_begin` clears it in the stages without one.
+- **Wily 2's shutters** (`shutter9w`, `shutters_left`): page 26's left edge and the edge to page 27, switch cells that open and close again.
+- **Wily 3's Twin Devil** (`ai_twin`, `twin_draw` in `src/mm6_castleboss9x.h`; DOL class 14 `$80263760`, code 8002206C, balls class $29 `$802684A0`, set $50):
+  page 28, a `k_guard` object. Two bodies of 12 pieces; every 48 frames one piece turns into a ball and crosses to the other side by fixed lists
+  (order, place); when all 24 are over, the bodies pass each other ($160 a frame). Only the ball with the eye can be hurt. The state is in stage RAM
+  (which places are taken, side, height); byte 0 stays free for the floating rooms.
+- **Wily 3's shutters** (`shutter9f`, `shutters_down`): the last row of pages 26 and 27, the same row again as the top of the page below, and
+  page 27's own first row. All of them must be open before he falls through: a closed cell at the top of the room below crushes him.
+- **Spike gap** (`hatch_page`, `hatch_open`): Hornet page 10 and Wily 2 page 9, the same mini-boss (`T_PIERO`); it opens when the mini-boss is beaten.
+- **Restart at x $50** (Wily 3, page 26): MM6 uses the landing height only at x $80; `on_beam_floor` does it there.
+- **Wily 4's last fights** (`ai_wily`, `wily_part`, `wily_draw` in `src/mm6_castleboss9x.h`; DOL class 13 `$802631E0`, code 8001FF78-8002206C; parts class $28
+  `$80268128`, code 8006A46C-8006CA38; sets $47 machine, $48 jaw, eggs and flames, $49 capsule and balls, $4E Wily): page 18, a `k_guard` object. Three bars of 28:
+  the machine with its skull (only an egg shot back for the third time hurts it, 4 each), without it (two moves, never one three times running; the jaw can be hurt),
+  the capsule (20 places, three moves). Then Wily falls out and runs off to the right. Slot 8 owns the bar; it is where the machine touches Mega Man, or the
+  capsule itself. Machine and capsule are composed from MM9's pictures each frame like the shark (248 tiles; `bt_cell` joins near-equal ones when they run out:
+  `near_`). The floor's top is y 208. The sprites of four sets share one kind: `wily_canvas` gives them common colour numbers, and `wily_draw` sets sprite
+  rows 2 and 3 for eggs and flames, then for the balls. State: 16 bytes of stage RAM (`WM_*`). The castle's bosses choose by `chance`
+  (`mm6_tanks_random`; `rnd` is mostly the frame count). Trap: both only read MM6's bytes and do not step them,
+  so never loop on it until it gives something else. QA: `MM6_WILY9_FORM=2` / `3` starts at that form; enter with `MM6_WILY9_MASK=FF` and the ninth
+  teleporter (a start on page 18 goes back to page 9).
+- Songs $11, $02, $12, $13, the last fights $19 (table at file offset 26EF26 of the DOL). Not compared by ear or recording.
+- QA: `MM6_WILY9_OPEN=1` opens the castle, `MM6_WILY9_CLEAR=N` clears each stage after N frames, `MM6_WILY9_TRACE=1` prints the flow.
+  A start in the middle of a row of rooms cannot scroll left or right: start at its first or last page.
 
 ## Pixel order
 

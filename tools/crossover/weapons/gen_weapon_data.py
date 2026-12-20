@@ -399,6 +399,71 @@ def main():
     infos.append('{"C.SHOT",%d,1,15,{%s},{0x0F,0x10,0x00},%d,4,9,0x00000,%d,2}' % (
         first_kind, ",".join("0x%05X" % (16 * t) for t in sets9[0]), len(icons), first_set))
     icons.extend("{%d,%d,0x%05X,0x00}" % (x, y, 16 * t) for x, y, t, a in WHOLE(8))
+    # MM9 weapons 51-57, in MM9's stage order: the layouts of sprite sets $101-$107, each sprite (first tile, columns,
+    # rows, flips, x, y); a block's tiles run row by row. Tile numbers of their own tile sets (seven go over 15 tiles:
+    # several sets); base = the set's first tile in mm6_en9x_weapon_chr. A frame's duration is the C file's matter.
+    def block(q):
+        t, w, h, fl, x, y = q
+        return [(x + 8 * (w - 1 - c if fl & 0x40 else c), y + 8 * (h - 1 - r if fl & 0x80 else r), t + r * w + c, fl) for r in range(h) for c in range(w)]
+    V, H, HV = 0x80, 0x40, 0xC0
+    def hole(i, rays):
+        t = 4 * (i % 3)
+        return rays + [(t, 2, 2, 0, 0, -16), (t, 2, 2, V, 0, 0), (t, 2, 2, HV, -16, 0), (t, 2, 2, H, -16, -16)]
+    def quad(t):
+        return [(t, 1, 1, 0, 0, -8), (t, 1, 1, V, 0, 0), (t, 1, 1, HV, -8, 0), (t, 1, 1, H, -8, -8)]
+    wasp, tail, wing, wing2, sting, bag = (12, 1, 1, 0, -9, -8), (13, 1, 1, 0, -3, 4), (4, 2, 1, 0, -8, -10), (8, 2, 1, 0, -8, -8), (6, 2, 1, 0, -8, -4), (10, 2, 1, 0, -10, 1)
+    big = list(range(12)) + [18, 19]
+    nines = [   # name, colours, base, frames, tile sets, icon
+        ("BAZOOKA", (0x0F, 0x27, 0x15), 24, [
+            [(14, 2, 1, V, -4, -4)], [(21, 1, 1, V, 4, -4), (16, 1, 2, V, -4, -9)], [(12, 2, 1, V, -4, -4)],
+            [(20, 1, 1, V, 8, -3), (0, 2, 2, V, -8, -8)], [(18, 1, 2, V, 8, -8), (4, 2, 2, V, -8, -8)], [(22, 1, 1, V, 8, -5), (8, 2, 2, V, -8, -8)],
+            [(14, 2, 1, 0, -4, -4)], [(21, 1, 1, 0, 4, -4), (16, 1, 2, 0, -4, -7)], [(12, 2, 1, 0, -4, -4)],
+            [(20, 1, 1, 0, 8, -5), (0, 2, 2, 0, -8, -8)], [(18, 1, 2, 0, 8, -8), (4, 2, 2, 0, -8, -8)], [(22, 1, 1, 0, 8, -3), (8, 2, 2, 0, -8, -8)]],
+            [[12, 13, 14, 15, 16, 17, 21], big + [20], big + [22]], [(8, 2, 2, 0, -8, -8)]),
+        ("H.CHASER", (0x0F, 0x30, 0x27), 47, [
+            [(0, 2, 1, 0, -8, 0), (2, 2, 1, 0, -8, -8), (12, 1, 1, 0, -7, -8)], [(0, 2, 1, 0, -8, 0), (14, 1, 1, 0, 0, -6), (12, 1, 1, 0, -7, -8)],
+            [wasp, wing, tail, sting], [tail, sting, wing2, wasp], [bag, wasp, wing, sting], [bag, wasp, sting, wing2]],
+            [list(range(15))], [(0, 2, 1, 0, -8, 0), (2, 2, 1, 0, -8, -8), (12, 1, 1, 0, -7, -8)]),
+        ("B.H.BOMB", (0x0F, 0x23, 0x13), 62, [
+            [(12, 2, 1, 0, -8, -8), (12, 2, 1, HV, -8, 0)], quad(16), [(12, 2, 1, H, -8, -8), (12, 2, 1, V, -8, 0)], quad(17),
+            hole(0, [(15, 1, 1, H, 4, -5), (14, 1, 1, HV, -6, -2), (14, 1, 1, 0, 8, -16)]), hole(1, [(15, 1, 1, H, 0, -4), (15, 1, 1, 0, -20, -7), (14, 1, 1, 0, 4, -12)]),
+            hole(2, [(15, 1, 1, 0, -16, -6), (14, 1, 1, 0, 1, -9)]), hole(0, [(14, 1, 1, 0, -2, -6), (15, 1, 1, 0, -12, -5), (14, 1, 1, H, -16, -16)]),
+            hole(1, [(15, 1, 1, HV, 12, -1), (15, 1, 1, 0, -8, -4), (14, 1, 1, H, -12, -12)]), hole(2, [(14, 1, 1, H, -9, -9), (15, 1, 1, HV, 8, -2)]),
+            hole(0, [(14, 1, 1, H, -6, -6), (15, 1, 1, HV, 4, -3), (14, 1, 1, V, 8, 8)]), hole(1, [(15, 1, 1, V, -21, 0), (15, 1, 1, HV, 0, -4), (14, 1, 1, V, 4, 4)]),
+            hole(2, [(15, 1, 1, V, -17, -1), (14, 1, 1, V, 1, 1)]), hole(0, [(15, 1, 1, V, -12, -3), (14, 1, 1, HV, -16, 8), (14, 1, 1, V, -2, -2)]),
+            hole(1, [(15, 1, 1, H, 13, -8), (15, 1, 1, V, -8, -4), (14, 1, 1, HV, -12, 4)]), hole(2, [(15, 1, 1, H, 9, -7), (14, 1, 1, HV, -9, 1)])],
+            [[12, 13, 16, 17], list(range(12)) + [14, 15]], [(12, 2, 1, 0, -8, -8), (12, 2, 1, HV, -8, 0)]),
+        ("T.BLOW", (0x0F, 0x30, 0x2A), 88, [
+            [(10, 2, 1, 0, -8, 4), (8, 1, 2, 0, 4, -12), (0, 2, 2, 0, -12, -12)], [(14, 1, 1, 0, -13, 1), (12, 2, 1, 0, -8, 6), (4, 2, 2, 0, -8, -10)],
+            [(10, 2, 1, H, -8, 4), (8, 1, 2, H, -12, -12), (0, 2, 2, H, -4, -12)], [(14, 1, 1, H, 5, -1), (12, 2, 1, H, -8, 4), (4, 2, 2, H, -8, -12)]],
+            [list(range(15))], [(4, 2, 2, 0, -8, -8)]),
+        ("JEWEL.S", (0x0F, 0x30, 0x2C), 80, [
+            [(7, 1, 1, 0, -4, 1), (0, 2, 1, 0, -8, -7)], [(6, 1, 1, 0, -4, 1), (2, 2, 1, 0, -8, -7)],
+            [(7, 1, 1, H, -4, 1), (0, 2, 1, H, -8, -7)], [(4, 1, 2, 0, 0, -9), (4, 1, 2, H, -8, -9)]],
+            [list(range(8))], [(7, 1, 1, 0, -4, 1), (0, 2, 1, 0, -8, -7)]),
+        ("TRIDENT", (0x0F, 0x27, 0x22), 103, [[(9, 1, 1, 0, 5, -5), (0, 2, 2, 0, -11, -9)], [(8, 1, 1, 0, 5, -5), (4, 2, 2, 0, -11, -9)]],
+            [list(range(10))], [(0, 2, 2, 0, -8, -8)]),
+        ("PLUG.B", (0x0F, 0x30, 0x24), 113, [[(0, 2, 2, fl, -8, -8)] for fl in (0, V, HV, H)], [list(range(4))], [(0, 2, 2, 0, -8, -8)]),
+    ]
+    SKIN = {2, 3, 4, 5, 8, 9, 10, 11, 12, 14}     # the hornet's tiles in colours 5-7: MM6's black / white / skin
+    for n9, (name, pal, base, frs, tsets, icon) in enumerate(nines):
+        first_kind, first_frame, first_set = len(kinds), len(frames), len(sets)
+        for fr in frs:
+            sp = [q for b in fr for q in block(b)]
+            s9 = next(s for s in tsets if all(t in s for _, _, t, _ in sp))
+            first = len(spr)
+            for x, y, t, fl in sp:
+                spr.append("{%d,%d,0x%02X,0x%02X}" % (x, y, FIRST_TILE + s9.index(t), fl | (name == "H.CHASER" and t in SKIN)))
+            frames.append("{%d,%d,1,0}" % (first, len(sp)))
+        kinds.append("{0x%02X,%d,%d}" % (n9 + 1, first_frame, len(frs)))
+        for s9 in tsets:
+            assert len(s9) <= NTILES
+            sets.append("{%d,%d,0}" % (len(tset), len(s9)))
+            tset.extend(16 * (base + t) for t in s9)
+        sp = [q for b in icon for q in block(b)]
+        infos.append('{"%s",%d,1,%d,{%s},{0x%02X,0x%02X,0x%02X},%d,%d,9,0x00000,%d,%d}' % (
+            name, first_kind, len(tsets[0]), ",".join("0x%05X" % (16 * (base + t)) for t in tsets[0]), *pal, len(icons), len(sp), first_set, len(tsets)))
+        icons.extend("{%d,%d,0x%05X,0x%02X}" % (x, y, 16 * (base + t), fl) for x, y, t, fl in sp)
     out = [
         "/* Generated by tools/crossover/weapons/gen_weapon_data.py from mm2_weapons.json, mm3_weapons.json, mm4_weapons.json, mm5_weapons.json and mm1_weapons.json. Do not edit. */",
         "#ifndef MM6_WEAPONS_DATA_H", "#define MM6_WEAPONS_DATA_H", "#include <stdint.h>",
@@ -439,7 +504,8 @@ def main():
         " * MM4 weapons 23-32: Flash, Rain, Drill, Pharaoh, Ring, Dust, Dive, Skull, Wire, Balloon;",
         " * MM5 weapons 33-42: Gravity, Water, Stone, Gyro, Star, Charge, Napalm, Crystal, Super Arrow, Beat;",
         " * MM1 weapons 43-49: Cutter, Super Arm, Ice, Bomb, Fire, Thunder, Magnet;",
-        " * MM9 weapon 50: Concrete Shot (tile offsets: mm6_en9x_weapon_chr) */",
+        " * MM9 weapons 50-57: Concrete Shot, Magma Bazooka, Hornet Chaser, Black Hole Bomb, Tornado Blow, Jewel Satellite,",
+        " * Laser Trident, Plug Ball (tile offsets: mm6_en9x_weapon_chr) */",
         "#define WPN_COUNT %d" % len(infos),
         "/* Rush Marine's ridden sets: ROM offsets of MM6 sprite tiles WPN_RIDE_FIRST.. */",
         "#define WPN_RIDE_FIRST 0x%02X" % RIDE_FIRST,

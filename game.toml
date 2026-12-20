@@ -877,6 +877,12 @@ length = 8
 crc32 = 0x0EEFD1E5
 
 [[mod_function_hook]]
+id = "mm6.wily9.boss-show"
+addr = 0x80C5
+length = 8
+crc32 = 0x0EEFD1E5
+
+[[mod_function_hook]]
 id = "mm6.boss3d.sprites"
 addr = 0xE1E1
 length = 8
@@ -1509,6 +1515,18 @@ id = "mm6.shop.stage"
 addr = 0xCDC3
 length = 8
 crc32 = 0xD9B03B3C
+
+[[mod_function_hook]]
+id = "mm6.intro9.show"
+addr = 0x80C5
+length = 8
+crc32 = 0x0EEFD1E5
+
+[[mod_function_hook]]
+id = "mm6.intro9.sprites"
+addr = 0xE1E1
+length = 8
+crc32 = 0x4A136D57
 
 [[mod_function_hook]]
 id = "mm6.shop.sprites"

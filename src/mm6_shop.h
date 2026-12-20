@@ -23,6 +23,10 @@ int mm6_shop_item_count(int item);
 int mm6_shop_item_use(int item);                 /* 1 used, 0 not now */
 void mm6_shop_item_icon(int item, uint8_t tile, const uint8_t pal[4]);   /* as four BG tiles of the menu */
 void mm6_shop_frame(void);                       /* host frame end: the sprite tiles */
+/* MM9's sprite sets, for mm6_intro9.c too */
+typedef struct { int tile, x, y, flip; } Mm6Spr9;    /* one 8x8 piece; flip as OAM: $40 x, $80 y */
+int mm6_shop_frame_sprites(unsigned set, int frame, Mm6Spr9 *out, int cap);
+int mm6_shop_motion_frame(unsigned set, int motion, int tick);
 /* mm6_save.c: version 17's bytes */
 #define MM6_SHOP_SAVE 8
 void mm6_shop_save(uint8_t b[MM6_SHOP_SAVE]);
