@@ -206,8 +206,8 @@ uint8_t *en_stage_ram(void) { return s_sram; }
 static uint8_t s_die[2][4];
 /* MM6 items an MM1 death may drop (MM1 05:$BEE9 -> MM6): $49 small / $4A large weapon energy,
  * $38 small / $39 large life, $37 1-UP; their AI entry and sprite bank (as s_die) */
-static const uint8_t k_drop1[5] = {0x49, 0x38, 0x4A, 0x39, 0x37};
-static uint8_t s_drop1[5][4];
+static const uint8_t k_drop1[6] = {0x49, 0x38, 0x4A, 0x39, 0x37, 0x1D};
+static uint8_t s_drop1[6][4];
 /* Small explosion (fates 5 / 6): MM6's enemy-death burst, type $17's frameset 9 of
  * sprite bank $20 (10 frames), shown without $17's item drop; or the kind's MM3 $71.
  * The exploding object stays our type with O_FLAGS bit 4 set (MM6 masks bits 2-4
@@ -729,7 +729,7 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
         uint8_t t = i ? 0x25 : 0x17;
         s_die[i][0] = img[0x742C9 + t]; s_die[i][1] = img[0x743C9 + t]; s_die[i][2] = img[0x744C9 + t]; s_die[i][3] = img[0x745C9 + (t >> 4)];
     }
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < (int)(sizeof k_drop1 / sizeof k_drop1[0]); ++i) {
         uint8_t t = k_drop1[i];
         s_drop1[i][0] = img[0x742C9 + t]; s_drop1[i][1] = img[0x743C9 + t]; s_drop1[i][2] = img[0x744C9 + t]; s_drop1[i][3] = img[0x745C9 + (t >> 4)];
     }
@@ -2192,18 +2192,21 @@ static void small_explosion(int s, int stage, int local)
         /* MM1's death drop (05:$BEE9, r = rng mod 100): < 12 none, 12-64 a bonus pearl (none
          * here), 65-79 small weapon, 80-94 small life, 95-96 large weapon, 97-98 large life,
          * 99 1-UP: the slot becomes that MM6 item as MM6's spawner (3A:81F0) and type $17's
-         * drop make it (no list entry) */
+         * drop make it (no list entry). The other games' tanks: 23 in 1567 of the 34 in 100
+         * energy drops, as often per kill as mm6_tanks.c's on_drop */
         int n = s_force_drop1 >= 0 ? s_force_drop1 : en1_random(100), i = n < 65 ? -1 : n < 80 ? 0 : n < 95 ? 1 : n < 97 ? 2 : n < 99 ? 3 : 4;
         if (s_trace) fprintf(stderr, "[enemies] MM1 drop roll %d: %s\n", n, i < 0 ? "none" : "item");
         if (i < 0 && mm6_shop_drop_roll((unsigned)R(0xE1) << 8 | R(0xE2))) {   /* [MM9] a screw */
             mm6_tanks_make_item(s, 0x1D, MM6_TANK_SCREW_S, px(o.x), R(O_Y + s));
             return;
         }
+        int tank = i >= 0 && i < 4 && s_force_drop1 < 0 ? mm6_tanks_drop_roll(1567) : 0;
+        if (tank) i = 5;
         if (i >= 0) {
             const uint8_t *d = s_drop1[i];
             W(O_TYPE + s, k_drop1[i]);
             W(O_CONT_LO + s, d[0]); W(O_CONT_HI + s, d[1]); W(O_BANK + s, d[2]); W(O_SPRBANK + s, d[3]);
-            W(O_FLAGS + s, 1); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF);
+            W(O_FLAGS + s, 1); W(O_INDEX + s, tank ? tank : 0xFF); W(O_HP + s, 0xFF);
             static const uint16_t clr[] = {O_VYSUB, O_VY, O_PHASE, O_TIMER, O_CLASS, O_INBOX, O_YPAGE};
             for (unsigned c = 0; c < sizeof clr / sizeof clr[0]; ++c) W(clr[c] + s, 0);
             return;

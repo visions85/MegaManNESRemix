@@ -6,8 +6,8 @@
  *
  * Objects. A W / M tank is MM6's E-tank object (type $1D): its AI, physics,
  * blink-out and "collected for good" bit are MM6's. It is a W-tank when it was
- * dropped ($03FC negative: the enemy drop 30:8208 never makes an E-tank
- * itself, so any dropped $1D is ours) or when its stage-list index is marked
+ * dropped with $03FC = $FF ($FC: a dropped E-tank, $FB: M-tank; MM6's own enemy drops have
+ * no tank, so any dropped $1D is ours) or when its stage-list index is marked
  * in s_list (placed W / M spots, MM5's M-tank $73) or in k_m_mm6 / k_w_mm6 (MM6 stages:
  * stage $51, list index). Pickup 3B:93D7 (X = slot):
  * $06A1 is pre-decremented so MM6's INC leaves it as it was, and our count
@@ -132,7 +132,8 @@ static int kind_of(int s)
 {
     if (R(O_TYPE + s) != ETANK) return -1;
     int i = R(O_LIST + s);
-    if (i & 0x80) return i == 0xFE ? MM6_TANK_SCREW_S : i == 0xFD ? MM6_TANK_SCREW_L : K_W;   /* dropped */
+    if (i & 0x80)                                                   /* dropped */
+        return i == 0xFE ? MM6_TANK_SCREW_S : i == 0xFD ? MM6_TANK_SCREW_L : i == MM6_TANKS_DROP_E ? K_E : i == MM6_TANKS_DROP_M ? K_M : K_W;
     int st = mm6_crossover_current();
     if (st < 0 || R(0x51)) {                                        /* an MM6 stage */
         for (unsigned k = 0; k < sizeof k_m_mm6 / sizeof k_m_mm6[0]; ++k)
@@ -474,20 +475,33 @@ static int on_pickup(uint16_t addr)
     if (*c < 9) ++*c;
     return 0;
 }
-/* 30:8208 (JSR CB28 $41, Y = the item type an enemy drops): a W-tank three
- * times rarer than a 1-up. 30:81F0 drops an item when RNG $DF <= $1F (1 in 8
- * kills) and 8201 picks it by weight (30:8214): the 1-up ($37) is 16/256 of
- * drops, 1 in 128 kills. The W-tank replaces 1 in 45 of the other drops:
- * 15/16 x 1/45 = 1/48 of drops, 1 in 384 kills; the 1-up rate is unchanged.
- * The roll reads $E1:$E2, the LFSR bytes (3E:C88D, $DF-$E2) the item choice
- * doesn't compare. Never while an M-tank is out (one plate tile). */
+/* A tank among an enemy's drops: 12 in n a W-tank, 8 an E-tank (2/3 of W), 3 an M-tank (1/4 of W). The $03FC value
+ * for the E-tank object, 0 = no tank.
+ * Mixes $DF, $E0 and the frame count. Not $E1 / $E2: MM6's random routine (3E:C88D) uses $E1 as scratch, which
+ * leaves $E2 at 0 and $E1 one of 4 values. Never a W- and an M-tank at once (one plate tile). */
+int mm6_tanks_drop_roll(int n)
+{
+    if (!s_on || cyc_mod_isolated()) return 0;
+    uint32_t r = (((uint32_t)R(0xDF) << 16 | (uint32_t)R(0xE0) << 8 | R(0xF3)) * 0x9E3779B1u >> 16) % (uint32_t)n;
+    int plate_free = !mm6_shop_plate_busy();                        /* Eddie's */
+    if (r < 12) return plate_free && alive(K_M) < 0 ? MM6_TANKS_DROP_W : 0;
+    if (r < 20) return MM6_TANKS_DROP_E;
+    return r < 23 && plate_free && alive(K_W) < 0 ? MM6_TANKS_DROP_M : 0;
+}
+/* 30:8208 (JSR CB28 $41, Y = the item type an enemy drops, $8F = its slot).
+ * 30:81F0 drops an item when RNG $DF <= $1F (1 in 8 kills) and 8201 picks it by
+ * weight (30:8214): the 1-up ($37) is 16/256 of drops, 1 in 128 kills, and stays
+ * so. Of the others (15/128 of kills) 12 in 540 become a W-tank (1 in 384
+ * kills), 8 an E-tank (1 in 576) and 3 an M-tank (1 in 1536). */
 #define ONE_UP 0x37
 static int on_drop(uint16_t addr)
 {
     (void)addr;
-    if (!s_on || cyc_mod_isolated() || alive(K_M) >= 0 || mm6_shop_plate_busy()) return 0;
+    if (!s_on || cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
-    if (r.y == ONE_UP || ((unsigned)R(0xE1) << 8 | R(0xE2)) % 45) return 0;
+    int list = r.y == ONE_UP || r.y == ETANK ? 0 : mm6_tanks_drop_roll(540);   /* ETANK: mm6_shop.c's screw comes through here too */
+    if (!list) return 0;
+    W(O_LIST + R(0x8F), list);
     r.y = ETANK;
     cyc_mod_set_regs(&r);
     return 0;

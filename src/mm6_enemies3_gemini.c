@@ -7,6 +7,7 @@
  * bit5 deflects, low 5 bits the shape (MM3's weapon range table, read from the
  * ROM). Children are spawned as their parent's type with phase >= $80. */
 #include "mm6_enemies_ai.h"
+#include "mm6_tanks.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -386,7 +387,7 @@ static void become_item(Obj *o)
     W(O_TYPE + s, t);
     W(O_CONT_LO + s, prg[0x742C9 + t]); W(O_CONT_HI + s, prg[0x743C9 + t]);
     W(O_BANK + s, prg[0x744C9 + t]); W(O_SPRBANK + s, prg[0x745C9 + (t >> 4)]);
-    W(O_INDEX + s, 0xFF); W(O_INBOX + s, 0);
+    W(O_INDEX + s, t == 0x1D ? MM6_TANKS_DROP_E : 0xFF); W(O_INBOX + s, 0);
     o->cls = 0; o->hitbox = 0; o->phase = o->timer = o->aux = 0; o->vx = o->vy = 0;
     o->hidden = 1; o->right = 0; o->fs = -1; o->hp = 0;
 }
