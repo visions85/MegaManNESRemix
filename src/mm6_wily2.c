@@ -1039,7 +1039,12 @@ static int ss_set(const uint8_t *in, int len)
     memset(&S, 0, sizeof S);
     S.refight = NO_REFIGHT;
     if (len) memcpy(&S, in, sizeof S);
-    intro_quiet(0); water_tiles(0); s_guest = -1;                     /* host policy: set again next frame */
+    intro_quiet(0); water_tiles(0); s_guest = -1;                     /* host policy: off, then as the loaded frame has it */
+    if (s_on && len) {
+        intro_quiet(arena_now() && INTRO_ON);
+        body_type(mm6_wily2_refight() >= 0);
+        water_tiles(arena_now() && mm6_wily2_water(WILY5, PAGE_ARENA * 256));
+    }
     return 1;
 }
 

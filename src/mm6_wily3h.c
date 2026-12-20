@@ -445,7 +445,8 @@ static int ss_set(const uint8_t *in, int len)
     if (!ss_valid(in, len)) return 0;
     mm6_wily3h_leave();
     if (len) memcpy(&S, in, sizeof S);
-    s_guest = -2; intro_quiet(0);                                       /* host policy: set again next frame */
+    s_guest = -2; intro_quiet(s_on && len && arena_live() && (S.arena == AR_PLACE || S.arena == AR_FIGHT));   /* host policy: as the loaded frame has it */
+    if (s_on && len) body_type();                                       /* (the guest boss too: his intro may start on the next frame) */
     return 1;
 }
 static const char *const k_hooks[] = {"mm6.wily3h.sprites", "mm6.wily3h.boss-show"};

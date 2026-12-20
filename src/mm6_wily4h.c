@@ -531,7 +531,8 @@ static int ss_set(const uint8_t *in, int len)
     if (!ss_valid(in, len)) return 0;
     mm6_wily4h_leave();
     if (len) memcpy(&S, in, sizeof S);
-    s_guest = -2; intro_quiet(0);
+    s_guest = -2; intro_quiet(s_on && len && arena_live() && S.arena == AR_FIGHT && !S.body);
+    if (s_on && len) body_type();                                       /* (the guest boss too: his intro may start on the next frame) */
     return 1;
 }
 void mm6_wily4h_enable(int on)
