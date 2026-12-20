@@ -256,7 +256,7 @@ static void break_beam_out(void)
 static void break_guard(Obj *o)
 {
     int k = mm6_weapons_selected();
-    if (R(0x0699) != 0 || (k && k != 18 && k != 19)) en_shield(o);   /* (Rush Jet / Marine: the buster) */
+    if ((R(0x0699) != 0 || (k && k != 18 && k != 19)) && !mm6_controls_buster_out()) en_shield(o);   /* (Rush Jet / Marine, the X button: the buster) */
     uint8_t v = R(O_INBOX + o->slot);
     if (v && (v >> 4) != 1 && v != 0x20 && v != 0x30 && v != 0x40) W(O_INBOX + o->slot, 0);
 }

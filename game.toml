@@ -593,6 +593,18 @@ length = 8
 crc32 = 0x68A9FA14
 
 [[mod_function_hook]]
+id = "mm6.controls.buster"
+addr = 0x856A
+length = 8
+crc32 = 0x68A9FA14
+
+[[mod_function_hook]]
+id = "mm6.controls.buster-entry"
+addr = 0x862C
+length = 8
+crc32 = 0xB7183101
+
+[[mod_function_hook]]
 id = "mm6.wpn.shot"
 addr = 0xE482
 length = 8

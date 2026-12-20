@@ -75,6 +75,7 @@ enum {
 /* per shot slot 1-7 (index slot-1) */
 #define W_GET 0x0698                  /* weapon-get screen running for MM2 weapon k (free in MM6) */
 static void poke_tiles(int k);
+static int buster_tiles(void);
 static int mm1_busy(void);
 static uint8_t s_page, s_saved[9], s_cols[14], s_ncols, s_view, s_swapped, s_pick, s_nat[10], s_oam_y[65];
 /* speeds in free RAM; the kind (+1) and aux in MM6's slot fields $05B1 / $03E5,
@@ -677,12 +678,13 @@ static void player_frameset(int y)
 static int on_fire(uint16_t addr)
 {
     (void)addr;
+    if (mm6_controls_buster_fire()) return 0;                   /* the X buster: MM6's own runs, weapon kept (mm6_host.c) */
     int k = sel();
     if (!k) {                                                   /* [B1b] MM6's own fire code sees no foe shot */
         for (int s = 1; s <= 7; ++s) if (foe_slot(s)) wpn_kill(s);
         return 0;
     }
-    if (src_of(k) && R(0x07F8) == R(0x07F9)) poke_tiles(k);
+    if (src_of(k) && R(0x07F8) == R(0x07F9) && !buster_tiles()) poke_tiles(k);
     const WpnDef *d = def_of(k);
     int hid = 0;                                                /* [B1b] foe shots are hidden from the player's */
     for (int s = 1; s <= 7; ++s) if (foe_slot(s)) { hid |= 1 << s; W(O_TYPE + s, 0); }   /* fire(): his limits as before */
@@ -897,6 +899,23 @@ void wpn_tile_copy(int k, int t, int dst, int on)
 }
 
 /* ---- shot tiles $71-$7F (every stage frame, 3F:E41C) ---------------------- */
+/* The X buster (mm6_host.c) fires MM6's own shots with a crossover weapon kept
+ * equipped; their art (the charged shot's above all) is in the buster's tiles
+ * $71-$7F, which poke_tiles overwrites. From mm6_weapons_buster_shot() until
+ * no MM6 shot is left in slots 1-7 (and X is let go), the buster's own tiles
+ * are put there instead (a crossover shot out meanwhile draws with them). */
+static uint8_t s_buster_tiles;
+void mm6_weapons_buster_shot(void) { if (s_on) s_buster_tiles = 1; }
+static int buster_tiles(void)
+{
+    if (!s_buster_tiles) return 0;
+    int out = mm6_controls_buster_held();
+    for (int s = 1; s <= 7 && !out; ++s) if (R(O_TYPE + s) && R(O_TYPE + s) != CARRIER) out = 1;
+    uint8_t chr[2048];
+    if (!out || !mm6_controls_buster_tiles(chr)) { s_buster_tiles = 0; return 0; }
+    for (int b = 0x710; b < 0x800; ++b) cyc_mod_chr_poke((uint16_t)(0x1000 + b), chr[b]);
+    return 1;
+}
 static void poke_tiles(int k)
 {
     const WpnInfo *w = &k_wpn[k - 1];
@@ -938,7 +957,7 @@ static int on_frame(uint16_t addr)
     if (s_on && getenv("MM6_WPN_FULL") && R(0x03A0) == 0x04)    /* QA: owned weapons kept full (routes that fire all fight) */
         for (int qk = 1; qk <= WPN_COUNT; ++qk) if (src_of(qk) && !is_shared(qk) && en_get(qk) != 0x80) en_set(qk, 0x1B);
     int k = sel();
-    if (k && src_of(k) && R(0x07F8) == R(0x07F9)) poke_tiles(k);
+    if (k && src_of(k) && R(0x07F8) == R(0x07F9) && !buster_tiles()) poke_tiles(k);
     if (s_on && k != s_tbl_k) boss_tables(1);
     if (s_on) frz_tick();
     if (s_on && R(W_FROZEN) == 2 && !wpn_count(23, -1)) W(W_FROZEN, 0);   /* Flash Stopper lost (death, scene) */

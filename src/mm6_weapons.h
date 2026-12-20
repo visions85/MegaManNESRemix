@@ -115,6 +115,14 @@ int mm6_weapons_cycle(int value, int step);
 void mm6_weapons_leave(void);
 int mm6_weapons_equip(int value, int fresh);
 int mm6_weapons_value_k(int value);
+/* the X buster fired MM6's own shot with a crossover weapon equipped: the buster's
+ * shot tiles $71-$7F are kept until its shots are gone (mm6_weapons.c) */
+void mm6_weapons_buster_shot(void);
+/* mm6_host.c: X (the buster button) is on / X is on or an MM6 buster shot is out (checks that
+ * ask "is the buster being used?" while another weapon stays equipped) */
+int mm6_controls_buster_held(void);
+int mm6_controls_buster_pressed(void);   /* (also while X waits for the weapon to allow it) */
+int mm6_controls_buster_out(void);
 /* tanks (mm6_tanks.c): the menu page shown (0 = MM6's), and one refill unit for
  * every owned crossover weapon (and MM6's own while a crossover page shows,
  * whose $0689-$0691 then hold that page); dry = only test; 1 = something to fill */

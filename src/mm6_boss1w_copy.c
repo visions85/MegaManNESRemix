@@ -64,6 +64,7 @@ static int weapon(int *kp)
 {
     int k = mm6_weapons_selected();
     *kp = k;
+    if (mm6_controls_buster_pressed()) return M_BUSTER;             /* the X button fires the buster, the weapon kept */
     if (!k) { int v = R(0x0699); return v == 0 ? M_BUSTER : v == 8 ? M_FLASH : v <= 9 ? M_MM6 : M_NONE; }
     switch (k) {
     case 6: case 23: return M_FREEZE;                             /* Time Stopper, Flash Stopper */
