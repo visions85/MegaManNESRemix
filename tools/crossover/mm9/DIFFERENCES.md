@@ -193,3 +193,24 @@ Not known differences, but nobody has compared them yet:
 | Breakable blocks (BREAK_BLOCK) break to the Laser Trident only, as in Wily's castle | not checked |
 | Pausing and leaving the stage ends the run; its count is kept as a run's | choice |
 | Song $1B was not compared with a recording | not checked |
+
+## Proto Man
+
+Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_proto.c`, its art and sprite) with MM9's rules added, and he plays in every game's stages.
+
+| Difference | Kind |
+|---|---|
+| He is chosen on the stage select: Select on the centre icon turns Mega Man → Proto Man → the shop (with MM9's files) → Mega Man. MM9 chooses him on the title's file menu. The icons are original pixel art made for this port | choice |
+| He has his own clears (Robot Masters, castles, MM9's modes' records) but shares weapons, items and screws with Mega Man; MM9 keeps him in a save of his own | choice |
+| His sprite is upstream's, drawn over MM6's player by the view's compositor; poses MM6 has and upstream's sheet lacks (the Power and Jet adaptors' armour) stay MM6's own | limit |
+| The shield (only in the air, in front, as MM9) stops every game's shots: an object made during play that hurts and is at most 8×8 half-size. MM6's two pellets ($14, $1A) bounce back as upstream does; the others vanish. MM9 bounces them all | choice |
+| Double damage (upstream) and double knockback (1 px a frame; MM6's 0.25 px case gives 0.5) as MM9 ($100 against $80): the same | — |
+| Shots weigh 3 (normal, mid) and 6 (full) against 6, as MM9: two small shots, or a full shot alone. A full shot with no room waits and fires when there is room (MM6's retry); MM9 does not fire it | choice |
+| The full shot is 7/6 as fast as Mega Man's (MM9: $700 against $600), carried in the shot's x fraction since MM6 moves shots by whole pixels: the same | — |
+| Charging keeps his colours and flashes them light every 2 frames; MM9 has a palette row of its own for him | choice |
+| With MM9's files: the whistle when READY shows, SE_BLUES_CHARGE when MM6 starts its charge sound (MM6's full-charge time, not MM9's $20), SE_BLUES_SHOT on a full shot. Without them, MM6's sounds | choice |
+| His charge times and shot sizes are MM6's (MM9: buster full at $60, hit boxes 6×6 / 8×8 / 16×8) | choice |
+| He has MM6's Jet form from the start (the pause menu offers it; MM6 ties it to one of its Robot Masters). MM9 gives him his Proto Jet; MM6's Jet is the nearest, drawn with his head on MM6's Jet armour | choice |
+| With Proto Man chosen, the MM9 page has no version menu: its stages start in the normal version (Hero / Superhero are chosen as Mega Man) | choice |
+| Hero / Superhero, the special stage and Endless Attack play as Mega Man even when Proto Man is chosen, as MM9 (character 0 there); their records are one set, shared by both: the same | — |
+| No story for him (MM9 skips its own story scenes after 1, 4, 5 and 8 bosses, which this port never had): MM4's Kalinka rescue (the stage ends when the Cossack Catcher's bar reaches 2) and its saucer escape, MM5's Wily reveal, MM6's Mr. X reveal. Castle maps and endings stay | choice |

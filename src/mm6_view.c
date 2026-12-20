@@ -1,5 +1,6 @@
 /* Immutable character pixels replace only actor0's actual emitted OAM parts. */
 #include "mm6_proto.h"
+#include "cyc_ring.h"
 #include "mm6_coop.h"
 #include "mm6_sprites.h"
 #include "mm6_world.h"
@@ -72,7 +73,12 @@ static int animation(uint16_t address) {
 static uint32_t color(int index,const Mm6ProtoBody *b) {
     const CycProtoAtlas *atlas=mm6_proto_atlas();uint32_t c=atlas->colors[index-1];
     unsigned red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
-    if(b->native_palette || b->weapon || b->charge>=0x24) {
+    if(!b->native_palette && !b->weapon && b->charge>=0x24 && mm6_proto_selected()) {
+        /* [PM] charged: his own colours, flashing light every other 2 frames (MM6's charge palette is
+         * Mega Man's blue) */
+        if((cyc_ring_frame&2) && red+green+blue>96)c=0xff000000u|((red+255)/2)<<16|((green+255)/2)<<8|((blue+255)/2);
+    }
+    else if(b->native_palette || b->weapon || b->charge>=0x24) {
         if(!red && !green && !blue)c=cyc_render_color_value(b->palette[1]);
         else if(red==green && green==blue && red>32 && red<240)c=cyc_render_color_value(b->palette[2]);
         else if(red>64 && red>green+blue)c=cyc_render_color_value(b->palette[3]);

@@ -15,6 +15,7 @@
  *   - Checkpoints: MM4's (mm6_crossover4.c: one per stage, Wily 3's at the hub, none in Wily 4).
  *   - Deaths: MM6 reloads the stage at $0684. Game over: CONTINUE restarts the stage reached.
  * QA (mm6_wily4.h): MM6_WILY4_CLEAR, MM6_WILY4_PAGE, MM6_WILY4_TRACE. */
+#include "mm6_proto.h"
 #include "mm6_wily4.h"
 #include "mm6_crossover.h"
 #include "mm6_bosses.h"
@@ -164,8 +165,8 @@ static int on_result(uint16_t addr)
     }
     if (!mm6_crossover_stage_ready(k + 1)) return 0;
     if (k == C4) {
-        fprintf(stderr, "[wily4] Cossack 4 clear -> saucer -> Wily 1\n");
-        next_stage(W1, MM6_SCENE4_SAUCER, 0);
+        fprintf(stderr, "[wily4] Cossack 4 clear -> %s -> Wily 1\n", mm6_proto_selected() ? "Wily map" : "saucer");
+        next_stage(W1, mm6_proto_selected() ? MM6_SCENE4_WILY_MAP : MM6_SCENE4_SAUCER, 0);   /* [PM] Proto Man: no story, the map */
         return 0;
     }
     int nk = k + 1, arg = mm6x_is_cossack4(nk) ? nk - C1 : nk - W1;
