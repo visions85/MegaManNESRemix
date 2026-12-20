@@ -1,6 +1,6 @@
 # MM1 in the MM6 crossover: framework audit (worker F)
 
-Read-only audit of `MegaMan6NESRecomp` (branch `crossover/mm2-mm4`, the working tree as of
+Read-only audit of `MegaManNESRemix` (branch `crossover/mm2-mm4`, the working tree as of
 2026-12-06). It lists every place in the mod that assumes 32 crossover stages, 42 weapons,
 four source games or 32-bit masks, and what must change to host **Mega Man 1 stages 32-37**
 and **weapons 43-49**. All `file:line` references are to `src/` unless a path is given.

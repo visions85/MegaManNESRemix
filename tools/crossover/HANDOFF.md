@@ -1,8 +1,8 @@
 # Mega Man 6 Crossover: handoff for the next agent (2026-12-11)
 
 ## What the project is
-A recomp-only C mod of Mega Man 6 (`/home/david/code/mega-mega-man/MegaMan6NESRecomp`, branch
-`crossover/mm2-mm4`). It puts the Robot Masters, stages, weapons and music of Mega Man 1-5 into MM6's engine,
+A recomp-only C mod of Mega Man 6 (`/home/david/code/mega-mega-man/MegaManNESRemix`, branch
+`main`). It puts the Robot Masters, stages, weapons and music of Mega Man 1-5 into MM6's engine,
 alongside MM6's own eight. Everything from the other games is read at run time from the player's own ROMs
 (`--mm-rom-dir DIR` or `--mmN-rom FILE`); the source holds only offsets and decoded numbers.
 All six ROMs are required (user, 2026-12-14): `require_all_games` in `src/mm6_host.c` exits with status 1 at
@@ -57,7 +57,7 @@ research `MM2_WILY.md`, flow `tools/crossover/FORTRESS_FLOW.md`).
 
 ## Build, run, test
 ```
-cd /home/david/code/mega-mega-man/MegaMan6NESRecomp
+cd /home/david/code/mega-mega-man/MegaManNESRemix
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DNESRECOMP_ROM=/mnt/games/MiSTer/games/NES/1 US - G-Q/Mega Man 6 (USA).nes"
 ninja -C build
 build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US - G-Q"
