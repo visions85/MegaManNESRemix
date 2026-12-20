@@ -404,6 +404,15 @@ static void beam_column(int s, int page)
     if (beam_row(s, page, 7, 8, floor_cell) != beam_row(s, page, 8, 8, floor_cell)) W(0x0486, 0x7F);
 }
 
+/* The page before a boss room as a restart (MM6's $0684 after a death there, the rematch room): Bomb Man's and
+ * Elec Man's are open ladder shafts with no floor, where the teleport beam falls forever. MM1 restarts at
+ * checkpoint 2 (a floor): that page then. */
+int mm6x1_restart_page(int s, int page)
+{
+    if (s < 0 || s >= NST || !s_have[s] || s_lay[s].cp_start[1] <= 0 || s_lay[s].cp_start[1] >= page) return page;
+    return beam_row(s, page, 7, 8, floor_cell) < 0 ? s_lay[s].cp_start[1] : page;
+}
+
 /* ---- runtime ------------------------------------------------------------- */
 #define NBLK 18                           /* appearing-block records (Ice 0-17, Elec 0-7) */
 typedef struct {
@@ -764,10 +773,11 @@ void mm6x1_frame(int k)
             int now = R(0x0684) == L->cp_start[1] && L->cp_start[1] > 0 ? 2 : R(0x0684) == L->cp_start[0] && L->cp_start[0] > 0 ? 1 : 0;
             if (now < cp + 1) { W(0x0684, L->cp_start[cp]); W(0x0685, 0); W(0x0686, 0); }
         }
-    /* Elec Man: MM6 makes the page before the boss room ($0684 = boss page - 1) the restart, but
-     * that is the open ladder shaft, where the teleport beam falls forever; MM1 restarts at
-     * checkpoint 2 (a floor) */
-    if (s == ELEC && L->cp_start[1] > 0 && R(0x0684) == boss_page(s) - 1) { W(0x0684, L->cp_start[1]); W(0x0685, 0); W(0x0686, 0); }
+    /* MM6 makes the page before the boss room ($0684 = boss page - 1) the restart: not a shaft (Bomb, Elec) */
+    if (s < 6 && R(0x0684) == boss_page(s) - 1) {
+        int p = mm6x1_restart_page(s, R(0x0684));
+        if (p != R(0x0684)) { W(0x0684, p); W(0x0685, 0); W(0x0686, 0); }
+    }
 }
 
 /* ---- savestate ------------------------------------------------------------ */

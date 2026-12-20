@@ -1281,7 +1281,8 @@ static int convert_hub(int stage, Stage *out)
 int mm6_crossover_boss_corridor(int k)
 {
     if (!mm6_crossover_stage_ready(k)) return 0;
-    return s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
+    int page = s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
+    return k >= 32 && k < 38 ? mm6x1_restart_page(mm6x_mm1_stage(k), page) : page;   /* MM1: a floor to land on */
 }
 /* [HUB] the $0340 id of stage k's switch cell (page, x16, y16), or -1 */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16)
