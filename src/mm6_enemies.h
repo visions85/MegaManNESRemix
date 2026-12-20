@@ -16,6 +16,7 @@ int mm6_enemies_entries(int stage, uint8_t *page, uint8_t *x, uint8_t *y, uint8_
 int mm6_enemies_entry_tank(int i);
 /* At install, with the whole cartridge image: patch the enemy type ids and
  * build one sprite bank pair per stage in the appended banks. 0 = failed. */
+int mm6_enemies_build9(uint8_t *img);            /* [MM9] MM9's stages again, for the mode chosen; 0 = one does not fit */
 int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom);
 int mm6_enemies_aliases(void);
 void mm6_enemies_register(void);

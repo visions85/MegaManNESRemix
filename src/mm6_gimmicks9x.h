@@ -79,11 +79,11 @@ static void ink(void)
     if (R(0x0371) == IK_GREY && R(0x0372) == IK_BLACK && R(0x0373) == IK_BLACK && R(0x0377) == IK_BLACK) return;
     W(0x0371, IK_GREY); W(0x0372, IK_BLACK); W(0x0373, IK_BLACK); W(0x0377, IK_BLACK); W(0x46, 1);
 }
-/* Jewel Man's mini-boss room: a shutter opens from below, a cell every 4 frames, when he stands before it
+/* Jewel Man's mini-boss room (and the special stage's): a shutter opens from below, a cell every 4 frames, when he stands before it
  * (not while the mini-boss lives) */
 static void shutters(int k)
 {
-    uint8_t *t = &sram()[0];                             /* (Jewel Man's only use of the stage's bytes) */
+    uint8_t *t = &sram()[mm6x_is_spec9(k) ? 12 : 0];     /* (Jewel Man's only use of the stage's bytes; in the special stage others have the first ones) */
     const int p = R(O_XPAGE), y = R(O_Y);
     if (*t) { --*t; return; }
     for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) if (en_slot_kind(s) == T_STONE) return;   /* (the mini-boss lives) */
@@ -180,8 +180,8 @@ static void shutters_left(int k)
 void mm6_en9x_tick(int k)
 {
     const int s = mm6x_mm9_stage(k);
-    if (s == 4) shutters(k);
-    for (int i = FIRST_SLOT; s == 0 && i <= LAST_SLOT; ++i)  /* the dragon's room: MM9's gate does not react while it lives */
+    if (s == 4 || s == SPECIAL) shutters(k);
+    for (int i = FIRST_SLOT; (s == 0 || s == SPECIAL) && i <= LAST_SLOT; ++i)  /* the dragon's room: MM9's gate does not react while it lives */
         if (en_slot_kind(i) == T_DRAGON && R(O_XPAGE) == R(0x57) && R(O_X) > 0xE8) W(O_X, 0xE8);
     if (s == 3 && pl_alive() && !R(0xAD) && R(0x94) > 2 && R(0x94) != 4 && !R(O_YPAGE)) {
         /* Tornado Man's wind (zone map 802775F8, handlers 800A0C4C / 800A0DA0 / 800A0E8C): $80 to the left in the upper rooms and to

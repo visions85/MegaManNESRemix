@@ -470,11 +470,21 @@ static int weak_part(Obj *o, int type, int dead, int w, int h, int damage)
  * follows him for 180 frames ($10 a frame, at most $180) and goes off (32x32, 5 damage, 12 frames). aux = its place. */
 enum { MI_INIT, MI_SLEEP, MI_WAKE, MI_CHASE, MI_BLAST };
 static int in_water(const Obj *o, int32_t x, int32_t y) { return en_tile(o->stage, px(x), px(y)) == 8; }
+/* the others of o's list entry (Wily 2 in Superhero Mode); once, as it comes in */
+static void stack(Obj *o, int phase)
+{
+    const int s = mm6x_mm9_stage(o->stage), i = s_st[s].nmate ? placed(o) : -1;
+    for (int m = 0; i >= 0 && m < s_st[s].nmate; ++m) {
+        if (s_st[s].mate[m].lead != i) continue;
+        const int n = o->kd->type == T_SAUCER ? s_st[s].mate[m].par & 3 : 0;
+        for (int q = 0; q <= n; ++q) child(o, px(o->x) - (o->right ? 24 : -24) * q, s_st[s].mate[m].y, o->right, (uint8_t)(phase | q));
+    }
+}
 static void ai_mine(Obj *o)
 {
     int dx = player_x() - px(o->x), dy = player_feet() - 16 - px(o->y), struck = R(O_INBOX + o->slot);
     if (o->phase == MI_BLAST) { shot_box(o, 5, 32, 32); if (!--o->timer) o->fate = 2; return; }
-    if (o->phase == MI_INIT) { o->aux = px(o->y); o->timer = 0; o->phase = MI_SLEEP; }
+    if (o->phase == MI_INIT) { stack(o, MI_INIT); o->aux = px(o->y); o->timer = 0; o->phase = MI_SLEEP; }
     box(o, 6, 3, 14, 14); en_take_hits(o); o->fate = 0; o->right = 0;
     if (o->phase == MI_SLEEP) {
         int32_t y = o->aux * 256 + sin256(o->timer << 8) * 8;
@@ -687,7 +697,7 @@ static void ai_saucer(Obj *o)
     if (o->phase != SK_FLY) {
         int n = 0, d;
         en_face_player(o); d = o->right ? 1 : -1;
-        if (o->phase == SK_INIT) { int i = placed(o); if (i >= 0) n = param(o, i) & 3; o->timer = 0x1C; }
+        if (o->phase == SK_INIT) { int i = placed(o); if (i >= 0) n = param(o, i) & 3; o->timer = 0x1C; stack(o, SK_NEXT); }
         else o->timer = (0x1C - 0x18 * (o->phase & 3)) & 255;
         for (int i = n; i; --i) child(o, px(o->x) - d * 24 * i, px(o->y), o->right, SK_NEXT | i);
         o->aux = px(o->y); o->phase = SK_FLY;
@@ -933,6 +943,7 @@ enum { FI_WAIT, FI_DART };
 static void ai_fish(Obj *o)
 {
     if (o->phase == FI_WAIT) {
+        if (!o->timer) { o->timer = 1; stack(o, FI_WAIT); }
         harmless(o); o->hidden = 1; en_hold(o, 0);
         if (abs(player_feet() - px(o->y)) > 32) return;
         int left = (player_x() & 255) < 128;

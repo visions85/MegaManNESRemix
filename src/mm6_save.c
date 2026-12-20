@@ -44,6 +44,10 @@
  * centre flash seen, bit 7 the castle cleared) and Wily 3's refights won (its $6B; kept through game over).
  * [MM9] Version 17 adds eight bytes after them (file bytes 43-50, mm6_shop.c): screws (2, low byte first), Eddie
  * calls, Beat calls, guard power ups, shock guards, looks (bit 0 Roll's costume, bit 1 no helmet), 0.
+ * [MM9] Version 18 adds three bytes after them (file bytes 51-53, mm6_wily9.c): castle stages cleared, flags, rematches won.
+ * [MM9] Version 19 adds six after them (file bytes 54-59): for Hero, then Superhero Mode: the eight bosses beaten (bits as
+ * byte 50, which is the normal version's), castle stages cleared with the flags in bits 4-5 and 7 (stage reached, cleared), rematches won.
+ * [MM9] Version 20 adds one after them (file byte 60): bit 0 Fake Man beaten (the special stage).
  * Save slots: three files, slot 1 the base name (the single save from before slots), slots 2 and 3 with
  * "-2" / "-3" before ".progress". The title's CONTINUE (shown when any slot holds a save) and NEW GAME open
  * mm6_options.c's slot screen: each slot's bosses beaten (of 46) or EMPTY; CONTINUE starts on the newest
@@ -54,7 +58,7 @@
  * version 4 (four, no letters), version 5 (no W / M tanks), version 6 (no collected tanks),
  * version 7 (no MM1 byte), version 8 (no Wily byte), version 9 (no hub / fortress bytes), version 10 (no capsules),
  * version 11 (no MM3 endgame bytes), version 12 (no MM4 endgame bytes), version 13 (no MM1 Wily byte), version 14 (no rematch room bytes), version 15 (no MM5 endgame bytes), version 16 (no shop bytes),
- * version 17 (no MM9 castle bytes). */
+ * version 17 (no MM9 castle bytes), version 18 (no Hero / Superhero bytes), version 19 (no special stage byte). */
 #include "mm6_wily9.h"   /* [MM9] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
@@ -93,15 +97,15 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-enum { SAVE_BYTES = 49, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 18 };
-/* the collected-tank count's file byte (versions 7-18) */
-static int got_at(int v) { return v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
+enum { SAVE_BYTES = 56, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 20 };
+/* the collected-tank count's file byte (versions 7-20) */
+static int got_at(int v) { return v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
 /* file size of version v (1-11): the mask has v bytes (1-4), version 5 adds the letters, 6 the W / M tanks,
  * 7 the collected tanks (got = their count), 8 the MM1 byte, 9 the Wily byte, 10 the hub and fortress bytes,
- * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3) */
+ * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1) */
 static size_t file_bytes(int v, int got)
 {
-    return (size_t)(4 + 1 + 6 + (v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
+    return (size_t)(4 + 1 + 6 + (v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
 }
 static char s_path[1024];
 static int s_explicit, s_on;
@@ -218,6 +222,7 @@ static int slot_line(int n, char *out, size_t cap)
 #else
 static long slot_mtime(const char *p) { struct stat st; return p && !stat(p, &st) ? (long)st.st_mtime : 0; }
 #endif
+static uint8_t flip8(uint8_t v) { uint8_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint8_t)((v >> i & 1) << (7 - i)); return r; }
 static void write_save(void)
 {
     const char *p = path();
@@ -248,8 +253,15 @@ static void write_save(void)
     mm6_hub_save(b + 33);                                                   /* [HUB] version 15: won mask, flags */
     b[40] = mm6_wily5_beaten(); b[41] = mm6_wily5_flags(); b[42] = mm6_wily5_refights();   /* [S5] version 16 */
     mm6_shop_save(b + 43);                                                  /* [MM9] version 17 */
-    for (int s = 0; s < 8; ++s) b[50] |= (uint8_t)(((mm6_bosses_beaten9() | mm6_weapons_mm9()) >> s & 1) << (7 - s));   /* its spare byte: MM9's bosses, bit 0 Concrete Man .. 7 Magma Man */
-    b[51] = mm6_wily9_beaten(); b[52] = mm6_wily9_flags(); b[53] = mm6_wily9_refights();   /* [MM9] version 18 */
+    b[50] = flip8((uint8_t)(mm6_bosses_clears9(0) | (mm6_weapons_mm9() & ~mm6_bosses_beaten9())));   /* its spare byte: MM9's bosses, bit 0 Concrete Man .. 7 Magma Man */
+    b[51] = mm6_wily9_beaten(0); b[52] = mm6_wily9_flags(0); b[53] = mm6_wily9_refights_of(0);   /* [MM9] version 18 */
+    for (int m = 1; m < 3; ++m) {                                           /* [MM9] version 19 */
+        uint8_t *q = b + 51 + 3 * m;
+        q[0] = flip8(mm6_bosses_clears9(m));
+        q[1] = (uint8_t)(mm6_wily9_beaten(m) | (mm6_wily9_flags(m) & 3) << 4 | (mm6_wily9_flags(m) & 0x80));
+        q[2] = mm6_wily9_refights_of(m);
+    }
+    b[60] = (uint8_t)mm6_bosses_special9();                                 /* [MM9] version 20 */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
@@ -408,10 +420,8 @@ static int on_password_entry(uint16_t addr)
     if (!read_save(b, got, &count)) return 1;                              /* no passwords: a new game (CD24) */
     mm6_tanks_set_collected(got, count);                                   /* GAME START's CD24 leaves them */
     mm6_shop_restore(b + 38);                                              /* [MM9] version 17; older: 0 */
-    uint8_t got9 = 0;
-    for (int s = 0; s < 8; ++s) got9 |= (uint8_t)((b[45] >> (7 - s) & 1) << s);
-    mm6_bosses_set_beaten9(got9);
-    mm6_weapons_set_mm9(got9);                                             /* (each boss gave its weapon) */
+    mm6_bosses_set_clears9(0, flip8(b[45])); mm6_bosses_set_clears9(1, flip8(b[49])); mm6_bosses_set_clears9(2, flip8(b[52]));
+    mm6_weapons_set_mm9(mm6_bosses_beaten9());                                       /* (each boss gave its weapon) */
     for (int i = 0; i < 5; ++i) W(0x0692 + i, b[i]);
     s_etanks = b[5] > 4 ? 4 : b[5];
     s_wtanks = b[11] > 4 ? 4 : b[11];
@@ -429,7 +439,13 @@ static int on_password_entry(uint16_t addr)
     mm6_wily1_set_progress(b[27]);                                         /* [S1] version 14; older: 0 */
     mm6_hub_load(b + 28);                                                  /* [HUB] version 15; older: 0 */
     mm6_wily5_set_progress(b[35], b[36], b[37]);                           /* [S5] version 16; older: 0 */
-    mm6_wily9_set_progress(b[46], b[47], b[48]);                           /* [MM9] version 18; older: 0 */
+    mm6_wily9_set_progress(0, b[46], b[47], b[48]);                        /* [MM9] version 18; older: 0 */
+    for (int m = 1; m < 3; ++m) {                                          /* [MM9] version 19; older: 0 */
+        const uint8_t *q = b + 46 + 3 * m;
+        mm6_wily9_set_progress(m, q[1] & 15, (uint8_t)((q[1] >> 4 & 3) | (q[1] & 0x80)), q[2]);
+    }
+    mm6_bosses_set_special9(b[55] & 1);                                    /* [MM9] version 20; older: 0 */
+    mm6_crossover_set_mm9_mode(0);
     s_pending = 1;
     return 1;                                                              /* RTS: start from the save */
 }
@@ -551,7 +567,8 @@ static int on_new_game(uint16_t addr)
     (void)addr;
     s_menu = -1;
     if (!s_pending) {
-        mm6_bosses_set_beaten(0); mm6_bosses_set_beaten9(0); mm6_weapons_mm5_set_letters(0); mm6_weapons_mm1_set_magnet(0); mm6_weapons_set_mm9(0);
+        mm6_bosses_set_special9(0);
+        mm6_bosses_set_beaten(0); for (int m = 0; m < 3; ++m) { mm6_bosses_set_clears9(m, 0); mm6_wily9_set_progress(m, 0, 0, 0); } mm6_weapons_mm5_set_letters(0); mm6_weapons_mm1_set_magnet(0); mm6_weapons_set_mm9(0);
         mm6_tanks_set_counts(0, 0); mm6_tanks_set_collected(NULL, 0); mm6_wily2_set_progress(0);
         mm6_wily2_set_hub(0); mm6_exit_set_fortress(0);
         mm6_wily3_set_progress(0); mm6_wily3_set_refights(0);               /* [S3] */
@@ -559,7 +576,7 @@ static int on_new_game(uint16_t addr)
         mm6_wily1_set_progress(0);                                          /* [S1] */
         { static const uint8_t none[7]; mm6_hub_load(none); }               /* [HUB] */
         { static const uint8_t none[MM6_SHOP_SAVE]; mm6_shop_restore(none); }   /* [MM9] */
-        mm6_wily9_set_progress(0, 0, 0);                                    /* [MM9] */
+        mm6_crossover_set_mm9_mode(0);                                      /* [MM9] */
         mm6_wily5_set_progress(0, 0, 0);                                    /* [S5] */
     }
     return 0;

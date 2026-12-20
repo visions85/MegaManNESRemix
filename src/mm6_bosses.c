@@ -26,7 +26,8 @@
  * stone gyro star charge napalm crystal 24-31, MM1 cut ice bomb fire elec
  * guts 32-37; the MM2 Wily stages 38-43 never set theirs) */
 static uint64_t s_beaten;
-static uint8_t s_beaten9;                        /* [MM9] bit s: MM9 stage s (stages 76-83 are past the mask) */
+static uint8_t s_special;                         /* [MM9] Fake Man beaten (stage 88) */
+static uint8_t s_beaten9[MM6X_MM9_MODES];        /* [MM9] by version (normal, Hero, Superhero), bit s: MM9 stage s (stages 76-83 are past the mask) */
 
 /* The weapon boss k gives (mm6_weapons.c numbering), 0 = none yet.
  * MM2/MM3: weapon k + 1 (1-16; 17-19 Rush, 20-22 MM2 Items).
@@ -43,7 +44,7 @@ int mm6_bosses_weapon(int k)
     if (k >= 24 && k < 32) return MM6_WEAPONS_MM5_FIRST + (k - 24);   /* MM5: weapons 33-40 */
     static const uint8_t k_mm1_weapon[6] = {43, 45, 46, 47, 48, 44};   /* cut ice bomb fire elec guts */
     if (k >= 32 && k < 38) return k_mm1_weapon[k - 32];
-    if (mm6x_is_wily9(k)) return 0;
+    if (mm6x_is_wily9(k) || mm6x_is_spec9(k)) return 0;
     if (mm6x_is_mm9(k)) return mm6x_mm9_stage(k) == 7 ? 50 : 51 + mm6x_mm9_stage(k);   /* [MM9] */
     return 0;
 }
@@ -65,7 +66,8 @@ static int on_record(uint16_t addr)
     if (mm6_wily2_refight() == k) { cyc_mod_poke(0x06A5, 0); return 1; }   /* Wily 5 refight: no bit, no weapon */
     if (k < 64) s_beaten |= 1ull << k;          /* [S5] (stages 64+ have no bit: the rematch room, the castles) */
     if (mm6x_is_wily9(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [MM9] its castle: as MM2's Wily stages */
-    if (mm6x_is_mm9(k)) s_beaten9 |= (uint8_t)(1u << mm6x_mm9_stage(k));   /* [MM9] */
+    if (mm6x_is_spec9(k)) { s_special = 1; cyc_mod_poke(0x06A5, 0x80); return 1; }   /* Fake Man: no weapon */
+    if (mm6x_is_mm9(k)) s_beaten9[mm6_crossover_mm9_mode()] |= (uint8_t)(1u << mm6x_mm9_stage(k));   /* [MM9] */
     if (mm6_bosses_weapon(k)) mm6_weapons_grant(mm6_bosses_weapon(k));
     if (mm6x_is_mm9(k)) mm6_weapons_set_mm9(mm6_weapons_mm9() | 1 << mm6x_mm9_stage(k));   /* [MM9] */
     if (k == 8) mm6_weapons_grant(18);          /* MM3: Needle Man also gives Rush Jet */
@@ -116,31 +118,37 @@ static int on_victory_walk(uint16_t addr)
 
 uint64_t mm6_bosses_beaten(void) { return s_beaten; }
 void mm6_bosses_set_beaten(uint64_t mask) { s_beaten = mask; }
-uint8_t mm6_bosses_beaten9(void) { return s_beaten9; }
-void mm6_bosses_set_beaten9(uint8_t mask) { s_beaten9 = mask; }
+uint8_t mm6_bosses_beaten9(void) { return s_beaten9[0] | s_beaten9[1] | s_beaten9[2]; }
+uint8_t mm6_bosses_clears9(int mode) { return s_beaten9[mode]; }
+int mm6_bosses_special9(void) { return s_special; }
+void mm6_bosses_set_special9(int on) { s_special = on != 0; }
+void mm6_bosses_set_clears9(int mode, uint8_t mask) { s_beaten9[mode] = mask; }
 
 /* Savestate: the mask, 7 bytes (bits 32-37 MM1 in byte 4; [S3] bits 44-48 MM3's Docs and Break Man in
- * bytes 5-6; older states: 1 to 5), then MM9's (older states: none). */
+ * bytes 5-6; older states: 1 to 5), then MM9's three versions (older states: none, or the normal one), then Fake Man. */
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < 8) return -1;
+    if (cap < 11) return -1;
     for (int i = 0; i < 7; ++i) out[i] = (uint8_t)(s_beaten >> (8 * i));
-    out[7] = s_beaten9;
-    return 8;
+    memcpy(out + 7, s_beaten9, 3);
+    out[10] = s_special;
+    return 11;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && len >= 1 && len <= 8); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && len >= 1 && (len <= 8 || len == 10 || len == 11)); }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     s_beaten = 0;
-    s_beaten9 = len == 8 ? in[7] : 0;
+    memset(s_beaten9, 0, sizeof s_beaten9);
+    if (len > 7) memcpy(s_beaten9, in + 7, len > 10 ? 3 : (size_t)len - 7);
+    s_special = len > 10 && in[10];
     for (int i = 0; i < len && i < 7; ++i) s_beaten |= (uint64_t)in[i] << (8 * i);
     return 1;
 }
 
 void mm6_bosses_enable(int on)
 {
-    s_beaten = 0; s_beaten9 = 0;
+    s_beaten = 0; memset(s_beaten9, 0, sizeof s_beaten9); s_special = 0;
     nes_mod_set_function_hook_enabled("mm6.boss.record", on);
     nes_mod_set_function_hook_enabled("mm6.boss.beaten", on);
     nes_mod_set_function_hook_enabled("mm6.boss.beaten2", on);

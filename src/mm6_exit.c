@@ -304,7 +304,7 @@ static int on_result(uint16_t addr)
         mm6_select_show_game(6);
     } else {
         W(0x51, 0);
-        mm6_select_show_game(mm6x_game_of(code));
+        mm6_select_show_game(mm6x_is_spec9(code) ? MM6_HUB_PAGE : mm6x_game_of(code));   /* [MM9] (Fake Man is on the last page) */
     }
     if (mm6_hub_take_left()) mm6_select_show_game(MM6_HUB_PAGE);   /* [HUB] left the room or a rematch */
     W(0xF0, 0);

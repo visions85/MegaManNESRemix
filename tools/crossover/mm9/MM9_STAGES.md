@@ -4,7 +4,7 @@ Source: the player's own Mega Man 9 (WiiWare, USA), decrypted and unpacked. No g
 repository: `src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
 
 Run: `--mm9-dir DIR --mm2-stage concrete` (or magma, hornet, galaxy, tornado, jewel, splash, plug). Route: `tools/crossover/qa/routes/mm9-concrete.route`
-(pad only, start to the boss room). DIR holds `st01.bin` - `st08.bin`, `shp.bin` (the shop), `rockman9.brsar` (music and sounds; without it MM6's play), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), or is a folder above `02_0000000d/` or
+(pad only, start to the boss room). DIR holds `st01.bin` - `st08.bin`, `shp.bin` (the shop), `rockman9.brsar` (music and sounds; without it MM6's play), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), `demo03.bin`, `demo04.bin`, `demo05.bin`, `dm04_txt_en.bin`, `m_demo01_en.bin`, `font_pal.bin` (castle map and ending; without one of them neither comes), or is a folder above `02_0000000d/` or
 `game/02_0000000d/`. The option is optional: without it nothing else changes.
 
 What is not the same as in Mega Man 9 is listed in [DIFFERENCES.md](DIFFERENCES.md): change it with every change that adds, removes or
@@ -25,7 +25,8 @@ finds a difference.
 | Boss intro | done, all eight (`src/mm6_intro9.c`, below) |
 | Stage select | done (`src/mm6_select.c`, below) |
 | Other seven Robot Masters (76-82) | terrain, moving parts, enemies, two mini-bosses and the bosses are done (below). Not played from start to finish; only single rooms and the boss rooms were tested |
-| Wily 1-4 (84-87) | terrain, floating, moving colours, the enemies they share with the eight stages, songs, flow and save, the castle's own enemies, moving things and items (below). All bosses, Wily 2's mini-boss, Wily 4's teleporters and rematches. Missing: castle map, ending. Tested fight by fight, not played from start to finish |
+| Wily 1-4 (84-87) | terrain, floating, moving colours, the enemies they share with the eight stages, songs, flow and save, the castle's own enemies, moving things and items (below). All bosses, Wily 2's mini-boss, Wily 4's teleporters and rematches, castle map and ending (below). Tested fight by fight, not played from start to finish |
+| Special stage (88) | terrain, enemies, four mini-bosses, Fake Man, entry on the last select page, save (below). Every room change and the fight were tested one by one, not played from start to finish |
 
 ## Stage file (stNN.bin, big-endian)
 
@@ -147,6 +148,24 @@ takes over at 3C:80C5 by returning into that routine's own last loop. Without th
 - Trap: the code at 80097CA0-80099048 looks like it but is the weapon-get screen, which shares the file. It is not used: a new weapon is shown on MM6's screen, as for
   MM1-5 (`on_weapon_get` in `src/mm6_bosses.c`), until every game gets its own.
 
+## Castle map and ending
+
+`src/mm6_scene9.c` (files, drawing, host, map: 800841C0), `src/mm6_ending9.c` (begging scene 8008796C, two pages of text, staff roll
+80092F20, last screen). They play in MM6's castle-map screen through `mm6_scene2.c`'s hooks, as the other games' scenes; `mm6_wily9.c`
+asks for them (`mm6_scene9_begin`). MM6's screen is off meanwhile: `mm6_view.c` calls `mm6_scene9_paint`, which draws one 256x224
+picture from the state. State: savestate record "mm6.scene9".
+
+- demoNN.bin: section 0 screens (u16 x, y, w, h, then cells: tile << 6, $20 vflip, $10 hflip, palette), 1 fonts (20-byte headers with
+  the first tile number and palette row), 4 colour frames {count, first, last, 0, colours}, 5 their scripts (read, and written out as
+  numbers in the code).
+- Begging scene: `k_scene` is MM9's director as a list of steps; it gives out cues ($02-$24), the actors answer with `ff`.
+- Staff roll: everything follows from one clock: pictures every $596 frames from $542, text every $134 from $40, two groups of the cast
+  in each stretch of stars. The stars move line by line (`k_stars`).
+- Messages: `m_demo01_en.bin`, entries $15-$29; its letters are `font_pal.bin`'s (1 bit, bit 0 left), codes from $3F on lie $1A lower there.
+- Songs $06 map, $1E begging, $1D text pages, $1A staff roll.
+- QA: `MM6_SCENE9=map:0..3|ending|pages|roll|last` (the first time the centre of the MM9 page is chosen; `MM6_SELECT_PAGE=9
+  MM6_WILY9_OPEN=1`), `MM6_SCENE9_TRACE=1`, `MM6_WILY9_CLEAR=N`. Pictures: `--present-out FILE --present-every N`.
+
 ## Music and sounds
 
 `src/mm6_music9.c`: a sequencer and sample player for `rockman9.brsar` (NW4R sound archive; its head comment has the format
@@ -215,6 +234,39 @@ clashes a stage (none in Galaxy), printed by `MM6X_DEBUG=1`.
 
 Testing a room: `--mm2-checkpoint 2410:PAGE`, with `2450 POKE 04CB EE`. Where the middle of a page is a pit he falls without dying and enemies
 and warps ignore him: poke $0486 / $04CB / $04B4 (x, y, y page) to solid floor first.
+
+## Hero and Superhero Mode (DLC)
+
+`wsc_hrd.bin` / `wsc_exp.bin` have the form of `wsc_nrm.bin`, with other placements and no new kind of object; nothing else in MM9 asks for the mode
+(game state + $227D, only read by the file loader 800E9D0C and the select page's label 800D6780). Both files are optional: beside the others, or in a
+`dlc` folder next to the game's (`dlc/02_00000002/wsc_hrd.bin`, `dlc/03_00000003/wsc_exp.bin`).
+
+- **Banks**: each mode has a copy of all MM9 banks (106, `MM6X_MM9_BANKS`) after the others; `mm6x9_bank0` in the bank macros of `mm6_crossover.h` is the
+  chosen one's offset. Hornet Man's placed blocks are terrain, so terrain is copied too. Without the files the cartridge is as before.
+- **Tables** in C are there for one mode at a time: `mm6_crossover_set_mm9_mode` makes them again (`install9`) and compares the banks with the cartridge's. The enemies' tables are
+  built at the start and copied back (`built_copy`, 0.3 s saved at each change): a new table the build writes must go in its list.
+- **Menu** (`mm6_select.c`, `menu_*`): opens on the MM9 page when a stage is picked and there is more than one version; the chosen mode stays until the next pick.
+- **Clears**: `mm6_bosses_clears9(mode)`, `mm6_bosses_beaten9()` = any version; the castle's progress in `mm6_wily9.c`, `S.v[mode]`. Save version 19 (bytes 54-59).
+- Savestates: the mode is the second byte of "mm6.crossover". Tank keys: stage numbers 100-111 (Hero), 112-123 (Superhero).
+- **Shared list entries** (`mate`, `stack`): MM6 has 128 list entries a stage, Wily 2 needs 150 in Superhero Mode.
+- QA: `MM6_MM9_MODE=1` / `2` takes the place of the normal mode.
+
+## Special stage: Fake Man (DLC)
+
+Stage 12 of MM9 (`SPECIAL`), crossover stage 88 (`MM6X_SPEC9`). Files: `st0e.bin` (29 pages), `wsc_sp0.bin` (placements), `o182.bin` and `f182.bin` (Fake Man, set $182), beside
+the game's or in `dlc/05_00000005`. All optional and checked by hash; without them the cartridge ends before this stage's banks and the select page has no Fake Man.
+
+- **Rooms**: `k_route[12]` in `src/mm6_crossover9.c`. Pages 13-14 have shutters like the boss corridor's; page 12 has the flower's hatch (as Hornet Man's page 10).
+  Four mini-bosses; pages 14, 16 and 18 stay shut until theirs is beaten.
+- **Sprites**: 20 kinds do not fit one bank pair, so this stage has two (`PAIRS`, `StageSprites.pair`) and each kind says which is its own.
+- **The same in all three modes**: one set of placements, tanks keep key 88. Its file has a colour-cycle table, but no zone starts it, so nothing is missing there.
+- **Fake Man** (`ai_fake`, `src/mm6_masters9x.h`): 28 hp, body and shots 4. He walks; B starts his round: hop back and 2 low shots, long jump and 2 aimed shots, jump and 2 level
+  shots, then he reloads. Damage row: id $0E, so row 12 of $80274588 (row = id - 2, **13 words a row**: buster 1 / 2 / 3, Magma, Hornet, Hole, Jewel, Tornado, Trident, Plug,
+  Concrete, charged Magma, one unknown): Jewel Satellite 3, full charge 3, else 1. His shot is the common pellet (set 0 frame 25).
+- **Select page** (`src/mm6_select.c`, `FAKE_CELL`): on the last page (BOSS REMATCH), right of the centre. Grey until `fake_open()`: all eight bosses and the castle in every version
+  that is installed. Picked while grey, a box shows what is missing in each version.
+- **Beaten**: no weapon and no weapon-get screen; `mm6_bosses_special9()`, save version 20, byte 60 bit 0.
+- QA: `--mm2-stage special9`, `MM6_SPECIAL9_OPEN=1` opens him on the select page.
 
 ## Wily's castle
 

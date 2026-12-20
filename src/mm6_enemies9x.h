@@ -16,6 +16,10 @@ const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
 int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
+int mm6_en9x_fake_portrait(uint8_t img[32][32]);         /* Fake Man for the stage select, NES colours; 0 = not there */
+const char *mm6_en9x_special_dir(void);                 /* the folder the DLC's special stage (wsc_sp0.bin, o182.bin, f182.bin) is in, NULL none */
+int mm6_en9x_modes(void);                        /* bit m: the placements of mode m are loaded (0 normal, 1 Hero, 2 Superhero) */
+void mm6_en9x_set_mode(int mode);                /* whose placements the next build (terrain too) takes */
 int mm6_en9x_ready(int k);
 const Mm2Stage *mm6_en9x_stage(int k);
 const Mm2Obj *mm6_en9x_obj(int k, unsigned i);

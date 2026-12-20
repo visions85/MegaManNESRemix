@@ -13,6 +13,7 @@ void mm6_shop_show(void);
 void mm6_shop_select_frame(uint8_t pressed);
 void mm6_shop_stage_select(void);                /* the stage is over: the guard power up wears off */
 int mm6_shop_screws(void);
+int mm6_shop_costume(void);                      /* Roll's costume is bought */
 /* pickups and drops (mm6_tanks.c, mm6_enemies.c) */
 void mm6_shop_add_screws(int n);
 int mm6_shop_drop_roll(unsigned r);              /* 1: a kill that gave nothing (r random, 16 bits) leaves a small screw */
@@ -27,6 +28,7 @@ void mm6_shop_frame(void);                       /* host frame end: the sprite t
 typedef struct { int tile, x, y, flip; } Mm6Spr9;    /* one 8x8 piece; flip as OAM: $40 x, $80 y */
 int mm6_shop_frame_sprites(unsigned set, int frame, Mm6Spr9 *out, int cap);
 int mm6_shop_motion_frame(unsigned set, int motion, int tick);
+int mm6_shop_motion_over(unsigned set, int motion, int tick);   /* a motion that stops is at its last step */
 /* mm6_save.c: version 17's bytes */
 #define MM6_SHOP_SAVE 8
 void mm6_shop_save(uint8_t b[MM6_SHOP_SAVE]);

@@ -39,13 +39,14 @@
 #include <string.h>
 
 #define NST MM6X_MM9_STAGES
+enum { SPECIAL = 12, FAKE_SET = 0x182, FAKE_SHOT = 21 };                 /* MM6X_SPEC9 */
 enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE, T_BARD, T_ELE, T_ELE_B, T_CONC, T_MAGMA, T_HORNET, T_GALAXY, T_TORNADO, T_JEWEL, T_SPLASH, T_PLUG, T_DRAGON, T_STONE,
        T_BUWN0, T_BUWN1, T_BUWN2, T_BUWN3, T_WARP, T_SWING, T_MOVE, T_ROLL, T_BUB_A, T_BUB_B, T_BUB_G, T_LAVA, T_DRAW, T_UTU, T_PIERO,
        T_MET, T_SHIELD, T_TELLY, T_DISC, T_WELDER, T_JOE, T_WALLC, T_SHADOW, T_NINJA, T_OCTOPUS,
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
-       T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY };   /* our kind numbers (Mm2Kind.type) */
-enum { MAXK = 192, MAXF = 2048, MAXS = 65536, MAXT = 4096, MAXO = 96, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792 };
+       T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE };   /* our kind numbers (Mm2Kind.type) */
+enum { MAXK = 192, MAXF = 2048, MAXS = 65536, MAXT = 4096, MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
  * row[g]: the sprite colour row of colours 4g+1 .. 4g+3 (2 / 3: the room's, 1: MM6's own black / white / skin, | OWN:
@@ -53,7 +54,7 @@ enum { MAXK = 192, MAXF = 2048, MAXS = 65536, MAXT = 4096, MAXO = 96, MAXR = 32,
  * xset / xframe: one more frame, of another set (the common bullet). */
 enum { OWN = 0x80 };
 static const struct {
-    uint32_t id; uint8_t type, w, h, set; const char *name;
+    uint32_t id; uint8_t type, w, h; uint16_t set; const char *name;
     uint8_t hp, contact; int8_t cy; uint8_t row[4]; uint32_t free, shot; int16_t xset; uint8_t xframe, pal;   /* pal: which of its set's palettes */
 } k_type[] = {
     {0x01050400u, T_UP, 32, 16, 0x19, "MM9 up block", 0x7F, 0, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
@@ -129,6 +130,7 @@ static const struct {
     {0xFFFFFFF4u, T_JEWEL, 15, 31, 0x44, "Jewel Man", 28, 4, -14, {0, 0, 2 | OWN, 3 | OWN}, 0xF800, 0, -1, 0},
     {0xFFFFFFF5u, T_SPLASH, 14, 29, 0x3A, "Splash Woman", 28, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
     {0xFFFFFFF6u, T_PLUG, 14, 28, 0x3D, "Plug Man", 28, 4, -13, {0, 0, 2 | OWN, 3 | OWN}, 0x3C000, 0, -1, 0},
+    {0xFFFFFFF7u, T_FAKE, 15, 31, FAKE_SET, "Fake Man", 28, 4, -14, {0, 0, 2 | OWN, 3 | OWN}, 1u << FAKE_SHOT, 0, -1, 0},   /* (the special stage's) */
     {0x01010200u, T_DRAGON, 41, 27, 0x33, "MM9 dragon", 15, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
     {0xFFFFFFE0u, T_PUSHER, 25, 28, 0x35, "MM9 totems and spiked balls", 28, 0, -14, {0, 0, 2 | OWN, 3 | OWN}, 0x1FE00000, 0, -1, 0},   /* (no spawn either: k_guard) */
     {0xFFFFFFE1u, T_SHARK, 24, 48, 0x2D, "MM9 shark", 28, 0, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
@@ -169,38 +171,65 @@ int mm6_en9x_item(uint8_t type)
 }
 
 /* ---- the files ------------------------------------------------------------ */
-enum { F_WSC, F_DAT, F_FNT, NFILE };
-static const struct { const char *name; uint32_t size, fnv; } k_file[NFILE] = {
-    {"wsc_nrm.bin", 24604, 0x39a71f3fu}, {"obj_dat.bin", 87320, 0x0d524783u}, {"obj_fnt.bin", 344864, 0x662cf3fcu}};
-static uint8_t *s_file[NFILE];
+enum { F_WSC, F_DAT, F_FNT, NFILE, F_HRD = NFILE, F_EXP, F_SPW, F_SPO, F_SPF, NALL };   /* (after the first three: the DLC's placements for Hero and Superhero Mode; its special stage's, and Fake Man's sprite set; optional) */
+static const struct { const char *name; uint32_t size, fnv; } k_file[NALL] = {
+    {"wsc_nrm.bin", 24604, 0x39a71f3fu}, {"obj_dat.bin", 87320, 0x0d524783u}, {"obj_fnt.bin", 344864, 0x662cf3fcu},
+    {"wsc_hrd.bin", 25412, 0xd96baf13u}, {"wsc_exp.bin", 26860, 0x0c19f672u},
+    {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}};
+static uint8_t *s_file[NALL];
+static char s_special[1024];                             /* the folder of the special stage's files, "" without them */
+static int s_mode;                                       /* 0 normal, 1 Hero, 2 Superhero */
 
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)p[0] << 8 | p[1]; }
 
+static int load_file(int i, const char *path)
+{
+    uint32_t n = k_file[i].size, h = 2166136261u;
+    FILE *f = fopen(path, "rb");
+    uint8_t *d = f ? malloc(n) : NULL;
+    int ok = d && fread(d, 1, n, f) == n && fgetc(f) == EOF;
+    if (f) fclose(f);
+    for (uint32_t b = 0; ok && b < n; ++b) h = (h ^ d[b]) * 16777619u;
+    if (!ok || h != k_file[i].fnv) { free(d); return 0; }
+    free(s_file[i]);
+    s_file[i] = d;
+    return 1;
+}
 int mm6_en9x_load(const char *dir)
 {
+    char path[1100];
     for (int i = 0; i < NFILE; ++i) {
-        char path[1100];
-        uint32_t n = k_file[i].size, h = 2166136261u;
         if (snprintf(path, sizeof path, "%s/%s", dir, k_file[i].name) >= (int)sizeof path) return 0;
-        FILE *f = fopen(path, "rb");
-        uint8_t *d = f ? malloc(n) : NULL;
-        int ok = d && fread(d, 1, n, f) == n && fgetc(f) == EOF;
-        if (f) fclose(f);
-        for (uint32_t b = 0; ok && b < n; ++b) h = (h ^ d[b]) * 16777619u;
-        if (!ok || h != k_file[i].fnv) {
-            free(d);
-            fprintf(stderr, "[crossover] %s is missing or not Mega Man 9 (USA, WiiWare)'s: its stages have no objects\n", path);
-            return 0;
-        }
-        free(s_file[i]);
-        s_file[i] = d;
+        if (load_file(i, path)) continue;
+        fprintf(stderr, "[crossover] %s is missing or not Mega Man 9 (USA, WiiWare)'s: its stages have no objects\n", path);
+        return 0;
+    }
+    /* the DLC's: beside the others, or in a "dlc" folder next to the game's (as unpacked: dlc/02_00000002/wsc_hrd.bin) */
+    static const char *const up[] = {"", "/dlc", "/../dlc", "/../../dlc"}, *const sub[2] = {"/02_00000002", "/03_00000003"};
+    for (int m = 0; m < 2; ++m)
+        for (int q = 0; q < 8 && !s_file[F_HRD + m]; ++q)
+            if (snprintf(path, sizeof path, "%s%s%s/%s", dir, up[q / 2], q & 1 ? sub[m] : "", k_file[F_HRD + m].name) < (int)sizeof path) load_file(F_HRD + m, path);
+    for (int q = 0; q < 8 && !s_special[0]; ++q) {
+        if (snprintf(s_special, sizeof s_special, "%s%s%s", dir, up[q / 2], q & 1 ? "/05_00000005" : "") >= (int)sizeof s_special) break;
+        for (int i = F_SPW; i <= F_SPF; ++i)
+            if (snprintf(path, sizeof path, "%.1000s/%s", s_special, k_file[i].name) >= (int)sizeof path || !load_file(i, path)) { s_special[0] = 0; break; }
     }
     return 1;
 }
+const char *mm6_en9x_special_dir(void) { return s_special[0] ? s_special : NULL; }
+int mm6_en9x_modes(void) { return !s_file[F_WSC] ? 0 : 1 | (s_file[F_HRD] ? 2 : 0) | (s_file[F_EXP] ? 4 : 0); }
+void mm6_en9x_set_mode(int mode) { s_mode = mode; }
 /* part i of file f: its data, *len its length */
 static const uint8_t *part(int f, unsigned i, uint32_t *len)
 {
+    if (f == F_WSC && i == SPECIAL + 1) { f = F_SPW; i = 14; }   /* (st0e's; the same in every mode) */
+    else if (f == F_WSC && s_mode) f = F_HRD + s_mode - 1;
+    if (i == FAKE_SET && (f == F_DAT || f == F_FNT)) {   /* Fake Man's set: files of their own, without a list of parts */
+        f = f == F_DAT ? F_SPO : F_SPF;
+        *len = k_file[f].size;
+        return s_file[f];
+    }
     const uint8_t *d = s_file[f];
     uint32_t size = k_file[f].size;
     if (!d || i >= be32(d) || 4 + 4 * (i + 2) > size) return NULL;
@@ -242,6 +271,8 @@ static struct {
     Mm2Obj obj[MAXO];
     Mm2Room room[MAXR];
     uint16_t kind[30];
+    struct { uint8_t lead, y, par; } mate[MAXMATE];      /* what shares the list entry of object `lead`, at its x (stack) */
+    uint8_t nmate;
     uint8_t par[MAXO], par2[MAXO];                       /* per object: its id's low byte, its type record's parameter */
     uint8_t flip[128];                                   /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
     uint16_t vt[MAXV], nvt;                              /* the tiles loaded as they are needed (mm6_en9x_dma): number -> s_chr tile */
@@ -645,7 +676,8 @@ static int make_master(int s, int t)
     const unsigned all = dragon ? DRAGON_PICS : be16(d + be32(d) + 4) / 4u, nin = k_master[b].nintro;
     const int twin = k_type[t].type == T_TWIN;         /* (the rest of the two's sets is only drawn into the background) */
     const int wily = k_type[t].type == T_WILY;
-    const unsigned frames = wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
+    const int fake = k_type[t].type == T_FAKE;         /* (one more: his bullet, the common one) */
+    const unsigned frames = fake ? FAKE_SHOT + 1 : wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
     if (!frames || frames > 32 || s_nf + frames + nin > MAXF) return 0;
     Mm2Kind *kd = &s_kind[s_nk];
     memset(kd, 0, sizeof *kd);
@@ -657,7 +689,7 @@ static int make_master(int s, int t)
         fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
         if (k_master[b].unused >> i & 1) continue;
         s_up = k_master[b].up;
-        int ok = dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
+        int ok = dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
         if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
         s_up = EB_Y;
         if (!ok) return 0;
@@ -713,6 +745,8 @@ static int make_master(int s, int t)
 }
 static int is_boss(int t) { return k_type[t].type == T_CONC || master_of(k_type[t].type) >= 0; }
 /* the NES colours of group g of a kind's palette */
+/* (his blues as the screen shows them are nearer to MM9's one hue over) */
+static uint8_t fake_blue(uint8_t c) { return c == 0x12 || c == 0x22 ? (uint8_t)(c - 1) : c; }
 static int set_colours(int t, int g, uint8_t c[3])
 {
     uint32_t n;
@@ -724,7 +758,20 @@ static int set_colours(int t, int g, uint8_t c[3])
     for (int i = 0; i < 3; ++i) {
         unsigned n1 = b < 0 ? (unsigned)(4 * g + 1 + i) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i], v = be16(f + pal + 2 * n1);
         c[i] = mm6_select_mm9_color(v);
+        if (k_type[t].type == T_FAKE) c[i] = fake_blue(c[i]);
     }
+    return 1;
+}
+/* Fake Man's face for the stage select: 32 x 32 NES colours (the salute, from the cap to the chest); 0 = no files */
+int mm6_en9x_fake_portrait(uint8_t img[32][32])
+{
+    uint32_t n;
+    const uint8_t *f = part(F_FNT, FAKE_SET, &n);
+    if (!f) return 0;
+    const uint8_t *pal = f + 20 + be16(f + 4) * 8u;
+    memset(img, 0, 32 * 32);
+    if (!layout_put(FAKE_SET, 15, img[0], 32, 32, 17, 38)) return 0;
+    for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) img[y][x] = img[y][x] ? fake_blue(mm6_select_mm9_color(be16(pal + 2 * img[y][x]))) : 0x0F;
     return 1;
 }
 /* the row (0 none, 1-3) of colour group g of kind t in stage s */
@@ -807,7 +854,7 @@ static int build(int s)
     const M4Layout *L = mm6x9_layout(s);
     memset(&s_st[s], 0, sizeof s_st[s]);
     Mm2Stage *g = &s_st[s].def;
-    static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4"};
+    static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9"};
     g->name = names[s];
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
@@ -827,6 +874,15 @@ static int build(int s)
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
         if (!item && t == NTYPE) continue;               /* not here yet */
+        if (s == 9 && s_mode == 2 && !item && (k_type[t].type == T_FISH || k_type[t].type == T_MINE || k_type[t].type == T_SAUCER)) {
+            unsigned l = 0;                              /* MM6's lists end at 128 entries, Wily 2 has 150 in Superhero Mode: one above the other they share one */
+            while (l < g->nobj && (s_st[s].obj[l].screen != page || s_st[s].obj[l].x != (uint8_t)x || s_st[s].obj[l].type != k_type[t].type)) ++l;
+            if (l < g->nobj && s_st[s].nmate < MAXMATE) {
+                s_st[s].mate[s_st[s].nmate].lead = (uint8_t)l; s_st[s].mate[s_st[s].nmate].y = (uint8_t)(y % 224 + 16);
+                s_st[s].mate[s_st[s].nmate++].par = (uint8_t)id;
+                continue;
+            }
+        }
         if (g->nobj == MAXO) return 0;
         s_st[s].par[g->nobj] = (uint8_t)id; s_st[s].par2[g->nobj] = w[16 + 12 * ty + 4];
         Mm2Obj *o = &s_st[s].obj[g->nobj++];             /* (an item is drawn by MM6: no kind, no room) */
@@ -1015,9 +1071,31 @@ const uint8_t *mm6_en9x_vtile(int k, int attr, int tile)
     const unsigned v = (unsigned)(attr >> 2 & 7) << 8 | (unsigned)tile;
     return s < 0 || !s_st[s].ok || v < 256 || v - 256 >= s_st[s].nvt ? NULL : s_chr + s_st[s].vt[v - 256] * 16;
 }
+/* Building takes 0.3 s, too long between the version menu and the stage, and gives the same each time: a copy of all it
+ * made is kept for each mode. keep 1: make the copy; 0: take it back, 0 = there is none */
+static int built_copy(int keep)
+{
+    static uint8_t *copy[3];
+    const struct { void *at; size_t size; } part_[] = {
+        {s_kind, sizeof s_kind}, {s_frame, sizeof s_frame}, {s_spr, sizeof s_spr}, {s_anim, sizeof s_anim}, {s_kt, sizeof s_kt}, {s_tile, sizeof s_tile},
+        {s_chr, sizeof s_chr}, {s_st, sizeof s_st}, {&s_ele, sizeof s_ele}, {&s_con, sizeof s_con},
+        {&s_nk, sizeof s_nk}, {&s_nf, sizeof s_nf}, {&s_ns, sizeof s_ns}, {&s_na, sizeof s_na}, {&s_nt, sizeof s_nt}, {&s_nc, sizeof s_nc}};
+    const unsigned parts = sizeof part_ / sizeof part_[0];
+    size_t size = 0, at = 0;
+    for (unsigned i = 0; i < parts; ++i) size += part_[i].size;
+    if (keep && !copy[s_mode]) copy[s_mode] = malloc(size);
+    if (!copy[s_mode]) return 0;
+    for (unsigned i = 0; i < parts; at += part_[i++].size)
+        if (keep) memcpy(copy[s_mode] + at, part_[i].at, part_[i].size); else memcpy(part_[i].at, copy[s_mode] + at, part_[i].size);
+    return 1;
+}
 int mm6_en9x_build(void)
 {
     int n = 0;
+    if (built_copy(0)) {
+        for (int s = 0; s < NST; ++s) n += s_st[s].ok;
+        return n;
+    }
     s_nk = s_nf = s_ns = s_na = s_nt = s_nc = 0;
     for (int s = 0; s < NST; ++s) {
         s_st[s].ok = 0;
@@ -1026,6 +1104,7 @@ int mm6_en9x_build(void)
         if (s_st[s].ok) ++n;
         else fprintf(stderr, "[enemies9x] MM9 stage %d: objects not decoded\n", s + 1);
     }
+    built_copy(1);
     return n;
 }
 
@@ -2081,6 +2160,7 @@ AiFn mm6_ai9(uint8_t type)
     case T_JEWEL: return ai_jewel;
     case T_SPLASH: return ai_splash;
     case T_PLUG: return ai_plug;
+    case T_FAKE: return ai_fake;
     case T_DRAGON: return ai_dragon;
     case T_STONE: return ai_stone;
     case T_PUSHER: return ai_pusher;

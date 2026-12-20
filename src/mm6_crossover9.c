@@ -1,5 +1,5 @@
 /* Mega Man 9 stages in the crossover (crossover stages 76-83 = MM9 stages st01-st08: magma hornet galaxy
- * tornado jewel splash plug concrete; 84-87 = st09-st0c, Wily 1-4): terrain; blocks, items, enemies and bosses: mm6_enemies9x.c;
+ * tornado jewel splash plug concrete; 84-87 = st09-st0c, Wily 1-4; 88 = st0e, the special stage of the DLC): terrain; blocks, items, enemies and bosses: mm6_enemies9x.c;
  * music and sounds: mm6_music9.c.
  *
  * The data: --mm9-dir DIR, the player's own unpacked MM9 (WiiWare, USA) stage files, read at start and
@@ -31,6 +31,7 @@
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
+#include "mm6_scene9.h"
 #include "mm6_shop.h"
 #include "mm6_intro9.h"
 #include "mm6_select.h"
@@ -46,6 +47,7 @@
 #define NST MM6X_MM9_STAGES
 #define ROOM_ROWS 14
 #define NPAL 16
+enum { SPECIAL = 12 };                                  /* MM6X_SPEC9 */
 
 typedef struct { uint8_t x, y; } RoomAt;                /* a cell of the room grid */
 typedef struct {
@@ -114,6 +116,12 @@ static const Route k_route[NST] = {
     [11] = {0x1084e947u, 19, -1, -1, {9, -1}, {6}, {6, 13, 13},
            {{1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 5}, {2, 6}, {2, 7}, {2, 8}, {2, 9},
             {4, 1}, {6, 1}, {4, 3}, {6, 3}, {4, 6}, {6, 5}, {4, 9}, {6, 7}, {7, 10}}, 0, 0, {{0}}, 10},
+    /* The special stage (one spawn, no restarts): pages 12 the flower's room, 14 the stone head's, 16 the elephant's, 18 the dragon's; from (15, 4) up into
+     * (15, 3) and left to (11, 3), up to the boss doors */
+    [12] = {0x7579f73au, 29, 26, 8, {-1, -1}, {8, 13, 18}, {11},
+           {{2, 7}, {3, 7}, {4, 7}, {5, 7}, {6, 7}, {7, 7}, {8, 7}, {9, 7}, {9, 6}, {9, 5}, {10, 5}, {11, 5}, {11, 6}, {11, 7},
+            {12, 7}, {13, 7}, {13, 6}, {14, 6}, {14, 5}, {15, 5}, {15, 4}, {11, 3}, {12, 3}, {13, 3}, {14, 3}, {15, 3},
+            {11, 2}, {12, 2}, {13, 2}}, 1u << 13 | 1u << 14 | 1u << 16 | 1u << 18, 2, {{20, 25}, {21, 26}}},
 };
 
 enum { ROOM_PX = ROOM_ROWS * 16 };
@@ -156,17 +164,21 @@ int mm6_crossover_set_mm9_dir(const char *dir)
     static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
     int any = 0;
     for (int s = 0; s < NST; ++s) {
-        if (!k_route[s].pages) continue;
+        if (!k_route[s].pages || s == SPECIAL) continue;
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) { mm6_shop_load(path); mm6_intro9_load(path); mm6_music9_load(path); }
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) { mm6_shop_load(path); mm6_intro9_load(path); mm6_scene9_load(path); mm6_music9_load(path); }
                 any = 1;
                 break;
             }
         }
     }
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 9 stage files in %s\n", dir);
+    else if (mm6_en9x_special_dir()) {                   /* the DLC's special stage, beside its objects */
+        char path[1200];
+        if (snprintf(path, sizeof path, "%s/st0e.bin", mm6_en9x_special_dir()) < (int)sizeof path) load_stage(SPECIAL, path);
+    }
     return any;
 }
 int mm6_crossover_has_mm9(int s) { return s >= 0 && s < NST && s_file[s] != NULL; }
@@ -432,13 +444,15 @@ static uint16_t s_breaks[M4_MAX_PAGES][16];             /* Hornet Man's placed b
 static int shutter9w(int s, int page, int x16, int y16) { return s == 9 && y16 >= 8 && y16 < 12 && ((x16 == 0 && (page == 26 || page == 27)) || (x16 == 15 && page == 26)); }
 /* Wily 3's two, in the floors of pages 26 and 27: the last row, and again as the top of the page below; page 27's own first row is a shutter too */
 static int shutter9f(int s, int page, int x16, int y16) { return s == 10 && x16 >= 6 && x16 < 10 && ((y16 == 14 && (page == 26 || page == 27)) || (!y16 && (page == 27 || page == 28)) || (y16 == 1 && page == 27)); }
-static int shutter(int s, int page, int y16) { return s == 4 && (page == 10 || page == 11) && y16 >= 10 && y16 < 14; }
+/* (the special stage has the same room) */
+static int shutter(int s, int page, int y16) { return ((s == 4 && (page == 10 || page == 11)) || (s == SPECIAL && (page == 13 || page == 14))) && y16 >= 10 && y16 < 14; }
 /* The flower's room (Hornet Man's page 10, Wily 2's page 9): 3 x 2 blocks of its spike floor open when it is beaten ($C6-$CB or
  * $66-$6B, the lists at $802621B8); the last row is there twice, and once more as the top of the page below */
 enum { HATCH_X = 1, HATCH_Y = 13 };
-static Cell9 s_hatch[2][6];                             /* Hornet Man's, Wily 2's */
-static int hatch_page(int s) { return s == 1 ? 10 : s == 9 ? 9 : -1; }
-static unsigned hatch_open(int s) { return s == 1 ? 0xC6 : 0x66; }
+static Cell9 s_hatch[3][6];                             /* Hornet Man's, Wily 2's, the special stage's */
+static int hatch_no(int s) { return s == 9 ? 1 : s == SPECIAL ? 2 : 0; }
+static int hatch_page(int s) { return s == 1 ? 10 : s == 9 ? 9 : s == SPECIAL ? 12 : -1; }
+static unsigned hatch_open(int s) { return s == 9 ? 0x66 : 0xC6; }
 static int hatch(int s, int page, int x16, int y16) { return page >= 0 && page == hatch_page(s) && y16 >= HATCH_Y && x16 >= HATCH_X && x16 < HATCH_X + 3; }
 /* The castle's cells that change: Wily 1's and 2's blocks for the Laser Trident (object $01050100: 2 x 2 cells, block b becomes
  * b + 4) and the floors Wily 2's robots paint (DOL, class of $01021D00) */
@@ -473,7 +487,7 @@ int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
     const Alt9 *a = alt_at(s, page, x16, y16);
     if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
-    const Cell9 *c = &s_hatch[s == 9][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
+    const Cell9 *c = &s_hatch[hatch_no(s)][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
     return 1;
 }
@@ -715,7 +729,7 @@ static int build_stage(int s)
             if (v >> 6) hpal[i] = (uint8_t)(v & 15);    /* (palettes of three colours: no second one) */
             int id = v >> 6 ? add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles) : 0;
             if (id < 0) return 0;
-            s_hatch[s == 9][i].tile[q] = (uint8_t)id;
+            s_hatch[hatch_no(s)][i].tile[q] = (uint8_t)id;
         }
     }
     for (int i = 0; i < s_nalt; ++i)
@@ -736,7 +750,7 @@ static int build_stage(int s)
                 int q = pal9[p][y][x];
                 s_cell[s][p][y][x].pal = (uint8_t)(q == 0xFF || row[p][q] < 0 ? 0 : row[p][q]);
             }
-    for (int i = 0; hatch_page(s) >= 0 && i < 6; ++i) s_hatch[s == 9][i].pal = (uint8_t)(row[hatch_page(s)][hpal[i]] < 0 ? 0 : row[hatch_page(s)][hpal[i]]);
+    for (int i = 0; hatch_page(s) >= 0 && i < 6; ++i) s_hatch[hatch_no(s)][i].pal = (uint8_t)(row[hatch_page(s)][hpal[i]] < 0 ? 0 : row[hatch_page(s)][hpal[i]]);
     for (int i = 0; i < s_nalt; ++i)
         if (s_alt[i].s == s && s_alt[i].pal9 != 0xFF) {
             int q = row[s_alt[i].page][s_alt[i].pal9];
