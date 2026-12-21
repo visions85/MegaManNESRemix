@@ -119,19 +119,35 @@ static int can_play(int g)
     if (g == 9) return mm6_scene9_wanted();
     return 0;
 }
-void mm6_title_power(void)
+static int dbg(void);
+static int foreign(void);
+static void host_end(void);
+static int pick_game(unsigned salt)
 {
-    memset(&T, 0, sizeof T);
     const char *e = getenv("MM6_TITLE_GAME");
     int g = e && *e ? atoi(e) : 0;
     if (!g && !cyc_mod_headless()) {
         static const int k_games[] = {1, 2, 3, 4, 5, 6, 9};
         int n = 0, ok[8];
         for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) if (can_play(k_games[i])) ok[n++] = k_games[i];
-        g = n ? ok[(unsigned)time(NULL) % (unsigned)n] : 6;
+        g = n ? ok[((unsigned)time(NULL) + salt) % (unsigned)n] : 6;
     }
-    T.game = (uint8_t)(can_play(g) ? g : 6);
+    return can_play(g) ? g : 6;
+}
+void mm6_title_power(void)
+{
+    memset(&T, 0, sizeof T);
+    T.game = (uint8_t)pick_game(0);
     if (T.game != 6) fprintf(stderr, "[title] game %d's title\n", T.game);
+}
+/* [POST] SAVE AND QUIT: MM6 goes back to its title (3E:CCEB, past its intro); a game is picked again, as at power-on,
+ * and another game's title keeps MM6's screen dark until the title loop, as after the skipped intro */
+void mm6_title_return(void)
+{
+    if (T.host == H_RUN) host_end();
+    T.game = (uint8_t)pick_game((unsigned)cyc_ring_frame);
+    T.host = foreign() ? H_PENDING : H_IDLE;
+    if (dbg()) fprintf(stderr, "[title] frame %u: back to the title, game %d\n", (unsigned)cyc_ring_frame, T.game);
 }
 static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_TITLE_DEBUG") != NULL; return d; }
 static int foreign(void) { return T.game && T.game != 6; }

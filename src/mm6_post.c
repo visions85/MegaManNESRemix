@@ -12,13 +12,28 @@
  * of MM6's shadows), and ends when MM6 goes on past it (3E:CD41 the stage select, 3E:CD49 the stage again),
  * putting MM6's shadows back. MM6's own fades ($48, which its NMI takes off every colour) darken this picture too.
  *
- * QA: MM6_CONT_MUSIC=1..6 or 9 (or MM6_POST_GAME) forces the game; MM6_POST_DEBUG=1 traces.
+ * The menu has three rows (user, 2026-12-20): CONTINUE (MM6's STAGE SELECT), RETRY STAGE (MM6's CONTINUE) and
+ * SAVE AND QUIT. MM6's own menu (bank $3C $801D, after its GAME OVER box after a game over) toggles one bit of
+ * $05B1 on UP / DOWN; here the row is this file's: hook mm6.post.menu (3C:8079, where MM6 has just placed its
+ * cursor after the menu opened or moved, before it draws it) takes the row from the press, puts MM6's cursor on
+ * it and leaves $05B1 at MM6's meaning (0 the stage select, 1 the stage again); START / A on SAVE AND QUIT is seen
+ * at that frame's end. The save was written when the screen opened (3F:F2B4), so SAVE AND QUIT goes on as RETRY
+ * STAGE to 3E:CD49, where this file sends MM6's main thread into its frame wait (3E:C5F6, 255 frames, returning
+ * to 3E:CCEB: the title, past MM6's intro) instead, and shows one game's game over screen (a new random pick, its
+ * look with GAME OVER and no menu, its game over tune: mm6_music_game_over) for GO_HOLD frames (START / A ends it
+ * after GO_MIN), then fades out (black), ends, and wakes the thread ($25) for the next frame; the title is picked
+ * again (mm6_title_return). MM6's own game over screen is its box with GAME OVER, so MM6 is picked only after its
+ * own look (another look has drawn over its picture or kept its colours black).
+ *
+ * QA: MM6_CONT_MUSIC=1..6 or 9 (or MM6_POST_GAME) forces the game; MM6_OVER_GAME=1..6|9 the game over's game;
+ * MM6_POST_DEBUG=1 traces.
  * State: the savestate record "mm6.post" (no NES RAM claimed); nametables / CHR are PPU state. */
 #include "mm6_post.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_scene9.h"
 #include "mm6_title_logo.h"
+#include "mm6_music.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "cyc_ring.h"
@@ -38,17 +53,20 @@ static const uint16_t k_saved[] = {M_FB, M_FC, M_FA, M_F7, M_F9, M_F8, M_F4, M_S
 #define NSAVED (sizeof k_saved / sizeof k_saved[0])
 
 typedef struct {
-    uint16_t pc;
-    uint8_t run, game, over, rendering, k, sub, row, out, blink, ctrl, mask, menu;   /* menu: MM6's cursor is up */
+    uint16_t pc, k;
+    uint8_t run, game, over, rendering, sub, row, out, blink, ctrl, mask, menu;   /* menu: MM6's cursor is up */
+    uint8_t quit, fade48;                               /* the game over of SAVE AND QUIT; MM6's $48 when it began */
     uint8_t saved[NSAVED];
     uint8_t pal[32], target[32];
-    uint8_t cur[4], cy[2];                              /* the cursor sprite; its Y on each row */
+    uint8_t cur[4], cy[3];                              /* the cursor sprite; its Y on each row */
     uint32_t frames;
 } Post;
 static Post S;
 static uint8_t s_pick;                                  /* this screen's game (1-6, 9), picked when the screen opens
                                                            (F2B4) or at its song request if that came first; 0 none */
 static uint8_t s_dark;                                  /* F2B4 to F473: MM6's colours black (another game's look) */
+static uint8_t s_mup, s_mrow, s_quit;                   /* MM6's menu is up; its row 0-2; SAVE AND QUIT chosen */
+static uint8_t s_ctrl6 = 0x90, s_mask6 = 0x1E;          /* MM6's own screen's PPUCTRL / mask shadows (at F473) */
 static int dbg(void) { static int v = -1; if (v < 0) v = getenv("MM6_POST_DEBUG") != NULL; return v; }
 
 /* ---- ROM and PPU -------------------------------------------------------------------------------------------- */
@@ -78,7 +96,7 @@ static void draw_mm1(void)
     for (unsigned i = 0; i < 0x40; ++i) ppu((uint16_t)(0x23C0 + i), 0xAA);
     S.ctrl = 0x90; S.mask = 0x1E;                                   /* BG $1000, sprites $0000 */
     S.cur[1] = 0xDA; S.cur[2] = 0x01; S.cur[3] = 0x50;              /* the arrow record at $FA58 */
-    S.cy[0] = 0x80; S.cy[1] = 0x90;
+    S.cy[0] = 0x80; S.cy[1] = 0x90; S.cy[2] = 0xA0;
 }
 
 /* ---- MM3: its game-over password page (bank $18 $985D): layout 2 of bank $13, the grid and boxes left out ---- */
@@ -113,8 +131,8 @@ static void draw_mm3(void)
         for (unsigned c = 0; c < 32; ++c) nt(r, c, wall[r % 4][c % 5]);
     for (unsigned i = 0; i < 16; ++i) { S.target[i] = m3(0x18, A3_BGPAL + i); S.target[16 + i] = m3(0x18, A3_SPPAL + i); }
     S.ctrl = 0x88; S.mask = 0x18;                                   /* BG $0000, sprites $1000; left 8 px clipped */
-    S.cur[1] = 0xED; S.cur[2] = 0x00; S.cur[3] = 0x40;              /* password_cursor_init $93E9 */
-    S.cy[0] = 0xB7; S.cy[1] = 0xC7;
+    S.cur[1] = 0xED; S.cur[2] = 0x00; S.cur[3] = 0x38;              /* password_cursor_init $93E9 (8 px left, as the lines) */
+    S.cy[0] = 0xAF; S.cy[1] = 0xBF; S.cy[2] = 0xCF;
 }
 
 /* ---- MM2: its game-over menu box (game_over_screen_init $B101): CHR group 3, layout $8E40 of bank $05 ---------- */
@@ -156,8 +174,8 @@ static void draw_mm2(void)
     }
     for (unsigned i = 0; i < 32; ++i) S.target[i] = mm2(0x0D, A2_PAL + i)[0];
     S.ctrl = 0x90; S.mask = 0x1E;                                   /* BG $1000, sprites $0000 */
-    S.cur[1] = 0x22; S.cur[2] = 0x00; S.cur[3] = 0x48;              /* game_over_cursor_oam $B1E9, blinking */
-    S.cy[0] = 0x60; S.cy[1] = 0x70;
+    S.cur[1] = 0x22; S.cur[2] = 0x00; S.cur[3] = 0x40;              /* game_over_cursor_oam $B1E9 (8 px left, as the lines), blinking */
+    S.cy[0] = 0x60; S.cy[1] = 0x70; S.cy[2] = 0x80;
     S.blink = 1;
 }
 
@@ -212,7 +230,7 @@ static void draw_mm4(void)
     for (unsigned i = 0; i < 32; ++i) S.target[i] = m4_b(0x39, A4_PAL + i);
     S.ctrl = 0x88; S.mask = 0x1E;                                   /* BG $0000, sprites $1000 */
     S.cur[1] = 0x02; S.cur[2] = 0x00; S.cur[3] = 0x48;              /* 39:L_8E8F's cursor */
-    S.cy[0] = 0xAF; S.cy[1] = 0xBF;
+    S.cy[0] = 0xA7; S.cy[1] = 0xB7; S.cy[2] = 0xC7;
 }
 
 /* ---- MM5: its password screen (17:L866A): screen 1 of $26 = $10 / $27 = $0F, the record at 17:$8BE6 --------- */
@@ -240,10 +258,21 @@ static void draw_mm5(void)
     for (unsigned i = 0; i < 32; ++i) S.target[i] = m5_b(0x17, A5_REC + 6 + i);
     S.ctrl = 0x88; S.mask = 0x1E;
     S.cur[1] = 0x8F; S.cur[2] = 0x01; S.cur[3] = 0x48;              /* 17:L8562's cursor */
-    S.cy[0] = 0xAF; S.cy[1] = 0xBF;
+    S.cy[0] = 0xA7; S.cy[1] = 0xB7; S.cy[2] = 0xC7;
 }
 
-/* the two lines in the game's font */
+/* ---- MM6: its own screen, still there after its own look; the box reads GAME OVER, as after a game over ------- */
+static void draw_mm6(void)
+{
+    for (unsigned r = 22; r <= 26; ++r)
+        for (unsigned c = 6; c <= 28; ++c) nt(r, c, 0x00);
+    static const char over[] = "GAME OVER";
+    for (unsigned i = 0; over[i]; ++i) if (over[i] != ' ') nt(24, 12 + i, (uint8_t)(0x0B + over[i] - 'A'));
+    for (unsigned i = 0; i < 32; ++i) S.target[i] = R(0x0360 + i);
+    S.ctrl = s_ctrl6; S.mask = s_mask6 ? s_mask6 : 0x1E;
+}
+
+/* the menu's lines in the game's font */
 static void text(unsigned row, unsigned col, const char *s)
 {
     for (; *s; ++s, ++col) {
@@ -258,10 +287,31 @@ static void lines(void)
     switch (S.game) {
     case 1:
         if (S.over) text(9, 12, "GAME OVER");
-        text(16, 12, "SAVE"); text(18, 12, "RETRY STAGE"); break;
-    case 2: text(12, 11, "SAVE"); text(14, 11, "RETRY STAGE"); break;
-    case 3: text(23, 10, "SAVE"); text(25, 10, "RETRY STAGE"); break;
-    case 4: case 5: text(22, 11, "SAVE"); text(24, 11, "RETRY STAGE"); break;
+        text(16, 12, "CONTINUE"); text(18, 12, "RETRY STAGE"); text(20, 12, "SAVE AND QUIT"); break;
+    case 2: text(12, 10, "CONTINUE"); text(14, 10, "RETRY STAGE"); text(16, 10, "SAVE AND QUIT"); break;
+    case 3:                                                         /* a row up, a column left: three in its box */
+        text(22, 9, "CONTINUE"); text(24, 9, "RETRY STAGE"); text(26, 9, "SAVE AND QUIT");
+        for (unsigned b = 2; b < 6; ++b) {                          /* row 26: the palette of row 24 (not the box edge's) */
+            size_t len = 0;
+            const uint8_t *ci = cyc_ppu_ciram(&len);
+            if (!ci || len < 0x400) break;
+            const uint8_t a = ci[0x3C0 + 6 * 8 + b];
+            ppu((uint16_t)(0x23C0 + 6 * 8 + b), (uint8_t)((a & 0x0F) | (a & 0x0F) << 4));
+        }
+        break;
+    case 4: case 5: text(21, 11, "CONTINUE"); text(23, 11, "RETRY STAGE"); text(25, 11, "SAVE AND QUIT"); break;   /* (one row up) */
+    default: break;
+    }
+}
+/* SAVE AND QUIT's game over: GAME OVER where each game shows it (MM1 F:$FA5C $212C; MM2 $21CC; MM3 $270A, its
+ * text box; MM4 / MM5 $22EC) */
+static void over_line(void)
+{
+    switch (S.game) {
+    case 1: text(9, 12, "GAME OVER"); break;
+    case 2: text(14, 12, "GAME OVER"); break;
+    case 3: text(24, 10, "GAME OVER"); break;
+    case 4: case 5: text(23, 12, "GAME OVER"); break;
     default: break;
     }
 }
@@ -269,10 +319,11 @@ static void lines(void)
 static void present(void)
 {
     const int show = S.rendering && S.menu && !(S.blink && (S.frames & 8));
-    W(0x0200, show ? S.cy[S.row & 1] : 0xF8); W(0x0201, S.cur[1]); W(0x0202, S.cur[2]); W(0x0203, S.cur[3]);
+    W(0x0200, show ? S.cy[S.row < 3 ? S.row : 0] : 0xF8); W(0x0201, S.cur[1]); W(0x0202, S.cur[2]); W(0x0203, S.cur[3]);
     for (int i = 4; i < 256; ++i) W(0x0200 + i, (i & 3) ? 0 : 0xF8);
     for (int i = 0; i < 32; ++i) W(0x0360 + i, S.pal[i]);
     W(0x46, 1);                                                     /* ($48, MM6's fade, stays MM6's: its fade-out darkens this) */
+    if (S.quit) W(0x48, 0);                                         /* (the game over fades itself) */
     W(0x47, 0);                                                     /* MM6's own nametable uploads (its menu lines) are dropped */
     W(M_F7, 0); W(M_SX, 0); W(M_SY, 0); W(M_F8, 0); W(M_F4, 0); W(M_F9, 0); W(M_FA, 0);
     W(M_FC, S.ctrl);
@@ -289,6 +340,7 @@ static void fade(int sub)                                           /* the NES f
 }
 
 /* ---- the script: one call = one frame ----------------------------------------------------------------------- */
+enum { GO_HOLD = 300, GO_MIN = 60 };                     /* the game over: frames shown at most, before START / A ends it */
 #define YIELD() do { S.pc = __LINE__; return; case __LINE__:; } while (0)
 static void step(void)
 {
@@ -298,8 +350,8 @@ static void step(void)
         cyc_mod_io_write(0x2001, 0);
         memset(S.pal, 0x0F, sizeof S.pal);
         switch (S.game) { case 1: draw_mm1(); break; case 2: draw_mm2(); break; case 3: draw_mm3(); break;
-                          case 4: draw_mm4(); break; default: draw_mm5(); break; }
-        lines();
+                          case 4: draw_mm4(); break; case 6: draw_mm6(); break; default: draw_mm5(); break; }
+        if (S.quit) over_line(); else lines();
         S.rendering = 1;
         if (S.game == 1) memcpy(S.pal, S.target, sizeof S.pal);    /* MM1: at once */
         else
@@ -308,6 +360,14 @@ static void step(void)
                 fade(S.sub);
                 for (S.k = 4; S.k; --S.k) YIELD();
             }
+        if (!S.quit) for (;;) YIELD();
+        for (S.k = 0; S.k < GO_HOLD && !(S.k >= GO_MIN && (R(M_NEW) & 0x90)); ++S.k) YIELD();
+        for (S.sub = 0; S.sub < 0x40; ) {                           /* out: 4 frames a step */
+            S.sub = (uint8_t)(S.sub + 0x10);
+            fade(S.sub);
+            for (S.k = 4; S.k; --S.k) YIELD();
+        }
+        S.out = 2;                                                  /* MM6's thread wakes: the title */
         for (;;) YIELD();
     default:
         return;
@@ -346,6 +406,7 @@ int mm6_post_pick(void)
 void mm6_post_arm(void)
 {
     if (S.run || cyc_mod_isolated()) return;
+    s_mup = s_mrow = s_quit = 0;
     const int g = mm6_post_pick();
     s_dark = playable(g) && g != 6;
 }
@@ -353,6 +414,7 @@ void mm6_post_begin(void)
 {
     s_dark = 0;
     if (S.run || cyc_mod_isolated()) return;
+    s_ctrl6 = R(M_FC); s_mask6 = R(M_FD);
     const int g = mm6_post_pick();
     if (!playable(g) || g == 6) return;
     memset(&S, 0, sizeof S);
@@ -378,34 +440,126 @@ static void end(void)
     if (dbg()) fprintf(stderr, "[post] frame %u: ends after %u frames\n", (unsigned)cyc_ring_frame, S.frames);
     memset(&S, 0, sizeof S);
 }
-static int on_return(uint16_t addr) { (void)addr; end(); s_pick = 0; s_dark = 0; return 0; }
+static int playable(int g);
+/* SAVE AND QUIT: one game's game over (a pick of its own; MM6's only while its screen is underneath) */
+static int over_pick(int was)
+{
+    const char *e = getenv("MM6_OVER_GAME");
+    if (e && ((*e >= '1' && *e <= '6') || *e == '9') && playable(*e - '0') && (*e != '6' || was == 6)) return *e - '0';
+    static const int k_games[] = {1, 2, 3, 4, 5, 6, 9};
+    int ok[8], n = 0;
+    for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) {
+        const int g = k_games[i];
+        if (playable(g) && (g != 6 || was == 6)) ok[n++] = g;
+    }
+    uint32_t h = ((uint32_t)cyc_ring_frame ^ 0x5bd1e995u) * 0x9E3779B1u;
+    h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
+    return n ? ok[h % (unsigned)n] : 6;
+}
+/* 3E:CD49 after SAVE AND QUIT: MM6's main thread waits in 3E:C5F6 (A = 255 frames) and returns from it to 3E:CCEB */
+static int quit_begin(void)
+{
+    const int was = s_pick;
+    end();
+    s_pick = s_dark = s_mup = s_mrow = s_quit = 0;
+    const uint8_t f48 = R(0x48);
+    int g = over_pick(was);
+    memset(&S, 0, sizeof S);
+    for (unsigned i = 0; i < NSAVED; ++i) S.saved[i] = R(k_saved[i]);
+    S.quit = 1; S.over = 1; S.fade48 = f48;
+    if (g == 9 && !mm6_scene9_post_begin(1)) g = 5;
+    S.game = (uint8_t)g; S.run = 1;
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    static const uint8_t push[4] = {0xCC, 0xEA, 0xC5, 0xF5};      /* CCEA (the wait's RTS -> CCEB), then C5F5 (-> C5F6) */
+    for (int i = 0; i < 4; ++i) W(0x0100 | (uint8_t)(r.s - i), push[i]);
+    r.s = (uint8_t)(r.s - 4);
+    r.a = 0xFF;
+    cyc_mod_set_regs(&r);
+    mm6_music_game_over(g);
+    if (dbg()) fprintf(stderr, "[post] frame %u: SAVE AND QUIT: MM%d's game over\n", (unsigned)cyc_ring_frame, g);
+    return 1;                                                       /* "RTS": to C5F6 */
+}
+static int on_return(uint16_t addr)
+{
+    if (addr == 0xCD49 && s_quit && !cyc_mod_isolated()) return quit_begin();
+    end(); s_pick = 0; s_dark = 0; s_mup = s_mrow = s_quit = 0;
+    return 0;
+}
+/* 3C:8079: MM6's menu has opened ($05B1 0) or moved (UP / DOWN, $05B1 toggled): this file's row instead */
+static int on_menu(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated()) return 0;
+    static const uint8_t k_y[3] = {0xB2, 0xC2, 0xD2};               /* rows 22, 24, 26 (mm6_save.c's lines) */
+    const uint8_t p = R(M_NEW);
+    if (!s_mup) { s_mup = 1; s_mrow = 0; }
+    else if (p & 0x08) s_mrow = (uint8_t)((s_mrow + 2) % 3);
+    else if (p & 0x04) s_mrow = (uint8_t)((s_mrow + 1) % 3);
+    W(M_ROW, s_mrow ? 1 : 0);
+    W(M_CUR_Y, k_y[s_mrow]);
+    return 0;
+}
+void mm6_title_return(void);   /* mm6_title.c */
+/* the game over is over (black): MM6's thread goes on to the title (3E:CCEB) next frame */
+static void quit_end(void)
+{
+    if (S.game == 9) mm6_scene9_post_end();
+    else {
+        for (unsigned i = 0; i < NSAVED; ++i) W(k_saved[i], S.saved[i]);
+        for (int i = 0; i < 256; ++i) W(0x0200 + i, 0xF8);
+        W(M_FD, 0);
+    }
+    W(0x48, S.fade48);
+    if (dbg()) fprintf(stderr, "[post] frame %u: the game over ends after %u frames: the title\n", (unsigned)cyc_ring_frame, S.frames);
+    memset(&S, 0, sizeof S);
+    mm6_title_return();
+    W(0x25, 1);                                                     /* the wait ends next frame */
+}
 int mm6_post_running(void) { return S.run; }
 void mm6_post_frame_end(void)
 {
+    if (s_mup && !s_quit && !S.quit && !cyc_mod_isolated() && (R(M_NEW) & 0x90)) {   /* START / A: MM6 takes the choice */
+        s_quit = s_mrow == 2 ? 1 : 0;
+        if (dbg()) fprintf(stderr, "[post] frame %u: row %d chosen\n", (unsigned)cyc_ring_frame, s_mrow);
+        if (!s_quit) s_mup = 0;
+    }
     if (s_dark && !S.run && !cyc_mod_isolated()) {                  /* MM6 draws and fades in its own screen: black */
         for (int i = 0; i < 32; ++i) W(0x0360 + i, 0x0F);
         W(0x46, 1);
     }
     if (!S.run || cyc_mod_isolated()) return;
-    const uint8_t cy = R(M_CUR_Y);                                  /* MM6's cursor: $BA SAVE, $CA RETRY ($05B1 is stale before) */
-    S.menu = cy == 0xBA || cy == 0xCA;
-    S.row = S.menu ? R(M_ROW) & 1 : 0;
-    if (S.pc && !S.out && (R(M_NEW) & 0x90)) {                      /* START / A: MM6 takes the choice */
-        S.out = 1;
-        if (dbg()) fprintf(stderr, "[post] frame %u: row %d chosen\n", (unsigned)cyc_ring_frame, S.row);
+    if (S.quit) {                                                   /* SAVE AND QUIT's game over: MM6's thread waits */
+        if (S.game == 9) {
+            S.frames++;
+            if (S.out < 2) {
+                if (S.k >= GO_MIN && S.k < GO_HOLD && (R(M_NEW) & 0x90)) S.k = GO_HOLD;
+                if (++S.k >= GO_HOLD + 16) S.out = 2;
+            }
+            const int out = S.k > GO_HOLD ? (S.k - GO_HOLD) * 4 : 0;
+            W(0x48, 0);
+            mm6_scene9_post_frame(-2, out > 0x40 ? 0x40 : out);
+        } else {
+            step();
+            present();
+        }
+        if (S.out == 2) quit_end(); else W(0x25, 2);                 /* the wait: held, or over next frame */
+        return;
     }
+    S.menu = s_mup;
+    S.row = s_mup ? s_mrow : 0;
     if (S.game == 9) { S.frames++; S.pc = 1; mm6_scene9_post_frame(S.menu ? S.row : -1, R(0x48)); return; }
     step();
     present();
 }
 
 /* ---- savestate ---------------------------------------------------------------------------------------------- */
-typedef struct { uint32_t fp; Post s; uint8_t pick, dark; } Saved;
+typedef struct { uint32_t fp; Post s; uint8_t pick, dark, mup, mrow, quit, ctrl6, mask6; } Saved;
 static int ss_get(uint8_t *out, int cap)
 {
-    if (!S.run && !s_pick && !s_dark) return 0;
+    if (!S.run && !s_pick && !s_dark && !s_mup) return 0;
     if (cap < (int)sizeof(Saved)) return -1;
-    Saved v = {POST_FINGERPRINT, S, s_pick, s_dark};
+    Saved v = {POST_FINGERPRINT, S, s_pick, s_dark, s_mup, s_mrow, s_quit, s_ctrl6, s_mask6};
     memcpy(out, &v, sizeof v);
     return (int)sizeof v;
 }
@@ -420,7 +574,8 @@ static int ss_valid(const uint8_t *in, int len)
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
-    if (len) { Saved v; memcpy(&v, in, sizeof v); S = v.s; s_pick = v.pick; s_dark = v.dark; } else { memset(&S, 0, sizeof S); s_pick = s_dark = 0; }
+    if (len) { Saved v; memcpy(&v, in, sizeof v); S = v.s; s_pick = v.pick; s_dark = v.dark; s_mup = v.mup; s_mrow = v.mrow; s_quit = v.quit; s_ctrl6 = v.ctrl6; s_mask6 = v.mask6; }
+    else { memset(&S, 0, sizeof S); s_pick = s_dark = s_mup = s_mrow = s_quit = 0; }
     return 1;
 }
 NES_MOD_CONSTRUCTOR(register_mm6_post)
@@ -428,15 +583,16 @@ NES_MOD_CONSTRUCTOR(register_mm6_post)
     nes_mod_register_savestate_hook("mm6.post", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.post", ss_valid);
 }
-static const char *const k_hooks[] = {"mm6.post.select", "mm6.post.again"};
+static const char *const k_hooks[] = {"mm6.post.select", "mm6.post.again", "mm6.post.menu"};
 void mm6_post_enable(int on)
 {
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], on);
-    if (!on) { memset(&S, 0, sizeof S); s_pick = s_dark = 0; }
+    if (!on) { memset(&S, 0, sizeof S); s_pick = s_dark = s_mup = s_mrow = s_quit = 0; }
 }
 void mm6_post_register(void)
 {
     if (!nes_mod_register_function_entry_plugin("mm6.post.select", 0xCD41, on_return) ||
-        !nes_mod_register_function_entry_plugin("mm6.post.again", 0xCD49, on_return))
+        !nes_mod_register_function_entry_plugin("mm6.post.again", 0xCD49, on_return) ||
+        !nes_mod_register_function_entry_plugin("mm6.post.menu", 0x8079, on_menu))
         fprintf(stderr, "[post] return hooks not registered\n");
 }

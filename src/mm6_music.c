@@ -316,6 +316,28 @@ void mm6_music_shop(int open)
 static const int8_t k_cont_drv[6] = {MM1_DRV, 0, 1, 2, 3, -1};
 static const uint8_t k_cont_track[6] = {0x03, 0x10, 0x0E, 0x0D, 0x13, 0x15};
 static int cont_pick(void) { return mm6_post_pick() - 1; }   /* [POST] the same pick draws the screen (mm6_post.c) */
+/* [POST] SAVE AND QUIT (mm6_post.c): game g's game over tune for its game over screen (MM1 $03 F:$FAAD, MM2 $0F,
+ * MM4 $0E, MM5 $12; MM3 has no jingle: its GAME OVER shows over its password theme $0E (TITLE_MM3.md, measured in
+ * the MM3 port); MM6 its $14 through its own queue; MM9 $08). */
+void mm6_music_game_over(int g)
+{
+    if (!s_on || cyc_mod_isolated()) return;
+    static const uint8_t k_over[5] = {0x03, 0x0F, 0x0E, 0x0E, 0x12};
+    if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u game over: game %d\n", (unsigned)cyc_ring_frame, g);
+    if (g == 9 && mm6_music9_ready()) {
+        if (S.track != 0xFF) queue(k_drv[S.game].stop);
+        S.track = 0xFF; S.paused = 0;
+        mm6_push(0x1A);
+        mm6_music9_start(M9_GAMEOVER);
+        return;
+    }
+    int d = g >= 1 && g <= 5 ? k_cont_drv[g - 1] : -1;
+    if (d >= 0 && s_ready[d]) { mm6_push(0x1A); start_track(d, k_over[g - 1]); return; }
+    mm6_music9_stop();                                /* MM6's own */
+    if (S.track != 0xFF) queue(k_drv[S.game].stop);
+    S.track = 0xFF; S.paused = 0;
+    mm6_push(0x14);
+}
 static int on_request(uint16_t addr)
 {
     (void)addr;

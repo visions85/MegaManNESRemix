@@ -738,6 +738,14 @@ addr = 0xCD49
 length = 8
 crc32 = 0x9A2211F2
 
+# [POST] the SAVE / RETRY menu's third row, SAVE AND QUIT (mm6_post.c): bank $3C's menu, its cursor placed
+# (ids / content keys: up to GAME_CFG_MAX_MOD_HOOK_KEYS, raised from 256 to 1024 in nesrecomp on 2026-12-20)
+[[mod_function_hook]]
+id = "mm6.post.menu"
+addr = 0x8079
+length = 8
+crc32 = 0xE32A9244
+
 [[mod_function_hook]]
 id = "mm6.save.menu-text"
 addr = 0xC6D7

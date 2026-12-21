@@ -453,11 +453,14 @@ static void post_draw(void)
     mm6_s9_palette(F9_SAVE, 0);
     mm6_s9_screen(F9_SAVE, 0, 0, 0, 0, 0, 0, NULL, 0);
     if (S.p_over) for (int c = 0; c < 9; ++c) post_cell(13, c, 0, 128 - 36 + c * 8, PO_HEAD_Y);
-    for (int c = 0; c < 4; ++c) post_cell(16, c, 0, PO_X + c * 8, PO_Y);
-    static const uint8_t k_retry[5][2] = {{0, 2}, {1, 2}, {2, 2}, {0, 2}, {8, 5}};   /* R E T R Y: "RETURN", "YES" */
-    for (int c = 0; c < 5; ++c) post_cell(18, k_retry[c][0], k_retry[c][1], PO_X + c * 8, PO_Y + 16);
-    for (int c = 0; c < 5; ++c) post_cell(14, c, 0, PO_X + 48 + c * 8, PO_Y + 16);   /* STAGE */
-    if (S.p_row < 2) mm6_s9_sprite(PO_SET_ARROW, 14, S.p_t, PO_X - 12, PO_Y + S.p_row * 16, 0, 0);
+    if (S.p_row < 4) {                                              /* 4: the game over of SAVE AND QUIT, no menu */
+        for (int c = 0; c < 8; ++c) post_cell(15, c, 0, PO_X + c * 8, PO_Y);            /* CONTINUE */
+        static const uint8_t k_retry[5][2] = {{0, 2}, {1, 2}, {2, 2}, {0, 2}, {8, 5}};   /* R E T R Y: "RETURN", "YES" */
+        for (int c = 0; c < 5; ++c) post_cell(18, k_retry[c][0], k_retry[c][1], PO_X + c * 8, PO_Y + 16);
+        for (int c = 0; c < 5; ++c) post_cell(14, c, 0, PO_X + 48 + c * 8, PO_Y + 16);   /* STAGE */
+        for (int c = 0; c < 5; ++c) post_cell(17, c, 0, PO_X + c * 8, PO_Y + 32);        /* TITLE (SAVE AND QUIT: no D or Q) */
+    }
+    if (S.p_row < 3) mm6_s9_sprite(PO_SET_ARROW, 14, S.p_t, PO_X - 12, PO_Y + S.p_row * 16, 0, 0);
     const int dim = 32 - S.p_dim / 2;
     mm6_s9_fade(S.p_bright < dim ? S.p_bright : dim < 0 ? 0 : dim);
 }
@@ -479,7 +482,7 @@ void mm6_scene9_post_frame(int row, int dim)
     overlay();
     S.frames++; S.p_t++;
     if (S.p_bright < 32) S.p_bright = (uint8_t)(S.p_bright + 2);    /* in over 16 frames */
-    S.p_row = (uint8_t)(row < 0 ? 2 : row & 1);                    /* 2: MM6's menu is not up yet */
+    S.p_row = (uint8_t)(row == -2 ? 4 : row < 0 || row > 2 ? 3 : row);   /* 3: MM6's menu is not up yet; 4 (-2): no menu */
     S.p_dim = (uint8_t)(dim > 0x40 ? 0x40 : dim < 0 ? 0 : dim);
     s_drawn = 0;
 }
@@ -534,7 +537,7 @@ static int ss_valid(const uint8_t *in, int len)
     Sty9 y;
     memcpy(&y, in + ((uint8_t *)&S.y - (uint8_t *)&S), sizeof y);
     if (in[(uint8_t *)&S.story - (uint8_t *)&S] > 1 || !mm6_y9_valid(&y)) return 0;
-    if (in[(uint8_t *)&S.p_over - (uint8_t *)&S] > 1 || in[(uint8_t *)&S.p_row - (uint8_t *)&S] > 2 ||
+    if (in[(uint8_t *)&S.p_over - (uint8_t *)&S] > 1 || in[(uint8_t *)&S.p_row - (uint8_t *)&S] > 4 ||
         in[(uint8_t *)&S.p_bright - (uint8_t *)&S] > 32 || in[(uint8_t *)&S.p_dim - (uint8_t *)&S] > 0x40) return 0;
     memcpy(&m, in + ((uint8_t *)&S.m - (uint8_t *)&S), sizeof m);
     memcpy(&e, in + ((uint8_t *)&S.e - (uint8_t *)&S), sizeof e);

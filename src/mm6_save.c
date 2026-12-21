@@ -478,13 +478,16 @@ static int pw_hidden(int r, int c)
            (r >= PW_END_R0 && r <= PW_END_R1 && c >= PW_END_C0 && c <= PW_END_C1);
 }
 static int pw_box(int r, int c) { return pw_hidden(r, c) || (r >= PW_MENU_R0 && r <= PW_MENU_R1 && c >= 5); }
-/* The menu's lines read SAVE (MM6's STAGE SELECT: the save is written on this screen, then the stage
- * select) and RETRY STAGE (MM6's CONTINUE: the stage again). MM6 queues both lines as records of its
- * PPU upload buffer ($0780: length, address hi, lo, tiles; $47 = bytes used), which the NMI sends at
- * 3E:C6D7; hook mm6.save.menu-text rewrites those two records there, so the new lines are the first
- * drawn. Only while this screen opens (3F:F473 arms it for PW_LABEL_FRAMES). Menu font: A = $0B ...
- * Z = $24 (E N D = $0F $18 $0E), blank $00. */
-enum { PW_LABEL_FRAMES = 120, PPU_BUF = 0x0780, PPU_BUF_END = 0x0800 };
+/* The menu's lines read CONTINUE (MM6's STAGE SELECT: the save is written on this screen, then the stage
+ * select), RETRY STAGE (MM6's CONTINUE: the stage again) and SAVE AND QUIT (a third row, mm6_post.c: a game
+ * over screen, then the title). MM6 queues its two lines as records of its PPU upload buffer ($0780: length,
+ * address hi, lo, tiles; $47 = bytes used), which the NMI sends at 3E:C6D7; hook mm6.save.menu-text rewrites
+ * those records there, one row higher each (nametable rows 23 / 25 -> 22 / 24), and adds the third line two
+ * rows under the second (row 26, inside the box, rows 21-27), so the new lines are the first drawn. When only
+ * CONTINUE is queued (3C:80A8, MM6's one-line menu) it just becomes RETRY STAGE, in place. Armed from 3F:F473
+ * for PW_LABEL_FRAMES (after a game over MM6 shows GAME OVER in the box first, for about 300 frames).
+ * Menu font: A = $0B ... Z = $24 (E N D = $0F $18 $0E), blank $00. */
+enum { PW_LABEL_FRAMES = 900, PPU_BUF = 0x0780, PPU_BUF_END = 0x0800 };
 static uint8_t s_pw_armed;   /* lines still to rewrite: 1 STAGE SELECT, 2 CONTINUE */
 static uint32_t s_pw_frame;
 static int pw_text(uint8_t *t, const char *text, int width)
@@ -505,19 +508,32 @@ static int on_menu_text(uint16_t addr)
     if (cyc_ring_frame - s_pw_frame > PW_LABEL_FRAMES) { s_pw_armed = 0; return 0; }
     const int used = R(0x47);
     if (!used || used > PPU_BUF_END - PPU_BUF) return 0;
-    uint8_t in[128], out[160];
+    uint8_t in[128], out[192];
     for (int i = 0; i < used; ++i) in[i] = R(PPU_BUF + i);
-    int o = 0, hit = 0;
-    for (int x = 0; x < used;) {
+    int both = 0;                                                   /* MM6's two-line menu: the three-line layout */
+    for (int x = 0, seen = 0; x < used;) {
         const int n = in[x] & 0x7F;
         if (!n || x + 3 + n > used) return 0;                       /* not a buffer this hook knows */
-        out[o] = in[x]; out[o + 1] = in[x + 1]; out[o + 2] = in[x + 2];
-        if (!(in[x] & 0x80) && pw_is(in + x + 3, n, "STAGE SELECT")) { o += 3 + pw_text(out + o + 3, "SAVE", n); hit |= 1; }
-        else if (!(in[x] & 0x80) && pw_is(in + x + 3, n, "CONTINUE")) {
-            out[o] = 11; o += 3 + pw_text(out + o + 3, "RETRY STAGE", 11); hit |= 2;
-        } else { memcpy(out + o + 3, in + x + 3, (size_t)n); o += 3 + n; }
+        if (!(in[x] & 0x80) && pw_is(in + x + 3, n, "STAGE SELECT")) seen |= 1;
+        if (!(in[x] & 0x80) && pw_is(in + x + 3, n, "CONTINUE")) seen |= 2;
+        both = seen == 3;
         x += 3 + n;
     }
+    int o = 0, hit = 0;
+    uint16_t third = 0;
+    for (int x = 0; x < used;) {
+        const int n = in[x] & 0x7F;
+        const uint16_t at = (uint16_t)(in[x + 1] << 8 | in[x + 2]), up = (uint16_t)(both ? at - 32 : at);
+        out[o] = in[x]; out[o + 1] = (uint8_t)(up >> 8); out[o + 2] = (uint8_t)up;
+        if (!(in[x] & 0x80) && pw_is(in + x + 3, n, "STAGE SELECT")) {
+            out[o] = 13; o += 3 + pw_text(out + o + 3, "CONTINUE", 13); hit |= 1;
+        } else if (!(in[x] & 0x80) && pw_is(in + x + 3, n, "CONTINUE")) {
+            out[o] = 13; o += 3 + pw_text(out + o + 3, "RETRY STAGE", 13); hit |= 2;
+            third = (uint16_t)(at + 32);
+        } else { out[o + 1] = in[x + 1]; out[o + 2] = in[x + 2]; memcpy(out + o + 3, in + x + 3, (size_t)n); o += 3 + n; }
+        x += 3 + n;
+    }
+    if (both && third) { out[o] = 13; out[o + 1] = (uint8_t)(third >> 8); out[o + 2] = (uint8_t)third; o += 3 + pw_text(out + o + 3, "SAVE AND QUIT", 13); }
     if (!hit || o > PPU_BUF_END - PPU_BUF) return 0;
     for (int i = 0; i < o; ++i) cyc_mod_poke((uint16_t)(PPU_BUF + i), out[i]);
     cyc_mod_poke(0x47, (uint8_t)o);
