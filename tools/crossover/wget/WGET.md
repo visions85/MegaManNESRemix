@@ -1,0 +1,61 @@
+# Weapon-get screens in every game's look
+
+User's rules:
+- Each time a weapon is won, one game's weapon-get screen is picked at random: MM2, MM3, MM4, MM5, MM6 or MM9 (with its files). MM1 has no such screen, so it is left out.
+- Any weapon of any game can show on any look: its full name and its colours.
+- Each look plays its own game's weapon-get song: MM2 $17, MM3 $35, MM4 $14, MM5 $14, MM6 $16, MM9 `M9_GETWEAPON`.
+- Every look ends with a firing demo, even MM2-MM5, whose own screens have none.
+- There is no START skip.
+- If Proto Man is playing, the big picture shows his colours until the weapon flash.
+- A second thing won with the same boss gets its own line: "AND RUSH JET", "AND ITEM-1", MM6's adaptors and Beat parts.
+
+The research on each game is in `WGET_MM1.md` .. `WGET_MM9.md`.
+
+## How it works (`src/mm6_wget.c`)
+
+MM6's own screen (3B:BD1B) always runs. When another game's look is picked, MM6's screen stays hidden and silent underneath, and the look is drawn over it. This is the same approach as the post-stage screen (`mm6_post.c`).
+
+1. **Arm.** `mm6_bosses.c` (3F:F6FB, the weapon is granted) calls `mm6_wget_arm(weapon, extra)`.
+   - MM6's own bosses use `WGET_MM6 + $0699`. Their extras are Jet (Plant), Power (Knight) and Beat parts (`$06A5` = 4).
+   - The look is picked here. `MM6_WGET_GAME=n` forces one.
+2. **Song.** `mm6_music.c` turns MM6's request $16 into the look's song, and mutes MM6's sound effects while a look is running.
+3. **Begin.** MM6's palette load from BD58 (`C9EF`, return BD5B) starts the look. MM6's PPU shadows (FB/FC/FA/F7/F9/F8/F4/069C/069D/FD) are saved first.
+4. **Look frames.** At each frame's end (`mm6_wget_frame_end`, from `mm6_host.c`) the look runs one frame of its game. It presents its own OAM, palette, scroll and CHR/nametables.
+5. **Hold.** MM6 reaches its 90-frame wait at BE08 (`C5F6`, return BE0B). MM6's thread is held there (`$25+thread` = 2 each frame) until the look's own sequence is over.
+6. **Demo.**
+   - The shadows are restored and `FD` is set to $1E. `FD` must be set because the fade-in that MM6 skipped would have set it.
+   - The look hands over its backdrop: its BG CHR (4 KB), one nametable, its BG colours, and dx/dy.
+   - Each frame the backdrop is put back under MM6's own sprites:
+     - its CHR goes into the BG half (by PPUCTRL bit 3);
+     - its nametable goes into the page MM6 shows;
+     - its BG colours go into `$0360-$036F`. `$46` is raised only when a colour changes: MM6's NMI sends no graphics in a frame with a palette upload.
+   - MM6's sprites are moved by dx/dy. They are hidden until Mega Man is placed (the wait from BE5D).
+   - MM6's demo loop and its fade (CA3D, `$48`) then run as normal, and the fade darkens the backdrop.
+7. **Done.** The password/next screen (F2B4, `mm6_save.c`) calls `mm6_wget_done()`.
+
+Savestates: the framework's record is "mm6.wget". Each look keeps its own state in its scene model's record, under the scene's script fingerprint.
+
+## Looks
+
+| game | file | host | own sequence, then MM6's demo |
+|---|---|---|---|
+| MM2 | `mm6_wget2.c` | MM2 scene model | to the end of the typing and colour flash. The PASSWORD / STAGE SELECT menu is replaced by a hold |
+| MM3 | `mm6_wget3.c` | Q3 | beam-in, pose, slide, "YOU GOT", flash |
+| MM4 | `mm6_wget4.c` | Q4 (`mm6_scene4_wget_*`) | bank 39 L_8CBC: spin, slide, "YOU GOT", 60-frame flash, 60 + 60 frames |
+| MM5 | `mm6_wget5.c` | Q5 | rails, stars, spin-in, typing, flashes |
+| MM9 | `mm6_wget9.c` | MM9 scene / intro9 | "YOU GOT A NEW WEAPON!", flash, name. MM6's demo replaces MM9's own |
+| MM6 | — | — | MM6's own screen, untouched |
+
+MM4 notes:
+- The name uses MM4's font: letter tiles at $80 + n, space $9A.
+- '-' and the digits 1-3 are drawn into tiles $9C-$9F (the digits come from MM4's title font).
+- The weapon's colour block follows MM4's pattern: palette 0 = `0F L M D`, palette 2 = `0F 20 M 27`, palette 3 = `0F L M 16`.
+- The extra line goes on rows 14 and 16.
+- The demo Mega Man stands where the bust stopped (x $48).
+
+## Testing
+
+`~/mm9-select-test/wget/run/wg.sh NAME GAME ...` uses the Concrete Man route (`concrete.route`, checkpoint `2410:23`).
+- The weapon get starts at frame 4090; a look begins at 4106.
+- `MM6_WGET_DEBUG=2` traces the demo hand-off.
+- Savestates: use `--save-state F:FILE`, then `--load-state FILE`. Screenshots after loading must match the uninterrupted run. MM4 was checked this way mid-look (4300) and mid-demo (4800).
