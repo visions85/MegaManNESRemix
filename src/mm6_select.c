@@ -1102,19 +1102,13 @@ static int centre_open(int page)
            (page == PAGE_MM9 && mm6_wily9_unlocked());
 }
 /* [PM] Select on the centre cell's Mega Man icon (MM6's page: always its face; the others while their
- * centre is not a castle; never the room's page) turns it: Mega Man -> Proto Man -> the shop (with MM9's
- * shop; A opens it there) -> Mega Man. A change of character (mm6_char.c) needs a restart: The select then
+ * centre is not a castle; never the room's page) turns it: Mega Man <-> Proto Man (the shop is START on any
+ * page, user 2026-12-21; it was a third turn of the centre). A change of character (mm6_char.c) needs a restart: The select then
  * starts again (3E:CD41, as after a stage) so every page, MM6's own included, shows that character's
  * clears: the hook's RTS returns to CD41 instead of CD49 (F05E's return address, from CD46's JSR). */
 static int swap_character(int row, int col)
 {
     if (row != 1 || col != 1 || !face_shown(S.page)) return 0;
-    if (mm6_char_proto() && !S.icon && mm6_shop_ready()) {   /* Proto Man -> the shop: no restart */
-        S.icon = 1;
-        mm6_view_overlay_select(1);
-        cyc_mod_poke(0x42, 0); cyc_mod_poke(0xDC, 0x32);
-        return 2;
-    }
     S.icon = 0;
     CycModRegs r; cyc_mod_regs(&r);
     const uint16_t top = (uint16_t)(0x100 + (uint8_t)(r.s + 1));
@@ -1144,9 +1138,6 @@ static int on_input(uint16_t addr)
         if (turned == 1) return 1;
         if (turned) { inject_sprites(); return 0; }
     }
-    if ((press & 0x90) && S.icon && row == 1 && col == 1 && face_shown(S.page) && !S.menu && !mm6_shop_is_open() && mm6_shop_ready()) {   /* [PM] A on the shop icon */
-        mm6_shop_show(); cyc_mod_poke(0x42, 0); return 0;
-    }
     int step = (press & 0x20) || ((press & 0x01) && col == 2) ? 1 : (press & 0x02) && col == 0 ? -1 : 0;
     if (mm6_shop_is_open()) {                      /* [MM9] the item shop is over the page (mm6_shop.c) */
         mm6_shop_select_frame(press);
@@ -1160,7 +1151,7 @@ static int on_input(uint16_t addr)
         step = 0;
         if (S.menu) { inject_sprites(); menu_sprites(); return 0; }
     }
-    if ((press & 0x40) && mm6_shop_ready()) { mm6_shop_show(); cyc_mod_poke(0x42, 0); return 0; }
+    if ((press & (handed || chosen ? 0x40 : 0x50)) && mm6_shop_ready()) { mm6_shop_show(); cyc_mod_poke(0x42, 0); return 0; }   /* [MM9] START (user 2026-12-21) or B: the shop, from any page; A picks the stage */
     if (step) {
         int was = S.page;
         S.page = (uint8_t)page_step(S.page, step);   /* [HUB] a 7th page once the room is built */
@@ -1321,6 +1312,7 @@ static int ss_set(const uint8_t *in, int len)
     if (!ss_valid(in, len)) return 0;
     memset(&S, 0, sizeof S);
     if (len) memcpy(&S, in, (size_t)len);
+    S.icon = 0;                                    /* (a state from when the centre turned to the shop: START opens it now) */
     mm6_view_overlay_select(S.page == PAGE_MM9 || centre_icon(S.page) || (S.page == 1 && face_shown(1)));   /* [PM] [SL] */
     return 1;
 }

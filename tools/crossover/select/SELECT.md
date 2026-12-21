@@ -11,7 +11,8 @@ files), over MM6's select, which keeps running underneath. MM6's page and the re
 | Title row | `MEGA MAN N` in that game's own font, in place of its own title text (PRESS START ...); glyphs its select font lacks (digits) borrowed from elsewhere in its ROM. The remix's page arrows stay. |
 | Choosing a stage | That game's own effect and confirm sound, then MM6's fade. |
 | MM1's page | MM1's hexagon; the cursor skips the empty top-middle and bottom-middle cells; the centre stays reachable. |
-| Centre | The game's own centre picture while Mega Man is chosen; the Proto Man / shop icon painted in its frame when SELECT turns it. |
+| Centre | The game's own centre picture while Mega Man is chosen; the Proto Man icon painted in its frame when SELECT turns it. MM1 (no picture of its own): MM1's standing Mega Man in an MM1 box (painted), so SELECT has something to turn. An open centre (a castle) does not turn. |
+| Shop | (2026-12-21) No longer on the centre: START opens it from any page (B too); A picks the stage. |
 
 ## How it works
 
