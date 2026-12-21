@@ -686,9 +686,10 @@ static Mm6x4ExtSplit s_split[1];                         /* derived from Q5 on e
 static const Mm6x4ExtSplit *want_split(int *n)
 {
     *n = 0;
-    if (Q5.phase != M5_RUN || !Q5.irq_on || (Q5.mode != 5 && Q5.mode != 2) || Q5.line >= 0xEF || !Q5.mask) return NULL;
-    /* the $2006 address: mode 5 $7A:$7B (F:C213), mode 2 $2300 (F:C1A9: a stage's bottom rows, x 0) */
-    unsigned v = Q5.mode == 2 ? 0x2300 : (unsigned)Q5.spl_x << 8 | Q5.vaddr_hi;
+    if (Q5.phase != M5_RUN || !Q5.irq_on || (Q5.mode != 5 && Q5.mode != 2 && Q5.mode != 6) || Q5.line >= 0xEF || !Q5.mask) return NULL;
+    /* the $2006 address: mode 5 $7A:$7B (F:C213), mode 2 $2300 (F:C1A9: a stage's bottom rows, x 0), [WGET] mode 6
+     * $29C0 (F:C169's mode-6 handler, the weapon-get screen's lower rail: nametable $2800 row 14, fine Y 2 from the $2000 bit) */
+    unsigned v = Q5.mode == 2 ? 0x2300 : Q5.mode == 6 ? 0x29C0 : (unsigned)Q5.spl_x << 8 | Q5.vaddr_hi;
     s_split[0].line = (uint8_t)(Q5.line + 1);
     s_split[0].nt = (uint8_t)((v >> 10) & 3);
     /* fine Y from bits 12-14: $2300 / $22xx carry the $2000 bit there (fine Y 2), as the PPU's v */
@@ -1107,7 +1108,7 @@ static void script(void)
 }
 /* the scripts' resume points are build-specific: a savestate records which build it came from */
 enum { SCRIPT_YIELDS = __COUNTER__ };
-#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m5_ending_yields() << 8 ^ m5_title_yields() << 4 ^ (uint32_t)sizeof(M5) ^ 0x5C500000u)
+#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m5_ending_yields() << 8 ^ m5_title_yields() << 4 ^ m5_wget_yields() << 20 ^ (uint32_t)sizeof(M5) ^ 0x5C500000u)
 
 /* ---- the host: MM6's castle-map screen -------------------------------------------------------- */
 static void ram_init(void)
@@ -1307,6 +1308,38 @@ void mm6_scene5_title_end(void)
     if (dbg()) fprintf(stderr, "[scene5] title ends after %u frames\n", Q5.frames);
     memset(&Q5, 0, sizeof Q5);
 }
+/* [WGET] MM5's weapon-get screen as a look (mm6_wget5.c, mm6_wget.c): one MM5 frame per MM6 frame at the frame's end,
+ * over MM6's own screen running hidden underneath (the music is mm6_music.c's: no silent track here). Its IRQ split
+ * (mode 6) goes through ext_split as the castle scenes' do. */
+int mm6_scene5_wget_start(void)
+{
+    if (!s_on || !mm6_crossover_mm5() || cyc_mod_isolated()) return 0;
+    memset(&Q5, 0, sizeof Q5);
+    for (unsigned i = 0; i < 9; ++i) Q5.saved[i] = R(k_saved[i]);
+    ram_init();
+    Q5.scene = MM6_SCENE5_WGET;
+    Q5.phase = M5_RUN;
+    if (dbg()) fprintf(stderr, "[scene5] weapon get starts\n");
+    return 1;
+}
+static int wget_on(void) { return Q5.phase == M5_RUN && Q5.scene == MM6_SCENE5_WGET; }
+void mm6_scene5_wget_frame(void)
+{
+    if (!wget_on() || cyc_mod_isolated()) return;
+    flush_sounds();
+    m5_idle();
+    m5_wget_step();
+    m5_nmi();
+    present();
+    flush_sounds();
+    frame_end();                                         /* split, CHR / nametables now, with this frame's picture */
+}
+int mm6_scene5_wget_over(void) { return Q5.scene == MM6_SCENE5_WGET && Q5.fin; }
+void mm6_scene5_wget_host(int on)                        /* off: the model stops presenting (and splitting) */
+{
+    if (!on && Q5.scene == MM6_SCENE5_WGET) { Q5.phase = M5_OFF; Q5.narm = 0; W(M_F4, 0); }
+}
+void mm6_scene5_wget_stop(void) { if (Q5.scene == MM6_SCENE5_WGET) memset(&Q5, 0, sizeof Q5); }
 /* mm6_skip.c: A held 3 s during the ending; now = 1 ends it as its last screen's exit does */
 int mm6_scene5_skip_ending(int now)
 {

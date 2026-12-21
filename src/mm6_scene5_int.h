@@ -130,6 +130,11 @@ void m5_ppu_write(unsigned a, uint8_t v);                 /* a PPU write (render
 const uint8_t *m5_chr(unsigned bank1k);                   /* MM5 CHR ROM, a 1 KB bank */
 void m5_move_right(int x);                                /* E8E6 */
 
+/* mm6_wget5.c ([WGET] MM5's weapon-get screen as a look: scene MM6_SCENE5_WGET on Q5.pc / Q5.l, Q5.fin at its end) */
+#define MM6_SCENE5_WGET 6
+void m5_wget_step(void);
+unsigned m5_wget_yields(void);
+
 /* mm6_ending5.c */
 void m5_ending_start(void);
 unsigned m5_ending_yields(void);
