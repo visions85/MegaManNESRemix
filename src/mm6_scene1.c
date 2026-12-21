@@ -967,6 +967,65 @@ void mm6_scene1_centre_sprites(void)
     }
 }
 
+/* [SL] MM1's whole stage select as stage_select_main (bank 6 $B547) draws it, for the select page's own look
+ * (mm6_sellook1.c): the common CHR (as select_screen), nametable $2000 with its attributes, the palette $BDAB
+ * (its BG half $BDDB when Guts Man is beaten), and the portraits' OAM (draw_sprite_record from X = 4: MM1's 62
+ * sprites, Guts Man cut off where MM1's OAM ends). Boxes by MM1's order (0 Cut, 1 Ice, 2 Bomb, 3 Fire, 4 Elec,
+ * 5 Guts): `beaten` black interiors (bits per box), `shown` portraits drawn; `wily`: the Wily box and "Dr.WILY"
+ * (pattern $BE63) in place of SELECT STAGE / PRESS START. Returns the number of sprites (0: no MM1 ROM). */
+int mm6_scene1_select_look(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], uint8_t oam[62 * 4],
+                           uint8_t beaten, uint8_t shown, int wily)
+{
+    enum { A_BOX_GUTS = 0xBE3F, A_BOX_DRW = 0xBE63, A_OBJECTS = 0xBECA, A_NAMES = 0xBF6F, A_CENTRE_TEXT = 0xBFAC };
+    if (!mm6_crossover_mm1()) return 0;
+    static M1 save;                                      /* the builder writes Q1: borrow it */
+    memcpy(&save, &Q1, sizeof save);
+    unsigned lo = s_chr_lo, hi = s_chr_hi;
+    select_screen();                                     /* the CHR (and MM1's palette writer) */
+    for (unsigned i = 0; i < 0x400; ++i) m1_ppu_write(0x2000 + i, i < 0x3C0 ? 0x20 : 0x00);
+    for (unsigned box = 0; box < (wily ? 7u : 6u); ++box) {
+        const unsigned a = b6(A_BOX_ADDR + 2 * box) | b6(A_BOX_ADDR + 2 * box + 1) << 8;
+        const unsigned pat = box < 5 ? A_BOX_FRAME : box == 5 ? A_BOX_GUTS : A_BOX_DRW;
+        const int black = box < 6 && (beaten >> box & 1);
+        for (unsigned r = 0; r < 6; ++r)
+            for (unsigned c = 0; c < 6; ++c) {
+                uint8_t t = b6(pat + r * 6 + c);
+                if (t == 0x21 && black) t = 0x00;
+                m1_ppu_write(a + r * 32 + c, t);
+            }
+        for (unsigned c = 0; c < 7; ++c) m1_ppu_write(a + 6 * 32 + c, b6(A_NAMES + 7 * box + c));
+        const unsigned at = 0x2300 + (uint8_t)(b6(A_BOX_ATTR + box) + 8);
+        m1_ppu_write(at, 0x88); m1_ppu_write(at + 1, 0x22);
+    }
+    m1_ppu_write(0x23CC, 0xCC); m1_ppu_write(0x23CD, 0x33);
+    if (!wily)
+        for (unsigned s = 0; s < 4; ++s) {
+            const unsigned a = b6(A_CENTRE_TEXT + 8 * s) << 8 | b6(A_CENTRE_TEXT + 8 * s + 1);
+            for (unsigned c = 0; c < 6; ++c) m1_ppu_write(a + c, b6(A_CENTRE_TEXT + 8 * s + 2 + c));
+        }
+    W1(Z_PSRC, A_SEL_PAL & 0xFF); W1(Z_PSRC + 1, A_SEL_PAL >> 8);
+    write_palette_block(0x20);
+    if (beaten >> 5 & 1) { W1(Z_PSRC, A_SEL_PAL_ALT & 0xFF); W1(Z_PSRC + 1, A_SEL_PAL_ALT >> 8); write_palette_block(0x10); }
+    m1_hide_sprites(0, 0x40);
+    unsigned o = 4;
+    for (unsigned box = 0; box < 6 && o != 0xFC; ++box) {
+        if (!(shown >> box & 1)) continue;
+        W1(Z_STAGE, box);
+        W1(Z_T0D, b6(A_OBJECTS + 4 * box)); W1(Z_T0E, b6(A_OBJECTS + 4 * box + 1));
+        W1(Z_T0F, b6(A_OBJECTS + 4 * box + 2)); W1(0x10, b6(A_OBJECTS + 4 * box + 3));
+        draw_sprite_record(&o);
+    }
+    memcpy(chr, Q1.chr, 0x2000);
+    memcpy(nt, Q1.ciram, 0x400);
+    memcpy(pal, Q1.pal, 32);
+    memcpy(oam, Q1.ram + OAM + 8, 62 * 4);               /* OAM entries 2-63 (draw_sprite_record writes $0204 + X) */
+    memcpy(&Q1, &save, sizeof Q1);
+    s_chr_lo = lo; s_chr_hi = hi;
+    int n = 0;
+    while (n < 62 && oam[4 * n] != 0xF8) ++n;
+    return n;
+}
+
 /* QA: MM6_SCENE1=intro | saucer | ending plays that scene MM6_SCENE1_AT frames (default 2400) into the
  * run, from a crossover stage ($F0 = 4: MM6's castle-map screen, then the stage again / the select).
  * Called every frame_end. */
