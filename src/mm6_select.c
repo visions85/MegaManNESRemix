@@ -702,6 +702,8 @@ static int beaten(int page, int cell)
 {
     int k = cell_stage(page, cell);
     if (k < 0 || !mm6_crossover_stage_ready(k)) return 0;
+    const char *qa = getenv("MM6_WPN_BEATEN");                 /* QA: [SL] the weapons' "beaten" mask (stage bits) shows here too */
+    if (qa && !mm6x_is_mm9(k) && (strtoull(qa, NULL, 16) >> k & 1)) return 1;
     if (mm6x_is_spec9(k)) return mm6_bosses_special9();
     if (mm6x_is_end9(k)) return 0;                             /* [E9] never beaten */
     return mm6x_is_mm9(k) ? mm6_bosses_beaten9() >> mm6x_mm9_stage(k) & 1 : (int)(mm6_bosses_beaten() >> k & 1);
