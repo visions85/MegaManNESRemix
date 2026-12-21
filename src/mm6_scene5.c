@@ -1374,31 +1374,38 @@ static void pic_tile(int k, const uint8_t *chr, unsigned tile_addr, int px0, int
             else if (!sprite) s_pic[k][py][px] = PIC_BACK;
         }
 }
-static void build_pics(void)
+/* [SL] MM5's stage select as 17:L80E1 builds it (screen 2 of $26 = $10 / $27 = $0F into $2000, the CHR banks and
+ * colours of record $26 at $8B74): the whole pattern memory, nametable $2000 with attributes, 32 colours. Before
+ * L8A94 (beaten cells) and L8AF1 (Dark Man). For the select look (mm6_sellook5.c) and the centre pictures. */
+int mm6_scene5_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32])
 {
-    if (s_pic_ok || !mm6_crossover_mm5()) return;
+    if (!mm6_crossover_mm5()) return 0;
     M5 *keep = malloc(sizeof Q5);                        /* the screen decoder writes Q5: borrow it */
-    if (!keep) return;
+    if (!keep) return 0;
     memcpy(keep, &Q5, sizeof Q5);
     memset(&Q5, 0, sizeof Q5);
     ram_init();
     /* 17:L80E1: $26 = $10, $27 = $0F, screen 2 into $2000 (rendering off) */
     W5(Z_STAGE, 0x10); W5(Z_STAGE2, 0x0F); W5(0x10, 0); W5(Z_SCREEN, 2);
     m5_draw_screen();
-    uint8_t nt[0x400], ram[0x800];
-    memcpy(nt, Q5.ciram, sizeof nt);
-    memcpy(ram, Q5.ram, sizeof ram);
+    memcpy(nt, Q5.ciram, 0x400);
     memcpy(&Q5, keep, sizeof Q5);
     free(keep);
-    static uint8_t chr[0x2000];
-    uint8_t banks[6], pal[32];
+    uint8_t banks[6];
     for (int i = 0; i < 6; ++i) banks[i] = b17(A_SEL_SET + 0x26 + i);
     for (int i = 0; i < 32; ++i) pal[i] = b17(A_SEL_SET + 6 + 0x26 + i);
     for (unsigned a = 0; a < 0x2000; ++a) {
         unsigned bank = a < 0x1000 ? (banks[a >> 11] & 0xFE) + ((a >> 10) & 1) : banks[2 + ((a - 0x1000) >> 10)];
         chr[a] = chr_rom(bank, a);
     }
-    (void)ram;
+    return 1;
+}
+static void build_pics(void)
+{
+    if (s_pic_ok || !mm6_crossover_mm5()) return;
+    static uint8_t chr[0x2000];
+    uint8_t nt[0x400], pal[32];
+    if (!mm6_scene5_select_screen(chr, nt, pal)) return;
     /* the open face: patch records [hi, lo, n-1, bytes...] at $8E8F (4 tile rows, 2 attribute bytes) */
     uint8_t fnt[0x400];
     memcpy(fnt, nt, sizeof fnt);
