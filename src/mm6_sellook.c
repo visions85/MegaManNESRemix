@@ -111,6 +111,13 @@ static int build(const SelState *s)
     memset(&s_pic, 0, sizeof s_pic);
     if (!lk->build(&s_pic, s)) return 0;
     if (s_pic.arrow_tile) { arrow_tile(s_pic.chr, s_pic.arrow_tile, 1); arrow_tile(s_pic.chr, (uint8_t)(s_pic.arrow_tile + 1), 0); }
+    const char *dump = getenv("MM6_SELLOOK_DUMP");      /* QA: the picture (CHR, nametable, colours) to DIR/lookN.bin */
+    if (dump && *dump) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/look%d.bin", dump, s->page);
+        FILE *f = fopen(path, "wb");
+        if (f) { fwrite(s_pic.chr, 1, sizeof s_pic.chr, f); fwrite(s_pic.nt, 1, sizeof s_pic.nt, f); fwrite(s_pic.pal, 1, sizeof s_pic.pal, f); fclose(f); }
+    }
     return 1;
 }
 static void upload(void)
