@@ -1071,6 +1071,41 @@ void mm6_scene3_wget_backdrop(uint8_t *chr, uint8_t *nt, uint8_t *pal)
     M.phase = M3_OFF;
 }
 void mm6_scene3_wget_stop(void) { if (M.scene == MM6_SCENE3_WGET) memset(&M, 0, sizeof M); }
+
+/* [SL] MM3's stage select screen for mm6_sellook3.c, read from the ROM (no model state): bank $13 layout `layout`
+ * (1 the grid with its faces, 4 the grid with black interiors; metatile_screen_ptr_by_id + fill_nametable_progressive)
+ * into nametable $2000 with its attributes; the CHR banks as the select sets them ($E8 $7C, $E9 bg1 = $7E faces /
+ * $74 Doc Robot / $76 none, sprites $38 $39 $36 $34); its colours (BG $9C33, sprites $9C23 of bank $18) */
+int mm6_scene3_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], int layout, uint8_t bg1)
+{
+    if (!mm6_crossover_mm3() || layout < 0 || layout > 4) return 0;
+    if (chr) {
+        const uint8_t bank[6] = {0x7C, bg1, 0x38, 0x39, 0x36, 0x34};
+        for (int i = 0; i < 6; ++i) {
+            const unsigned at = i < 2 ? (unsigned)i * 0x800u : 0x1000u + (unsigned)(i - 2) * 0x400u;
+            memcpy(chr + at, chr1k(i < 2 ? (bank[i] & 0xFEu) : bank[i]), 0x400);
+            if (i < 2) memcpy(chr + at + 0x400, chr1k((bank[i] & 0xFEu) + 1), 0x400);
+        }
+    }
+    static const uint8_t off[4] = {0x00, 0x02, 0x08, 0x0A};
+    for (unsigned c = 0; c < 64; ++c) {
+        const unsigned mt = 0xB700 + (unsigned)m3_b(0x13, 0xAF00 + (unsigned)layout * 64 + c) * 4;
+        uint8_t blk[16], attr = 0;
+        for (int q = 3; q >= 0; --q) {
+            const uint8_t sub = m3_b(0x13, mt + (unsigned)q);
+            blk[off[q]] = m3_b(0x13, 0xBB00 + sub); blk[off[q] + 1] = m3_b(0x13, 0xBC00 + sub);
+            blk[off[q] + 4] = m3_b(0x13, 0xBD00 + sub); blk[off[q] + 5] = m3_b(0x13, 0xBE00 + sub);
+            attr = (uint8_t)(attr | (m3_b(0x13, 0xBF00 + sub) & 3));
+            if (q) attr = (uint8_t)(attr << 2);
+        }
+        const unsigned at = (c >> 3) * 0x80 + (c & 7) * 4;
+        for (unsigned r = 0; r < (c >= 0x38 ? 2u : 4u); ++r)
+            for (unsigned i = 0; i < 4; ++i) nt[at + r * 32 + i] = blk[r * 4 + i];
+        nt[0x3C0 + c] = attr;
+    }
+    if (pal) for (unsigned i = 0; i < 16; ++i) { pal[i] = m3_b(0x18, 0x9C33 + i); pal[16 + i] = m3_b(0x18, 0x9C23 + i); }
+    return 1;
+}
 /* mm6_skip.c: A held 3 s during the ending; now = 1 ends it as its last screen does */
 int mm6_scene3_skip_ending(int now)
 {

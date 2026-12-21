@@ -1027,11 +1027,12 @@ int mm6_scene4_wanted(void) { return s_on; }
 #define PIC_BACK 0xFF                                    /* MM4 colour 0: the backdrop */
 static int s_pic_ok;                                     /* computed once from the ROM (no state) */
 static uint8_t s_pic[2][32][32];                         /* NES colour per pixel, or PIC_BACK */
-static void build_pics(void)
+/* [SL] MM4's stage select as L_8495 draws it (screen 2): the visual set's CHR, nametable $2000 (screen 0 of
+ * pseudo-stage $10, all 32 columns) and the 32 colours $876E. Q4 is borrowed and given back. 0: no MM4 ROM. */
+int mm6_scene4_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32])
 {
-    if (s_pic_ok || !mm6_crossover_mm4()) return;
-    static uint8_t chr[0x2000], nt[0x400];
-    uint8_t keep[0x2000], ram[0x800], ci[0x800];         /* the loader writes Q4: borrow it */
+    if (!mm6_crossover_mm4()) return 0;
+    static uint8_t keep[0x2000], ram[0x800], ci[0x800];  /* the loader writes Q4: borrow it */
     memcpy(keep, Q4.chr, sizeof keep); memcpy(ci, Q4.ciram, sizeof ci); memcpy(ram, Q4.ram, sizeof ram);
     uint8_t mir = Q4.mir, dn = Q4.dirty_nt, dc = Q4.dirty_chr;
     uint8_t stage = b39(A_MENU_STAGE + 2);
@@ -1040,12 +1041,19 @@ static void build_pics(void)
     for (int x = 0; x < 0x40; ++x) W4(0x640 + x, 0);
     W4(Z_STAGE, stage); W4(Z_SCREEN, 0);
     for (int c = 0; c < 32; ++c) { W4(Z_COL, c); m4_nt_column(); flush(0, 32); }   /* L_84C6, one per frame */
-    memcpy(chr, Q4.chr, sizeof chr);
+    memcpy(chr, Q4.chr, 0x2000);
     for (int a = 0; a < 0x400; ++a) nt[a] = Q4.ciram[a];
     memcpy(Q4.chr, keep, sizeof keep); memcpy(Q4.ciram, ci, sizeof ci); memcpy(Q4.ram, ram, sizeof ram);
     Q4.mir = mir; Q4.dirty_nt = dn; Q4.dirty_chr = dc;
-    uint8_t pal[32];
     for (int i = 0; i < 32; ++i) pal[i] = b39(A_SEL_PAL + 2 * 32 + i);
+    return 1;
+}
+static void build_pics(void)
+{
+    if (s_pic_ok || !mm6_crossover_mm4()) return;
+    static uint8_t chr[0x2000], nt[0x400];
+    uint8_t pal[32];
+    if (!mm6_scene4_select_screen(chr, nt, pal)) return;
     /* the face: the patch, records [hi, lo, n-1, bytes...] at $887D (the 4 tile rows and the attribute) */
     uint8_t fnt[0x400];
     memcpy(fnt, nt, sizeof fnt);

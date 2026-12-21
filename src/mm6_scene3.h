@@ -27,4 +27,7 @@ int mm6_scene3_on_wait(void);
 int mm6_scene3_on_select(void);   /* mm6_ending2.c's 3E:CDC0 hook asks first: 1 = to the MM3 select page */
 int mm6_scene3_wanted(void);      /* enabled (mm6_scene2.c keeps the shared hooks on for it) */
 void mm6_scene3_frame(uint32_t frame);   /* frame_end (mm6_crossover_frame): uploads, QA trigger */
+/* [SL] MM3's stage select from the ROM (mm6_sellook3.c): layout 1 / 4 of bank $13 into nt ($2000 + attributes), the
+ * CHR banks (bg1 = $E9: $7E faces, $74 Doc Robot, $76 none; chr may be NULL), the select's colours (pal may be NULL) */
+int mm6_scene3_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], int layout, uint8_t bg1);
 #endif

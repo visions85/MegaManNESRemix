@@ -63,6 +63,7 @@
  * [PM] Version 22 adds 52 bytes after them (file bytes 64-115, mm6_char.c): bit 0 Proto Man plays, then the other character's clears. */
 #include "mm6_post.h"
 #include "mm6_wget.h"
+#include "mm6_sellook.h"
 #include "mm6_end9.h"
 #include "mm6_char.h"
 #include "mm6_wily9.h"   /* [MM9] */
@@ -661,11 +662,13 @@ void mm6_save_enable(int on)
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], on);
     mm6_post_enable(on);                                                   /* [POST] */
     mm6_wget_enable(on);                                                   /* [WGET] */
+    mm6_sellook_enable(on);                                                /* [SL] */
 }
 void mm6_save_register(void)
 {
     mm6_post_register();                                                   /* [POST] */
     mm6_wget_register();                                                   /* [WGET] */
+    mm6_sellook_register();                                                /* [SL] */
     nes_mod_register_function_entry_plugin("mm6.save.password-shown", 0xF2B4, on_password_shown);
     nes_mod_register_function_entry_plugin("mm6.save.title", 0xCEB3, on_title);
     nes_mod_register_function_entry_plugin("mm6.save.title-input", 0xCEB9, on_title_input);

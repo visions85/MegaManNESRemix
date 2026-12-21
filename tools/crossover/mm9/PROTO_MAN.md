@@ -4,9 +4,10 @@ Upstream's Proto Man (mstan: `src/mm6_proto.c`, `mm6_view.c`, `mm6_coop.c`, cred
 plays every game's stages, with MM9's rules added. What differs from MM9 is in `DIFFERENCES.md` ("Proto Man").
 
 ## The user's rules
-- Whole crossover; chosen on the stage select: **Select on the centre icon** turns Mega Man → Proto Man → the shop
-  (only with MM9's shop) → Mega Man; A / START on the shop icon opens the shop. Select on any other cell still turns the
-  page (as before); no swap inside a stage.
+- Whole crossover; chosen on the stage select: **Select on the centre icon** turns Mega Man ↔ Proto Man. Select on any
+  other cell still turns the page (as before); no swap inside a stage. (Until 2026-12-21 the shop was a third turn of the
+  centre; the user moved it: **START opens the shop from any page** (B too), A picks the stage. Without MM9's shop START
+  still picks the stage.)
 - **Own clears, shared weapons**: `src/mm6_char.c` keeps the other character's clears (blob of 51 bytes, save v22
   bytes 64-115); weapons, items, screws and tanks are one set. Hero / Superhero, the special stage and Endless records
   are shared (Mega Man plays them).
