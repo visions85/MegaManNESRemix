@@ -1,5 +1,616 @@
-/* [SL] MM9's page in MM9's own stage select (tools/crossover/select/SELECT_MM9.md). Not built yet: the page keeps
- * MM6's frame (build = 0). */
+/* [SL] MM9's page in MM9's own stage select (tools/crossover/select/SELECT_MM9.md, notes SELECT_MM9.md beside it).
+ *
+ * Everything comes from the player's MM9 files at run time, nothing of them is in here: the picture is st_sel00.bin
+ * (mm6_scene9.c reads it: a 32x28 map of 4bpp tiles, blue field, light-blue stripes, the nine frames, the names and the
+ * bottom bar), the portraits, Mega Man's faces, the W, the cursor dots and the shop icon are sprite set 3 (obj_dat.bin /
+ * obj_fnt.bin, through mm6_enemies9x.c / mm6_shop.c), the letters are font_pal.bin's (mm6_scene9.c). The indices below
+ * (which motion, which colour row, which cell) are as mm6_select.c's k_mm9_boss and SELECT_MM9.md give them.
+ *
+ * MM9 is not an NES game, so its select is cut down to NES tiles and colours here, as mm6_intro9.c / mm6_wget9.c do.
+ * Drawn 16 lines lower (MM9's picture is 224 high), its 3x3 lands exactly on MM6's grid; lines 0-15 repeat its plain row 0.
+ * - BG palette 0 is MM9's own four: black, blue, light blue, white (its black outlines and its black frame insides are
+ *   both the backdrop). The map needs nothing else.
+ * - The portraits (6-10 colours each) are fitted once: three BG palettes chosen for the 32 16x16 blocks (k-means over
+ *   their colours), then overlay sprites in the sprite palettes (one fixed: the face's skin and a free colour; two free)
+ *   where they help most, within 8 sprites a line and the OAM. What sticks out above Magma's and Splash's frames
+ *   (MM9 draws them as sprites over the frame) is sprites too.
+ * - The centre (Mega Man's face looking toward the cursor, MM9's 9 faces; the W once the eight are beaten) is 16 BG
+ *   tiles of palette 0 rewritten when it changes, its skin a sprite overlay.
+ * - The title row: MM9 has no title at the top; its own title text is the bar's STAGE [shop box] SELECT, which reads
+ *   MEGA MAN [shop box] 9 here in the bar's letters (font_pal.bin's, as MM9's); with Proto Man (MM9's map 1, no shop
+ *   box) the one bar reads MEGA MAN 9. (MEGA MAN 9 is too wide for the left bar's 80 seen pixels.)
+ * - The cursor: MM9's four white dots on the frame's bolts, 8 frames on, 8 off (the counter is not reset on a move).
+ * - Beaten: the portrait is hidden, the frame empty and black, the name stays. All eight beaten: the backdrop flashes
+ *   white 4 times in 64 frames when the page opens, then the centre is the W.
+ * - The shop box shows MM9's animated shop icon (B opens the shop); with Proto Man (or no shop) MM9's map 1.
+ * - Choosing: SE_SELECT, the song stops; a boss not beaten: the backdrop flashes white 3 times in 48 frames; then MM9's
+ *   16-frame fade (the flash goes on through it); beaten bosses and the castle only fade. Moving: SE_CURSOR.
+ * - The version menu (mm6_select.c) is written with font_pal.bin's letters, white on the black tile, palette 0.
+ * The flash on the NES: the backdrop is shared, so MM9's black frame insides and the portraits' black flash too
+ * (MM9 flashes only its outlines). */
 #include "mm6_sellook.h"
-static int build(SelPic *p, const SelState *s) { (void)p; (void)s; return 0; }
-const SelLook mm6_sellook9 = {build, 0, 0, 0, 0, 0};
+#include "mm6_scene9.h"
+#include "mm6_enemies9x.h"
+#include "mm6_shop.h"
+#include "mm6_select.h"
+#include "mm6_music9.h"
+#include "mm6_char.h"
+#include "cyc_mod.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { TOP = 16, SET = 3, BLACK = 0x0F, WHITE_FLASH = 0x30 };
+enum { M_CURSOR = 0, M_W = 9, M_FACE = 0x0A, M_SHOP = 0x13, FACE_ROW = 5, SHOP_X = 128, SHOP_Y = 208 + TOP };
+enum { T_CENTRE = 1, S_SKIN = 16, S_ARROW = 2, S_FIRST = 32 };      /* BG ids 1-16: the centre; sprite ids 16-31: its skin */
+enum { C_BLANK = 9, C_W = 10, CONTENTS = 11 };                         /* centre contents: 0-8 the faces by cell, the W, none */
+enum { BAR_LINE = 205, ENTRY_FLASH = 64, CHOOSE_FLASH = 48, FADE = 16, MAX_OVER = 96 };
+/* motion 1-8 of set 3: the cell it is drawn in and the set's colour row (DOL $80280760 / $80280790 as SELECT_MM9.md reads them) */
+static const struct { uint8_t cell, row; } k_portrait[8] = {{0, 1}, {1, 3}, {2, 1}, {3, 2}, {5, 1}, {6, 3}, {7, 4}, {8, 5}};
+
+static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_SELLOOK_DEBUG") != NULL; return d; }
+static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+static int cx(int cell) { return 48 + 80 * (cell % 3); }
+static int cy(int cell) { return 32 + TOP + 64 * (cell / 3); }
+
+/* ---- the files ----------------------------------------------------------------------------------------------- */
+static const uint8_t *s_map[2], *s_tiles, *s_bgpal;
+static unsigned s_ntiles;
+static const uint8_t *s_set;                       /* set 3's obj_fnt.bin part */
+static uint32_t s_set_len, s_set_tiles;
+static int files(void)
+{
+    uint32_t n;
+    const uint8_t *d = mm6_scene9_select_file(&n);
+    s_set = mm6_en9x_part(1, SET, &s_set_len);
+    if (!d || n < 0x20 || !s_set || s_set_len < 20 || !mm6_scene9_font_glyph(11)) return 0;
+    s_set_tiles = be16(s_set + 4) * 8u;
+    if (20 + s_set_tiles + 6 * 32 > s_set_len) return 0;
+    if (be32(d) != 2) return 0;
+    const uint32_t m = be32(d + 4) >> 1, f = be32(d + 8) >> 1;
+    if (m + 8 > n || f + 20 > n) return 0;
+    for (int k = 0; k < 2; ++k) {
+        const uint32_t at = m + be32(d + m + 4 * k);
+        if (at + 8 + 32 * 28 * 2 > n || be16(d + at + 4) != 32 || be16(d + at + 6) != 28) return 0;
+        s_map[k] = d + at + 8;
+    }
+    s_ntiles = be16(d + f + 4) / 4;
+    s_tiles = d + f + 20;
+    s_bgpal = s_tiles + s_ntiles * 32;
+    return s_bgpal + 32 <= d + n;
+}
+static int map_px(const uint8_t *map, int x, int y)          /* MM9's colour index 0-15 */
+{
+    const unsigned v = be16(map + 2 * ((y >> 3) * 32 + (x >> 3))), t = v >> 6;
+    int u = x & 7, w = y & 7;
+    if (v & 0x10) u = 7 - u;
+    if (v & 0x20) w = 7 - w;
+    return t < s_ntiles ? s_tiles[t * 32 + (unsigned)(w * 4 + u / 2)] >> (u & 1 ? 4 : 0) & 15 : 0;
+}
+static int set_px(int tile, int x, int y)
+{
+    const uint32_t at = 20 + (uint32_t)tile * 32 + (uint32_t)(y * 4 + x / 2);
+    return tile >= 0 && at < 20 + s_set_tiles ? s_set[at] >> (x & 1 ? 4 : 0) & 15 : 0;
+}
+static uint8_t set_color(int row, int c) { return mm6_select_mm9_color(be16(s_set + 20 + s_set_tiles + 32 * row + 2 * c)); }
+/* a motion's first frame drawn into a 64x64 canvas of NES colours + 1 (0: nothing), the object at (32, 32) */
+static void raster(int motion, int row, uint8_t can[64][64])
+{
+    Mm6Spr9 sp[64];
+    memset(can, 0, 64 * 64);
+    const int n = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, motion, 0), sp, 64);
+    for (int i = n - 1; i >= 0; --i)                         /* the first piece on top */
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x) {
+                const int c = set_px(sp[i].tile, sp[i].flip & 0x40 ? 7 - x : x, sp[i].flip & 0x80 ? 7 - y : y);
+                const int X = 32 + sp[i].x + x, Y = 32 + sp[i].y + y;
+                if (c && X >= 0 && X < 64 && Y >= 0 && Y < 64) can[Y][X] = (uint8_t)(set_color(row, c) + 1);
+            }
+}
+
+/* ---- colours ------------------------------------------------------------------------------------------------- */
+static int s_d[64][64];
+static void dist_init(void)
+{
+    for (int a = 0; a < 64; ++a)
+        for (int b = 0; b < 64; ++b) {
+            const unsigned p = mm6_select_nes_rgb(a), q = mm6_select_nes_rgb(b);
+            const int r1 = p >> 16 & 255, g1 = p >> 8 & 255, b1 = p & 255, r2 = q >> 16 & 255, g2 = q >> 8 & 255, b2 = q & 255, rm = (r1 + r2) / 2;
+            s_d[a][b] = (((512 + rm) * (r1 - r2) * (r1 - r2)) >> 8) + 4 * (g1 - g2) * (g1 - g2) + (((767 - rm) * (b1 - b2) * (b1 - b2)) >> 8);
+        }
+}
+static int nearest(int c, const uint8_t *pal, int n, int *err)   /* index of the nearest of n colours */
+{
+    int best = 0, e = s_d[c][pal[0]];
+    for (int i = 1; i < n; ++i) if (s_d[c][pal[i]] < e) { e = s_d[c][pal[i]]; best = i; }
+    if (err) *err = e;
+    return best;
+}
+static long hist_err(const uint16_t *h, const uint8_t pal[4])
+{
+    long e = 0;
+    int d;
+    for (int c = 0; c < 64; ++c) if (h[c]) { nearest(c, pal, 4, &d); e += (long)h[c] * d; }
+    return e;
+}
+static void best3(const uint32_t *h, uint8_t out[3])          /* the three colours that draw a histogram best (with black) */
+{
+    uint8_t cand[64];
+    int n = 0;
+    for (int c = 0; c < 64; ++c) if (h[c] && c != BLACK) cand[n++] = (uint8_t)c;
+    uint32_t order[64];                                        /* the 24 most used, at most */
+    for (int i = 0; i < n; ++i) order[i] = h[cand[i]] << 8 | cand[i];
+    for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j) if (order[j] > order[i]) { const uint32_t t = order[i]; order[i] = order[j]; order[j] = t; }
+    if (n > 24) n = 24;
+    for (int i = 0; i < n; ++i) cand[i] = (uint8_t)(order[i] & 255);
+    out[0] = out[1] = out[2] = n ? cand[0] : BLACK;
+    if (n <= 3) { for (int i = 0; i < n; ++i) out[i] = cand[i]; return; }
+    long best = -1;
+    for (int a = 0; a < n; ++a)
+        for (int b = a + 1; b < n; ++b)
+            for (int c = b + 1; c < n; ++c) {
+                const uint8_t pal[4] = {BLACK, cand[a], cand[b], cand[c]};
+                long e = 0;
+                int d;
+                for (int k = 0; k < n && (best < 0 || e < best); ++k) { nearest(cand[k], pal, 4, &d); e += (long)h[cand[k]] * d; }
+                if (best < 0 || e < best) { best = e; out[0] = cand[a]; out[1] = cand[b]; out[2] = cand[c]; }
+            }
+}
+
+/* ---- the fit (once: it depends on the files only) ------------------------------------------------------------ */
+typedef struct { int8_t cell, tx, ty; uint8_t pal, id; long gain; } Over;   /* an overlay sprite: tile (tx, ty) of the interior */
+static struct {
+    int ok, tried;
+    uint8_t bg0[4], bg[3][4], spr[4][4];           /* BG palettes; sprite palettes: 0 white / light blue / blue, 1 skin, 2-3 free */
+    uint8_t px[8][32][32], block[8][4];            /* the portraits' BG: 2bpp index, palette per 16x16 block */
+    int nover; Over over[MAX_OVER + 32];           /* overlays and what sticks out of the frames */
+    uint8_t chr[256][16]; int nchr;                /* the sprite tiles from S_FIRST */
+    uint8_t dot_id, shop_id[256];                  /* sprite ids of the cursor dot and of set 3's tiles in the shop icon */
+    uint8_t centre_bg[CONTENTS][16][16], centre_spr[CONTENTS][16][16];
+} F;
+
+static int spr_tile(const uint8_t t[16])                      /* a sprite tile id (deduplicated) */
+{
+    for (int i = 0; i < F.nchr; ++i) if (!memcmp(F.chr[i], t, 16)) return S_FIRST + i;
+    if (S_FIRST + F.nchr > 255) return -1;
+    memcpy(F.chr[F.nchr], t, 16);
+    return S_FIRST + F.nchr++;
+}
+static void put2(uint8_t t[16], int x, int y, int v) { if (v & 1) t[y] |= (uint8_t)(0x80 >> x); if (v & 2) t[y + 8] |= (uint8_t)(0x80 >> x); }
+static int piece_tile(int tile, int row, const uint8_t pal[3])   /* one of set 3's tiles in an NES sprite palette */
+{
+    uint8_t t[16] = {0};
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x) {
+            const int c = set_px(tile, x, y);
+            if (c) put2(t, x, y, 1 + nearest(set_color(row, c), pal, 3, NULL));
+        }
+    return spr_tile(t);
+}
+/* the centre: face k (0-8 by cell), the W, or nothing, as BG palette 0 tiles and a skin overlay in sprite palette 1 */
+static void centre(int k)
+{
+    uint8_t can[64][64];
+    memset(F.centre_bg[k], 0, sizeof F.centre_bg[k]);
+    memset(F.centre_spr[k], 0, sizeof F.centre_spr[k]);
+    if (k == C_BLANK) return;
+    raster(k == C_W ? M_W : M_FACE + (k < 4 ? k : k == 4 ? 8 : k - 1), FACE_ROW, can);
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x) {
+            const int v = can[16 + y][16 + x], t = y / 8 * 4 + x / 8;
+            if (!v) continue;
+            int eb, es;
+            const int ib = nearest(v - 1, F.bg0, 4, &eb), is = nearest(v - 1, F.spr[1], 2, &es);
+            if (k != C_W && es < eb) put2(F.centre_spr[k][t], x & 7, y & 7, 1 + is);
+            else put2(F.centre_bg[k][t], x & 7, y & 7, ib);
+        }
+}
+static int skin_count(int k, int r)                          /* skin sprites of centre k in tile row r of the interior */
+{
+    int n = 0;
+    for (int x = 0; x < 4; ++x) { const uint8_t *t = F.centre_spr[k][r * 4 + x]; int any = 0; for (int b = 0; b < 16; ++b) any |= t[b]; n += any != 0; }
+    return n;
+}
+static long tile_gain(const uint8_t img[32][32], const uint8_t shown[32][32], int tx, int ty, const uint8_t pal[3])
+{
+    long g = 0;
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x) {
+            const int a = img[ty * 8 + y][tx * 8 + x], b = shown[ty * 8 + y][tx * 8 + x];
+            int e;
+            if (a == b) continue;
+            nearest(a, pal, 3, &e);
+            if (e < s_d[a][b]) g += s_d[a][b] - e;
+        }
+    return g;
+}
+static int over_cmp(const void *a, const void *b)
+{
+    const Over *x = a, *y = b;
+    if (x->gain != y->gain) return x->gain > y->gain ? -1 : 1;
+    return (x->cell * 16 + x->ty * 4 + x->tx) - (y->cell * 16 + y->ty * 4 + y->tx);
+}
+static int fit(void)
+{
+    if (F.tried) return F.ok;
+    F.tried = 1;
+    dist_init();
+    /* BG palette 0: MM9's map colours 1, 2, 4 (blue, light blue, white) */
+    F.bg0[0] = BLACK;
+    for (int i = 0; i < 3; ++i) F.bg0[1 + i] = mm6_select_mm9_color(be16(s_bgpal + 2 * (i == 2 ? 4 : i + 1)));
+    F.spr[0][0] = F.bg0[3]; F.spr[0][1] = F.bg0[2]; F.spr[0][2] = F.bg0[1];
+    /* the skin: the front face's colours that palette 0 has not */
+    static uint8_t can[64][64];
+    uint32_t h[64] = {0};
+    raster(M_FACE + 8, FACE_ROW, can);
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) if (can[y][x]) {
+        const int c = can[y][x] - 1;
+        if (c != BLACK && c != F.bg0[1] && c != F.bg0[2] && c != F.bg0[3]) h[c]++;
+    }
+    for (int k = 0; k < 2; ++k) {
+        int best = -1;
+        for (int c = 0; c < 64; ++c) if (h[c] && (best < 0 || h[c] > h[best])) best = c;
+        F.spr[1][k] = best < 0 ? 0x27 : (uint8_t)best;
+        if (best >= 0) h[best] = 0;
+    }
+    if (F.spr[1][1] == 0x27 && F.spr[1][0] != 0x27) F.spr[1][1] = F.spr[1][0];
+    /* the portraits */
+    static uint8_t img[8][32][32], shown[8][32][32];
+    static uint16_t hist[32][64];
+    static uint8_t out[8][64][64];
+    memset(hist, 0, sizeof hist);
+    for (int i = 0; i < 8; ++i) {
+        raster(1 + i, k_portrait[i].row, out[i]);
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x) {
+                const int v = out[i][16 + y][16 + x];
+                img[i][y][x] = v ? (uint8_t)(v - 1) : BLACK;
+                hist[i * 4 + y / 16 * 2 + x / 16][img[i][y][x]]++;
+            }
+    }
+    /* three BG palettes: the worst-drawn block seeds each, then k-means */
+    int assign[32];
+    uint8_t pals[4][4];
+    memcpy(pals[0], F.bg0, 4);
+    int npal = 1;
+    for (int p = 1; p < 4; ++p) {
+        long worst = -1;
+        int at = 0;
+        for (int b = 0; b < 32; ++b) {
+            long e = -1;
+            for (int q = 0; q < npal; ++q) { const long v = hist_err(hist[b], pals[q]); if (e < 0 || v < e) e = v; }
+            if (e > worst) { worst = e; at = b; }
+        }
+        uint32_t hh[64];
+        for (int c = 0; c < 64; ++c) hh[c] = hist[at][c];
+        pals[p][0] = BLACK;
+        best3(hh, pals[p] + 1);
+        npal++;
+    }
+    for (int it = 0; it < 8; ++it) {
+        for (int b = 0; b < 32; ++b) {
+            long e = -1;
+            for (int q = 0; q < 4; ++q) { const long v = hist_err(hist[b], pals[q]); if (e < 0 || v < e) { e = v; assign[b] = q; } }
+        }
+        for (int p = 1; p < 4; ++p) {
+            uint32_t hh[64] = {0};
+            int any = 0;
+            for (int b = 0; b < 32; ++b) if (assign[b] == p) { any = 1; for (int c = 0; c < 64; ++c) hh[c] += hist[b][c]; }
+            if (any) best3(hh, pals[p] + 1);
+        }
+    }
+    for (int b = 0; b < 32; ++b) {
+        long e = -1;
+        for (int q = 0; q < 4; ++q) { const long v = hist_err(hist[b], pals[q]); if (e < 0 || v < e) { e = v; assign[b] = q; } }
+    }
+    for (int p = 1; p < 4; ++p) memcpy(F.bg[p - 1], pals[p] + 1, 3);
+    for (int i = 0; i < 8; ++i) {
+        for (int k = 0; k < 4; ++k) F.block[i][k] = (uint8_t)assign[i * 4 + k];
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x) {
+                const uint8_t *pal = pals[assign[i * 4 + y / 16 * 2 + x / 16]];
+                F.px[i][y][x] = (uint8_t)nearest(img[i][y][x], pal, 4, NULL);
+                shown[i][y][x] = pal[F.px[i][y][x]];
+            }
+    }
+    /* sprite palettes: skin's third colour, then 2 and 3, each the one that gains most over all the tiles */
+    long have[8][16];
+    for (int i = 0; i < 8; ++i) for (int t = 0; t < 16; ++t) have[i][t] = tile_gain(img[i], shown[i], t % 4, t / 4, F.spr[0]);
+    uint32_t res[64] = {0};
+    for (int i = 0; i < 8; ++i) for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) res[img[i][y][x]] += (uint32_t)s_d[img[i][y][x]][shown[i][y][x]] / 64;
+    uint8_t cand[16];
+    int ncand = 0;
+    for (; ncand < 16; ++ncand) {
+        int best = -1;
+        for (int c = 0; c < 64; ++c) if (res[c] && c != BLACK && (best < 0 || res[c] > res[best])) best = c;
+        if (best < 0) break;
+        cand[ncand] = (uint8_t)best; res[best] = 0;
+    }
+    for (int p = 1; p < 4; ++p) {
+        long best = -1;
+        uint8_t keep[3] = {F.spr[1][0], F.spr[1][1], F.spr[1][1]};
+        for (int a = 0; a < ncand; ++a)                        /* (palette 1: only its third colour is free) */
+            for (int b = p == 1 ? 0 : a + 1; b < (p == 1 ? 1 : ncand); ++b)
+                for (int c = p == 1 ? 0 : b + 1; c < (p == 1 ? 1 : ncand); ++c) {
+                    const uint8_t pal[3] = {p == 1 ? F.spr[1][0] : cand[a], p == 1 ? F.spr[1][1] : cand[b], p == 1 ? cand[a] : cand[c]};
+                    long g = 0;
+                    for (int i = 0; i < 8; ++i) for (int t = 0; t < 16; ++t) { const long v = tile_gain(img[i], shown[i], t % 4, t / 4, pal); g += v > have[i][t] ? v : have[i][t]; }
+                    if (g > best) { best = g; memcpy(keep, pal, 3); }
+                }
+        memcpy(F.spr[p], keep, 3);
+        for (int i = 0; i < 8; ++i) for (int t = 0; t < 16; ++t) { const long v = tile_gain(img[i], shown[i], t % 4, t / 4, F.spr[p]); if (v > have[i][t]) have[i][t] = v; }
+    }
+    /* the centre's contents, its skin per row at most */
+    int skin_row[4] = {0}, skin_max = 0;
+    for (int k = 0; k < CONTENTS; ++k) {
+        centre(k);
+        int n = 0;
+        for (int r = 0; r < 4; ++r) { const int c = skin_count(k, r); n += c; if (c > skin_row[r]) skin_row[r] = c; }
+        if (n > skin_max) skin_max = n;
+    }
+    /* the sprite tiles: the cursor dot, the shop icon, what sticks out of the frames, the overlays */
+    F.nchr = 0;
+    Mm6Spr9 sp[64];
+    int n = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, M_CURSOR, 0), sp, 64);
+    F.dot_id = (uint8_t)(n ? piece_tile(sp[0].tile, FACE_ROW, F.spr[0]) : 0);
+    memset(F.shop_id, 0, sizeof F.shop_id);
+    int shop_max = 0;
+    for (int t = 0; t < 64; ++t) {
+        n = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, M_SHOP, t), sp, 64);
+        if (n > shop_max) shop_max = n;
+        for (int i = 0; i < n; ++i) if (sp[i].tile >= 0 && sp[i].tile < 256 && !F.shop_id[sp[i].tile]) {
+            const int id = piece_tile(sp[i].tile, FACE_ROW, F.spr[0]);
+            F.shop_id[sp[i].tile] = (uint8_t)(id < 0 ? 0 : id);
+        }
+    }
+    int budget[30];                                            /* sprites a tile row may still take */
+    for (int r = 0; r < 30; ++r) budget[r] = 8;
+    for (int c = 0; c < 9; ++c) { budget[cy(c) / 8 - 3] -= 2; budget[cy(c) / 8 + 2] -= 2; }   /* (the dots: lines -24..-17, 16..23) */
+    for (int r = 0; r < 4; ++r) budget[12 + r] -= skin_row[r];
+    budget[26] -= 4; budget[27] -= 4; budget[28] -= 4;         /* (the shop icon) */
+    int left = 60 - 4 - shop_max - skin_max;
+    F.nover = 0;
+    for (int i = 0; i < 8; ++i)                                /* what sticks out of the 32x32: sprites in the palette that draws it best */
+        for (int ty = -2; ty < 6; ++ty)
+            for (int tx = -2; tx < 6; ++tx) {
+                if (tx >= 0 && tx < 4 && ty >= 0 && ty < 4) continue;
+                int any = 0;
+                for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) any |= out[i][16 + ty * 8 + y][16 + tx * 8 + x];
+                if (!any || F.nover >= MAX_OVER + 32) continue;
+                long best = -1;
+                int bp = 0;
+                for (int p = 0; p < 4; ++p) {
+                    long e = 0;
+                    for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) { const int v = out[i][16 + ty * 8 + y][16 + tx * 8 + x]; int d; if (v) { nearest(v - 1, F.spr[p], 3, &d); e += d; } }
+                    if (best < 0 || e < best) { best = e; bp = p; }
+                }
+                uint8_t t[16] = {0};
+                for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) { const int v = out[i][16 + ty * 8 + y][16 + tx * 8 + x]; if (v) put2(t, x, y, 1 + nearest(v - 1, F.spr[bp], 3, NULL)); }
+                const int id = spr_tile(t), row = cy(k_portrait[i].cell) / 8 - 2 + ty;
+                if (id < 0) continue;
+                F.over[F.nover++] = (Over){(int8_t)i, (int8_t)tx, (int8_t)ty, (uint8_t)bp, (uint8_t)id, 0};
+                if (row >= 0 && row < 30) budget[row]--;
+                left--;
+            }
+    const int fixed = F.nover;
+    Over cand_over[8 * 16];
+    int nc = 0;
+    for (int i = 0; i < 8; ++i)
+        for (int t = 0; t < 16; ++t) {
+            long best = 0;
+            int bp = -1;
+            for (int p = 0; p < 4; ++p) { const long g = tile_gain(img[i], shown[i], t % 4, t / 4, F.spr[p]); if (g > best) { best = g; bp = p; } }
+            if (bp >= 0 && best > 2000) cand_over[nc++] = (Over){(int8_t)i, (int8_t)(t % 4), (int8_t)(t / 4), (uint8_t)bp, 0, best};
+        }
+    qsort(cand_over, (size_t)nc, sizeof *cand_over, over_cmp);
+    for (int k = 0; k < nc && left > 0 && F.nover < MAX_OVER + 32; ++k) {
+        Over o = cand_over[k];
+        const int row = cy(k_portrait[o.cell].cell) / 8 - 2 + o.ty;
+        if (budget[row] <= 0) continue;
+        uint8_t t[16] = {0};
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x) {
+                const int a = img[o.cell][o.ty * 8 + y][o.tx * 8 + x], b = shown[o.cell][o.ty * 8 + y][o.tx * 8 + x];
+                int e;
+                const int at = nearest(a, F.spr[o.pal], 3, &e);
+                if (a != b && e < s_d[a][b]) put2(t, x, y, 1 + at);
+            }
+        const int id = spr_tile(t);
+        if (id < 0) break;
+        o.id = (uint8_t)id;
+        F.over[F.nover++] = o;
+        budget[row]--; left--;
+    }
+    if (dbg()) fprintf(stderr, "[sellook9] fit: BG %02X %02X %02X / %02X %02X %02X / %02X %02X %02X, sprites %02X %02X %02X / %02X %02X %02X / %02X %02X %02X, "
+                       "%d outside, %d overlays, %d sprite tiles, skin %d\n", F.bg[0][0], F.bg[0][1], F.bg[0][2], F.bg[1][0], F.bg[1][1], F.bg[1][2],
+                       F.bg[2][0], F.bg[2][1], F.bg[2][2], F.spr[1][0], F.spr[1][1], F.spr[1][2], F.spr[2][0], F.spr[2][1], F.spr[2][2],
+                       F.spr[3][0], F.spr[3][1], F.spr[3][2], fixed, F.nover - fixed, F.nchr, skin_max);
+    return F.ok = 1;
+}
+
+/* ---- the picture --------------------------------------------------------------------------------------------- */
+static int s_centre = -1;                                     /* the centre contents in the pattern memory now (-1: unknown) */
+static int s_map_shop;                                        /* map 0 (the shop box) is drawn */
+static int s_last_cell = -1;
+static int contents(const SelState *s, int cell, uint32_t t);
+static int bg_index(int c) { return c == 1 ? 1 : c == 2 ? 2 : c == 4 ? 3 : 0; }   /* MM9's map colours in palette 0 */
+static void bar_text(uint8_t (*dot)[256], int centre, const char *s)   /* the bar's letters: white, font_pal.bin's, on its black band */
+{
+    static const char k_glyphs[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const int len = (int)strlen(s), x0 = centre - len * 4;
+    for (int i = 0; i < len; ++i) {
+        const char *at = strchr(k_glyphs, s[i]);
+        const uint8_t *g = s[i] != ' ' && at ? mm6_scene9_font_glyph(1 + (int)(at - k_glyphs)) : NULL;
+        for (int y = 1; g && y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                if (g[y] >> x & 1 && x0 + 8 * i + x >= 0 && x0 + 8 * i + x < 256) dot[BAR_LINE - 1 + y + TOP][x0 + 8 * i + x] = 3;
+    }
+}
+static int glyph_of(char c)
+{
+    if (c >= 'A' && c <= 'Z') return 11 + c - 'A';
+    if (c >= '0' && c <= '9') return 1 + c - '0';
+    return c == '-' ? 49 : c == '.' ? 50 : 0;
+}
+static void centre_chr(uint8_t *chr, int k)                    /* centre k into a pattern memory */
+{
+    for (int t = 0; t < 16; ++t) {
+        memcpy(chr + (T_CENTRE + t) * 16, F.centre_bg[k][t], 16);
+        memcpy(chr + 0x1000 + (S_SKIN + t) * 16, F.centre_spr[k][t], 16);
+    }
+}
+static SelState qa(const SelState *s)                          /* QA: MM6_SELLOOK9_BEATEN=<cell mask, hex> shows those cells beaten */
+{
+    SelState q = *s;
+    const char *e = getenv("MM6_SELLOOK9_BEATEN");
+    if (e) q.beaten |= (uint16_t)(strtoul(e, NULL, 16) & q.present);
+    return q;
+}
+static int build(SelPic *p, const SelState *st)
+{
+    if (!files() || !fit()) return 0;
+    const SelState q = qa(st), *s = &q;
+    static uint8_t dot[240][256];
+    uint8_t attr[15][16];
+    memset(attr, 0, sizeof attr);
+    s_map_shop = !mm6_char_proto() && mm6_shop_ready();
+    const uint8_t *map = s_map[s_map_shop ? 0 : 1];
+    for (int y = 0; y < 240; ++y)
+        for (int x = 0; x < 256; ++x) dot[y][x] = (uint8_t)bg_index(map_px(map, x, y < TOP ? y & 7 : y - TOP));
+    /* the title: the bar's text (lines 205-211 of MM9) becomes MEGA MAN 9 [SELECT] */
+    for (int y = BAR_LINE; y < BAR_LINE + 7; ++y)
+        for (int x = 0; x < 256; ++x)
+            if (dot[y + TOP][x] == 3 && (!s_map_shop || x < 88 || x >= 168)) dot[y + TOP][x] = 0;
+    if (s_map_shop) { bar_text(dot, 48, "MEGA MAN"); bar_text(dot, 208, "9"); }   /* (STAGE [shop] SELECT) */
+    else bar_text(dot, 128, "MEGA MAN 9");                     /* (STAGE SELECT) */
+    /* the portraits */
+    for (int i = 0; i < 8; ++i) {
+        const int c = k_portrait[i].cell;
+        if (!(s->present >> c & 1) || (s->beaten >> c & 1)) continue;
+        const int x0 = cx(c) - 16, y0 = cy(c) - 16;
+        for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) dot[y0 + y][x0 + x] = F.px[i][y][x];
+        for (int k = 0; k < 4; ++k) attr[y0 / 16 + k / 2][x0 / 16 + k % 2] = F.block[i][k];
+    }
+    /* cut into tiles: 0 black, 1-16 the centre, then the picture's, then the letters */
+    memset(p->chr, 0, sizeof p->chr);
+    int n = T_CENTRE + 16, lost = 0;
+    for (int c = 0; c < 960; ++c) {
+        const int row = c / 32, col = c % 32;
+        if (row >= 12 && row < 16 && col >= 14 && col < 18) { p->nt[c] = (uint8_t)(T_CENTRE + (row - 12) * 4 + col - 14); continue; }
+        uint8_t t[16] = {0};
+        for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) put2(t, x, y, dot[row * 8 + y][col * 8 + x]);
+        int id = 0;
+        static const uint8_t zero[16];
+        if (memcmp(t, zero, 16)) {
+            id = T_CENTRE + 16;
+            while (id < n && memcmp(p->chr + 16 * id, t, 16)) ++id;
+            if (id == n) { if (n < 256) memcpy(p->chr + 16 * n++, t, 16); else { id = 0; lost++; } }
+        }
+        p->nt[c] = (uint8_t)id;
+    }
+    const int picture = n;
+    static const char k_font[] = "ACDEGHIJLMNOPRSTUWXY.234BFKQVZ015678-9";   /* the version menu's letters first */
+    memset(p->font, 0, sizeof p->font);
+    for (const char *c = k_font; *c && n < 256; ++c) {
+        const uint8_t *g = mm6_scene9_font_glyph(glyph_of(*c));
+        if (!g) continue;
+        uint8_t t[16] = {0};
+        for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) if (g[y] >> x & 1) put2(t, x, y, 3);
+        memcpy(p->chr + 16 * n, t, 16);
+        p->font[(unsigned char)*c] = (uint8_t)n++;
+    }
+    for (int r = 0; r < 15; ++r)
+        for (int c = 0; c < 16; ++c) p->nt[0x3C0 + r / 2 * 8 + c / 2] |= (uint8_t)(attr[r][c] << ((r & 1) * 4 + (c & 1) * 2));
+    /* the sprites' tiles; the centre as it will be (sprites() writes it when it changes) */
+    for (int i = 0; i < F.nchr; ++i) memcpy(p->chr + 0x1000 + (S_FIRST + i) * 16, F.chr[i], 16);
+    const int cell = cyc_mod_peek(0x05) * 3 + cyc_mod_peek(0x04);   /* (MM6's cursor) */
+    centre_chr(p->chr, contents(s, cell >= 0 && cell < 9 ? cell : 4, s->open ? ENTRY_FLASH : 0));
+    s_last_cell = -1;
+    s_centre = -1;                                             /* (sprites() writes it again: after a load the PPU may hold another) */
+    /* colours */
+    memcpy(p->pal, F.bg0, 4);
+    for (int k = 0; k < 3; ++k) { p->pal[4 + 4 * k] = BLACK; memcpy(p->pal + 5 + 4 * k, F.bg[k], 3); }
+    for (int k = 0; k < 4; ++k) { p->pal[16 + 4 * k] = BLACK; memcpy(p->pal + 17 + 4 * k, F.spr[k], 3); }
+    p->ctrl = 0x08;
+    p->arrow_tile = S_ARROW; p->arrow_attr = 0; p->arrow_fg = 1; p->arrow_shadow = 0;   /* white, on the plain blue */
+    p->black = 0; p->blank = 0;
+    p->icon_x = 112; p->icon_y = 96;
+    if (dbg()) fprintf(stderr, "[sellook9] build: map %d, %d BG tiles for the picture (%d lost), %d with the letters\n", s_map_shop ? 0 : 1, picture, lost, n);
+    return 1;
+}
+
+/* ---- every frame --------------------------------------------------------------------------------------------- */
+static int put(uint8_t *oam, int n, int y, int t, int a, int x)
+{
+    if (n >= 60 || y < 0 || y > 239 || x < 0 || x > 255) return n;
+    oam[4 * n] = (uint8_t)(y - 1); oam[4 * n + 1] = (uint8_t)t; oam[4 * n + 2] = (uint8_t)a; oam[4 * n + 3] = (uint8_t)x;
+    return n + 1;
+}
+static int contents(const SelState *s, int cell, uint32_t t)
+{
+    if (s->icon) return C_BLANK;                              /* (the remix paints Proto Man's face or the shop there) */
+    if (s->open && t >= ENTRY_FLASH) return C_W;
+    return cell < 0 ? 4 : cell;
+}
+static int draw(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, int cursor)
+{
+    const int k = contents(s, cell, t);
+    if (k != s_centre) {                                      /* the centre's 16 BG tiles and its skin */
+        centre_chr(p->chr, k);
+        for (int i = 0; i < 16 * 16; ++i) {
+            cyc_mod_chr_poke((uint16_t)(T_CENTRE * 16 + i), p->chr[T_CENTRE * 16 + i]);
+            cyc_mod_chr_poke((uint16_t)(0x1000 + S_SKIN * 16 + i), p->chr[0x1000 + S_SKIN * 16 + i]);
+        }
+        s_centre = k;
+    }
+    int n = 0;
+    Mm6Spr9 sp[64];
+    if (cursor && cell >= 0) {                                /* MM9's four dots on the frame's bolts */
+        const int m = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, M_CURSOR, 0), sp, 64);
+        for (int i = 0; i < m; ++i) n = put(oam, n, cy(cell) + sp[i].y, F.dot_id, sp[i].flip & 0xC0, cx(cell) + sp[i].x);
+    }
+    for (int i = 0; i < 16; ++i) {                            /* the face's skin */
+        int any = 0;
+        for (int b = 0; b < 16; ++b) any |= F.centre_spr[k][i][b];
+        if (any) n = put(oam, n, 96 + 8 * (i / 4), S_SKIN + i, 1, 112 + 8 * (i % 4));
+    }
+    for (int i = 0; i < F.nover; ++i) {                       /* the portraits' overlays, what sticks out of their frames */
+        const Over *o = &F.over[i];
+        const int c = k_portrait[o->cell].cell;
+        if (!(s->present >> c & 1) || (s->beaten >> c & 1)) continue;
+        n = put(oam, n, cy(c) - 16 + 8 * o->ty, o->id, o->pal, cx(c) - 16 + 8 * o->tx);
+    }
+    if (s_map_shop) {                                          /* the shop icon in its box */
+        const int m = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, M_SHOP, (int)t), sp, 64);
+        for (int i = 0; i < m; ++i)
+            if (sp[i].tile >= 0 && sp[i].tile < 256 && F.shop_id[sp[i].tile]) n = put(oam, n, SHOP_Y + sp[i].y, F.shop_id[sp[i].tile], sp[i].flip & 0xC0, SHOP_X + sp[i].x);
+    }
+    return n;
+}
+static int sprites(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *oam, uint8_t *pal)
+{
+    const SelState q = qa(st), *s = &q;
+    if (t && cell >= 0 && s_last_cell >= 0 && cell != s_last_cell) (void)mm6_music9_sfx(SE9_CURSOR);   /* (id 0: the host's move_sfx can't say it) */
+    s_last_cell = cell;
+    const int n = draw(p, s, cell, t, oam, (t & 15) < 8);
+    if (s->open && t < ENTRY_FLASH && !(((ENTRY_FLASH - 1 - t) >> 3) & 1)) pal[0] = pal[16] = WHITE_FLASH;   /* all eight beaten: 4 white pulses */
+    return n;
+}
+static int choose(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *oam, int *n, uint8_t *pal)
+{
+    const SelState q = qa(st), *s = &q;
+    if (t == 0) mm6_music9_stop();                            /* MM9 stops the song on a choice */
+    s_last_cell = -1;
+    *n = draw(p, s, cell, ENTRY_FLASH + t, oam, 1);
+    const int flash = cell != 4 && cell >= 0 && cell < 9 && !(s->beaten >> cell & 1);   /* a boss not beaten: 3 white pulses */
+    const uint32_t end = (flash ? CHOOSE_FLASH : 0) + FADE;
+    if (flash && (t >> 3 & 1) && t < end) pal[0] = pal[16] = WHITE_FLASH;
+    const int f = (int)t - (flash ? CHOOSE_FLASH : 0);
+    if (f >= 0) {                                             /* MM9's fade: 16 frames, here 4 NES steps */
+        const int step = f / 4 + 1 > 4 ? 4 : f / 4 + 1;
+        for (int i = 0; i < 32; ++i) { const int c = pal[i] - 0x10 * step; pal[i] = (uint8_t)(c < 0 || (pal[i] & 0x0F) >= 0x0D ? BLACK : c); }
+    }
+    return t < end;
+}
+const SelLook mm6_sellook9 = {build, sprites, choose, 0, SE9_SELECT, 0};
