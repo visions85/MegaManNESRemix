@@ -239,6 +239,7 @@ static int fit(void)
     /* BG palette 0: MM9's map colours 1, 2, 4 (blue, light blue, white) */
     F.bg0[0] = BLACK;
     for (int i = 0; i < 3; ++i) F.bg0[1 + i] = mm6_select_mm9_color(be16(s_bgpal + 2 * (i == 2 ? 4 : i + 1)));
+    if (F.bg0[1] == 0x12) F.bg0[1] = 0x11;               /* the field: $12 shows violet; $11 is the blue MM6's and MM4's selects use */
     F.spr[0][0] = F.bg0[3]; F.spr[0][1] = F.bg0[2]; F.spr[0][2] = F.bg0[1];
     /* the skin: the front face's colours that palette 0 has not */
     static uint8_t can[64][64];
