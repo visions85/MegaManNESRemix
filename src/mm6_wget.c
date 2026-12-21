@@ -225,6 +225,7 @@ static int on_palette(uint16_t addr)
     return 0;
 }
 static void demo_begin(void);
+static void demo_present(void);
 /* 3E:C5F6: from BE08 (MM6 typed its text): held while the look runs; from BE5D (Mega Man placed): the sprites show */
 static int on_wait(uint16_t addr)
 {
@@ -246,6 +247,7 @@ static void demo_begin(void)
     S.mute = 0;
     S.state = ST_DEMO;
     if (dbg()) fprintf(stderr, "[wget] frame %u: the demo (look over after %u frames)\n", (unsigned)cyc_ring_frame, S.frames);
+    demo_present();                                                 /* this frame too: MM6's PPUCTRL is back, its BG half must hold the backdrop */
 }
 static void demo_present(void)
 {
