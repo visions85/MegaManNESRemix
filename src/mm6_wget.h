@@ -47,6 +47,7 @@ int mm6_wget_mute(void);                /* MM6's own sound effects are not heard
 void mm6_wget_frame_end(void);          /* mm6_host.c, every frame's end */
 void mm6_wget_done(void);               /* mm6_save.c, 3F:F2B4: the screen is over */
 const char *mm6_wget_name(int weapon);  /* full name */
+const MM6Wget *mm6_wget_current(void);  /* the weapon on the screen now (for the looks; kept across savestates) */
 void mm6_wget_register(void);
 void mm6_wget_enable(int on);
 #endif

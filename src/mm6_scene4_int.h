@@ -126,6 +126,10 @@ void m4_title_step(void);
 int m4_title_in_intro(void);
 unsigned m4_title_yields(void);
 
+/* mm6_wget4.c */
+void m4_wget_step(void);
+unsigned m4_wget_yields(void);
+
 /* mm6_ending4.c */
 void m4_pal_anim(void);                                   /* bank $20 L_B800: the palette-anim engine (every frame) */
 void m4_ending_start(void);

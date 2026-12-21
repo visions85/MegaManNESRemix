@@ -24,6 +24,7 @@
                                       scene sets $51 = 0, shows the MM4 page (mm6_select_show_game(4)) and
                                       writes the save itself (the flow marked the castle cleared before) */
 #define MM6_SCENE4_TITLE       5   /* [T4] the remix's title (mm6_title.c): not through mm6_scene4_begin */
+#define MM6_SCENE4_WGET        6   /* [WGET] the weapon-get look (mm6_wget4.c): not through mm6_scene4_begin */
 #define MM6_SCENE4_FIRST    0x80
 
 /* Returns 1 if the scene will play in the castle-map screen MM6 runs next, 0 if unavailable

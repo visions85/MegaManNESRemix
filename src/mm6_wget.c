@@ -186,6 +186,7 @@ int mm6_wget_arm(int weapon, int extra)
     if (dbg()) fprintf(stderr, "[wget] frame %u: weapon %d (+%d): MM%d's look\n", (unsigned)cyc_ring_frame, weapon, extra, S.game);
     return S.game;
 }
+const MM6Wget *mm6_wget_current(void) { return &s_w; }
 int mm6_wget_game(void) { return S.state != ST_IDLE ? S.game : 0; }
 int mm6_wget_mute(void) { return S.state >= ST_ARMED && S.mute; }
 

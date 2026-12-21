@@ -813,7 +813,7 @@ static void script(void)
 }
 /* the scripts' resume points are build-specific: a savestate records which build it came from */
 enum { SCRIPT_YIELDS = __COUNTER__ };
-#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m4_ending_yields() << 8 ^ m4_title_yields() << 4 ^ (uint32_t)sizeof(M4) ^ 0x5C400000u)
+#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m4_ending_yields() << 8 ^ m4_title_yields() << 4 ^ m4_wget_yields() << 20 ^ (uint32_t)sizeof(M4) ^ 0x5C400000u)
 
 /* ---- the host: MM6's castle-map screen -------------------------------------------------------- */
 static void ram_init(void)
@@ -976,6 +976,34 @@ void mm6_scene4_title_end(void)
     W(0x48, 0x50);                                       /* the NMI turns rendering off */
     memset(&Q4, 0, sizeof Q4);
 }
+/* [WGET] MM4's weapon-get screen as a look (mm6_wget4.c, mm6_wget.c): one MM4 frame per MM6 frame at the frame's end,
+ * over MM6's own screen running hidden underneath (the music is mm6_music.c's: no silent track here) */
+int mm6_scene4_wget_start(void)
+{
+    if (!s_on || !mm6_crossover_mm4() || cyc_mod_isolated()) return 0;
+    memset(&Q4, 0, sizeof Q4);
+    for (unsigned i = 0; i < 9; ++i) Q4.saved[i] = R(k_saved[i]);
+    ram_init();
+    Q4.scene = MM6_SCENE4_WGET;
+    Q4.phase = M4_RUN;
+    if (dbg()) fprintf(stderr, "[scene4] weapon get starts\n");
+    return 1;
+}
+static int wget_on(void) { return Q4.phase == M4_RUN && Q4.scene == MM6_SCENE4_WGET; }
+void mm6_scene4_wget_frame(void)
+{
+    if (!wget_on() || cyc_mod_isolated()) return;
+    flush_sounds();
+    m4_wget_step();
+    m4_nmi();
+    present();
+    flush_sounds();
+    frame_end();                                         /* CHR / nametables now, with this frame's picture */
+}
+int mm6_scene4_wget_over(void) { return Q4.scene == MM6_SCENE4_WGET && Q4.fin; }
+void mm6_scene4_wget_host(int on) { if (!on && Q4.scene == MM6_SCENE4_WGET) Q4.phase = M4_OFF; }
+void mm6_scene4_wget_stop(void) { if (Q4.scene == MM6_SCENE4_WGET) memset(&Q4, 0, sizeof Q4); }
+
 /* mm6_skip.c: A held 3 s during the ending; now = 1 ends it as its finale's exit does */
 int mm6_scene4_skip_ending(int now)
 {
