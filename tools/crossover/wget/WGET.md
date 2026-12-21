@@ -59,3 +59,23 @@ MM4 notes:
 - The weapon get starts at frame 4090; a look begins at 4106.
 - `MM6_WGET_DEBUG=2` traces the demo hand-off.
 - Savestates: use `--save-state F:FILE`, then `--load-state FILE`. Screenshots after loading must match the uninterrupted run. MM4 was checked this way mid-look (4300) and mid-demo (4800).
+
+## Known differences from each game's own screen
+
+- **MM2.** No PASSWORD / STAGE SELECT menu: the finished picture is held for 60 frames instead. Dr. Light's message on the item path is left out.
+  - Names over 14 letters split at the last space, as MM2 splits Quick Boomerang.
+  - An extra that doesn't fit on one line gets MM2's second "GET EQUIPPED WITH" page.
+  - The demo Mega Man stands in the window, where the big picture stood.
+- **MM3.** MM3's 16-frame fade-out of the stage is left out: MM6 has already faded its own stage out. After that, the timing matches MM3 frame for frame.
+  - The demo Mega Man stands where the pose stood (x $C0), so his shots have about 64 px before leaving the screen.
+- **MM5.** The shutter really is split (scene5's split mode 6, $29C0). The demo backdrop is a single nametable, though:
+  - the lower rail sits 6 px higher and the text 2 px lower than under the split, so the picture jumps slightly when the demo starts;
+  - the stars are sprites, so they are gone during the demo.
+- **MM9.**
+  - The star speeds are `mm6_intro9.c`'s made-up ones: the real table is in the DOL, which isn't among the `--mm9-dir` files.
+  - The beam-in timing is a guess.
+  - The stars freeze during the demo (they are part of the backdrop).
+  - MM6's demo replaces MM9's own demo, which starts at MM9 frame 419.
+  - The boss intro shares its picture code (`mm6_intro9_picture/cut`). It was checked pixel-identical to main over Concrete Man's intro.
+
+Proto Man's colours were tested only through temporary overrides: `w->proto` is always 0 until the `crossover/mm9-proto` branch is merged.
