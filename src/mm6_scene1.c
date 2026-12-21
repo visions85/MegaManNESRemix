@@ -60,7 +60,7 @@ enum {
     A_FLASH_Q2    = 0xBE0B,
     A_MAP_PAL     = 0xBDEB,             /* the saucer scene's palette (wily_map_scene) */
     A_BOX_FRAME   = 0xBE1B,             /* box tile patterns: frame / Wily face / boss face, 36 each */
-    A_BOX_WILY    = 0xBE3F,
+    A_BOX_WILY    = 0xBE63,             /* box 6 (L_B6xx: box 5, Guts Man, reads $BE3F; the disassembly's comments swap them) */
     A_BOX_ADDR    = 0xBE87,             /* box PPU addresses (word per box) */
     A_BOX_ATTR    = 0xBE95,             /* box attribute bases */
     A_DROP        = 0xBEE6,             /* drop-in: y velocity px/sub, x step px/sub (4 per stage) */
