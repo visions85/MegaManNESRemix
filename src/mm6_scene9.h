@@ -29,5 +29,7 @@ void mm6_scene9_post_frame(int row, int dim);                    /* row: MM6's c
 void mm6_scene9_post_end(void);
 /* [WGET] MM9's letters for its weapon-get screen (mm6_wget9.c): glyph g of font_pal.bin, 8 bytes 1 bpp (bit 0 left) */
 const uint8_t *mm6_scene9_font_glyph(int g);
+/* [SL] MM9's stage select picture st_sel00.bin (mm6_sellook9.c), NULL without it */
+const uint8_t *mm6_scene9_select_file(uint32_t *len);
 void mm6_scene9_register(void);
 #endif

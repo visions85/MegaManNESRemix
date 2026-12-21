@@ -60,6 +60,8 @@ static const struct { const char *name; uint32_t size, fnv; } k_file[F9_FILES] =
 /* the parts' order: screens, fonts, colour frames (the demo files'; the title and menu files have the menus' order) */
 static const uint8_t k_lay[F9_FILES][3] = {{0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}};
 static uint8_t *s_file[F9_FILES];
+static uint8_t *s_sel;                                               /* [SL] st_sel00.bin */
+static uint32_t s_sel_len;
 static int s_loaded;
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
@@ -82,8 +84,19 @@ int mm6_scene9_load(const char *dir)
         free(s_file[i]);
         s_file[i] = d[i];
     }
+    {                                                                /* [SL] st_sel00.bin, MM9's stage select (mm6_sellook9.c): on its own */
+        enum { SEL_SIZE = 6172 };
+        char path[1100];
+        FILE *f = snprintf(path, sizeof path, "%s/st_sel00.bin", dir) < (int)sizeof path ? fopen(path, "rb") : NULL;
+        uint8_t *b = f ? malloc(SEL_SIZE) : NULL;
+        const int good = b && fread(b, 1, SEL_SIZE, f) == SEL_SIZE && fgetc(f) == EOF && fnv(b, SEL_SIZE) == 0x73370089u;
+        if (f) fclose(f);
+        if (good) { free(s_sel); s_sel = b; s_sel_len = SEL_SIZE; }
+        else { free(b); fprintf(stderr, "[scene9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: MM9's select page keeps MM6's frame\n", path); }
+    }
     return s_loaded |= ok;
 }
+const uint8_t *mm6_scene9_select_file(uint32_t *len) { if (len) *len = s_sel_len; return s_sel; }
 static const uint8_t *part(int file, int i) { return s_file[file] + (be32(s_file[file] + 4 + 4 * i) >> 1); }
 static const uint8_t *listed(const uint8_t *p, int i) { return i >= 0 && i < (int)(be32(p) / 4) ? p + be32(p + 4 * i) : NULL; }
 const uint8_t *mm6_s9_message(int i, int *len)
