@@ -30,6 +30,7 @@
 #include "mm6_select.h"
 #include "mm6_save.h"
 #include "mm6_layer4.h"
+#include "mm6_options.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -148,6 +149,14 @@ void m4_ppu_write(unsigned a, uint8_t v)
     unsigned n = (a >> 10) & 3, page = Q4.mir ? n >> 1 : n & 1;
     Q4.ciram[page * 0x400 + (a & 0x3FF)] = v;
     Q4.dirty_nt = 1;
+}
+uint8_t m4_ppu_read(unsigned a)
+{
+    a &= 0x3FFF;
+    if (a >= 0x3F00) return Q4.pal[a & 0x1F];
+    if (a < 0x2000) return Q4.chr[a];
+    unsigned n = (a >> 10) & 3, page = Q4.mir ? n >> 1 : n & 1;
+    return Q4.ciram[page * 0x400 + (a & 0x3FF)];
 }
 void m4_fill_nt(uint8_t hi, uint8_t tile, uint8_t attr)  /* C3D5 for a nametable */
 {
@@ -439,36 +448,51 @@ static void m4_nmi(void)
 }
 
 /* ---- the picture for MM6 --------------------------------------------------------------------- */
-/* MM4's IRQ split as MM6 shows it: the ending's credits flight (game mode $0A, handler C2FE) sets
- * scroll X 0 on nametable 0 from the line after MM4's IRQ (rows continue). Modes 0 (off) elsewhere. */
-static Mm6x4ExtSplit s_split[1];                         /* derived from Q4 on each call (no state) */
+/* MM4's IRQ splits as MM6 shows them. Game mode $0A (handler C2FE: the ending's credits flight, the intro's
+ * highway) sets scroll X 0 on nametable 0 from the line after MM4's IRQ (rows continue). Mode $0B (the intro's
+ * fly-off, handler C2DC) first sets X = camera_x_lo there, then re-arms $28 lines on to C2FE (X 0). The top part
+ * uses $69 (the NMI's X in modes >= 9). Mode 0 (off) elsewhere. */
+static Mm6x4ExtSplit s_split[2];                         /* derived from Q4 on each call (no state) */
+static void split_at(int i, unsigned line, uint8_t x)
+{
+    /* $2005 / $2000 writes mid-frame reach only the horizontal scroll (the PPU copies just the X bits
+     * at the next line): the rows go on from where they were, the horizontal nametable 0 */
+    unsigned y = Q4.sy + line, nty = (Q4.ctrl >> 1) & 1;
+    if (y >= 240) { y -= 240; nty ^= 1; }
+    s_split[i].line = (uint8_t)line; s_split[i].nt = (uint8_t)(nty << 1); s_split[i].y = (uint8_t)y; s_split[i].x = x;
+}
 static const Mm6x4ExtSplit *want_split(int *n)
 {
     *n = 0;
-    if (Q4.phase != M4_RUN || !Q4.irq_on || Q4.mode != 0x0A || Q4.line >= 0xEF) return NULL;
-    /* $2005 / $2000 writes mid-frame reach only the horizontal scroll (the PPU copies just the X bits
-     * at the next line): the rows go on from where they were, X = 0 and the horizontal nametable 0 */
-    unsigned line = (uint8_t)(Q4.line + 1), y = Q4.sy + line, nty = (Q4.ctrl >> 1) & 1;
-    if (y >= 240) { y -= 240; nty ^= 1; }
-    s_split[0].line = (uint8_t)line; s_split[0].nt = (uint8_t)(nty << 1); s_split[0].y = (uint8_t)y; s_split[0].x = 0;
+    if (Q4.phase != M4_RUN || !Q4.irq_on || (Q4.mode != 0x0A && Q4.mode != 0x0B) || Q4.line >= 0xEF) return NULL;
+    unsigned line = (uint8_t)(Q4.line + 1);
+    if (Q4.mode == 0x0A) { split_at(0, line, 0); *n = 1; return s_split; }
+    /* MM4's IRQ reads camera_x_lo mid-frame, after that frame's pan (L_9332: +8 in mode $0B): one pan ahead of
+     * the picture this NMI snapshot shows, when the script is still panning (the title intro: l2[4], its last step panned) */
+    split_at(0, line, (uint8_t)(R4(Z_CAMX) + (Q4.scene == MM6_SCENE4_TITLE && Q4.l2[4] ? 8 : 0)));
     *n = 1;
+    if (line + 0x29 < 0xEF) { split_at(1, line + 0x29, 0); *n = 2; }
     return s_split;
 }
 static const Mm6x4ExtSplit *ext_split(int *n)
 {
-    static Mm6x4ExtSplit armed[1];                       /* rebuilt from Q4 on each call (no state) */
-    *n = Q4.phase == M4_RUN && Q4.narm == 1 ? 1 : 0;
+    static Mm6x4ExtSplit armed[2];                       /* rebuilt from Q4 on each call (no state) */
+    *n = Q4.phase == M4_RUN && Q4.narm >= 1 && Q4.narm <= 2 ? Q4.narm : 0;
     if (!*n) return NULL;
-    armed[0].line = Q4.arm[0]; armed[0].nt = Q4.arm[1]; armed[0].y = Q4.arm[2]; armed[0].x = Q4.arm[3];
+    for (int i = 0; i < *n; ++i) {
+        armed[i].line = Q4.arm[i][0]; armed[i].nt = Q4.arm[i][1]; armed[i].y = Q4.arm[i][2]; armed[i].x = Q4.arm[i][3];
+    }
     return armed;
 }
 static void frame_end(void)
 {
     if (Q4.phase != M4_RUN || cyc_mod_isolated()) return;
+    if (Q4.scene == MM6_SCENE4_TITLE && mm6_options_open()) return;   /* [T4] MM6's options / slot screen */
     int n;
     const Mm6x4ExtSplit *sp = want_split(&n);
     Q4.narm = (uint8_t)n;
-    if (n) { memcpy(Q4.arm, &sp[0], 4); W(M_F4, 1); W(0x0677, MM6_IRQ_A_ROW24); W(0x0672, (uint8_t)(sp[0].line - 1)); }
+    for (int i = 0; i < n; ++i) memcpy(Q4.arm[i], &sp[i], 4);
+    if (n) { W(M_F4, 1); W(0x0677, MM6_IRQ_A_ROW24); W(0x0672, (uint8_t)(sp[0].line - 1)); }
     else W(M_F4, 0);
     if (Q4.dirty_nt) cyc_mod_ciram_upload(0, Q4.ciram, sizeof Q4.ciram);
     if (Q4.dirty_chr) for (unsigned a = 0; a < 0x2000; ++a) cyc_mod_chr_poke((uint16_t)a, Q4.chr[a]);
@@ -789,7 +813,7 @@ static void script(void)
 }
 /* the scripts' resume points are build-specific: a savestate records which build it came from */
 enum { SCRIPT_YIELDS = __COUNTER__ };
-#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m4_ending_yields() << 8 ^ (uint32_t)sizeof(M4) ^ 0x5C400000u)
+#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m4_ending_yields() << 8 ^ m4_title_yields() << 4 ^ (uint32_t)sizeof(M4) ^ 0x5C400000u)
 
 /* ---- the host: MM6's castle-map screen -------------------------------------------------------- */
 static void ram_init(void)
@@ -904,6 +928,54 @@ int mm6_scene4_on_select(void)
 }
 
 int mm6_scene4_active(void) { return Q4.phase == M4_RUN; }
+
+/* [T4] the remix's title (mm6_title.c, mm6_title4.c): MM4's title played over MM6's title loop, one MM4 frame
+ * per loop frame (3E:CEB3, before its frame wait: OAM, palette and scroll are ours for the NMI that follows). */
+int mm6_scene4_title_begin(void)
+{
+    if (!s_on || !mm6_crossover_mm4() || cyc_mod_isolated()) return 0;
+    memset(&Q4, 0, sizeof Q4);
+    for (unsigned i = 0; i < 9; ++i) Q4.saved[i] = R(k_saved[i]);
+    ram_init();
+    Q4.scene = MM6_SCENE4_TITLE;
+    Q4.phase = M4_RUN;
+    W(0xDC, 0x1A);                                       /* MM6: its silent track (not the title's) */
+    if (dbg()) fprintf(stderr, "[scene4] title starts\n");
+    return 1;
+}
+int mm6_scene4_title_active(void) { return Q4.phase == M4_RUN && Q4.scene == MM6_SCENE4_TITLE; }
+int mm6_scene4_title_in_intro(void) { return mm6_scene4_title_active() && m4_title_in_intro(); }
+void mm6_scene4_title_frame(uint8_t pad, uint8_t held)
+{
+    if (!mm6_scene4_title_active() || cyc_mod_isolated()) return;
+    flush_sounds();
+    Q4.pad = pad;
+    W4(Z_JOYH, held);
+    Q4.l2[4] = 0;                                        /* mm6_title4.c pan(): this step panned */
+    m4_title_step();
+    m4_pal_anim();                                       /* L_C4D9: task 1 after task 0 */
+    m4_nmi();
+    present();
+    flush_sounds();
+}
+/* MM6's own screen for a while (the options / slot screens): its scroll and mirroring back */
+void mm6_scene4_title_pause(void)
+{
+    if (!mm6_scene4_title_active()) return;
+    for (unsigned i = 0; i < 9; ++i) W(k_saved[i], Q4.saved[i]);
+    Q4.narm = 0;
+}
+/* the title loop left (a game starts): MM6's next screen takes over; MM4's confirm jingle plays on until MM6
+ * asks for its next track (mm6_music.c stops the MM4 driver then) */
+void mm6_scene4_title_end(void)
+{
+    if (!mm6_scene4_title_active()) return;
+    for (unsigned i = 0; i < 9; ++i) W(k_saved[i], Q4.saved[i]);
+    for (int i = 0; i < 256; ++i) W(0x0200 + i, 0xF8);
+    W(M_FD, 0);
+    W(0x48, 0x50);                                       /* the NMI turns rendering off */
+    memset(&Q4, 0, sizeof Q4);
+}
 /* mm6_skip.c: A held 3 s during the ending; now = 1 ends it as its finale's exit does */
 int mm6_scene4_skip_ending(int now)
 {

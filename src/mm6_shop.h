@@ -26,6 +26,7 @@ void mm6_shop_item_icon(int item, uint8_t tile, const uint8_t pal[4]);   /* as f
 void mm6_shop_frame(void);                       /* host frame end: the sprite tiles */
 /* MM9's sprite sets, for mm6_intro9.c too */
 typedef struct { int tile, x, y, flip; } Mm6Spr9;    /* one 8x8 piece; flip as OAM: $40 x, $80 y */
+int mm6_shop_frame_font(unsigned set, int frame);         /* [T9] which of the set's font headers */
 int mm6_shop_frame_sprites(unsigned set, int frame, Mm6Spr9 *out, int cap);
 int mm6_shop_motion_frame(unsigned set, int motion, int tick);
 int mm6_shop_motion_over(unsigned set, int motion, int tick);   /* a motion that stops is at its last step */

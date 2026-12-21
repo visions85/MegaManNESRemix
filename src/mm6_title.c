@@ -29,8 +29,22 @@
 
 #include "cyc_mod.h"
 #include "cyc_core.h"
+#include "cyc_ring.h"
 #include "mod_function_hooks.h"
 #include "mm6_title_logo.h"
+#include "mm6_crossover.h"
+#include "mm6_music.h"
+#include "mm6_options.h"
+#include "mm6_scene4.h"
+#include "mm6_title2.h"
+#include "mm6_title13.h"
+#include "mm6_scene5.h"
+#include "mm6_scene9.h"
+#include "mm6_music9.h"
+#include "mm6_crossover5.h"
+#include "mod_runtime.h"
+#include "mod_savestate.h"
+#include <time.h>
 
 #define VI_ROW 12
 #define VI_COL 13
@@ -46,9 +60,11 @@ static const uint8_t k_vi[6][7] = {
 static const uint8_t k_vi_62[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
                                     0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00};
 
+static int host_title_frame(void);
 static int on_title(uint16_t addr)
 {
     (void)addr;
+    if (host_title_frame()) return 0;
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
     if (!ci || len < 0x400) return 0;
@@ -74,9 +90,154 @@ static int on_title(uint16_t addr)
     return 0;
 }
 
+
+/* ---- [T] another game's intro and title as the remix's title (user, 2026-12-20) -------------------------------
+ * At power-on one game is picked at random among those that can play their title here (MM6 itself always; MM4
+ * with its ROM: mm6_title4.c). MM6 keeps running its own boot and title loop underneath; for another game:
+ *   - MM6's own intro ("IN THE YEAR 20XX": JSR $CB28 / .byte $01 at 3E:CCE7; $F2AA before it is a bare RTS) is
+ *     skipped: while thread 0 waits in the CAPCOM logo (3E:D04E) the logo's return address $CCE3 becomes $CCEA,
+ *     so it returns to $CCEB, past that call (the boot skip below does the same);
+ *   - from then until the title loop's first frame MM6's screen stays dark (mm6_title_dark: the NMI mask hook);
+ *   - each frame of MM6's title loop (3E:CEB3, before its frame wait) plays one frame of the other game's title
+ *     (its picture, music and menu look); MM6's own menu logic (mm6_save.c: rows, cursor, choice, the options
+ *     and slot screens) stays in charge, and the other title draws its rows and cursor;
+ *   - MM6's demo timer ($05DF/$05F6) is held: the other title has its own idle behaviour;
+ *   - while the options or slot screen is open the other title waits, with MM6's scroll and mirroring back;
+ *   - when the loop is left (a game starts) the other title ends at that frame's end.
+ * QA: MM6_TITLE_GAME=N forces game N (headless runs keep MM6's title without it). */
+enum { H_IDLE, H_SKIPPED, H_PENDING, H_RUN };   /* SKIPPED: the logo still plays, then PENDING (dark) */
+static struct { uint8_t game, host, seen; } T;            /* savestate record "mm6.title" */
+static int s_hooked;                                         /* the loop ran this frame (not state) */
+
+static int can_play(int g)
+{
+    if (g == 6) return 1;
+    if (g == 4) return mm6_crossover_mm4() && mm6_scene4_wanted();
+    if (g == 2) return mm6_title2_can_play();
+    if (g == 1 || g == 3) return mm6_title13_can_play(g);
+    if (g == 5) return mm6_crossover_mm5() && mm6_scene5_wanted();
+    if (g == 9) return mm6_scene9_wanted();
+    return 0;
+}
+void mm6_title_power(void)
+{
+    memset(&T, 0, sizeof T);
+    const char *e = getenv("MM6_TITLE_GAME");
+    int g = e && *e ? atoi(e) : 0;
+    if (!g && !cyc_mod_headless()) {
+        static const int k_games[] = {1, 2, 3, 4, 5, 6, 9};
+        int n = 0, ok[8];
+        for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) if (can_play(k_games[i])) ok[n++] = k_games[i];
+        g = n ? ok[(unsigned)time(NULL) % (unsigned)n] : 6;
+    }
+    T.game = (uint8_t)(can_play(g) ? g : 6);
+    if (T.game != 6) fprintf(stderr, "[title] game %d's title\n", T.game);
+}
+static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_TITLE_DEBUG") != NULL; return d; }
+static int foreign(void) { return T.game && T.game != 6; }
+int mm6_title_dark(void) { return T.host == H_PENDING; }
+int mm6_title_running(void) { return T.host == H_RUN; }   /* another game's title has the screen (its PPUMASK) */
+int mm6_title_input_blocked(void)
+{
+    if (T.host != H_RUN) return 0;
+    if (T.game == 4) return mm6_scene4_title_in_intro();
+    if (T.game == 2) return mm6_title2_in_intro();
+    if (T.game == 1 || T.game == 3) return mm6_title13_in_intro();
+    if (T.game == 5) return mm6_scene5_title_in_intro();
+    if (T.game == 9) return mm6_scene9_title_in_intro();
+    return 0;
+}
+int mm6_title_sfx(uint8_t id)
+{
+    if (T.host != H_RUN) return 0;
+    if (T.game == 4) mm6_music_mm4_scene(id == 0x32 ? 0x2E : 0x2A);   /* MM4: cursor blip / confirm */
+    if (T.game == 2) mm6_title2_sfx(id);
+    if (T.game == 1 || T.game == 3) mm6_title13_sfx(id);
+    if (T.game == 5) mm6_music_mm5_scene(id == 0x32 ? 0x27 : 0x28);   /* MM5: cursor / choice */
+    if (T.game == 9) (void)mm6_music9_sfx(id == 0x32 ? SE9_CURSOR : SE9_SELECT);
+    return 1;
+}
+static void host_pause(void) { if (T.game == 4) mm6_scene4_title_pause(); if (T.game == 2) mm6_title2_pause(); if (T.game == 1 || T.game == 3) mm6_title13_pause(); if (T.game == 5) mm6_scene5_title_pause(); if (T.game == 9) mm6_scene9_title_pause(); }
+static void host_end(void)
+{
+    if (T.game == 4) mm6_scene4_title_end();
+    if (T.game == 2) mm6_title2_end();
+    if (T.game == 1 || T.game == 3) mm6_title13_end();
+    if (T.game == 5) mm6_scene5_title_end();
+    if (T.game == 9) mm6_scene9_title_end();
+    T.host = H_IDLE;
+    if (dbg()) fprintf(stderr, "[title] frame %u: the title ends\n", (unsigned)cyc_ring_frame);
+}
+/* 3E:CEB3: 1 when another game's title has this frame */
+static int host_title_frame(void)
+{
+    if (!foreign() || cyc_mod_isolated()) return 0;
+    s_hooked = 1;
+    if (T.host != H_RUN) {
+        if ((T.game == 4 && !mm6_scene4_title_begin()) || (T.game == 2 && !mm6_title2_begin()) ||
+            ((T.game == 1 || T.game == 3) && !mm6_title13_begin(T.game)) || (T.game == 5 && !mm6_scene5_title_begin()) ||
+            (T.game == 9 && !mm6_scene9_title_begin())) {
+            T.game = 6; T.host = H_IDLE; return 0;
+        }
+        T.host = H_RUN;
+        if (dbg()) fprintf(stderr, "[title] frame %u: game %d's title runs\n", (unsigned)cyc_ring_frame, T.game);
+    }
+    cyc_mod_poke(0x05DF, 6); cyc_mod_poke(0x05F6, 0x40);      /* MM6's demo timer held */
+    if (mm6_options_open()) { host_pause(); return 1; }
+    const uint8_t pad = cyc_mod_peek(0x0042), held = cyc_mod_peek(0x0040);
+    if (T.game == 4) mm6_scene4_title_frame(pad, held);
+    if (T.game == 2) mm6_title2_frame(held);
+    if (T.game == 1 || T.game == 3) mm6_title13_frame();
+    if (T.game == 5) mm6_scene5_title_frame(held);
+    if (T.game == 9) mm6_scene9_title_frame(held);
+    return 1;
+}
+/* frame end: the loop left (a game starts) ends the other title */
+static void host_frame_end(void)
+{
+    if (T.host == H_RUN && !s_hooked && !mm6_options_open()) host_end();
+    if (T.host == H_RUN && T.game == 2) mm6_title2_frame_end();
+    if (T.host == H_RUN && (T.game == 1 || T.game == 3)) mm6_title13_frame_end();
+    s_hooked = 0;
+}
+static int ss_get(uint8_t *out, int cap) { if (cap < (int)sizeof T) return -1; memcpy(out, &T, sizeof T); return (int)sizeof T; }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof T && in[1] <= H_RUN); }
+static int ss_set(const uint8_t *in, int len)
+{
+    if (!ss_valid(in, len)) return 0;
+    if (len) memcpy(&T, in, sizeof T); else memset(&T, 0, sizeof T);
+    return 1;
+}
+NES_MOD_CONSTRUCTOR(register_mm6_title_state)
+{
+    nes_mod_register_savestate_hook("mm6.title", ss_get, ss_set);
+    nes_mod_register_savestate_validator("mm6.title", ss_valid);
+}
+
 static int s_on;
+/* while thread 0 waits in the CAPCOM logo, another game's title: return past MM6's intro (CCE7) */
+static void skip_intro(uint16_t sp)
+{
+    const uint16_t a = (uint16_t)(0x0100 | ((sp + 6) & 0xFF)), b = (uint16_t)(0x0100 | ((sp + 7) & 0xFF));
+    if ((cyc_mod_peek(a) | cyc_mod_peek(b) << 8) != 0xCCE3) return;
+    cyc_mod_poke(a, 0xEA);                                        /* RTS -> $CCEB: past JSR $CB28 #$01 (the intro) */
+    T.host = H_SKIPPED;
+    if (dbg()) fprintf(stderr, "[title] frame %u: MM6's intro skipped\n", (unsigned)cyc_ring_frame);
+}
 void mm6_title_frame(void)
 {
+    host_frame_end();
+    if (foreign() && T.host == H_IDLE && cyc_mod_peek(0x0021) == 1) {
+        const uint16_t sp = (uint16_t)(0x0100 | cyc_mod_peek(0x0029));
+        const uint16_t ret = (uint16_t)(cyc_mod_peek((uint16_t)(0x0100 | ((sp + 4) & 0xFF))) |
+                                        cyc_mod_peek((uint16_t)(0x0100 | ((sp + 5) & 0xFF))) << 8);
+        if (ret == 0xD074 || ret == 0xD088 || ret == 0xD09A) skip_intro(sp);
+    } else if (T.host == H_SKIPPED && cyc_mod_peek(0x0021) == 1) {   /* the logo over: dark until the title loop */
+        const uint16_t sp = (uint16_t)(0x0100 | cyc_mod_peek(0x0029));
+        const uint16_t ret = (uint16_t)(cyc_mod_peek((uint16_t)(0x0100 | ((sp + 4) & 0xFF))) |
+                                        cyc_mod_peek((uint16_t)(0x0100 | ((sp + 5) & 0xFF))) << 8);
+        if (ret != 0xD074 && ret != 0xD088 && ret != 0xD09A) T.host = H_PENDING;
+    }
     if (!s_on || cyc_mod_peek(0x0021) != 1 || !(cyc_mod_peek(0x0042) & 0x90)) return;   /* START or A */
     const uint16_t sp = (uint16_t)(0x0100 | cyc_mod_peek(0x0029));
     const uint16_t ret = (uint16_t)(cyc_mod_peek((uint16_t)(0x0100 | ((sp + 4) & 0xFF))) |
@@ -87,7 +248,8 @@ void mm6_title_frame(void)
         for (int i = 1; i <= 3; ++i) cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(s1 + i)), cyc_mod_peek((uint16_t)(0x0100 | (uint8_t)(s0 + i))));
         cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(s1 + 4)), (uint8_t)tail);
         cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(s1 + 5)), (uint8_t)(tail >> 8));
-        cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(s1 + 6)), 0xE3);   /* after JSR $D04E: JSR $F2AA (title) */
+        cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(s1 + 6)), foreign() ? 0xEA : 0xE3);   /* after JSR $D04E (CCE4: $F2AA, an RTS, then MM6's intro at CCE7) */
+        if (foreign()) T.host = H_PENDING;
         cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(s1 + 7)), 0xCC);
         cyc_mod_poke(0x0029, s1);
     } else if (ret == 0xD074 || ret == 0xD088 || ret == 0xD09A) {     /* CAPCOM logo */

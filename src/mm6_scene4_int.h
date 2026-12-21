@@ -32,7 +32,7 @@ typedef struct {
     uint8_t saved[9];           /* MM6 bytes restored at the end */
     uint8_t nsnd, snd[8];       /* MM4 sound ids for the mod's MM4 driver */
     uint8_t pad;                /* MM6 buttons this frame (ending: START returns) */
-    uint8_t narm, arm[4];       /* the split armed at the last frame_end (line, nt, y, x) */
+    uint8_t narm, arm[2][4];    /* the splits armed at the last frame_end (line, nt, y, x) */
     uint16_t fw_t;              /* ending: frames since the fireworks started */
 } M4;
 extern M4 Q4;
@@ -86,6 +86,7 @@ void m4_init_pos(int x, int y, uint8_t a);                /* entity_init_pos F45
 void m4_deactivate(int y);                                /* entity_deactivate_y FCCF */
 void m4_fill_nt(uint8_t hi, uint8_t tile, uint8_t attr);  /* ppu_fill_nametable C3D5 (rendering off) */
 void m4_ppu_write(unsigned a, uint8_t v);                 /* a PPU data write with rendering off */
+uint8_t m4_ppu_read(unsigned a);
 
 /* palette_fade_out / palette_fade_in (C457 / C451), 4 steps of 4 frames: locals l[13..15]. As in
  * MM4 fade-in ends with X = $F0, which L_83E8 uses (see there). */
@@ -120,7 +121,13 @@ void m4_ppu_write(unsigned a, uint8_t v);                 /* a PPU data write wi
 #define M4_WAIT2(x) do { Q4.l2[12] = (uint8_t)(x); do M4_YIELD2(); while (--Q4.l2[12]); } while (0)
 #define M4_ETICK2() do { m4_oam_clear(); m4_entity_tick(); W4(Z_SKIP, 0); M4_YIELD2(); W4(Z_SKIP, R4(Z_SKIP) + 1); } while (0)
 
+/* mm6_title4.c */
+void m4_title_step(void);
+int m4_title_in_intro(void);
+unsigned m4_title_yields(void);
+
 /* mm6_ending4.c */
+void m4_pal_anim(void);                                   /* bank $20 L_B800: the palette-anim engine (every frame) */
 void m4_ending_start(void);
 unsigned m4_ending_yields(void);
 void m4_ending_step(void);

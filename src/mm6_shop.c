@@ -154,6 +154,14 @@ static int motion_frame(unsigned set, int m, int t, int *over)
     return last;
 }
 int mm6_shop_frame_sprites(unsigned set, int frame, Mm6Spr9 *out, int cap) { return frame_sprites(set, frame, out, cap); }
+int mm6_shop_frame_font(unsigned set, int frame)          /* [T9] the font header a frame's tiles come from (byte 3) */
+{
+    uint32_t n;
+    const uint8_t *d = mm6_en9x_part(0, set, &n);
+    if (!d || n < 8) return 0;
+    uint32_t lay = be32(d) + 4;
+    return lay + 4u * (unsigned)(frame + 1) <= n ? d[lay + 4 * frame + 3] : 0;
+}
 int mm6_shop_motion_frame(unsigned set, int motion, int tick) { return motion_frame(set, motion, tick, NULL); }
 int mm6_shop_motion_over(unsigned set, int motion, int tick) { int o; (void)motion_frame(set, motion, tick, &o); return o; }
 static uint32_t rgb555(unsigned v) { return (v >> 11) * 255 / 31 << 16 | (v >> 6 & 31) * 255 / 31 << 8 | (v >> 1 & 31) * 255 / 31; }   /* MM9's colours: 5-5-5 and a 0 bit */

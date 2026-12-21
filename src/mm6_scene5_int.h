@@ -119,6 +119,17 @@ void m5_idle(void);                                       /* DB6C: palette / CHR
 #define M5_RENDER() do { m5_render(4, 0); M5_YIELD(); } while (0)
 #define M5_RENDER2() do { m5_render(4, 0); M5_YIELD2(); } while (0)
 
+/* mm6_title5.c ([T5] the remix's title: scene MM6_SCENE5_TITLE on Q5.pc / Q5.l) */
+#define MM6_SCENE5_TITLE 5
+void m5_title_start(void);
+void m5_title_step(void);
+int m5_title_in_intro(void);
+unsigned m5_title_yields(void);
+void m5_title_chr(void);                                  /* after each CHR rebuild: the title's patches */
+void m5_ppu_write(unsigned a, uint8_t v);                 /* a PPU write (rendering off / NMI) */
+const uint8_t *m5_chr(unsigned bank1k);                   /* MM5 CHR ROM, a 1 KB bank */
+void m5_move_right(int x);                                /* E8E6 */
+
 /* mm6_ending5.c */
 void m5_ending_start(void);
 unsigned m5_ending_yields(void);

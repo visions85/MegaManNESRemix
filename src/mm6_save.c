@@ -61,6 +61,7 @@
  * version 17 (no MM9 castle bytes), version 18 (no Hero / Superhero bytes), version 19 (no special stage byte), version 20 (no Endless Attack record),
  * version 21 (no character bytes).
  * [PM] Version 22 adds 52 bytes after them (file bytes 64-115, mm6_char.c): bit 0 Proto Man plays, then the other character's clears. */
+#include "mm6_post.h"
 #include "mm6_end9.h"
 #include "mm6_char.h"
 #include "mm6_wily9.h"   /* [MM9] */
@@ -279,7 +280,7 @@ static void write_save(void)
 void mm6_save_write(void) { if (s_on) write_save(); }
 
 /* ---- hooks ---------------------------------------------------------------- */
-static int on_password_shown(uint16_t addr) { (void)addr; write_save(); return 0; }
+static int on_password_shown(uint16_t addr) { (void)addr; write_save(); mm6_post_arm(); return 0; }
 
 /* The title menu has no passwords. Without a save it reads NEW GAME over OPTIONS; with one, CONTINUE
  * (the cursor's start) over NEW GAME over OPTIONS. MM6's lines are P R E S S _ S T A R T (cursor
@@ -358,10 +359,20 @@ static int on_title(uint16_t addr)
     W(0x04CD, ROW_TOP);
     return 0;
 }
+/* the menu's rows (0 before it is drawn) and the cursor's row, for another game's title (mm6_title.c) */
+void mm6_save_title_menu(int *rows, int *row)
+{
+    *rows = s_menu < 0 ? 0 : s_menu ? 3 : 2;
+    *row = s_row;
+}
+int mm6_title_sfx(uint8_t id);        /* mm6_title.c: another game's title plays its own menu sounds */
+int mm6_title_input_blocked(void);    /* mm6_title.c: another game's intro is playing */
+static void title_sfx(uint8_t id) { if (!mm6_title_sfx(id)) W(0x00DC, id); }
 /* 3E:CEB9, every title frame after the input is read: the menu's own cursor, and the OPTIONS screen */
 static int on_title_input(uint16_t addr)
 {
     (void)addr;
+    if (mm6_title_input_blocked()) { W(0x0042, 0); return 0; }
     if (s_menu < 0) return 0;
     uint8_t pressed = R(0x0042);
     if (mm6_options_open()) {
@@ -378,7 +389,7 @@ static int on_title_input(uint16_t addr)
     }
     const int rows = s_menu ? 3 : 2, options = rows - 1;
     if (pressed & (PAD_START | PAD_A)) {
-        W(0x00DC, 0x33);
+        title_sfx(0x33);
         if (s_row == options) {
             W(0x0042, 0);
             mm6_options_show();
@@ -410,7 +421,7 @@ static int on_title_input(uint16_t addr)
     }
     if (pressed & (PAD_UP | PAD_DOWN)) {
         s_row = (s_row + (pressed & PAD_UP ? rows - 1 : 1)) % rows;
-        W(0x00DC, SFX_CURSOR);
+        title_sfx(SFX_CURSOR);
         W(0x0042, pressed & (uint8_t)~(PAD_UP | PAD_DOWN));
     }
     W(0x04CD, ROW_TOP + ROW_STEP * s_row);
@@ -524,6 +535,7 @@ static int on_password_grid(uint16_t addr)
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
     s_pw_armed = 3; s_pw_frame = cyc_ring_frame;
+    mm6_post_begin();                                                      /* [POST] another game's look over it */
     static const uint8_t end[3] = {0x0F, 0x18, 0x0E};
     if (!ci || len < 0x400 || memcmp(ci + 11 * 32 + 25, end, 3)) return 1;     /* not the expected screen: no dots only */
     uint8_t nt[30][32];
@@ -598,24 +610,27 @@ static int on_select(uint16_t addr)
     return 0;
 }
 
-/* ---- savestate: the pending tanks (2 bytes in older states: no W / M) ---------- */
+/* ---- savestate: the pending tanks (2 bytes in older states: no W / M), the slot, the title's menu ---------- */
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < 6) return -1;
+    if (cap < 8) return -1;
     out[0] = s_pending; out[1] = s_etanks; out[2] = s_wtanks; out[3] = s_mtanks;
     out[4] = (uint8_t)s_slot; out[5] = s_slot_continue;
-    return 6;
+    out[6] = (uint8_t)(s_menu + 1); out[7] = (uint8_t)s_row;   /* the title's menu (8 bytes since [T]) */
+    return 8;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    return !len || (in && (len == 2 || len == 4 || (len == 6 && in[4] >= 1 && in[4] <= MM6_SAVE_SLOTS && in[5] <= 1)) && in[0] <= 1);
+    return !len || (in && (len == 2 || len == 4 || ((len == 6 || len == 8) && in[4] >= 1 && in[4] <= MM6_SAVE_SLOTS && in[5] <= 1))
+                    && in[0] <= 1 && (len < 8 || (in[6] <= 2 && in[7] <= 2)));
 }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     s_pending = len ? in[0] : 0; s_etanks = len ? in[1] : 0;
     s_wtanks = len >= 4 ? in[2] : 0; s_mtanks = len >= 4 ? in[3] : 0;
-    s_slot = len == 6 ? in[4] : 1; s_slot_continue = len == 6 ? in[5] : 0;
+    s_slot = len >= 6 ? in[4] : 1; s_slot_continue = len >= 6 ? in[5] : 0;
+    s_menu = len == 8 ? in[6] - 1 : -1; s_row = len == 8 ? in[7] : 0;
     return 1;
 }
 
@@ -627,9 +642,11 @@ void mm6_save_enable(int on)
     s_on = on;
     s_pending = 0;
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], on);
+    mm6_post_enable(on);                                                   /* [POST] */
 }
 void mm6_save_register(void)
 {
+    mm6_post_register();                                                   /* [POST] */
     nes_mod_register_function_entry_plugin("mm6.save.password-shown", 0xF2B4, on_password_shown);
     nes_mod_register_function_entry_plugin("mm6.save.title", 0xCEB3, on_title);
     nes_mod_register_function_entry_plugin("mm6.save.title-input", 0xCEB9, on_title_input);

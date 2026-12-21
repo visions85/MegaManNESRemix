@@ -1025,12 +1025,15 @@ static int on_stage_frame(uint16_t addr)
  * (from the frame wait it would land ~5 lines into the picture). The last intro frame: MM1 turns the
  * screen off before the picture (select_exit), so 0. In an MM1 or MM2 crossover stage, the left
  * column shown too (mm6_crossover_left_column: those games never clipped it). Nothing otherwise. */
+int mm6_title_dark(void);   /* mm6_title.c */
+int mm6_title_running(void); /* mm6_title.c: another game's title */
 static int on_nmi_mask(uint16_t addr)
 {
     (void)addr;
     if (cyc_mod_isolated()) return 0;
-    if (Q1.phase == M1_RUN) cyc_mod_io_write(0x2001, Q1.dark ? 0 : R(M_FD));
-    else if (mm6_scene2_active()) cyc_mod_io_write(0x2001, R(M_FD));   /* MM2 (scenes, ending), MM3, MM4 */
+    if (mm6_title_dark()) cyc_mod_io_write(0x2001, 0);      /* mm6_title.c: before another game's title */
+    else if (Q1.phase == M1_RUN) cyc_mod_io_write(0x2001, Q1.dark ? 0 : R(M_FD));
+    else if (mm6_scene2_active() || mm6_title_running()) cyc_mod_io_write(0x2001, R(M_FD));   /* MM2 (scenes, ending), MM3, MM4, the titles */
     else if ((R(M_FD) & 0x18) && s_stage_seen && (uint8_t)(R(0xF3) - s_stage_frame) <= 2 && mm6_crossover_left_column())
         cyc_mod_io_write(0x2001, R(M_FD) | 0x06);   /* the stage loop ran this frame or just before */
     return 0;
