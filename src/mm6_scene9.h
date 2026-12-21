@@ -27,5 +27,7 @@ void mm6_scene9_title_end(void);
 int mm6_scene9_post_begin(int over);                             /* over: after a game over (the GAME OVER heading) */
 void mm6_scene9_post_frame(int row, int dim);                    /* row: MM6's cursor row (-1 none yet); dim: MM6's $48 */
 void mm6_scene9_post_end(void);
+/* [WGET] MM9's letters for its weapon-get screen (mm6_wget9.c): glyph g of font_pal.bin, 8 bytes 1 bpp (bit 0 left) */
+const uint8_t *mm6_scene9_font_glyph(int g);
 void mm6_scene9_register(void);
 #endif

@@ -6,8 +6,8 @@
  * MM9 (8008B414): black sky, fade in 16 frames; a band with borders opens from the middle in 32 frames; the stars come and
  * drift, every 3 lines with their own speed (8008BAF0; its 32 speeds lie between 1.5 and 3.4 px/frame, ours are made up in that
  * range); 15 frames later the boss arrives: a flash (sprite set 0, motion $0D, 17 frames), then his pose (800D8E48); 32 frames;
- * his name, a letter in 10 frames for 128 frames; 192 frames; fade out. The weapon-get screen of MM9 uses the same file; it is
- * not made here.
+ * his name, a letter in 10 frames for 128 frames; 192 frames; fade out. The weapon-get screen of MM9 uses the same file and
+ * routines: mm6_wget9.c draws it with this picture (mm6_intro9_picture / _got / _cut / _bg_colors).
  *
  * How: at 3C:80C5 a second return address goes on the stack, so this RTS lands in the routine's own last loop (3C:825B: draw the
  * sprites, wait a frame, count $05B1 down), which then fades out and returns as after MM6's screen. The drawing of the
@@ -35,7 +35,7 @@ enum { PAL_BUF = 0x0360, PAL_DIRTY = 0x46, FADE = 0x48, MASK = 0xFD, OAM = 0x020
 static const uint8_t k_boss[8][2] = {{0x37, 1}, {0x4A, 7}, {0x3F, 12}, {0x3B, 6}, {0x44, 1}, {0x3A, 8}, {0x3D, 4}, {0x40, 6}};
 static const uint8_t k_name[8] = {8, 7, 1, 5, 2, 6, 3, 4};
 static uint8_t *s_file;
-static const uint8_t *s_map, *s_tiles, *s_names[8];
+static const uint8_t *s_map, *s_tiles, *s_names[8], *s_got;   /* s_got: map 9, "YOU GOT A NEW WEAPON!" (the weapon-get screen) */
 static int s_on;
 static struct { uint8_t on, pad; uint16_t tick; } S;
 
@@ -57,6 +57,7 @@ int mm6_intro9_load(const char *dir)
         if (ok) {
             s_map = d + m + be32(d + m) + 8; s_tiles = d + g + 20;
             for (int i = 0; i < 8; ++i) s_names[i] = d + m + be32(d + m + 4 * k_name[i]) + 8;
+            s_got = be32(d + m + 4 * 9) + 8 + 64 <= g - m ? d + m + be32(d + m + 4 * 9) + 8 : NULL;
         }
     }
     if (!ok) {
@@ -77,14 +78,13 @@ static int map_dot(const uint8_t *cell, int x, int y)
     return t < TILES ? s_tiles[t * 32 + (unsigned)(y * 4 + x / 2)] >> (x & 1 ? 4 : 0) & 3 : 0;
 }
 static int star_speed(int strip) { return 391 + (strip * 197 + 83) % 482; }          /* 1/256 px a frame */
-static void background(int t)
+/* band and stars at tick t into dot (BG colours 0-3, 240 NES lines); band[r]: 16-line row r is in the band's palette */
+static void picture(int t, uint8_t (*dot)[256], uint8_t band[15])
 {
-    static uint8_t dot[240][256];
-    uint8_t nt[0x400] = {0}, tile[256][16];
-    int n = 1, half = t < T_OPEN ? 0 : t < T_STARS ? (t - T_OPEN + 1) * 8 * 24 >> 8 : 24, band[15] = {0};
+    int half = t < T_OPEN ? 0 : t < T_STARS ? (t - T_OPEN + 1) * 8 * 24 >> 8 : 24;
     const int moving = t >= T_STARS;
-    memset(dot, 0, sizeof dot);
-    memset(tile[0], 0, 16);
+    memset(dot, 0, 240 * 256);
+    memset(band, 0, 15);
     for (int y = 0; y < LINES; ++y) {
         int v, sx = 0;
         if (!moving) v = y >= 0x88 + half ? 0 : y >= 0x70 + half ? y + 24 - half : y >= 0x70 - half ? 0x58 : y >= 0x58 - half ? y - 24 + half : 0;
@@ -98,13 +98,21 @@ static void background(int t)
             if (!x && (cell[1] & 1)) band[(y + TOP) / 16] = 1;
         }
     }
-    if (t >= T_NAME) {
-        int len = (t - T_NAME) / 10 + 1;
-        const uint8_t *cell = s_names[slot()] + 2 * NAME_COL;
-        for (int i = 0; i < len && i < NAME_LEN; ++i)
-            for (int y = 0; y < 8; ++y)
-                for (int x = 0; x < 8; ++x) dot[NAME_LINE + TOP + y][(NAME_COL + i) * 8 + x] = (uint8_t)map_dot(cell + 2 * i, x, y);
-    }
+}
+static void cell_draw(const uint8_t *cell, int col, int line, uint8_t (*dot)[256])     /* a text cell over the picture (its 0 shows through) */
+{
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x) {
+            int d = map_dot(cell, x, y);
+            if (d) dot[line + y][col * 8 + x] = (uint8_t)d;
+        }
+}
+/* the picture cut into NES tiles (<= 256: more fall back to tile 0) and one nametable screen; returns the tiles used */
+static int cut(uint8_t (*dot)[256], const uint8_t band[15], uint8_t chr[0x1000], uint8_t nt[0x400])
+{
+    int n = 1;
+    memset(nt, 0, 0x400);
+    memset(chr, 0, 16);
     for (int c = 0; c < 960; ++c) {
         uint8_t b[16] = {0};
         for (int y = 0; y < 8; ++y)
@@ -113,13 +121,40 @@ static void background(int t)
                 b[y] |= (uint8_t)((d & 1) << (7 - x)); b[y + 8] |= (uint8_t)((d >> 1) << (7 - x));
             }
         int i = 0;
-        while (i < n && memcmp(tile[i], b, 16)) ++i;
-        if (i == n) { if (n == 256) i = 0; else memcpy(tile[n++], b, 16); }
+        while (i < n && memcmp(chr + 16 * i, b, 16)) ++i;
+        if (i == n) { if (n == 256) i = 0; else memcpy(chr + 16 * n++, b, 16); }
         nt[c] = (uint8_t)i;
     }
     for (int r = 0; r < 15; ++r) if (band[r]) for (int i = 0; i < 8; ++i) nt[0x3C0 + r / 2 * 8 + i] |= r & 1 ? 0x50 : 0x05;
-    for (int i = 0; i < n; ++i) for (int k = 0; k < 16; ++k) cyc_mod_chr_poke((uint16_t)(i * 16 + k), tile[i][k]);
+    return n;
+}
+static void background(int t)
+{
+    static uint8_t dot[240][256], chr[0x1000];
+    uint8_t nt[0x400], band[15];
+    picture(t, dot, band);
+    if (t >= T_NAME) {
+        int len = (t - T_NAME) / 10 + 1;
+        const uint8_t *cell = s_names[slot()] + 2 * NAME_COL;
+        for (int i = 0; i < len && i < NAME_LEN; ++i)
+            for (int y = 0; y < 8; ++y)
+                for (int x = 0; x < 8; ++x) dot[NAME_LINE + TOP + y][(NAME_COL + i) * 8 + x] = (uint8_t)map_dot(cell + 2 * i, x, y);
+    }
+    const int n = cut(dot, band, chr, nt);
+    for (int i = 0; i < n * 16; ++i) cyc_mod_chr_poke((uint16_t)i, chr[i]);
     cyc_mod_ciram_upload(0, nt, sizeof nt);
+}
+
+/* [WGET] the same picture for MM9's weapon-get screen (mm6_wget9.c, MM9 scene 6: band and stars by the same routines) */
+int mm6_intro9_ready(void) { return s_file != NULL && s_got != NULL; }
+void mm6_intro9_picture(int t, uint8_t (*dot)[256], uint8_t band[15]) { if (s_file) picture(t, dot, band); }
+void mm6_intro9_got(int col, int line, uint8_t (*dot)[256]) { if (s_got && col >= 0 && col < 32) cell_draw(s_got + 2 * col, col, line, dot); }
+int mm6_intro9_cut(uint8_t (*dot)[256], const uint8_t band[15], uint8_t chr[0x1000], uint8_t nt[0x400]) { return cut(dot, band, chr, nt); }
+void mm6_intro9_bg_colors(uint8_t out[16])
+{
+    const uint8_t *p = s_tiles + be16(s_tiles - 16) * 8;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c) out[4 * r + c] = c ? mm6_select_mm9_color(be16(p + 2 * (16 * (r & 1) + c))) : 0x0F;
 }
 
 /* ---- the boss: a sprite for every row of colours a tile uses, MM9's 16 colours as the four rows ---------- */
@@ -132,10 +167,11 @@ static unsigned boss_color(int c)                            /* as 5-5-5-0; 0 wi
 }
 static void palettes(void)
 {
-    const uint8_t *p = s_tiles + be16(s_tiles - 16) * 8;
+    uint8_t bg[16];
+    mm6_intro9_bg_colors(bg);
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c) {
-            W(PAL_BUF + 4 * r + c, c ? mm6_select_mm9_color(be16(p + 2 * (16 * (r & 1) + c))) : 0x0F);
+            W(PAL_BUF + 4 * r + c, bg[4 * r + c]);
             W(PAL_BUF + 16 + 4 * r + c, c ? mm6_select_mm9_color(boss_color(4 * r + c)) : 0x0F);
         }
 }

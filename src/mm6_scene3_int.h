@@ -79,6 +79,12 @@ void m3_load_ppu_buffer(uint8_t x);                       /* bank $0C load_ppu_w
 /* text_clear_rows: two pairs of rows, a yield after each */
 #define M3_TEXT_CLEAR() do { m3_text_clear_pair(0); M3_YIELD(); m3_text_clear_pair(2); M3_YIELD(); } while (0)
 
+/* [WGET] mm6_wget3.c: MM3's weapon-get screen as a look (M.scene MM6_SCENE3_WGET, hosted by mm6_scene3_wget_*) */
+#define MM6_SCENE3_WGET 4
+void m3_wget_step(void);
+unsigned m3_wget_yields(void);
+void m3_wget_chr(uint8_t *bg);                            /* its extra glyphs into the BG pattern table MM6 shows */
+
 /* mm6_ending3.c */
 void m3_ending_start(void);
 unsigned m3_ending_yields(void);

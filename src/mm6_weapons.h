@@ -9,6 +9,7 @@ void mm6_weapons_register(void);
 int mm6_weapons_selected(void);               /* weapon 1-49 selected (1-8 MM2, 9-19 MM3, 20-22 MM2 items, 23-32 MM4, 33-42 MM5, 43-49 MM1, 50 MM9's Concrete Shot), else 0 */
 int mm6_weapons_freezes(int slot);            /* Time Stopper / Flash Stopper / Ice Slasher: object in that slot is stopped */
 void mm6_weapons_grant(int k);                /* weapon k: full energy (owned) */
+int mm6_weapons_colours(int k, uint8_t *light, uint8_t *dark);   /* [WGET] Mega Man's colours with weapon k (0 without its ROM) */
 const char *mm6_weapons_name(int k);          /* menu name of weapon k (1-50), NULL without its ROM */
 void mm6_weapons_get(int k);                  /* MM6's weapon-get screen will show weapon k */
 /* MM2 damage (difficult) of the selected MM2 weapon's shot byte against an MM2

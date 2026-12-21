@@ -189,6 +189,8 @@ void mm6_s9_glyph(int code, int x, int y)
     for (int b = 0; g && b < 64; ++b)
         if (p[b >> 3] >> (b & 7) & 1 && x + (b & 7) < 256 && y + (b >> 3) < P9_LINES) PIX(y + (b >> 3), x + (b & 7)) = 0xFFFFFFFFu;
 }
+/* [WGET] glyph g of font_pal.bin (8 bytes, bit 0 left; 0-9 = 1-10, A = 11 .. Z = 36, '-' = 49, '.' = 50), NULL without it */
+const uint8_t *mm6_scene9_font_glyph(int g) { return s_loaded && g > 0 && 0x20 + 8 * (g + 1) <= 1000 ? s_file[F9_FONT] + 0x20 + 8 * g : NULL; }
 void mm6_s9_tile(int file, int fnt, int tile, int x, int y, int row)
 {
     const uint8_t *q = font(file, fnt), *tiles = q + be32(q);

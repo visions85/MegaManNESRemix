@@ -540,6 +540,7 @@ static void build_picture(void)
         for (unsigned k = 0; k < n; ++k) memcpy(s_chr + (base[i] + 4 * k) * 0x100, chr1k(b + k), 0x400);
     }
     memcpy(s_nt, M.ciram, sizeof s_nt);
+    if (M.scene == MM6_SCENE3_WGET) m3_wget_chr(s_chr);   /* [WGET] */
     int line = font_line();
     if (!line || line >= 240 || (M.ctrl & 0x10)) return;   /* (BG at $0000 in every MM3 scene) */
     int row = line / 8, cut = line & 7, full = cut ? row + 1 : row;
@@ -923,7 +924,7 @@ static void script(void)
 }
 /* the scripts' resume points are build-specific: a savestate records which build it came from */
 enum { SCRIPT_YIELDS = __COUNTER__ };
-#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m3_ending_yields() << 8 ^ (uint32_t)sizeof(M3) ^ 0x5C300000u)
+#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m3_ending_yields() << 8 ^ m3_wget_yields() << 24 ^ (uint32_t)sizeof(M3) ^ 0x5C300000u)
 
 /* ---- the host: MM6's castle-map screen --------------------------------------------------- */
 static void ram_init(void)
@@ -1033,6 +1034,43 @@ int mm6_scene3_on_select(void)
 }
 
 int mm6_scene3_active(void) { return M.phase == M3_RUN; }
+
+/* [WGET] MM3's weapon-get screen as a look (mm6_wget3.c, mm6_wget.c): one MM3 frame per MM6 frame at the frame's end,
+ * over MM6's own screen running hidden underneath (the song is mm6_music.c's: no silent track asked here) */
+int mm6_scene3_wget_start(void)
+{
+    if (!s_on || !mm6_crossover_mm3() || cyc_mod_isolated() || (M.phase != M3_OFF && M.scene != MM6_SCENE3_WGET)) return 0;   /* (not over another MM3 scene) */
+    memset(&M, 0, sizeof M);
+    for (unsigned i = 0; i < 9; ++i) M.saved[i] = R(k_saved[i]);
+    ram_init();
+    M.scene = MM6_SCENE3_WGET;
+    M.phase = M3_RUN;
+    if (dbg()) fprintf(stderr, "[scene3] weapon get starts\n");
+    return 1;
+}
+void mm6_scene3_wget_frame(void)
+{
+    if (M.phase != M3_RUN || M.scene != MM6_SCENE3_WGET || cyc_mod_isolated()) return;
+    flush_sounds();
+    m3_wget_step();
+    m3_nmi();
+    present();
+    flush_sounds();
+    frame_end();                                         /* CHR / nametables now, with this frame's picture */
+}
+int mm6_scene3_wget_over(void) { return M.scene == MM6_SCENE3_WGET && M.fin; }
+/* the backdrop the demo plays over: the BG pattern table ($0000), nametable $2000 (page 0) and BG colours MM6 shows
+ * now; the model stops presenting */
+void mm6_scene3_wget_backdrop(uint8_t *chr, uint8_t *nt, uint8_t *pal)
+{
+    if (M.scene != MM6_SCENE3_WGET) return;
+    build_picture();
+    memcpy(chr, s_chr, 0x1000);
+    memcpy(nt, s_nt, 0x400);
+    memcpy(pal, M.pal, 16);
+    M.phase = M3_OFF;
+}
+void mm6_scene3_wget_stop(void) { if (M.scene == MM6_SCENE3_WGET) memset(&M, 0, sizeof M); }
 /* mm6_skip.c: A held 3 s during the ending; now = 1 ends it as its last screen does */
 int mm6_scene3_skip_ending(int now)
 {
