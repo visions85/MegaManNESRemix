@@ -250,6 +250,7 @@ void mm6_tick4_dust(void)
 {
     int page = R(0x57);                                   /* MM4 screens 12-16 = MM6 pages 12-16 */
     if (page < 12 || page > 16) en_stage_ram()[DU_ON] = 0;   /* MM4 resets $013E on section loads */
-    mm6x4_layer_probe(DUST_STAGE, dust_probe);
     press_crush();
 }
+/* at startup (mm6x4_layer_register): a savestate loaded in a fresh program needs it on its first frame */
+void mm6_dust4_register(void) { mm6x4_layer_probe(DUST_STAGE, dust_probe); }

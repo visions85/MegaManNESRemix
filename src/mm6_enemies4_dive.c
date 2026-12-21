@@ -683,5 +683,6 @@ void mm6_tick4_dive(void)
 {
     int page = R(0x57);                                   /* MM4 screens 14-20 = MM6 pages 14-20 here */
     if (page < 14 || page > 20 || page == 17) en_stage_ram()[DV_ON] = 0;   /* MM4 resets $013E on section loads */
-    mm6x4_layer_probe(DIVE_STAGE, dive_probe);
 }
+/* at startup (mm6x4_layer_register): a savestate loaded in a fresh program needs it on its first frame */
+void mm6_dive4_register(void) { mm6x4_layer_probe(DIVE_STAGE, dive_probe); }

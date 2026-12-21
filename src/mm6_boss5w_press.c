@@ -384,7 +384,6 @@ int w5b_press_kind(int k, int type, En5xAnim *extra, int cap)
                                        {T_A1, 0x62, 0x62}, {T_6D, 0x5A, 0x5A}, {T_2F, 0x42, 0x42} };
     return w5b_put_anims(k_a0, (int)(sizeof k_a0 / sizeof k_a0[0]), extra, cap);
 }
-void w5b_press_frame(int k)
-{
-    if (k == W5B_W3) mm6x4_layer_probe(k, probe);                 /* (a registration, not state) */
-}
+void w5b_press_frame(int k) { (void)k; }
+/* at startup (mm6x4_layer_register): a savestate loaded in a fresh program needs it on its first frame */
+void w5b_press_register(void) { mm6x4_layer_probe(W5B_W3, probe); }

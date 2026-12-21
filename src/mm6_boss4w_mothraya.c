@@ -106,7 +106,6 @@ static void ask_layer(const Obj *o)
     l.nsplit = 1;
     l.split[0].line = 160; l.split[0].layer = 0; l.split[0].y = 160; l.split[0].cam = 1;
     mm6x4_layer(o->stage, &l);
-    mm6x4_layer_probe(o->stage, probe);
 }
 
 /* ---- palettes ------------------------------------------------------------------------------ */
@@ -502,3 +501,5 @@ int b4w_k4a_anims(int type, uint8_t *types, uint8_t *subs, int cap)
     if (type == T_CORE) for (int i = 0; i < 6 && n < cap; ++i) { types[n] = k_t[i]; subs[n] = k_s[i]; ++n; }
     return n + b4w_square_anims(type, types + n, subs + n, cap - n);
 }
+/* at startup (mm6x4_layer_register): a savestate loaded in a fresh program needs it on its first frame */
+void b4w_mothraya_register(void) { mm6x4_layer_probe(MM6X_MM4X_FIRST, probe); }

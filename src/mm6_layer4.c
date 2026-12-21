@@ -466,8 +466,13 @@ static int ss4_set(const uint8_t *in, int len)
     if (len) memcpy(&S4, in, sizeof S4); else memset(&S4, 0, sizeof S4);
     return 1;
 }
+/* the probe rules of the rooms with a moving floor or ceiling (function pointers: configuration, not state) */
+void b4w_mothraya_register(void), b4w_square_register(void), mm6_dive4_register(void), mm6_dust4_register(void);
+void w5a_set_register(void), w5b_press_register(void), d5b_crusher_register(void);
 void mm6x4_layer_register(void)
 {
+    b4w_mothraya_register(); b4w_square_register(); mm6_dive4_register(); mm6_dust4_register();
+    w5a_set_register(); w5b_press_register(); d5b_crusher_register();
     nes_mod_register_savestate_hook("mm6.layer4", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.layer4", ss_valid);
     nes_mod_register_savestate_hook("mm6.layer4r", ss2_get, ss2_set);

@@ -109,7 +109,6 @@ static void ask_layer(int k, int c)
     l.split[1].line = 144; l.split[1].layer = 1; l.split[1].y = 144; l.split[1].x = (uint8_t)o;
     l.split[2].line = 192; l.split[2].layer = 0; l.split[2].y = 192; l.split[2].cam = 1;
     mm6x4_layer(k, &l);
-    mm6x4_layer_probe(k, probe);
 }
 
 /* ---- palettes: the window's backdrop, the hit whiteout -------------------------------------------- */
@@ -404,3 +403,5 @@ int b4w_square_anims(int type, uint8_t *types, uint8_t *subs, int cap)
     types[0] = T_SHOT; subs[0] = 0x91;
     return 1;
 }
+/* at startup (mm6x4_layer_register): a savestate loaded in a fresh program needs it on its first frame */
+void b4w_square_register(void) { mm6x4_layer_probe(MM6X_MM4X_FIRST + 1, probe); }

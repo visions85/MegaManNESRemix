@@ -182,7 +182,8 @@ void w5a_set_frame(int k)
     if (k != W5A_W1) return;
     int page = R(0x57);
     if (page < W1_CEIL_FIRST || page > W1_CEIL_LAST) en_stage_ram()[CE_ON] = 0;   /* (another room: MM5's loader) */
-    mm6x4_layer_probe(W5A_W1, ceil_probe);
     ceil_crush();
     bricks(k);
 }
+/* at startup (mm6x4_layer_register): a savestate loaded in a fresh program needs it on its first frame */
+void w5a_set_register(void) { mm6x4_layer_probe(W5A_W1, ceil_probe); }
