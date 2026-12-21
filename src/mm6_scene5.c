@@ -182,6 +182,8 @@ static void flush_list(unsigned x, unsigned inc)         /* C29C (inc 1) / the c
     }
 }
 void m5_flush(unsigned x) { flush_list(x, 1); }
+void m5_ppu_write(unsigned a, uint8_t v) { ppu_write(a, v); }
+const uint8_t *m5_chr(unsigned bank1k) { return mm6_crossover_mm5() + MM5_PRG_SIZE + (bank1k & 0xFF) * 0x400u; }
 void m5_fill_nt(uint8_t hi, uint8_t tile, uint8_t attr)  /* C343 (a nametable: tiles, then attributes) */
 {
     unsigned a = (unsigned)hi << 8;
@@ -329,7 +331,7 @@ void m5_move_left(int x)                                 /* E90C */
     W5(E_X + x, p);
     if (p < 0) W5(E_XS + x, R5(E_XS + x) - 1);
 }
-static void move_right(int x)                            /* E8E6 */
+void m5_move_right(int x)                                 /* E8E6 */
 {
     unsigned s = (unsigned)R5(E_XSUB + x) + R5(E_XV_S + x);
     W5(E_XSUB + x, s);
@@ -360,7 +362,7 @@ void m5_move_dir_x(int x)                                /* EA65 */
 {
     uint8_t d = R5(E_DIR + x) & 3;
     if (!d) return;
-    if (d & 1) { W5(E_FLAGS + x, R5(E_FLAGS + x) | 0x20); move_right(x); }
+    if (d & 1) { W5(E_FLAGS + x, R5(E_FLAGS + x) | 0x20); m5_move_right(x); }
     else { W5(E_FLAGS + x, R5(E_FLAGS + x) & 0xDF); m5_move_left(x); }
 }
 void m5_move_dir_y(int x)                                /* EA86 */
@@ -713,6 +715,7 @@ static void upload_chr(void)
 static void frame_end(void)
 {
     if (Q5.phase != M5_RUN || cyc_mod_isolated()) return;
+    if (Q5.scene == MM6_SCENE5_TITLE && Q5.l2[0]) return;   /* [T5] paused: MM6's options screen has the PPU */
     int n;
     const Mm6x4ExtSplit *sp = want_split(&n);
     Q5.narm = (uint8_t)n;
@@ -721,6 +724,7 @@ static void frame_end(void)
     if (Q5.dirty_nt) cyc_mod_ciram_upload(0, Q5.ciram, sizeof Q5.ciram);
     if (Q5.dirty_chr) {
         upload_chr();
+        if (Q5.scene == MM6_SCENE5_TITLE) m5_title_chr();
     }
     Q5.dirty_nt = Q5.dirty_chr = 0;
 }
@@ -1103,7 +1107,7 @@ static void script(void)
 }
 /* the scripts' resume points are build-specific: a savestate records which build it came from */
 enum { SCRIPT_YIELDS = __COUNTER__ };
-#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m5_ending_yields() << 8 ^ (uint32_t)sizeof(M5) ^ 0x5C500000u)
+#define SCRIPT_FINGERPRINT ((uint32_t)SCRIPT_YIELDS << 16 ^ m5_ending_yields() << 8 ^ m5_title_yields() << 4 ^ (uint32_t)sizeof(M5) ^ 0x5C500000u)
 
 /* ---- the host: MM6's castle-map screen -------------------------------------------------------- */
 static void ram_init(void)
@@ -1254,6 +1258,55 @@ int mm6_scene5_on_select(void)
 }
 
 int mm6_scene5_active(void) { return Q5.phase == M5_RUN; }
+
+/* [T5] the remix's title (mm6_title.c, mm6_title5.c): MM5's intro and title played over MM6's title loop, one
+ * MM5 frame per loop frame (3E:CEB3, before its frame wait: OAM, palette and scroll are ours for the NMI after) */
+static int title_active(void) { return Q5.phase == M5_RUN && Q5.scene == MM6_SCENE5_TITLE; }
+int mm6_scene5_title_begin(void)
+{
+    if (!s_on || !mm6_crossover_mm5() || cyc_mod_isolated()) return 0;
+    memset(&Q5, 0, sizeof Q5);
+    for (unsigned i = 0; i < 9; ++i) Q5.saved[i] = R(k_saved[i]);
+    ram_init();
+    Q5.scene = MM6_SCENE5_TITLE;
+    Q5.phase = M5_RUN;
+    m5_title_start();
+    W(0xDC, 0x1A);                                       /* MM6: its silent track (not the title's) */
+    if (dbg()) fprintf(stderr, "[scene5] title starts\n");
+    return 1;
+}
+int mm6_scene5_title_in_intro(void) { return title_active() && m5_title_in_intro(); }
+void mm6_scene5_title_frame(uint8_t held)
+{
+    if (!title_active() || cyc_mod_isolated()) return;
+    if (Q5.l2[0]) { Q5.l2[0] = 0; Q5.dirty_nt = Q5.dirty_chr = 1; }   /* back from MM6's options screen */
+    flush_sounds();
+    W5(0x14, held & (uint8_t)~R5(0x16));                 /* C2E5: new presses / held */
+    W5(0x16, held);
+    m5_idle();
+    m5_title_step();
+    m5_nmi();
+    present();
+    flush_sounds();
+}
+void mm6_scene5_title_pause(void)                        /* MM6's own screen for a while: its scroll and mirroring */
+{
+    if (!title_active()) return;
+    for (unsigned i = 0; i < 9; ++i) W(k_saved[i], Q5.saved[i]);
+    Q5.l2[0] = 1;
+}
+/* the title loop left (a game starts): MM5's choice sound plays on until MM6 asks for its next track */
+void mm6_scene5_title_end(void)
+{
+    if (!title_active()) return;
+    for (unsigned i = 0; i < 9; ++i) W(k_saved[i], Q5.saved[i]);
+    for (int i = 0; i < 256; ++i) W(0x0200 + i, 0xF8);
+    W(M_FD, 0);
+    W(0x48, 0x50);                                       /* the NMI turns rendering off */
+    W(M_F4, 0);
+    if (dbg()) fprintf(stderr, "[scene5] title ends after %u frames\n", Q5.frames);
+    memset(&Q5, 0, sizeof Q5);
+}
 /* mm6_skip.c: A held 3 s during the ending; now = 1 ends it as its last screen's exit does */
 int mm6_scene5_skip_ending(int now)
 {

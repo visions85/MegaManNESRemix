@@ -48,6 +48,7 @@
  * bit 0 is set (MM1's pause flag; MM6 uses $41 for other things): call_driver
  * pokes $41 = 0 inside the isolated call (restored at its end). MM1 never
  * queues the $FD fade, so MM6's fade stops it ($FF). */
+#include "mm6_post.h"
 #include "mm6_music.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"   /* [S5] mm6_crossover_mm5 */
@@ -310,18 +311,11 @@ void mm6_music_shop(int open)
 /* [CONT] The screen after a boss or a game over (SAVE / RETRY STAGE, 3F:F2B4) requests MM6's password
  * theme $15. Each time it shows, one of the six games' songs for that screen is picked at random: MM1's
  * continue screen (its game over tune $03, F:$FAAD), MM2's password $10, MM3's $0E, MM4's $0D, MM5's $13
- * or MM6's own $15. Presentation only: the pick hashes the frame number (deterministic per run, no game
- * RAM). QA: MM6_CONT_MUSIC=1..6 forces that game. */
+ * or MM6's own $15, or MM9's $07 when its files are installed. Presentation only: the pick hashes the frame
+ * number (deterministic per run, no game RAM). QA: MM6_CONT_MUSIC=1..6 or 9 forces that game. */
 static const int8_t k_cont_drv[6] = {MM1_DRV, 0, 1, 2, 3, -1};
 static const uint8_t k_cont_track[6] = {0x03, 0x10, 0x0E, 0x0D, 0x13, 0x15};
-static int cont_pick(void)
-{
-    const char *e = getenv("MM6_CONT_MUSIC");
-    if (e && *e >= '1' && *e <= '6') return *e - '1';
-    uint32_t h = (uint32_t)cyc_ring_frame * 0x9E3779B1u;
-    h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
-    return (int)(h % 6u);
-}
+static int cont_pick(void) { return mm6_post_pick() - 1; }   /* [POST] the same pick draws the screen (mm6_post.c) */
 static int on_request(uint16_t addr)
 {
     (void)addr;
@@ -368,7 +362,19 @@ static int on_request(uint16_t addr)
         }
     }
     if (id == 0x15) {                                 /* [CONT] the SAVE / RETRY STAGE screen */
-        int pick = cont_pick(), g = k_cont_drv[pick];
+        int pick = cont_pick();
+        if (pick == 8 && mm6_music9_ready()) {        /* [POST] MM9's save screen: its song $07 (SEQ_PASSWORD) */
+            if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u continue screen: MM9 song %02X\n", (unsigned)cyc_ring_frame, M9_PASSWORD);
+            if (S.track != 0xFF) queue(d->stop);
+            S.track = 0xFF;
+            S.paused = 0;
+            mm6_music9_start(M9_PASSWORD);
+            r.a = 0x1A;
+            cyc_mod_set_regs(&r);
+            return 0;
+        }
+        if (pick < 0 || pick > 5) pick = 5;
+        int g = k_cont_drv[pick];
         if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u continue screen: game %d track %02X\n", (unsigned)cyc_ring_frame, pick + 1, k_cont_track[pick]);
         if (g >= 0 && s_ready[g]) {
             start_track(g, k_cont_track[pick]);

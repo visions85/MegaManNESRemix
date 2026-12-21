@@ -193,6 +193,7 @@ static struct {
     float out[STEP];                                     /* the 3 ms step being played */
     uint16_t step;                                       /* samples left of it */
     uint8_t song, paused, fading;                        /* song: id + 1 */
+    float rate;                                          /* [T9] the fade's step (0: MM9's usual 3/1000 a 3 ms step) */
 } S;
 static int16_t s_ring[RING];
 static uint32_t s_rd, s_wr;
@@ -379,7 +380,7 @@ static void render_step(uint8_t audible, float *out)
             render_seq(&S.q[c], 64.f / 127.f * S.fade, tmp);
             if (audible & ~held & 1 << c) for (unsigned i = 0; i < STEP; ++i) out[i] += tmp[i];
         }
-        if (S.fading && (S.fade -= 3.f / 1000.f) <= 0) mm6_music9_stop();
+        if (S.fading && (S.fade -= S.rate > 0 ? S.rate : 3.f / 1000.f) <= 0) mm6_music9_stop();
     }
     for (int i = 0; i < SE_VOICES; ++i) {
         Wave w; float g;
@@ -393,7 +394,7 @@ static void render_step(uint8_t audible, float *out)
 /* ---- songs ------------------------------------------------------------------------------ */
 /* MM9's table $802805C0: the first of the song's four sequences */
 static int song_sound(int song) { return song >= 0 && song <= 0x20 ? 96 + 4 * song : -1; }
-void mm6_music9_stop(void) { memset(S.q, 0, sizeof S.q); S.song = S.paused = S.fading = 0; S.fade = 1.f; }
+void mm6_music9_stop(void) { memset(S.q, 0, sizeof S.q); S.song = S.paused = S.fading = 0; S.fade = 1.f; S.rate = 0; }
 void mm6_music9_start(int song)
 {
     int n = song_sound(song);
@@ -411,7 +412,8 @@ void mm6_music9_start(int song)
     S.song = (uint8_t)(song + 1);
 }
 void mm6_music9_pause(int on) { S.paused = S.song && on; }
-void mm6_music9_fade(void) { if (S.song) S.fading = 1; }
+void mm6_music9_fade(void) { if (S.song) { S.fading = 1; S.rate = 0; } }
+void mm6_music9_fade_frames(int frames) { if (S.song && frames > 0) { S.fading = 1; S.rate = 3.f * 60.f / (1000.f * (float)frames); } }   /* [T9] over that many 60 Hz frames */
 int mm6_music9_song(void) { return S.song - 1; }
 
 /* ---- effects ------------------------------------------------------------------------------ */

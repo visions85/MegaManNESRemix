@@ -725,6 +725,19 @@ addr = 0xF473
 length = 8
 crc32 = 0xADD363E0
 
+# [POST] MM6 past the SAVE / RETRY STAGE screen (F2B4): the stage select, or the stage again (mm6_post.c)
+[[mod_function_hook]]
+id = "mm6.post.select"
+addr = 0xCD41
+length = 8
+crc32 = 0xF733A6B5
+
+[[mod_function_hook]]
+id = "mm6.post.again"
+addr = 0xCD49
+length = 8
+crc32 = 0x9A2211F2
+
 [[mod_function_hook]]
 id = "mm6.save.menu-text"
 addr = 0xC6D7

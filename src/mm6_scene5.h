@@ -51,6 +51,13 @@ int mm6_scene5_on_map(void);
 int mm6_scene5_on_wait(void);
 int mm6_scene5_on_select(void);
 int mm6_scene5_wanted(void);
+/* [T5] the remix's title (mm6_title.c, mm6_title5.c): MM5's intro and title over MM6's title loop, one MM5 frame
+ * per loop frame (3E:CEB3); held = MM6's held buttons ($40, MM5's bit order) */
+int mm6_scene5_title_begin(void);
+int mm6_scene5_title_in_intro(void);
+void mm6_scene5_title_frame(uint8_t held);
+void mm6_scene5_title_pause(void);
+void mm6_scene5_title_end(void);
 void mm6_scene5_enable(int on);
 void mm6_scene5_frame(uint32_t frame);
 #endif

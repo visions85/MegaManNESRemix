@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 /* MM9's music ids */
-enum { M9_STAGESELECT = 0x00, M9_GAMESTART = 0x01, M9_GETWEAPON = 0x04, M9_STAGECLEAR = 0x05, M9_GAMEOVER = 0x08, M9_SHOP = 0x09, M9_BOSS = 0x0A, M9_CONCRETEMAN = 0x0B,
+enum { M9_STAGESELECT = 0x00, M9_GAMESTART = 0x01, M9_GETWEAPON = 0x04, M9_STAGECLEAR = 0x05, M9_PASSWORD = 0x07, M9_GAMEOVER = 0x08, M9_SHOP = 0x09, M9_BOSS = 0x0A, M9_CONCRETEMAN = 0x0B,
        M9_SPLASHWOMAN = 0x0C, M9_GALAXYMAN = 0x0D, M9_PLUGMAN = 0x0E, M9_HORNETMAN = 0x14, M9_MAGMAMAN = 0x15, M9_TORNADOMAN = 0x16, M9_JEWELMAN = 0x17,
        M9_WILY1 = 0x11, M9_WILY2 = 0x02, M9_WILY3 = 0x12, M9_WILY4 = 0x13, M9_LASTBOSS = 0x19, M9_SPECIAL = 0x1C, M9_ENDLESS = 0x1B,
        M9_WILYMAP = 0x06, M9_STAFFROLL = 0x1A, M9_EPILOGUE = 0x1D, M9_WILYBEGS = 0x1E };
@@ -26,6 +26,7 @@ void mm6_music9_start(int song);
 void mm6_music9_stop(void);
 void mm6_music9_pause(int on);
 void mm6_music9_fade(void);
+void mm6_music9_fade_frames(int frames);                /* [T9] a fade-out over that many frames (MM9's story) */
 int mm6_music9_song(void);                              /* the song on, -1 none */
 uint8_t mm6_music9_channels(void);                      /* NES channels MM9 effects hold: bit 0 pulse 1, 1 pulse 2, 2 triangle, 3 noise */
 void mm6_music9_frame(uint8_t audible);                 /* same bits: the music channels no MM6 effect holds */

@@ -97,7 +97,7 @@ static void pal_prog(int x, uint8_t y)                   /* L_B829 */
     if (R4(PA_PROG + R4(0x60)) == 0x87)                   /* program $87 mirrors BG rows 2-3 to sprites */
         for (int i = 3; i >= 0; --i) { W4(0x618 + i, R4(0x608 + i)); W4(0x638 + i, R4(0x608 + i)); }
 }
-static void pal_anim(void)                               /* L_B800 (from L_C4D9, every frame) */
+void m4_pal_anim(void)                                    /* L_B800 (from L_C4D9, every frame) */
 {
     if (R4(FADE_STATE)) return;
     W4(0x61, R4(Z_PAL_DIRTY) & 1);
@@ -635,5 +635,5 @@ void m4_ending_step(void)
 {
     if (Q4.fin) return;
     ending();
-    if (!Q4.fin) pal_anim();                             /* L_C4D9: task 1 after task 0 */
+    if (!Q4.fin) m4_pal_anim();                             /* L_C4D9: task 1 after task 0 */
 }

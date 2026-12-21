@@ -175,6 +175,34 @@ Not known differences, but nobody has compared them yet:
 | Cast: Mega Man always has his helmet, here and on the last screen; MM9 shows him without when the shop's hairstyle is on | choice |
 | After the last screen the MM9 page of the stage select comes, and the game is saved; MM9 goes to its records and title | choice |
 
+## Title screen and opening story
+
+At power-on the remix may pick MM9's title (`src/mm6_title.c`): MM9's opening story (`src/mm6_story9.c`), then its title
+(`src/mm6_title9.c`), both painted over MM6's title loop like the castle map. Research: `tools/crossover/title/TITLE_MM9.md`,
+`MM9_STORY.md`.
+
+| Difference | Kind |
+|---|---|
+| The title's "9" and © lines are cleared; NES REMIX is drawn under MEGAMAN in the 9's colours | choice |
+| The + prompt is replaced by the remix's menu (NEW GAME / OPTIONS, CONTINUE with a save) in MM9's menu font, with the menu arrow of sprite set $38 | choice |
+| START skips the story (MM9: +), from its 33rd frame, with MM9's fade from the current brightness | choice |
+| The story starts one frame after the title loop does (MM6's title asks for its silent track in that frame) | limit |
+| No frame of MM9 was compared: the story's timings come from a transcription of mode 3, and the backdrop (black), the song stops as fades and the sprites' place and dimming were read from the code's shape | not checked |
+| The story played after a new game's name entry is left out (no name entry; the user asked for intros before the title only) | choice |
+
+## SAVE / RETRY STAGE screen
+
+After a boss or a game over the remix shows one game's look at random (`src/mm6_post.c`); with MM9's files installed,
+MM9's save screen is one of seven (`src/mm6_scene9.c`, painted over MM6's screen). Research: `TITLE_MM9.md` section 6.
+
+| Difference | Kind |
+|---|---|
+| Only the left half of `sav_en.bin` screen 0 is shown (the menu window); the slot browser and its messages are left out (MM6's slot screen stays) | choice |
+| The items are the remix's SAVE / RETRY STAGE (MM9: CONTINUE / STAGE SELECT / SAVE / TITLE); RETRY is spelt with letters of the file's "RETURN" and "YES", STAGE taken from STAGE SELECT | choice |
+| GAME OVER is shown after a game over only; the song is always $07 (MM9 plays $08 GAMEOVER there) | choice |
+| The arrow is the title's (set $38 motion 14); MM9's own cursor for this screen was not found | not checked |
+| The labels' place in the window and the 16-frame fade-in are the remix's; MM6's fade ($48) darkens it on the way out | not checked |
+
 ## Endless Attack
 
 | Difference | Kind |

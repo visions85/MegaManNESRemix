@@ -29,7 +29,7 @@
 void mm6_view_overlay_scene9(int on);                                /* mm6_view.c */
 
 enum { PH_OFF, PH_PENDING, PH_RUN, PH_FIN, PH_SELECT };
-enum { SS_VERSION = 1 };
+enum { SS_VERSION = 3 };
 typedef struct {                                                     /* the castle map */
     uint8_t step, saucer;                                            /* saucer: its phase, 0 not there */
     uint16_t n, view, ticks;                                         /* view: 0-$1000, the way down */
@@ -41,6 +41,11 @@ static struct {
     uint32_t frames;
     Map9 m;
     End9 e;
+    Ttl9 t;                                                          /* [T9] */
+    uint8_t story;                                                   /* [T9] 1: MM9's opening story before the title */
+    Sty9 y;
+    uint8_t p_over, p_row, p_bright, p_dim;                          /* [POST] MM9's save screen */
+    uint16_t p_t;
 } S;
 static const uint16_t k_saved[9] = {0xFB, 0xFC, 0xFA, 0xF7, 0xF9, 0xF8, 0xF4, 0x069C, 0x069D};
 static int s_on, s_drawn;
@@ -49,7 +54,11 @@ static int trace(void) { static int v = -1; if (v < 0) v = getenv("MM6_SCENE9_TR
 /* ---- the files ------------------------------------------------------------------------------------ */
 static const struct { const char *name; uint32_t size, fnv; } k_file[F9_FILES] = {
     {"demo03.bin", 17132, 0x4105862A}, {"demo04.bin", 21508, 0xC8942FC9}, {"demo05.bin", 112896, 0x64270229},
-    {"dm04_txt_en.bin", 4568, 0xABACE862}, {"m_demo01_en.bin", 3888, 0x79302602}, {"font_pal.bin", 1000, 0x9B7FC5E0}};
+    {"dm04_txt_en.bin", 4568, 0xABACE862}, {"m_demo01_en.bin", 3888, 0x79302602}, {"font_pal.bin", 1000, 0x9B7FC5E0},
+    {"title_usa.bin", 12508, 0xAF0A78A5}, {"gm_menu_en.bin", 4228, 0xC8CA7915},
+    {"demo00.bin", 80984, 0xBDA80424}, {"dm00_txt_en.bin", 14568, 0xD9E79F08}, {"sav_en.bin", 8412, 0x2701FC4B}};
+/* the parts' order: screens, fonts, colour frames (the demo files'; the title and menu files have the menus' order) */
+static const uint8_t k_lay[F9_FILES][3] = {{0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}};
 static uint8_t *s_file[F9_FILES];
 static int s_loaded;
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
@@ -93,7 +102,7 @@ static uint32_t rgb(unsigned v) { return 0xFF000000u | (v >> 11) * 255 / 31 << 1
 
 void mm6_s9_backdrop(unsigned color) { uint32_t c = rgb(color); for (int i = 0; i < P9_LINES * 256; ++i) s_pix[i] = c; }
 void mm6_s9_clear(void) { memset(mm6_s9_pal, 0, sizeof mm6_s9_pal); mm6_s9_backdrop(0); }
-static const uint8_t *font(int file, int i) { return part(file, 1) + 20 * i; }
+static const uint8_t *font(int file, int i) { return part(file, k_lay[file][1]) + 20 * i; }
 void mm6_s9_palette(int file, int fnt)
 {
     const uint8_t *q = font(file, fnt), *p = q + 12 + be32(q + 12);
@@ -102,23 +111,26 @@ void mm6_s9_palette(int file, int fnt)
 }
 void mm6_s9_colors(int file, int entry, int frame, int row)
 {
-    const uint8_t *e = listed(part(file, 4), entry);
+    const uint8_t *e = listed(part(file, k_lay[file][2]), entry);
     if (!e || frame < 0 || frame >= e[0]) return;
     int w = e[2] - e[1] + 1;
     for (int i = 0; i < w; ++i) mm6_s9_pal[(row * 16 + e[1] + i) >> 4 & 15][(e[1] + i) & 15] = (uint16_t)be16(e + 4 + 2 * (frame * w + i));
 }
+static int s_clip0, s_clip1 = P9_LINES;                             /* [T9] the lines mm6_s9_screen draws (not state) */
+void mm6_s9_clip(int y0, int y1) { s_clip0 = y0 < 0 ? 0 : y0; s_clip1 = y1 > P9_LINES ? P9_LINES : y1; }
 void mm6_s9_screen(int file, int scr, int fnt, int cx, int cy, int dx, int dy, const uint16_t *lines, int speed_t)
 {
-    const uint8_t *s = listed(part(file, 0), scr), *q = font(file, fnt), *tiles = q + be32(q);
+    const uint8_t *s = listed(part(file, k_lay[file][0]), scr), *q = font(file, fnt), *tiles = q + be32(q);
     if (!s) return;
     int w = (int)be16(s + 4), h = (int)be16(s + 6), count = (int)be16(q + 4) / 4, base = (int)be16(q + 6) & 0x3FF, li = 0;
-    for (int y = 0; y < P9_LINES; ++y) {
+    const int wrap = w * 8 > 256 ? w * 8 - 1 : 255;                  /* a wide screen wraps at its own width */
+    for (int y = s_clip0; y < s_clip1; ++y) {
         int v = y - cy * 8 - dy, sx = 0;
         if (lines) { while (y >= lines[2 * li] && lines[2 * li] != 0xFFFF) ++li; if (lines[2 * li] != 0xFFFF) sx = lines[2 * li + 1] * speed_t >> 8; }
         if (v < 0 || v >= h * 8) continue;
         for (int x = 0; x < 256; ++x) {
             int u = x - cx * 8 - dx;
-            if (lines) u = (u + sx) & 255;
+            if (lines) u = (u + sx) & wrap;
             if (u < 0 || u >= w * 8) continue;
             unsigned c = be16(s + 8 + 2 * (v / 8 * w + u / 8));
             int t = (int)(c >> 6) - base, px = c & 0x10 ? 7 - (u & 7) : u & 7, py = c & 0x20 ? 7 - (v & 7) : v & 7;
@@ -128,12 +140,21 @@ void mm6_s9_screen(int file, int scr, int fnt, int cx, int cy, int dx, int dy, c
         }
     }
 }
-static const uint8_t *set_tiles(unsigned set, uint32_t *bytes, const uint8_t **pal)
+static const uint8_t *set_tiles(unsigned set, uint32_t *bytes, const uint8_t **pal, int font)
 {
     uint32_t n;
     const uint8_t *f = mm6_en9x_part(1, set, &n);
     *pal = NULL;
     if (!f || n < 20) return NULL;
+    if (be32(f) > 20) {                                              /* [T9] several font headers (set $60): the frame's own */
+        const uint8_t *h = f + 20 * font;
+        if ((uint32_t)(h - f) + 20 > n) return NULL;
+        uint32_t t = (uint32_t)(h - f) + be32(h), b = be16(h + 4) * 8u, p = (uint32_t)(h - f) + 12 + be32(h + 12);
+        if (t >= n) return NULL;
+        if (p + 32 <= n) *pal = f + p;
+        *bytes = t + b <= n ? b : n - t;
+        return f + t;
+    }
     uint32_t h = be32(f) == 12 ? 12 : 20, b = be16(f + 4) * 8u;
     if (h == 20 && h + b + 32 <= n) *pal = f + h + b;
     *bytes = h + b <= n ? b : n - h;
@@ -143,9 +164,10 @@ void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, u
 {
     Mm6Spr9 sp[128];
     uint32_t bytes, other;
-    const uint8_t *pal, *like = NULL, *tiles = set_tiles(set, &bytes, &pal);
-    int n = tiles ? mm6_shop_frame_sprites(set, mm6_shop_motion_frame(set, motion, tick), sp, 128) : 0;
-    if (colors) (void)set_tiles(colors, &other, &like);
+    const int frame = mm6_shop_motion_frame(set, motion, tick);
+    const uint8_t *pal, *like = NULL, *tiles = set_tiles(set, &bytes, &pal, mm6_shop_frame_font(set, frame));
+    int n = tiles ? mm6_shop_frame_sprites(set, frame, sp, 128) : 0;
+    if (colors) (void)set_tiles(colors, &other, &like, 0);
     for (int i = n - 1; i >= 0; --i) {                               /* the first is in front */
         uint32_t src = (uint32_t)sp[i].tile * 32;
         if (src + 32 > bytes) continue;
@@ -166,6 +188,30 @@ void mm6_s9_glyph(int code, int x, int y)
     const uint8_t *p = s_file[F9_FONT] + 0x20 + 8 * g;
     for (int b = 0; g && b < 64; ++b)
         if (p[b >> 3] >> (b & 7) & 1 && x + (b & 7) < 256 && y + (b >> 3) < P9_LINES) PIX(y + (b >> 3), x + (b & 7)) = 0xFFFFFFFFu;
+}
+void mm6_s9_tile(int file, int fnt, int tile, int x, int y, int row)
+{
+    const uint8_t *q = font(file, fnt), *tiles = q + be32(q);
+    if (tile < 0 || tile >= (int)be16(q + 4) / 4) return;
+    for (int b = 0; b < 64; ++b) {
+        int u = b & 7, v = b >> 3, k = tiles[tile * 32 + v * 4 + u / 2] >> (u & 1 ? 4 : 0) & 15;
+        if (k && x + u >= 0 && x + u < 256 && y + v >= 0 && y + v < P9_LINES) PIX(y + v, x + u) = rgb(mm6_s9_pal[row & 15][k]);
+    }
+}
+void mm6_s9_nes_tile(const uint8_t *chr, int x, int y, const uint16_t *colors)
+{
+    for (int b = 0; b < 64; ++b) {
+        int u = b & 7, v = b >> 3, k = (chr[v] >> (7 - u) & 1) | (chr[8 + v] >> (7 - u) & 1) << 1;
+        if (k && x + u >= 0 && x + u < 256 && y + v >= 0 && y + v < P9_LINES) PIX(y + v, x + u) = rgb(colors[k]);
+    }
+}
+void mm6_s9_black(int x0, int y0, int x1, int y1)
+{
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > 256) x1 = 256;
+    if (y1 > P9_LINES) y1 = P9_LINES;
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) PIX(y, x) = 0xFF000000u;
 }
 void mm6_s9_dot(int x, int y) { if (x >= 0 && x < 256 && y >= 0 && y < P9_LINES) PIX(y, x) = 0xFFFFFFFFu; }
 void mm6_s9_rect(int x0, int y0, int x1, int y1) { for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) PIX(y, x) = 0xFF000000u; }
@@ -345,6 +391,104 @@ int mm6_scene9_on_select(void)                                       /* 3E:CDC0 
     cyc_mod_set_regs(&r);
     return 1;
 }
+/* [T9] the remix's title (mm6_title.c, mm6_title9.c): MM9's title painted over MM6's title loop, one frame per loop
+ * frame; MM6's menu logic (mm6_save.c) stays in charge, the picture shows its rows and cursor */
+static int title_on(void) { return S.phase == PH_RUN && S.scene == MM6_SCENE9_TITLE; }
+int mm6_scene9_title_begin(void)
+{
+    if (!ready() || cyc_mod_isolated()) return 0;
+    memset(&S, 0, sizeof S);
+    S.version = SS_VERSION;
+    for (int i = 0; i < 9; ++i) S.saved[i] = R(k_saved[i]);
+    S.phase = PH_RUN; S.scene = MM6_SCENE9_TITLE;
+    S.story = 1;                                                     /* MM9 boots into its story; START skips it */
+    mm6_y9_start(&S.y);
+    W(0xDC, 0x1A);                                                   /* MM6: its silent track (not the title's) */
+    s_drawn = 0;
+    overlay();
+    if (trace()) fprintf(stderr, "[scene9] title starts\n");
+    return 1;
+}
+int mm6_scene9_title_in_intro(void) { return title_on() && (S.story || S.t.in_intro); }
+void mm6_scene9_title_frame(uint8_t held)
+{
+    if (!title_on() || cyc_mod_isolated()) return;
+    overlay();                                                       /* (back from MM6's options screen) */
+    if (S.frames++ == 0 && S.story) { s_drawn = 0; return; }       /* MM6's title asks for its silent track this frame: it would stop $1D */
+    if (S.story) { if (mm6_y9_step(&S.y, held)) { S.story = 0; mm6_t9_start(&S.t); } }
+    else if (mm6_t9_step(&S.t)) { S.story = 1; mm6_y9_start(&S.y); S.y.prev = held; }   /* idle: the story again */
+    s_drawn = 0;
+}
+void mm6_scene9_title_pause(void)                                    /* MM6's own screen for a while */
+{
+    if (!title_on()) return;
+    for (int i = 0; i < 9; ++i) W(k_saved[i], S.saved[i]);
+    mm6_view_overlay_scene9(0);
+}
+void mm6_scene9_title_end(void)
+{
+    if (!title_on()) return;
+    for (int i = 0; i < 9; ++i) W(k_saved[i], S.saved[i]);
+    W(0x48, 0x50);                                                   /* the NMI turns rendering off */
+    if (trace()) fprintf(stderr, "[scene9] title ends after %u frames\n", (unsigned)S.frames);
+    memset(&S, 0, sizeof S);
+    overlay();
+}
+/* [POST] MM9's save screen (sav_en.bin; TITLE_MM9.md section 6) as the remix's SAVE / RETRY STAGE screen: screen 0's
+ * left half (the blue field and the menu window; the slot browser on the right half stays off screen), the labels
+ * from its own label screens (13 GAME OVER, 14 STAGE SELECT, 16 SAVE; RETRY spelt with letters of 18, "RETURN TO
+ * TITLE SCREEN? / YES NO"), MM9's menu arrow (as the title's). MM6's menu (mm6_save.c) stays in charge underneath:
+ * mm6_post.c passes its row (-1 before the menu is up) and its fade ($48) each frame. */
+enum { PO_X = 96, PO_HEAD_Y = 72, PO_Y = 104, PO_SET_ARROW = 0x38 };
+static void post_cell(int scr, int c, int r, int x, int y)          /* one cell of a label screen */
+{
+    const uint8_t *s = listed(part(F9_SAVE, k_lay[F9_SAVE][0]), scr), *q = font(F9_SAVE, 0);
+    if (!s || c >= (int)be16(s + 4) || r >= (int)be16(s + 6)) return;
+    unsigned v = be16(s + 8 + 2 * (r * (int)be16(s + 4) + c));
+    mm6_s9_tile(F9_SAVE, 0, (int)(v >> 6) - (int)(be16(q + 6) & 0x3FF), x, y, (int)(v & 15));
+}
+static void post_draw(void)
+{
+    mm6_s9_clear();
+    mm6_s9_palette(F9_SAVE, 0);
+    mm6_s9_screen(F9_SAVE, 0, 0, 0, 0, 0, 0, NULL, 0);
+    if (S.p_over) for (int c = 0; c < 9; ++c) post_cell(13, c, 0, 128 - 36 + c * 8, PO_HEAD_Y);
+    for (int c = 0; c < 4; ++c) post_cell(16, c, 0, PO_X + c * 8, PO_Y);
+    static const uint8_t k_retry[5][2] = {{0, 2}, {1, 2}, {2, 2}, {0, 2}, {8, 5}};   /* R E T R Y: "RETURN", "YES" */
+    for (int c = 0; c < 5; ++c) post_cell(18, k_retry[c][0], k_retry[c][1], PO_X + c * 8, PO_Y + 16);
+    for (int c = 0; c < 5; ++c) post_cell(14, c, 0, PO_X + 48 + c * 8, PO_Y + 16);   /* STAGE */
+    if (S.p_row < 2) mm6_s9_sprite(PO_SET_ARROW, 14, S.p_t, PO_X - 12, PO_Y + S.p_row * 16, 0, 0);
+    const int dim = 32 - S.p_dim / 2;
+    mm6_s9_fade(S.p_bright < dim ? S.p_bright : dim < 0 ? 0 : dim);
+}
+static int post_on(void) { return S.phase == PH_RUN && S.scene == MM6_SCENE9_POST; }
+int mm6_scene9_post_begin(int over)
+{
+    if (!ready() || cyc_mod_isolated()) return 0;
+    memset(&S, 0, sizeof S);
+    S.version = SS_VERSION;
+    S.phase = PH_RUN; S.scene = MM6_SCENE9_POST;
+    S.p_over = over ? 1 : 0;
+    s_drawn = 0;
+    overlay();
+    return 1;
+}
+void mm6_scene9_post_frame(int row, int dim)
+{
+    if (!post_on() || cyc_mod_isolated()) return;
+    overlay();
+    S.frames++; S.p_t++;
+    if (S.p_bright < 32) S.p_bright = (uint8_t)(S.p_bright + 2);    /* in over 16 frames */
+    S.p_row = (uint8_t)(row < 0 ? 2 : row & 1);                    /* 2: MM6's menu is not up yet */
+    S.p_dim = (uint8_t)(dim > 0x40 ? 0x40 : dim < 0 ? 0 : dim);
+    s_drawn = 0;
+}
+void mm6_scene9_post_end(void)
+{
+    if (!post_on()) return;
+    memset(&S, 0, sizeof S);
+    overlay();
+}
 int mm6_scene9_skip_ending(int now)
 {
     if (S.phase != PH_RUN || S.scene != MM6_SCENE9_ENDING) return 0;
@@ -356,7 +500,9 @@ int mm6_scene9_paint(uint32_t *out, int width, int origin)
     if (!mm6_scene9_active() || !s_loaded) return 0;
     if (!out) return 1;
     if (!s_drawn) {
-        if (S.phase == PH_FIN || S.frames < 3) mm6_s9_clear();
+        if (S.phase == PH_FIN || (S.frames < 3 && S.scene != MM6_SCENE9_TITLE)) mm6_s9_clear();
+        else if (S.scene == MM6_SCENE9_TITLE) { if (S.story) mm6_y9_draw(&S.y); else mm6_t9_draw(&S.t); }
+        else if (S.scene == MM6_SCENE9_POST) post_draw();
         else if (S.scene == MM6_SCENE9_MAP) map_draw(&S.m);
         else mm6_e9_draw(&S.e);
         s_drawn = 1;
@@ -379,9 +525,17 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len != (int)sizeof S || in[0] != SS_VERSION || in[1] > PH_SELECT || in[2] > MM6_SCENE9_ENDING || in[3] > 3) return 0;
+    if (!in || len != (int)sizeof S || in[0] != SS_VERSION || in[1] > PH_SELECT || in[2] > MM6_SCENE9_POST || in[3] > 3) return 0;
     End9 e;
     Map9 m;
+    Ttl9 t;
+    memcpy(&t, in + ((uint8_t *)&S.t - (uint8_t *)&S), sizeof t);
+    if (!mm6_t9_valid(&t)) return 0;
+    Sty9 y;
+    memcpy(&y, in + ((uint8_t *)&S.y - (uint8_t *)&S), sizeof y);
+    if (in[(uint8_t *)&S.story - (uint8_t *)&S] > 1 || !mm6_y9_valid(&y)) return 0;
+    if (in[(uint8_t *)&S.p_over - (uint8_t *)&S] > 1 || in[(uint8_t *)&S.p_row - (uint8_t *)&S] > 2 ||
+        in[(uint8_t *)&S.p_bright - (uint8_t *)&S] > 32 || in[(uint8_t *)&S.p_dim - (uint8_t *)&S] > 0x40) return 0;
     memcpy(&m, in + ((uint8_t *)&S.m - (uint8_t *)&S), sizeof m);
     memcpy(&e, in + ((uint8_t *)&S.e - (uint8_t *)&S), sizeof e);
     return m.step <= M_OUT && m.saucer <= 7 && m.view <= 0x1010 && m.t >= 0 && m.t <= 0x48000 && mm6_e9_valid(&e);

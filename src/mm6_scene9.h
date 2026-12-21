@@ -6,7 +6,7 @@
 #ifndef MM6_SCENE9_H
 #define MM6_SCENE9_H
 #include <stdint.h>
-enum { MM6_SCENE9_MAP = 1, MM6_SCENE9_ENDING };
+enum { MM6_SCENE9_MAP = 1, MM6_SCENE9_ENDING, MM6_SCENE9_TITLE, MM6_SCENE9_POST };
 int mm6_scene9_load(const char *dir);             /* demo03-05.bin, dm04_txt_en.bin, m_demo01_en.bin, font_pal.bin */
 int mm6_scene9_begin(int scene, int arg);         /* MAP: arg = Wily stage 0-3 */
 int mm6_scene9_active(void);
@@ -17,5 +17,15 @@ int mm6_scene9_on_select(void);                   /* from mm6_ending2.c's */
 int mm6_scene9_skip_ending(int now);              /* mm6_skip.c: the ending plays (1); now = 1 ends it */
 int mm6_scene9_paint(uint32_t *out, int width, int origin);   /* mm6_view.c: the picture; out NULL: any on screen? */
 void mm6_scene9_enable(int on);
+/* [T9] the remix's title (mm6_title.c): MM9's title over MM6's title loop, one frame per loop frame (3E:CEB3) */
+int mm6_scene9_title_begin(void);
+int mm6_scene9_title_in_intro(void);
+void mm6_scene9_title_frame(uint8_t held);                       /* held: MM6's $40 (START skips the story) */
+void mm6_scene9_title_pause(void);
+void mm6_scene9_title_end(void);
+/* [POST] MM9's save screen as the remix's SAVE / RETRY STAGE screen (mm6_post.c): its picture over MM6's own */
+int mm6_scene9_post_begin(int over);                             /* over: after a game over (the GAME OVER heading) */
+void mm6_scene9_post_frame(int row, int dim);                    /* row: MM6's cursor row (-1 none yet); dim: MM6's $48 */
+void mm6_scene9_post_end(void);
 void mm6_scene9_register(void);
 #endif
