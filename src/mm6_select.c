@@ -40,6 +40,7 @@ void mm6_scene5_centre_sprites(void) __attribute__((weak));    /* [C5] */
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
+#include "cyc_ring.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <dirent.h>
@@ -656,6 +657,18 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
                 }
         }
     }
+    if (S.page == 1 && mm6_sellook_up() && face_shown(1) && !centre_icon(1) && !S.menu && !mm6_shop_is_open()) {   /* [SL] MM1's look: his own Mega Man */
+        uint8_t px[32 * 32];                       /* (OAM is full there: painted in the centre box, mm6_scene1_megaman) */
+        int lx, ly;
+        if (mm6_scene1_megaman(px, cyc_ring_frame) && mm6_sellook_icon_spot(&lx, &ly)) {
+            any = 1;
+            for (int i = 0; out && i < 32 * 32; ++i) {
+                const int x = origin + lx + i % 32, y = ly + i / 32, dark = (4 - level) * 0x10;   /* MM6's fade: $10 a step */
+                if (px[i] == 0xFF || x < 0 || x >= width) continue;
+                out[y * width + x] = cyc_render_color_value(px[i] < dark ? 0x0F : (uint8_t)(px[i] - dark));
+            }
+        }
+    }
     for (int i = 0; i < 8; ++i) {
         if (!portrait_on(i)) continue;
         any = 1;
@@ -752,7 +765,7 @@ static int look_page(int page)
 }
 static void draw_page(int page)
 {
-    mm6_view_overlay_select(page == PAGE_MM9 || centre_icon(page));   /* [MM9] [PM] */
+    mm6_view_overlay_select(page == PAGE_MM9 || centre_icon(page) || (page == 1 && face_shown(1)));   /* [MM9] [PM] [SL] */
     if (look_page(page)) {                                            /* [SL] */
         for (int i = 0; i < 8; ++i) cyc_mod_poke((uint16_t)(0x3A0 + 0x0F + i), 0);   /* MM6's overlays off */
         return;
@@ -1308,7 +1321,7 @@ static int ss_set(const uint8_t *in, int len)
     if (!ss_valid(in, len)) return 0;
     memset(&S, 0, sizeof S);
     if (len) memcpy(&S, in, (size_t)len);
-    mm6_view_overlay_select(S.page == PAGE_MM9 || centre_icon(S.page));   /* [PM] */
+    mm6_view_overlay_select(S.page == PAGE_MM9 || centre_icon(S.page) || (S.page == 1 && face_shown(1)));   /* [PM] [SL] */
     return 1;
 }
 
