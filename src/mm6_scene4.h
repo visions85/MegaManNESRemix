@@ -44,6 +44,7 @@ int mm6_scene4_active(void);       /* an MM4 scene is on screen (1) */
  *     marks the reveal seen in the save). */
 int mm6_scene4_centre_draw(int state);
 int mm6_scene4_reveal_frame(int t);
+int mm6_scene4_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32]);   /* [SL] MM4's select screen (0: no MM4 ROM) */
 /* [C4] host side (mm6_scene4.c): mm6_scene2.c's hooks 3B:BB4C / 3E:C5F6 and mm6_ending2.c's 3E:CDC0
  * ask these after MM3's (1 = took the screen over / a scene frame ran / to the MM4 select page);
  * mm6_crossover.c enables the module (MM4 ROM present) and calls mm6_scene4_frame at frame_end.

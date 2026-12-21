@@ -51,6 +51,7 @@
 #include "mm6_proto.h"
 #include "mm6_post.h"
 #include "mm6_wget.h"
+#include "mm6_sellook.h"
 #include "mm6_music.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"   /* [S5] mm6_crossover_mm5 */
@@ -351,6 +352,7 @@ static int on_request(uint16_t addr)
     int k = mm6_crossover_current();
     if (getenv("MM6_MUSIC_DEBUG") && (id < 0x23 || id >= 0xF0)) fprintf(stderr, "[music] frame %u request %02X stage %d\n", (unsigned)cyc_ring_frame, id, k);
     const Driver *d = &k_drv[S.game];
+    if (id >= 0x23 && id < 0xF0 && mm6_sellook_mute(id)) return 1;   /* [SL] MM6's select sounds: the look's game's own play */
     if (id >= 0x23 && id < 0xF0) return mm6_wget_mute();   /* MM6 sound effect ([WGET] not under another game's look) */
     if (id == 0x16 && mm6_wget_game() && mm6_wget_game() != 6) {   /* [WGET] the look's game's weapon-get song */
         const int g = mm6_wget_game();
