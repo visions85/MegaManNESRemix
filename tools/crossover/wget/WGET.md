@@ -78,4 +78,4 @@ MM4 notes:
   - MM6's demo replaces MM9's own demo, which starts at MM9 frame 419.
   - The boss intro shares its picture code (`mm6_intro9_picture/cut`). It was checked pixel-identical to main over Concrete Man's intro.
 
-Proto Man's colours were tested only through temporary overrides: `w->proto` is always 0 until the `crossover/mm9-proto` branch is merged.
+Proto Man: `w->proto` is `mm6_char_proto()` (main's Proto Man, merged here). Every look shows his colours on the big picture until the flash, checked with `proto.route` (SELECT on the centre icon at 1470). MM6's demo still draws the demo sprite in Mega Man's shape, as on MM6's own screen in main.
