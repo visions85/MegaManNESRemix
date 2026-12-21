@@ -58,6 +58,8 @@ int mm6_scene5_title_in_intro(void);
 void mm6_scene5_title_frame(uint8_t held);
 void mm6_scene5_title_pause(void);
 void mm6_scene5_title_end(void);
+/* [SL] MM5's stage select (17:L80E1): pattern memory, nametable $2000 + attributes, 32 colours (0: no MM5 ROM) */
+int mm6_scene5_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32]);
 void mm6_scene5_enable(int on);
 void mm6_scene5_frame(uint32_t frame);
 #endif
