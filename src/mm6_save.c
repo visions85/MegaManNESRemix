@@ -60,6 +60,7 @@
  * version 11 (no MM3 endgame bytes), version 12 (no MM4 endgame bytes), version 13 (no MM1 Wily byte), version 14 (no rematch room bytes), version 15 (no MM5 endgame bytes), version 16 (no shop bytes),
  * version 17 (no MM9 castle bytes), version 18 (no Hero / Superhero bytes), version 19 (no special stage byte), version 20 (no Endless Attack record). */
 #include "mm6_post.h"
+#include "mm6_wget.h"
 #include "mm6_end9.h"
 #include "mm6_wily9.h"   /* [MM9] */
 #include "mm6_wily5.h"   /* [S5] */
@@ -276,7 +277,7 @@ static void write_save(void)
 void mm6_save_write(void) { if (s_on) write_save(); }
 
 /* ---- hooks ---------------------------------------------------------------- */
-static int on_password_shown(uint16_t addr) { (void)addr; write_save(); mm6_post_arm(); return 0; }
+static int on_password_shown(uint16_t addr) { (void)addr; write_save(); mm6_wget_done(); mm6_post_arm(); return 0; }
 
 /* The title menu has no passwords. Without a save it reads NEW GAME over OPTIONS; with one, CONTINUE
  * (the cursor's start) over NEW GAME over OPTIONS. MM6's lines are P R E S S _ S T A R T (cursor
@@ -653,10 +654,12 @@ void mm6_save_enable(int on)
     s_pending = 0;
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], on);
     mm6_post_enable(on);                                                   /* [POST] */
+    mm6_wget_enable(on);                                                   /* [WGET] */
 }
 void mm6_save_register(void)
 {
     mm6_post_register();                                                   /* [POST] */
+    mm6_wget_register();                                                   /* [WGET] */
     nes_mod_register_function_entry_plugin("mm6.save.password-shown", 0xF2B4, on_password_shown);
     nes_mod_register_function_entry_plugin("mm6.save.title", 0xCEB3, on_title);
     nes_mod_register_function_entry_plugin("mm6.save.title-input", 0xCEB9, on_title_input);

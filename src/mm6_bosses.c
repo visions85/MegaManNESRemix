@@ -13,6 +13,7 @@
 #include "mm6_bosses.h"
 #include "mm6_crossover.h"
 #include "mm6_weapons.h"
+#include "mm6_wget.h"
 #include "mm6_wily2.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -95,14 +96,35 @@ static int on_beaten(uint16_t addr)
 }
 /* 3F:F6FB `JSR CB28 / $4A`: the weapon-get screen. For a crossover boss k it
  * shows weapon k + 1 (mm6_weapons.c); without the weapons it is skipped. */
+/* [WGET] the second thing won with boss k (mm6_wget.c names it on the screen): MM2's items (Heat, Air, Flash), MM3's
+ * Rush Jet (Needle) / Rush Marine (Shadow), MM4's Balloon (Pharaoh) / Wire (Dive), MM5's Super Arrow (Star) */
+static int extra_of(int k)
+{
+    switch (k) {
+    case 0: return 20; case 1: return 21; case 5: return 22;
+    case 8: return 18; case 15: return 19;
+    case 19: return 32; case 22: return 31;
+    case 28: return 41;
+    default: return 0;
+    }
+}
 static int on_weapon_get(uint16_t addr)
 {
     (void)addr;
     int k = mm2_stage();
-    if (k < 0) return 0;
+    if (k < 0) {                                                  /* MM6's own boss: $51, its extras by $06A5 (3B:BDF0; 4 = a Beat part, 3F:F4F8) */
+        static const uint8_t k_f700[8] = {3, 2, 5, 4, 1, 7, 6, 8};   /* 3F:F700: $51 -> $0699 */
+        const uint8_t s = cyc_mod_peek(0x51), v = cyc_mod_peek(0x06A5);
+        if (s < 8 && !(v & 0x80)) {
+            int x = s == 2 ? WGET_MM6 + 9 : s == 3 ? WGET_MM6 + 10 : v == 4 && s >= 4 ? WGET_MM6 + 11 : 0;   /* Jet, Power, Beat */
+            (void)mm6_wget_arm(WGET_MM6 + k_f700[s], x);
+        }
+        return 0;
+    }
     int w = mm6_bosses_weapon(k);
     if (!w || !mm6_weapons_name(w)) return 1;                    /* no weapon (ROM missing, or MM4 for now) */
     mm6_weapons_get(w);
+    (void)mm6_wget_arm(w, mm6_weapons_name(extra_of(k)) ? extra_of(k) : 0);
     return 0;
 }
 

@@ -1572,3 +1572,17 @@ id = "mm6.shop.no-drop"
 addr = 0x820F
 length = 8
 crc32 = 0xF6775F22
+
+# [WGET] the weapon-get screen in a random game's look (mm6_wget.c): 3E:C9EF from BD58 (the look begins after MM6's
+# loads), 3E:C5F6 from BE08 (MM6 held while the look runs) / BE5D (its demo's sprites show)
+[[mod_function_hook]]
+id = "mm6.wget.begin"
+addr = 0xC9EF
+length = 8
+crc32 = 0xE4D757E5
+
+[[mod_function_hook]]
+id = "mm6.wget.wait"
+addr = 0xC5F6
+length = 8
+crc32 = 0x2C0BE165

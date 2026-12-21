@@ -868,6 +868,13 @@ static void apply_palette(int k)
  * its dark one and a darker one (sets $B0-$B7 vs $F8-$FF: 20 24 -> 20 24 14, 37 26 -> 37 26 16;
  * Wind's 20 00 -> 20 10 00). The crossover runs the screen with $0699 = 0, whose set $F7
  * writes no BG colours (the body stayed black), so weapon W_GET's colours go there. */
+int mm6_weapons_colours(int k, uint8_t *light, uint8_t *dark)
+{
+    if (k < 1 || k > WPN_COUNT || !src_of(k)) return 0;
+    const uint8_t *p = k_wpn[k - 1].game == 5 && s_mm5 ? s_mm5 + k_wpn[k - 1].pal_off : k_wpn[k - 1].pal;
+    *light = p[1] & 0x3F; *dark = p[2] & 0x3F;
+    return 1;
+}
 static void apply_get_palette(int k)
 {
     const uint8_t *p = k_wpn[k - 1].game == 5 && s_mm5 ? s_mm5 + k_wpn[k - 1].pal_off : k_wpn[k - 1].pal;
