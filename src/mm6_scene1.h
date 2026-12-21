@@ -46,7 +46,8 @@ void mm6_scene1_centre_sprites(void);
 int mm6_select_centre_ids(uint8_t ids[4][4]);
 /* [SL] MM1's whole stage select for the page's own look (mm6_sellook1.c): boxes by MM1's order, bits per box */
 int mm6_scene1_select_look(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], uint8_t oam[62 * 4],
-                           uint8_t beaten, uint8_t shown, int wily);   /* [C1] the centre cell's tile ids for a picture (no shared blanks) */
+                           uint8_t beaten, uint8_t shown, int centre);
+int mm6_scene1_megaman(uint8_t px[32 * 32], uint32_t tick);   /* [SL] MM1's standing Mega Man for that page's centre */   /* [C1] the centre cell's tile ids for a picture (no shared blanks) */
 
 /* Host side (mm6_scene1.c): mm6_scene2.c's hooks 3B:BB4C / 3E:C5F6 and mm6_ending2.c's 3E:CDC0 ask these
  * after MM3's / MM4's (1 = took the screen over / a scene frame ran / to the MM1 select page);

@@ -380,13 +380,20 @@ See `~/mm9-select-test/sel/ref/mm1/`, listed at the top. In `fresh.png` the blin
   shadow. Row 2 shares attribute quadrants with the top boxes' frames, so the part of the title over a lit top
   box turns from `$3C` to white with the blink.
 - **Cursor.** Remix cell → MM1 box: 0 Cut, 2 Guts, 3 Elec, 4 centre, 5 Ice, 6 Fire, 8 Bomb; `SelLook.empty` =
-  cells 1 and 7. The chosen box's frame and name (and the centre text while it is up) stay in palette 1; the blink
+  cells 1 and 7. The chosen box's frame and name stay in palette 1; the blink
   is palette 1 = palette 0's colours in the dark half (same pixels as MM1's attribute rewrites). The nametable
   changes only on a move: re-uploading it mid-blink landed in MM6's own nametable when Proto Man's SELECT made
   MM6 redraw the select.
-- **Centre.** Closed: the text (MM1's own centre). Open and cleared: the Wily box (`$BE63`) and "Dr.WILY" (MM1 has
-  no cleared look). Proto Man / shop: an MM1 box (`$BE1B` frame, black inside) in the Wily box's place, the icon
-  painted at (112, 96).
+- **Centre** (user, 2026-12-21: Mega Man there, so SELECT can still turn him to Proto Man). Closed: an MM1 box
+  (`$BE1B`, green inside, no name) in the Wily box's place, MM1's SELECT STAGE / PRESS START dropped, with MM1's
+  own standing Mega Man painted in it (`mm6_scene1_megaman`, drawn by `mm6_select_paint` at the look's icon spot,
+  MM6's fade applied as $10 a step): anim 0 (list `$A066`, blinking as MM1 does), frame records / layouts in
+  bank 6, tiles bank 0 `$9000`, sprite palettes 0-1 of the stage block bank 0 `$8CB0` (`0F 2C 11 0F`,
+  `0F 20 38 0F`). Not in the NES picture: OAM is full (62 portraits + 2 arrows), and in BG tiles he needs
+  `2C 11 20 38` + black in every 16x16 block around his face, more than one BG palette holds (the best
+  attribute / nearest-colour fit lost his face entirely). So plain screenshots show the box empty; the presented
+  picture (and `--present-out`) shows him. Proto Man / shop: the icon in that box. Open (and cleared: MM1 has no
+  picture for that): the Wily box (`$BE63`) and "Dr.WILY". The cursor on the centre lights that box's frame.
 - **Beaten.** Box interior black, portrait kept (as MM1).
 - **Choosing.** Sound `$1C`; MM1 has no effect on the select (it cuts to the boss intro), so the picture stays with
   the box lit and MM6's fade follows. Move sound `$1F`.

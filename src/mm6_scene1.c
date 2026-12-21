@@ -971,10 +971,11 @@ void mm6_scene1_centre_sprites(void)
  * (mm6_sellook1.c): the common CHR (as select_screen), nametable $2000 with its attributes, the palette $BDAB
  * (its BG half $BDDB when Guts Man is beaten), and the portraits' OAM (draw_sprite_record from X = 4: MM1's 62
  * sprites, Guts Man cut off where MM1's OAM ends). Boxes by MM1's order (0 Cut, 1 Ice, 2 Bomb, 3 Fire, 4 Elec,
- * 5 Guts): `beaten` black interiors (bits per box), `shown` portraits drawn; `wily`: the Wily box and "Dr.WILY"
- * (pattern $BE63) in place of SELECT STAGE / PRESS START. Returns the number of sprites (0: no MM1 ROM). */
+ * 5 Guts): `beaten` black interiors (bits per box), `shown` portraits drawn. `centre`: 0 SELECT STAGE / PRESS START
+ * (MM1's own), 1 the Wily box and "Dr.WILY" (pattern $BE63), 2 a plain box there (pattern $BE1B, no name: the remix's
+ * Mega Man is painted in it). Returns the number of sprites (0: no MM1 ROM). */
 int mm6_scene1_select_look(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], uint8_t oam[62 * 4],
-                           uint8_t beaten, uint8_t shown, int wily)
+                           uint8_t beaten, uint8_t shown, int centre)
 {
     enum { A_BOX_GUTS = 0xBE3F, A_BOX_DRW = 0xBE63, A_OBJECTS = 0xBECA, A_NAMES = 0xBF6F, A_CENTRE_TEXT = 0xBFAC };
     if (!mm6_crossover_mm1()) return 0;
@@ -983,9 +984,9 @@ int mm6_scene1_select_look(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[3
     unsigned lo = s_chr_lo, hi = s_chr_hi;
     select_screen();                                     /* the CHR (and MM1's palette writer) */
     for (unsigned i = 0; i < 0x400; ++i) m1_ppu_write(0x2000 + i, i < 0x3C0 ? 0x20 : 0x00);
-    for (unsigned box = 0; box < (wily ? 7u : 6u); ++box) {
+    for (unsigned box = 0; box < (centre ? 7u : 6u); ++box) {
         const unsigned a = b6(A_BOX_ADDR + 2 * box) | b6(A_BOX_ADDR + 2 * box + 1) << 8;
-        const unsigned pat = box < 5 ? A_BOX_FRAME : box == 5 ? A_BOX_GUTS : A_BOX_DRW;
+        const unsigned pat = box < 5 || (box == 6 && centre == 2) ? A_BOX_FRAME : box == 5 ? A_BOX_GUTS : A_BOX_DRW;
         const int black = box < 6 && (beaten >> box & 1);
         for (unsigned r = 0; r < 6; ++r)
             for (unsigned c = 0; c < 6; ++c) {
@@ -993,12 +994,12 @@ int mm6_scene1_select_look(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[3
                 if (t == 0x21 && black) t = 0x00;
                 m1_ppu_write(a + r * 32 + c, t);
             }
-        for (unsigned c = 0; c < 7; ++c) m1_ppu_write(a + 6 * 32 + c, b6(A_NAMES + 7 * box + c));
+        for (unsigned c = 0; c < 7 && !(box == 6 && centre == 2); ++c) m1_ppu_write(a + 6 * 32 + c, b6(A_NAMES + 7 * box + c));
         const unsigned at = 0x2300 + (uint8_t)(b6(A_BOX_ATTR + box) + 8);
         m1_ppu_write(at, 0x88); m1_ppu_write(at + 1, 0x22);
     }
     m1_ppu_write(0x23CC, 0xCC); m1_ppu_write(0x23CD, 0x33);
-    if (!wily)
+    if (!centre)
         for (unsigned s = 0; s < 4; ++s) {
             const unsigned a = b6(A_CENTRE_TEXT + 8 * s) << 8 | b6(A_CENTRE_TEXT + 8 * s + 1);
             for (unsigned c = 0; c < 6; ++c) m1_ppu_write(a + c, b6(A_CENTRE_TEXT + 8 * s + 2 + c));
@@ -1024,6 +1025,37 @@ int mm6_scene1_select_look(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[3
     int n = 0;
     while (n < 62 && oam[4 * n] != 0xF8) ++n;
     return n;
+}
+
+/* [SL] MM1's Mega Man standing (anim 0: frame list $A066, frame records $8000, layouts $82AA / $833A / $843A, all
+ * bank 6; his tiles bank 0 $9000 (the stage's sprite table $0000); sprite palettes 0-1 of the stage palette block,
+ * bank 0 $8CB0), as draw_entity draws him facing right, for the MM1 select page's centre box: px[y * 32 + x] = an
+ * NES colour, 0xFF none, him centred in 32 x 32. `tick` runs his blink (anim 0's rate, frames). 0: no MM1 ROM. */
+int mm6_scene1_megaman(uint8_t px[32 * 32], uint32_t tick)
+{
+    enum { A_MEGA_CHR = 0x9000, A_SPR_PAL = 0x8CB0 };
+    if (!mm6_crossover_mm1()) return 0;
+    memset(px, 0xFF, 32 * 32);
+    const unsigned list = b6(A_ANIM_DIR) | b6(A_ANIM_DIR + 1) << 8;   /* anim 0 ($A066) */
+    const uint8_t ctl = b6(list);
+    const unsigned rate = (ctl & 0x0Fu) + 1u, slots = (ctl >> 4) + 1u;
+    const uint8_t frame = b6(list + 1 + (tick / rate) % slots);
+    const unsigned rec = b6(A_FRAMES + frame * 2u) | b6(A_FRAMES + frame * 2u + 1) << 8;
+    const unsigned n = b6(rec), lay = (b6(rec + 1) << 1) & 0xFF, pos = b6(A_LAYOUT + lay) | b6(A_LAYOUT + lay + 1) << 8;
+    for (unsigned i = 0; i < n; ++i) {
+        const uint8_t t = b6(rec + 2 + 2 * i), a = b6(rec + 3 + 2 * i), code = b6(pos + i);
+        const int y0 = 16 + (int8_t)b6(A_POS_Y + code), x0 = 16 + (int8_t)b6(A_POS_X + code);
+        for (int r = 0; r < 8; ++r) {
+            const int sr = a & 0x80 ? 7 - r : r;
+            const uint8_t lo = m1_b(0, A_MEGA_CHR + t * 16u + (unsigned)sr), hi = m1_b(0, A_MEGA_CHR + t * 16u + 8 + (unsigned)sr);
+            for (int c = 0; c < 8; ++c) {
+                const int sc = a & 0x40 ? c : 7 - c;
+                const int v = (lo >> sc & 1) | (hi >> sc & 1) << 1, x = x0 + c, y = y0 + r;
+                if (v && x >= 0 && x < 32 && y >= 0 && y < 32) px[y * 32 + x] = m1_b(0, A_SPR_PAL + 4u * (a & 3u) + (unsigned)v);
+            }
+        }
+    }
+    return 1;
 }
 
 /* QA: MM6_SCENE1=intro | saucer | ending plays that scene MM6_SCENE1_AT frames (default 2400) into the
