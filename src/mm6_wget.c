@@ -22,6 +22,7 @@
 #include "mm6_wget.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
+#include "mm6_char.h"
 #include "mm6_scene9.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
@@ -199,7 +200,7 @@ static void fill_w(void)
     s_w.extra_name = S.extra ? mm6_wget_name(S.extra) : NULL;
     colours(S.weapon, &s_w.light, &s_w.dark);
     if (S.extra) colours(S.extra, &s_w.extra_light, &s_w.extra_dark);
-    s_w.proto = 0;                                                  /* (Proto Man: branch crossover/mm9-proto) */
+    s_w.proto = mm6_char_proto();                                   /* his colours on the big picture until the flash */
 }
 static uint16_t caller(void)                                        /* the JSR's next instruction */
 {

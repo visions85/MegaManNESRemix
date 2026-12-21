@@ -7,6 +7,7 @@
 #include "mm6_scene9.h"   /* [MM9] */
 #include "mm6_set1.h"   /* [H1] */
 #include "mm6_crossover.h"
+#include "mm6_char.h"
 #include "mm6_scene3.h"
 #include "mm6_scene4.h"
 #include "mm6_scene5.h"   /* [C5] */
@@ -2241,6 +2242,7 @@ void mm6_crossover_register(void)
     mm6_bosses_register();
     mm6_weapons_register();
     mm6_save_register();
+    mm6_char_register();                                /* [PM] */
     mm6_options_register();
     mm6_title_register();
     mm6_wily2_register();

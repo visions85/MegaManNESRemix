@@ -42,6 +42,7 @@
 #include "mm6_crossover5.h"
 #include "mm6_enemies.h"
 #include "mm6_proto.h"
+#include "mm6_char.h"
 #include "mm6_world.h"
 #include "mm6_wily2.h"
 #include "mm6_wily3.h"
@@ -1017,7 +1018,7 @@ static int on_stage_entry(uint16_t addr)
 {
     (void)addr;
     if (!s_on) return 0;
-    uint64_t beaten = mm6_bosses_beaten();
+    uint64_t beaten = mm6_bosses_beaten() | mm6_char_other_beaten();   /* [PM] weapons are shared: either character's wins */
     const char *qa = getenv("MM6_WPN_BEATEN");                   /* QA: hex mask of bosses counted as beaten here */
     if (qa) beaten |= (uint64_t)strtoull(qa, NULL, 16);
     if ((qa = getenv("MM6_WPN_LETTERS")) != NULL) s5_letters |= (uint8_t)strtoul(qa, NULL, 16);   /* QA: Beat plates */
@@ -1026,6 +1027,7 @@ static int on_stage_entry(uint16_t addr)
     if (getenv("MM6_WPN_MM9")) s9_won = 0xFF;                    /* QA: [MM9] all eight */
     const int keep = mm6_wily2_keep_ammo() || mm6_wily3_keep_ammo();   /* MM2 / [S3] MM3 Wily chained: energy carried over */
     for (int k = 1; k <= WPN_COUNT && !keep; ++k) en_set(k, owned_by(beaten, k) ? 0x1B : 0x80);
+    if (!keep) mm6_char_mm6_weapons();                           /* [PM] MM6's own weapons the other character won (MM6's refill follows) */
     W(W_FROZEN, 0); s_stash = 0; W(W_GET, 0); W(W4_RAIN_HIT, 0); W(W4_RAIN_HIT + 1, 0); W(W4_RAIN_SHOW, 0);
     s_page = 0; s_pending = 0; s_ncols = 0; s_swapped = 0; s_pick = 0;
     memset(s1_frz, 0, sizeof s1_frz);

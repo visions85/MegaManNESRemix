@@ -64,6 +64,24 @@ length = 8
 crc32 = 0x2F43C93C
 
 [[mod_function_hook]]
+id = "mm6.proto.knockback"
+addr = 0x8504
+length = 8
+crc32 = 0xAF2E3EE4
+
+[[mod_function_hook]]
+id = "mm6.proto.jet"
+addr = 0x933D
+length = 8
+crc32 = 0xCEDE665B
+
+[[mod_function_hook]]
+id = "mm6.proto.reveal"
+addr = 0x8C6C
+length = 8
+crc32 = 0xA3897045
+
+[[mod_function_hook]]
 id = "mm6.view.begin"
 addr = 0xE1DD
 length = 8
