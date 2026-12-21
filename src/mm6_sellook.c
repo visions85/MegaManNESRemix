@@ -164,6 +164,11 @@ void mm6_sellook_snapshot(void)
 void mm6_sellook_ready(void)
 {
     s_menu_top = -1;
+    if (L.up && L.have6) {                              /* a look is up (Proto Man's SELECT redraws the select): MM6 loads only
+                                                           part of its graphics again, the rest must be its own, not the look's */
+        for (unsigned a = 0; a < 0x2000; ++a) cyc_mod_chr_poke((uint16_t)a, L.chr6[a]);
+        W(M_FC, (R(M_FC) & ~0x18) | (L.ctrl6 & 0x18));
+    }
     L.up = 0; L.have6 = 0; L.choosing = C_NONE;         /* MM6 builds its select again: its graphics are loaded anew */
 }
 
