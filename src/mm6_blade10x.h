@@ -891,14 +891,14 @@ static const uint8_t k_bl_mo_b[19] = {9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 13, 
 static int bl_angle(int dx, int dy)                                 /* atan2 as a byte */
 {
     int best = 0; long most = -(1L << 40);
-    for (int a = 0; a < 256; ++a) { long d = (long)dx * sin256(a << 8 | 0x4000) + (long)dy * sin256(a << 8); if (d > most) { most = d; best = a; } }
+    for (int a = 0; a < 256; ++a) { long d = (long)dx * sin256((a << 8) + 0x4000) + (long)dy * sin256(a << 8); if (d > most) { most = d; best = a; } }
     return best;
 }
 static void bl_blade(Obj *o)
 {
     if (!master_alive(T_BLADE10) || outside(o, 8)) { o->fate = 2; return; }
     const int a = o->aux & 255;
-    if (!o->timer) { o->vx = 0x500 * sin256(a << 8 | 0x4000) / 256; o->vy = 0x500 * sin256(a << 8) / 256; o->timer = 1; }
+    if (!o->timer) { o->vx = 0x500 * sin256((a << 8) + 0x4000) / 256; o->vy = 0x500 * sin256(a << 8) / 256; o->timer = 1; }
     shot_box(o, 4, 8, 8);
     int i = a / 7 > 18 ? 18 : a / 7, his = o->phase & 1;
     if (his == (o->vx <= 0)) { o->right = o->vx <= 0; en_hold(o, k_bl_mo_a[i] + 4); }   /* (motions 9-17 are frames 13-21) */
