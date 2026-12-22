@@ -17,8 +17,8 @@ Code: `src/mm6_b10_sheep.h` (`T_SHEEP10`, `ai_sheep10`). All numbers are from MM
 | Flash on the floor (class E) | $800CB098 |
 | Tables: hops, cloud places, directions, puffs, floor spark speed | $802F8CA8, $802F8CC0, $802F8198, $802F8218, $802F8240 |
 
-**Class byte 6** (+8 of his hurt-box entry, `06000001`), so his row of the damage table is $802EB0B0. By weapon id: buster (0) 1, id 1 3, id 2 4,
-id 11 2, id 14 2, id 17 2, id 18 **5**, id 21 2, the rest 1. Which weapon id 18 is was not looked up. No entry in `mm6_weak.c` was made.
+**Class byte 6** (+8 of his hurt-box entry, `06000001`), so his row of the damage table is $802EB058 (MM10_WEAKNESS.md): Rebound Striker (weapon id 11) 3 and
+more with its bounces, full charge 3, the rest 1 or 2. The picks here do 4, so they set off the reaction below.
 
 ## What he does
 
