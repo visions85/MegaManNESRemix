@@ -76,7 +76,6 @@ static int pump10_make(int s, int t, uint16_t ids[MAXID], int *nid)
             if (ok) { --s_nf; s_frame[s_nf - 1].n = (uint8_t)(s_frame[s_nf - 1].n + s_frame[s_nf].n); }   /* (their sprites follow each other) */
         }
         s_map10 = NULL;
-        if (ok && getenv("MM6X_DEBUG")) fprintf(stderr, "[pump10] %s frame %d: %u sprites\n", k_type[t].name, i, s_frame[s_nf - 1].n);
     }
     return ok;
 }
