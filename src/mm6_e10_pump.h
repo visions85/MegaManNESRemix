@@ -148,6 +148,14 @@ static void ai_suji10(Obj *o)
  * Mega Man 32-80 px away.
  * phase: PP_*; aux: its placement; timer: the motion's tick. */
 enum { PP_INIT, PP_FLY, PP_DOCK, PP_WAIT, PP_SHOOT, PP_AFTER, PP_PELLET = 0x80, PP_PELLET2 };
+/* the part at stage x, screen y is a docked pipe robot's: it closes the pipe's gap, in front of the water there (mm6x9_front) */
+int mm6_e10_plug(int x, int y)
+{
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s)
+        if (R(O_TYPE + s) && en_slot_kind(s) == T_PIPU10 && R(O_PHASE + s) < PP_PELLET && R(O_PHASE + s) > PP_FLY
+            && abs(x + 4 - px(en_get_x(s))) < 18 && abs(y + 4 - px(en_get_y(s))) < 20) return 1;
+    return 0;
+}
 static void ai_pipu10(Obj *o)
 {
     int x, y; en_player_pos(&x, &y);

@@ -28,6 +28,7 @@ int mm6x9_page_of(int s, int gx, int gy);  /* the MM6 page of a room of the grid
 int mm6x9_door_row(int s);                 /* the first of boss door A's 4 rows */
 uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
 int mm6x9_front(int x, int y);             /* an 8 x 8 sprite part at stage x, screen y is behind what MM9 draws in front */
+int mm6_e10_plug(int x, int y);             /* [MM10] ... but not there: a docked pipe robot closes the water's gap (mm6_e10_pump.h) */
 void mm6x9_register(void);                 /* hooks and savestate record */
 void mm6x9_frame(int k);                   /* per frame while crossover stage k (76-83) is chosen */
 /* Magma Man's lava falls are drawn into the background: the cell (x16, y16) of the page as lava and, for a half that is
