@@ -25,6 +25,22 @@ reached from a 7th stage select page, BOSS REMATCH.
   "cleared" flag, clears the won capsules (the room can be run again) and returns to the BOSS REMATCH page,
   which then reads CLEAR.
 
+## MM9's Robot Masters (user, 2026-12-21)
+- With MM9's stages installed the hall has a **fifth floor** (user's choice over wider floors) and 55 capsules: the 46,
+  MM9's eight (rm 46-53, stages 76-83) and Fake Man (rm 54, stage 88), shuffled in with the others (`k_order9`, no two
+  row neighbours from the same game), plus the exit (still top right). Without MM9 the hall is exactly the four-floor one.
+- The room opens when every Robot Master is beaten, MM9's eight included; Fake Man is not needed.
+- **Fake Man** (user): his capsule is there only once he has been beaten in his special stage (`mm6_bosses_special9()`).
+  Until then his cubicle is drawn as an empty one: its cells have ids of their own, and a second copy of the hall's
+  metatile planes ($000-$4FF of the TSA bank, with those cells drawn empty and solid) sits at `MM6X_HUB_LISTS` + $1000;
+  `mm6_crossover_hub_hide` redirects the TSA reads to it while he is not beaten (one PRG read redirect).
+- MM9 rematches run in the normal version (`mm6_crossover_set_mm9_mode(0)`), from the stage's boss corridor.
+- Switch ids: 56 capsules x 4 glass cells would not fit the 216 ids above $28, so in the five-floor hall only the glass's
+  upper two and lower left cells go dark; the lower right one keeps its few lit pixels.
+- Save: no new bytes. Won bits are per Robot Master: bits 0-45 the first 46 by their slot in the four-floor hall (the
+  old meaning, so old saves keep their wins in either hall), 46-47 in the mask's sixth byte, 48-54 in the flags byte
+  (bits 1-7).
+
 ## Layout
 Four floors, each two MM6 pages wide (floor f = pages 2f and 2f + 1, scroll objects: left page x $40
 flags 1, right page x $C0 flags 2). Per floor (global columns 0-31, rows 0-15):
@@ -61,8 +77,9 @@ with no two neighbours of a row from the same game. Slots are numbered floor by 
 - Savestate record `mm6.hub` (version 1): won mask, flags, the rematch running, landing, teleport.
 
 ## QA
-- `MM6_HUB_OPEN=1` opens the room; `MM6_HUB_WON=<hex>` sets the won mask at the first hall load;
-  `MM6_HUB_GO=<rm>` beams into that Robot Master's capsule (46 = the exit); `MM6_HUB_TRACE=1` traces.
+- `MM6_HUB_OPEN=1` opens the room; `MM6_HUB_WON=<hex>` sets the won bits at the first hall load (bits as in the save);
+  `MM6_HUB_GO=<rm>` beams into that Robot Master's capsule (46 = the exit, 55 with MM9); `MM6_HUB_FAKE=1` counts Fake
+  Man as beaten; `MM6_HUB_TRACE=1` traces.
 - `--mm2-stage hub` starts the room from MM6's Blizzard cell.
 - Routes: `qa/routes/hub-rematch.route` (capsule -> Snake Man -> win -> dark capsule),
   `qa/routes/hub-select.route` (select page 7 -> hall). They are not `x-*` routes: the crossover

@@ -7,8 +7,8 @@
 
 enum { MM6_WEAK_BOSSES = 46, MM6_WEAK_MM6 = 38 };   /* MM6's bosses: 38 + MM6 boss index ($063D) */
 
-/* the boss's pick for game g (1-6): MM1-MM5 the mm6_weapons.c weapon number (MM1 43-48
- * Cutter Arm Ice Bomb Fire Thunder: not ownable yet), MM6 the MM6 weapon id 5-C */
+/* the boss's pick for game g (1-6, 9): MM1-MM5 the mm6_weapons.c weapon number (MM1 43-48
+ * Cutter Arm Ice Bomb Fire Thunder), MM6 the MM6 weapon id 5-C, [MM9] g = 9: weapon 50-57 (every *_pick below too) */
 int mm6_weak_pick(int boss, int g);
 /* themed damage of a hit (inbox byte v) on crossover boss `stage` (0-37) when the hit
  * is that boss's pick from another game, else -1 (the boss's own game: its tables) */

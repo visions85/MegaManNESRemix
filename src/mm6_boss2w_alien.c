@@ -461,7 +461,7 @@ static int themed_selected(void)
     int k = mm6_weapons_selected();
     for (int g = 1; g <= 5; ++g)
         if (g != 2 && k && mm6_weak_fortress_pick(BOSS_ID, g) == k) return 1;
-    return 0;
+    return k && mm6_weak_fortress_pick(BOSS_ID, 9) == k;   /* [MM9] its MM9 pick */
 }
 void b2w_alien_frame(int k)
 {

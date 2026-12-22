@@ -6,7 +6,8 @@
  * 52 Hornet Chaser: 1 unit, at most 3, $200; 34 degrees up for 16 frames, then it turns 11 degrees a frame to the nearest
  *    enemy no other hornet is after, or to an item, which it carries to Mega Man. Power 1.
  * 53 Black Hole Bomb: 4 units, one; $C0, Up / Down steer it; B again opens it: 64 x 64 px for 240 frames, power 4, hits each
- *    enemy once and swallows small shots. (MM9 also drags enemies in: not here.)
+ *    enemy once and swallows small shots. (MM9 also drags enemies in: not here.) The open hole breaks MM2's Crash Bomber walls,
+ *    as every other game's bombs do here (user, 2026-12-21; MM9 has no such walls).
  * 54 Tornado Blow ($800BFCF0): 7 units; four tornadoes rise over the whole screen (accel $60, at most $580), power 4 to
  *    each enemy on it; Mega Man's gravity is 65 of 100 meanwhile.
  * 55 Jewel Satellite: 4 units; four jewels round Mega Man (20 px), power 2, take small shots; B again throws them, $300. They
@@ -17,6 +18,7 @@
  * 54 and 55: their pictures are drawn for Mega Man's side only. */
 #include "mm6_weapons_ai.h"
 #include "mm6_music9.h"
+#include "mm6_crossover.h"                                     /* [MM9] MM2 Crash Bomber walls */
 #include <math.h>
 #include <stdlib.h>
 
@@ -230,6 +232,7 @@ static void hole_shot(Shot *o)
     }
     o->hitbox = wpn_hitbox(64, 64);
     o->anim = 4 + o->timer / 4 % 12;
+    if (!wpn_foe()) mm6_crossover_crash_blast(wpx(o->x) - 32, wpx(o->y) - 32, wpx(o->x) + 32, wpx(o->y) + 32);   /* the walls other bombs break (user) */
     for (int t = wpn_target_box(wpx(o->x), wpx(o->y), 32, 32, 0x15, 0); t >= 0; t = wpn_target_box(wpx(o->x), wpx(o->y), 32, 32, t - 1, 0)) {
         int b = t >= 8 ? t - 8 : 15, m = R(W_MISC) | R(W_MISC + 1) << 8;
         if (m >> b & 1) continue;
