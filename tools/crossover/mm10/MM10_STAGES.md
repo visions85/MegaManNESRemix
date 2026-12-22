@@ -85,7 +85,7 @@ Drill Bomb (0 and 3) and Crash Bomber (2); block 1 is made the same way. `MM6_CR
 
 ### Colours
 
-Every colour in MM10's files is one of the classic NES emulator palette, and the nearest NES colour is used, as for MM9. Compared with
+Every colour in MM10's files is one of the classic NES emulator palette, and `mm6_select_mm9_color` picks the code that looks like it here, as for MM9. Compared with
 frames of the Wii game: the ground's shade 8B7300 is NES $18, which this program's palette shows greener. Two sprite rows are free for
 enemies, so where three kinds meet some take another's colours; `MM6X_DEBUG=1` lists them: spiders on pages 2, 13-15, 17, 18; cannon 6, 14;
 seesaw 6, 7, 14, 15, 18, 19; propeller gunner 7-9, 20, 21.
@@ -178,11 +178,12 @@ restarts, links where a way forks (Pump page 9, Commando page 5) and up to five 
 Commando 37). Belts, water and ice act; doors of rooms whose mini-boss is not ported stand open.
 
 - **Checked:** every page (209) beside MM10's own map; all eight stages start from the select page; the walk from the last room through
-  both doors into the boss's room in Pump, Chill, Commando, Sheep, Nitro and Solar Man's stages.
+  both doors into the boss's room in all seven.
 - **Colours:** the files' colours are an NES palette's, but its hues are half a step off the renderer's; `mm6_select_mm9_color` maps
   them by look (for MM9 too).
-- **Not yet:** their enemies, gimmicks (Strike Man's stage cannot be finished without the WAVE_LANDs of its last room; Commando's sand
-  is plain floor), mini-bosses and bosses (MM6's intro and room stand in).
+- **Strike Man's rocket balls** (WAVE_NEEDLE / WAVE_LAND, `ai_wave10`): in; the lifts carry Mega Man over the last room's wall.
+- `has_ai_in` (`src/mm6_enemies.c`) looked MM10's kinds up in MM2's table, so a kind whose number MM2 lacks was left out; fixed.
+- **Not yet:** the other enemies and gimmicks (Commando's sand is plain floor), mini-bosses and bosses (MM6's intro and room stand in).
 
 ## Tools
 

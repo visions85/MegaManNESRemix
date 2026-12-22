@@ -389,6 +389,62 @@ static void ai_seesaw10(Obj *o)
     }
 }
 
+/* Rocket balls (Strike Man: WAVE_NEEDLE 01050500, a spike on top; WAVE_LAND 01050501, a lift; class $802F47B0, set $16;
+ * Normal's numbers, $802F46B0-$802F4794). Solid, 24 x 24, on the floor until Mega Man touches it ($800A9580). Then it rises
+ * ($800A9A14): from $40 / $10, x $140 / $120 of 256 a frame up to $1C0 / $280, until 44 / 30 px up; then x $F0 / $F4 a frame down to
+ * $80, until 60 px up as well; 10 / 5 frames there; a ceiling 29 px over it ends the rise. It falls ($800A9D58) from $100, + $40 up
+ * to $500, or at $180, and rises again at full speed from Mega Man's head. The spike: 8 x 8, 23 px up, 5 damage.
+ * phase WV_*; vy; aux the floor's y; timer the frames up there, and the animation's; hp counts them. A spike: aux its ball. */
+enum { WV_INIT, WV_REST, WV_RISE, WV_SLOW, WV_TOP, WV_FALL, WV_SPIKE = 0x80 };
+static void ai_wave10(Obj *o)
+{
+    const int lift = o->kd->type == T_WAVE10L;
+    if (o->phase == WV_SPIKE) {
+        const int b = o->aux;
+        if (R(O_TYPE + b) != R(O_TYPE + o->slot) || !R(O_PHASE + b) || R(O_PHASE + b) >= WV_SPIKE) { o->fate = 2; return; }
+        o->x = en_get_x(b); o->y = en_get_y(b) - 13 * 256;
+        W(O_INBOX + o->slot, 0);
+        box(o, 1, 5, 8, 8); o->hidden = 1;
+        en_hold(o, 0);
+        return;
+    }
+    if (o->phase == WV_INIT) {
+        settle(o);
+        o->aux = px(o->y) & 255; o->vy = 0; o->timer = 0; o->phase = WV_REST;
+        if (!lift) { const int c = child(o, px(o->x), px(o->y), 0, WV_SPIKE); if (c >= 0) W(O_AUX + c, o->slot); }
+    }
+    const int32_t x0 = o->x, y0 = o->y;
+    const int ride = en_rider(o), touch = pl_alive() && (ride || touches_player(o, 26, o->phase == WV_FALL ? 32 : 26));   /* (falling: before it is in his head) */
+    int x, y; en_player_pos(&x, &y);
+    W(O_INBOX + o->slot, 0);
+    if (o->phase == WV_REST && touch) { o->phase = WV_RISE; o->vy = lift ? -0x10 : -0x40; o->timer = 0; SND10(SE10_WAVE); }
+    else if (o->phase == WV_FALL && touch && !ride && y > px(o->y)) { o->phase = WV_RISE; o->vy = lift ? -0x280 : -0x1C0; o->timer = 0; }
+    if (o->phase == WV_RISE || o->phase == WV_SLOW) {
+        o->y += o->vy;
+        if (o->phase == WV_RISE) {
+            o->vy = o->vy * (lift ? 0x120 : 0x140) / 256;
+            if (o->vy < (lift ? -0x280 : -0x1C0)) o->vy = lift ? -0x280 : -0x1C0;
+            if (o->aux - px(o->y) > (lift ? 30 : 44)) o->phase = WV_SLOW;
+        } else {
+            o->vy = o->vy * (lift ? 0xF4 : 0xF0) / 256;
+            if (o->vy > -0x80) o->vy = -0x80;
+            if (o->vy == -0x80 && o->aux - px(o->y) > 60) { o->phase = WV_TOP; o->timer = lift ? 5 : 10; }
+        }
+        if (wall(o, px(o->x), px(o->y) - 19)) { o->phase = WV_FALL; o->vy = lift ? 0x180 : 0x100; }
+    } else if (o->phase == WV_TOP) {
+        if (!--o->timer) { o->phase = WV_FALL; o->vy = lift ? 0x180 : 0x100; }
+    } else if (o->phase == WV_FALL) {
+        o->y += o->vy;
+        if (!lift && (o->vy += 0x40) > 0x500) o->vy = 0x500;
+        if (px(o->y) >= o->aux) { o->y = (int32_t)o->aux * 256; o->vy = 0; o->phase = WV_REST; }
+    }
+    /* motions 0-2, the lift's 3-5: still; a flame; the flame small */
+    const int f = lift ? 5 : 0, t = R(0xF3);
+    en_hold(o, o->phase == WV_REST ? f : o->phase == WV_FALL ? f + 3 + (t / 5 & 1) : f + 1 + (t / 3 & 3));
+    solid_box(o, 0x50, 24, 24); o->hidden = 0;
+    en_carry(o, ride, x0, y0);
+}
+
 /* ---- The fort (FORT 01010400, Blade Man's mini-boss; class $802F5C50: init $800B9460, run $800B9698; its parts $802F5E88,
  * class 2 index $12, per-state tables at +$18 / +$40, offsets at +$F8; Normal's numbers from the r13 tables).
  * Its body (set $24 frame 0, 130 x 104, standing on the floor below the placement) is more than sprites can show: it is drawn

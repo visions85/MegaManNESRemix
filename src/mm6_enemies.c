@@ -2144,7 +2144,7 @@ static AiFn kind_ai(const Mm2Kind *kd)
 static int has_ai_in(int stage, uint8_t type)
 {
     int g = game_of(stage);
-    return (g == 9 ? mm6_ai9(type) : /* [MM9] */ g == 1 ? ai1_for(type) : g == 5 ? ai5_for(type) : g == 4 ? ai4_for(type) : g == 3 ? ai3_for(type) : ai_for(type)) != NULL;
+    return (g == 9 || g == 10 ? mm6_ai9(type) : /* [MM9] [MM10] */ g == 1 ? ai1_for(type) : g == 5 ? ai5_for(type) : g == 4 ? ai4_for(type) : g == 3 ? ai3_for(type) : ai_for(type)) != NULL;
 }
 
 static void init_obj(int s, int stage, int local)

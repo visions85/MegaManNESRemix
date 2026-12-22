@@ -54,7 +54,7 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
        T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE,
-       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10, T_CBLOCK10 };   /* [MM10] (mm6_blade10x.h) */   /* our kind numbers (Mm2Kind.type) */
+       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10, T_CBLOCK10, T_WAVE10, T_WAVE10L };   /* [MM10] (mm6_blade10x.h) */   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
         MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
@@ -158,6 +158,8 @@ static const struct {
     {M10(0x01010400u), T_FORT10, 24, 12, 0x25, "MM10 fort", 12, 0, 0, {1, 2 | OWN, 0, 3 | OWN}, 0, 0, -1, 0},
     {M10(0x3FFFFF00u), T_BLADE10, 15, 24, 0x13, "Blade Man", 28, 5, -12, {0, 0, 2 | OWN, 3 | OWN}, 0x3FFFC4, 0, -1, 0},   /* (no spawn: build() places him; free: his air pictures, whose origin is his middle, and his blades) */
     {M10(0x02050f00u), T_CBLOCK10, 32, 32, 0, "MM10 breakable block", 0x7F, 0, 0, {0, 0, 0, 0}, 0, 0, -1, 0},   /* (02050f00-3: type_of) */
+    {M10(0x01050500u), T_WAVE10, 24, 24, 0x16, "MM10 rocket ball (spike)", 0x7F, 0, -10, {3 | OWN, 0, 0, 1}, 0, 0, -1, 0},
+    {M10(0x01050501u), T_WAVE10L, 24, 24, 0x16, "MM10 rocket ball (lift)", 0x7F, 0, -10, {3 | OWN, 0, 0, 1}, 0, 0, -1, 0},
     {M10(0x04050600u), T_SEESAW10, 48, 8, 0x1C, "MM10 seesaw", 0x7F, 0, 0, {2 | OWN, 3 | OWN, 0, 0}, 0, 0, -1, 0},
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
@@ -2264,6 +2266,7 @@ AiFn mm6_ai9(uint8_t type)
     case T_SPRING10: return ai_spring10;
     case T_SPIDER10: case T_SPIDER10L: return ai_spider10;
     case T_SEESAW10: return ai_seesaw10;
+    case T_WAVE10: case T_WAVE10L: return ai_wave10;
     case T_FORT10: return ai_fort10;
     case T_BLADE10: return ai_blade10;
     case T_CBLOCK10: return ai_cblock10;
