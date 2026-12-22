@@ -103,6 +103,7 @@ static void hop_jump(Obj *o)
     o->vy = -0x400;
     o->phase = HP_AIR; o->timer = 0;
     o->vx = o->right ? 0x200 : -0x200;
+    SFX(5, 0x45);
 }
 static void hopper(Obj *o)
 {
@@ -231,6 +232,7 @@ static void gunner(Obj *o)
                 return;
             }
             if (p == 3) {
+                SFX(5, 0x3C);
                 int i = o->right ? 3 : 2;
                 int s = spawn_child(o, GU_SHOT, px(o->x) + off_x(i), px(o->y) + off_y(i), o->right);
                 if (s >= 0) en_set_speed(s, o->right ? 0x200 : -0x200, 0);
@@ -448,7 +450,7 @@ static void drill(Obj *o)
         o->phase = DR_DEAD; o->aux = 120; o->timer = 0x30; o->vy = (DR_X - rel) & 0xFF;
         dr_row3(o, -1);
         spawn_child(o, DR_MULTI, px(o->x) + 16, px(o->y), 0);
-        SOUND(0x35);
+        SFX(5, 0x2B);
     }
     o->cls = 0; o->hidden = 1;
     W(O_INBOX + o->slot, 0);

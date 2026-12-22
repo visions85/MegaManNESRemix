@@ -1482,6 +1482,14 @@ static void end9_palette(int k)
     for (int i = 0; i < PAL9E; ++i) cyc_mod_set_prg_read_override(pal9e_off(i), s_pal9e_stock[i], s_pal9e[pal_high(k)][i]);
     s_pal9e_on = 1;
 }
+/* The 24 palette bytes off (lend = 1) and back on: an MM10 or Endless stage takes all 64 read overrides there are, and a
+ * foreign sound driver needs up to 10 for its call after the frame (mm6_music.c), when nothing reads the palette. */
+void mm6_crossover_lend_overrides(int lend)
+{
+    static int lent = -1;
+    if (lend) { lent = s_pal9e_on ? s_current : -1; if (lent >= 0) for (int i = 0; i < PAL9E; ++i) cyc_mod_remove_prg_read_override(pal9e_off(i)); }
+    else if (lent >= 0) { for (int i = 0; i < PAL9E; ++i) cyc_mod_set_prg_read_override(pal9e_off(i), s_pal9e_stock[i], s_pal9e[pal_high(lent)][i]); lent = -1; }
+}
 static int mm4_floor(int s, int page, int x16, int y16);
 static int mm1_floor(int s, int page, int x16, int y16);
 static int mm9_floor(int s, int page, int x16, int y16);

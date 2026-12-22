@@ -45,7 +45,7 @@ static void ai_fly_boy(Obj *o)
     case 1:
         en_hold(o, 0);
         en_gravity(o);
-        if (en_move_terrain(o, 8, 20)) { o->vx = o->vy = 0; o->phase = 2; o->aux = 0; }
+        if (en_move_terrain(o, 8, 20)) { SFX(2, 0x39); o->vx = o->vy = 0; o->phase = 2; o->aux = 0; }
         break;
     case 2:                                                   /* ids 0-8 once */
         en_cycle(o, 0, 8, o->aux);
@@ -170,6 +170,7 @@ static void ai_sniper_armor(Obj *o)
         if (en_move_terrain(o, 15, 28)) {
             int x, y; en_player_pos(&x, &y);
             o->vx = o->vy = 0; o->timer = 0x3E; o->phase = 0; o->aux = 0;
+            SFX(2, 0x21);                                     /* lands */
             if (abs((y + PLAYER_FEET) - (px(o->y) + 28)) < 4) { o->timer = 0x12; o->phase = 2; }
         }
         break;
@@ -177,6 +178,7 @@ static void ai_sniper_armor(Obj *o)
         en_hold(o, 0);
         if (o->timer == 0) {
             en_face_player(o);
+            SFX(2, 0x25);
             int j = en_spawn(o->stage, 0x35, px(o->x), px(o->y), o->right);
             if (j >= 0) en_set_speed(j, o->right ? fan[o->phase - 2][0] : -fan[o->phase - 2][0], fan[o->phase - 2][1]);
             if (o->phase == 6) { o->phase = 0; o->timer = 0x3F; }
@@ -198,6 +200,7 @@ static void ai_sniper_joe(Obj *o)
     en_hold(o, o->phase);
     if (--o->timer > 0) return;
     if (o->phase == 0) { o->phase = 1; o->timer = 0x1F; return; }
+    SFX(2, 0x25);
     int j = en_spawn(o->stage, 0x35, px(o->x), px(o->y), o->right);
     if (j >= 0) en_set_speed(j, o->right ? 0x200 : -0x200, 0);
     if (++o->aux >= 3) { o->aux = 0; o->phase = 0; o->timer = 0x7E; }

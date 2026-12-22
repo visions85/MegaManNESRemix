@@ -17,6 +17,9 @@
  * smaller number; else it stops the effects on its channels, and the music is silent there until it ends.
  *
  * Each frame_end renders one frame into a ring, which the host's mixer empties. State: presentation only. */
+#ifndef M10
+#define M10 0                                           /* [MM10] mm6_music10.c builds this file again with M10 1: MM10's archive */
+#endif
 #include "mm6_music9.h"
 #include <math.h>
 #include <stdio.h>
@@ -30,20 +33,45 @@
 #define FRAME_CYCLES2 59561u                            /* two frames' CPU cycles */
 #define CPU_HZ 1789773u
 #define STEP 144u                                       /* samples in NW4R's 3 ms */
+#if M10
+/* [MM10] rockman10.brsar: the same format. A song is ONE sequence (its tracks are the NES channels); MM10's effects are single
+ * waves like MM9's, in RWSD files of many; the bank has 71 waves. MM10's effect rule (DOL $80020354, table $802E77E0) takes
+ * every effect on all four channels: a new one is refused while one with a smaller priority number plays (unless that one is
+ * sound 58, SE_WEAPON_MENU), else it stops the others. Effects are mixed over the music: MM10 silences no music channel. */
+#define FILE_NAME "rockman10.brsar"
+#define FILE_SIZE 5846016u
+#define FILE_FNV 0x70D30CFEu
+#define TAG "[music10]"
+#define GAME_N 10
+#define SEQS 1
+#define TRACKS 16
+#define VOICES 16
+#define MAX_WAVES 96
+#else
+#define FILE_NAME "rockman9.brsar"
 #define FILE_SIZE 4004544u
 #define FILE_FNV 0x693C85E2u
-#define RING 8192u                                      /* samples, a power of two */
-#define BACKLOG 2400u                                   /* at most this much waits (50 ms) */
-#define CUSHION 240u                                    /* silence (5 ms) ahead of the first: the host's frames are not all one length */
-#define SE_VOICES 4                                     /* at most one effect per NES channel */
+#define TAG "[music9]"
+#define GAME_N 9
 #define SEQS 4
 #define TRACKS 3                                        /* per sequence: MM9's open one or two */
 #define VOICES 4                                        /* per sequence */
 #define MAX_WAVES 72
+#define M10_FIRST_SONG 0
+#endif
+#define RING 8192u                                      /* samples, a power of two */
+#define BACKLOG 2400u                                   /* at most this much waits (50 ms) */
+#define CUSHION 240u                                    /* silence (5 ms) ahead of the first: the host's frames are not all one length */
+#define SE_VOICES 4                                     /* at most one effect per NES channel */
+#if M10
+#define SONG_VOL S.vol
+#else
+#define SONG_VOL (64.f / 127.f)                         /* (MM9's songs: all 64) */
+#endif
 #define GAIN 0.33f                                      /* MM9's full scale against MM6's mix (measured, MM9_STAGES.md) */
 
 static uint8_t *D;                                      /* the archive */
-typedef struct { const uint8_t *p; int16_t *pcm; uint32_t n, loop, rate; } Wave;   /* 8-bit samples at p, or decoded ones */
+typedef struct { const uint8_t *p; int16_t *pcm; uint32_t n, loop, rate; uint8_t be16; } Wave;   /* 8-bit samples at p ([MM10] or 16-bit big-endian), or decoded ones */
 static Wave s_wave[MAX_WAVES];                          /* the music bank's */
 static int s_waves;
 static uint32_t s_info, s_bank;                         /* INFO + 8; the bank's instrument table */
@@ -88,12 +116,13 @@ static int wave(uint32_t w, uint32_t n, Wave *o)
     uint32_t t = w + u32(w + 16) + 8, a = w + u32(w + 24) + u32(t + 4 + 12 * n + 4);
     uint32_t i = a + u32(a + 16) + 8, d = a + u32(a + 24) + 8, ls = u32(i + 8), le = u32(i + 12);
     if (D[i] == 2) { ls = ls / 16 * 14 + ls % 16 - 2; le = le / 16 * 14 + le % 16 - 2; }   /* ADPCM: nibble addresses */
-    else if (D[i]) return 0;
+    else if (D[i] > 1) return 0;                         /* (1: 16-bit; one of MM10's effects) */
     memset(o, 0, sizeof *o);
     o->rate = (uint32_t)D[i + 3] << 16 | u16(i + 4);
     o->n = le + 1;                                       /* the end is the last sample played */
     o->loop = D[i + 1] ? o->n - ls : 0;
     o->p = D + d;
+    o->be16 = D[i] == 1;
     if (D[i] == 2) {                                     /* channel 0's info -> its coefficients */
         uint32_t c = i + u32(i + u32(i + 16));
         o->pcm = adpcm(D + d, D + i + u32(c + 4), o->n);
@@ -132,7 +161,7 @@ static int instrument(int prg, int key, Inst *o)
 int mm6_music9_load(const char *dir)
 {
     char path[1100];
-    if (snprintf(path, sizeof path, "%s/rockman9.brsar", dir) >= (int)sizeof path) return 0;
+    if (snprintf(path, sizeof path, "%s/" FILE_NAME, dir) >= (int)sizeof path) return 0;
     FILE *f = fopen(path, "rb");
     uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
     uint32_t h = 2166136261u;
@@ -141,7 +170,7 @@ int mm6_music9_load(const char *dir)
     for (uint32_t i = 0; ok && i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
     if (!ok || h != FILE_FNV) {
         free(d);
-        fprintf(stderr, "[music9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: its stages play Mega Man 6's music and sounds\n", path);
+        fprintf(stderr, TAG " %s is missing or not Mega Man %d (USA, WiiWare)'s: its stages play Mega Man 6's music and sounds\n", path, GAME_N);
         return 0;
     }
     for (int i = 0; i < s_waves; ++i) free(s_wave[i].pcm);
@@ -193,6 +222,9 @@ static struct {
     float out[STEP];                                     /* the 3 ms step being played */
     uint16_t step;                                       /* samples left of it */
     uint8_t song, paused, fading;                        /* song: id + 1 */
+#if M10
+    float vol;                                           /* [MM10] the song's own volume (80 / 127 in all; MM9's: 64, fixed) */
+#endif
     float rate;                                          /* [T9] the fade's step (0: MM9's usual 3/1000 a 3 ms step) */
 } S;
 static int16_t s_ring[RING];
@@ -327,7 +359,7 @@ static void envelope(Voice *v)
         if (v->env <= to) { v->env = to; v->state = E_SUSTAIN; }
     } else if (v->state == E_RELEASE) v->env -= release_rate(v->r) * 3.f;
 }
-static int sample(const Wave *w, uint32_t i) { return w->pcm ? w->pcm[i] : (int8_t)w->p[i] * 256; }
+static int sample(const Wave *w, uint32_t i) { return w->pcm ? w->pcm[i] : w->be16 ? (int16_t)(w->p[2 * i] << 8 | w->p[2 * i + 1]) : (int8_t)w->p[i] * 256; }
 /* n samples of a wave from *pos on, gain g0 to g1: 0 = it is over */
 static int play(const Wave *w, uint64_t *pos, double ratio, float g0, float g1, float *out, uint32_t n)
 {
@@ -377,8 +409,8 @@ static void render_step(uint8_t audible, float *out)
         for (int c = 0; c < SEQS; ++c) {
             if (!S.q[c].on) { int v = 0; for (int i = 0; i < VOICES; ++i) v |= S.q[c].v[i].state; if (!v) continue; }
             memset(tmp, 0, sizeof tmp);
-            render_seq(&S.q[c], 64.f / 127.f * S.fade, tmp);
-            if (audible & ~held & 1 << c) for (unsigned i = 0; i < STEP; ++i) out[i] += tmp[i];
+            render_seq(&S.q[c], SONG_VOL * S.fade, tmp);
+            if (M10 || (audible & ~held & 1 << c)) for (unsigned i = 0; i < STEP; ++i) out[i] += tmp[i];   /* ([MM10] nothing is silenced) */
         }
         if (S.fading && (S.fade -= S.rate > 0 ? S.rate : 3.f / 1000.f) <= 0) mm6_music9_stop();
     }
@@ -392,9 +424,17 @@ static void render_step(uint8_t audible, float *out)
 }
 
 /* ---- songs ------------------------------------------------------------------------------ */
+#if M10
+static int song_sound(int song) { return song >= M10_FIRST_SONG && song <= M10_LAST_SONG ? song : -1; }   /* [MM10] its songs are sound numbers (mm6_music10.h) */
+#else
 /* MM9's table $802805C0: the first of the song's four sequences */
 static int song_sound(int song) { return song >= 0 && song <= 0x20 ? 96 + 4 * song : -1; }
-void mm6_music9_stop(void) { memset(S.q, 0, sizeof S.q); S.song = S.paused = S.fading = 0; S.fade = 1.f; S.rate = 0; }
+#endif
+void mm6_music9_stop(void)
+{
+    if (S.song && getenv("MM6_MUSIC_DEBUG") && getenv("MM6_MUSIC_DEBUG")[0] == '3') fprintf(stderr, TAG " song %d off\n", mm6_music9_song());
+    memset(S.q, 0, sizeof S.q); S.song = S.paused = S.fading = 0; S.fade = 1.f; S.rate = 0;
+}
 void mm6_music9_start(int song)
 {
     int n = song_sound(song);
@@ -408,15 +448,51 @@ void mm6_music9_start(int song)
         q->base = b + u32(b + 8); q->end = b + u32(b + 4);
         q->tempo = 120; q->timebase = 48; q->on = 1;
         open_track(q, 0, 0, q->base + u32(ref(e + 24)));
+#if M10
+        S.vol = (float)D[e + 20] / 127.f;
+#endif
     }
-    S.song = (uint8_t)(song + 1);
+    S.song = (uint8_t)(song + 1 - (M10 ? M10_FIRST_SONG : 0));
+    if (getenv("MM6_MUSIC_DEBUG") && getenv("MM6_MUSIC_DEBUG")[0] == '3') fprintf(stderr, TAG " song %d on\n", song);   /* (QA: MM6_MUSIC_DEBUG=3) */
 }
 void mm6_music9_pause(int on) { S.paused = S.song && on; }
 void mm6_music9_fade(void) { if (S.song) { S.fading = 1; S.rate = 0; } }
 void mm6_music9_fade_frames(int frames) { if (S.song && frames > 0) { S.fading = 1; S.rate = 3.f * 60.f / (1000.f * (float)frames); } }   /* [T9] over that many 60 Hz frames */
-int mm6_music9_song(void) { return S.song - 1; }
+int mm6_music9_song(void) { return S.song ? S.song - 1 + (M10 ? M10_FIRST_SONG : 0) : -1; }
 
 /* ---- effects ------------------------------------------------------------------------------ */
+#if M10
+typedef struct { uint8_t snd, chan, prio; } Se;          /* [MM10] its whole table $802E77E0: by effect id, its sound, channels ($F in all) and priority */
+#define C 15
+static const Se k_se[] = {
+    /* 00 */ {0, C, 4}, {4, C, 6}, {5, C, 4}, {6, C, 3}, {7, C, 4}, {8, C, 4}, {9, C, 4}, {10, C, 4},
+    /* 08 */ {11, C, 4}, {12, C, 5}, {13, C, 4}, {14, C, 5}, {15, C, 5}, {16, C, 5}, {17, C, 4}, {18, C, 4},
+    /* 10 */ {19, C, 4}, {20, C, 4}, {21, C, 4}, {22, C, 4}, {23, C, 4}, {24, C, 4}, {25, C, 4}, {26, C, 4},
+    /* 18 */ {27, C, 6}, {35, C, 2}, {36, C, 0}, {37, C, 2}, {38, C, 4}, {39, C, 0}, {40, C, 0}, {41, C, 2},
+    /* 20 */ {42, C, 2}, {43, C, 4}, {44, C, 4}, {45, C, 2}, {46, C, 6}, {47, C, 2}, {48, C, 2}, {49, C, 2},
+    /* 28 */ {50, C, 2}, {51, C, 4}, {52, C, 2}, {53, C, 2}, {54, C, 2}, {55, C, 4}, {56, C, 0}, {57, C, 0},
+    /* 30 */ {58, C, 0}, {59, C, 0}, {60, C, 0}, {61, C, 0}, {62, C, 0}, {63, C, 2}, {64, C, 2}, {65, C, 0},
+    /* 38 */ {66, C, 0}, {67, C, 2}, {68, C, 0}, {69, C, 0}, {70, C, 0}, {71, C, 4}, {72, C, 4}, {73, C, 4},
+    /* 40 */ {74, C, 3}, {75, C, 4}, {76, C, 4}, {77, C, 4}, {78, C, 4}, {79, C, 4}, {80, C, 4}, {81, C, 4},
+    /* 48 */ {82, C, 4}, {83, C, 5}, {84, C, 4}, {85, C, 4}, {86, C, 4}, {88, C, 4}, {87, C, 4}, {89, C, 4},
+    /* 50 */ {90, C, 4}, {91, C, 4}, {92, C, 4}, {93, C, 4}, {94, C, 4}, {95, C, 4}, {96, C, 4}, {97, C, 3},
+    /* 58 */ {98, C, 3}, {99, C, 4}, {100, C, 4}, {101, C, 4}, {102, C, 4}, {103, C, 3}, {104, C, 1}, {106, C, 4},
+    /* 60 */ {107, C, 4}, {108, C, 4}, {109, C, 4}, {110, C, 4}, {111, C, 4}, {112, C, 5}, {113, C, 4}, {114, C, 4},
+    /* 68 */ {115, C, 4}, {117, C, 3}, {118, C, 5}, {119, C, 2}, {120, C, 4}, {121, C, 4}, {122, C, 4}, {123, C, 3},
+    /* 70 */ {124, C, 4}, {125, C, 2}, {126, C, 4}, {127, C, 4}, {128, C, 4}, {129, C, 4}, {130, C, 4}, {131, C, 4},
+    /* 78 */ {132, C, 4}, {133, C, 4}, {134, C, 4}, {135, C, 4}, {136, C, 4}, {137, C, 4}, {138, C, 5}, {139, C, 4},
+    /* 80 */ {140, C, 3}, {141, C, 4}, {142, C, 4}, {143, C, 4}, {144, C, 3}, {145, C, 3}, {146, C, 3}, {147, C, 4},
+    /* 88 */ {148, C, 4}, {149, C, 4}, {150, C, 4}, {151, C, 4}, {152, C, 4}, {153, C, 4}, {154, C, 4}, {155, C, 3},
+    /* 90 */ {156, C, 3}, {157, C, 2}, {158, C, 4}, {159, C, 4}, {160, C, 4}, {161, C, 4}, {162, C, 4}, {163, C, 2},
+    /* 98 */ {164, C, 4}, {165, C, 4}, {166, C, 4}, {167, C, 4}, {168, C, 4}, {169, C, 4}, {170, C, 3}, {171, C, 4},
+    /* A0 */ {172, C, 2}, {173, C, 2}, {174, C, 1}, {175, C, 4}, {176, C, 3}, {177, C, 4}, {178, C, 4}, {179, C, 2},
+    /* A8 */ {180, C, 2}, {181, C, 4}, {182, C, 4}, {183, C, 2}, {184, C, 3}, {185, C, 4}, {186, C, 3}, {187, C, 3},
+    /* B0 */ {188, C, 2}, {189, C, 4}, {190, C, 4}, {191, C, 3}, {192, C, 3}, {193, C, 4}, {194, C, 4}, {195, C, 1},
+    /* B8 */ {196, C, 1}, {197, C, 2}, {198, C, 4}, {199, C, 4}, {200, C, 4}, {201, C, 4}, {202, C, 4}, {203, C, 1},
+    /* C0 */ {204, C, 5}, {205, C, 7}, {206, C, 7}, {207, C, 7}, {208, C, 7}, {209, C, 7},
+};
+#undef C
+#else
 typedef struct { uint8_t snd, chan, prio; } Se;          /* MM9's whole table $80280440: by effect id, its sound, channels and priority */
 static const Se k_se[] = {
     /* 00 */ {39, 2, 2}, {40, 3, 2}, {42, 6, 2}, {41, 2, 2}, {43, 2, 0}, {44, 10, 0}, {45, 3, 2}, {46, 3, 2},
@@ -432,20 +508,21 @@ static const Se k_se[] = {
     /* 50 */ {58, 12, 6}, {59, 3, 4}, {60, 8, 4}, {61, 10, 4}, {85, 3, 1}, {62, 8, 4}, {63, 4, 4}, {64, 14, 2},
     /* 58 */ {65, 8, 2}, {66, 8, 4}, {86, 8, 4}, {67, 10, 4}, {68, 10, 4}, {69, 8, 4}, {70, 10, 4},
 };
+#endif
 static const Se *se_of(int id) { return id >= 0 && id < (int)(sizeof k_se / sizeof k_se[0]) ? &k_se[id] : NULL; }
 static void effect_wave(int id, Wave *w, float *vol)
 {
     uint32_t e = sound(se_of(id)->snd), data, waves;
     locate(u32(e + 4), &data, &waves);
     uint32_t o = data + u32(data + 16) + 8, s = o + u32(o + 4 + 8 * u32(ref(e + 24)) + 4), n = o + u32(o + u32(s + 20) + 8);
-    wave(waves, u32(n), w);                              /* (8-bit, all of MM9's) */
+    wave(waves, u32(n), w);                              /* (8-bit, all of MM9's; [MM10] one 16-bit: no ADPCM, nothing to free) */
     *vol = (float)D[e + 20] / 127.f;
 }
 uint8_t mm6_music9_channels(void)
 {
     uint8_t m = 0;
     for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on) m |= se_of(S.e[i].id)->chan;
-    return m;
+    return M10 ? 0 : m;                                  /* ([MM10] its effects silence no music: MM6's either) */
 }
 int mm6_music9_sfx(int id)
 {
@@ -454,9 +531,9 @@ int mm6_music9_sfx(int id)
     if (cyc_mod_isolated()) return 1;
     for (int i = 0; i < SE_VOICES; ++i) {
         const Se *o = S.e[i].on ? se_of(S.e[i].id) : NULL;
-        if (o && o->chan & n->chan && o->prio < n->prio) return 1;
+        if (o && o->chan & n->chan && o->prio < n->prio && !(M10 && o->snd == 58)) return 1;   /* ([MM10] SE_WEAPON_MENU never holds) */
     }
-    if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 effect %02X\n", (unsigned)cyc_ring_frame, id);
+    if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM%d effect %02X\n", (unsigned)cyc_ring_frame, GAME_N, id);
     int at = -1;
     for (int i = 0; i < SE_VOICES; ++i) {
         if (S.e[i].on && se_of(S.e[i].id)->chan & n->chan) S.e[i].on = 0;
@@ -529,6 +606,6 @@ static int ss_set(const uint8_t *in, int len)
 void mm6_music9_register(void)
 {
     mm6_music9_stop();
-    nes_mod_register_presentation_savestate_hook("mm6.music9", ss_get, ss_set);
-    nes_mod_register_savestate_validator("mm6.music9", ss_valid);
+    nes_mod_register_presentation_savestate_hook(M10 ? "mm6.music10" : "mm6.music9", ss_get, ss_set);
+    nes_mod_register_savestate_validator(M10 ? "mm6.music10" : "mm6.music9", ss_valid);
 }

@@ -4,7 +4,7 @@
  * - It explodes on a new B press (from its third frame on), on a wall in
  *   front, or on touching an enemy (at the enemy's position, as MM4 moves the
  *   explosion onto what it hit). The drill itself does no damage.
- * - The explosion (MM6's small explosion, type $17's frames, sound $36) is a
+ * - The explosion (MM6's small explosion, type $17's frames, MM4's sound $28) is a
  *   28 x 28 box that hits every target in it once (shot byte $E2: MM4 enemies
  *   take MM4's Drill table, others 2) and lasts the explosion's frames.
  * State: Shot.phase (FLY, BOOM), Shot.timer; W_MISC/+1 = targets hit. */
@@ -33,7 +33,7 @@ static void boom(Shot *o)
     wpn_explode(o);
     int x = wpx(o->x), y = wpx(o->y);                 /* MM2 Crash Bomber walls: any explosion breaks them */
     mm6_crossover_crash_blast(x - 14, y - 14, x + 14, y + 14);
-    SOUND(0x36);
+    WSOUND(4, 0x28, 0x36);
 }
 
 static void shot(Shot *o)

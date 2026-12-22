@@ -22,7 +22,7 @@ static int fire(int k)
     if (s < 0) return 0;
     wpn_use(k, 4);
     wpn_mask_clear(W_MISC);
-    SOUND(0x58);
+    WSOUND(5, 0x44, 0x58);
     return 0;
 }
 

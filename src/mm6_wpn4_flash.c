@@ -1,6 +1,6 @@
 /* MM4's Flash Stopper (weapon 23; mm4_weapons.json "Flash Stopper", fire
  * handler 3C, timer $013C/$013D). A B press with 4 units left stops time for
- * 300 frames (cost 4, MM4 sound $17 = MM6 $58):
+ * 300 frames (cost 4, MM4 sound $17):
  * - The backdrop flashes for the first 18 frames: white ($30) on frames with
  *   bit 1 set, the stage colour otherwise (MM6's $0360, upload flag $46).
  * - Objects in slots 8-$15 stop (W_FROZEN = 2, mm6_weapons.c): MM4 objects
@@ -29,7 +29,7 @@ static int fire(int k)
         int s = wpn_spawn(k, 0, x + (right ? 16 : -15), y - 1, right, 0xE1, 0x14, 1, 3);
         if (s < 0) return 0;
         wpn_set_speed(s, right ? 0x433 : -0x433, 0);
-        SOUND(0x23);
+        WSOUND(4, 0x21, 0x23);
         return 1;
     }
     if (!wpn4_can_pay(k, 4)) return 0;
@@ -39,7 +39,7 @@ static int fire(int k)
     W(W_MISC, R(BACKDROP));
     wpn_use(k, 4);
     wpn_set_frozen(2);
-    SOUND(0x58);
+    WSOUND(4, 0x17, 0x58);
     return 1;
 }
 

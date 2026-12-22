@@ -38,7 +38,7 @@ static int fire(int k)
     wpn_player_pos(&x, &y);
     if (beat_slot() < 0 && wpn_energy(k) >= 0) {
         int s = wpn_spawn(k, K_ARRIVE, x, 8, right, 0xE2, wpn_hitbox(16, 16), 1, 1);
-        if (s >= 0) { wpn_set_speed(s, 0, 0x280); SOUND(0x23); return 0; }
+        if (s >= 0) { wpn_set_speed(s, 0, 0x280); WSOUND(5, 0x3E, 0x23); return 0; }
     }
     if (wpn_count(k, K_PELLET) >= 3) return 0;               /* MM5's buster */
     int s = wpn_spawn(k, K_PELLET, x + (right ? 16 : -15), y - 1, right, 0xE1, wpn_hitbox(8, 8), 1, 3);

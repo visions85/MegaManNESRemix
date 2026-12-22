@@ -40,7 +40,7 @@
  *   marker is the sub's $0C bits, so $1C, not $1B).
  * - B while Rush is out (or riding): MM6's own buster pellet (type 9, as
  *   38:8C9D does: x +-17, y -1, 4 px/f, class $11), at most 3 in slots 1-3;
- *   with pose and sound $23. Rush never hurts and cannot be hit.
+ *   with pose and MM3's shot sound $15. Rush never hurts and cannot be hit.
  * - Coil: landing on him (handler $CE61) gives Mega Man y speed 06.EE up
  *   (MM6 $05C8/$05B1 = $F9.12) with MM3's force_full_jump (fire() keeps
  *   MM6's jump cut out by holding the speed's low nibble, see below), costs

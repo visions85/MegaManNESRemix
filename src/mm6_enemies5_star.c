@@ -93,9 +93,9 @@ static void meteor(Obj *o)
     en_anim_hold(o, 0x4B, 0);
     int hx = o->vx > 0 ? 8 : -8;
     o->x += o->vx;
-    if (o->vx && (solid5(o, hx, -7) || solid5(o, hx, 7))) { o->fate = 5; return; }
+    if (o->vx && (solid5(o, hx, -7) || solid5(o, hx, 7))) { o->fate = 5; SFX(5, 0x2B); return; }
     o->y += o->vy;
-    if (solid5(o, -7, 8) || solid5(o, 7, 8)) { o->fate = 5; return; }
+    if (solid5(o, -7, 8) || solid5(o, 7, 8)) { o->fate = 5; SFX(5, 0x2B); return; }
     if (px(o->y) >= 0xF0) o->fate = 2;
 }
 static void meteor_spawner(Obj *o)
@@ -337,7 +337,7 @@ static void catapult(Obj *o)
  * (shape $CE: 30 x 16), takes the damage (here a hidden child that hurts the body's hp);
  * every 20 / 20 / 20 / 120 frames a shell $9D (anim $8C + n, shape $87: contact 6; as $3C's) from
  * x +-16, y - 12 at angles 12 11 10 9 (facing left) / 4 5 6 7 (right), row $28 (3.0).
- * MM5 also plays a crawl sound every 16 frames ($47) and $48 per shot: none here.
+ * Sounds: $47 every 16 frames while it crawls, $48 per shot.
  * RAM: phase = active | n << 1 | anim $8B << 3 | move right << 4; timer = shot delay;
  * aux = anim phase << 2 | tick. */
 enum { CC_SHELL = 0x80, CC_WEAK = 0x81 };
@@ -381,6 +381,7 @@ static void crawl_cannon(Obj *o)
     }
     if (!act && (abs(pdx(o)) < 0x5A || (R(0x42) & 0x40))) { act = 1; alt = 0; ap = 0; tk = 0; }
     if (act) {
+        if (!(R(0xF3) & 15)) SFX(5, 0x47);
         int fx = mr ? 11 : -11;
         int turn = !solid5(o, fx, 20);
         if (!turn) {
@@ -399,6 +400,7 @@ static void crawl_cannon(Obj *o)
     /* the shells */
     if (!o->timer || !--o->timer) {
         o->timer = k_delay[n];
+        SFX(5, 0x48);
         int s = spawn_role(o, CC_SHELL, px(o->x) + (o->right ? 16 : -16), px(o->y) - 12, o->right);
         if (s >= 0) {
             int vx, vy; f470(&vx, &vy, k_ang[o->right][n], 0x28);
@@ -489,7 +491,7 @@ static void roller(Obj *o)
     if (en_walk4(o, 6, k_ys, 2)) {
         int a = aim16(o);
         for (int i = 0; i < 3; ++i) rl_spawn(o, a - 1 + i, 0x80 + i);
-        o->fate = 5;
+        o->fate = 5; SFX(5, 0x2B);
         W(O_INBOX + o->slot, 0);
         return;
     }

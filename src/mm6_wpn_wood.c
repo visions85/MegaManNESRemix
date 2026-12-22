@@ -8,7 +8,7 @@
  * - Held: any d-pad direction held throws it (energy -3): left/right at 4 px/f
  *   (right wins if both), else up / down at 4 px/f (up wins); phase 2 flies
  *   straight through walls until MM6 deletes it off screen.
- * - No pose, no sound (MM2's orbit sound $31 has no MM6 equivalent). */
+ * - No pose, no firing sound; MM2's orbit sound $31 every 8 frames. */
 #include "mm6_weapons_ai.h"
 
 enum { FORMING, HELD, THROWN };
@@ -19,7 +19,7 @@ static int fire(int k)
     int x, y;
     wpn_player_pos(&x, &y);
     for (int s = 4; s >= 1; --s) wpn_spawn(k, 0, x, y, 0, 0, wpn_hitbox(8, 8), s, s);  /* leaf s-1 in slot s */
-    return 0;                                    /* MM2: no shooting pose, no sound */
+    return 0;                                    /* MM2: no shooting pose, no firing sound */
 }
 
 static void shot(Shot *s)
@@ -46,6 +46,7 @@ static void shot(Shot *s)
     }
     /* held: on Mega Man; MM6 9AF7/E485 would delete it at screen x < 4 or y off the screen */
     s->x = (int32_t)px << 8; s->y = (int32_t)py << 8;
+    if (!(R(0xF3) & 7)) WSOUND(2, 0x31, 0);     /* the shield's sound, every 8 frames while held */
     int sx = px - (R(0x57) << 8 | R(0x56));
     s->nohit = sx < 4 || sx > 255 || py < 0 || py >= 0xF8;
     int pad = wpn_buttons_held();

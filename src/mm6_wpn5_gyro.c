@@ -7,7 +7,7 @@
  * - Hits through MM6's shot test (shot byte $E2: MM5 objects take MM5's
  *   Gyro table, others 2), consumed by what it hits.
  * - Its 4 frames (2 each) use 18 tiles: one tile set per frame (tileset()).
- *   MM5 repeats sound $41 every 36 frames in flight; MM6 has none like it.
+ *   MM5's sound $41 at the throw and every 36 frames in flight.
  * State: Shot.phase = age (anim), Shot.aux = 1 once steered. */
 #include "mm6_weapons_ai.h"
 
@@ -33,6 +33,7 @@ static void shot(Shot *o)
     }
     o->x += o->vx; o->y += o->vy;
     o->phase = (o->phase + 1) & 7;
+    if (++o->timer >= 36) { o->timer = 0; WSOUND(5, 0x41, 0); }   /* again every 36 frames in flight */
     o->anim = o->phase >> 1;
 }
 

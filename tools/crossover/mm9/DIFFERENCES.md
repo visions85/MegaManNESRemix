@@ -14,7 +14,7 @@ more.
 
 | Difference | Kind |
 |---|---|
-| Mega Man's own sounds (shot, jump, landing, damage), hits on enemies and the boss's energy bar sound like MM6's | choice |
+| Stage sounds are MM9's own since 2026-12-21 (user: "Bring over mm9 and mm10 stage sounds"): shot, landing, damage, death, deflect, hits, 1-up / tank, boss door, energy and the boss's bar, beam in / out, water (`wii_stage_sound` in `src/mm6_music.c`; table in `tools/crossover/mm10/MM10_SOUND.md`). MM6's ENERGY tick plays MM9's 0.7 s SE_ENERGY once per refill rather than per tick (where MM9 plays it per refill was not traced); a boss's bar is told from Mega Man's by the boss song playing, so an E-tank in a boss fight sounds like the boss bar. Still MM6's: the pause menu, Rush, Beat, charging, and the boss intro (MM6's scene) | choice |
 | The continue screen plays one of the six NES games' songs, not MM9's | choice |
 | The screen that shows a new weapon is MM6's, as for the bosses of MM1-5: the weapon's name and colours, MM9's tune, and Mega Man firing it. Each game's own screen comes later, for all games together (user, 2026-12-20). MM9's: code 80098004, same picture file as the boss intro (`st_start.bin`) | choice |
 | Boss intro: the stars' speeds are our own, in MM9's range; it fades in the NES's few steps; Galaxy Man's extra colour effect on it is left out | choice |

@@ -7,7 +7,7 @@
  * - It explodes after 120 frames or on touching a target: MM5's explosion
  *   (sub $42, 5 frames of 3), a 24 x 24 box that hits each target in it
  *   once (shot byte $E3: MM5 objects take MM5's Napalm table, others 3).
- *   MM6 sound $36.
+ *   MM5's sound $2B.
  * State: Shot.phase (BOMB, BOOM), Shot.timer = fuse / explosion frames;
  * W_MISC/+1 = targets hit by the latest explosion. */
 #include "mm6_weapons_ai.h"
@@ -39,7 +39,7 @@ static void boom(Shot *o)
     o->anim = 0;
     o->hitbox = wpn_hitbox(24, 24);
     wpn_mask_clear(W_MISC);
-    SOUND(0x36);
+    WSOUND(5, 0x2B, 0x36);
     int x = wpx(o->x), y = wpx(o->y);                 /* MM2 Crash Bomber walls: any explosion breaks them */
     mm6_crossover_crash_blast(x - 12, y - 12, x + 12, y + 12);
 }

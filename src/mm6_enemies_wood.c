@@ -213,6 +213,7 @@ static void ai_friender_head(Obj *o)
         o->cls = 0; W(O_INBOX + o->slot, 0);
         en_hold(o, 0);
         if (o->timer > 0) { o->timer--; return; }
+        SFX(2, 0x2B);
         const uint8_t *xo = en_mm2() + FRIENDER_XOFF, *yo = en_mm2() + FRIENDER_YOFF;
         for (int i = 0; i < 5; ++i) {
             int k = ((o->aux & 3) * 5 + i) % 20;

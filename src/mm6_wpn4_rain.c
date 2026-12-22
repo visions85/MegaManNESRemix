@@ -28,8 +28,8 @@ enum { K_CAPSULE = 0, K_BURST = 1 };
 #define DROPS 30
 /* MM4's rain sound $18 (3E:DF5F queues it when $013A, decremented, is a multiple of
  * 8: 8 times for Rain Flush, 15 for Toad Man) is a 1-frame full-volume noise burst
- * (noise period 11, instrument attack/release instant, gate 1 frame). MM6 has no such
- * effect; its closest (both drivers' envelopes simulated frame by frame, MM6_OBJECT_NOTES.md section 9) is
+ * (noise period 11, instrument attack/release instant, gate 1 frame). Played on MM4's
+ * driver; without it, MM6's closest (both drivers' envelopes simulated frame by frame, MM6_OBJECT_NOTES.md section 9) is
  * $53 (a 1-frame full noise click, then 4 frames of quieter noise at period 9). */
 #define RAIN_SOUND 0x53
 
@@ -77,7 +77,7 @@ static void shot(Shot *o)
     default:
         o->hidden = 1;
         --o->timer;
-        if (o->timer >= 0 && !(o->timer & 7)) SOUND(RAIN_SOUND);   /* 3E:DF5F: every 8th frame of $013A */
+        if (o->timer >= 0 && !(o->timer & 7)) WSOUND(4, 0x18, RAIN_SOUND);   /* 3E:DF5F: every 8th frame of $013A */
         if (o->timer <= 0) o->fate = 2;
         break;
     }
@@ -110,7 +110,7 @@ void mm6_wpn4_rain_show_draw(void)
     const uint8_t *rom = wpn4_rom();
     if (!n || !rom) return;
     W(W4_RAIN_SHOW, --n);
-    if (!(n & 7) && !mm6_wpn4_rain_left()) SOUND(RAIN_SOUND);   /* (one $013A in MM4: the player's rain sounds already) */
+    if (!(n & 7) && !mm6_wpn4_rain_left()) WSOUND(4, 0x18, RAIN_SOUND);   /* (one $013A in MM4: the player's rain sounds already) */
     wpn_tile_copy(24, WPN4_RAIN_TILE, SHOW_TILE, n > 0);
     if (!n || mm6_wpn4_rain_left()) return;                   /* the player's own rain is drawn already */
     int d = -4 * n;

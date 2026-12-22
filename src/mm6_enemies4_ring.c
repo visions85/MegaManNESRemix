@@ -773,14 +773,14 @@ static void pl_child(Obj *o)
         static const uint8_t k_off[5] = {0x25, 0x26, 0x27, 0x28, 0x1C};   /* $A02B */
         if (o->timer && --o->timer) return;
         if (pl_spawn_off(o, k_off[o->aux], PR_BLAST) < 0) return;          /* no slot: again next frame */
-        SOUND(0x36);
+        SFX(4, 0x28);
         o->timer = 6;
         if (++o->aux >= 5) o->fate = 2;
         return;
     }
     if (role == PR_BLAST) {                               /* $3B: 9 debris blasts, 1 then 2 per 2 frames */
         static const uint8_t k_off[9] = {0x1C, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x02, 0x0F};   /* $9FDF */
-        if (!(o->phase & 1)) { o->phase |= 1; SOUND(0x36); }
+        if (!(o->phase & 1)) { o->phase |= 1; SFX(4, 0x28); }
         int n = 1;
         if (o->timer) { if (--o->timer) return; n = 2; }
         for (int i = 0; i < n && o->aux < 9; ++i) {

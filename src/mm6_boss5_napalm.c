@@ -26,7 +26,7 @@
  *   24 x 24).
  * - Explosion (1C:$9066): anim $42 (5 phases of 3 frames, then deleted), harmful for its
  *   life; 9 puffs (type $01 sub $42, harmless) at offsets $10-$18: 1 at once, then 2
- *   every 2 frames. MM5's sound $2B is not played (MM6 ids only).
+ *   every 2 frames. Sound $2B.
  * - Missiles, bombs and explosions: not shootable, tables 0: shots pass; Water Wave and Star
  *   Crash ($80 in the missile's and bomb's tables) delete those two (wiped5 / class5).
  * - Body: shape $CB (contact 5, shootable, hitbox 24 x 24) throughout.
@@ -123,7 +123,7 @@ static void missile(Obj *o)                               /* 08:$A18D */
     o->vy = 0;
     en_move_free(o);
     if (off_screen(o)) { o->fate = 2; return; }
-    if (touches(o, 11, 14)) { explode(o, EXPL_M); explosion(o); return; }
+    if (touches(o, 11, 14)) { SFX(5, 0x2B); explode(o, EXPL_M); explosion(o); return; }
     en_anim(o, A_MISSILE, o->timer, 1);
     o->timer = (o->timer + 1) & 0xFF;
 }
@@ -137,7 +137,7 @@ static void bomb(Obj *o)                                  /* 08:$A1AA */
         en_walk4(o, 4, k_zero, 1);
         if (o->vx) o->right = o->vx > 0;
     }
-    if (landed || touches(o, 12, 16)) { explode(o, EXPL_B); explosion(o); return; }
+    if (landed || touches(o, 12, 16)) { SFX(5, 0x2B); explode(o, EXPL_B); explosion(o); return; }
     if (px(o->y) > 239) { o->fate = 2; return; }
     int len = en_anim_len(o, A_BOMB);
     en_anim(o, A_BOMB, o->timer, 1);

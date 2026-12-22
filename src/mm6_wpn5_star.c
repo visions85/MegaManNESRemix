@@ -27,14 +27,12 @@ static int fire(int k)
         W(0x03B7 + s, (R(0x03B7 + s) & ~0x40) | (right ? 0x40 : 0));
         wpn_set_speed(s, right ? 0x300 : -0x300, 0);
         wpn_use(k, 2);
-        SOUND(0x23);
-        return 0;
+        return 0;                                              /* (silent in MM5, launch and shield) */
     }
     if (wpn_energy(k) < 0) return 0;
     int x, y;
     wpn_player_pos(&x, &y);
     if (wpn_spawn(k, K_FORM, x, y, wpn_player_right(), 0xE2, wpn_hitbox(48, 48), 1, 1) < 0) return 0;
-    SOUND(0x23);
     return 0;
 }
 

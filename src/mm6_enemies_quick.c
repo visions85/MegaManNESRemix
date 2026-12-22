@@ -92,6 +92,7 @@ static void ai_beam_spawner(Obj *o)
         int n = beam_moves(t, delay);
         if (!n) continue;
         if (n == 1) {                                         /* head appears */
+            SFX(2, 0x27);
             int j = en_spawn(o->stage, 0x15, page * 256 + (right ? 4 : 252), y, right);
             if (j >= 0) { en_set_speed(j, right ? 0x440 : -0x440, 0); W(O_AUX + j, target); }
         }
@@ -211,6 +212,7 @@ static void ai_lob(Obj *o)
  * phase = barrel high, aux = shots, vx = animation counter (frames). */
 static void shotman_fire(Obj *o, int high)
 {
+    SFX(2, 0x25);
     int x = px(o->x), y = px(o->y), dir = o->right ? 1 : -1;
     int v = high ? (((RNG & 0x23) + 0x18) << 8) / 0x30 : (((RNG & 0x1F) + 0x60) << 8) / 0x18;
     int j = en_spawn(o->stage, 0x4D, x + dir * (high ? 12 : 8), y - (high ? 12 : 0), o->right);

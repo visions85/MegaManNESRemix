@@ -60,7 +60,7 @@ static void walking_bomb(Obj *o)
     }
     o->cls = 0x10 | 4;                                    /* hitbox $82: contact, its own weapon check */
     if (weapon_hit(o)) {
-        SOUND(0x35);
+        SFX(3, 0x18);
         o->phase = WB_BLAST; o->timer = 0; o->aux = 1; o->vx = o->vy = 0;
         o->cls = 0xD0 | 6; o->hitbox = 0x44;
         en_anim(o, 0x71, 0, 0);

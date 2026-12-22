@@ -300,7 +300,7 @@ static void proto_man(Obj *o)
         if (o->vy <= -0xC00) o->vy = -0xC00;
         o->y += o->vy;
         if (px(o->y) < 8) {
-            if (!brk) { en_open_proto_walls(o->stage); o->fate = 2; return; }
+            if (!brk) { en_open_proto_walls(o->stage); SFX(3, 0x27); o->fate = 2; return; }
             o->phase = PM_GONE; o->hidden = 1;                /* (kept: no respawn from the list) */
             break_beam_out();
         }
@@ -556,7 +556,7 @@ void mm6_tick3_magnet(void)
     ++i;
     for (int k = 0; k < n; ++k, ++i)
         en_spawn(MAGNET_STAGE, 0xA2, r[BLK_SCR + i] << 8 | r[BLK_X + i], r[BLK_Y + i], 0);
-    SOUND(0x3B);
+    SFX(3, 0x23);
     ram[2] = (uint8_t)i; ram[1] = 60;
     if (++ram[3] == r[BLK_CYCLES + z]) { ram[3] = 0; ram[2] = r[BLK_START + z]; }
 }

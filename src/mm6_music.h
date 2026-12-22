@@ -22,4 +22,8 @@ void mm6_music_game_over(int g);                       /* [POST] SAVE AND QUIT: 
 void mm6_music_shop(int open);                          /* [MM9] the shop opened / closed */
 void mm6_music_select_open(int page);                   /* [SEL] stage select built (3F:F100) on this page */
 void mm6_music_select_page(int old_page, int page);    /* [SEL] stage select page flipped */
+/* [FX] sound effects of the original games (STAGE_SOUNDS.md) */
+int mm6_music_fx(int game, uint8_t id);                /* MM1-MM5's own effect id, in any stage; 0 = that game is not there */
+int mm6_music_game_sound(int game, uint8_t id);        /* MM6's sound id as game's own (1-5); 0 = none, play MM6's */
+int mm6_music_stage_sound(uint8_t id);                 /* the same for the current stage's game */
 #endif

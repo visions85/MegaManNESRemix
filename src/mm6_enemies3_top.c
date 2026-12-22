@@ -72,6 +72,7 @@ static void nutton(Obj *o)
      * resets the tick, so state k shows from t = 9k - 2 and each 1 px step comes the frame after
      * a state change (t = 8, 17 .. 71); docks when the AI next sees state 0 (t = 107). */
     int t = o->timer;
+    if (!t) SFX(3, 0x25);
     en_anim(o, 0x2E, t + 2, 1);
     if (t < 72 && t % 9 == 8) o->x += 0x100;
     if (t >= 107) {                                       /* both anims back at state 0 */

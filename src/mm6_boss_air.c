@@ -50,6 +50,7 @@ static void volley(Obj *o)
 {
     const uint8_t *m = en_mm2();
     int p = R(0xDF) % 5;
+    SFX(2, 0x3F);
     o->aux = m[T_COUNT + p];
     for (int k = 0; k < 6; ++k) {
         int i = p * 6 + k;

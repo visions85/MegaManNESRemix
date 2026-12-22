@@ -406,7 +406,7 @@ static void bomb(Obj *o)
     } else if (st == B_FUSE) {
         en_anim(o, 0xA8, o->aux, 1);
         o->aux = (o->aux + 1) & 0xFF;
-        if (!--o->timer) { o->phase = B_BLAST; o->aux = 0; o->timer = 0; }
+        if (!--o->timer) { o->phase = B_BLAST; o->aux = 0; o->timer = 0; SFX(4, 0x28); }
     } else {                                              /* $83 */
         o->hidden = 1;
         o->cls = 0xD0 | 2; o->hitbox = (uint8_t)en_hitbox(36, 36);

@@ -34,7 +34,7 @@
  * - SUMMON (A33F, sub $1D, shape $80): faces the player every frame; at phase $0A a coal
  *   carrier ($6C sub $1E, shape $87, 8.00 px/f up, offset $3A / $3B); phase $0A is held
  *   while any $6C (the carrier or its falling coals) exists, then phase $0B; at phase $0E tick
- *   2 -> CHOOSE (sub $19, shape $C0). MM5's sound $42 is not played (no MM6 equivalent).
+ *   2 -> CHOOSE (sub $19, shape $C0). Sound $42 with the carrier.
  * - The morph's shape $D7 (contact [18, 28], hitbox [20, 32]) stays until the first shape $80.
  * - Carrier (06:$A3C5): rises until y < 8, hides; 28 frames later the row (E7 - E4) & 7, which
  *   is stored back to $E4, of 06:$A43D gives 3 falling coals ($6C sub $22, shape $80: contact
@@ -231,6 +231,7 @@ static void body(Obj *o)
         if (!o->aux && ph == 0x0A) {                      /* phase $0A: the carrier */
             spawn(o, CARRIER, px(o->x) + (o->right ? 4 : -4), px(o->y) - 32);
             o->aux = 1;
+            SFX(5, 0x42);
         }
         if (o->aux && ph < 0x0B) {
             if (count(o, CARRIER) || count(o, COAL)) { o->timer = 0x0A * 3; en_anim_hold(o, A_SUMMON, 0x0A); break; }

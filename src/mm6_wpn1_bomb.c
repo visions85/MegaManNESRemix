@@ -6,7 +6,7 @@
  * - Terrain: landing (floor under it while falling) bounces it up at 3.03,
  *   2.02, 1.01, then 0 (3 bounces) and halves its x speed; a wall stops its x
  *   speed; a ceiling its rise. Lost off the screen. It cannot hit anything.
- * - Fuse: at $92 frames (146) it bursts (MM6's explosion sound) into 12
+ * - Fuse: at $92 frames (146) it bursts (MM1's sound $12) into 12
  *   flames (anim $5F) flying out at MM1's spread rows (F:$F88A-$F8BA: 2.00
  *   orthogonal, 1.60 diagonal, 0.C0 / 0.E0 slow). They hit until $A0 (14
  *   frames), each consumed by its first hit (MM1: flames do not pierce); shot
@@ -73,7 +73,7 @@ static void bomb(Shot *o)
     if (++o->timer >= BURST_AT) {                                  /* bomb_burst */
         o->phase = BURST; o->hidden = 1; o->vx = o->vy = 0;
         W(ALIVE, 0xFF); W(ALIVE + 1, 0x0F);
-        SOUND(0x36);
+        WSOUND(1, 0x12, 0x36);
         mm6_crossover_crash_blast(x - 12, y - 12, x + 12, y + 12);   /* MM2 Crash Bomber walls: any explosion */
     }
 }

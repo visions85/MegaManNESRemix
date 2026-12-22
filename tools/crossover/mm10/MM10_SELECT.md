@@ -21,7 +21,7 @@ MM10's select is MM9's (`../select/SELECT_MM9.md`) with new files and tables:
 | Title | set $37 motion 1: STAGE SELECT (sprite, at 128, 16); motions 2-5 EASY / NORMAL / HARD / EXPERT MODE | set $37 also has `-> SHOP`, `-> MENU` with the Wii button pictures, and small character faces |
 
 Not read: the colour-cycle part of `st_sel_00.bin`, the choosing effect (taken as MM9's: same engine, not checked against a
-running MM10), MM10's sounds and select song (`midi\05_select.mid`).
+running MM10). Sounds and select song: MM10's own from `rockman10.brsar` (MM10_SOUND.md).
 
 ## The page (`src/mm6_sellook10.c` = `src/mm6_sellook9.c` built with `SL10 1`)
 
@@ -34,11 +34,13 @@ running MM10), MM10's sounds and select song (`midi\05_select.mid`).
   STAGE SELECT. The page arrows sit in the bar.
 - Portraits, centre face (looking toward the cursor), W, overlays: MM9's fit, on set $38 (`MM6_EN9X_SET10 | set` reads MM10's sets
   through `mm6_en9x_part`).
-- Cursor: MM10's box from set $37, 12 / 12, reset on a move. Choosing: MM9's flash and fade, MM9's sounds (MM10's not ported).
+- Cursor: MM10's box from set $37, 12 / 12, reset on a move. Choosing: MM9's flash and fade. Sounds: MM10's
+  cursor ($2E, when the cursor changes cell, $80136398) and choose ($2F, $801361E8); its select song (211) on the page,
+  swapped with MM9's on a flip and with the other pages' as theirs are. Without MM10's archive, MM9's sounds stand in.
 - With the looks off (`MM6_SELLOOK_OFF=1`) the page is MM6's frame with the eight portraits fitted (`fit_mm10`), names under them.
 
 Differences from MM10: the title text; the arrows; no `-> SHOP` / `-> MENU` prompts (START opens the shop on every page);
-MM9's sounds and the choosing effect as MM9's; the version line (EASY / NORMAL ...) is not shown; NES colours for the portraits;
+the choosing effect as MM9's (MM10 stops its song before $2F: MM6's own fade does it here); the version line (EASY / NORMAL ...) is not shown; NES colours for the portraits;
 the left 8 pixels clipped (as every look).
 
 Checked (2026-12-21): the page, the cursor on several cells and its blink, the face following it, choosing Blade Man (flash, fade,

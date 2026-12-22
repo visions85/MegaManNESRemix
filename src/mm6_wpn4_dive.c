@@ -82,7 +82,7 @@ static void shot(Shot *o)
     int x = wpx(o->x), y = wpx(o->y);                 /* MM2 Crash Bomber walls: it blows up on one */
     if (mm6_crossover_crash_blast(x - 6, y - 6, x + 6, y + 6)) {
         wpn_explosion_at(o->k, x, y);
-        SOUND(0x36);
+        WSOUND(4, 0x28, 0x36);
         o->fate = 2;
     }
 }

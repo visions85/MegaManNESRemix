@@ -139,7 +139,7 @@ static void mine(Obj *o)
         else o->timer = 20;
     }
     if (!boom && en_walk4(o, 12, k_rows, 2)) boom = 1;
-    if (boom) { o->phase = BLAST; o->timer = 0; o->aux = 0; o->vx = 0; o->vy = 0; en_anim(o, A_BLAST, 0, 0); }
+    if (boom) { SFX(4, 0x28); o->phase = BLAST; o->timer = 0; o->aux = 0; o->vx = 0; o->vy = 0; en_anim(o, A_BLAST, 0, 0); }
 }
 static void blast(Obj *o)                               /* 3A:$9F85 */
 {

@@ -25,6 +25,7 @@
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_music9.h"
+#include "mm6_music10.h"   /* [MM10] */
 #include "mm6_select.h"
 #include "mm6_boss2w.h"
 #include "mm6_wily9.h"

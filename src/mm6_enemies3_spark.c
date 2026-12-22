@@ -73,6 +73,7 @@ static void elecn(Obj *o)
                 W(O_PHASE + s, EL_SPARK);
             }
             o->aux |= 4; o->vy = 16;
+            SFX(3, 0x26);
             en_anim_hold(o, 0x56, 0);
             break;
         }

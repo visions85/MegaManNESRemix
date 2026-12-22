@@ -400,7 +400,7 @@ int mm6_boss3w_spark_freezes(int slot)
  * elsewhere; here an invisible spawner placed on that screen (MM6_EN3X_BLOCKS, mm6_enemies3x.c), its
  * blocks the same kind. Zone 4's cycle count ($83EE + 4), first data index ($83F3 + 4) and the groups
  * ([count - 1], then per block x $83F8 / screen $8430 / y $8468) read from the MM3 ROM (bank 9). Each
- * group: SFX $3B (MM6's id for MM3's debris sound, as mm6_enemies3_magnet.c), the next in 60 frames.
+ * group: SFX $23 (MM3's debris sound, as mm6_enemies3_magnet.c), the next in 60 frames.
  * A block: routine 0 (no AI), anim $2C until MM3's renderer removes it, hitbox $17 (a solid box,
  * not shootable, no contact: MM6 class 5 as Magnet Man's stage's blocks).
  * Spawner: timer = $65, vx = $66 (data index), vy = $67 (cycle), aux 1 once the zone is entered. */
@@ -441,7 +441,7 @@ void b3w_blocks_frame(void)
         int s = en_spawn(o->stage, MM6_EN3X_BLOCKS, bl_rd(BL_SCR + i) << 8 | bl_rd(BL_X + i), bl_rd(BL_Y + i), 0);
         if (s >= 0) W(O_PHASE + s, BL_BLOCK);
     }
-    SOUND(0x3B);
+    SFX(3, 0x23);
     if (en_trace()) fprintf(stderr, "[blocks] frame %u group %d (cycle %d)\n", (unsigned)cyc_ring_frame, idx, cyc);
     idx = (int)i; timer = 0x3C;
     if (++cyc == bl_rd(BL_CYC + 4)) { cyc = 0; idx = bl_rd(BL_START + 4); }

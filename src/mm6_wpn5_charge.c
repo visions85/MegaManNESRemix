@@ -28,7 +28,7 @@ static void draw(void)
             wpn_use(K, 1);
             W(W_TIMER, 1); W(W_CHARGE, 0);
             wpn_mask_clear(W_MISC);
-            SOUND(0x23);
+            WSOUND(5, 0x23, 0x23);
         } else W(W_TIMER, 2);
     }
     if (R(W_TIMER) != 1) return;

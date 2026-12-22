@@ -110,6 +110,7 @@ static void ai_metal(Obj *o)
             }
         }
         if (o->aux == 18) {                                   /* first frame of anim 2: throw */
+            SFX(2, 0x23);
             int s = en_spawn(o->stage, BLADE, px(o->x), px(o->y), o->right);
             if (s >= 0) aim_blade(s, px(o->x), px(o->y));
         }

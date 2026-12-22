@@ -108,7 +108,7 @@ static void nitron_bomb(Obj *o)
     if (o->phase == NB_FALL) {
         if (!o->aux) { o->aux = 1; o->vy = 0x55; }
         en_anim(o, 0x81, 0, 1);
-        if (fall3(o, 4, k_x3, 2)) { o->phase = NB_BOOM; o->timer = 0; o->vy = 0; }
+        if (fall3(o, 4, k_x3, 2)) { o->phase = NB_BOOM; o->timer = 0; o->vy = 0; SFX(3, 0x24); }
         return;
     }
     if (o->phase == NB_BOOM) {
@@ -245,7 +245,7 @@ static void penpen_maker(Obj *o)
         if (o->timer % 10 == 0) {
             int i = o->timer / 10;
             int s = en_spawn(o->stage, o->kd->type, px(o->x) + ex[i], px(o->y) + ey[i], 0);
-            if (s >= 0) W(O_PHASE + s, PMK_EXPL);
+            if (s >= 0) { W(O_PHASE + s, PMK_EXPL); SFX(3, 0x27); }
             set_bg3(pal[i][0], pal[i][1], pal[i][2]);
             if (i == 3) { o->fate = 2; return; }
         }
@@ -408,7 +408,6 @@ static void surprise_box(Obj *o)
     int idx = R(O_INDEX + o->slot);
     uint8_t *prg = cyc_mod_prg_data_rw(&n);
     if (idx != 0xFF && prg && n > 0x7DFB9) W(0x0650 + (idx >> 3), R(0x0650 + (idx >> 3)) | prg[0x7DFB1 + (idx & 7)]);
-    SOUND(0x3B);
     if (!en_anim_frames(o, 0x71)) { become_item(o); return; }
     o->phase = 1; o->timer = 0; o->cls = 0;
     en_anim(o, 0x71, 0, 0);

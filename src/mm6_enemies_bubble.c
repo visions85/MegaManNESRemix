@@ -300,6 +300,7 @@ static void ai_anko_head(Obj *o)
         if (c >= 5) bg_pal2(0x20, 0x20, 0x0F);
         else bg_pal2(fade[4 - c][0], fade[4 - c][1], fade[4 - c][2]);
         if (c <= 5) {
+            SFX(2, 0x2B);
             int base = px(o->x) - 120;
             for (int i = 0; i < 5; ++i) explode_at(o, base + 120 + bx[5 - c][i], by[5 - c][i], 5);   /* MM2 $06 */
         }

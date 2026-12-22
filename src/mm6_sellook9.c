@@ -37,6 +37,7 @@
 #include "mm6_shop.h"
 #include "mm6_select.h"
 #include "mm6_music9.h"
+#include "mm6_music10.h"
 #include "mm6_char.h"
 #include "cyc_mod.h"
 #include <stdio.h>
@@ -683,7 +684,7 @@ static int draw(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam
 static int sprites(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *oam, uint8_t *pal)
 {
     const SelState q = qa(st), *s = &q;
-    if (t && cell >= 0 && s_last_cell >= 0 && cell != s_last_cell) (void)mm6_music9_sfx(SE9_CURSOR);   /* (id 0: the host's move_sfx can't say it) */
+    if (t && cell >= 0 && s_last_cell >= 0 && cell != s_last_cell) { if (!SL10 || !mm6_music10_sfx(SE10_CURSOR)) (void)mm6_music9_sfx(SE9_CURSOR); }   /* (id 0: the host's move_sfx can't say it) */
     static uint32_t moved;                                    /* [MM10] its cursor shows again on a move (MM9's dots keep their count) */
     if (cell != s_last_cell) moved = t;
     s_last_cell = cell;
@@ -708,7 +709,7 @@ static int choose(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *
     return t < end;
 }
 #if SL10
-const SelLook mm6_sellook10 = {build, sprites, choose, 0, SE9_SELECT, 0};   /* (MM9's sounds stand in for MM10's: not ported yet) */
+const SelLook mm6_sellook10 = {build, sprites, choose, 0, SE10_SELECT, 0};   /* (MM10's select screen: cursor $2E, choose $2F; $80135DE0 on) */
 #else
 const SelLook mm6_sellook9 = {build, sprites, choose, 0, SE9_SELECT, 0};
 #endif

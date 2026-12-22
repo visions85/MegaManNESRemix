@@ -66,7 +66,7 @@ static int block_break(Shot *o)
     wpn1_guts_take(bx, by);
     wpn_mask_clear(QMASK);
     wpn1_quarters(K, QUARTER_KIND + wpn1_guts_stage(), bx, by, o->right, 0xE2);
-    SOUND(0x36);
+    WSOUND(1, 0x17, 0x36);
     o->fate = 2;
     return 1;
 }

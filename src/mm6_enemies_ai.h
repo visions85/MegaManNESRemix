@@ -284,7 +284,13 @@ enum {
 };
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
-#define SOUND(id) W(0xDC, id)
+/* MM6's sound id: in an MM1-MM5 stage that game's own for the same thing (mm6_music.c's table), else MM6's.
+ * SFX(game, id): an effect of game 1-5 by its own id (nothing when that game is not there). */
+int mm6_music_stage_sound(uint8_t id);
+int mm6_music_game_sound(int game, uint8_t id);
+int mm6_music_fx(int game, uint8_t id);
+#define SOUND(id) do { if (!mm6_music_stage_sound((uint8_t)(id))) W(0xDC, id); } while (0)
+#define SFX(game, id) ((void)mm6_music_fx(game, id))
 #define CAM_X ((int)R(0x57) << 8 | R(0x56))
 #define FIRST_SLOT 0x08
 #define LAST_SLOT 0x15

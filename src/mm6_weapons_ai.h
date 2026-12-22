@@ -90,8 +90,12 @@
 #ifndef R
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
-#define SOUND(id) W(0xDC, id)
+#define SOUND(id) W(0xDC, id)     /* MM6's own (its own weapons) */
 #endif
+int mm6_music_stage_sound(uint8_t id);
+int mm6_music_fx(int game, uint8_t id);
+/* a weapon's own sound: game 1-5's effect `id` (in any stage), MM6's `mm6` (0 = none) when that game's driver is not there */
+#define WSOUND(game, id, mm6) do { if (!mm6_music_fx(game, id) && (mm6)) SOUND(mm6); } while (0)
 
 /* weapon-wide RAM (free in MM6: $06AF-$06FF) */
 enum {
@@ -151,7 +155,7 @@ static inline int wpx(int32_t v) { return (int)(v >> 8); }
 typedef struct {
     int (*fire)(int k);       /* every frame while selected; 1 = fired (pose + sound) */
     void (*shot)(Shot *s);    /* every frame per shot */
-    int silent;               /* 1: no sound $23 when firing */
+    int silent;               /* 1: no firing sound (wpn_fire_sound, mm6_weapons.c); the file plays its own */
     void (*platform)(int slot);   /* every frame per platform object of this weapon (see above) */
     void (*draw)(void);       /* while selected, at MM6's sprite draw (3F:E1E1): extra sprites via wpn_oam */
     int (*tileset)(void);     /* MM5: tile set shown at $71-$7F now (NULL = set 0) */

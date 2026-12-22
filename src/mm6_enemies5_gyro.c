@@ -76,7 +76,7 @@ static void diver(Obj *o)
     case 2: {
         int d = anim_tick(o, 0x30), t = o->timer++;
         en_anim_hold(o, 0x30, t / d);
-        if (t == 2 * d + 8) { o->phase = 3; o->vy = 0x100; o->hitbox = (uint8_t)en_hitbox(26, 28); }
+        if (t == 2 * d + 8) { o->phase = 3; o->vy = 0x100; o->hitbox = (uint8_t)en_hitbox(26, 28); SFX(5, 0x3B); }
         break;
     }
     case 3:
@@ -203,8 +203,7 @@ enum { LA_Y, LA_SUB, LB_STATE, LB_PAGE, LB_WAIT };
  * frames, -= $10/256 down to 1.00, then 1.00 until the scroll is back at 0; the object is
  * gone. Scroll Y ($FA) -= yvel each frame, wrapping at 240. While it runs MM5 locks the
  * room's right exit ($55): here the player's x is held below $E8. Not done: MM5's ten
- * parallax sprites (tile $A8 of CHR bank $28 at x 4 / $F4, at twice the speed), the
- * sounds $31 / $32.
+ * parallax sprites (tile $A8 of CHR bank $28 at x 4 / $F4, at twice the speed).
  * phase: 0 wait, 1 accel, 2 hold, 3 decel, 4 settle; vy = speed (8.8); timer = hold. */
 static void lift_a_picture(const Obj *o, int Y)
 {
@@ -230,6 +229,7 @@ static void lift_a(Obj *o)
         r[LA_Y] = r[LA_SUB] = 0;
         if (x - page < 0x80) return;
         o->phase = 1; o->vy = 0; o->timer = 104;
+        SFX(5, 0x31);                                    /* (loops; $32 ends it) */
     }
     switch (o->phase) {
     case 1:
@@ -237,7 +237,7 @@ static void lift_a(Obj *o)
         if (o->vy >= 0x400) { o->vy = 0x400; o->phase = 2; }
         break;
     case 2:
-        if (--o->timer <= 0) o->phase = 3;
+        if (--o->timer <= 0) { o->phase = 3; SFX(5, 0x32); }
         break;
     case 3:
         o->vy -= 0x10;

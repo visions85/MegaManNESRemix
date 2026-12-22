@@ -183,7 +183,7 @@ static void body(Obj *o)
             int t = o->aux, d = en_anim_len(o, 0x30) / 10;
             if (t < 3 * d) { o->aux++; en_anim(o, 0x30, t, 0); break; }    /* stops in the air */
             en_anim_hold(o, 0x30, 3);
-            SOUND(0x60);                                      /* MM3 SFX $30 each frame of the drop */
+            SFX(3, 0x30);                                     /* MM3 SFX $30 each frame of the drop */
             if (!move_down(o, 0x500)) break;
         } else {
             move_x_walls(o, o->vx);

@@ -21,6 +21,7 @@
 #include "mm6_sellook.h"
 #include "mm6_music.h"
 #include "mm6_music9.h"
+#include "mm6_music10.h"
 #include "mm6_shop.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
@@ -97,7 +98,8 @@ static void sfx(int page, uint8_t id)
     case 3: mm6_music_mm3_scene(id); break;
     case 4: mm6_music_mm4_scene(id); break;
     case 5: mm6_music_mm5_scene(id); break;
-    case 9: case 10: (void)mm6_music9_sfx(id); break;   /* ([MM10] MM9's sounds stand in) */
+    case 9: (void)mm6_music9_sfx(id); break;
+    case 10: if (!mm6_music10_sfx(id)) (void)mm6_music9_sfx(id == SE10_CURSOR ? SE9_CURSOR : SE9_SELECT); break;   /* ([MM10] MM9's stand in without MM10's) */
     default: break;
     }
 }

@@ -120,7 +120,7 @@ static void carrier(Obj *o)
         return;
     }
     en_anim(o, 0x48, R(0xF3), 1);
-    if (!child_alive(o, RC_RIDER)) { o->fate = 5; SOUND(0x35); return; }
+    if (!child_alive(o, RC_RIDER)) { o->fate = 5; SFX(5, 0x2B); return; }
     o->vy = 0;
     en_move_free(o);
     if (!--o->timer) { o->timer = 60; turn(o); }
@@ -150,7 +150,7 @@ static void bomber(Obj *o)
         shape(o, 0xC1, 6);
         if (hits_self(o, 0x14) >= 2) return;             /* $14's own tables */
         en_anim(o, 0x2B, 0, 1);
-        if (en_fall4(o, 6, -6, k_x, 2) == 1) { o->fate = 5; SOUND(0x35); }
+        if (en_fall4(o, 6, -6, k_x, 2) == 1) { o->fate = 5; SFX(5, 0x2B); }
         return;
     }
     shape(o, 0xC0, 5);
@@ -274,7 +274,7 @@ static void cs_shot(Obj *o)
         cs_shape(o, 0x85);
         en_anim(o, 0x7C, o->timer, 1);
         o->timer = (o->timer + 1) & 0xFF;
-        if (!parent_alive(o, p)) { o->fate = 5; SOUND(0x35); return; }
+        if (!parent_alive(o, p)) { o->fate = 5; SFX(5, 0x2B); return; }
         int ps = R(O_PHASE + p) & ~CS_CYCLED;
         if (ps != CS_OPEN && ps != CS_HOLD) return;
         o->phase = CS_FLY | 0x40; o->timer = 0;

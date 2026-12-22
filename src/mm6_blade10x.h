@@ -2,6 +2,10 @@
  * MM10 (Wii, USA) class records: master table by the type's second byte ($80095374 switch), then its third byte:
  * 0102xxxx $802E9258, 0101xxxx $802E7D58, 0105xxxx $802EFB00. A record is {init, run, end, base init, ...}; the init's
  * `li r4, SET; bl $80093DEC` names the sprite set (object +$24). */
+/* [MM10] sounds: MM10's own (its effect ids, table $802E77E0) when rockman10.brsar is there, else MM9's stand-in, else MM6's.
+ * Each enemy's are the ones its MM10 code plays (`li r3, ID; bl $80020354`). */
+#define SFX10(id10, id9, mm6) do { if (!mm6_music10_sfx(id10) && !mm6_music9_sfx(id9)) SOUND(mm6); } while (0)
+#define SND10(id10) ((void)mm6_music10_sfx(id10))       /* (nothing without MM10's: MM9 has no such sound) */
 static void ai_stub10(Obj *o)
 {
     if (!o->phase) { o->phase = 1; }
@@ -67,6 +71,7 @@ static void ai_axe10(Obj *o)
         if (o->phase == AX_DROP) { axe_dive(o); return; }
         o->y = (int32_t)(((px(o->y) + 10) & ~15) - 10) * 256;
         o->phase = AX_REST; o->timer = 9; o->vy = 0;
+        SND10(SE10_EM_AXE);                               /* (into the floor: $8003C7E0) */
         return;
     }
     if (o->phase == AX_DROP && !--o->timer) axe_dive(o);
@@ -101,7 +106,7 @@ static void ai_cannon10(Obj *o)
         o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40;
         if (px(o->y) >= 0 && (wall(o, px(o->x), px(o->y) + (o->vy > 0 ? 5 : -5)) || touches_player(o, 10, 10))) {
             o->phase = C10_BURST; o->timer = 12; o->vx = o->vy = 0; box(o, 0xD, 4, 32, 32);
-            SFX9(SE9_EXPLOSION, 0x27); en_show_burst(o);
+            SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27); en_show_burst(o);
         }
         return;
     }
@@ -125,7 +130,7 @@ static void ai_cannon10(Obj *o)
         o->phase = C10_FIRE; o->timer = 3;
         if (a != 4) {
             child(o, px(o->x) + k_muzzle10[a][0], feet(o) + k_muzzle10[a][1], 0, C10_SHOT | a);
-            SFX9(SE9_CANNON, 0x27);
+            SFX10(SE10_EM_CANNON, SE9_CANNON, 0x27);          /* ($800A20CC) */
         }
         break;
     case C10_FIRE: if (!--o->timer) { o->phase = C10_WAIT; o->timer = 0x78; } break;
@@ -166,7 +171,7 @@ static void ai_prop10(Obj *o)
     en_hold(o, 2 + ((o->timer >> 2) & 1));
     if (o->timer == 0) {
         child(o, px(o->x) + (o->right ? 11 : -11), px(o->y), o->right, PG_BULLET);
-        SFX9(SE9_CANNON, 0x27);
+        SFX10(SE10_EM_CANNON, SE9_CANNON, 0x27);              /* ($80097490) */
     }
     if (++o->timer > 8) { o->phase = PG_FLY; o->timer = 45; }
 }
@@ -204,6 +209,7 @@ static void ai_spring10(Obj *o)
     if (hit == 2) return;
     if (o->phase != SG_SPRING && (hit || touches_player(o, 17, 13))) {
         o->phase = SG_SPRING; o->aux = (rnd(o) & 1) << 7; o->timer = k_spring_t[0];
+        SND10(SE10_EM_SPRINGER);                          /* ($8003B8C0) */
     }
     if (o->phase == SG_SPRING) {
         int step = o->aux & 7, n = o->aux >> 3 & 7, side = o->aux >> 6 & 3;
@@ -345,7 +351,7 @@ static void ai_seesaw10(Obj *o)
     o->cls = 0; o->hidden = 0;
     W(O_INBOX + o->slot, 0);
     /* the arms: hp 1 = told to turn over; 2-5 the 4 frames' wait; 6 turning, at timer x $40 */
-    if (o->hp == 1) { o->hp = 2; o->phase = SS_ROLL; o->vx = left ? -0x100 : 0x100; }
+    if (o->hp == 1) { o->hp = 2; o->phase = SS_ROLL; o->vx = left ? -0x100 : 0x100; SND10(SE10_SEESAW); }   /* ($800AA974) */
     else if (o->hp >= 2 && o->hp < 6) { if (++o->hp == 6) o->timer = 4; }
     else if (o->hp == 6) {
         const int to = o->vy < 0 ? SS_TILT : -SS_TILT;
@@ -371,7 +377,8 @@ static void ai_seesaw10(Obj *o)
     case SS_BLINK:
         if (o->hp) { o->phase = SS_ROLL; break; }
         en_hold(o, (o->timer >> 3) & 1 ? 6 : left ? 2 : 4);
-        if (!--o->timer) o->phase = SS_BACK;
+        if (!(--o->timer & 15)) SND10(o->timer ? SE10_SIGNAL : SE10_SEESAW_BACK);   /* (each time its arrow lights, $800AAF38; then back, $800AAFA8) */
+        if (!o->timer) o->phase = SS_BACK;
         break;
     case SS_BACK:
         if (o->hp) { o->phase = SS_ROLL; o->vx = left ? -0x100 : 0x100; break; }
@@ -612,13 +619,13 @@ static void fort_part(Obj *o)
         en_hold(o, 19);
         o->x += o->vx; o->y += o->vy;
         o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40;
-        if (o->vy > 0 && wall(o, px(o->x), px(o->y) + 6)) { SFX9(SE9_EXPLOSION, 0x27); o->fate = 5; return; }
+        if (o->vy > 0 && wall(o, px(o->x), px(o->y) + 6)) { SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27); o->fate = 5; return; }
         if (en_offscreen(o)) o->fate = 2;
         return;
     }
     if (o->phase >= FP_TANK) {                            /* comes out of the gate (frame 5, 30 frames), then drives at him (wheels: m4) */
         const int lane = o->phase & 1;
-        if (m[FS_ON] == 2 || (m[FS_DEAD] & 7) == 7) { SFX9(SE9_EXPLOSION, 0x27); o->fate = 5; return; }
+        if (m[FS_ON] == 2 || (m[FS_DEAD] & 7) == 7) { SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27); o->fate = 5; return; }
         if (!(o->phase & 8)) { o->hp = 1; o->timer = 30; o->phase = FP_TANK | 8 | lane; }
         if (o->phase & 4) {                               /* (its box only once it drives: $800BC498, the hit data at $802F5F20) */
             box(o, 1, 4, 30, 14);
@@ -649,7 +656,7 @@ static void fort_part(Obj *o)
         case FN_HOLD:
             if (--o->timer) break;
             child(o, px(o->x) + k_fmuzzle[d0][0], px(o->y) + k_fmuzzle[d0][1], 0, FP_SHELL | d0);
-            SFX9(SE9_CANNON, 0x27);
+            SFX10(SE10_EM_CANNON, SE9_CANNON, 0x27);
             o->phase = FN_FIRE; o->timer = 20;
             break;
         case FN_FIRE: if (!--o->timer) { o->phase = FN_HOME; o->timer = 8; } break;   /* (Normal: one shell) */
@@ -672,7 +679,7 @@ static void fort_part(Obj *o)
         if (m[FS_FIRE] == side + 1) m[FS_FIRE] = 0;
         child(o, px(o->x), px(o->y), 0, FP_BOOM);
         if (cn && en_slot_kind(cn) == T_FORT10 && (R(O_PHASE + cn) & 0xF0) == FP_CANNON) W(O_PHASE + cn, FP_BOOM);
-        SFX9(SE9_EXPLOSION, 0x27);
+        SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27);
         return;
     }
     switch (o->phase) {
@@ -742,7 +749,7 @@ static void ai_fort10(Obj *o)
         if (en_take_hits(o) == 2) {
             o->fate = 0; o->hp = 1; o->phase = FM_DIE; o->aux = 0; o->timer = 0; o->vx = 0;
             m[FS_DEAD] |= 1; m[FS_FIRE] = 0; m[FS_GATE] = FB_NONE;
-            SFX9(SE9_EXPLOSION, 0x27);
+            SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27);
         }
     } else harmless(o);
     switch (o->phase) {
@@ -752,7 +759,7 @@ static void ai_fort10(Obj *o)
         break;
     case FM_LOOK:
         en_hold(o, 26);
-        if (!--o->timer) { o->phase = FM_GATE; o->aux = 0; o->timer = 24; SFX9(SE9_SHUTTER, 0x30); }
+        if (!--o->timer) { o->phase = FM_GATE; o->aux = 0; o->timer = 24; SFX10(SE10_EM_SHUTTER, SE9_SHUTTER, 0x30); }
         break;
     case FM_GATE:                                         /* aux: opening, two tanks, closing, a rest */
         en_hold(o, fort_blink(R(0xF3) & 63));
@@ -763,7 +770,7 @@ static void ai_fort10(Obj *o)
         case 0: o->timer = 40; break;
         case 1: fort_tank(o, x0, f); o->timer = 40; break;
         case 2: fort_tank(o, x0, f); o->timer = 10; break;
-        case 3: o->timer = 24; SFX9(SE9_SHUTTER, 0x30); break;
+        case 3: o->timer = 24; SFX10(SE10_EM_SHUTTER, SE9_SHUTTER, 0x30); break;
         case 4: m[FS_GATE] = 0; o->timer = 5; break;
         default: o->phase = FM_VOLLEY; o->aux = 0; break;
         }
@@ -794,8 +801,8 @@ static void ai_fort10(Obj *o)
         if (o->aux < 3 && (++o->vx == 40 || o->vx == 80)) fort_tank(o, x0, f);
         if (o->vx >= 200) o->vx = 0;
         if (o->aux == 0) {
-            if (o->timer % 15 == 0 && o->timer < 60) { const int k = o->timer / 15 % 5; child(o, px(o->x) + k_fboom[k][0], px(o->y) + k_fboom[k][1], 0, FP_BOOM); SFX9(SE9_EXPLOSION, 0x27); }
-            if (++o->timer >= 60) { o->aux = 1; }
+            if (o->timer % 15 == 0 && o->timer < 60) { const int k = o->timer / 15 % 5; child(o, px(o->x) + k_fboom[k][0], px(o->y) + k_fboom[k][1], 0, FP_BOOM); SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27); }
+            if (++o->timer >= 60) { o->aux = 1; SND10(SE10_EM_COLLAPSE); }   /* (MM10's shaking step, $800BA254) */
         } else if (o->aux == 1) {
             if ((m[FS_DEAD] & 6) == 6) { o->aux = 2; o->timer = 60; }
         } else if (o->aux == 2) {
@@ -855,7 +862,7 @@ static void bl_fan(Obj *o)
         if (last > 0x80) { if (last < 0xC0) { first = 0x80; st = -10; } else { first = 0; st = 10; } }
         if (first > 0x80) { if (first < 0xC0) { first = 0x80; st = -10; } else { first = 0; st = 10; } }
     }
-    sound9(SE9_SHOT);
+    SFX10(SE10_EM_T_BLADE, SE9_SHOT, 0x23);               /* (Normal's: $802F2720 has $98 / $3F / $99 by difficulty) */
     for (int k = 0; k < n; ++k) { int s = child(o, ox, oy, o->right, BL_SHOT | o->right); if (s >= 0) W(O_AUX + s, (first + k * st) & 255); }
     MTRACE("fan at %d: %d + %d x %d\n", p, first, n, st);
 }
@@ -932,7 +939,7 @@ static void ai_blade10(Obj *o)
         if (wall(o, px(o->x) + k_bl_probe[next][0], px(o->y) + k_bl_probe[next][1]) || t > 150) goto arrive;
         break; }
     arrive:
-        sound9(SE9_LANDING);
+        SFX10(SE10_EM_WALLLAND, SE9_LANDING, 0x23);       /* ($8009E024, $8009E0C4) */
         m[BM_POINT] = m[BM_NEXT]; o->vx = o->vy = 0;
         go(o, BL_PERCH);
         /* fall through: the perch starts this frame */

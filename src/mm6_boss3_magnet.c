@@ -179,6 +179,7 @@ static void st_missiles(Obj *o, uint8_t *ram)
     o->timer = 6;
     if (ram[R_ASTATE] != 1) return;
     spawn_missile(o);
+    SFX(3, 0x2A);
     if (++ram[R_VAR1] < 3) return;
     o->phase = B_INIT | 3; o->timer = 0;
     ram[R_VAR2] = 30;

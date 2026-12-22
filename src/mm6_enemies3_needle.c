@@ -245,6 +245,7 @@ static void cannon(Obj *o)
         if (s >= 0) {
             en_set_speed(s, o->right ? vx : -vx, -0x400);
             W(O_PHASE + s, CN_SHELL); W(O_HP + s, 1);
+            SFX(3, 0x1E);
         }
     }
     if (t + 1 >= en_anim_len(o, 0x6E)) {
@@ -276,7 +277,7 @@ static void bikky(Obj *o)
             en_face_player(o);
             o->cls = 0x10 | o->kd->contact;
             ++t;
-        } else t = 0;                                     /* landing: restart the stomp */
+        } else { t = 0; SFX(3, 0x20); }                  /* landing: restart the stomp */
     } else {
         o->cls = 0x60 | o->kd->contact;
         ++t;

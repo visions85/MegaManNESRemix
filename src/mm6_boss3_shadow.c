@@ -164,7 +164,7 @@ static void body(Obj *o)
             en_anim_hold(o, A_THROW, 0);
         } else if (o->aux == 1) {                        /* pose held 20 frames */
             en_anim_hold(o, A_THROW, 0);
-            if (--o->timer <= 0) { o->aux = 2; en_anim_hold(o, A_THROW, 1); }
+            if (--o->timer <= 0) { o->aux = 2; en_anim_hold(o, A_THROW, 1); SFX(3, 0x2E); }
         } else {                                         /* states 1, 3, 5 for 8 frames each */
             int t = o->aux - 2;
             if (t >= 24) { st = S_INIT; en_anim_hold(o, A_THROW, 6); break; }

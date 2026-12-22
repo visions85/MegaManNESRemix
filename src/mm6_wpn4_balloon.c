@@ -2,7 +2,7 @@
  * special AI 3A:8BFB). A B press puts a balloon (sub $3E, cost 2, at most 3)
  * 24 px in front of Mega Man at his height:
  * - It rises 00.33 px per frame for 200 frames, flickering in the last 40,
- *   and pops (MM6's small explosion, sound $36) at the end of its life or on
+ *   and pops (MM6's small explosion, silent as in MM4) at the end of its life or on
  *   a ceiling.
  * - It is a one-way platform (the framework's platform object in an enemy
  *   slot, mm6_weapons_ai.h): landing on it makes it sag (sub $3F) 00.80 px
@@ -39,7 +39,6 @@ static void pop(int s, int x, int y)
 {
     wpn_plat_kill(s);
     wpn_explosion_at(32, x, y + DY);
-    SOUND(0x36);
 }
 
 static void platform(int s)

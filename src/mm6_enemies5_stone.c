@@ -65,7 +65,7 @@ static void hat_frag(Obj *o)
     if (hits_self(o, 0xC4)) return;                    /* $C4's own tables, not the hard hat's */
     en_anim(o, A_FRAG, o->timer, 1);
     o->timer = (o->timer + 1) & 0xFF;
-    if (o->timer & 1 && --o->aux <= 0) { o->fate = 5; SOUND(0x35); return; }   /* life out: A54D */
+    if (o->timer & 1 && --o->aux <= 0) { o->fate = 5; SFX(5, 0x2B); return; }   /* life out: A54D */
     int landed = en_fall4(o, 4, -4, k_x0, 1);         /* E7B7, probe $13 / $14 */
     if (landed == 1) {
         int r = en_rng4_mix(2, 3, 2) & 1;              /* $E6 += $E7 (carry 0) */
@@ -89,7 +89,7 @@ static void hat_burst(Obj *o)
         W(O_HP + s, 1);                   /* $C4: hp 1 */
     }
     o->fate = 5;                          /* A54D: type $01 sub $42 (no drop), sound $2B */
-    SOUND(0x35);
+    SFX(5, 0x2B);
 }
 static void hat_fire(Obj *o)
 {
@@ -455,7 +455,7 @@ static void pod(Obj *o)
         class5(o, 0x56, 4);               /* shape bit 6 clear, tables nonzero: shots tink */
         W(O_INBOX + o->slot, 0);
         en_anim_hold(o, 0x79, 0);
-        if (++o->timer >= 120) { o->phase = PD_WAKE; o->aux = 0; }
+        if (++o->timer >= 120) { o->phase = PD_WAKE; o->aux = 0; SFX(5, 0x37); }
         break;
     case PD_WAKE: {
         class5(o, 0x56, 4);               /* shape bit 6 clear, tables nonzero: shots tink */
@@ -515,7 +515,7 @@ static void dropper(Obj *o)
     case 0: o->phase = DR_HANG; /* fall through */
     case DR_HANG:
         en_anim(o, 0x1D, 0, 1);
-        if (dx_player(o) < 48) { o->phase = DR_FALL; o->vy = 0x100; }
+        if (dx_player(o) < 48) { o->phase = DR_FALL; o->vy = 0x100; SFX(5, 0x3B); }
         break;
     case DR_FALL:
         en_anim(o, 0x1E, 0, 1);
@@ -526,7 +526,7 @@ static void dropper(Obj *o)
         o->vx = 0;
         if (en_fall4(o, 8, -8, k_x7, 2) == 1) {
             o->vx = o->right ? 0x200 : -0x200;
-            if (en_walk4(o, 8, k_y7, 2)) { o->phase = DR_BLAST; o->timer = 0; o->vx = 0; }
+            if (en_walk4(o, 8, k_y7, 2)) { o->phase = DR_BLAST; o->timer = 0; o->vx = 0; SFX(5, 0x2B); }
         }
         break;
     }
@@ -565,7 +565,7 @@ static void thrower(Obj *o)
         int v = o->vx;
         int l = en_fall4(o, 6, -6, k_x5, 2);
         o->vx = v;
-        if (l == 1 || en_walk4(o, 6, k_y5, 2)) { o->phase = RT_SHATTER; o->timer = 0; o->vx = o->vy = 0; }
+        if (l == 1 || en_walk4(o, 6, k_y5, 2)) { o->phase = RT_SHATTER; o->timer = 0; o->vx = o->vy = 0; SFX(5, 0x2B); }
         return;
     }
     if (o->phase == RT_SHATTER) {

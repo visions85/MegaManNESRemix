@@ -7,7 +7,7 @@
  * - With nothing out, the block in front (probe x +8 facing right / -9 left,
  *   at Mega Man's y) blinks (its sprite over it every other 4 frames, record
  *   x +16, y +15). B with energy left lifts it: its cells become air and it
- *   is held 26 px above Mega Man (no cost, no sound, no pose; MM1's carrying
+ *   is held 26 px above Mega Man (no cost, MM1's sound $17, no pose; MM1's carrying
  *   pose has no MM6 counterpart).
  * - B again with 2 units left throws it: x +16, y -16, 3.A0 forward and 3.00
  *   up, gravity 00.40 (cost 2, the shooting pose, no sound as in MM1). A wall ahead, the floor
@@ -113,12 +113,14 @@ static int fire(int k)
     wpn1_guts_take(bx, by);                                        /* lift: no cost */
     int s = wpn_spawn(k, block_kind(), x, y - 26, right, 0, wpn_hitbox(32, 32), 1, 7);
     if (s >= 0) W(0x060D + s, HELD);
+    WSOUND(1, 0x17, 0);                                            /* guts_block_pickup */
     return 0;
 }
 
 static void shatter(Shot *o)
 {
     wpn_mask_clear(MASK);
+    WSOUND(1, 0x17, 0x36);
     wpn1_quarters(o->k, quarter_kind(), wpx(o->x) - 16, wpx(o->y) - 16, o->right, 0xE2);
     o->fate = 2;
 }

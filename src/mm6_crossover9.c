@@ -28,6 +28,7 @@
  * the rows of the page the camera is on, and leaves a row the page does not use as it is: the page left behind is
  * still in view while a room change scrolls. */
 #include "mm6_crossover9.h"
+#include "mm6_music10.h"   /* [MM10] */
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
@@ -276,7 +277,7 @@ int mm6_crossover_set_mm10_dir(const char *dir)
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path) mm6_en10x_load(path);   /* its objects */
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) mm6_music10_load(path);   /* its objects, its sounds */
                 any = 1;
                 break;
             }

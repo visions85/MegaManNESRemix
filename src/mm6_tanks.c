@@ -45,6 +45,7 @@
 #include "mm6_exit.h"
 #include "mm6_proto.h"
 #include "mm6_music9.h"
+#include "mm6_music10.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
 #include "cyc_core.h"
@@ -469,7 +470,8 @@ static int on_pickup(uint16_t addr)
     W(0x06A1, R(0x06A1) - 1);                                       /* MM6's INC puts it back (never 10 here) */
     if (k >= MM6_TANK_SCREW_S) {
         mm6_shop_add_screws(k == MM6_TANK_SCREW_L ? 20 : 2);
-        if (mm6_music9_sfx(SE9_GET_SCREW)) W(0xDC, 0xFF);           /* not MM6's $2F, asked for just before */
+        const int m10 = mm6x_is_mm10(mm6_crossover_current()) && mm6_music10_ready();   /* [MM10] its own in its stages */
+        if (m10 ? mm6_music10_sfx(SE10_GET_SCREW) : mm6_music9_sfx(SE9_GET_SCREW)) W(0xDC, 0xFF);   /* not MM6's $2F, asked for just before */
         return 0;
     }
     uint8_t *c = count_of(k);

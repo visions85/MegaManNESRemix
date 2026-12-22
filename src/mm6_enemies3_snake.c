@@ -369,6 +369,7 @@ static void big_snakey(Obj *o)
         }
         int j = en_spawn(o->stage, o->kd->type, page * 256 + k_ex[i], k_ey[i], 0);
         if (j >= 0) W(O_PHASE + j, SN_EXPLODE);
+        if (!(i & 3)) SFX(3, 0x27);
         o->aux = i + 1;
         return;
     }

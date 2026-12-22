@@ -171,6 +171,7 @@ static void ai_flash(Obj *o)
         en_hold(o, BOSS_FLASH_5A + 3 + c / 7);
         if (++o->aux >= 28) {                                 /* anim 7: Time Stopper */
             o->phase = STOPPER; o->aux = 0; o->timer = 0;
+            SFX(2, 0x21);
             o->vx = o->vy = 0;
             freeze_player(o);
             W(0x0360, 0x20); W(0x46, 1);                      /* backdrop white for one frame */

@@ -419,7 +419,7 @@ static void bomb(Obj *o)
     int hit = o->vy > 0 && solid4(o, 0, 0);
     if (!hit) { o->x += o->vx; hit = solid4(o, o->vx > 0 ? 4 : -4, 0); }
     en_anim(o, 0x39, R(0xF3), 1);
-    if (hit) { o->phase = BURST; o->timer = 0; W(O_INBOX + o->slot, 0); return; }
+    if (hit) { SFX(4, 0x28); o->phase = BURST; o->timer = 0; W(O_INBOX + o->slot, 0); return; }
     en_take_hits(o);
 }
 static void escaroo(Obj *o)
@@ -463,6 +463,7 @@ static void escaroo(Obj *o)
         o->hidden = 1; o->cls = 0; W(O_INBOX + o->slot, 0);
         if (++o->timer >= 8) {
             o->timer = 0;
+            SFX(4, 0x28);
             child(o, FX, base + 160 + (int)(rnd(o, o->aux) % 96), 96 + (int)(rnd(o, o->aux + 9) % 64), 0, 0, 0);
             if (++o->aux >= 5) o->fate = 2;
         }

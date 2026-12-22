@@ -376,7 +376,7 @@ State (all in CPU RAM for savestates/netplay): `$06B0-$06B7` MM2 energies ($80 =
     `$05DF`=$FC, facing flipped, `$03CE` from 38:9117, sound $27) instead of being deleted. Crash Bomber
     is left out (MM2 attaches it).
 - Known differences: Air deflect puff and Crash frame 3s dropped (tile budget); the screen still scrolls during
-  Time Stopper (as in MM2: its game_mode 1 freezes objects only, the MM2 recomp scrolls while frozen); Leaf Shield's falling leaf ($3B) on deflect not shown (MM6 bounces it); MM6 sounds
+  Time Stopper (as in MM2: its game_mode 1 freezes objects only, the MM2 recomp scrolls while frozen); Leaf Shield's falling leaf ($3B) on deflect not shown (MM6 bounces it); sounds: MM2's own (../STAGE_SOUNDS.md)
   instead of MM2's for charge/fire/bursts; piercing through MM2 enemies decided by the shot nibble;
   Crash Bomber attaches to MM6 shields but not to MM2 zero-damage enemies;
   MM2 weapon ownership comes from the beaten-boss record (no save yet); coop hides page 2.
@@ -436,8 +436,7 @@ State (all in CPU RAM for savestates/netplay): `$06B0-$06B7` MM2 energies ($80 =
   pending hit land; Rain Flush hits each object once ($E2) and keeps it stopped while the rain lasts.
   Neither runs during the weapon-get screen or on platform objects; MM2's Time Stopper (W_FROZEN 1) is
   unchanged.
-- Known differences: sounds are MM6's ($23 fire, $36 explosion / pop, $58 Flash Stopper, $27 tink; no
-  rain loop sound); the charging Pharaoh ball is harmless; Wire's Mega Man keeps MM6's falling pose
+- Sounds: MM4's own (../STAGE_SOUNDS.md). Known differences: the charging Pharaoh ball is harmless; Wire's Mega Man keeps MM6's falling pose
   while pulled and A still jumps while the hook rises; turning arcs of the Dive Missile use 22.5-degree
   steps with MM6 sine speeds; Balloon flicker is every other frame.
 
@@ -490,7 +489,7 @@ State (all in CPU RAM for savestates/netplay): `$06B0-$06B7` MM2 energies ($80 =
 - Host controls (mm6_host.c, L/R cycling and the buster button): `mm6_weapons_busy`, `_cycle`,
   `_leave`, `_equip`. MM5 weapons are named `$A0 + j` in the cycle (distinct values for `equip`), as
   `$0699` alone cannot tell them apart.
-- Known differences: sounds are MM6's ($23 fire, $36 explosion, $58 Gravity Hold); Gravity Hold's
+- Sounds: MM5's own (../STAGE_SOUNDS.md). Known differences: Gravity Hold's
   white flash only in MM6/MM2/MM3 stages (MM4/MM5 stage palette runtimes own `$0360`); Charge Kick
   leaves contact damage MM6's; Super Arrow's stuck end and the shards' end are no puff; the menu
   icons are sprite frames, not MM5's BG icons.

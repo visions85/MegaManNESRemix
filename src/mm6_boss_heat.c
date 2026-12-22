@@ -49,6 +49,7 @@ static void ai_heat(Obj *o)
             static const int wait[3] = {31, 62, 93};
             o->timer = wait[R(0xDF) % 3];
             o->phase = FLAME; o->aux = 0;
+            SFX(2, 0x38);
         }
         break;
     case FLAME:                                               /* $52 anims 0-1, 3 f each */
@@ -58,6 +59,7 @@ static void ai_heat(Obj *o)
             o->hitbox = (uint8_t)en_hitbox(48, 16);
             o->timer = dist_to_player(o) / 4 + 10;
             o->phase = WINDUP; o->aux = 0;
+            SFX(2, 0x38);
         }
         break;
     case WINDUP:                                              /* anims 3,4,5 then 6-8 looping, 4 px/f */

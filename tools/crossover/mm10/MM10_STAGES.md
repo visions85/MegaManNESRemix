@@ -21,10 +21,10 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | | |
 |---|---|
 | Blade Man (st01, crossover stage 131) | terrain, ladders, spikes, rooms, restarts, boss doors: all 24 pages draw; the climb from page 5 to 6 (the block-set split) works. Not played from start to finish |
-| Blade Man's enemies, items, seesaws, the Fort mini-boss | in (`src/mm6_blade10x.h`; below). Not done: the Commando-bomb blocks, real HP, MM10's sounds and mini-boss music, colours checked against the Wii game |
-| Blade Man himself | in (`ai_blade10`, below): MM6's boss room, intro and bar; fought and beaten on screen; beaten, he gives Triple Blade. Not done: MM10's music and sounds, the weakness chart |
+| Blade Man's enemies, items, seesaws, the Fort mini-boss | in (`src/mm6_blade10x.h`; below). Not done: the Commando-bomb blocks, real HP, colours checked against the Wii game. Sounds: MM10's own (MM10_SOUND.md); the mini-boss keeps the stage song |
+| Blade Man himself | in (`ai_blade10`, below): MM6's boss room, intro and bar; fought and beaten on screen; beaten, he gives Triple Blade. MM10's boss song and sounds (MM10_SOUND.md). Not done: the weakness chart |
 | Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Not done: weaknesses |
-| Music | not started: MM6's stage and boss music stand in |
+| Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
 | The other seven stages, the castle | not started |
 
@@ -109,7 +109,7 @@ MM10's stage kinds are game 9's. The AI and its numbers are in the comment above
 - His air and dive pictures have their origin at his middle, as MM10's do (k_type `free`), so his box is centred on him
   everywhere. Colours: rows 2 / 3 = black, white, magenta / black, orange, white.
 - Room: the walls are the page's border columns (16 / 240, as Concrete Man's), the ceiling and floor are probed.
-- **Differences:** the throw and landing sounds are MM9's shot and landing; the 36-frame invulnerability some weapons get
+- **Differences:** (sounds: MM10's blade throw $3F, Normal's, and wall landing $4E; MM9's shot / landing without MM10's archive); the 36-frame invulnerability some weapons get
   in MM10 is not there (not decoded which).
   MM10's "mode 3" (a floor dash after the dive) is left out. Not seen on screen: a turn-back after a hit.
 
@@ -129,9 +129,9 @@ palette 3, $802EE980: $FFFE, $B83E).
 - New B press, 1 of 28 units a volley; only when the last volley is all gone. Three blades from 21 px ahead, 11 above his
   feet, straight on at $580: level, 16.9 and 33.75 degrees up, or, jumping, down. Through terrain; off screen + 4 px gone.
 - Box 6 x 6, power 2; a boss takes 1 (none is weak to it yet). An enemy it kills does not stop it; a shield sends it back
-  up, harmless (MM9's reflect sound).
+  up, harmless (MM10's reflect sound $3E).
 - **Differences:** MM10 lets one volley hit a boss twice (blade ranks against his invulnerable frames); here the first
-  blade takes his 20 frames. The throw sound is MM9's shot (MM10's own is effect 2). No menu icon was found in MM10's
+  blade takes his 20 frames. The throw sound is MM10's own (effect 2; MM9's shot without its archive). No menu icon was found in MM10's
   files: the icon is the steep blade's picture (MM10 frame 0).
 
 - **Saving:** save file version 23 (`src/mm6_save.c`) adds file byte 116, `mm6_weapons_mm10()` (bit 0 Triple Blade);

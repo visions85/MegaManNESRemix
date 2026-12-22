@@ -1,0 +1,73 @@
+# Sound effects: every stage and weapon plays its own game's
+
+Rule: a **stage** (MM1-5, 9, 10) plays its own game's sounds for Mega Man, doors, bars, hits, enemies, bosses and
+gimmicks. A **weapon** plays its own game's sounds in any stage. MM6's stages and weapons keep MM6's.
+MM9 / MM10: `mm10/MM10_SOUND.md` (and `k_wii_se` in src/mm6_music.c).
+
+## How (src/mm6_music.c)
+
+- `mm6_music_fx(game, id)`: effect `id` of MM1-5's own driver. When the music already runs on that driver (`S`) the
+  effect goes there and takes channels from the music by the game's own priorities; otherwise a second, effects-only
+  driver instance (`X`, own APU voice, own savestate record `mm6.musicfx`) plays it, and the music mutes the channels
+  it holds. Only one instance, so two games' effects cannot overlap on it (the later game wins).
+- `mm6_music_stage_sound(mm6id)`: MM6's id mapped to the current stage's game (table `k_nes_se`). MM6's own requests
+  (`$DC` / C8B2) go through it in `on_request`. Off in MM6's title, select and boss intro (`X.song`), weapon-get and
+  post-stage screens.
+- `mm6_music_game_sound(game, mm6id)`: the same for a named game (a boss's hits play his own game's).
+- In enemy code: `SOUND(mm6id)` = by stage, `SFX(game, id)` = that game's effect. In weapon code: `WSOUND(game, id, mm6id)`
+  (MM6's as the fallback), firing sounds in `wpn_fire_sound` (src/mm6_weapons.c).
+- A tick sends the driver at most one track or effect, so several requests in a frame are played on successive frames.
+
+## MM6's ids by stage
+
+| MM6 | what | MM1 | MM2 | MM3 | MM4 | MM5 |
+|---|---|---|---|---|---|---|
+| $23 | buster | 14 | 24 | 15 | 21 | 1A |
+| $24 | landing | 19 | 29 | 13 | 23 | 1B |
+| $25 | hurt | 16 | 26 | 16 | 24 | 1C |
+| $26 | death (MM1: boss 12, Mega Man 31) | 12 / 31 | 41 | 17 | 25 | 1D |
+| $27 | deflect | 1D | 2D | 19 | 2B | 1E |
+| $28 | charged shot, full / half | MM6 | MM6 | MM6 | 3D / 21 | 21 / 20 |
+| $29 | charging | MM6 | MM6 | MM6 | 22, then 27 every 8 f | 22 |
+| $2F | 1-up, tank | 32 | 42 | 14 | 1F | 24 |
+| $30 | boss door | 24 | 34 | 1D | 2C | 25 |
+| $31 | bar tick | 18 | 28 | 1C | 29 | 26 |
+| $35 | hit | 1B | 2B | 18 | 26 | 2A |
+| $36 | explosion | 12 | 2B | 32 | 28 | 2C |
+| $37 | beam in | 20 | 30 | 34 | 33 | 2D |
+| $3A | beam out | 20 | 3A | 34 | 41 | 35 |
+| $3B | appearing block | 13 | 3C | 27 | - | 39 |
+| $3C | into water | silent | 3B | 1F | 1E | 3A |
+
+A killed enemy adds MM4 $27 / MM5 $2B (`take_hits`). MM1-3, 9 and 10 have no charge, so MM6's hum and shot stay there,
+and `hum_frame` ends the hum when the charge does (it loops until another MM6 sound replaces it). MM6's weapons and the
+Rush adaptors keep MM6's sounds everywhere.
+
+## Enemies and bosses (`SFX`)
+
+- MM2: Heat Man 38, Air Man 3F, Flash Man 21, Metal Man 23; Fly Boy 39, Sniper Armor lands 21 / shots 25, Sniper Joe,
+  Met, Shotman 25, Quick beams 27, press 21, Friender and Anko dying 2B.
+- MM3: Magnet Man 2A, Shadow Man 2E, Hard Man 30; cannon 1E, Bikky 20, Wanaan 22, block rows 23 (Magnet, Wily 1), Nitron
+  bomb 24, Nutton 25, Elec'n 26, Penpen Maker / Big Snakey / Proto Man's walls 27, walking bomb 18. The ? box is silent.
+- MM4: multi-explosions 28 (Drill Man's mine, Dive's bomb, Escaroo, Ring's machines), hopping platform 31, rain 18.
+- MM5: Charge Man 42, explosions 2B, lift 31 (loops) / 32, muscler 36, pod 37, arm 38, dropper and diver 3B, gunner 3C,
+  walker 3D, gravity zones 3F, hopper 45, crawling cannon 47 / 48.
+- MM1's and the castles' were already in place (`mm6_music_mm1_sfx`, `_mm5_sfx`, `_mmN_scene`).
+
+## Weapons
+
+Firing: Atomic Fire 38, Air Shooter 3F, Bubble / Quick / Crash 24, Metal Blade 23, Time Stopper 21, Leaf Shield (31 while it
+turns); Magnet 2A, Gemini 2B, Spark 2D, Shadow 2E, Needle / Hard / Snake / Rush 15, Top Spin 2C; Flash Stopper 17
+(pellets 21), Rain 18, Drill 1A, Pharaoh 1B, Ring 19, Dust / Dive / Balloon 21, Wire 32, Skull silent; Gravity Hold 44,
+Water Wave 40, Power Stone 43, Gyro 41 (again every 36 f), Star silent, Charge Kick 23, Napalm / Crystal / Arrow / Beat
+1A; Rolling Cutter 25, Super Arm 17 (lift), Ice 2A, Bomb 12 (burst), Fire 2E, Thunder 1E, Magnet Beam 13. The Items are
+silent. Others: Atomic Fire charging 35-37, Crash Bomb sticks 2E / shield 2D / bursts 2B, Drill and Dive explode 28,
+Pharaoh thrown full 3E, Napalm bursts 2B, Beat comes 3E.
+
+## QA
+
+- `MM6_MUSIC_DEBUG=1`: every effect with its frame ("(fx)" = on the effects-only instance); `=4` adds MM6's requests.
+- `MM6_NES_SOUNDS_OFF=1`: the stage table off. `MM6_FX_TEST=G` plays every effect of game G, `=G:ID` one.
+- The stage sounds replace work MM6's sound code did, so a busy frame that lagged may not lag now: 40+ of the 254
+  `x-*` routes drift from older pictures. With MM6's requests kept running beside the new sounds, 115 of the 116 rechecked
+  routes were pixel-identical (2026-12-21); the stock MM6 routes are identical in picture (168/168).

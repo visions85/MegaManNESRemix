@@ -171,6 +171,7 @@ static void hopper(Obj *o)
                 int big = pat == 0 || pat == 4 || pat == 6 || pat == 7;
                 o->vx = big ? 0x150 : 0x1A1;
                 o->vy = -(big ? 0x400 : 0x4E5);
+                SFX(4, 0x31);
                 hops = (hops - 1) & 7;
             } else if (ph == 5 && !hops) { hops = k_hops[pat]; o->right ^= 1; }
         }

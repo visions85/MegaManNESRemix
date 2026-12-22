@@ -312,7 +312,7 @@ static void wanaan(Obj *o)
         /* fall through */
     case WN_RISE:
         o->y -= 3 << 8;
-        if (--o->aux <= 0) { o->phase = WN_SINK; o->aux = 16; }
+        if (--o->aux <= 0) { o->phase = WN_SINK; o->aux = 16; SFX(3, 0x22); }
         break;
     case WN_SINK:
         o->y += 2 << 8;

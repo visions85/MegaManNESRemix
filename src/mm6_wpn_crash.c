@@ -81,7 +81,7 @@ static void bomb(Shot *s)
     case FLY: {
         int px = wpx(s->x) + (s->right ? 6 : -6), py = wpx(s->y);
         if (wpn_solid(px, py - 8) || wpn_solid(px, py + 8)) {
-            SOUND(0x2E);
+            WSOUND(2, 0x2E, 0x2E);
             s->shot = 0; s->phase = STUCK; s->timer = 0x7E; s->aux = 0; s->anim = 1;
             return;
         }
@@ -89,6 +89,7 @@ static void bomb(Shot *s)
         s->anim = 0;
         if (shielded(s)) {                                     /* MM2: attach, fuse $38 */
             s->shot = 0; s->phase = STUCK; s->timer = 0x38; s->aux = 0; s->anim = 1;
+            WSOUND(2, 0x2D, 0x2E);
         }
         return;
     }
@@ -100,7 +101,7 @@ static void bomb(Shot *s)
         return;
     default:
         s->shot = 0; s->anim = 5;
-        if ((s->timer & 7) == 0) { SOUND(0x35); burst(s); }
+        if ((s->timer & 7) == 0) { WSOUND(2, 0x2B, 0x35); burst(s); }
         if (s->timer-- == 0) s->fate = 2;                      /* hp below 0: gone */
         return;
     }

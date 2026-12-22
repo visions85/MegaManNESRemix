@@ -2,7 +2,7 @@
  * bank $1C, player_top_spin $D991; MM3_WEAPONS.md). No shot objects: it all
  * runs in fire(), which the framework calls every frame while it is selected.
  * - A new B press while airborne (MM6 player state $94 = 7), with energy and
- *   not already spinning, starts the spin. No cost to start; MM6 sound $23.
+ *   not already spinning, starts the spin. No cost to start; MM3's sound $2C.
  * - Spinning: every frame, Mega Man's MM6 hitbox against each object in
  *   slots 8-$15 (MM6 box test, as its contact damage). Skipped: intangible /
  *   item classes, and the ones that would bounce a shot (classes 2/6/8, a
@@ -104,7 +104,7 @@ static int fire(int k)
         if (!air || !(wpn_buttons_new() & 0x40) || wpn_energy(k) < 0) return 0;
         W(M_ON, 1); W(M_RECOIL, 0); W(M_CNT, 0); W(W_CHARGE, 0);
         W(W_TIMER, R(O_FLAGS) & 0x40);
-        SOUND(0x23);
+        WSOUND(3, 0x2C, 0x23);
     }
     int pad = wpn_buttons_held();
     if (!R(M_RECOIL) && (pad & 0x03)) W(W_TIMER, pad & 0x01 ? 0x40 : 0);

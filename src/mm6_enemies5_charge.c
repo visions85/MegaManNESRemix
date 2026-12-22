@@ -85,6 +85,7 @@ static void multi_expl(Obj *o, int contact)
     W(O_INBOX + o->slot, 0);
     class5(o, 0x8C, contact);                             /* $2F / $8C: tables 0, shots pass */
     o->hitbox = (uint8_t)en_hitbox(30, 28);
+    if (!o->timer) SFX(5, 0x2B);
     en_anim(o, 0x42, o->timer, 0);
     if (o->aux < 9 && m && (o->timer == 0 || !(o->timer & 1))) {
         for (int k = 0; k < (o->timer ? 2 : 1) && o->aux < 9; ++k, ++o->aux) {
@@ -152,7 +153,7 @@ static void flier(Obj *o)
  * 2.00, life 240), fires 3 shots $55 (anim $9D, shape $87: contact 3) from y - 4 at angles
  * 2 / 4 / 6 (10 / 12 / 14 facing left), row $40 (2.5), then stands 60 frames. Shots $55:
  * tables 0, shots pass, but Power Stone tinks and Water Wave / Star Crash delete them
- * (wiped5 / class5). Life out: the harmless $2F multi-explosion. MM5's sound $3D on opening: none here.
+ * (wiped5 / class5). Life out: the harmless $2F multi-explosion. Sound $3D on opening.
  * RAM: phase = open | turning << 1 | anim frame count << 2; timer = the pause; aux = life. */
 enum { SW_SHOT = 0x80, SW_EXPL = 0x81 };
 static void walker(Obj *o)
@@ -185,6 +186,7 @@ static void walker(Obj *o)
         if (!open && abs(pdx(o)) < 0x50 && abs(pdy(o)) < 0x28) {
             open = 1; cnt = 0;
             o->aux = 240;
+            SFX(5, 0x3D);
             o->vx = o->right ? 0x200 : -0x200;
             for (int i = 0; i < 3; ++i) {
                 int s = spawn_role(o, SW_SHOT, px(o->x), px(o->y) - 4, o->right);

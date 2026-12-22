@@ -12,10 +12,11 @@
  *    here the boss's 20 frames take the first blade only. The sound is MM9's shot (MM10's own is its effect 2). */
 #include "mm6_weapons_ai.h"
 #include "mm6_music9.h"
+#include "mm6_music10.h"   /* MM10's own sounds */
 #include <stdlib.h>
 
 enum { O_TYPE = 0x03A0, O_CLASS = 0x0583 };
-#define PLAY(id, mm6) do { if (!mm6_music9_sfx(id)) SOUND(mm6); } while (0)
+#define PLAY(id10, id9, mm6) do { if (!mm6_music10_sfx(id10) && !mm6_music9_sfx(id9)) SOUND(mm6); } while (0)   /* MM10's, else MM9's, else MM6's */
 
 static int pressed(void) { return wpn_buttons_new() & 0x40; }
 static int strike(int t, uint8_t shot)                 /* (as mm6_wpn9.c: a deflecting object gets the hit too; 0 = shielded) */
@@ -46,7 +47,7 @@ static int blade_fire(int k)
     }
     if (!n) return 0;
     wpn_use(k, 1);
-    PLAY(SE9_SHOT, 0x23);
+    PLAY(SE10_T_BLADE, SE9_SHOT, 0x23);                   /* (MM10: $8007A9F8) */
     return 1;
 }
 static void blade_shot(Shot *o)
@@ -62,7 +63,7 @@ static void blade_shot(Shot *o)
     if (t < 0) return;
     if (strike(t, o->shot)) { o->phase = 1; o->aux = t; if (t < 8) o->fate = 2; return; }
     o->phase = 2; o->vx = o->vx < 0 ? 0x580 : -0x580; o->vy = -0x420; o->right = !o->right;   /* (MM10: $8007AE10) */
-    (void)mm6_music9_sfx(SE9_REFLECT);
+    if (!mm6_music10_sfx(SE10_REFLECT)) (void)mm6_music9_sfx(SE9_REFLECT);   /* ($8007B06C) */
 }
 static int blade_set(void) { return R(W_MISC) & 1; }
 

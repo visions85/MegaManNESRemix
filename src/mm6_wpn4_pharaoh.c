@@ -29,6 +29,7 @@ static int throw_shot(int k, int kind, int cost)
     if (ud) wpn_set_speed(s, right ? 0x389 : -0x389, ud & 0x08 ? -0x389 : 0x389);
     else wpn_set_speed(s, right ? 0x500 : -0x500, 0);
     wpn_use(k, cost);
+    WSOUND(4, kind == K_FULL ? 0x3E : 0x1B, 0x23);       /* 3C:$9141 */
     return 1;
 }
 
@@ -73,5 +74,5 @@ static void shot(Shot *o)
     if (wpx(o->y) < 4 || wpx(o->y) > 0xEC) o->fate = 2;
 }
 
-static const WpnDef k_def = {fire, shot, 0, 0, 0};
+static const WpnDef k_def = {fire, shot, 1, 0, 0};
 const WpnDef *mm6_wpn4_pharaoh(void) { return &k_def; }

@@ -99,7 +99,7 @@ static int my_child(const Obj *o, int s, int role)
  * 16 x 116; $46 shape $03: 120 x 20): $06 flips him when he is right of it (x >= zone),
  * $07 when he is left of it, $08 when he is above it (y < zone); else normal gravity.
  * The flip flag is the framework's (en5_set_flipped); the player's inverted physics are
- * Gravity Man's worker's. MM5 plays sound $3F on a change (no MM6 counterpart: none).
+ * Gravity Man's worker's. Sound $3F on a change.
  * phase = G_INIT | box index (0: 16x60, 1: 16x116, 2: 120x20) | $10 drawn. */
 enum { G_INIT = 0x40 };
 static void zone(Obj *o)
@@ -117,6 +117,7 @@ static void zone(Obj *o)
     int x = pl_x(), y = pl_y();
     if (abs(x - px(o->x)) >= b[0] || abs(y - px(o->y)) >= b[1]) return;
     int f = o->kd->type == 0x06 ? x >= px(o->x) : o->kd->type == 0x07 ? x < px(o->x) : y < px(o->y);
+    if (f != en5_flipped()) SFX(5, 0x3F);
     en5_set_flipped(f);
 }
 
@@ -127,7 +128,7 @@ static void zone(Obj *o)
  * (probe $0F: y+28 at x -15 / 0 / +15) and the terrain-checked x move (probe $12: x+-16,
  * rows -27 -12 3 18 27; a wall turns it round); landed -> LAND. STOMP: hangs 10 frames
  * (at 4 left: the effect $01 sub $3B at its position), then drops 4 px/f (no gravity)
- * until it lands. LAND: anim $3A (sound $36: none in MM6), at phase 3's step -> WAIT 42.
+ * until it lands. LAND: anim $3A (sound $36), at phase 3's step -> WAIT 42.
  * hp 13, contact 8, shape $EE. aux = the wait length. Child: effect (anim $3B, once). */
 enum { PM_WAIT = 0, PM_AIR, PM_STOMP, PM_DROP, PM_LAND, PM_FX = 0x80 };
 static void muscler_fx(Obj *o)
@@ -157,7 +158,7 @@ static void muscler(Obj *o)
         if (angle16(o) == 8) { o->phase = G_INIT | PM_STOMP; o->timer = 10; break; }
         int landed = en_fall4(o, 28, -28, k_xs, 3) == 1;
         if (en_walk4(o, 16, k_ys, 5)) { o->vx = -o->vx; o->right = o->vx > 0; }
-        if (landed) { o->phase = G_INIT | PM_LAND; o->timer = 0; }
+        if (landed) { o->phase = G_INIT | PM_LAND; o->timer = 0; SFX(5, 0x36); }
         break;
     }
     case PM_STOMP:
@@ -171,7 +172,7 @@ static void muscler(Obj *o)
     case PM_DROP:                                          /* E747: 4 px/f down, terrain-checked */
         en_anim_hold(o, 0x39, 1);
         o->vy = 0x400;
-        if (en_fall4(o, 28, -28, k_xs, 3) == 1) { o->phase = G_INIT | PM_LAND; o->timer = 0; }
+        if (en_fall4(o, 28, -28, k_xs, 3) == 1) { o->phase = G_INIT | PM_LAND; o->timer = 0; SFX(5, 0x36); }
         break;
     case PM_LAND: {
         int d = anim_tick(o, 0x3A);
@@ -186,7 +187,7 @@ static void muscler(Obj *o)
 /* ---- $23 swinging arm (1C:95A8) ----------------------------------------------
  * Indestructible, its body harmless (shape $01 without the contact bit). Anim $4C (10
  * phases) loops; on the last frame of phase 9 it flips its hflip, so the next swing goes
- * to the other side (sound $38 at phase 2: none in MM6). The hurt point is the arm's tip:
+ * to the other side (sound $38 at phase 2). The hurt point is the arm's tip:
  * MM5 moves its position by dy $9635[p] (down; up when mounted upside down, code $0F /
  * flags $C8) and dx $963F[p] (right with hflip, else left) and tests the player against
  * shape $01 (14 x 18), contact 4. Here an invisible child at that point (class $D, contact
@@ -216,6 +217,7 @@ static void arm(Obj *o)
     int d = anim_tick(o, 0x4C), len = 10 * d, t = o->timer;
     en_anim(o, 0x4C, t, 1);
     int p = (t / d) % 10;
+    if (t == 2 * d) SFX(5, 0x38);
     if (t == len - 1) o->right = !o->right;
     o->timer = (t + 1) % len;
     /* the tip */

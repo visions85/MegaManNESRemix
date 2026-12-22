@@ -1701,7 +1701,7 @@ static int take_hits(Obj *o)
                 o->phase = EN5_FALL_UP; o->timer = 0; o->vx = o->vy = 0; o->cls = 0;
                 return 2;
             }
-            o->fate = 1; return 2;
+            SFX(5, 0x2B); o->fate = 1; return 2;
         }
         return 1;
     }
@@ -1724,7 +1724,7 @@ static int take_hits(Obj *o)
         if (!dmg || o->kd->hp >= 0x7F || (w == 1 && !o->kd->buster)) return 0;
         o->flash = 1; SOUND(0x35);
         o->hp -= dmg;
-        if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
+        if (o->hp <= 0) { o->hp = 0; SFX(4, 0x27); o->fate = 1; return 2; }
         return 1;
     }
     if (o->kd->game == 3) {
@@ -1810,6 +1810,8 @@ int en_boss_hits(Obj *o)
         fprintf(stderr, "[enemies] boss hit stage %d shot $%02X hp %d -> %d%s\n", o->stage, v, hp, o->hp, r == 2 ? " killed" : "");
     return r;
 }
+/* the hit sounds are the boss's own game's, in the rematch hub too */
+static void boss_sound(int game, uint8_t id) { if (!mm6_music_game_sound(game, id)) SOUND(id); }
 static int boss_hits(Obj *o)
 {
     const Mm2Boss *b = boss_def(o->stage);
@@ -1835,7 +1837,7 @@ static int boss_hits(Obj *o)
         else if (i1 >= 0 && i1 < 8) dmg = b->dmg1[i1];
         else if (w == 0xE) dmg = BB;
         else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
-        mm6_music_mm1_sfx(0x1B);
+        boss_sound(1, 0x35);
         W(0x0640, b->iframes ? b->iframes : 30); W(0x063F, 2); o->flash = 1;
         o->hp -= dmg;
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
@@ -1855,8 +1857,8 @@ static int boss_hits(Obj *o)
         else if (w == 0xE && (d5 = mm6_weapons_mm5_damage(b->body, v)) >= 0) dmg = d5 & 0x7F;
         else if (w == 0xE) dmg = 1;
         else dmg = (w == 0x9 || w == 0xC) ? 0 : 1;
-        if (!dmg) { SOUND(0x27); return 0; }
-        SOUND(0x35); W(0x0640, 48); W(0x063F, 2); o->flash = 1;
+        if (!dmg) { boss_sound(bg, 0x27); return 0; }
+        boss_sound(bg, 0x35); W(0x0640, 48); W(0x063F, 2); o->flash = 1;
         o->hp -= dmg;
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
@@ -1868,8 +1870,8 @@ static int boss_hits(Obj *o)
         else if (w == 1) dmg = (v & 0x0F) >= 3 ? 3 : 1;
         else if (td >= 0) dmg = td;
         else dmg = (w == 0x9 || w == 0xC) ? 0 : 1;
-        if (!dmg) { SOUND(0x27); return 0; }
-        SOUND(0x35); W(0x0640, b->iframes); W(0x063F, 2); o->flash = 1;
+        if (!dmg) { boss_sound(bg, 0x27); return 0; }
+        boss_sound(bg, 0x35); W(0x0640, b->iframes); W(0x063F, 2); o->flash = 1;
         o->hp -= dmg;
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
@@ -1889,8 +1891,8 @@ static int boss_hits(Obj *o)
         else if (w == 0xE) dmg = b->buster;
         else dmg = (w == 0x9 || w == 0xC) ? 0 : b->buster;
         if (dmg >= 0x80) dmg = 0;
-        if (!dmg) { SOUND(0x27); return 0; }
-        SOUND(0x35); W(0x0640, 48); W(0x063F, 2); o->flash = 1;
+        if (!dmg) { boss_sound(bg, 0x27); return 0; }
+        boss_sound(bg, 0x35); W(0x0640, 48); W(0x063F, 2); o->flash = 1;
         /* MM6's bar (3E:CF4A) draws hp + 1 units ($1B = all 28; $1C would draw an 8th
          * tile and run on): the body's hp is MM4's minus 1, so it starts and fills at
          * MM4's 28 and dies when MM4's would reach 0 (MM2's bosses do the same) */
@@ -1913,8 +1915,8 @@ static int boss_hits(Obj *o)
             dmg = m == 6 ? 0 : m == 1 ? BB * ((v & 0x0F) >= 3 ? 3 : (v & 0x0F) ? (v & 0x0F) : 1) : BB;
         }
         else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
-        if (!dmg) { SOUND(0x27); return 0; }
-        SOUND(0x35); W(0x0640, 28); W(0x063F, 2); o->flash = 1;
+        if (!dmg) { boss_sound(bg, 0x27); return 0; }
+        boss_sound(bg, 0x35); W(0x0640, 28); W(0x063F, 2); o->flash = 1;
         o->hp -= dmg;
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
@@ -1925,7 +1927,7 @@ static int boss_hits(Obj *o)
     else if (w == 0xE && (dmg = mm6_weapons_mm2_damage(-1, o->stage, v)) >= 0) {}   /* MM2 weapon: MM2's table */
     else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
     if (!dmg) return 0;
-    SOUND(0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;
+    boss_sound(bg, 0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;
     o->hp -= dmg;
     if (o->hp < 0) { o->hp = 0; o->fate = 4; return 2; }
     return 1;

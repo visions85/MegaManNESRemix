@@ -69,6 +69,7 @@ static void shot(Shot *o)
         if (wpx(o->y) >= py - 14) { o->fate = 2; return; }
         break;
     }
+    if (o->phase != HOOKED && !(R(0xF3) & 7)) WSOUND(4, 0x32, 0);   /* the reel, 3A:$8EEF */
     wpn_hit_once(o, 0xE1, W_MISC);
 }
 
@@ -88,5 +89,5 @@ static void draw(void)
     }
 }
 
-static const WpnDef k_def = {fire, shot, 0, 0, draw};
+static const WpnDef k_def = {fire, shot, 1, 0, draw};
 const WpnDef *mm6_wpn4_wire(void) { return &k_def; }

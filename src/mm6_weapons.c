@@ -492,7 +492,7 @@ int wpn_hit(int t, uint8_t shot)
 {
     if (s_foe) { if (t == 0 && shot) foe_hurt(); return t == 0 && shot; }
     int c = R(O_CLASS + t) >> 4;
-    if (c == 2 || c == 3 || c == 6 || c == 8) { SOUND(0x27); return 0; }   /* shields: MM4's tink */
+    if (c == 2 || c == 3 || c == 6 || c == 8) { if (!mm6_music_stage_sound(0x27)) SOUND(0x27); return 0; }   /* shields: MM4's tink */
     W(O_INBOX + t, shot);
     return 1;
 }
@@ -693,6 +693,22 @@ static void player_frameset(int y)
     if (len < R(O_ANIM_LEN)) W(O_ANIM_TIMER, 1);
     W(O_ANIM_LEN, len);
 }
+/* The firing sound of weapon k: its own game's, as that game's own code queues it (tools/crossover/STAGE_SOUNDS.md has the
+ * places). 0 = silent there. Weapons whose file is `silent` play theirs themselves (or have none); MM9 / MM10 weapons too. */
+static void wpn_fire_sound(int k)
+{
+    static const uint8_t k_fire[50] = {
+        0, 0x38, 0x3F, 0, 0x24, 0x24, 0x21, 0x23, 0x24,                         /* MM2: heat air wood bubble quick flash metal crash */
+        0x15, 0x2A, 0x2B, 0x15, 0x2C, 0x15, 0x2D, 0x2E, 0x15, 0x15, 0x15,       /* MM3: needle magnet gemini hard top snake spark shadow, Rush */
+        0, 0, 0,                                                                 /* MM2 Items */
+        0x17, 0x21, 0x1A, 0x1B, 0x19, 0x21, 0x21, 0, 0, 0x21,                   /* MM4: flash rain drill pharaoh ring dust dive skull wire balloon */
+        0x44, 0x40, 0x43, 0x41, 0, 0x23, 0x1A, 0x1A, 0x1A, 0x1A,                /* MM5: gravity water stone gyro star charge napalm crystal arrow beat */
+        0x25, 0, 0x2A, 0, 0x2E, 0x1E, 0x13,                                     /* MM1: cutter arm ice bomb fire thunder magnet */
+    };
+    if (k < 1 || k >= 50) { SOUND(0x23); return; }
+    const int g = k <= 8 || (k >= 20 && k <= 22) ? 2 : k <= 19 ? 3 : k <= 32 ? 4 : k <= 42 ? 5 : 1;
+    if (k_fire[k] && !mm6_music_fx(g, k_fire[k])) SOUND(0x23);
+}
 static int on_fire(uint16_t addr)
 {
     (void)addr;
@@ -713,7 +729,7 @@ static int on_fire(uint16_t addr)
         wpn_can_shoot();
         W(0x97, 0x10); W(0x98, 0x18); W(0x9E, 0);
         if (R(0x96) < 0x80) player_frameset(R(0x96));
-        if (!d->silent) SOUND(0x23);
+        if (!d->silent) wpn_fire_sound(k);
     } else if (R(0x97)) {                                       /* 38:86B2: the pose ends */
         W(0x97, R(0x97) - 1);
         if (!R(0x97)) {
@@ -764,7 +780,7 @@ static int mm2_deflect(int s, int k, const Shot *o)
         W(O_VX + s, sp < 2 ? 2 : sp); W(O_VXSUB + s, 0); W(O_VY + s, 0); W(O_VYSUB + s, 0xFC);
         uint8_t f = R(O_FLAGS + s) ^ 0x40;
         W(O_FLAGS + s, f); W(O_DIR + s, mm6_controls_prg(0x38, 0x9117 + (f >> 6 & 1)));
-        SOUND(0x27);
+        if (!mm6_music_stage_sound(0x27)) SOUND(0x27);
         return 1;
     }
     return 0;
@@ -1685,7 +1701,7 @@ int mm6_weapons_foe_fire(int k, int pad_new, int pad_held)
     foe_enter();
     int r = d->fire(k);
     foe_leave();
-    if (r && !d->silent) SOUND(0x23);
+    if (r && !d->silent) wpn_fire_sound(k);
     return r || mm6_weapons_foe_shots(-1) > n0;                 /* (shields etc. fire with no pose: 0) */
 }
 int mm6_weapons_foe_energy(int k)

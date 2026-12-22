@@ -115,7 +115,7 @@ static void ai_press(Obj *o)
         en_gravity(o);
         if (en_move_terrain(o, 8, 8)) {
             o->timer = 43; o->phase = 2;
-            mm6_music_mm2(0x21);                              /* MM2's landing thud */
+            SFX(2, 0x21);                             /* MM2's landing thud */
             int j = en_spawn(o->stage, 0x52, px(o->x), px(o->y) - 40, 0);
             if (j >= 0) W(O_TIMER + j, 43);
         }
@@ -346,6 +346,7 @@ static void ai_met(Obj *o)
         if (o->aux < 7) {
             en_hold(o, 1);
             if (++o->aux == 7) {                              /* helmet up: fire */
+                SFX(2, 0x25);
                 static const int sx[3] = {0x1A3, 0x200, 0x1A3}, sy[3] = {0x125, 0, -0x125};
                 for (int i = 0; i < 3; ++i) {
                     int j = en_spawn(o->stage, 0x35, px(o->x), px(o->y), o->right);

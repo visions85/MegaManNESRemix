@@ -8,8 +8,8 @@
  * cost 1, 8x8), 2 (< $BB, cost 6, 16x16) or 3 (cost 10, 24x24) from Mega
  * Man's position at 4 px/f, through walls; at most 2 shots (MM2 slots 4,3:
  * here 1,2; none free = nothing fired or paid). The level is the shot byte's
- * nibble (mm6_weapons_mm2_damage). Differences: no charge sounds ($35-$37 are
- * other sounds in MM6), firing plays $23 (MM2 $38). */
+ * nibble (mm6_weapons_mm2_damage). Sounds: MM2's $35-$37 while
+ * charging, $38 firing. */
 #include "mm6_weapons_ai.h"
 
 #define CHARGING 0xA1                 /* W_CHARGE while the charge "entity" lives */
@@ -45,6 +45,7 @@ static int fire(int k)
     int t = R(W_TIMER);
     W(W_TIMER, t + 1);
     colours(t & 4 ? lvl : 0);
+    if (!(t & 7)) WSOUND(2, 0x34 + lvl, 0);                 /* the charge: $35 / $36 / $37 every 8 frames */
     if (k_cost[lvl] > wpn_energy(k) + 1) { stop(); return 0; }   /* cannot pay: the charge is lost */
     if (b) return 0;
     if (!wpn_can_shoot()) return 0;                          /* MM6: keep it until he can shoot */
