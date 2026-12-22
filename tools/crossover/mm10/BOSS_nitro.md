@@ -6,7 +6,7 @@ Code: `src/mm6_b10_nitro.h` (`ai_nitro10`, `ai_niwheel10`); all numbers are in t
   Chill Spike $800EA424; choice $800EA6D4). Sprite set $43 (motions 0-14), sounds $54 / $55 (drives off / brakes), $49 (wheels).
 - Wheel Cutter record $80303A20 (spawn $800E7CC8, state $800E8134), set $44, sound $56 when it starts to roll. Variant 0 of the same class is the
   dust behind the bike ($800E8068, set $43 motion 14).
-- Tables by difficulty (Easy, Normal, Hard, one more): speed $80303C48, faster $80303C58, braking $80303C68, turns $80303CA0 (16 each), wheels' top
+- Tables by difficulty (byte 0 Easy, 1 Normal, 2 never chosen, **3 Hard**: menu table $8067B6F0): speed $80303C48, faster $80303C58, braking $80303C68, turns $80303CA0 (16 each), wheels' top
   speed $80303A70, faster $80303A80; the choice's tables $80303D18 / 28 / 38 (near, middle, far).
 - Hit data: himself 14 x 24, damage 4; bike 19 x 26, braking 18 x 23, on the back wheel two boxes 20 x 29, 5; wheel 14 x 14 (hurts in
   10 x 10), 4, HP 1. 20 frames without hits after one.
@@ -14,7 +14,9 @@ Code: `src/mm6_b10_nitro.h` (`ai_nitro10`, `ai_niwheel10`); all numbers are in t
   Robot Master weapons 1.
 - Colours: rows 2 / 3 = black, red, white / black, grey, white (the wheels' and the bar's too); cream is MM6's skin (row 1).
 
-Superhero Mode plays MM10's Hard: faster, sharper braking, 1-4 turns, faster wheels.
+Superhero Mode plays MM10's Hard (the tables' last column): $600 with $70 a frame up and down, 2-4 turns (4 / 8 / 4 in 16), wheels up to $480
+with $30 a frame. His code tests the difficulty only for Easy, so no move is Hard's own. Random choices mix in the frame, both positions and HPs
+(MM6's plain numbers repeat from run to run); the odds are MM10's.
 
 ## Differences
 
