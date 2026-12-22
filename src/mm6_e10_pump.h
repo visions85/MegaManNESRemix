@@ -345,7 +345,11 @@ static void ai_lob10(Obj *o)
     static const uint8_t dur[3] = {22, 36, 44}, rest[3] = {0x20, 0x40, 0x50};
     int x, y, dart = 0; en_player_pos(&x, &y);
     box(o, 1, 3, 17, 23);
-    if (o->phase == LO_INIT) { o->phase = LO_SINK; o->timer = 0; o->vx = o->vy = 0; }
+    if (o->phase == LO_INIT) {
+        W(O_INBOX + o->slot, 0); en_hold(o, 0);
+        if (!en_player_placed() || !pl_alive()) return;
+        o->phase = LO_SINK; o->timer = 0; o->vx = o->vy = 0;
+    }
     const int was = o->hp, r = en_take_hits(o);
     if (r == 2) return;
     if (o->hp < was && o->phase >= LO_DART0 && o->phase <= LO_DART2) {
@@ -382,6 +386,7 @@ static void ai_lob10(Obj *o)
     }
     if (dart < 0) en_hold(o, (R(0xF3) + o->slot * 3) / 10 & 1);
     else en_hold(o, dart < 16 ? (dart & 4 ? 2 : 3) : dart < 20 ? 4 : 5);
+    if (px(o->y) < 4) o->y = 4 * 256;                    /* (above the picture MM6's objects are gone) */
     if (attr10(o->stage, px(o->x), px(o->y) - 16) & 0x8000) o->x += 0x80 * flow10(o->stage, px(o->x), px(o->y));
     else if (o->phase != LO_SINK) o->vy = 0;
 }
