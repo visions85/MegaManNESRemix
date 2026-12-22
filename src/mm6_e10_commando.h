@@ -28,7 +28,7 @@
  * right (set by its object, cleared by the tick, so it ends with the object). */
 enum { CM_SAND_F, CM_SAND_ON, CM_STORM, CM_TINT, CM_GUSTS, CM_ROW, CM_ROW1, CM_ROW2, CM_ROW3 };   /* .., gusts are out, the room's sprite row 3 is put away in the next three */
 static int storm10(void) { const int d = sram()[CM_STORM] & 3; return d == 1 ? -1 : d == 2 ? 1 : 0; }
-static void fall10(Obj *o) { o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40; }
+static void commando_fall10(Obj *o) { o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40; }
 
 /* Met (MET 01020D00; class $802F3480, set $17). Under its helmet ($800A34D8) for $14 frames, later $78, counted only
  * while Mega Man is within 64 px across; then ($800A37E0) it turns to him and gets up (frames 2, 3, 4: 2, 7, 7 ticks),
@@ -58,7 +58,7 @@ static void ai_met10(Obj *o)
     if (en_take_hits(o) == 2) return;
     int ground = wall(o, px(o->x) - 6, feet(o)) || wall(o, px(o->x) + 6, feet(o));
     if (!ground) {
-        o->y += o->vy; fall10(o);
+        o->y += o->vy; commando_fall10(o);
         if (o->vy > 0 && (wall(o, px(o->x) - 6, feet(o)) || wall(o, px(o->x) + 6, feet(o)))) { set_feet(o, feet(o) & ~15); o->vy = 0; ground = 1; }
     } else o->vy = 0;
     switch (o->phase) {
@@ -146,7 +146,7 @@ static void ai_ant10(Obj *o)
         box(o, 1, 3, 8, 8);
         if (en_take_hits(o)) { o->fate = 5; return; }
         en_hold(o, 3);
-        o->x += o->vx; o->y += o->vy; fall10(o);
+        o->x += o->vx; o->y += o->vy; commando_fall10(o);
         if (px(o->y) >= 0 && (wall(o, px(o->x), px(o->y) + (o->vy > 0 ? 4 : -4)) || wall(o, px(o->x) + (o->vx > 0 ? 4 : -4), px(o->y)))) o->fate = 5;
         return;
     }
@@ -158,7 +158,7 @@ static void ai_ant10(Obj *o)
     box(o, 1, 3, 19, 14);
     if (en_take_hits(o) == 2) return;
     if (!wall(o, px(o->x), feet(o))) {
-        o->y += o->vy; fall10(o);
+        o->y += o->vy; commando_fall10(o);
         if (!wall(o, px(o->x), feet(o))) { en_hold(o, 0); return; }
         set_feet(o, feet(o) & ~15); o->vy = 0;
     }
@@ -210,7 +210,7 @@ static void ai_copter10(Obj *o)
         if (en_take_hits(o)) { o->fate = 5; return; }
         en_hold(o, 10);
         if (o->vy < 0x40) o->vy = 0x40;
-        o->y += o->vy; fall10(o);
+        o->y += o->vy; commando_fall10(o);
         for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i)
             if (en_slot_kind(i) == T_MINE10 && R(O_PHASE + i) == MN_ON && abs(px(en_get_x(i)) - px(o->x)) < 14 && abs(px(en_get_y(i)) - px(o->y)) < 10) {
                 W(O_PHASE + i, MN_DIG); W(O_TIMER + i, 0); W(O_AUX + i, 0);
@@ -367,7 +367,7 @@ static void ai_para10(Obj *o)
     case PC_FALL:
         en_hold(o, 3);
         o->hidden = 0;
-        o->y += o->vy; fall10(o);
+        o->y += o->vy; commando_fall10(o);
         break;
     }
 }

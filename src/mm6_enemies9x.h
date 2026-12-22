@@ -49,4 +49,6 @@ int mm6_en9x_margin(uint8_t type);               /* how far outside the picture 
 void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
 void mm6_en9x_draw(int k);                       /* the sprite pass: Mega Man is not drawn in that flight */
 AiFn mm6_ai9(uint8_t type);
+/* [MM10] an explosion at world px x0-x1, y0-y1 in stage k: how many of Chill Man's ice blocks it broke (mm6_e10_chill.h) */
+int mm6_en10x_ice_blast(int k, int x0, int y0, int x1, int y1);
 #endif

@@ -184,7 +184,8 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
-    if (f == M10(0x02050f00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
+    if (f == M10(0x01050200u) || id == M10(0x10050208u)) return M10(0x01050200u);   /* [MM10] Chill Man's ice blocks */
+    if (f == M10(0x02050f00u) || f == M10(0x01020600u) || f == M10(0x01020e00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
     if (f == M10(0x01021a00u)) return f | 6;
     if (f == M10(0x01050b00u) && id <= f + 6) return f;                 /* [MM10] */
     if (f == 0x01021a00u) return f | (id & 2);
@@ -976,6 +977,7 @@ static int make_met_up(int s, int t, uint16_t ids[MAXID], int *nid)
 }
 
 static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY}};
+static int ice_add10(int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
 static int build_(int s);
 static int build(int s) { s_g10 = is10(s); int ok = build_(s); s_g10 = 0; return ok; }   /* [MM10] its files while its stage is built */
 static int build_(int s)
@@ -1000,7 +1002,7 @@ static int build_(int s)
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
         const uint32_t raw = be32(w + 16 + 12 * ty), id = s_g10 && raw >> 8 != 0x020600u ? M10(raw) : raw;   /* [MM10] (items as MM9's) */
-        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || type_of(id) == M10(0x01021d00u)) && w[16 + 12 * ty + 4] == 1) + (id == M10(0x01022300u) && w[16 + 12 * ty + 4] == 2)) ++t;
+        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || type_of(id) == M10(0x01021d00u) || id >> 8 == M10(0x01020600u) >> 8 || id == M10(0x01020e00u)) && w[16 + 12 * ty + 4] == 1) + (id == M10(0x01022300u) && w[16 + 12 * ty + 4] == 2)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
         if (!item && t == NTYPE) continue;               /* not here yet */
@@ -1012,6 +1014,12 @@ static int build_(int s)
                 s_st[s].mate[s_st[s].nmate++].par = (uint8_t)id;
                 continue;
             }
+        }
+        if (!item && k_type[t].type == T_ICEBLOCK10) {   /* [MM10] cells of the map, too many for MM6's list: the stage's tick looks after them */
+            if (!ice_add10(page, (int)(x & 255), (int)(y % 224 + 16), (int)(id & 255))) return 0;
+            if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
+            kadd(&on[page], t);
+            continue;
         }
         if (g->nobj == MAXO) return 0;
         s_st[s].par[g->nobj] = (uint8_t)id; s_st[s].par2[g->nobj] = w[16 + 12 * ty + 4];
