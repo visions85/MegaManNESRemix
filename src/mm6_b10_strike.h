@@ -28,7 +28,7 @@
  * Balls (class 1 index $0D, $800C5480, run $800C5768, move $800C5980, terrain $800C5360): $480, no gravity, +-6 px probes; a level
  * one goes up at 45 degrees from its first wall; off the ceiling each flies at Mega Man (12 px below his feet), off floor and walls as
  * light does. Five bounces, the sixth ends it; damage 2 and 1 more a bounce. Shots go through them; Triple Blade ends one (and does him 4 in MM10's table: weapon id 3, his class 7).
- * MM10's Expert (Superhero Mode here) has one more move, 2, 4 or 4 of 16 (4 / 2 / 2 for the leap): state 4 ($800C3E64) leaps to the
+ * MM10's Hard (Superhero Mode here) has one more move, 2, 4 or 4 of 16 (4 / 2 / 2 for the leap): state 4 ($800C3E64) leaps to the
  * room's middle, 64 px up, spins there (shots bounce) and lets out four balls 20 frames apart, two to each side, level or down, which do not
  * aim; he comes down when two are left, dizzy for 60 frames if that took over 90; while any is left he goes on as a ball. Its balls
  * fly at $500 with six bounces (these four five), and he hangs at the top of his leap 5 frames less.
@@ -64,7 +64,7 @@ static int strike_cut10(const Obj *o)                     /* a Triple Blade on i
 static void strike_shot10(Obj *o)
 {
     uint8_t *m = sram();
-    const int kind = o->phase & 7, expert = s_mode >= 2, speed = expert ? 0x500 : 0x480, diag = 181 * speed / 256, most = expert && kind < 3 ? 6 : 5;
+    const int kind = o->phase & 7, hard = s_mode >= 2, speed = hard ? 0x500 : 0x480, diag = 181 * speed / 256, most = hard && kind < 3 ? 6 : 5;
     int n = o->phase >> 3 & 15;
     if (!master_alive(T_STRIKE10)) { o->fate = 2; return; }
     if (strike_cut10(o)) n = 15;
@@ -131,7 +131,7 @@ static void ai_strike10(Obj *o)
 {
     if (o->phase >= STK_SHOT) { strike_shot10(o); return; }
     uint8_t *m = sram();
-    const int mv = o->phase >> 4, st = o->phase & 15, expert = s_mode >= 2;
+    const int mv = o->phase >> 4, st = o->phase & 15, hard = s_mode >= 2;
     /* his box: standing, in the air, throwing; the ball and the spin (hit data $802F72F8, $802F7388): shots bounce */
     if (mv == STK_BALL && st >= 3 && st <= 5) box(o, 6, 4, 19, 20);
     else if (mv == STK_SPIN && st >= 3 && st <= 5) box(o, 6, 4, 40, 20);
@@ -156,7 +156,7 @@ static void ai_strike10(Obj *o)
         if (m[SM_OUT]) { go(o, STK_BALL); break; }
         static const uint8_t hop[4] = {12, 10, 8, 12}, hop_x[4] = {10, 8, 2, 10}, leap_x[4] = {14, 12, 12, 14};   /* $80679B04; $802F7404 */
         const int d = abs(player_x() - px(o->x)), near = d < 47 ? 0 : d < 95 ? 1 : d < 175 ? 2 : 3, r = strike_rnd10(o);
-        go(o, expert ? r < hop_x[near] ? STK_HOP : r < leap_x[near] ? STK_LEAP : STK_SPIN : r < hop[near] ? STK_HOP : STK_LEAP);
+        go(o, hard ? r < hop_x[near] ? STK_HOP : r < leap_x[near] ? STK_LEAP : STK_SPIN : r < hop[near] ? STK_HOP : STK_LEAP);
         break; }
 
     case STK_HOP << 4:                                     /* crouch */
@@ -196,7 +196,7 @@ static void ai_strike10(Obj *o)
         break;
     case STK_LEAP << 4 | 2:                                /* he hangs there */
         en_hold(o, 5);
-        if (t >= (expert ? 20 : 25)) step(o);
+        if (t >= (hard ? 20 : 25)) step(o);
         break;
     case STK_LEAP << 4 | 4:
         if (t == 1) o->vy = 0;
@@ -270,7 +270,7 @@ static void ai_strike10(Obj *o)
         break;
 
     case STK_BALL << 4:
-        if (t == 1) { en_face_player(o); m[SM_WAY] = expert ? strike_rnd10(o) & 1 : m[SM_WAY] ^ 1; }
+        if (t == 1) { en_face_player(o); m[SM_WAY] = hard ? strike_rnd10(o) & 1 : m[SM_WAY] ^ 1; }
         en_hold(o, 8);
         if (t >= 5) step(o);
         break;

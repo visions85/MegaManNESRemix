@@ -3,7 +3,7 @@
 Class 1 index $0C: record $802F7190, init $800C2F74, run $800C3148 (states from $802F71C0: intro $800C3238, look $800C34E8, hop throw
 $800C371C, leap throw $800C3A78, spin $800C3E64, rest $800C4890, ball $800C49B4; a check before the ball's step $800C4944). Sprite set $2B.
 His balls: class 1 index $0D, spawner $800C51F0, init $800C5480, run $800C5768, move $800C5980, terrain $800C5360, end $800C5FD4, hit
-$800C52A4. Numbers: the comment above `ai_strike10`; tables $802F7404-$802F755F, $80679AFC-$80679B2C (four columns: Easy, Normal, Hard, Expert).
+$800C52A4. Numbers: the comment above `ai_strike10`; tables $802F7404-$802F755F, $80679AFC-$80679B2C (four columns by difficulty: 0 Easy, 1 Normal, 3 Hard; 2 is never chosen).
 
 | | |
 |---|---|
@@ -11,12 +11,12 @@ $800C52A4. Numbers: the comment above `ai_strike10`; tables $802F7404-$802F755F,
 | damage class | **7** (byte 8 of his hurt boxes): MM10's table gives weapon id 3, Triple Blade, 4, the buster 1, a full charge 3. Not in the weakness chart yet: Triple Blade does 1 here |
 | boxes (centre from the floor, size) | standing 11, 22 x 22; throwing 12, 23 x 23; hop 14, 20 x 24; ball 10, 19 x 19 (shots bounce); ball thrown 11 x 10 |
 | ball's damage | 2, then 3, 4, 5, 6, 7 after each bounce |
-| speeds | thrown $480 (Easy and Hard $3C0, Expert $500), 45 degrees = 181/256 of it on each axis |
-| bounces | 5 (Easy 4, Hard and Expert 6), the spin's 5 |
+| speeds | thrown $480 (Easy $3C0, Hard $500), 45 degrees = 181/256 of it on each axis |
+| bounces | 5 (Easy 4, Hard 6), the spin's 5 |
 | colours | rows 2 / 3 = black, red, orange / black, pink, magenta; white is row 1's |
 | sounds | $52 throw, $53 he bounces, $48 a ball bounces, $A1 spin, $A2 dizzy |
 
-Superhero Mode plays MM10's **Expert** (column 3), not Hard: only Expert has the spin (pictures 11-16).
+Superhero Mode plays MM10's Hard (difficulty 3, column 3); only Hard has the spin (pictures 11-16).
 
 ## Differences
 

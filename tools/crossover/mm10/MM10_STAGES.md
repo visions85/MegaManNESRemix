@@ -63,7 +63,7 @@ the engine, so their AI goes through `mm6_ai9`); the AI is in `src/mm6_blade10x.
 | 01010400 FORT | the mini-boss (page 10): centre window, two tower windows with cannons, a gate that lets out tanks; a white flag when beaten | $25 (body $24), $802F5C50 | in (below) |
 | 02050f00-03 BRECK_BLOCK_CB_0-3 | blocks for Commando Bomb | none | in (below) |
 
-DOL facts used: r13 = $80680C40; difficulty byte $80510660 + 8 (1 = Normal); object spawn switch $800952A4 (class = the id's 2nd
+DOL facts used: r13 = $80680C40; difficulty byte $80510660 + 8 (0 Easy, 1 Normal, **3 Hard**: the menu's table $8067B6F0; 2 is never chosen); object spawn switch $800952A4 (class = the id's 2nd
 byte, index the 3rd); a class record is {init, run, end, base, $800934B8, ...}; `li r4,SET; bl $80093DEC` in an init names the sprite
 set. Object fields: +$60 / +$64 x / y (8.8), +$68 / +$6C vx / vy, +$11 state, +$12 step, +$A bit $10 facing right.
 Motions (`motions.py`): u16 offsets, then (frame, ticks) pairs ending 00fe (loop) or 00ff (stop).
@@ -127,13 +127,13 @@ MM10's stage kinds are game 9's. The AI and its numbers are in the comment above
 
 - 28 hits, 20 frames without hits after one, 5 by touch, a blade 4. Nothing random: he goes round floor, right wall,
   ceiling, left wall (or back), clings 40 frames at each, fans 3 blades at Mega Man (5 in Superhero Mode, MM10's Hard),
-  and before the floor dives at Mega Man and slides. Shot while clinging, he turns back (at most twice running).
+  and before the floor dives at Mega Man and slides (Superhero Mode, MM10's Hard: then a dash along the floor, and flights slow to $580, not $500). Shot while clinging, he turns back (at most twice running).
 - His air and dive pictures have their origin at his middle, as MM10's do (k_type `free`), so his box is centred on him
   everywhere. Colours: rows 2 / 3 = black, white, magenta / black, orange, white.
 - Room: the walls are the page's border columns (16 / 240, as Concrete Man's), the ceiling and floor are probed.
 - **Differences:** (sounds: MM10's blade throw $3F, Normal's, and wall landing $4E; MM9's shot / landing without MM10's archive); the 36-frame invulnerability some weapons get
   in MM10 is not there (not decoded which).
-  MM10's "mode 3" (a floor dash after the dive) is left out. Not seen on screen: a turn-back after a hit.
+  Not seen on screen: a turn-back after a hit.
 
 Testing: `--mm2-checkpoint 2410:22`, then right through the doors (`~/mm10-remix-test/boss/`); `MM6_ENEMY_TRACE=1` logs
 his moves ("[master] travel 1 -> 2", "fan at 2: ..."); `POKE 03ED 01` (slot 8's hp) for the defeat.

@@ -878,7 +878,8 @@ static void ai_fort10(Obj *o)
  * running); then on the ceiling, or on a wall before the ceiling, a fan ($8009E3B8): 3 blades (5 in Superhero Mode, MM10's
  * Hard) 10 angle steps apart at Mega Man, kept to the lower half, $500 straight on, 30 frames' rest; on a wall before the
  * floor the dive ($8009E73C): the fan, 70 frames, then at $700 to Mega Man's x on the floor (54 to 200 px across, the side
- * his way round), a slide from $100 (x $F0/256 a frame), and he leaps again at once. Blades (class $802F3420, $800A2530): 8 x
+ * his way round), a slide from $100 (x $F0/256 a frame), and he leaps again at once; on Hard he first dashes along the floor at
+ * $500 (difficulty 3: MM10's Easy, Normal and Hard are 0, 1 and 3, $8067B6F0) and slides again. Blades (class $802F3420, $800A2530): 8 x
  * 8, 4 damage, can't be shot, gone off the screen or when he dies; a frame for each 7 angle steps ($802F340C / $802F33F8).
  * His air and dive pictures are drawn from their own origin (k_type free), which is his middle there, as MM10's is.
  * m: BM_*. phase = move << 4 | step; blades BL_SHOT | (his facing), aux = their angle (0 right, $40 down). */
@@ -932,7 +933,7 @@ static void ai_blade10(Obj *o)
     if (o->phase >= BL_SHOT) { bl_blade(o); return; }
     uint8_t *m = sram();
     const int mv = o->phase >> 4, x0 = page_x(o);
-    if (mv == BL_DIVE && (o->phase & 15) == 1) box(o, 1, 5, 22, 22);
+    if (mv == BL_DIVE && (o->phase & 1)) box(o, 1, 5, 22, 22);
     else if (mv == BL_INIT || (mv == BL_DIVE && (o->phase & 15) >= 2)) box(o, 1, 5, 15, 24);
     else box(o, 1, 5, 15, 25);
     int r = en_boss_hits(o);
@@ -987,8 +988,8 @@ static void ai_blade10(Obj *o)
         const int next = m[BM_NEXT];
         en_hold(o, 2);
         if (t >= 2) {
-            int vx = o->vx * 0xF8 / 256, vy = o->vy * 0xF8 / 256, d = (int)isqrt((uint32_t)(vx * vx + vy * vy));
-            if (d < 0x500 && d) { vx = o->vx * 0x500 / (int)isqrt((uint32_t)(o->vx * o->vx + o->vy * o->vy)); vy = o->vy * 0x500 / (int)isqrt((uint32_t)(o->vx * o->vx + o->vy * o->vy)); }
+            int vx = o->vx * 0xF8 / 256, vy = o->vy * 0xF8 / 256, d = (int)isqrt((uint32_t)(vx * vx + vy * vy)), low = s_mode >= 2 ? 0x580 : 0x500;   /* ($802F2850) */
+            if (d < low && d) { vx = o->vx * low / (int)isqrt((uint32_t)(o->vx * o->vx + o->vy * o->vy)); vy = o->vy * low / (int)isqrt((uint32_t)(o->vx * o->vx + o->vy * o->vy)); }
             o->vx = vx; o->vy = vy;
         }
         o->x += o->vx; o->y += o->vy;
@@ -1057,12 +1058,31 @@ static void ai_blade10(Obj *o)
         o->x += o->vx;
         if (o->vx < 0x20) { en_face_player(o); en_hold(o, 0); } else en_hold(o, 1);
         if (o->vx > 0 ? wall(o, px(o->x) + 12, feet(o) - 8) : o->vx < 0 && wall(o, px(o->x) - 12, feet(o) - 8)) o->vx = 0;
+        if (!o->vx && s_mode >= 2 && !m[BM_FLAG]) {                  /* Hard ($8009EB4C): a dash along the floor first */
+            en_face_player(o); en_hold(o, 0);
+            m[BM_FLAG] = 1; o->vx = o->right ? 0x500 : -0x500; o->y = (int32_t)(m[BM_FLOOR] - 12) * 256;
+            step(o);
+            MTRACE("dash\n");
+            break;
+        }
         if (!o->vx) {
             en_face_player(o); en_hold(o, 0);
             m[BM_DC] = (uint8_t)o->right; m[BM_POINT] = 0;
             go(o, BL_TRAVEL);
         }
         break;
+    case BL_DIVE << 4 | 3: {                                         /* 20 frames at least, to a wall or 32 px past Mega Man; then a slide */
+        en_hold(o, 12);
+        o->x += o->vx;
+        const int d = o->right ? 12 : -12;
+        int mx, my, hit = 0; en_player_pos(&mx, &my);
+        for (int i = 0; i < 16 && wall(o, px(o->x) + d, px(o->y)); ++i) { o->x += o->right ? -256 : 256; hit = 1; }
+        if (t < 20 || (!hit && (o->right ? mx > px(o->x) - 32 : mx <= px(o->x) + 32) && t < 90)) break;
+        set_feet(o, m[BM_FLOOR]);
+        o->vx = o->right ? 0x100 : -0x100;
+        en_hold(o, 1);
+        o->phase = BL_DIVE << 4 | 2; o->timer = 0;
+        break; }
     default:
         go(o, BL_TRAVEL);
     }
