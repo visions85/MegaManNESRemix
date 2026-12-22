@@ -44,7 +44,8 @@
 
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
-#define NST MM6X_MM9_STAGES
+#define NST (MM6X_X9_MM10 + MM6X_MM10_STAGES)          /* MM9 0-54, [MM10] 55 up (mm6x_x9_stage) */
+#define MM10 MM6X_X9_MM10
 #define ROOM_ROWS 14
 #define NPAL 16
 enum { SPECIAL = 12 };                                  /* MM6X_SPEC9 */
@@ -123,6 +124,12 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
            {{2, 7}, {3, 7}, {4, 7}, {5, 7}, {6, 7}, {7, 7}, {8, 7}, {9, 7}, {9, 6}, {9, 5}, {10, 5}, {11, 5}, {11, 6}, {11, 7},
             {12, 7}, {13, 7}, {13, 6}, {14, 6}, {14, 5}, {15, 5}, {15, 4}, {11, 3}, {12, 3}, {13, 3}, {14, 3}, {15, 3},
             {11, 2}, {12, 2}, {13, 2}}, 1u << 13 | 1u << 14 | 1u << 16 | 1u << 18, 2, {{20, 25}, {21, 26}}},
+    /* [MM10] Blade Man (st01): right from (2, 4), up the shaft (6, 3)-(6, 2), right through the fort's room (10, 2: GATE_L_BOSS in,
+     * GATE_L out), down at x 11 to (11, 5) and right to the boss doors (GATE_L_BOSS x 4856, 5112). Spawns (DOL $802F2B14): (640, 1088),
+     * (2944, 640), (4992, 1312) */
+    [MM10 + 0] = {0x3a2a3bcau, 24, 21, 9, {11, 22}, {6, 14}, {13, 13, 13},
+           {{2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {6, 3}, {6, 2}, {7, 2}, {8, 2}, {9, 2}, {10, 2}, {11, 2}, {11, 3}, {11, 4},
+            {11, 5}, {12, 5}, {13, 5}, {14, 5}, {15, 5}, {16, 5}, {17, 5}, {18, 5}, {19, 5}, {20, 5}}, 1u << 9 | 1u << 10},
 };
 
 /* [E9] Endless Attack (st0d, MM9 stages 13-54 = crossover 89-130): MM9's segments (DOL $80268C20, 34) and boss arenas ($80268BC0, 8),
@@ -202,6 +209,9 @@ static uint8_t s_chr[NST][0x1000];
 static uint8_t s_pal[NST][M4_MAX_PAGES][16];            /* the 16 BG colours per page */
 static uint8_t s_src[NST][M4_MAX_PAGES][16];            /* where a BG colour comes from: MM9 palette << 4 | colour, $FF nowhere */
 static uint8_t s_free[NST][M4_MAX_PAGES];               /* bit r: neither the page nor the next of its section uses BG row r */
+static uint8_t s_own[NST][M4_MAX_PAGES];                /* [MM10] bit r: the page itself uses BG row r */
+static int s_lent_page = -1;                            /* [MM10] rows an object colours itself while the camera is on that page (lent again every frame) */
+static uint8_t s_lent;
 typedef struct { uint16_t attr; uint8_t tile[4], pal; } Cell9;   /* (attr: $8000 is the water flag) */
 static Cell9 s_cell[NST][M4_MAX_PAGES][16][16];
 
@@ -223,7 +233,7 @@ static int load_stage(int s, const char *path)
     uint8_t *d = n > 0 && n < 0x100000 ? malloc((size_t)n) : NULL;
     int ok = d && !fseek(f, 0, SEEK_SET) && fread(d, 1, (size_t)n, f) == (size_t)n && fnv(d, (size_t)n) == k_route[s].fnv;
     fclose(f);
-    if (!ok) { free(d); fprintf(stderr, "[crossover] %s is not Mega Man 9 (USA, WiiWare)'s stage file\n", path); return 0; }
+    if (!ok) { free(d); fprintf(stderr, "[crossover] %s is not Mega Man %d (USA, WiiWare)'s stage file\n", path, s >= MM10 ? 10 : 9); return 0; }
     free(s_file[s]);
     s_file[s] = d; s_size[s] = (uint32_t)n;
     return 1;
@@ -256,6 +266,25 @@ int mm6_crossover_set_mm9_dir(const char *dir)
     }
     return any;
 }
+/* [MM10] --mm10-dir DIR: the player's own unpacked MM10 (WiiWare, USA): stNN.bin as MM9's, checked by FNV */
+int mm6_crossover_set_mm10_dir(const char *dir)
+{
+    static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
+    int any = 0;
+    for (int s = MM10; s < NST; ++s) {
+        if (!k_route[s].pages) continue;
+        for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
+            char path[1024];
+            if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path) mm6_en10x_load(path);   /* its objects */
+                any = 1;
+                break;
+            }
+        }
+    }
+    if (!any) fprintf(stderr, "[crossover] no usable Mega Man 10 stage files in %s\n", dir);
+    return any;
+}
 int mm6_crossover_has_mm9(int s) { return s >= 0 && s < NST && s_file[s] != NULL; }
 
 /* section i of the file: its data, *len its length; NULL when it is not inside the file */
@@ -276,6 +305,8 @@ static int s_ntiles[NST];
 int mm6x9_ntiles(int s) { return s_ntiles[s]; }
 const uint8_t *mm6x9_page_palette(int s, int page) { return s_pal[s][page]; }
 int mm6x9_row_free(int s, int page, int r) { return s_free[s][page] >> r & 1; }
+int mm6x9_row_own(int s, int page, int r) { return s_own[s][page] >> r & 1; }
+void mm6x9_lend_rows(int page, unsigned rows) { s_lent_page = page; s_lent = (uint8_t)rows; }
 const uint8_t *mm6x9_palette(int s) { return s_pal[s][0]; }
 int mm6x9_page_of(int s, int gx, int gy)
 {
@@ -497,6 +528,9 @@ static void build_palettes(int s, unsigned backdrop, const uint16_t need[M4_MAX_
             int in_row = 0;
             for (int q = 0; q < NPAL; ++q) in_row |= (row[p][q] == r && (need[p] >> q & 1)) || (beside && row[p + 1][q] == r && (need[p + 1] >> q & 1));
             s_free[s][p] = (uint8_t)((r ? s_free[s][p] : 0) | (in_row ? 0 : 1 << r));
+            int own = 0;
+            for (int q = 0; q < NPAL; ++q) own |= row[p][q] == r && (need[p] >> q & 1);
+            s_own[s][p] = (uint8_t)((r ? s_own[s][p] : 0) | own << r);
             /* the page's own palette in the row, else that of the nearest page ahead, else behind */
             int from = -1;
             for (int d = 0; d < L->pages && from < 0; ++d)
@@ -764,7 +798,7 @@ static int build_stage(int s)
                 if (x == 0 && ((r->door_page >= 0 && p > r->door_page && y >= r->door_row && y < r->door_row + 4) || (p && shutter(s, p - 1, y)))) c->attr &= M9_WATER;
                 /* [E9] an arena's shutters (GATE_L_BOSS, columns 15 | 0 between its rooms): open in the rows both rooms are open
                  * beside them, columns 14 and 1 (mm6_end9.c keeps him in the fight) */
-                if (s >= END9 + MM6X_END9_SEGS && ((x == 15 && p < 2) || (x == 0 && p > 0))) {
+                if (s >= END9 + MM6X_END9_SEGS && s < END9 + MM6X_END9_STAGES && ((x == 15 && p < 2) || (x == 0 && p > 0))) {
                     const int lp = x ? p : p - 1;           /* the room left of the shutter */
                     const uint32_t lroom = grid[(unsigned)r->at[lp].y * stride + r->at[lp].x], rroom = grid[(unsigned)r->at[lp + 1].y * stride + r->at[lp + 1].x];
                     const uint32_t li = lroom < nroom ? be16(s0 + rooms + lroom * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + 14) * 2) : nblock;
@@ -788,7 +822,7 @@ static int build_stage(int s)
                 if (pal >= 0) in_pal[pal] |= used9[p][y][x];
             }
     }
-    if (s == 8 || s == 9 || s >= END9) {               /* the castle's cells that change; [E9] Endless Attack's breakable blocks too */
+    if (s == 8 || s == 9 || (s >= END9 && s < END9 + MM6X_END9_STAGES)) {               /* the castle's cells that change; [E9] Endless Attack's breakable blocks too */
         int x, y;
         for (int i = 0; mm6_en9x_place(s, 0x01050100u, i, &x, &y); ++i)
             for (int p = 0; p < r->pages; ++p)
@@ -927,7 +961,7 @@ int mm6x9_build(void)
     s_nalt = 0;
     for (int s = 0; s < NST; ++s) {
         s_have[s] = (uint8_t)(s_file[s] && build_stage(s));
-        if (s_file[s] && !s_have[s]) fprintf(stderr, "[crossover] MM9 stage %d: layout does not fit MM6\n", s + 1);
+        if (s_file[s] && !s_have[s]) fprintf(stderr, "[crossover] MM%d stage %d: layout does not fit MM6\n", s >= MM10 ? 10 : 9, s >= MM10 ? s - MM10 + 1 : s + 1);
         any |= s_have[s];
     }
     for (int i = 0; i < 4; ++i) nes_mod_set_function_hook_enabled(k_front_hook[i], any);
@@ -1092,7 +1126,7 @@ static int ss_set(const uint8_t *in, int len)
  * priority bit, whose transparent colour is the backdrop's, as MM9's is there. Over other cells with a picture too, the larger share counts. */
 int mm6x9_front(int x, int y)
 {
-    const int s = mm6x_mm9_stage(mm6_crossover_current());
+    const int s = mm6x_x9_stage(mm6_crossover_current());
     int front = 0, other = 0;
     if (s < 0 || !s_have[s] || x < 0 || R(0x51) != 0) return 0;
     for (int i = 0; i < 4; ++i) {
@@ -1111,7 +1145,7 @@ int mm6x9_front(int x, int y)
 static int on_part9(uint16_t addr)
 {
     (void)addr;
-    if (cyc_mod_isolated() || mm6x_mm9_stage(mm6_crossover_current()) < 0 || R(0x58)) return 0;   /* (not while a room change scrolls) */
+    if (cyc_mod_isolated() || mm6x_x9_stage(mm6_crossover_current()) < 0 || R(0x58)) return 0;   /* (not while a room change scrolls) */
     CycModRegs r;
     cyc_mod_regs(&r);
     const int o = (r.x + 252) & 255;
@@ -1130,7 +1164,7 @@ void mm6x9_register(void)
 /* The BG colours follow from the camera's page, the clocks above and MM6's own palette RAM. */
 void mm6x9_frame(int k)
 {
-    int s = mm6x_mm9_stage(k);
+    int s = mm6x_x9_stage(k);
     if (s < 0 || !s_have[s] || cyc_mod_isolated() || R(0x51) != 0) return;
     /* in play: a scroll object, or the player (MM6 types 3 / 4); not on the weapon-get screen */
     if ((R(0x03A0 + 0x16) != 0x80 && R(0x03A0) != 0x03 && R(0x03A0) != 0x04) || R(0x0698)) return;
@@ -1140,8 +1174,10 @@ void mm6x9_frame(int k)
     uint8_t now[16];
     cycles_step(s, page);
     page_colours(s, page, now);
+    const unsigned left = s_free[s][page] | (page == s_lent_page ? s_lent : 0u);   /* (rows lent to an object, [MM10] the fort: for a frame) */
+    s_lent_page = -1;
     for (int i = 0; i < 16; ++i)
-        if (!(s_free[s][page] >> (i >> 2) & 1 && i & 3) && (R(0x0360 + i) & 0x3F) != now[i]) { W(0x0360 + i, now[i]); changed = 1; }
+        if (!(left >> (i >> 2) & 1 && i & 3) && (R(0x0360 + i) & 0x3F) != now[i]) { W(0x0360 + i, now[i]); changed = 1; }
     if (R(0x0370) != now[0]) { W(0x0370, now[0]); changed = 1; }   /* MM6 uploads it after the BG's */
     if (changed) W(0x46, 1);
     /* checkpoints: MM6 restarts at $0684 (0 = the stage start) */

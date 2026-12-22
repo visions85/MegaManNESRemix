@@ -11,6 +11,7 @@
 #define MM6_EN9X_ABASE 0x9800u
 #define MM6_EN9X_TBASE 0xE000u
 
+int mm6_en10x_load(const char *dir);             /* [MM10] its object files (the same format) */
 int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set */
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */

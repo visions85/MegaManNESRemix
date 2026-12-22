@@ -497,16 +497,25 @@ State (all in CPU RAM for savestates/netplay): `$06B0-$06B7` MM2 energies ($80 =
 
 ## Scrolling weapon menu (replaces the Select pages)
 
-- The menu is one strip of 5-row columns, two on the screen at a time (MM6's ten cells): **MM1 (2
-  columns), MM2 (2), MM3 (2), MM4 (2), MM5 (2), MM6 (2), Rush + items (2)**. Rush + items = Rush
+- The menu is one strip of 5-row columns, two on the screen at a time (MM6's ten cells): **the Mega Buster
+  (1 column), MM1 (2), MM2 (2), MM3 (2), MM4 (2), MM5 (2), MM6 (2), MM9 (2), MM10 (2), Rush + items (2)** (user,
+  2026-12-21: "Rush should come after mm10"; "M buster should be first weapon on list. Not considered a mm6 weapon").
+  `k_col_order` gives the order; the column numbers in `k_strip` stay as they were for savestates (Rush 12-13, MM9
+  14-15, MM10 16-17, the buster 18 and its empty partner 19, shown only when the buster would be alone; savestates
+  105 bytes). The buster's column has no game label. MM6's two columns keep its weapons in MM6's own cells with the
+  buster's cell 0 empty, so the BEAT letter plates still sit over cell 9 (shown only while MM6's two are on screen);
+  they are in the strip while MM6 has a weapon or a plate object is out. No view is MM6's own any more: MM6's ten
+  are always kept in `s_nat` while the menu is open. It opens on the buster's column (buster equipped), MM6's two
+  (one of MM6's), or the weapon's game (a crossover weapon); MM6's cursor starts on the top (adaptor) row, so DOWN
+  first, then Left / Right. Rush + items = Rush
   Coil / Jet / Marine, MM4 Wire / Balloon | MM2 Items 1-3, MM5 Super Arrow, MM5 Beat. Select does nothing
   again (stock). The sections above that describe pages flipped with Select are history.
 - Left on the left column / Right on the right column scrolls one column (hook `mm6.wpn.menu-move`
   38:9477, after the new press is read and before MM6 toggles `$06A2`: the view changes and `$06A2` is
   pre-toggled, so MM6's own toggle, `$80` skip and highlight (38:9441) run unchanged). A column with
-  nothing owned is left out of the strip, except MM6's two; navigation steps over MM6's right column
-  when it is empty. At the strip's ends the press does nothing. Row 9 (blank inside the weapon box)
-  names each column's game (MM1 .. MM6, RUSH, ITEMS); not drawn while the strip is only MM6's own.
+  nothing owned is left out of the strip (MM6's two: above); navigation steps over a shown column
+  with nothing owned. At the strip's ends the press does nothing. Row 9 (blank inside the weapon box)
+  names each column's game (MM1 .. MM6, MM9, MM10, RUSH, ITEMS; nothing over the buster's); not drawn while the strip is only MM6's own.
 - While the menu is open `$0688-$0691` hold the shown cells' energies; MM6's own ten are kept in `s_nat`
   while another entry shows (`mm6_weapons_page()` != 0, used by the M-tank / full refills). Icons of
   crossover weapons go to BG tiles `$B0-$D7` (4 per cell). The BEAT letter plates (slots 1-4 type $50,

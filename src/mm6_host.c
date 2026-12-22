@@ -335,6 +335,7 @@ static bool option(void *ctx,const char *name,const char *value) {
     if(!strcmp(name,"--mm4-rom")){mm6_select_add_rom(value,4);return mm6_crossover_set_mm4_rom(value);}
     if(!strcmp(name,"--mm5-rom")){mm6_select_add_rom(value,5);return mm6_crossover_set_mm5_rom(value);}
     if(!strcmp(name,"--mm9-dir"))return mm6_crossover_set_mm9_dir(value);
+    if(!strcmp(name,"--mm10-dir"))return mm6_crossover_set_mm10_dir(value);   /* [MM10] */
     if(!strcmp(name,"--mm-rom-dir"))return mm6_select_add_dir(value);
     if(!strcmp(name,"--progress-file"))return mm6_save_set_path(value);
     if(!strcmp(name,"--mm2-stage"))return mm6_crossover_set_stage(value);
@@ -513,6 +514,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--mm4-rom",true,"FILE: Mega Man 4 (USA) (Rev 1 or Rev 0) for the crossover banks"},
         {"--mm5-rom",true,"FILE: Mega Man 5 (USA) for the crossover banks and the stage select"},
         {"--mm9-dir",true,"DIR: unpacked Mega Man 9 (USA, WiiWare) stage files (stNN.bin) for the MM9 stages (optional)"},
+        {"--mm10-dir",true,"DIR: unpacked Mega Man 10 (USA, WiiWare) stage files (stNN.bin) for the MM10 stages (optional)"},
         {"--mm-rom-dir",true,"DIR: find Mega Man 1-5 (USA) ROMs in DIR by checksum"},
         {"--progress-file",true,"FILE: crossover progress save (headless runs save only with this)"},
         {"--mm2-dump",true,"FILE: QA, write the patched PRG (holds ROM data; keep local)"},

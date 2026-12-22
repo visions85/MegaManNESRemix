@@ -6,16 +6,16 @@
 /* the placement this object came from (its id's and its record's parameters): index in s_st[].obj, -1 none */
 static int placed(const Obj *o)
 {
-    const int s = mm6x_mm9_stage(o->stage);
+    const int s = mm6x_x9_stage(o->stage);
     for (int i = 0; i < s_st[s].def.nobj; ++i) {
         const Mm2Obj *b = &s_st[s].obj[i];
         if (b->type == o->kd->type && b->screen == px(o->x) >> 8 && b->x == (px(o->x) & 255) && abs(b->y - px(o->y)) < 2) return i;
     }
     return -1;
 }
-static const Mm2Obj *place_of(const Obj *o, int i) { return &s_st[mm6x_mm9_stage(o->stage)].obj[i]; }
-static int param(const Obj *o, int i) { return s_st[mm6x_mm9_stage(o->stage)].par[i]; }
-static int param2(const Obj *o, int i) { return s_st[mm6x_mm9_stage(o->stage)].par2[i]; }
+static const Mm2Obj *place_of(const Obj *o, int i) { return &s_st[mm6x_x9_stage(o->stage)].obj[i]; }
+static int param(const Obj *o, int i) { return s_st[mm6x_x9_stage(o->stage)].par[i]; }
+static int param2(const Obj *o, int i) { return s_st[mm6x_x9_stage(o->stage)].par2[i]; }
 static void solid_box(Obj *o, int cls, int w, int h) { o->cls = (uint8_t)cls; o->hitbox = (uint8_t)en_hitbox(w, h); o->right = 0; }
 
 /* Appearing blocks (Plug Man): kind n is there for 128 frames from frame 64 n of every 256. */
@@ -41,7 +41,7 @@ static void ai_warp(Obj *o)
     if (!o->phase) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = 1; }
     o->cls = 0; o->right = 0; o->hidden = 0;
     uint8_t *m = sram();
-    const int s = mm6x_mm9_stage(o->stage);
+    const int s = mm6x_x9_stage(o->stage);
     if (m[WR_TIME]) { en_hold(o, 3 + o->timer / 3 % 3); o->timer = (o->timer + 1) % 9; return; }   /* (white while he flies) */
     o->timer = (o->timer + 1) & 15;
     en_hold(o, o->timer >> 3);
@@ -130,6 +130,7 @@ static void float_area(int s)
     m[FA_PAGE] = R(O_XPAGE); m[FA_X] = R(O_X); m[FA_XF] = R(O_XSUB);
 }
 static void shark_tick(int s);
+static void fort_tick(int k);                            /* [MM10] mm6_blade10x.h */
 static void twin_draw(int s);
 static void wily_draw(int s);
 /* Wily 3's two, in the floor: one opens under him, a cell every 4 frames, and is closed again when he is in the room below.
@@ -179,7 +180,7 @@ static void shutters_left(int k)
 /* once a frame in an MM9 stage */
 void mm6_en9x_tick(int k)
 {
-    const int s = mm6x_mm9_stage(k);
+    const int s = mm6x_x9_stage(k);
     if (s == 4 || s == SPECIAL) shutters(k);
     for (int i = FIRST_SLOT; (s == 0 || s == SPECIAL) && i <= LAST_SLOT; ++i)  /* the dragon's room: MM9's gate does not react while it lives */
         if (en_slot_kind(i) == T_DRAGON && R(O_XPAGE) == R(0x57) && R(O_X) > 0xE8) W(O_X, 0xE8);
@@ -194,6 +195,7 @@ void mm6_en9x_tick(int k)
     if (s == 9 && s_st[s].ok) shark_tick(s);
     if (s == 10) { float_area(s); shutters_down(k); if (s_st[s].ok) twin_draw(s); }
     if (s == 11 && s_st[s].ok) wily_draw(s);
+    if (s >= MM6X_X9_MM10) fort_tick(k);
     if (s != 2 || !s_st[s].ok) return;
     uint8_t *m = sram();
     if (!m[WR_TIME]) return;
@@ -596,7 +598,7 @@ static int on_up9(uint16_t a)
 {
     (void)a;
     if (s_up94) { W(0x94, s_up94 - 1); s_up94 = 0; }
-    const int s = mm6x_mm9_stage(mm6_crossover_current());
+    const int s = mm6x_x9_stage(mm6_crossover_current());
     if (!cyc_mod_isolated() && s == 10 && float_page(s, R(O_XPAGE)) && float_page(s, R(O_XPAGE) + 1) && R(0x94) != 4 && !R(O_YPAGE) && R(O_Y) < 8 && pl_alive()) {
         s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4);     /* Wily 3's shafts: up into the next room as from a ladder */
         return 0;
@@ -662,7 +664,7 @@ static int make_drip(int s, int t, uint16_t ids[MAXID], int *nid)
 /* the column at x from y0 to y1, the stage's own cells elsewhere */
 static void draw_lava(const Obj *o, int y0, int y1)
 {
-    const int s = mm6x_mm9_stage(o->stage), x = px(o->x), a = y0 >> 3, b = y1 >> 3;
+    const int s = mm6x_x9_stage(o->stage), x = px(o->x), a = y0 >> 3, b = y1 >> 3;
     for (int c = (x - 16) >> 4; c <= (x + 15) >> 4; ++c)
         for (int r = 0; r < 15; ++r) {
             const Mm9Lava *l = mm6x9_lava(c >> 4, c & 15, r);
@@ -711,7 +713,7 @@ static int drawer_cells(int phase, int way, int x0, int cell0, int left)
 }
 static void ai_drawer(Obj *o)
 {
-    const int s = mm6x_mm9_stage(o->stage), knob = o->phase >= DR_FLOOR ? o->aux : o->slot;
+    const int s = mm6x_x9_stage(o->stage), knob = o->phase >= DR_FLOOR ? o->aux : o->slot;
     uint8_t shot = R(O_INBOX + o->slot);
     W(O_INBOX + o->slot, 0);
     if (o->phase == DR_INIT) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = DR_IN; }
@@ -816,6 +818,7 @@ static void ai_plant(Obj *o)
 /* a platform of a size MM6 has no hit box for (it has one around it): its half width and height */
 int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
 {
+    if (type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80) { *hw = 12; *hh = 4; return 1; }   /* [MM10] */
     if (type != T_SWING && !(type == T_DRAW && R(O_PHASE + slot) == DR_FLOOR)) return 0;
     *hw = type == T_SWING ? 39 : R(O_TIMER + slot); *hh = 7;
     return 1;
@@ -825,16 +828,16 @@ static void draw_beams(int s);
 static void view_colours(int k, int s);
 void mm6_en9x_draw(int k)
 {
-    if (mm6x_mm9_stage(k) == 11 && mm6_en9x_ready(k)) draw_beams(11);
-    if (mm6x_mm9_stage(k) >= 8 && mm6_en9x_ready(k)) view_colours(k, mm6x_mm9_stage(k));
-    if (mm6x_mm9_stage(k) == 4 && mm6_en9x_ready(k)) draw_swings(k, 4);
-    if (mm6x_mm9_stage(k) == 3 && mm6_en9x_ready(k))         /* on a rope platform: MM9's pictures of him in his place (ai_turner) */
+    if (mm6x_x9_stage(k) == 11 && mm6_en9x_ready(k)) draw_beams(11);
+    if (mm6x_x9_stage(k) >= 8 && mm6_en9x_ready(k)) view_colours(k, mm6x_x9_stage(k));
+    if (mm6x_x9_stage(k) == 4 && mm6_en9x_ready(k)) draw_swings(k, 4);
+    if (mm6x_x9_stage(k) == 3 && mm6_en9x_ready(k))         /* on a rope platform: MM9's pictures of him in his place (ai_turner) */
         for (int s = 8; s <= 0x15; ++s)
             if (en_slot_kind(s) == T_ROLL && R(O_PHASE + s) == RO_TURN && R(O_AUX + s) <= 1 && !(R(O_FLAGS + s) & 1)) {
                 if (R(O_FLAGS) & 1) W(O_FLAGS + s, R(O_FLAGS + s) | 1);   /* (his blink) */
                 W(O_FLAGS, R(O_FLAGS) | 1);
             }
-    if (mm6x_mm9_stage(k) == 2 && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
+    if (mm6x_x9_stage(k) == 2 && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }
 /* how far outside the picture (px) a kind is kept */
 int mm6_en9x_margin(uint8_t type) { return type == T_DRAGON ? 255 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : -1; }

@@ -1,0 +1,146 @@
+# Mega Man 10 stages in the crossover
+
+Source: the player's own Mega Man 10 (WiiWare, USA), decrypted and unpacked. No game data is in this repository:
+`src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
+
+Run: `--mm10-dir DIR --mm2-stage blade`. DIR holds `st01.bin` - `st08.bin`, or is a folder above `02_0000000d/` or
+`game/02_0000000d/`. The option is optional: without it nothing else changes (MM9's stages give the same pictures with and without it).
+
+## How it is built
+
+MM10 runs on MM9's engine and its files have MM9's format (`../mm9/MM9_STAGES.md`: stage file, palettes, collision, placements).
+So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its stages 55 up:
+
+- Crossover stages 131-138 (`MM6X_MM10_FIRST`, game 10). `mm6x_x9_stage(k)` gives mm6_crossover9.c's index for MM9 and MM10;
+  `mm6x_mm9_stage(k)` stays MM9's alone, so MM9's enemies, music, intro, shop and save never see an MM10 stage.
+- Banks 1355-1439, after Endless Attack's (`MM6X_MM10_*` in `src/mm6_crossover.h`); alias set `MM6X_SET_MM10`.
+- Palettes: bank $37 has room for stages 0-111 only, so MM10's are read through the same override as Endless Attack's (`pal_high`).
+
+## State (2026-12-21)
+
+| | |
+|---|---|
+| Blade Man (st01, crossover stage 131) | terrain, ladders, spikes, rooms, restarts, boss doors: all 24 pages draw; the climb from page 5 to 6 (the block-set split) works. Not played from start to finish |
+| Blade Man's enemies, items, seesaws, the Fort mini-boss | in (`src/mm6_blade10x.h`; below). Not done: the Commando-bomb blocks, real HP, MM10's sounds and mini-boss music, colours checked against the Wii game |
+| Blade Man himself | in (`ai_blade10`, below): MM6's boss room, intro and bar; fought and beaten on screen; beaten, he gives Triple Blade. Not done: MM10's music and sounds, the weakness chart |
+| Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Not done: weaknesses |
+| Music | not started: MM6's stage and boss music stand in |
+| The other seven stages, the castle, select page, save | not started |
+
+## Stage files
+
+st01 Blade, st02 Pump, st03 Chill, st04 Commando, st05 Sheep, st06 Strike, st07 Nitro, st08 Solar; st09-st0d the castle (not checked), st12 and
+st13 not identified. Placements: `wsc_esy.bin`, `wsc_nrm.bin`, `wsc_hrd.bin` (Easy / Normal / Hard), also `wsc_exp.bin` and `wsc_rts.bin`.
+Same type ids as MM9 (`spawns.py`): GATE_* 0105xxxx, items 0206xxxx; MM10 also places RETRY_POINT_1 / 2 (10041900).
+
+Spawn records: MM9's format (camera x, y, player x, y in 16.16 units of 256 px, facing), three a stage followed by the count and a pointer
+to them. Found by that shape; Blade Man's are at DOL $802F2B14 - 60: (640, 1088), (2944, 640), (4992, 1312).
+
+## Blade Man
+
+Route `[MM10 + 0]` in `k_route`: right from (2, 4), up the shaft (6, 3)-(6, 2), right through the fort's room (10, 2: GATE_L_BOSS in, GATE_L
+out: `gates` 9, 10), down at x 11 to (11, 5), right to the boss doors on pages 21 and 22; boss room page 23. Restarts pages 11 and 22.
+Blocks: 3 parts, split at pages 6 and 14 (both vertical room changes; two parts do not fit MM6's 256 32x32 blocks).
+
+Testing: `--mm2-checkpoint 2410:PAGE` with the route line `2450 POKE 04CB EE` (`~/mm10-remix-test/`). The beam lands at column 8, which is
+over spikes on pages 4, 8, 16, 17 and 18.
+
+## Blade Man's enemies
+
+MM10 reuses MM9's type ids with other meanings, so the engine keeps its ids as `M10(id)` = id | $40000000 (items, 0206xxxx, stay as
+they are; W_CAN 0b is a W-tank). The kinds are built by `src/mm6_enemies9x.c` from MM10's `obj_dat.bin` / `obj_fnt.bin` (game 9 to
+the engine, so their AI goes through `mm6_ai9`); the AI is in `src/mm6_blade10x.h`, each with the DOL addresses it follows.
+
+| Placement | Kind | Sprite set, class | State |
+|---|---|---|---|
+| 01020100 SPRINGER | walks; speeds up towards Mega Man; touched or shot, springs and throws 4 pellets | 4, $802E8EC0 | in |
+| 01020200 BUKIZAKO | flying axe: rises, hovers, dives into the floor | 5, $802E90E0 | in |
+| 01020300 AIRSHOTEM | propeller gunner: flies one way, bobbing, shoots ahead | 6, $802F0ED0 | in |
+| 01020400 / 01 JUMP-SPIDER | ceiling: crawls, drops; floor: jumps at Mega Man | $C, $802F1238 | in (no thread) |
+| 01020b00 CANNON | aims in 9 steps, fires shells that burst | $14, $802F3350 | in |
+| 04050600 SEESAW | pod with two platforms; the raised one turns them over and the pod rolls; goes home after 240 frames | $1C, $802F47E0 | in (no arm links) |
+| 01010400 FORT | the mini-boss (page 10): centre window, two tower windows with cannons, a gate that lets out tanks; a white flag when beaten | $25 (body $24), $802F5C50 | in (below) |
+| 02050f00-03 BRECK_BLOCK_CB_0-3 | blocks for Commando Bomb | none | not started |
+
+DOL facts used: r13 = $80680C40; difficulty byte $80510660 + 8 (1 = Normal); object spawn switch $800952A4 (class = the id's 2nd
+byte, index the 3rd); a class record is {init, run, end, base, $800934B8, ...}; `li r4,SET; bl $80093DEC` in an init names the sprite
+set. Object fields: +$60 / +$64 x / y (8.8), +$68 / +$6C vx / vy, +$11 state, +$12 step, +$A bit $10 facing right.
+Motions (`motions.py`): u16 offsets, then (frame, ticks) pairs ending 00fe (loop) or 00ff (stop).
+
+### The Fort
+
+Decoded from the centre's record $802F5C50 (init $800B9460, run $800B9698) and its parts' record $802F5E88 (class 2 index $12:
+per-state tables at +$18 / +$40, offsets from the floor at +$F8, hit data at +$68 window, +$98 tank, +$B0 cannon; the shell is
+class $B, $800BD70C). Hit data: 2 flag bytes (hurt box, attack box), then offset and full size as 8.8 (window 23 x 12, 2 px down;
+tank 26 x 13 with no hurt box; cannon 18 x 11). Parts, from the floor below the centre: windows (-48, -84) and (48, -84) with 14 HP,
+gate (0, 0), cannons (+-48, -104), body (0, 0, set $24 frame 0, 130 x 104), tanks (0, -8 / -24), flag (7, -60). The centre is the
+placement, 52 px up, 24 HP.
+
+Round (Normal): 30 frames; the centre looks down 28; the gate opens (frames 1-4, 6 ticks each), two tanks 40 frames apart (lanes
+$200 on the floor / $2C0 16 px up, alternating, the first random), closes. Then each living tower in turn: the centre blinks and
+looks at it 30 frames; the tower blinks, looks at the centre 30, then at Mega Man; its cannon turns a step every 8 frames to one of 5
+angles (over 96 / 48 px away: 2 / 1 steps from straight up), 20 frames, one shell (up at $400, level on the outer angles; across
+his distance in the time it falls, at least $200, straight up at most $200; +$40 a frame down up to $700; 2 HP), 20 frames, back.
+The centre beaten: 4 explosions 15 frames apart, the gate stays open and lets out two tanks every 160 frames. Both towers beaten
+too: 60 frames, the flag rises 16 px, 120 frames, the way on opens. Until then Mega Man is kept in the room.
+
+In the crossover: the body (and the gate's shutter over it) is drawn into the background each frame by `fort_tick` (MM6 clears the
+objects when a room changes), in BG rows 1-3, which page 10 does not use itself and lends (`mm6x9_row_own`, `mm6x9_lend_rows`: the
+row's palette is the fort's while the camera is on page 10); while page 11 scrolls in, in row 1 only (the one both leave free) and only
+cells well on the screen. Its 92 tiles replace tiles neither page 10 nor 11 shows; they go back when the camera has left page 10.
+**Difference:** MM6's jump-shot reaches 65 px up and a tower window is 76-88 px up, so an invisible box 20 px tall under each window
+passes its hits on (the fort waits for both towers). MM10's own jump was not measured.
+
+Testing: crossover checkpoint pages, not MM10's: 3 and 12 spiders, 4-5 springers (4: the beam lands in spikes), 5 axes, 6 and 14
+cannons, 7 seesaw and propeller gunners, 13 axes and spiders, 10 the fort's room. `MM6X_DEBUG=1` lists each room's kinds.
+
+## Blade Man (the boss)
+
+Class 1 index 0 (record $802F2650: init $8009D748, run $8009D8F8, states intro $8009D9B8, travel $8009DC8C, perch $8009E118;
+his code ends at $8009F024); his blades are their own class (record $802F3420, run $800A2530). Sprite set $13. In the
+crossover he is MM9's kind of Robot Master (`k_master` / `k_type` entries, `mm6_en9x_boss`), so MM6's boss room, its intro
+(the fall, the crouch, MM10's motion 1) and the bar are used; `s_boss9` in mm6_enemies.c is indexed by `mm6x_x9_stage` and
+MM10's stage kinds are game 9's. The AI and its numbers are in the comment above `ai_blade10` (`src/mm6_blade10x.h`).
+
+- 28 hits, 20 frames without hits after one, 5 by touch, a blade 4. Nothing random: he goes round floor, right wall,
+  ceiling, left wall (or back), clings 40 frames at each, fans 3 blades at Mega Man (5 in Superhero Mode, MM10's Hard),
+  and before the floor dives at Mega Man and slides. Shot while clinging, he turns back (at most twice running).
+- His air and dive pictures have their origin at his middle, as MM10's do (k_type `free`), so his box is centred on him
+  everywhere. Colours: rows 2 / 3 = black, white, magenta / black, orange, white.
+- Room: the walls are the page's border columns (16 / 240, as Concrete Man's), the ceiling and floor are probed.
+- **Differences:** the throw and landing sounds are MM9's shot and landing; the 36-frame invulnerability some weapons get
+  in MM10 is not there (not decoded which).
+  MM10's "mode 3" (a floor dash after the dive) is left out. Not seen on screen: a turn-back after a hit.
+
+Testing: `--mm2-checkpoint 2410:22`, then right through the doors (`~/mm10-remix-test/boss/`); `MM6_ENEMY_TRACE=1` logs
+his moves ("[master] travel 1 -> 2", "fan at 2: ..."); `POKE 03ED 01` (slot 8's hp) for the defeat.
+
+## Triple Blade (weapon 58)
+
+Blade Man's weapon, decoded from MM10's DOL (fire $8006B294, spawner $8007A86C, flight $8007AD38, its ends $8007AE10,
+on a hit $8007B1B4); the numbers are in the comment at the top of `src/mm6_wpn10.c`. MM10's weapons are numbered from 58
+(`MM6_WEAPONS_MM10_FIRST`) and owned by Robot Master beaten (`s10_won`, `mm6_weapons_set_mm10`); the pause menu has an MM10
+column (columns 16-17), after MM9's and before Rush's. Its tiles are sprite set $101 from `obj_fnt.bin`, converted after MM9's by `mm6_en9x_weapon_chr`
+(tiles 117-144); its pictures are the generator's `tens` list (`tools/crossover/weapons/gen_weapon_data.py`): two tile
+sets, the ground fan's and the air's, since one volley is out at a time. Mega Man's colours: $20 white, $14 purple (MM10's
+palette 3, $802EE980: $FFFE, $B83E).
+
+- New B press, 1 of 28 units a volley; only when the last volley is all gone. Three blades from 21 px ahead, 11 above his
+  feet, straight on at $580: level, 16.9 and 33.75 degrees up, or, jumping, down. Through terrain; off screen + 4 px gone.
+- Box 6 x 6, power 2; a boss takes 1 (none is weak to it yet). An enemy it kills does not stop it; a shield sends it back
+  up, harmless (MM9's reflect sound).
+- **Differences:** MM10 lets one volley hit a boss twice (blade ranks against his invulnerable frames); here the first
+  blade takes his 20 frames. The throw sound is MM9's shot (MM10's own is effect 2). No menu icon was found in MM10's
+  files: the icon is the steep blade's picture (MM10 frame 0).
+
+- **Saving:** save file version 23 (`src/mm6_save.c`) adds file byte 116, `mm6_weapons_mm10()` (bit 0 Triple Blade);
+  older saves load with none. Checked: beating Blade Man writes 1 there; CONTINUE loads it, and in another stage the pause
+  menu (DOWN from the top row first, then RIGHT) reaches the MM10 column and the weapon fires.
+
+Testing: `MM6_WPN_MM10=1 MM6_WPN_EQUIP=58` (owned and equipped) in `~/mm10-remix-test/tb/` (fire on the ground and
+jumping at the stage's start) and `~/mm10-remix-test/tbb/` (against Blade Man: "[enemies] boss hit ... shot $E2").
+
+## Tools
+
+`mm10lib.py` (`MM10_FILES` names the folder of the unpacked files), `spawns.py`, `grid.py` (the room grid): `python3 -I X.py tools/crossover/mm10 STAGE`.
+`sets.py` (frame 0 of each sprite set), `frames.py DIR OUT.png SET...` (every frame of sets), `motions.py SET...` (their motions).

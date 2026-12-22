@@ -8,6 +8,7 @@
 
 /* DIR with MM9's unpacked stage files (stNN.bin), or a folder above them; 0 when none is usable */
 int mm6_crossover_set_mm9_dir(const char *dir);
+int mm6_crossover_set_mm10_dir(const char *dir);   /* [MM10] its stages as this module's 55 up (mm6x_x9_stage) */
 int mm6_crossover_has_mm9(int s);          /* MM9 stage s (0-7, st01-st08) is loaded and has a route here */
 int mm6x9_build(void);                     /* analyse the loaded stages; 0 when none */
 const M4Layout *mm6x9_layout(int s);       /* after mm6x9_build, or NULL */
@@ -15,6 +16,8 @@ const uint8_t *mm6x9_chr(int s);           /* BG CHR (256 tiles) */
 int mm6x9_ntiles(int s);                   /* tiles used of the 256 */
 const uint8_t *mm6x9_page_palette(int s, int page);   /* 16 BG colours */
 int mm6x9_row_free(int s, int page, int r);           /* neither the page nor the next uses BG colour row r */
+int mm6x9_row_own(int s, int page, int r);            /* [MM10] the page itself uses BG colour row r */
+void mm6x9_lend_rows(int page, unsigned rows);        /* [MM10] while the camera is on `page`, BG rows (bits) an object colours: mm6x9_frame leaves them */
 const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 /* Metatile of MM6 page `page` cell (x16, y16): BG tiles (TL TR BL BR), palette; returns the MM9 collision
  * attribute (M9_*), -1 outside. */

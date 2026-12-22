@@ -99,6 +99,7 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
                       : mm6x_is_spec9(k) ? MM6X_SPEC9_ENEMIES \
                       : mm6x_is_wily9(k) ? MM6X_WILY9_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY9_FIRST) \
                       : mm6x_is_mm9(k) ? MM6X_MM9_ENEMIES + 2u * (unsigned)((k) - MM6X_MM9_FIRST) \
+                      : mm6x_is_mm10(k) ? MM6X_MM10_ENEMIES + 2u * (unsigned)((k) - MM6X_MM10_FIRST) \
                       : mm6x_is_mm5x(k) ? MM6X_MM5X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM5X_FIRST) \
                       : (k) < 8 ? 128u + 2u * (unsigned)(k) : (k) < 16 ? 230u + 2u * (unsigned)((k) - 8) \
                       : (k) < 24 ? MM6X_MM4_ENEMIES + 2u * (unsigned)((k) - 16) : (k) < 32 ? MM6X_MM5_ENEMIES + 2u * (unsigned)((k) - 24) \
@@ -149,7 +150,7 @@ static int mm6_item(int stage, uint8_t mm2, uint8_t sub)
      * life, $41 1-UP; $3C bonus pearls have no MM6 counterpart (left out), MM1 has no E-tank;
      * $42 Magnet Beam is ours (magnet1) */
     int game = mm6x_game_of(stage);
-    if (game == 9) return mm6_en9x_item(mm2);             /* [MM9] */
+    if (game == 9 || game == 10) return mm6_en9x_item(mm2);   /* [MM9] [MM10] */
     if (game == 1) switch (mm2) {
     case 0x3D: return 0x49; case 0x3E: return 0x38; case 0x3F: return 0x4A;
     case 0x40: return 0x39; case 0x41: return 0x37;
@@ -262,27 +263,27 @@ static WilyData s_wily[NWILY];
 /* [S3] MM3's endgame stages (44-54): mm6_enemies3x.c, built at install like the MM2 Wily stages */
 static const Mm2Stage *stage_def(int stage)
 {
-    return mm6x_is_mm9(stage) ? mm6_en9x_stage(stage) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_stage(stage) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_stage(stage) : mm6x_is_mm4x(stage) ? mm6_en4x_stage(stage) : mm6x_is_mm3x(stage) ? mm6_en3x_stage(stage) : mm6x_is_wily2(stage) ? &s_wily[stage - MM6X_WILY2_FIRST].def : &k_mm2_stage[stage];
+    return mm6x_is_x9(stage) ? mm6_en9x_stage(stage) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_stage(stage) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_stage(stage) : mm6x_is_mm4x(stage) ? mm6_en4x_stage(stage) : mm6x_is_mm3x(stage) ? mm6_en3x_stage(stage) : mm6x_is_wily2(stage) ? &s_wily[stage - MM6X_WILY2_FIRST].def : &k_mm2_stage[stage];
 }
 static const Mm2Obj *obj_of(int stage, unsigned i)
 {
-    return mm6x_is_mm9(stage) ? mm6_en9x_obj(stage, i) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_obj(stage, i) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_obj(stage, i) : mm6x_is_mm4x(stage) ? mm6_en4x_obj(stage, i) : mm6x_is_mm3x(stage) ? mm6_en3x_obj(stage, i) :
+    return mm6x_is_x9(stage) ? mm6_en9x_obj(stage, i) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_obj(stage, i) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_obj(stage, i) : mm6x_is_mm4x(stage) ? mm6_en4x_obj(stage, i) : mm6x_is_mm3x(stage) ? mm6_en3x_obj(stage, i) :
            mm6x_is_wily2(stage) ? &s_wily[stage - MM6X_WILY2_FIRST].obj[i] : &k_mm2_obj[k_mm2_stage[stage].obj + i];
 }
 static const Mm2Room *room_def(int stage, unsigned r)
 {
-    return mm6x_is_mm9(stage) ? mm6_en9x_room(stage, r) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_room(stage, r) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_room(stage, r) : mm6x_is_mm4x(stage) ? mm6_en4x_room(stage, r) : mm6x_is_mm3x(stage) ? mm6_en3x_room(stage, r) :
+    return mm6x_is_x9(stage) ? mm6_en9x_room(stage, r) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_room(stage, r) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_room(stage, r) : mm6x_is_mm4x(stage) ? mm6_en4x_room(stage, r) : mm6x_is_mm3x(stage) ? mm6_en3x_room(stage, r) :
            mm6x_is_wily2(stage) ? &s_wily[stage - MM6X_WILY2_FIRST].room[r] : &k_mm2_room[k_mm2_stage[stage].room + r];
 }
 static unsigned stage_kind(int stage, unsigned i)
 {
-    return mm6x_is_mm9(stage) ? mm6_en9x_stage_kind(stage, i) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_stage_kind(stage, i) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_stage_kind(stage, i) : mm6x_is_mm4x(stage) ? mm6_en4x_stage_kind(stage, i) : mm6x_is_mm3x(stage) ? mm6_en3x_stage_kind(stage, i) :
+    return mm6x_is_x9(stage) ? mm6_en9x_stage_kind(stage, i) : /* [MM9] */ mm6x_is_mm5x(stage) ? mm6_en5x_stage_kind(stage, i) : /* [D5a] */ mm6x_is_wily1(stage) ? mm6_en1x_stage_kind(stage, i) : mm6x_is_mm4x(stage) ? mm6_en4x_stage_kind(stage, i) : mm6x_is_mm3x(stage) ? mm6_en3x_stage_kind(stage, i) :
            mm6x_is_wily2(stage) ? s_wily[stage - MM6X_WILY2_FIRST].kind[i] : k_mm2_stage_kind[k_mm2_stage[stage].kind + i];
 }
 /* the stage's Robot Master row (the Wily stages have none yet: an empty row, body $FF) */
 static const Mm2Boss k_no_boss = {0xFF, 0, 0, 0, 0, 0, {{0}}, 0, 0, 0, {0}, {0}, {0}, {0}, 0};
-static Mm2Boss s_boss9[MM6X_MM9_STAGES];                      /* [MM9] (mm6_enemies9x.c), body 0: none */
-static const Mm2Boss *boss_def(int stage) { return mm6x_is_mm9(stage) && s_boss9[mm6x_mm9_stage(stage)].body ? &s_boss9[mm6x_mm9_stage(stage)] : stage >= 0 && stage < (int)(sizeof k_mm2_boss / sizeof k_mm2_boss[0]) ? &k_mm2_boss[stage] : &k_no_boss; }
+static Mm2Boss s_boss9[MM6X_X9_MM10 + MM6X_MM10_STAGES];      /* [MM9] [MM10] (mm6_enemies9x.c; mm6x_x9_stage), body 0: none */
+static const Mm2Boss *boss_def(int stage) { return mm6x_x9_stage(stage) >= 0 && s_boss9[mm6x_x9_stage(stage)].body ? &s_boss9[mm6x_x9_stage(stage)] : stage >= 0 && stage < (int)(sizeof k_mm2_boss / sizeof k_mm2_boss[0]) ? &k_mm2_boss[stage] : &k_no_boss; }
 
 /* [B] generated kinds, then MM2's Wily-only kinds built at install (mm6_boss2w.c) */
 #define NK_STATIC (sizeof k_mm2_kind / sizeof k_mm2_kind[0])
@@ -527,7 +528,7 @@ static int build_stage(uint8_t *img, unsigned k)
     st->boss = -1;
     const Mm2Boss *bd = boss_def((int)k);
     for (int l = 0; l < st->nkinds && !mm6x_is_wily2((int)k) && bd != &k_no_boss; ++l)   /* (Wily, [S3] MM3 endgame: no boss kinds yet) */
-        if (kind_of((int)k, l)->type == bd->body && kind_of((int)k, l)->game == game_of((int)k)) st->boss = l;
+        if (kind_of((int)k, l)->type == bd->body && kind_of((int)k, l)->game == (game_of((int)k) == 10 ? 9 : game_of((int)k))) st->boss = l;   /* [MM10] (its kinds are game 9's) */
     if (st->boss >= 0) {
         const Mm2Kind *kd = kind_of((int)k, st->boss);
         #define SID_OF(a) (*SPR_AT(st->fs_ptr[st->fs_base[st->boss] + (a)] + 1u))   /* [2][sid][255] */
@@ -748,6 +749,15 @@ int mm6_enemies_build9(uint8_t *img)
         s_have[k] = (uint8_t)(mm6_en9x_ready(k) && build_stage(img, (unsigned)k));
         ok &= s_have[k] || !mm6_crossover_has_mm9(i);
     }
+    for (int i = 0; i < MM6X_MM10_STAGES; ++i) {                 /* [MM10] (a stage without its boss yet: MM6's room) */
+        const int k = MM6X_MM10_FIRST + i;
+        Mm2Boss b = {.probe_x = 11, .probe_y = 16, .iframes = 20};
+        s_boss9[MM6X_X9_MM10 + i] = mm6_en9x_boss(k, &b.body, &b.intro, &b.pose, b.pal, &b.probe_y) ? b : k_no_boss;
+        if (s_boss9[MM6X_X9_MM10 + i].body == 0xFF) s_boss9[MM6X_X9_MM10 + i].body = 0;
+        s_keep_hp[k] = 0;
+        s_have[k] = (uint8_t)(mm6_en9x_ready(k) && build_stage(img, (unsigned)k));
+        ok &= s_have[k] || !mm6_crossover_has_mm9(MM6X_X9_MM10 + i);
+    }
     s_alias_game = 0;
     return ok;
 }
@@ -793,6 +803,7 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
         static const uint8_t *const *const rom_of[6] = {NULL, &s_mm1, &s_mm2, &s_mm3, &s_mm4, &s_mm5};
         if (mm6x_is_mm9((int)k)) continue;                  /* [MM9] (done) */
         if (mm6x_is_hub((int)k)) continue;                  /* [HUB] the rematch room: no enemies */
+        if (mm6x_is_mm10((int)k)) continue;                 /* [MM10] none yet */
         if (!*rom_of[game_of((int)k)]) continue;
         if (mm6x_is_wily2((int)k) && !build_wily((int)k)) continue;   /* (not converted: mm6_crossover.c drops it) */
         int x34 = mm6x_is_mm3x((int)k) ? mm6_en3x_ready((int)k) : mm6x_is_mm4x((int)k) ? mm6_en4x_ready((int)k)
@@ -911,7 +922,7 @@ static void load_room(int stage, int room)
         s_room = room;
         return;
     }
-    if (game_of(stage) == 9) {                            /* [MM9] converted tiles; BG colours are mm6_crossover9.c's */
+    if (game_of(stage) == 9 || game_of(stage) == 10) {    /* [MM9] [MM10] converted tiles; BG colours are mm6_crossover9.c's */
         for (unsigned t = 0; t < rm->ntiles; ++t) {
             const Mm2Tile *tl = TILE(rm->tiles + t);
             for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + tl->tile * 16 + i), mm6_en9x_chr()[tl->off + (uint32_t)i]);
@@ -1850,8 +1861,8 @@ static int boss_hits(Obj *o)
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
     }
-    if (bg == 9) {
-        /* [MM9] the buster 1 (a full charge 3, as MM5's), the chart's picks (td) their themed damage, other weapons the
+    if (bg == 9 || bg == 10) {
+        /* [MM9] [MM10] the buster 1 (a full charge 3, as MM5's), the chart's picks (td) their themed damage, other weapons the
          * buster's (Plant Barrier / Centaur Flash 0). MM9 ignores hits for 20 frames. hp as MM4's. */
         if (v == 0x14) dmg = 2;
         else if (w == 1) dmg = (v & 0x0F) >= 3 ? 3 : 1;
@@ -2372,7 +2383,7 @@ static int on_sprites9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now(), f = -1;
-    if (!mm6x_is_mm9(stage) || cyc_mod_isolated()) return 0;
+    if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
     mm6_en9x_draw(stage);
     if (!mm6_en9x_boss_tiles(stage) || s_st[stage].boss < 0) return 0;
     const StageSprites *st = &s_st[stage];
@@ -2392,7 +2403,7 @@ static int on_dma9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now();
-    if (!mm6x_is_mm9(stage) || cyc_mod_isolated()) return 0;
+    if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
     if (s_sram_stage == stage && mm6_en9x_boss_tiles(stage) && s_st[stage].boss >= 0) mm6_en9x_boss_dma();
     mm6_en9x_dma(stage, s_room);
     return 0;
@@ -2467,7 +2478,7 @@ static int on_platform(uint16_t addr)
     if ((int8_t)R(0x05C8) < 0 || !((int8_t)R(0xEE) < 0)) return 1;
     uint8_t pen = R(0xEC);
     int hw, hh, st9 = stage_now(), kt9 = -1;
-    if (mm6x_is_mm9(st9)) for (int i = 0; i < s_st[st9].nkinds; ++i) if (k_types[i] == R(O_TYPE + r.y)) { kt9 = kind_of(st9, i)->type; break; }
+    if (mm6x_is_x9(st9)) for (int i = 0; i < s_st[st9].nkinds; ++i) if (k_types[i] == R(O_TYPE + r.y)) { kt9 = kind_of(st9, i)->type; break; }
     if (kt9 >= 0 && mm6_en9x_platform((uint8_t)kt9, r.y, &hw, &hh)) {   /* [MM9] the part of MM6's box it fills */
         int x, y; en_player_pos(&x, &y); (void)y;
         int in = pen - (s_hbh[R(O_HITBOX + r.y)] - hh);
@@ -2522,6 +2533,7 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.hflip-clip", on);
     int boss9 = 0;
     for (int i = 0; i < MM6X_MM9_STAGES; ++i) boss9 |= s_have[MM6X_MM9_FIRST + i] && s_st[MM6X_MM9_FIRST + i].boss >= 0;
+    for (int i = 0; i < MM6X_MM10_STAGES; ++i) boss9 |= s_have[MM6X_MM10_FIRST + i] && s_st[MM6X_MM10_FIRST + i].boss >= 0;   /* [MM10] */
     nes_mod_set_function_hook_enabled("mm6.enemy.boss9", on && boss9);
     nes_mod_set_function_hook_enabled("mm6.enemy.boss9-dma", on && boss9);
 }

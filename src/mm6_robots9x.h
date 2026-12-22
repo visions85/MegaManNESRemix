@@ -473,7 +473,7 @@ static int in_water(const Obj *o, int32_t x, int32_t y) { return en_tile(o->stag
 /* the others of o's list entry (Wily 2 in Superhero Mode); once, as it comes in */
 static void stack(Obj *o, int phase)
 {
-    const int s = mm6x_mm9_stage(o->stage), i = s_st[s].nmate ? placed(o) : -1;
+    const int s = mm6x_x9_stage(o->stage), i = s_st[s].nmate ? placed(o) : -1;
     for (int m = 0; i >= 0 && m < s_st[s].nmate; ++m) {
         if (s_st[s].mate[m].lead != i) continue;
         const int n = o->kd->type == T_SAUCER ? s_st[s].mate[m].par & 3 : 0;

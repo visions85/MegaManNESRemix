@@ -341,6 +341,7 @@ const WpnDef *mm6_wpn9_tornado(void);
 const WpnDef *mm6_wpn9_jewel(void);
 const WpnDef *mm6_wpn9_trident(void);
 const WpnDef *mm6_wpn9_plug(void);
+const WpnDef *mm6_wpn10_blade(void);          /* [MM10] mm6_wpn10.c: 58 Triple Blade */
 /* MM3: damage table value of weapon k (9-19; Rush = the buster's) against the
  * MM3 enemy of global id mm3_type (bank $0A by the enemy's routine): 0 = tink,
  * $58 = Spark Shock freeze; -1 when unknown. The enemy in a slot:

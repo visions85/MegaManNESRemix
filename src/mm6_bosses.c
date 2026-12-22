@@ -47,6 +47,7 @@ int mm6_bosses_weapon(int k)
     if (k >= 32 && k < 38) return k_mm1_weapon[k - 32];
     if (mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k)) return 0;
     if (mm6x_is_mm9(k)) return mm6x_mm9_stage(k) == 7 ? 50 : 51 + mm6x_mm9_stage(k);   /* [MM9] */
+    if (mm6x_is_mm10(k)) return k == MM6X_MM10_FIRST ? MM6_WEAPONS_MM10_FIRST : 0;   /* [MM10] Blade Man's Triple Blade (the others: none yet) */
     return 0;
 }
 
@@ -67,6 +68,8 @@ static int on_record(uint16_t addr)
     if (mm6_wily2_refight() == k) { cyc_mod_poke(0x06A5, 0); return 1; }   /* Wily 5 refight: no bit, no weapon */
     if (k < 64) s_beaten |= 1ull << k;          /* [S5] (stages 64+ have no bit: the rematch room, the castles) */
     if (mm6x_is_wily9(k) || mm6x_is_end9(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [MM9] its castle, [E9] Endless Attack: as MM2's Wily stages */
+    if (mm6x_is_mm10(k) && !mm6_bosses_weapon(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [MM10] a boss without his weapon yet: straight to the teleport out */
+    if (mm6x_is_mm10(k)) mm6_weapons_set_mm10(mm6_weapons_mm10() | 1 << (k - MM6X_MM10_FIRST));   /* [MM10] */
     if (mm6x_is_spec9(k)) { s_special = 1; cyc_mod_poke(0x06A5, 0x80); return 1; }   /* Fake Man: no weapon */
     if (mm6x_is_mm9(k)) s_beaten9[mm6_crossover_mm9_mode()] |= (uint8_t)(1u << mm6x_mm9_stage(k));   /* [MM9] */
     if (mm6_bosses_weapon(k)) mm6_weapons_grant(mm6_bosses_weapon(k));

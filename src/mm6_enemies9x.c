@@ -38,14 +38,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NST MM6X_MM9_STAGES
+#define NST (MM6X_X9_MM10 + MM6X_MM10_STAGES)              /* [MM10] its stages after MM9's (mm6_crossover9.c's numbers) */
+_Static_assert(MM6X_X9_MM10 == MM6X_MM9_STAGES, "MM10 after MM9");
+/* [MM10] Its object files have MM9's format; its type ids reuse MM9's numbers for other things, so here they are
+ * id | $40000000 (M10), which no MM9 id is. While s_g10 is set, part() reads MM10's files. */
+#define M10(id) ((uint32_t)(id) | 0x40000000u)
+static int id10(uint32_t id) { return (id & 0xC0000000u) == 0x40000000u; }
+static int is10(int s) { return s >= MM6X_X9_MM10; }
+static int s_g10;
 enum { SPECIAL = 12, FAKE_SET = 0x182, FAKE_SHOT = 21 };                 /* MM6X_SPEC9 */
 enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE, T_BARD, T_ELE, T_ELE_B, T_CONC, T_MAGMA, T_HORNET, T_GALAXY, T_TORNADO, T_JEWEL, T_SPLASH, T_PLUG, T_DRAGON, T_STONE,
        T_BUWN0, T_BUWN1, T_BUWN2, T_BUWN3, T_WARP, T_SWING, T_MOVE, T_ROLL, T_BUB_A, T_BUB_B, T_BUB_G, T_LAVA, T_DRAW, T_UTU, T_PIERO,
        T_MET, T_SHIELD, T_TELLY, T_DISC, T_WELDER, T_JOE, T_WALLC, T_SHADOW, T_NINJA, T_OCTOPUS,
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
-       T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE };   /* our kind numbers (Mm2Kind.type) */
+       T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE,
+       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10 };   /* [MM10] (mm6_blade10x.h) */   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
         MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
@@ -139,6 +147,16 @@ static const struct {
     {0xFFFFFFE2u, T_TWIN, 14, 14, 0x50, "MM9 Twin Devil", 28, 0, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
     {0x01051200u, T_GATE, 8, 8, 0x4F, "MM9 teleporter light", 0x7F, 0, 0, {0, 2 | OWN, 0, 0}, 0, 0, -1, 0},
     {0x01010800u, T_STONE, 32, 32, 0x3E, "MM9 stone head", 15, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
+    /* [MM10] Blade Man's stage (mm6_blade10x.h). Boxes from MM10's class records; hp are ours (not found yet) */
+    {M10(0x01020100u), T_SPRING10, 17, 13, 0x04, "MM10 springer", 3, 3, -6, {0, 0, 0, 2 | OWN}, 0, 0, 0, 26},
+    {M10(0x01020200u), T_AXE10, 24, 24, 0x05, "MM10 flying axe", 2, 3, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
+    {M10(0x01020300u), T_PROP10, 20, 16, 0x06, "MM10 propeller gunner", 1, 3, 0, {0, 0, 3 | OWN, 2 | OWN}, 0x10, 0x10, -1, 0},
+    {M10(0x01020400u), T_SPIDER10, 20, 12, 0x0C, "MM10 jumping spider (ceiling)", 1, 3, 1, {0, 0, 0, 2 | OWN}, 0xF80, 0, -1, 0},
+    {M10(0x01020401u), T_SPIDER10L, 20, 12, 0x0C, "MM10 jumping spider (floor)", 1, 3, 1, {0, 0, 0, 2 | OWN}, 0xF80, 0, -1, 0},
+    {M10(0x01020b00u), T_CANNON10, 32, 19, 0x14, "MM10 cannon", 6, 3, -8, {0, 0, 3 | OWN, 2 | OWN}, 0x20000, 0, -1, 0},
+    {M10(0x01010400u), T_FORT10, 24, 12, 0x25, "MM10 fort", 24, 0, 0, {1, 2 | OWN, 0, 3 | OWN}, 0, 0, -1, 0},
+    {M10(0x3FFFFF00u), T_BLADE10, 15, 24, 0x13, "Blade Man", 28, 5, -12, {0, 0, 2 | OWN, 3 | OWN}, 0x3FFFC4, 0, -1, 0},   /* (no spawn: build() places him; free: his air pictures, whose origin is his middle, and his blades) */
+    {M10(0x04050600u), T_SEESAW10, 48, 8, 0x1C, "MM10 seesaw", 0x7F, 0, 0, {2 | OWN, 3 | OWN, 0, 0}, 0, 0, -1, 0},
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
 typedef unsigned __int128 Kinds;                         /* a bit per k_type entry (128 at most: Stage.flip too) */
@@ -165,7 +183,7 @@ int mm6_en9x_item(uint8_t type)
     case T_ITEM + 2: return 0x49;                       /* small / large weapon energy */
     case T_ITEM + 3: return 0x4A;
     case T_ITEM + 4: return 0x37;                       /* 1-UP */
-    case T_ITEM + 5: case T_ITEM + 6: return 0x1D;      /* E-tank, M-tank (mm6_tanks.c) */
+    case T_ITEM + 5: case T_ITEM + 6: case T_ITEM + 11: return 0x1D;   /* E-tank, M-tank, [MM10] W-tank (mm6_tanks.c) */
     case T_ITEM + 7: case T_ITEM + 8: return mm6_shop_loaded() ? 0x1D : -1;
     default: return -1;
     }
@@ -178,6 +196,9 @@ static const struct { const char *name; uint32_t size, fnv; } k_file[NALL] = {
     {"wsc_hrd.bin", 25412, 0xd96baf13u}, {"wsc_exp.bin", 26860, 0x0c19f672u},
     {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}, {"wsc_ato.bin", 9320, 0x3dead8c0u}};
 static uint8_t *s_file[NALL];
+static const struct { const char *name; uint32_t size, fnv; } k_file10[NFILE] = {   /* [MM10] (USA, WiiWare) */
+    {"wsc_nrm.bin", 31560, 0xab30c019u}, {"obj_dat.bin", 146024, 0xee2d491eu}, {"obj_fnt.bin", 976704, 0xb7c7cf32u}};
+static uint8_t *s_file10[NFILE];
 static char s_special[1024];                             /* the folder of the special stage's files, "" without them */
 static char s_endless[1024];                             /* [E9] Endless Attack's (st0d.bin, wsc_ato.bin), "" without them */
 static int s_mode;                                       /* 0 normal, 1 Hero, 2 Superhero */
@@ -187,15 +208,30 @@ static unsigned be16(const uint8_t *p) { return (unsigned)p[0] << 8 | p[1]; }
 
 static int load_file(int i, const char *path)
 {
-    uint32_t n = k_file[i].size, h = 2166136261u;
+    const int g10 = i >= NALL;                           /* [MM10] NALL + i: its file i */
+    if (g10) i -= NALL;
+    uint32_t n = g10 ? k_file10[i].size : k_file[i].size, h = 2166136261u;
     FILE *f = fopen(path, "rb");
     uint8_t *d = f ? malloc(n) : NULL;
     int ok = d && fread(d, 1, n, f) == n && fgetc(f) == EOF;
     if (f) fclose(f);
     for (uint32_t b = 0; ok && b < n; ++b) h = (h ^ d[b]) * 16777619u;
-    if (!ok || h != k_file[i].fnv) { free(d); return 0; }
-    free(s_file[i]);
-    s_file[i] = d;
+    if (!ok || h != (g10 ? k_file10[i].fnv : k_file[i].fnv)) { free(d); return 0; }
+    uint8_t **to = g10 ? &s_file10[i] : &s_file[i];
+    free(*to);
+    *to = d;
+    return 1;
+}
+/* [MM10] its three object files, beside its stage files */
+int mm6_en10x_load(const char *dir)
+{
+    char path[1100];
+    for (int i = 0; i < NFILE; ++i) {
+        if (snprintf(path, sizeof path, "%s/%s", dir, k_file10[i].name) >= (int)sizeof path) return 0;
+        if (load_file(NALL + i, path)) continue;
+        fprintf(stderr, "[crossover] %s is missing or not Mega Man 10 (USA, WiiWare)'s: its stages have no objects\n", path);
+        return 0;
+    }
     return 1;
 }
 int mm6_en9x_load(const char *dir)
@@ -230,6 +266,17 @@ void mm6_en9x_set_mode(int mode) { s_mode = mode; }
 /* part i of file f: its data, *len its length */
 static const uint8_t *part(int f, unsigned i, uint32_t *len)
 {
+    if (s_g10) {                                         /* [MM10] */
+        if (f >= NFILE) return NULL;
+        if (f == F_WSC) i -= MM6X_X9_MM10;
+        const uint8_t *d = s_file10[f];
+        const uint32_t size = k_file10[f].size;
+        if (!d || i >= be32(d) || 4 + 4 * (i + 2) > size) return NULL;
+        uint32_t a = be32(d + 4 + 4 * i) >> 1, b = be32(d + 8 + 4 * i) >> 1;
+        if (a > b || b > size) return NULL;
+        *len = b - a;
+        return d + a;
+    }
     if (f == F_WSC && i == SPECIAL + 1) { f = F_SPW; i = 14; }   /* (st0e's; the same in every mode) */
     else if (f == F_WSC && i > SPECIAL + 1) { f = F_ATO; i = 13; }   /* [E9] Endless Attack: all its stages are st0d's rooms */
     else if (f == F_WSC && s_mode) f = F_HRD + s_mode - 1;
@@ -249,14 +296,17 @@ static const uint8_t *part(int f, unsigned i, uint32_t *len)
 
 int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y)
 {
+    if (s < 0 || s >= NST) return 0;
     uint32_t len;
+    s_g10 = is10(s);                                     /* [MM10] (its ids: M10) */
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &len);
+    s_g10 = 0;
     if (!w || len < 16) return 0;
     uint32_t types = be32(w + 4), end = be32(w + 8);
     if (end > len) return 0;
     for (uint32_t p = types; p + 8 <= end; p += 8) {
         unsigned ty = be16(w + p + 6);
-        if (16 + 12 * (ty + 1) > types || be32(w + 16 + 12 * ty) != id || n--) continue;
+        if (16 + 12 * (ty + 1) > types || (is10(s) ? M10(be32(w + 16 + 12 * ty)) : be32(w + 16 + 12 * ty)) != id || n--) continue;
         *x = (int)be16(w + p + 2); *y = (int)be16(w + p + 4);
         return 1;
     }
@@ -288,11 +338,11 @@ static struct {
     uint8_t ok;
 } s_st[NST];
 
-int mm6_en9x_ready(int k) { return mm6x_is_mm9(k) && s_st[mm6x_mm9_stage(k)].ok; }
-const Mm2Stage *mm6_en9x_stage(int k) { return &s_st[mm6x_mm9_stage(k)].def; }
-const Mm2Obj *mm6_en9x_obj(int k, unsigned i) { return &s_st[mm6x_mm9_stage(k)].obj[i]; }
-const Mm2Room *mm6_en9x_room(int k, unsigned r) { return &s_st[mm6x_mm9_stage(k)].room[r]; }
-unsigned mm6_en9x_stage_kind(int k, unsigned i) { return s_st[mm6x_mm9_stage(k)].kind[i]; }
+int mm6_en9x_ready(int k) { return mm6x_is_x9(k) && s_st[mm6x_x9_stage(k)].ok; }
+const Mm2Stage *mm6_en9x_stage(int k) { return &s_st[mm6x_x9_stage(k)].def; }
+const Mm2Obj *mm6_en9x_obj(int k, unsigned i) { return &s_st[mm6x_x9_stage(k)].obj[i]; }
+const Mm2Room *mm6_en9x_room(int k, unsigned r) { return &s_st[mm6x_x9_stage(k)].room[r]; }
+unsigned mm6_en9x_stage_kind(int k, unsigned i) { return s_st[mm6x_x9_stage(k)].kind[i]; }
 const Mm2Kind *mm6_en9x_kind(unsigned i) { return i - MM6_EN9X_KBASE < s_nk ? &s_kind[i - MM6_EN9X_KBASE] : NULL; }
 const Mm2Frame *mm6_en9x_frame(unsigned i) { return i - MM6_EN9X_FBASE < s_nf ? &s_frame[i - MM6_EN9X_FBASE] : NULL; }
 const Mm2Spr *mm6_en9x_spr(unsigned i) { return i - MM6_EN9X_SBASE < s_ns ? &s_spr[i - MM6_EN9X_SBASE] : NULL; }
@@ -301,15 +351,21 @@ const Mm2Tile *mm6_en9x_tile(unsigned i) { return i - MM6_EN9X_TBASE < s_nt ? &s
 const uint8_t *mm6_en9x_chr(void) { return s_chr; }
 
 /* The sprite sets of MM9's weapons, one after another (gen_weapon_data.py has the same order): Concrete Shot, then weapons
- * 51-57. Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those have MM6's other palette) */
+ * 51-57; then [MM10]'s (tile 117 on): Triple Blade. Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those
+ * have MM6's other palette). Without MM10's files its tiles stay blank (its weapons are never won then) */
 const uint8_t *mm6_en9x_weapon_chr(void)
 {
-    static const struct { uint16_t set; uint8_t n; } k[8] = {{0x108, 24}, {0x101, 23}, {0x102, 15}, {0x103, 18}, {0x104, 8}, {0x105, 15}, {0x106, 10}, {0x107, 4}};
-    static uint8_t chr[117 * 16];
+    static const struct { uint16_t set; uint8_t n, g10; } k[9] = {{0x108, 24, 0}, {0x101, 23, 0}, {0x102, 15, 0}, {0x103, 18, 0}, {0x104, 8, 0}, {0x105, 15, 0}, {0x106, 10, 0}, {0x107, 4, 0},
+                                                              {0x101, 28, 1}};
+    static uint8_t chr[145 * 16];
     static int done;
-    for (int s = 0, base = 0; s < 8; base += k[s++].n) {
+    for (int s = 0, base = 0; s < 9; base += k[s++].n) {
         uint32_t n;
+        const int g10 = s_g10;
+        s_g10 = k[s].g10;
         const uint8_t *f = part(F_FNT, k[s].set, &n);
+        s_g10 = g10;
+        if (k[s].g10 && (!f || n < 12 + k[s].n * 32u)) continue;
         if (!f || n < 12 + k[s].n * 32u) return NULL;      /* (no palette: its header is 12 bytes) */
         for (int i = 0; i < k[s].n * 64 && !done; ++i) {
             unsigned c = f[12 + i / 2] >> (i & 1 ? 4 : 0) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
@@ -758,7 +814,10 @@ static uint8_t fake_blue(uint8_t c) { return c == 0x12 || c == 0x22 ? (uint8_t)(
 static int set_colours(int t, int g, uint8_t c[3])
 {
     uint32_t n;
+    const int g10 = s_g10;
+    s_g10 = id10(k_type[t].id);                          /* [MM10] its kinds' sets are in its files */
     const uint8_t *f = part(F_FNT, k_type[t].set, &n);
+    s_g10 = g10;
     uint32_t pal = f && n >= 20 ? 20 + be16(f + 4) * 8u : 0;
     if (pal) pal += 32u * k_type[t].pal;
     if (!pal || pal + 32 > n) return 0;
@@ -857,13 +916,16 @@ static int make_met_up(int s, int t, uint16_t ids[MAXID], int *nid)
 }
 
 static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY}};
-static int build(int s)
+static int build_(int s);
+static int build(int s) { s_g10 = is10(s); int ok = build_(s); s_g10 = 0; return ok; }   /* [MM10] its files while its stage is built */
+static int build_(int s)
 {
     const M4Layout *L = mm6x9_layout(s);
     memset(&s_st[s], 0, sizeof s_st[s]);
     Mm2Stage *g = &s_st[s].def;
-    static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9"};
-    g->name = s < 13 ? names[s] : "endless9";   /* [E9] */
+    static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9",
+        [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar"};
+    g->name = s < 13 || is10(s) ? names[s] : "endless9";   /* [E9] */
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
     if (!L || !w || n < 16) return 0;
@@ -877,7 +939,7 @@ static int build(int s)
         unsigned x = be16(w + p + 2), y = be16(w + p + 4), ty = be16(w + p + 6);
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
-        uint32_t id = be32(w + 16 + 12 * ty);
+        const uint32_t raw = be32(w + 16 + 12 * ty), id = s_g10 && raw >> 8 != 0x020600u ? M10(raw) : raw;   /* [MM10] (items as MM9's) */
         while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u) && w[16 + 12 * ty + 4] == 1)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
@@ -1042,7 +1104,7 @@ void mm6_en9x_dma(int k, int room)
 {
     static uint16_t have[96];                            /* the number whose tile should be there, 0 none */
     static uint32_t used[96], now;
-    const int s = mm6x_mm9_stage(k);
+    const int s = mm6x_x9_stage(k);
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
     if (s < 0 || !s_st[s].ok || !chr || len < 0x2000) return;
@@ -1075,7 +1137,7 @@ void mm6_en9x_dma(int k, int room)
 /* the no-flicker capture sees the sprites before that */
 const uint8_t *mm6_en9x_vtile(int k, int attr, int tile)
 {
-    const int s = mm6x_mm9_stage(k);
+    const int s = mm6x_x9_stage(k);
     const unsigned v = (unsigned)(attr >> 2 & 7) << 8 | (unsigned)tile;
     return s < 0 || !s_st[s].ok || v < 256 || v - 256 >= s_st[s].nvt ? NULL : s_chr + s_st[s].vt[v - 256] * 16;
 }
@@ -1107,10 +1169,11 @@ int mm6_en9x_build(void)
     s_nk = s_nf = s_ns = s_na = s_nt = s_nc = 0;
     for (int s = 0; s < NST; ++s) {
         s_st[s].ok = 0;
-        if (!s_file[F_WSC] || !s_file[F_DAT] || !s_file[F_FNT] || !mm6x9_layout(s)) continue;
+        uint8_t *const *fs = is10(s) ? s_file10 : s_file;   /* [MM10] */
+        if (!fs[F_WSC] || !fs[F_DAT] || !fs[F_FNT] || !mm6x9_layout(s)) continue;
         s_st[s].ok = (uint8_t)build(s);
         if (s_st[s].ok) ++n;
-        else fprintf(stderr, "[enemies9x] MM9 stage %d: objects not decoded\n", s + 1);
+        else fprintf(stderr, "[enemies9x] MM%d stage %d: objects not decoded\n", is10(s) ? 10 : 9, is10(s) ? s - MM6X_X9_MM10 + 1 : s + 1);
     }
     if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] kinds %u/%d frames %u/%d sprites %u/%d anims %u tiles %u/%d chr %u/%d\n", s_nk, MAXK, s_nf, MAXF, s_ns, MAXS, s_na, s_nt, MAXT, s_nc, MAXC);
     built_copy(1);
@@ -1166,7 +1229,7 @@ static void ai_block(Obj *o)
  * centre (k_type.cy from MM9's origin); children are spawned as their parent's kind and told apart by phase >= $80.
  * Killed by MM6's burst and item roll (fate 1); MM9 rolls its own table. Not here: MM9's reactions to its own special
  * weapons (pulled into the Black Hole, frozen, ...), which Mega Man does not have. */
-static int cy_of(const Obj *o) { return k_type[s_kt[s_st[mm6x_mm9_stage(o->stage)].kind[o->local] - MM6_EN9X_KBASE]].cy; }
+static int cy_of(const Obj *o) { return k_type[s_kt[s_st[mm6x_x9_stage(o->stage)].kind[o->local] - MM6_EN9X_KBASE]].cy; }
 static int feet(const Obj *o) { return px(o->y) - cy_of(o); }          /* MM9's y: the first row below the object */
 static void set_feet(Obj *o, int y) { o->y = (int32_t)(y + cy_of(o)) * 256; }
 static int wall(const Obj *o, int x, int y) { return y >= 0 && en_solid(en_tile(o->stage, x, y)); }
@@ -1583,7 +1646,7 @@ static int near_body(uint8_t nes, const uint8_t body[3])
  * page `page`. Its tiles go into the pattern table after the stage's. Drawn again every frame: nothing to remember. */
 static void ele_body(int stage, int page, int x, int y, int f)
 {
-    int s = mm6x_mm9_stage(stage), ntile = mm6x9_ntiles(s), used = 0, row = 3;
+    int s = mm6x_x9_stage(stage), ntile = mm6x9_ntiles(s), used = 0, row = 3;
     const uint8_t *bg = mm6x9_chr(s), *pal = mm6x9_page_palette(s, page);
     static uint8_t t[256][16];
     uint8_t body[3];
@@ -2039,7 +2102,7 @@ static void ai_concrete(Obj *o)
 /* MM6's side of him: his kind, the intro's pose (the last of anim 1), the colours of sprite rows 2 and 3 */
 int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y)
 {
-    const int s = mm6x_mm9_stage(k);
+    const int s = mm6x_x9_stage(k);
     int t = 0, b = 0;
     if (s < 0 || !mm6_en9x_ready(k)) return 0;
     while (b < NMASTER && (k_master[b].stage != s || !k_master[b].nintro)) ++b;
@@ -2050,7 +2113,7 @@ int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t p
     if (b < NMASTER) *probe_y = (uint8_t)k_master[b].probe;
     return want_rows(s, t, pal, have);
 }
-int mm6_en9x_boss_tiles(int k) { return mm6x_mm9_stage(k) == 7; }
+int mm6_en9x_boss_tiles(int k) { return mm6x_x9_stage(k) == 7; }
 /* The sprite pass: f = the frame of his kind it draws, -1 none. The tiles go in with those sprites, at their DMA in the
  * NMI (the pass itself can come after the picture has started, on a busy frame). */
 void mm6_en9x_boss_drawn(int f) { en_stage_ram()[SC_DRAWN] = (uint8_t)(f + 1); }
@@ -2108,6 +2171,7 @@ static void view_colours(int k, int s)
 }
 #include "mm6_masters9x.h"
 #include "mm6_castleboss9x.h"
+#include "mm6_blade10x.h"                               /* [MM10] */
 
 AiFn mm6_ai9(uint8_t type)
 {
@@ -2176,6 +2240,14 @@ AiFn mm6_ai9(uint8_t type)
     case T_SHARK: return ai_shark;
     case T_TWIN: return ai_twin;
     case T_WILY: return ai_wily;
+    case T_AXE10: return ai_axe10;
+    case T_CANNON10: return ai_cannon10;
+    case T_PROP10: return ai_prop10;
+    case T_SPRING10: return ai_spring10;
+    case T_SPIDER10: case T_SPIDER10L: return ai_spider10;
+    case T_SEESAW10: return ai_seesaw10;
+    case T_FORT10: return ai_fort10;
+    case T_BLADE10: return ai_blade10;
     default: return NULL;
     }
 }

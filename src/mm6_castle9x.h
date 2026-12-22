@@ -243,7 +243,7 @@ enum { FL_BANG = 0x80 };
 static void draw_flow(const Obj *o, int top, int a, int b, int left, int tail, int row)
 {
     const Mm9Flow *f = mm6x9_flow();
-    const int s = mm6x_mm9_stage(o->stage), page = a >> 8;
+    const int s = mm6x_x9_stage(o->stage), page = a >> 8;
     a &= ~7; b &= ~7;
     for (int r = top >> 4; r <= (top + 31) >> 4; ++r)
         for (int c = 0; c < 16; ++c) {
