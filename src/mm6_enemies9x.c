@@ -823,7 +823,7 @@ static int make_master(int s, int t)
     const int wily = k_type[t].type == T_WILY;
     const int fake = k_type[t].type == T_FAKE;         /* (one more: his bullet, the common one) */
     const unsigned frames = fake ? FAKE_SHOT + 1 : wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
-    if (!frames || frames > 32 || s_nf + frames + nin > MAXF) return 0;
+    if (!frames || frames > (k_type[t].type == T_SHEEP10 ? 34u : 32u) || s_nf + frames + nin > MAXF) return 0;
     Mm2Kind *kd = &s_kind[s_nk];
     memset(kd, 0, sizeof *kd);
     kd->type = k_type[t].type; kd->game = 9; kd->name = k_type[t].name; kd->hp = k_type[t].hp; kd->contact = k_type[t].contact; kd->buster = 1;
@@ -832,7 +832,7 @@ static int make_master(int s, int t)
     for (unsigned i = 0; i < frames; ++i) {
         Mm2Frame *fr = &s_frame[s_nf++];
         fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
-        if (k_master[b].unused >> i & 1) continue;
+        if (i < 32 && k_master[b].unused >> i & 1) continue;
         s_up = k_master[b].up;
         int ok = dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
         if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
@@ -858,7 +858,7 @@ static int make_master(int s, int t)
             }
             if (n < least) { least = n; memcpy(gy, g0, sizeof gy); memcpy(best_c, c, sizeof c); }
         }
-        const int dy = k_master[b].up + (i < 32 && k_type[t].free >> i & 1 ? 0 : k_type[t].cy);
+        const int dy = k_master[b].up + (i >= 32 || k_type[t].free >> i & 1 ? 0 : k_type[t].cy);
         for (int g = 1; g < 4; ++g)
             for (int ty = -gy[g]; ty < EB_H; ty += 8)
                 for (int tx = con_next(best_c, g, ty, 0); tx >= 0; tx = con_next(best_c, g, ty, tx + 8)) {

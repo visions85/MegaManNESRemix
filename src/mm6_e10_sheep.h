@@ -105,6 +105,7 @@ static void run_tick(void)
 static void tick_sheep(int k)
 {
     if (!s_st[mm6x_x9_stage(k)].ok) return;
+    if (pl_alive() && master_alive(T_SHEEP10)) return;    /* the stage RAM is Sheep Man's (mm6_b10_sheep.h) */
     cyber_tick(k);
     run_tick();
 }
