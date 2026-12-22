@@ -185,9 +185,10 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
     if (f == M10(0x01050200u) || id == M10(0x10050208u)) return M10(0x01050200u);   /* [MM10] Chill Man's ice blocks */
-    if (f == M10(0x02050f00u) || f == M10(0x01020600u) || f == M10(0x01020e00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
+    if (f == M10(0x02050f00u) || f == M10(0x01021900u) || f == M10(0x04050c00u) || f == M10(0x01020600u) || f == M10(0x01020e00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
     if (f == M10(0x01021a00u)) return f | 6;
     if (f == M10(0x01050b00u) && id <= f + 6) return f;                 /* [MM10] */
+    if (f == M10(0x01050900u)) return f | (id & 0x10);
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
 }
@@ -1029,7 +1030,7 @@ static int build_(int s)
         if (item) continue;
         if (kind_of[t] < 0) {
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
         kadd(&on[page], t);
     }

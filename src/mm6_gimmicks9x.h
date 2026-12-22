@@ -820,6 +820,7 @@ static void ai_plant(Obj *o)
 int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
 {
     if (type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80) { *hw = 12; *hh = 4; return 1; }   /* [MM10] */
+    if (type == T_CAR10) { *hw = R(O_PHASE + slot) == 0x82 ? 10 : sram()[0] > 2 ? 35 : 28; *hh = 4; return 1; }   /* [MM10] a car's cab, its roof */
     if (type != T_SWING && !(type == T_DRAW && R(O_PHASE + slot) == DR_FLOOR)) return 0;
     *hw = type == T_SWING ? 39 : R(O_TIMER + slot); *hh = 7;
     return 1;
@@ -841,4 +842,4 @@ void mm6_en9x_draw(int k)
     if (mm6x_x9_stage(k) == 2 && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }
 /* how far outside the picture (px) a kind is kept */
-int mm6_en9x_margin(uint8_t type) { return pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : -1; }
+int mm6_en9x_margin(uint8_t type) { return pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : -1; }

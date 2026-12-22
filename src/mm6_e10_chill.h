@@ -31,7 +31,7 @@ static int alive10(const Obj *o, int slot, int lo, int hi)
 {
     return slot >= FIRST_SLOT && slot <= LAST_SLOT && en_slot_kind(slot) == o->kd->type && R(O_PHASE + slot) >= lo && R(O_PHASE + slot) <= hi;
 }
-static void fall10(Obj *o) { o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40; }
+static void chill_fall10(Obj *o) { o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40; }
 /* it came down on (x, feet y): ice blocks under it (reach: from their left edge) crack */
 static void chill_land10(const Obj *o, int reach);
 
@@ -195,7 +195,7 @@ static void ai_iceblock10(Obj *o)
         o->aux = pic[p]; o->phase = IC_FALL; o->timer = 60;
     }
     en_hold(o, o->aux);
-    o->x += o->vx; o->y += o->vy; fall10(o);
+    o->x += o->vx; o->y += o->vy; chill_fall10(o);
     if (!--o->timer) o->fate = 2;
 }
 
@@ -212,7 +212,7 @@ static void ai_shield10(Obj *o)
     if (o->phase == SA10_LOST) {
         box(o, 1, 3, 16, 30); en_hold(o, 11);
         if (en_take_hits(o) == 2) { o->fate = 5; return; }
-        o->x += o->vx; o->y += o->vy; fall10(o);
+        o->x += o->vx; o->y += o->vy; chill_fall10(o);
         if (px(o->y) < 1 || px(o->y) > 244) o->fate = 2;
         return;
     }
@@ -298,7 +298,7 @@ static void ai_icebreak10(Obj *o)
         if (feet(o) - y >= 0 && wall(o, c, feet(o) - y)) { o->x = (o->vx > 0 ? (c & ~15) - 7 : (c | 15) + 7) * 256; hit = 1; }
     }
     if (!hit) o->aux &= 0x7F;
-    o->y += o->vy; fall10(o);
+    o->y += o->vy; chill_fall10(o);
     for (int x = -6; x <= 6 && o->vy < 0; x += 12)
         if (feet(o) - 20 >= 0 && wall(o, px(o->x) + x, feet(o) - 20)) { set_feet(o, ((feet(o) - 20) | 15) + 21); o->vy = 0; }
     for (int x = -6; x <= 6 && o->vy > 0; x += 12) {
@@ -360,7 +360,7 @@ static void ai_bigeye10(Obj *o)
         break;
     case BE10_AIR:
         en_hold(o, 3 + (f >> (o->aux ? 1 : 2)) % 3);
-        fall10(o);
+        chill_fall10(o);
         o->x += o->vx;
         for (int i = 0; i < 4; ++i)
             for (int s = -16; s <= 16; s += 32) {
@@ -420,7 +420,7 @@ static void daruma_head10(Obj *o)
         }
         o->vx = o->right ? 0xC0 : -0xC0; o->vy = -0x280; o->phase = DA_FLY;
     }
-    o->x += o->vx; o->y += o->vy; fall10(o);
+    o->x += o->vx; o->y += o->vy; chill_fall10(o);
     const int x = px(o->x), y = px(o->y), c = x + (o->vx > 0 ? 7 : -7);
     if (y >= 8 && (wall(o, c, y - 7) || wall(o, c, y + 5) || (o->vy > 0 && (wall(o, x - 6, y + 7) || wall(o, x + 6, y + 7))))) { daruma_bits10(o); return; }
     if (touches_player(o, 16, 16)) o->aux = 0xFF; else if (o->aux == 0xFF) o->fate = 5;
@@ -498,7 +498,7 @@ static void bird_egg10(Obj *o)
         o->phase = BD_FALL; o->vx = o->vy = 0;
         break;
     case BD_FALL:
-        o->y += o->vy; fall10(o);
+        o->y += o->vy; chill_fall10(o);
         if (abs(px(o->y) - o->aux) < 48) { bird_open10(o); o->vy = o->vy < 0x200 ? 0x200 : o->vy > 0x380 ? 0x380 : o->vy; o->phase = BD_OPEN; }
         if (px(o->y) >= o->aux) { bird_open10(o); o->vy = 0; o->phase = BD_LEVEL; SFX10(SE10_EM_CHICK, SE9_CANNON, 0x23); }
         break;
