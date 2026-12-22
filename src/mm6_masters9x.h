@@ -46,8 +46,8 @@ static const struct {
       {0, 30}, {20, 6}, {14, 14}, {15, 1}}},
     /* [MM10] Blade Man (set $13: black, white, magenta, orange; 11 is not drawn) */
     {MM6X_X9_MM10, T_BLADE10, 72, 12, {1, 13, 14}, {1, 15, 13}, {0, BK, BK, BK, BK, BK, BK, BK, BK, BK, BK, WH, BK, WH, 0x23, 0x32},
-     {0, 2, 2, 3}, {0}, 0, 10,                                  /* (the fall, the landing's crouch, motion 1: $8009D9B8) */
-     {{2, 1}, {1, 8}, {0, 10}, {1, 10}, {0, 10}, {1, 10}, {0, 20}, {3, 30}, {4, 2}, {5, 1}}},
+     {0, 2, 2, 3}, {0}, 0, 10,                                  /* (the fall, the landing's crouch, motion 1: $8009D9B8; a quarter of MM10's ticks, as MM6 steps this once in 4 frames while the bar fills) */
+     {{2, 1}, {1, 2}, {0, 3}, {1, 2}, {0, 3}, {1, 2}, {0, 5}, {3, 7}, {4, 1}, {5, 1}}},
 #define B10_MASTERS
 #include "mm6_b10_all.h"
 #undef B10_MASTERS
