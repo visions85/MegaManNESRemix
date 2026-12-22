@@ -199,6 +199,7 @@ static uint8_t *s_file[NALL];
 static const struct { const char *name; uint32_t size, fnv; } k_file10[NFILE] = {   /* [MM10] (USA, WiiWare) */
     {"wsc_nrm.bin", 31560, 0xab30c019u}, {"obj_dat.bin", 146024, 0xee2d491eu}, {"obj_fnt.bin", 976704, 0xb7c7cf32u}};
 static uint8_t *s_file10[NFILE];
+static char s_dir10[1024];                               /* [MM10] the folder they were found in ("" none) */
 static char s_special[1024];                             /* the folder of the special stage's files, "" without them */
 static char s_endless[1024];                             /* [E9] Endless Attack's (st0d.bin, wsc_ato.bin), "" without them */
 static int s_mode;                                       /* 0 normal, 1 Hero, 2 Superhero */
@@ -232,8 +233,10 @@ int mm6_en10x_load(const char *dir)
         fprintf(stderr, "[crossover] %s is missing or not Mega Man 10 (USA, WiiWare)'s: its stages have no objects\n", path);
         return 0;
     }
+    snprintf(s_dir10, sizeof s_dir10, "%s", dir);
     return 1;
 }
+const char *mm6_en10x_dir(void) { return s_dir10[0] ? s_dir10 : NULL; }
 int mm6_en9x_load(const char *dir)
 {
     char path[1100];
@@ -313,7 +316,15 @@ int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y)
     return 0;
 }
 
-const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len) { return part(fnt ? F_FNT : F_DAT, set, len); }
+const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len)
+{
+    if (!(set & MM6_EN9X_SET10)) return part(fnt ? F_FNT : F_DAT, set, len);
+    const int was = s_g10;                               /* [MM10] its set (mm6_sellook10.c) */
+    s_g10 = 1;
+    const uint8_t *d = part(fnt ? F_FNT : F_DAT, set & ~MM6_EN9X_SET10, len);
+    s_g10 = was;
+    return d;
+}
 
 /* ---- the built data --------------------------------------------------------- */
 static Mm2Kind s_kind[MAXK];

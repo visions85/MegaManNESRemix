@@ -12,8 +12,10 @@
 #define MM6_EN9X_TBASE 0xE000u
 
 int mm6_en10x_load(const char *dir);             /* [MM10] its object files (the same format) */
+const char *mm6_en10x_dir(void);                 /* [MM10] the folder they were loaded from, NULL none */
+#define MM6_EN9X_SET10 0x10000u                  /* [MM10] mm6_en9x_part(fnt, MM6_EN9X_SET10 | set): MM10's set */
 int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
-const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set */
+const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set ([MM10] its: | MM6_EN9X_SET10) */
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
 int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */

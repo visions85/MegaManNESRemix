@@ -54,7 +54,7 @@ typedef struct {
     uint8_t move_sfx, choose_sfx;   /* the game's own sounds (0 = MM6's) */
     uint16_t empty;                 /* cells the cursor passes over (MM1's hexagon: 1 and 7): it goes on, or back */
 } SelLook;
-extern const SelLook mm6_sellook1, mm6_sellook2, mm6_sellook3, mm6_sellook4, mm6_sellook5, mm6_sellook9;
+extern const SelLook mm6_sellook1, mm6_sellook2, mm6_sellook3, mm6_sellook4, mm6_sellook5, mm6_sellook9, mm6_sellook10;   /* [MM10] page 10 */
 
 /* helpers for the looks */
 void mm6_sellook_text(SelPic *p, int row, int col, const char *s);            /* letters from p->font, at col */

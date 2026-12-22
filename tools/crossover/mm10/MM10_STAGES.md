@@ -25,7 +25,8 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Blade Man himself | in (`ai_blade10`, below): MM6's boss room, intro and bar; fought and beaten on screen; beaten, he gives Triple Blade. Not done: MM10's music and sounds, the weakness chart |
 | Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Not done: weaknesses |
 | Music | not started: MM6's stage and boss music stand in |
-| The other seven stages, the castle, select page, save | not started |
+| Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
+| The other seven stages, the castle | not started |
 
 ## Stage files
 

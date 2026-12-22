@@ -60,6 +60,7 @@ static const SelLook *look_of(int page)
     case 4: return &mm6_sellook4;
     case 5: return &mm6_sellook5;
     case 9: return &mm6_sellook9;
+    case 10: return &mm6_sellook10;               /* [MM10] */
     default: return NULL;
     }
 }
@@ -96,7 +97,7 @@ static void sfx(int page, uint8_t id)
     case 3: mm6_music_mm3_scene(id); break;
     case 4: mm6_music_mm4_scene(id); break;
     case 5: mm6_music_mm5_scene(id); break;
-    case 9: (void)mm6_music9_sfx(id); break;
+    case 9: case 10: (void)mm6_music9_sfx(id); break;   /* ([MM10] MM9's sounds stand in) */
     default: break;
     }
 }

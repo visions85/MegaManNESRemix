@@ -87,6 +87,7 @@ Each look's details, its differences from the real game and what was checked are
 | MM4 | above | | | | | |
 | MM5 | `mm6_scene5_select_screen` | `MEGA MAN 5` over PRESS START | the eight bolts, 8 / 8 | Mega Man; all eight: the 32-frame backdrop flash, then Dark Man's face (each time the page opens, after MM6's fade-in) | $28, 8 flashes, the rails crumble (MM5's broken-tile CHR, written by `choose` itself), 112 frames, as MM5 frame for frame | Dark Man's face stays through the Wily stages (MM5's select has no Wily picture) |
 | MM9 | MM9's map and set 3 from the player's files (`st_sel00.bin` via `mm6_scene9_select_file`), cut to NES tiles, 16 lines lower | `MEGA MAN [box] 9` in the bar (`MEGA MAN 9` with Proto Man) | four dots, 8 / 8 | Mega Man looking toward the cursor; all eight: the 64-frame flash, then the W | the select sound, 3 white flashes in 48 frames, a 16-frame fade | NES colours (the old page painted MM9's own over the picture; Magma's red comes out browner); the field in $11; the flash whitens the black too (one backdrop) |
+| MM10 | `mm6_sellook9.c` again (`mm6_sellook10.c`, `SL10`): `st_sel_00.bin`, sets $38 / $37 of MM10's files | `MEGA MAN 10` in the top bar (font_pal.bin) | MM10's white box, 12 / 12, shown again on a move | Mega Man looking toward the cursor | as MM9 (not checked against MM10) | all eight portraits, converted or not; no SHOP / MENU prompts; MM9's sounds. Notes: `../mm10/MM10_SELECT.md` |
 
 QA: `MM6_SELLOOK9_BEATEN=<hex cell mask>` shows MM9 cells beaten (`MM6_WPN_BEATEN` does not cover MM9).
 
