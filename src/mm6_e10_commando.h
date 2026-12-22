@@ -2,6 +2,9 @@
 #ifdef E10_ENUM
     T_MET10, T_MINE10, T_COPTER10, T_ANT10, T_ANT10B, T_PARA10, T_STORM10L, T_STORM10R,
 #endif
+#ifdef E10_MAPS
+    {T_COMBOMB10, 0, {0, 13, 14, 3, 0, 0, 14, 15}, 0},       /* the Robot Master's bombs (mm6_b10_commando.h): red his row 3, the rest row 1 */
+#endif
 #ifdef E10_ROWS
     {M10(0x01020d00u), T_MET10, 17, 18, 0x17, "MM10 Met", 1, 2, -8, {0, 0, 0, 2 | OWN}, 0, 0, 0, 26},
     {M10(0x01020900u), T_MINE10, 16, 6, 0x0E, "MM10 ground mine", 1, 3, -3, {0, 0, 0, 3}, 0, 0, -1, 0},
