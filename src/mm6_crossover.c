@@ -635,7 +635,8 @@ void mm6_crossover_switch(int k, int i)
         size_t off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         int dp = d->page - cyc_mod_peek(0x57);      /* [E3] Ring: ids shared across pages, */
         const int own = c->group == 5 || gem || mm6x_x9_stage(k) >= 0;   /* (MM9, MM10: the two shutters look the same) */
-        if (dp == 1 && mm6x_mm9_stage(k) >= 8 && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;   /* (MM6 wraps the next page into the same nametable: en_put_cell) */
+        if (dp == 0 && mm6x_is_mm10(k) && en_nt_wraps(ci) && d->x16 * 16 + 15 < cyc_mod_peek(0x56)) continue;   /* (its column shows the next page) */
+        if (dp == 1 && (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k)) && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;   /* (MM6 wraps the next page into the same nametable: en_put_cell) */
         if (own && (dp < 0 || dp > 1)) continue;   /* only the cell's page's nametable */
         for (size_t nt = 0; nt < 0x800; nt += 0x400)
             if (!own || nt == (size_t)((cyc_mod_peek(0xFA) + dp) & 1) * 0x400u)
