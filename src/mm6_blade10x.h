@@ -30,7 +30,7 @@ static int axe_hit(const Obj *o)                         /* a wall ahead or a ce
 static void axe_dive(Obj *o) { o->phase = AX_DIVE; o->vy = 0x200; }
 static void ai_axe10(Obj *o)
 {
-    box(o, 1, 4, 20, 20);
+    box(o, 1, 3, 20, 20);
     if (en_take_hits(o) == 2) return;
     int x, y; en_player_pos(&x, &y);
     if (o->phase == AX_INIT || o->phase == AX_REST) {
@@ -612,7 +612,7 @@ static void fort_part(Obj *o)
             int vx = dx * 256 / (t > 0 ? t : 1);
             if (d0 == 2) { if (vx > 0x200) vx = 0x200; } else if (vx < 0x200) vx = 0x200;
             o->vx = d0 < 2 || (d0 == 2 && x < px(o->x)) ? -vx : vx;
-            o->hp = 2; o->phase = FP_SHELL | 8;
+            o->hp = 1; o->phase = FP_SHELL | 8;
         }
         box(o, 1, 3, 10, 10);
         if (en_take_hits(o)) { o->fate = 5; return; }
@@ -670,7 +670,7 @@ static void fort_part(Obj *o)
     }
     /* a tower window. aux: its side | its cannon's slot << 1; timer: frames */
     const int side = o->aux & 1, cn = o->aux >> 1;
-    if (o->phase == FT_INIT) { o->hp = 14; o->phase = FT_IDLE; }
+    if (o->phase == FT_INIT) { o->hp = 7; o->phase = FT_IDLE; }
     if (o->phase == FT_DEAD) { harmless(o); en_hold(o, 27); return; }
     box(o, 1, 0, 24, 12);
     if (en_take_hits(o) == 2) {
@@ -1010,4 +1010,22 @@ static void ai_blade10(Obj *o)
     default:
         go(o, BL_TRAVEL);
     }
+}
+
+/* Blocks the Commando Bomb's blast breaks (class 2 index $0F: init $800E65C8, run $800E67E4). The cells are the map's
+ * (mm6_crossover9.c, cblock10: solid switch cells), and any explosive breaks them (mm6_crossover_crash_blast); this object, with no
+ * picture of its own, waits for that and shows MM10's explosion and its sound ($1F). */
+static void ai_cblock10(Obj *o)
+{
+    harmless(o); o->hidden = 1; en_hold(o, 0);
+    const int i = placed(o), first = !o->phase;
+    if (i < 0) { o->fate = 2; return; }
+    const Mm2Obj *b = place_of(o, i);
+    const int x = b->screen * 256 + (b->x & ~15), y = b->y & ~15;
+    o->phase = 1;
+    if (mm6_crossover_switch_at(o->stage, x, y, 0) >= 0) return;
+    if (first) { o->fate = 2; return; }                   /* (broken before) */
+    o->x = (x + (param(o, i) == 1 || param(o, i) == 2 ? 8 : 16)) * 256; o->y = (y + 16) * 256; o->hidden = 0;
+    SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x35);
+    o->fate = 5;
 }

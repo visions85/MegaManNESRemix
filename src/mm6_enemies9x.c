@@ -54,7 +54,7 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
        T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE,
-       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10 };   /* [MM10] (mm6_blade10x.h) */   /* our kind numbers (Mm2Kind.type) */
+       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10, T_CBLOCK10 };   /* [MM10] (mm6_blade10x.h) */   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
         MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
@@ -149,14 +149,15 @@ static const struct {
     {0x01051200u, T_GATE, 8, 8, 0x4F, "MM9 teleporter light", 0x7F, 0, 0, {0, 2 | OWN, 0, 0}, 0, 0, -1, 0},
     {0x01010800u, T_STONE, 32, 32, 0x3E, "MM9 stone head", 15, 4, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
     /* [MM10] Blade Man's stage (mm6_blade10x.h). Boxes from MM10's class records; hp are ours (not found yet) */
-    {M10(0x01020100u), T_SPRING10, 17, 13, 0x04, "MM10 springer", 3, 3, -6, {0, 0, 0, 2 | OWN}, 0, 0, 0, 26},
-    {M10(0x01020200u), T_AXE10, 24, 24, 0x05, "MM10 flying axe", 2, 3, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
+    {M10(0x01020100u), T_SPRING10, 17, 13, 0x04, "MM10 springer", 1, 3, -6, {0, 0, 0, 2 | OWN}, 0, 0, 0, 26},
+    {M10(0x01020200u), T_AXE10, 24, 24, 0x05, "MM10 flying axe", 3, 3, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
     {M10(0x01020300u), T_PROP10, 20, 16, 0x06, "MM10 propeller gunner", 1, 3, 0, {0, 0, 3 | OWN, 2 | OWN}, 0x10, 0x10, -1, 0},
-    {M10(0x01020400u), T_SPIDER10, 20, 12, 0x0C, "MM10 jumping spider (ceiling)", 1, 3, 1, {0, 0, 0, 2 | OWN}, 0xF80, 0, -1, 0},
-    {M10(0x01020401u), T_SPIDER10L, 20, 12, 0x0C, "MM10 jumping spider (floor)", 1, 3, 1, {0, 0, 0, 2 | OWN}, 0xF80, 0, -1, 0},
+    {M10(0x01020400u), T_SPIDER10, 20, 12, 0x0C, "MM10 jumping spider (ceiling)", 2, 3, 1, {0, 0, 0, 2 | OWN}, 0xF80, 0, -1, 0},
+    {M10(0x01020401u), T_SPIDER10L, 20, 12, 0x0C, "MM10 jumping spider (floor)", 2, 3, 1, {0, 0, 0, 2 | OWN}, 0xF80, 0, -1, 0},
     {M10(0x01020b00u), T_CANNON10, 32, 19, 0x14, "MM10 cannon", 6, 3, -8, {0, 0, 3 | OWN, 2 | OWN}, 0x20000, 0, -1, 0},
-    {M10(0x01010400u), T_FORT10, 24, 12, 0x25, "MM10 fort", 24, 0, 0, {1, 2 | OWN, 0, 3 | OWN}, 0, 0, -1, 0},
+    {M10(0x01010400u), T_FORT10, 24, 12, 0x25, "MM10 fort", 12, 0, 0, {1, 2 | OWN, 0, 3 | OWN}, 0, 0, -1, 0},
     {M10(0x3FFFFF00u), T_BLADE10, 15, 24, 0x13, "Blade Man", 28, 5, -12, {0, 0, 2 | OWN, 3 | OWN}, 0x3FFFC4, 0, -1, 0},   /* (no spawn: build() places him; free: his air pictures, whose origin is his middle, and his blades) */
+    {M10(0x02050f00u), T_CBLOCK10, 32, 32, 0, "MM10 breakable block", 0x7F, 0, 0, {0, 0, 0, 0}, 0, 0, -1, 0},   /* (02050f00-3: type_of) */
     {M10(0x04050600u), T_SEESAW10, 48, 8, 0x1C, "MM10 seesaw", 0x7F, 0, 0, {2 | OWN, 3 | OWN, 0, 0}, 0, 0, -1, 0},
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
@@ -169,6 +170,7 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
+    if (f == M10(0x02050f00u)) return f;                 /* [MM10] */
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
 }
@@ -973,7 +975,7 @@ static int build_(int s)
         if (item) continue;
         if (kind_of[t] < 0) {
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
         on[page] |= (Kinds)1 << t;
     }
@@ -1006,6 +1008,10 @@ static int build_(int s)
             if (n2 < best) { best = n2; go = 1; } else s_st[s].flip[t] ^= 1;
         }
         if (!go && getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %d colour clashes left\n", g->name, best);
+        for (int q = 0; !go && q < L->pages && getenv("MM6X_DEBUG"); ++q) {
+            uint8_t pal[2][3], have[2] = {0, 0};
+            for (int t = 0; t < NTYPE; ++t) if ((near[q] >> t & 1) && !want_rows(s, t, pal, have)) fprintf(stderr, "[enemies9x] %s: page %d: %s not in its colours\n", g->name, q, k_type[t].name);
+        }
     }
     for (int t = 0; t < NTYPE; ++t) {                    /* (the frames were made with the table's rows) */
         if (kind_of[t] < 0 || !s_st[s].flip[t]) continue;
@@ -2260,6 +2266,7 @@ AiFn mm6_ai9(uint8_t type)
     case T_SEESAW10: return ai_seesaw10;
     case T_FORT10: return ai_fort10;
     case T_BLADE10: return ai_blade10;
+    case T_CBLOCK10: return ai_cblock10;
     default: return NULL;
     }
 }

@@ -73,11 +73,11 @@ static const Weak k_weak[MM6_WEAK_BOSSES] = {
     {{44,  8, 12, 28, 35, 0xA}, 3},   /* Centaur  Arm Crash Hard Dust Stone *Knight */
 };
 
-/* the game (1-5, [MM9] 9) of crossover weapon k (Rush, items, Wire, Balloon, Arrow, Beat, Magnet Beam: 0) */
+/* the game (1-5, [MM9] 9, [MM10] 10) of crossover weapon k (Rush, items, Wire, Balloon, Arrow, Beat, Magnet Beam: 0) */
 static int game_of(int k)
 {
     return k >= 1 && k <= 8 ? 2 : k >= 9 && k <= 16 ? 3 : k >= 23 && k <= 30 ? 4 : k >= 33 && k <= 40 ? 5 :
-           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : 0;
+           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k == 58 ? 10 : 0;
 }
 /* [MM9] Every boss of MM1-MM6 (Robot Masters and castles) is weak to one MM9 weapon too, with the row's themed `dmg`.
  * The pick follows the row's theme: an MM6 Wind Storm row takes Tornado Blow (54), a Plant Barrier row Jewel Satellite
@@ -97,8 +97,11 @@ static int pick9(const Weak *b)
     default: return 0;
     }
 }
-/* the row's pick for game g (1-6, 9) */
-static int pick_of(const Weak *b, int g) { return g == 9 ? pick9(b) : g >= 1 && g <= 6 ? b->pick[g - 1] : 0; }
+/* [MM10] Triple Blade (58), the only MM10 weapon so far: a boss whose MM1 pick is Rolling Cutter or whose MM6 one is Silver
+ * Tomahawk (cutting weapons) is weak to it too. The other themes wait for their MM10 weapons (MM10_WEAKNESS.md). */
+static int pick10(const Weak *b) { return b->pick[0] == 43 || b->pick[5] == 0xB ? 58 : 0; }
+/* the row's pick for game g (1-6, 9, 10) */
+static int pick_of(const Weak *b, int g) { return g == 10 ? pick10(b) : g == 9 ? pick9(b) : g >= 1 && g <= 6 ? b->pick[g - 1] : 0; }
 static int own_game(int boss) { return boss < 32 ? 2 + boss / 8 : boss < MM6_WEAK_MM6 ? 1 : 6; }
 
 int mm6_weak_pick(int boss, int g)
@@ -122,14 +125,21 @@ static const Weak k_weak9[9] = {
 };
 #define SPECIAL9 88                    /* MM6X_SPEC9 */
 static int is_mm9(int stage) { return (stage >= MM9_FIRST && stage < MM9_FIRST + 8) || stage == SPECIAL9; }
+/* [MM10] Its Robot Masters. Blade Man: explosives, for MM10's Commando Bomb (blast 5, the missile 2; DOL $802EAEA0), and like
+ * MM10 nothing else above the buster (his own Triple Blade 1) */
+#define MM10_FIRST 131                 /* MM6X_MM10_FIRST */
+static const Weak k_weak10[1] = {
+    {{46,  8, 12, 25, 39, 0x8}, 4},   /* Blade    Bomb Crash Hard Drill Napalm Flame */
+};
+static int is_mm10(int stage) { return stage >= MM10_FIRST && stage < MM10_FIRST + (int)(sizeof k_weak10 / sizeof k_weak10[0]); }
 static int row9(int stage) { return stage == SPECIAL9 ? 8 : stage - MM9_FIRST; }
 
 int mm6_weak_hit(int stage, uint8_t v)
 {
-    if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage))) return -1;
-    const Weak *b = is_mm9(stage) ? &k_weak9[row9(stage)] : &k_weak[stage];
-    int w = v >> 4, own = is_mm9(stage) ? 9 : own_game(stage);
-    if (w == 0xE && is_mm9(stage) && mm6_weapons_selected() >= 50) {   /* MM9's own weapon: MM9's table ($80274588), by stage slot and weapon - 50 */
+    if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage) && !is_mm10(stage))) return -1;
+    const Weak *b = is_mm10(stage) ? &k_weak10[stage - MM10_FIRST] : is_mm9(stage) ? &k_weak9[row9(stage)] : &k_weak[stage];
+    int w = v >> 4, own = is_mm10(stage) ? 10 : is_mm9(stage) ? 9 : own_game(stage);
+    if (w == 0xE && is_mm9(stage) && mm6_weapons_selected() >= 50 && mm6_weapons_selected() <= 57) {   /* MM9's own weapon: MM9's table ($80274588), by stage slot and weapon - 50 */
         static const uint8_t k_dmg9[9][8] = {
             /*            Concrete Magma Hornet Hole Tornado Jewel Trident Plug */
             /* Magma   */ {1, 1, 1, 1, 6, 1, 1, 1}, /* Hornet   */ {1, 2, 1, 1, 1, 1, 1, 1},

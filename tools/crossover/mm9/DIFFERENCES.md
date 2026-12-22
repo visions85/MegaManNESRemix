@@ -63,7 +63,7 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Hornet Man | Magma Bazooka | Fire Storm, Atomic Fire, Spark Shock, Pharaoh Shot, Napalm Bomb, Flame Blast |
 | Galaxy Man | Concrete Shot | Super Arm, Crash Bomber, Hard Knuckle, Dust Crusher, Power Stone, Knight Crusher |
 | Tornado Man | Plug Ball | Thunder Beam, Metal Blade, Spark Shock, Drill Bomb, Gravity Hold, Knight Crusher |
-| Jewel Man | Black Hole Bomb | Hyper Bomb, Metal Blade, Magnet Missile, Drill Bomb, Gravity Hold, Silver Tomahawk |
+| Jewel Man | Black Hole Bomb | Hyper Bomb, Metal Blade, Magnet Missile, Drill Bomb, Gravity Hold, Silver Tomahawk, MM10's Triple Blade |
 | Splash Woman | Hornet Chaser | Thunder Beam, Quick Boomerang, Magnet Missile, Dive Missile, Gyro Attack, Yamato Spear |
 | Plug Man | Jewel Satellite | Super Arm, Leaf Shield, Hard Knuckle, Skull Barrier, Star Crash, Plant Barrier |
 | Concrete Man | Laser Trident | Hyper Bomb, Crash Bomber, Hard Knuckle, Drill Bomb, Napalm Bomb, Flame Blast |

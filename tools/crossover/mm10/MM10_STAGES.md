@@ -16,14 +16,14 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 - Banks 1355-1439, after Endless Attack's (`MM6X_MM10_*` in `src/mm6_crossover.h`); alias set `MM6X_SET_MM10`.
 - Palettes: bank $37 has room for stages 0-111 only, so MM10's are read through the same override as Endless Attack's (`pal_high`).
 
-## State (2026-12-21)
+## State (2026-12-22)
 
 | | |
 |---|---|
 | Blade Man (st01, crossover stage 131) | terrain, ladders, spikes, rooms, restarts, boss doors: all 24 pages draw; the climb from page 5 to 6 (the block-set split) works. Not played from start to finish |
-| Blade Man's enemies, items, seesaws, the Fort mini-boss | in (`src/mm6_blade10x.h`; below). Not done: the Commando-bomb blocks, real HP, colours checked against the Wii game. Sounds: MM10's own (MM10_SOUND.md); the mini-boss keeps the stage song |
-| Blade Man himself | in (`ai_blade10`, below): MM6's boss room, intro and bar; fought and beaten on screen; beaten, he gives Triple Blade. MM10's boss song and sounds (MM10_SOUND.md). Not done: the weakness chart |
-| Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Not done: weaknesses |
+| Blade Man's enemies, items, seesaws, the Fort mini-boss | in (`src/mm6_blade10x.h`; below). MM10's HP and damage; the four Commando Bomb blocks. Sounds: MM10's own (MM10_SOUND.md); the mini-boss keeps the stage song |
+| Blade Man himself | in (`ai_blade10`, below): MM6's boss room, intro and bar; before the stage MM10's own screen (`src/mm6_intro10.c`, below); weak to explosives (MM10_WEAKNESS.md); fought and beaten on screen; beaten, he gives Triple Blade. MM10's boss song and sounds (MM10_SOUND.md). |
+| Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Weaknesses: MM10_WEAKNESS.md |
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
 | The other seven stages, the castle | not started |
@@ -61,27 +61,49 @@ the engine, so their AI goes through `mm6_ai9`); the AI is in `src/mm6_blade10x.
 | 01020b00 CANNON | aims in 9 steps, fires shells that burst | $14, $802F3350 | in |
 | 04050600 SEESAW | pod with two platforms; the raised one turns them over and the pod rolls; goes home after 240 frames | $1C, $802F47E0 | in (no arm links) |
 | 01010400 FORT | the mini-boss (page 10): centre window, two tower windows with cannons, a gate that lets out tanks; a white flag when beaten | $25 (body $24), $802F5C50 | in (below) |
-| 02050f00-03 BRECK_BLOCK_CB_0-3 | blocks for Commando Bomb | none | not started |
+| 02050f00-03 BRECK_BLOCK_CB_0-3 | blocks for Commando Bomb | none | in (below) |
 
 DOL facts used: r13 = $80680C40; difficulty byte $80510660 + 8 (1 = Normal); object spawn switch $800952A4 (class = the id's 2nd
 byte, index the 3rd); a class record is {init, run, end, base, $800934B8, ...}; `li r4,SET; bl $80093DEC` in an init names the sprite
 set. Object fields: +$60 / +$64 x / y (8.8), +$68 / +$6C vx / vy, +$11 state, +$12 step, +$A bit $10 facing right.
 Motions (`motions.py`): u16 offsets, then (frame, ticks) pairs ending 00fe (loop) or 00ff (stop).
 
+### HP and damage
+
+HP is argument r5 of $80093BB8 in an object's init. An ordinary enemy loses twice the shot's power (every weapon but id 14, which counts
+once), the buster's power being 1, so HP here = MM10's / 2: springer 1, axe 3, propeller gunner 1, spider 2, cannon 6, fort 12, its windows
+7, shell 1. By touch 3 (springer, axe, gunner, spider, cannon, fort shells). Checked in play: the cannon falls to 6 plain shots, the gunner to 1, the axe loses 1 of 3 a shot.
+
+### The Commando Bomb's blocks
+
+Class 2 index $0F (record $803035B0). MM10's map holds the cells broken; the object writes the whole block over them (tables $80303640
+whole, $80303688 broken) and puts the map back when weapon id 8, the Commando Bomb's blast, touches it. Here they are solid switch cells
+(`cblock10` in `src/mm6_crossover9.c`), groups $10-$13 as MM2's Crash Bomber walls, so **every explosive weapon breaks them** (user's rule
+for such walls; MM10 has only the Commando Bomb); `ai_cblock10` adds the explosion and its sound ($1F). Only the solid upper row of the
+2 x 2 ones stops anything, as in MM10. They guard a large screw (page 4), a W-tank between two on page 18, a 1-UP (page 19). Tested with
+Drill Bomb (0 and 3) and Crash Bomber (2); block 1 is made the same way. `MM6_CRASH_TRACE=1` logs them.
+
+### Colours
+
+Every colour in MM10's files is one of the classic NES emulator palette, and the nearest NES colour is used, as for MM9. Compared with
+frames of the Wii game: the ground's shade 8B7300 is NES $18, which this program's palette shows greener. Two sprite rows are free for
+enemies, so where three kinds meet some take another's colours; `MM6X_DEBUG=1` lists them: spiders on pages 2, 13-15, 17, 18; cannon 6, 14;
+seesaw 6, 7, 14, 15, 18, 19; propeller gunner 7-9, 20, 21.
+
 ### The Fort
 
 Decoded from the centre's record $802F5C50 (init $800B9460, run $800B9698) and its parts' record $802F5E88 (class 2 index $12:
 per-state tables at +$18 / +$40, offsets from the floor at +$F8, hit data at +$68 window, +$98 tank, +$B0 cannon; the shell is
 class $B, $800BD70C). Hit data: 2 flag bytes (hurt box, attack box), then offset and full size as 8.8 (window 23 x 12, 2 px down;
-tank 26 x 13 with no hurt box; cannon 18 x 11). Parts, from the floor below the centre: windows (-48, -84) and (48, -84) with 14 HP,
+tank 26 x 13 with no hurt box; cannon 18 x 11). Parts, from the floor below the centre: windows (-48, -84) and (48, -84) with 7 HP,
 gate (0, 0), cannons (+-48, -104), body (0, 0, set $24 frame 0, 130 x 104), tanks (0, -8 / -24), flag (7, -60). The centre is the
-placement, 52 px up, 24 HP.
+placement, 52 px up, 12 HP.
 
 Round (Normal): 30 frames; the centre looks down 28; the gate opens (frames 1-4, 6 ticks each), two tanks 40 frames apart (lanes
 $200 on the floor / $2C0 16 px up, alternating, the first random), closes. Then each living tower in turn: the centre blinks and
 looks at it 30 frames; the tower blinks, looks at the centre 30, then at Mega Man; its cannon turns a step every 8 frames to one of 5
 angles (over 96 / 48 px away: 2 / 1 steps from straight up), 20 frames, one shell (up at $400, level on the outer angles; across
-his distance in the time it falls, at least $200, straight up at most $200; +$40 a frame down up to $700; 2 HP), 20 frames, back.
+his distance in the time it falls, at least $200, straight up at most $200; +$40 a frame down up to $700; 1 HP), 20 frames, back.
 The centre beaten: 4 explosions 15 frames apart, the gate stays open and lets out two tanks every 160 frames. Both towers beaten
 too: 60 frames, the flag rises 16 px, 120 frames, the way on opens. Until then Mega Man is kept in the room.
 
@@ -116,6 +138,14 @@ MM10's stage kinds are game 9's. The AI and its numbers are in the comment above
 Testing: `--mm2-checkpoint 2410:22`, then right through the doors (`~/mm10-remix-test/boss/`); `MM6_ENEMY_TRACE=1` logs
 his moves ("[master] travel 1 -> 2", "fan at 2: ..."); `POKE 03ED 01` (slot 8's hp) for the defeat.
 
+### The screen before the stage
+
+`src/mm6_intro10.c`, run by the hooks of MM9's (`mm6_intro9.c`): MM10's task $8004B7E8 and its boss object $800EFE28 / $800F0104 / $800F0264
+from the player's `st_start.bin` and sprite sets $4C-$53; the steps and numbers are in the comment at its top. Compared with frames of
+the Wii game: same order, places, colours and name; the stripes light up when he lands. Without the file MM6's screen comes.
+**Differences:** 16 lines lower (whole attribute rows); black is drawn into the background, so he has no more sprites on a line than needed.
+For another master: his entry in `k_who`, and his stripes' colours (his five steps of the 46, `mm6_intro10_bg_colors`).
+
 ## Triple Blade (weapon 58)
 
 Blade Man's weapon, decoded from MM10's DOL (fire $8006B294, spawner $8007A86C, flight $8007AD38, its ends $8007AE10,
@@ -128,7 +158,7 @@ palette 3, $802EE980: $FFFE, $B83E).
 
 - New B press, 1 of 28 units a volley; only when the last volley is all gone. Three blades from 21 px ahead, 11 above his
   feet, straight on at $580: level, 16.9 and 33.75 degrees up, or, jumping, down. Through terrain; off screen + 4 px gone.
-- Box 6 x 6, power 2; a boss takes 1 (none is weak to it yet). An enemy it kills does not stop it; a shield sends it back
+- Box 6 x 6, power 2; a boss takes 1, or the chart's damage when he is weak to it (MM10_WEAKNESS.md). An enemy it kills does not stop it; a shield sends it back
   up, harmless (MM10's reflect sound $3E).
 - **Differences:** MM10 lets one volley hit a boss twice (blade ranks against his invulnerable frames); here the first
   blade takes his 20 frames. The throw sound is MM10's own (effect 2; MM9's shot without its archive). No menu icon was found in MM10's

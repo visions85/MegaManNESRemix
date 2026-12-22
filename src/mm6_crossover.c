@@ -585,7 +585,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     if (s_nsw[stage]) {
         int i = sw_find(stage, x >> 8, (x & 255) >> 4, y >> 4);
         if (i >= 0 && sw_on(s_sw[stage][i].id)) return s_sw[stage][i].alt_type;
-        if (i >= 0 && s_sw[stage][i].group >= SW_CRASH) return T_WALL;   /* a standing Crash Bomber wall */
+        if (i >= 0 && s_sw[stage][i].group >= SW_CRASH && mm6x_x9_stage(stage) < 0) return T_WALL;   /* a standing Crash Bomber wall */
     }
     int t = cell_type(stage, x >> 8, (x & 255) >> 4, y >> 4);
     if (t == T_AIR && mm6_wily2_water(stage, x)) t = T_WATER;            /* [H2] Bubble Man's refight */
@@ -1147,7 +1147,7 @@ static int convert_stage(int stage, Stage *out)
                          * breakable blocks, within a 32 px band of a page (a shot breaks the band:
                          * one id per cell needs more ids and 32x32 blocks than MM6 has) */
                         int shared = -1;
-                        uint8_t attr = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || crash ? T_WALL : type) << 4);
+                        uint8_t attr = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || (crash && !mm9) ? T_WALL : type) << 4);
                         const int share = mm4 || (mm3x && sk == 2) || sk == SW_SHUT3;   /* [G2] MM5 Wily 1's bricks: one id per 16x16 cell, as MM5 (Wily 1 then uses all 256 32x32 blocks); [D3] shutters: one id per picture (only one is open at a time); [S3] Doc Gemini's many blocks: as MM4's (a 32 px band of a page) */
                         for (int i = 0; share && i < out->nsw && shared < 0; ++i) {
                             const SwCell *o = &s_sw[stage][i];
@@ -1169,13 +1169,14 @@ static int convert_stage(int stage, Stage *out)
                         if (id <= out->n16 || id < 0x28) return fail(stage, 9);
                         out->sw_low = id;
                         for (int t = 0; t < 4; ++t) { out->tsa[0x100 * t + id] = tiles[t]; out->alt[t][id] = crash || flood || lad || gone ? tiles[t] : (uint8_t)blank; }
-                        out->tsa[0x400 + id] = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || crash ? T_WALL : type) << 4);
+                        out->tsa[0x400 + id] = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || (crash && !mm9) ? T_WALL : type) << 4);
                         for (int t = 0; t < 5; ++t) out->sw_tsa[t][id] = out->tsa[0x100 * t + id];
                         uint8_t alt_type = crash ? (uint8_t)type : flood || (lad && sk != SW_SHUT3) ? T_WALL : T_AIR;
                         out->alt[4][id] = (uint8_t)((flood && !mm1 ? 1 : pal) | alt_type << 4);   /* MM1's appearing blocks are sprites: same picture */
                         uint8_t other[4], opal;
                         const int other9 = mm9 ? mm6x9_alt(s9, page, x16, y16, other, &opal) : 0;
                         if (other9) {                    /* [MM9] an open hatch, a broken block, a painted floor */
+                            if (crash) alt_type = T_AIR;      /* [MM10] a block an explosive breaks */
                             if (other9 == 2) alt_type = T_WATER;
                             for (int t = 0; t < 4; ++t) out->alt[t][id] = other[t];
                             out->alt[4][id] = (uint8_t)(opal | alt_type << 4);

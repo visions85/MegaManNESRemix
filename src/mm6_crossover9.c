@@ -35,6 +35,7 @@
 #include "mm6_scene9.h"
 #include "mm6_shop.h"
 #include "mm6_intro9.h"
+#include "mm6_intro10.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -277,7 +278,7 @@ int mm6_crossover_set_mm10_dir(const char *dir)
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) mm6_music10_load(path);   /* its objects, its sounds */
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) { mm6_music10_load(path); mm6_intro10_load(path); }   /* its objects, its sounds, its boss screen */
                 any = 1;
                 break;
             }
@@ -592,6 +593,13 @@ static void add_alt(int s, int cx, int cy, int group, unsigned block)   /* cx, c
             a->s = (uint8_t)s; a->page = (uint8_t)p; a->x = (uint8_t)(cx & 15); a->y = (uint8_t)(cy % ROOM_ROWS + 1); a->group = (uint8_t)group; a->block = (uint16_t)block;
         }
 }
+/* [MM10] Blade Man's stage: the four blocks for the Commando Bomb (objects 02050F00-3, tables $80303640 / $80303688): the map
+ * has them broken; the block numbers of the whole ones are 4 (2 x 2 cells) or 2 (1 x 2) lower */
+static const uint8_t k_cblock10[4] = {0x54, 0x62, 0x66, 0x5C};
+static unsigned cblock10(unsigned b)                     /* the whole block's cell for a broken one's, 0 none */
+{
+    return (b >= 0x54 && b < 0x58) || (b >= 0x5C && b < 0x60) ? b - 4 : b == 0x62 || b == 0x63 || b == 0x66 || b == 0x67 ? b - 2 : 0;
+}
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     const Alt9 *a = alt_at(s, page, x16, y16);
@@ -791,6 +799,7 @@ static int build_stage(int s)
                 /* Hornet Man: blocks that MM9 places as objects, and writes into the map when they come into view */
                 for (int n = 0; n < nbaked; ++n)
                     if (baked[n][0] >> 4 == r->at[p].x * 16 + x && baked[n][1] >> 4 == gy * ROOM_ROWS + ry && b < nblock && be16(s0 + attrs + b * 2) != 0x31) { b = 0x150; s_breaks[p][y] |= (uint16_t)(1u << x); }
+                if (s == MM10 && cblock10(b)) b = cblock10(b);   /* [MM10] the blocks MM10 writes into the map as they come into view */
                 if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
                 if (b >= nblock) return 0;
                 Cell9 *c = &s_cell[s][p][y][x];
@@ -833,6 +842,14 @@ static int build_stage(int s)
             add_alt(s, 12 * 16 + 15, ROOM_ROWS + 1 + (int)(q / 2 * 3 + (q & 1)), M9_SW_WALL, 0xC2 + q / 2 * 4 + (q & 1));
         for (unsigned i = 0; s == 9 && i < sizeof k_paint / sizeof k_paint[0]; ++i)
             for (unsigned q = 0; q < k_paint[i].n; ++q) add_alt(s, k_paint[i].x + (int)q, k_paint[i].y, M9_SW_PAINT, k_paint[i].block + q);
+    }
+    for (int k = 0; s == MM10 && k < 4; ++k) {           /* [MM10] ... and their cells broken, as the map has them */
+        int x, y;
+        if (!mm6_en9x_place(s, 0x42050F00u + (unsigned)k, 0, &x, &y)) continue;
+        for (int q = 0; q < (k == 1 || k == 2 ? 2 : 4); ++q) {
+            const int wide = k == 1 || k == 2 ? 1 : 2, cx = (x >> 4) + q % wide, cy = (y >> 4) + q / wide;
+            add_alt(s, cx, cy, 0x10 + k, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
+        }
     }
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
