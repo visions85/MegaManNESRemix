@@ -1,6 +1,6 @@
 /* [MM10] Chill Man's stage: its enemies and gimmicks (read five times by mm6_enemies9x.c: mm6_e10_all.h). */
 #ifdef E10_ENUM
-       T_SHIELD10, T_SHIELD10W, T_ICEBREAK10, T_BIGEYE10, T_BIGEYE10P, T_DARUMA10, T_BIRD10,
+       T_SHIELD10, T_SHIELD10W, T_ICEBREAK10, T_BIGEYE10, T_BIGEYE10P, T_DARUMA10, T_BIRD10, T_ICEBLOCK10,
 #endif
 #ifdef E10_ROWS
     /* (the rows whose id ends in 1: the kind whose type record has parameter 1, another palette: build_) */
@@ -10,6 +10,7 @@
     {M10(0x01020e00u), T_BIGEYE10, 30, 46, 0x18, "MM10 Big Eye", 12, 6, -23, {0, 0, 0, 2 | OWN}, 0x1800, 0, -1, 0},
     {M10(0x01020e01u), T_BIGEYE10P, 30, 46, 0x18, "MM10 Big Eye (pink)", 12, 6, -23, {0, 0, 0, 2 | OWN}, 0x1800, 0, -1, 0, 1},
     {M10(0x01020f00u), T_DARUMA10, 20, 15, 0x19, "MM10 snowman", 2, 3, -7, {3 | OWN, 0, 0, 0}, 0x1E, 0, 0, 26},
+    {M10(0x01050200u), T_ICEBLOCK10, 8, 8, 0x11, "MM10 ice block", 0x7F, 0, 0, {0, 0, 0, 3}, 0, 0, -1, 0},   /* (01050201-4, 10050208: type_of; its pieces, the block is the map's) */
     {M10(0x01022401u), T_BIRD10, 26, 12, 0x66, "MM10 egg bird", 1, 3, 0, {1, 0, 1, 2 | OWN}, 0, 0, -1, 0},
 #endif
 #ifdef E10_CASES
@@ -18,8 +19,10 @@
     case T_BIGEYE10: case T_BIGEYE10P: return ai_bigeye10;
     case T_DARUMA10: return ai_daruma10;
     case T_BIRD10: return ai_bird10;
+    case T_ICEBLOCK10: return ai_iceblock10;
 #endif
-#ifdef E10_TICK                                          /* case 2: tick_chill(k); break; */
+#ifdef E10_TICK
+    case 2: tick_chill(k); break;
 #endif
 #ifdef E10_CODE
 static int in_front10(const Obj *o) { return (player_x() >= px(o->x)) == !!o->right; }
@@ -30,7 +33,169 @@ static int alive10(const Obj *o, int slot, int lo, int hi)
 }
 static void fall10(Obj *o) { o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40; }
 /* it came down on (x, feet y): ice blocks under it (reach: from their left edge) crack */
-static void chill_land10(const Obj *o, int reach) { (void)o; (void)reach; }
+static void chill_land10(const Obj *o, int reach);
+
+/* Ice blocks (ICE_BLOCK 01050201-4 and, as an object only, 10050208; class 5 index 2, $802F3280, init $800A0634, run $800A0AE0, break
+ * $800A0D54, contacts $800A02A8; pieces $8009FF38, set $11). 61 blocks of 32 x 32 px in the map (blocks $100-$103, solid ice). A block cracks
+ * (blocks $104-$107, sound $B5), and cracked it breaks (sound $B6, its variant's other cells, four pieces), when: Mega Man lands
+ * on it from the air (feet within 4 px of its top, up to 6 px beside it), an ice breaker or Big Eye lands on it, a shot hits
+ * it (used up). It breaks 10 frames after a landing, at once when shot; an explosive (weapons 3, 8, $D) breaks a whole one at once.
+ * Broken blocks stay so until the stage starts again (a restart too).
+ * Here: switch cells (mm6_crossover9.c, group M10_SW_ICE). Cells of pages 4 or more apart share ids, so MM6's $0340 bits are set each
+ * frame for the pages about the camera from our own state: a bit per block, broken (stage RAM) and cracked (stage RAM and MM4's
+ * random number bytes, free in this stage). The object: a block about to break (phase IC_WAIT, aux its number), then a piece. */
+enum { IC_WAIT = 0x80, IC_PIECE = 0x90, IC_FALL = 0x94 };
+enum { ICE_MAX = 64, ICE_BROKEN = 0, ICE_CRACKED = 8, ICE_AIR = 7, ICE_REST = 12, ICE_MARK = 13 };   /* stage RAM: bits per block (byte 7's top bits: he was in the air), frames until a weapon that is not used up counts again, 1 = begun */
+static struct { uint8_t page, x, y, v; } s_ice10[ICE_MAX - 3];   /* (x, y: px in the page, the top left) */
+static int s_nice10;
+static int ice_add10(int page, int x, int y, int variant)
+{
+    for (int i = 0; i < s_nice10; ++i) if (s_ice10[i].page == page && s_ice10[i].x == (x & 0xF0) && s_ice10[i].y == (y & 0xF0)) return 1;   /* (built before) */
+    if (s_nice10 == ICE_MAX - 3) return 0;
+    s_ice10[s_nice10].page = (uint8_t)page; s_ice10[s_nice10].x = (uint8_t)(x & 0xF0); s_ice10[s_nice10].y = (uint8_t)(y & 0xF0);
+    s_ice10[s_nice10++].v = (uint8_t)variant;
+    return 1;
+}
+static int ice_x10(int i) { return s_ice10[i].page * 256 + s_ice10[i].x; }
+static int ice_broken10(int i) { return sram()[ICE_BROKEN + (i >> 3)] >> (i & 7) & 1; }
+static int ice_cracked10(int i)
+{
+    static const uint16_t more[4] = {EN_RNG4_E4, EN_RNG4_E5, EN_RNG4_E6, EN_RNG4_E7};
+    return (i < 32 ? sram()[ICE_CRACKED + (i >> 3)] : R(more[(i >> 3) - 4])) >> (i & 7) & 1;
+}
+static void ice_crack10(int i, int on)
+{
+    static const uint16_t more[4] = {EN_RNG4_E4, EN_RNG4_E5, EN_RNG4_E6, EN_RNG4_E7};
+    const uint8_t bit = (uint8_t)(1 << (i & 7));
+    if (i < 32) { uint8_t *m = &sram()[ICE_CRACKED + (i >> 3)]; *m = (uint8_t)((*m & ~bit) | (on ? bit : 0)); }
+    else { const uint16_t a = more[(i >> 3) - 4]; W(a, (R(a) & ~bit) | (on ? bit : 0)); }
+}
+/* the background shows tiles at world px x, y (as en_put_cell finds the place) */
+static int ice_shown10(int x, int y, const uint8_t tiles[4])
+{
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    const int dp = (x >> 8) - R(0x57);
+    if (!ci || len < 0x800 || dp < 0 || dp > 1) return 0;
+    const uint8_t *at = ci + ((R(0xFA) + dp) & 1) * 0x400 + (y >> 4) * 64 + ((x & 255) >> 4) * 2;
+    return at[0] == tiles[0] && at[1] == tiles[1] && at[32] == tiles[2] && at[33] == tiles[3];
+}
+static void ice_break10(int k, int i)
+{
+    static const int8_t dx[4] = {20, 4, 16, 28}, dy[4] = {8, 18, 24, 30};
+    const int st = mm6x_x9_stage(k), x = ice_x10(i), y = s_ice10[i].y;
+    if (ice_broken10(i)) return;
+    sram()[ICE_BROKEN + (i >> 3)] |= (uint8_t)(1 << (i & 7)); ice_crack10(i, 0);
+    for (int q = 0; q < 4; ++q) {
+        const int cx = x + (q & 1) * 16, cy = y + (q >> 1) * 16;
+        uint8_t t[4], pal = 0;
+        const int c = mm6_crossover_switch_at(k, cx, cy, M10_SW_ICE);
+        if (c >= 0) mm6_crossover_switch(k, c);
+        mm6x9_alt(st, s_ice10[i].page, (cx & 255) >> 4, cy >> 4, t, &pal);
+        en_put_cell(cx, cy, t, pal);
+    }
+    SFX10(SE10_ICE_BREAK, SE9_EXPLOSION, 0x27);
+    for (int p = 0; p < 4; ++p) {
+        const int s = en_spawn(k, T_ICEBLOCK10, x + dx[p], y + dy[p], 0);
+        if (s >= 0) W(O_PHASE + s, IC_PIECE + p);
+    }
+}
+/* block i is hit: hard 0 a landing, 1 a shot, 2 an explosive */
+static void ice_hit10(int k, int i, int hard)
+{
+    if (ice_broken10(i)) return;
+    if (hard == 2 || (hard && ice_cracked10(i))) { ice_break10(k, i); return; }
+    if (!ice_cracked10(i)) { ice_crack10(i, 1); SFX10(SE10_ICE_CRACK, SE9_LANDING, 0x3B); return; }
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s)
+        if (en_slot_kind(s) == T_ICEBLOCK10 && R(O_PHASE + s) == IC_WAIT && R(O_AUX + s) == i) return;
+    const int s = en_spawn(k, T_ICEBLOCK10, ice_x10(i) + 16, s_ice10[i].y + 16, 0);
+    if (s < 0) { ice_break10(k, i); return; }
+    W(O_PHASE + s, IC_WAIT); W(O_AUX + s, i); W(O_TIMER + s, 10);
+}
+/* something came down with its feet at y: the blocks whose top is there, x from lo to hi px from their left edge */
+static void ice_land10(int k, int x, int y, int lo, int hi)
+{
+    for (int i = 0; i < s_nice10; ++i)
+        if (abs(s_ice10[i].y - y) <= 4 && x - ice_x10(i) > lo && x - ice_x10(i) < hi) ice_hit10(k, i, 0);
+}
+static void chill_land10(const Obj *o, int reach) { if (mm6x_x9_stage(o->stage) == MM6X_X9_MM10 + 2) ice_land10(o->stage, px(o->x), feet(o), 32 - reach, reach); }
+int mm6_en10x_ice_blast(int k, int x0, int y0, int x1, int y1)
+{
+    int n = 0;
+    if (k < 0 || mm6x_x9_stage(k) != MM6X_X9_MM10 + 2) return 0;
+    for (int i = 0; i < s_nice10; ++i) {
+        const int x = ice_x10(i), y = s_ice10[i].y;
+        if (ice_broken10(i) || x1 <= x || x0 >= x + 32 || y1 <= y || y0 >= y + 32) continue;
+        ice_hit10(k, i, 2); ++n;
+    }
+    return n;
+}
+static void tick_chill(int k)
+{
+    uint8_t *m = sram();
+    if (!m[ICE_MARK] || !pl_alive()) {                    /* a new start: every block whole */
+        memset(m, 0, ICE_MARK); m[ICE_MARK] = 1;
+        for (int i = 32; i < s_nice10; ++i) ice_crack10(i, 0);
+        if (!pl_alive()) return;
+    }
+    const int cam = R(0x57), st = mm6x_x9_stage(k);
+    /* Mega Man coming down */
+    const int air = R(0x94) == 7;
+    int x, y; en_player_pos(&x, &y);
+    if (!air && m[ICE_AIR] >> 7 && R(0x94) <= 2) ice_land10(k, x, y + HEAD, -7, 39);
+    m[ICE_AIR] = (uint8_t)((m[ICE_AIR] & 0x7F) | air << 7);
+    /* his shots: MM6's own (types $09-$0F), and the other games' (mm6_weapons.c, $81), which go on */
+    if (m[ICE_REST]) --m[ICE_REST];
+    for (int s = 1; s <= 7; ++s) {
+        const int t = R(O_TYPE + s), own = t >= 0x09 && t <= 0x0F;
+        if (!own && (t != 0x81 || m[ICE_REST])) continue;
+        const int sx = px(en_get_x(s)), sy = px(en_get_y(s));
+        for (int i = 0; i < s_nice10; ++i) {
+            if (ice_broken10(i) || sx < ice_x10(i) || sx >= ice_x10(i) + 32 || sy < s_ice10[i].y || sy >= s_ice10[i].y + 32) continue;
+            ice_hit10(k, i, 1);
+            if (own) { W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); } else m[ICE_REST] = 16;
+            break;
+        }
+    }
+    /* the pages about the camera: MM6's bits, and the cracked ones' picture */
+    for (int i = 0; i < s_nice10; ++i) {
+        const int d = s_ice10[i].page - cam;
+        if (d < -1 || d > 2) continue;
+        const int broken = ice_broken10(i), cracked = ice_cracked10(i);
+        for (int q = 0; q < 4; ++q) {
+            const int cx = ice_x10(i) + (q & 1) * 16, cy = s_ice10[i].y + (q >> 1) * 16;
+            mm6_crossover_switch_set(k, cx, cy, M10_SW_ICE, broken);
+            uint8_t t[4], pal = 0;
+            const uint8_t *c = cracked ? mm6x9_ice_crack(q) : NULL;
+            if (!c || d < 0 || d > 1) continue;
+            mm6x9_cell(st, s_ice10[i].page, (cx & 255) >> 4, cy >> 4, t, &pal);
+            if (ice_shown10(cx, cy, t)) en_put_cell(cx, cy, c, pal);
+        }
+    }
+}
+static void ai_iceblock10(Obj *o)
+{
+    static const int16_t vx[4] = {0x40, -0x60, -0x40, 0x60}, vy[4] = {-0x240, -0x200, -0x2C0, -0x200};
+    static const uint8_t pic[4] = {2, 1, 0, 0};
+    harmless(o); o->right = 0;
+    if (o->phase == IC_WAIT) {
+        o->hidden = 1; en_hold(o, 0);
+        if (o->timer && --o->timer) return;
+        const int i = o->aux;
+        o->fate = 2;
+        if (i < s_nice10) ice_break10(o->stage, i);
+        return;
+    }
+    if (o->phase < IC_PIECE) { o->fate = 2; return; }
+    if (o->phase < IC_FALL) {                             /* $8009FF38: x speed times 1-2, y speed times 1-1.5 */
+        const int p = o->phase - IC_PIECE, r = rnd(o) * 37 + p * 91;
+        o->vx = vx[p] * (256 + (r & 255)) / 256; o->vy = vy[p] * (256 + (r >> 3 & 127)) / 256;
+        o->aux = pic[p]; o->phase = IC_FALL; o->timer = 60;
+    }
+    en_hold(o, o->aux);
+    o->x += o->vx; o->y += o->vy; fall10(o);
+    if (!--o->timer) o->fate = 2;
+}
 
 /* Shield attacker (SHILD_ATTACKER 01020601 left / 01020602 right; class $802F0FE8, init $800980A4, set $A, HP 8; Normal's
  * numbers). It flies at $200 ($800988C4), 8 px below its placement, 128 px in its direction and back, or to a wall 8 px ahead

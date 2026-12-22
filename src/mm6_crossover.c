@@ -652,6 +652,15 @@ void mm6_crossover_switch(int k, int i)
             }
     }
 }
+/* [MM10] the bit of the group's cell at world px (x, y) alone (its picture is the caller's) */
+void mm6_crossover_switch_set(int k, int x, int y, int group, int on)
+{
+    const int i = mm6_crossover_cell_at(k, x, y, group, NULL);
+    if (i < 0) return;
+    const uint8_t id = s_sw[k][i].id, bit = (uint8_t)(1 << (id & 7));
+    const uint16_t a = (uint16_t)(0x0340 + (id >> 3));
+    if (((cyc_mod_peek(a) & bit) != 0) != (on != 0)) cyc_mod_poke(a, (uint8_t)((cyc_mod_peek(a) & ~bit) | (on ? bit : 0)));
+}
 /* [E3] The inverse (Ring's bridges, MM4 clears the $0680 bit): clear the cell's $0340
  * bit and draw its picture back where the nametable showing the cell's page (the
  * camera page $57 in nametable $FA & 1, the next page in the other, as en_put_cell)
@@ -685,7 +694,7 @@ void mm6_crossover_unswitch(int k, int i)
  * a standing wall's cells are solid terrain (switch group SW_CRASH + i) */
 int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
 {
-    int k = mm6_crossover_current(), n = 0;
+    int k = mm6_crossover_current(), n = mm6_en10x_ice_blast(k, x0, y0, x1, y1);   /* [MM10] Chill Man's ice blocks */
     for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i) {
         const SwCell *c = &s_sw[k][i];
         int cx = c->page * 256 + c->x16 * 16, cy = c->y16 * 16;
@@ -1142,6 +1151,26 @@ static int convert_stage(int stage, Stage *out)
                             for (int t = 0; t < 5; ++t) out->tsa[0x100 * t + same] = out->sw_tsa[t][same];
                             id16[q] = (uint8_t)same;
                             continue;
+                        }
+                        if (mm9 && sk == M10_SW_ICE) {   /* [MM10] cells that look the same, whole and broken, share an id 4 pages apart or more: chill_ice sets the bits of the pages about the camera */
+                            uint8_t to[4], tp = 0;
+                            int one = -1;
+                            mm6x9_alt(s9, page, x16, y16, to, &tp);
+                            for (int i = 0; i < out->nsw && one < 0; ++i) {
+                                const int o = s_sw[stage][i].id;
+                                if (s_sw[stage][i].group != sk || out->sw_tsa[4][o] != (uint8_t)(pal | type << 4) || (out->alt[4][o] & 3) != tp) continue;
+                                int ok = 1;
+                                for (int t = 0; t < 4; ++t) ok &= out->sw_tsa[t][o] == tiles[t] && out->alt[t][o] == to[t];
+                                for (int j = 0; j < out->nsw && ok; ++j) ok = s_sw[stage][j].id != o || abs(s_sw[stage][j].page - page) >= 4;
+                                if (ok) one = o;
+                            }
+                            if (one >= 0) {
+                                for (int t = 0; t < 5; ++t) out->tsa[0x100 * t + one] = out->sw_tsa[t][one];
+                                SwCell *c = &s_sw[stage][out->nsw++];
+                                c->page = (uint8_t)page; c->x16 = (uint8_t)x16; c->y16 = (uint8_t)y16; c->id = (uint8_t)one; c->group = (uint8_t)sk; c->alt_type = T_AIR;
+                                id16[q] = (uint8_t)one;
+                                continue;
+                            }
                         }
                         int id = out->sw_low - 1, crash = sk >= SW_CRASH, flood = (mm4 && sk >= 4 && sk < 8 && sk != 5) || (mm1 && sk == 6);   /* [E3] 5: Ring's bridges */
                         int lad = (mm1 && sk == SW_ELEC_FLOOR) || sk == SW_SHUT3;   /* a ladder, alternate the same picture solid; [D3] a shutter: same picture */

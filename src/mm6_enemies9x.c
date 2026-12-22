@@ -184,6 +184,7 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
+    if (f == M10(0x01050200u) || id == M10(0x10050208u)) return M10(0x01050200u);   /* [MM10] Chill Man's ice blocks */
     if (f == M10(0x02050f00u) || f == M10(0x01020600u) || f == M10(0x01020e00u)) return f;   /* [MM10] */
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
@@ -944,6 +945,7 @@ static int make_met_up(int s, int t, uint16_t ids[MAXID], int *nid)
 }
 
 static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY}};
+static int ice_add10(int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
 static int build_(int s);
 static int build(int s) { s_g10 = is10(s); int ok = build_(s); s_g10 = 0; return ok; }   /* [MM10] its files while its stage is built */
 static int build_(int s)
@@ -980,6 +982,12 @@ static int build_(int s)
                 s_st[s].mate[s_st[s].nmate++].par = (uint8_t)id;
                 continue;
             }
+        }
+        if (!item && k_type[t].type == T_ICEBLOCK10) {   /* [MM10] cells of the map, too many for MM6's list: the stage's tick looks after them */
+            if (!ice_add10(page, (int)(x & 255), (int)(y % 224 + 16), (int)(id & 255))) return 0;
+            if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
+            kadd(&on[page], t);
+            continue;
         }
         if (g->nobj == MAXO) return 0;
         s_st[s].par[g->nobj] = (uint8_t)id; s_st[s].par2[g->nobj] = w[16 + 12 * ty + 4];

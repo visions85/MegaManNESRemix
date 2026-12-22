@@ -140,7 +140,7 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
             {8, 9}, {9, 9}, {9, 8}, {10, 8}, {11, 8}, {12, 8}, {12, 7}, {8, 5}, {9, 5}, {10, 5}, {11, 5}, {11, 4}, {11, 3}, {12, 3},
             {13, 3}, {13, 4}, {13, 5}, {13, 6}, {13, 7}, {14, 7}, {15, 7}}, 1ull << 8 | 1ull << 9 | 1ull << 16 | 1ull << 20, 4, {{9, 10}, {9, 21}, {20, 32}, {31, 32}}},
     /* Chill Man (st03): right, down at x 6, right under the ice, up at x 10, right. Spawns ($802F1FC8) (640, 624), (2688, 1536), (4224, 624) */
-    [MM10 + 2] = {0x8dd8dab6u, 24, 21, 8, {12, 22}, {8, 13, 15}, {12, 13, 12},
+    [MM10 + 2] = {0x8dd8dab6u, 24, 21, 8, {12, 22}, {6, 8, 13, 15}, {12, 13, 12},
            {{2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {6, 3}, {6, 4}, {6, 5}, {6, 6}, {7, 6}, {8, 6}, {9, 6}, {10, 6}, {10, 5},
             {10, 4}, {10, 3}, {10, 2}, {11, 2}, {12, 2}, {13, 2}, {14, 2}, {15, 2}, {16, 2}, {17, 2}}, 1ull << 11},
     /* Commando Man (st04): right to (7, 2), where the way forks: down and along the bottom (pages 6-12) or right along the top and down (13-19);
@@ -606,7 +606,7 @@ static int hatch(int s, int page, int x16, int y16) { return page >= 0 && page =
 /* The castle's cells that change: Wily 1's and 2's blocks for the Laser Trident (object $01050100: 2 x 2 cells, block b becomes
  * b + 4) and the floors Wily 2's robots paint (DOL, class of $01021D00) */
 typedef struct { uint8_t s, page, x, y, group, pal9; uint16_t block, attr; Cell9 c; } Alt9;
-static Alt9 s_alt[128];
+static Alt9 s_alt[448];
 static int s_nalt;
 static const Mm9Paint k_paint[] = {{0, 0x4F, 0x33, 1, 0x71}, {0, 0x4F, 0x36, 1, 0x72}, {0, 0x4F, 0x39, 1, 0x73}, {1, 0x4A, 0x3D, 2, 0x74},
     {2, 0x3E, 0x33, 3, 0x77}, {3, 0x3D, 0x3A, 3, 0x7A}, {4, 0x40, 0x48, 1, 0x80}, {4, 0x40, 0x4A, 1, 0x81}, {4, 0x40, 0x4C, 1, 0x82},
@@ -637,6 +637,28 @@ static const uint8_t k_cblock10[4] = {0x54, 0x62, 0x66, 0x5C};
 static unsigned cblock10(unsigned b)                     /* the whole block's cell for a broken one's, 0 none */
 {
     return (b >= 0x54 && b < 0x58) || (b >= 0x5C && b < 0x60) ? b - 4 : b == 0x62 || b == 0x63 || b == 0x66 || b == 0x67 ? b - 2 : 0;
+}
+/* [MM10] Chill Man's ice blocks (class 5 index 2, $802F3280; mm6_e10_chill.h): 2 x 2 cells $100-$103, cracked $104-$107; a broken
+ * one's cells by its variant (id 010502xx). 10050208 (variant 3) is not in the map: the object writes it */
+static unsigned ice10_broken(int v, unsigned q) { return v == 1 ? 0x109 + q / 2 : v == 2 ? 0x10A + q / 2 : v == 4 ? 0x10C + q : 0x110; }
+static int ice10_place(int i, int *v, int *x, int *y)    /* block i: its variant, its top left cell */
+{
+    static struct { int v, x, y; } at[64];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        for (int k = 1; k <= 5; ++k)
+            for (int j = 0; n < 64 && mm6_en9x_place(MM10 + 2, k < 5 ? 0x41050200u + (unsigned)k : 0x50050208u, j, &at[n].x, &at[n].y); ++j)
+                at[n++].v = k < 5 ? k : 3;
+    }
+    if (i >= n) return 0;
+    *v = at[i].v; *x = at[i].x >> 4; *y = at[i].y >> 4;
+    return 1;
+}
+const uint8_t *mm6x9_ice_crack(int q)
+{
+    for (int i = 0; i < s_nalt; ++i) if (s_alt[i].s == MM10 + 2 && s_alt[i].block == 0x104u + (unsigned)q) return s_alt[i].c.tile;
+    return NULL;
 }
 static int shutter10(int s, int p, int x, int y, unsigned b)
 {
@@ -847,6 +869,10 @@ static int build_stage(int s)
                 for (int n = 0; n < nbaked; ++n)
                     if (baked[n][0] >> 4 == r->at[p].x * 16 + x && baked[n][1] >> 4 == gy * ROOM_ROWS + ry && b < nblock && be16(s0 + attrs + b * 2) != 0x31) { b = 0x150; s_breaks[p][y] |= (uint16_t)(1u << x); }
                 if (s == MM10 && cblock10(b)) b = cblock10(b);   /* [MM10] the blocks MM10 writes into the map as they come into view */
+                for (int n = 0, v, X, Y; s == MM10 + 2 && ice10_place(n, &v, &X, &Y); ++n) {   /* [MM10] (all of them: three are objects only) */
+                    const int dx = r->at[p].x * 16 + x - X, dy = gy * ROOM_ROWS + ry - Y;
+                    if (dx >= 0 && dx < 2 && dy >= 0 && dy < 2) b = 0x100u + (unsigned)(dy * 2 + dx);
+                }
                 if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
                 if (b >= nblock) return 0;
                 Cell9 *c = &s_cell[s][p][y][x];
@@ -901,6 +927,13 @@ static int build_stage(int s)
             add_alt(s, cx, cy, 0x10 + k, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
         }
     }
+    for (int n = 0, v, x, y; s == MM10 + 2 && ice10_place(n, &v, &x, &y); ++n)   /* [MM10] the ice blocks broken, and (once, in a row nothing shows) cracked */
+        for (unsigned q = 0; q < 4; ++q) {
+            add_alt(s, x + (int)(q & 1), y + (int)(q >> 1), M10_SW_ICE, ice10_broken(v, q));
+            if (n) continue;
+            add_alt(s, x + (int)(q & 1), y, 0, 0x104 + q);
+            s_alt[s_nalt - 1].y = 15; s_alt[s_nalt - 1].x = (uint8_t)q;
+        }
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
         if (a->s != s) continue;
