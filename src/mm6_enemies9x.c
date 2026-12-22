@@ -1046,7 +1046,7 @@ static int build_(int s)
     for (int best = row_clashes(s, near, L->pages), go = 1; best && go;) {
         go = 0;
         for (int t = 0; t < NTYPE; ++t) {
-            if (kind_of[t] < 0 || is_ele(t) || is_boss(t)) continue;
+            if (kind_of[t] < 0 || is_ele(t) || is_boss(t) || (k_type[t].type >= T_MISSILE10 && k_type[t].type <= T_VENT10)) continue;   /* ([MM10] Solar Man's have theirs chosen) */
             s_st[s].flip[t] ^= 1;
             int n2 = row_clashes(s, near, L->pages);
             if (n2 < best) { best = n2; go = 1; } else s_st[s].flip[t] ^= 1;

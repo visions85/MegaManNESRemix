@@ -220,7 +220,7 @@ void mm6_en10x_vent(unsigned v, int k, int x, int y, int *vx, int *vy, int *dir)
     const int d = vent_dir10(v), n = k_vent10[v][0] * k;
     *dir = d;
     *vx = d == 2 ? x + 8 : d == 3 ? x - 8 : v > 4 ? x + n : x - 8 + n;
-    *vy = d > 1 ? y - 40 + n : d ? y + 8 : y - 8;
+    *vy = d > 1 ? y - 40 + n : d ? y + (y % 224 < 16 ? 24 : 8) : y - 8;   /* (MM10 looks for the surface: in (9, 7) the ceiling is two blocks thick) */
 }
 int mm6_en10x_vent_picture(int dir, uint8_t c[32][32])
 {
@@ -270,7 +270,8 @@ static void ai_vent10(Obj *o)
     const unsigned v = (unsigned)param(o, o->aux);
     static const uint8_t open[4] = {6, 9, 0, 3};
     int dir;
-    mm6_en10x_vent(v, o->vx, b->screen * 256 + b->x, b->y, &x, &y, &dir);
+    mm6_en10x_vent(v, o->vx, b->screen * 256 + b->x, b->y - 16, &x, &y, &dir);
+    y += 16;                                             /* (a room's y here) */
     o->x = x * 256; o->y = y * 256;
     if (o->phase == VN_OPEN) { o->hidden = o->timer > 16; en_hold(o, open[dir] + (24 - o->timer) / 8); }
     if (o->phase == VN_FIRE || o->phase == VN_LAST) { o->hidden = 0; en_hold(o, open[dir] + 2); }
