@@ -6,8 +6,8 @@
     /* (set $1A: 11 blue, 12 pale blue, 1 / 10 / 13 black, 9 / 14 white, 8 cyan, 15 skin; 14, his eyes' and the drops' glint, is pale where that
      * saves a sprite: in the drops. 5, 6 and 16-19 are the EXPERT mode's wave, which is not here) */
     {MM6X_X9_MM10 + 1, T_PUMP10, 72, 15, {1, 11, 12}, {1, 8, 9}, {0, BK, BK, BK, BK, BK, BK, BK, 0x32, WH, BK, 0x22, 0x23, BK, OT, 0x13},
-     {0, 2, 0, 3}, {0, 2, 3, 0}, 0xF0060, 11,                  /* (the fall, 8 frames of landing, motion 1: $800AC78C, $800AC818, $800AC86C) */
-     {{7, 1}, {8, 8}, {10, 12}, {11, 18}, {4, 7}, {12, 7}, {4, 7}, {12, 7}, {4, 7}, {8, 4}, {0, 1}}},
+     {0, 2, 0, 3}, {0, 2, 3, 0}, 0xF0060, 11,                  /* (the fall, 8 frames of landing, motion 1: $800AC78C, $800AC818, $800AC86C; ticks / 4: MM6 steps them every 4 frames) */
+     {{7, 1}, {8, 2}, {10, 3}, {11, 5}, {4, 2}, {12, 2}, {4, 2}, {12, 2}, {4, 2}, {8, 1}, {0, 1}}},
 #endif
 #ifdef B10_ROWS                                          /* k_type: he is id M10(0x3FFFFF01u), what he needs besides M10(0x3FFFFF11u) up */
     {M10(0x3FFFFF01u), T_PUMP10, 17, 31, 0x1A, "Pump Man", 28, 4, -15, {0, 0, 2 | OWN, 3 | OWN}, 0xE000, 0, -1, 0},   /* (free: the drops and their burst) */

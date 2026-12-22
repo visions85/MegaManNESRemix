@@ -37,6 +37,8 @@ it, then motion 11 and 30 frames. The speeds by difficulty: $802F48F8, $802F4908
 - "Weapon id 10 bursts the whole shield" is here "a hit of 4 or more", the weakness chart's; he has no pick in `mm6_weak.c` yet, so it cannot happen until then.
 - The white glint in a drop is pale blue (one sprite a drop instead of two).
 - A thrown drop goes 8 px outside the picture (MM10: 64); nothing waits on the difference.
+- MM6 steps the intro once every 4 frames while the bar fills (28 steps), so motion 1's ticks are divided by 4 and rounded: each picture is within 2 frames of MM10's
+  length, the landing 8 for MM10's 8.
 - With the shield he has more than 8 sprites a line: he and the drops flicker.
 
 ## Testing
