@@ -58,6 +58,9 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
 #define E10_ENUM
 #include "mm6_e10_all.h"
 #undef E10_ENUM
+#define B10_ENUM
+#include "mm6_b10_all.h"
+#undef B10_ENUM
        T_LAST10 };
 _Static_assert(T_LAST10 < 0xE0, "kind numbers run into the items (T_ITEM)");   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
@@ -169,6 +172,9 @@ static const struct {
 #define E10_ROWS
 #include "mm6_e10_all.h"                                 /* [MM10] the other seven stages' (one file each) */
 #undef E10_ROWS
+#define B10_ROWS
+#include "mm6_b10_all.h"                                 /* [MM10] their Robot Masters */
+#undef B10_ROWS
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
 typedef struct { uint64_t b[3]; } Kinds;                 /* a bit per k_type entry */
@@ -995,6 +1001,11 @@ static int make_met_up(int s, int t, uint16_t ids[MAXID], int *nid)
 }
 
 static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY}};
+static const struct { uint8_t s, type; } k_mate10[] = {     /* [MM10] what a Robot Master makes, when it is a kind of its own */
+#define B10_MATES
+#include "mm6_b10_all.h"
+#undef B10_MATES
+    {0xFF, 0}};
 static int ice_add10(int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
 static int build_(int s);
 static int build(int s) { s_g10 = is10(s); int ok = build_(s); s_g10 = 0; return ok; }   /* [MM10] its files while its stage is built */
@@ -1066,6 +1077,13 @@ static int build_(int s)
         if (s == 7 ? k_type[t].type != T_CONC : b < 0 || k_master[b].stage != s || !k_master[b].nintro) continue;
         kind_of[t] = (int)s_nk;
         if (!(s == 7 ? make_concrete(s, t, ids[t], &nid[t]) : make_master(s, t))) return 0;
+        kadd(&on[L->pages - 1], t);
+    }
+    for (unsigned i = 0; k_mate10[i].s != 0xFF; ++i) {
+        int t = 0;
+        if (k_mate10[i].s != s) continue;
+        while (k_type[t].type != k_mate10[i].type) ++t;
+        if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
         kadd(&on[L->pages - 1], t);
     }
     /* Which kinds use rows 2 and 3 the other way round: while a swap of one kind saves a colour clash */
@@ -2269,6 +2287,15 @@ static void view_colours(int k, int s)
 #define E10_CODE
 #include "mm6_e10_all.h"
 #undef E10_CODE
+static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int phase)   /* child() of another kind (k_mate10) */
+{
+    int s = en_spawn(o->stage, type, x, y, right);
+    if (s >= 0) W(O_PHASE + s, phase);
+    return s;
+}
+#define B10_CODE
+#include "mm6_b10_all.h"
+#undef B10_CODE
 static void e10_tick(int k, int st)
 {
     (void)k;
@@ -2357,6 +2384,9 @@ AiFn mm6_ai9(uint8_t type)
 #define E10_CASES
 #include "mm6_e10_all.h"
 #undef E10_CASES
+#define B10_CASES
+#include "mm6_b10_all.h"
+#undef B10_CASES
     case T_FORT10: return ai_fort10;
     case T_BLADE10: return ai_blade10;
     case T_CBLOCK10: return ai_cblock10;

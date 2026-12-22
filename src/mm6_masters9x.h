@@ -48,6 +48,9 @@ static const struct {
     {MM6X_X9_MM10, T_BLADE10, 72, 12, {1, 13, 14}, {1, 15, 13}, {0, BK, BK, BK, BK, BK, BK, BK, BK, BK, BK, WH, BK, WH, 0x23, 0x32},
      {0, 2, 2, 3}, {0}, 0, 10,                                  /* (the fall, the landing's crouch, motion 1: $8009D9B8) */
      {{2, 1}, {1, 8}, {0, 10}, {1, 10}, {0, 10}, {1, 10}, {0, 20}, {3, 30}, {4, 2}, {5, 1}}},
+#define B10_MASTERS
+#include "mm6_b10_all.h"
+#undef B10_MASTERS
     /* two mini-bosses drawn the same way (no intro: placed like enemies) */
     {0, T_DRAGON, 72, 0, {9, 14, 15}, {9, 10, 11}, {0, BK, WH, WH, 0, BK, WH, 0x13, 0, BK, 0x32, 0x33, 0, WH, 0x22, 0x23},
      {0, 2, 0, 0}, {0}, 0, 0, {{0, 0}}},
