@@ -136,6 +136,8 @@ static void tick_chill(int k)
     if (!m[ICE_MARK] || !pl_alive()) {                    /* a new start: every block whole */
         memset(m, 0, ICE_MARK); m[ICE_MARK] = 1;
         for (int i = 32; i < s_nice10; ++i) ice_crack10(i, 0);
+        for (int i = 0; i < 4 * s_nice10; ++i)            /* (MM6's bits too: the restart draws the page before he is there) */
+            mm6_crossover_switch_set(k, ice_x10(i >> 2) + (i & 1) * 16, s_ice10[i >> 2].y + (i >> 1 & 1) * 16, M10_SW_ICE, 0);
         if (!pl_alive()) return;
     }
     const int cam = R(0x57), st = mm6x_x9_stage(k);
@@ -166,7 +168,7 @@ static void tick_chill(int k)
             const int cx = ice_x10(i) + (q & 1) * 16, cy = s_ice10[i].y + (q >> 1) * 16;
             mm6_crossover_switch_set(k, cx, cy, M10_SW_ICE, broken);
             uint8_t t[4], pal = 0;
-            const uint8_t *c = cracked ? mm6x9_ice_crack(q) : NULL;
+            const uint8_t *c = cracked && !broken ? mm6x9_ice_crack(q) : NULL;
             if (!c || d < 0 || d > 1) continue;
             mm6x9_cell(st, s_ice10[i].page, (cx & 255) >> 4, cy >> 4, t, &pal);
             if (ice_shown10(cx, cy, t)) en_put_cell(cx, cy, c, pal);
