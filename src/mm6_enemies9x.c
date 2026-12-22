@@ -907,7 +907,15 @@ static int set_colours(int t, int g, uint8_t c[3])
         unsigned n1 = b < 0 ? pump10_colour(k_type[t].type, (unsigned)(4 * g + 1 + i)) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i];
         const uint8_t *m = map10(k_type[t].type, 0);
         for (unsigned q = 1; m && q < 16; ++q) if (m[q] == 4 * g + 1 + i) { n1 = q; break; }
-        const unsigned v = be16(f + pal + 2 * n1);
+        unsigned v = be16(f + pal + 2 * n1);
+        if (b >= 0 && n1 >= 16) {                        /* [MM10] 16 + a colour of the set after his (Commando Man's bombs) */
+            uint32_t n2;
+            s_g10 = id10(k_type[t].id);
+            const uint8_t *f2 = part(F_FNT, k_type[t].set + 1u, &n2);
+            s_g10 = g10;
+            const uint32_t at = f2 && n2 >= 20 ? 20 + be16(f2 + 4) * 8u + 2 * (n1 - 16) : 0;
+            v = at && at + 2 <= n2 ? be16(f2 + at) : 0;
+        }
         c[i] = mm6_select_mm9_color(v);
         if (k_type[t].type == T_FAKE) c[i] = fake_blue(c[i]);
     }
