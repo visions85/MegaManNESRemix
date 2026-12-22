@@ -375,9 +375,9 @@ static void ai_count10(Obj *o)
  * The cars are more than sprites can show (96 x 64), so all of it is drawn into the background, in BG row 1, which these rooms
  * leave free, and row 2's blue-green (as the fort: mm6_blade10x.h); the objects are only boxes.
  * Stage RAM NR_*: the road + 1; frames to the next car; the light's; three cars' ages (frames since made + 1, bit 15: has hooted);
- * the one that crashed (+ 1), since when, where; cars were drawn; the camera's x.
+ * the one that crashed (+ 1), since when, where; cars were drawn.
  * Boxes: phase CR_*, aux: the car (0-2). */
-enum { NR_ROAD, NR_TIMER, NR_LIGHT, NR_AGE, NR_CRASH = NR_AGE + 6, NR_CTIME, NR_CX, NR_DRAWN = NR_CX + 2, NR_CAM };
+enum { NR_ROAD, NR_TIMER, NR_LIGHT, NR_AGE, NR_CRASH = NR_AGE + 6, NR_CTIME, NR_CX, NR_DRAWN = NR_CX + 2 };
 enum { CR_INIT, CR_FRONT = 0x80, CR_ROOF, CR_CAB, CR_SHELL, CR_SHELL2, CR_BOOM, CR_LAMP };
 enum { NC_W = 112, NC_H = 64, NC_X = 56 };
 static const struct { uint8_t page, pages, big, right; } k_road[4] = {{4, 4, 0, 0}, {9, 4, 0, 1}, {14, 4, 1, 0}, {18, 5, 1, 1}};
@@ -482,7 +482,8 @@ static void nit_draw(int s, const NitPic *q, int left, int row, const uint8_t c3
         for (int cx = x0 >> 4; cx <= (x0 + q->w - 1) >> 4; ++cx) {
             uint8_t tile[4], p;
             int any = 0;
-            if (cx * 16 < left || cx * 16 > left + 264 || cy < 0 || mm6x9_cell(s, cx >> 4, cx & 15, cy, tile, &p) < 0) continue;
+            if (cx * 16 <= left - 8 || cx * 16 > left + 240 || cy < 0 || mm6x9_cell(s, cx >> 4, cx & 15, cy, tile, &p) < 0) continue;
+            if (cx * 16 < left) { en_put_cell(cx * 16, cy * 16, tile, p); continue; }
             const uint8_t *pal = mm6x9_page_palette(s, cx >> 4);
             uint8_t n[4][16] = {{0}};
             for (int i = 0; i < 256; ++i) {
@@ -515,10 +516,9 @@ static void nit_scene(int k, int road)
 {
     uint8_t *m = sram();
     const int s = mm6x_x9_stage(k), page = R(0x57), cam = page << 8 | R(0x56), big = k_road[road].big, right = k_road[road].right;
-    const int moved = m[NR_CAM] != (uint8_t)cam, left = moved ? cam + 8 : cam - 4;   /* (scrolling: the left column is about to be the right one) */
+    const int left = cam + 8;   /* (the column at the left edge may be the right one already, and is not drawn again: the road as it is goes there first) */
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
-    m[NR_CAM] = (uint8_t)cam;
     if (!chr || len < 0x2000 || !nit_pictures() || !mm6x9_row_free(s, page, 1)) return;
     if (s_nwhere != k * 256 + page) {                     /* other tiles are free here */
         if (s_nwhere >> 8 == k) fort_restore(s); else memset(s_fdirty, 0, sizeof s_fdirty);
@@ -535,7 +535,7 @@ static void nit_scene(int k, int road)
     mm6x9_lend_rows(page, 1u << 1 | (mm6x9_row_free(s, page, 2) ? 1u << 2 : 0));
     /* the road as it is, where a car was */
     if (m[NR_DRAWN])
-        for (int cx = (cam + 15 - (moved ? 0 : 19)) >> 4; cx <= (cam + 248) >> 4; ++cx)
+        for (int cx = (cam + 16) >> 4; cx <= (cam + 248) >> 4; ++cx)
             for (int cy = 8; cy < 12; ++cy) {
                 uint8_t tile[4], p;
                 if (cx >= 0 && mm6x9_cell(s, cx >> 4, cx & 15, cy, tile, &p) >= 0) en_put_cell(cx * 16, cy * 16, tile, p);
@@ -559,9 +559,10 @@ static void nit_scene(int k, int road)
         for (int i = 0; i < 3 && !l; ++i) if (sign[i] >= 0 && (x == sign[i] || x == sign[i] + (right ? 128 : -128))) show = lit[i] ? 1 : 2;
         for (int cx = (x >> 4) - 1; cx <= x >> 4; ++cx) {
             uint8_t tile[4], p;
-            if (cx < k_road[road].page * 16 || cx * 16 < left || mm6x9_cell(s, cx >> 4, cx & 15, 13, tile, &p) < 0) continue;
-            if (show) memset(tile, 0, sizeof tile);
-            en_put_cell(cx * 16, 13 * 16, tile, show ? 2 : p);
+            if (cx < k_road[road].page * 16 || cx * 16 <= cam || mm6x9_cell(s, cx >> 4, cx & 15, 13, tile, &p) < 0) continue;
+            const int over = show && cx * 16 >= left;
+            if (over) memset(tile, 0, sizeof tile);
+            en_put_cell(cx * 16, 13 * 16, tile, over ? 2 : p);
         }
         if (show != 1) continue;
         const NitPic q = {s_nsign[right ? 0 : 1][0], 32, 16, 16, 8, x, 216, 0};
