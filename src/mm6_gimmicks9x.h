@@ -131,6 +131,7 @@ static void float_area(int s)
 }
 static void shark_tick(int s);
 static void fort_tick(int k);                            /* [MM10] mm6_blade10x.h */
+static void e10_tick(int k, int st);                     /* [MM10] stage st (1 Pump .. 7 Solar), once a frame: E10_TICK in mm6_e10_*.h */
 static void twin_draw(int s);
 static void wily_draw(int s);
 /* Wily 3's two, in the floor: one opens under him, a cell every 4 frames, and is closed again when he is in the room below.
@@ -195,7 +196,7 @@ void mm6_en9x_tick(int k)
     if (s == 9 && s_st[s].ok) shark_tick(s);
     if (s == 10) { float_area(s); shutters_down(k); if (s_st[s].ok) twin_draw(s); }
     if (s == 11 && s_st[s].ok) wily_draw(s);
-    if (s >= MM6X_X9_MM10) fort_tick(k);
+    if (s >= MM6X_X9_MM10) { fort_tick(k); e10_tick(k, s - MM6X_X9_MM10); }
     if (s != 2 || !s_st[s].ok) return;
     uint8_t *m = sram();
     if (!m[WR_TIME]) return;

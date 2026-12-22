@@ -54,7 +54,12 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
        T_POLICE, T_POLICE_G, T_PROP, T_BRICK, T_PAINTER, T_BEAM, T_FLOW, T_MET_UP, T_PUSHER, T_SHARK, T_TWIN, T_GATE, T_WILY, T_FAKE,
-       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10, T_CBLOCK10, T_WAVE10, T_WAVE10L };   /* [MM10] (mm6_blade10x.h) */   /* our kind numbers (Mm2Kind.type) */
+       T_SPRING10, T_AXE10, T_PROP10, T_SPIDER10, T_SPIDER10L, T_CANNON10, T_FORT10, T_SEESAW10, T_BLADE10, T_CBLOCK10, T_WAVE10, T_WAVE10L,   /* [MM10] (mm6_blade10x.h) */
+#define E10_ENUM
+#include "mm6_e10_all.h"
+#undef E10_ENUM
+       T_LAST10 };
+_Static_assert(T_LAST10 < 0xE0, "kind numbers run into the items (T_ITEM)");   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
         MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
@@ -161,10 +166,17 @@ static const struct {
     {M10(0x01050500u), T_WAVE10, 24, 24, 0x16, "MM10 rocket ball (spike)", 0x7F, 0, -10, {3 | OWN, 0, 0, 1}, 0, 0, -1, 0},
     {M10(0x01050501u), T_WAVE10L, 24, 24, 0x16, "MM10 rocket ball (lift)", 0x7F, 0, -10, {3 | OWN, 0, 0, 1}, 0, 0, -1, 0},
     {M10(0x04050600u), T_SEESAW10, 48, 8, 0x1C, "MM10 seesaw", 0x7F, 0, 0, {2 | OWN, 3 | OWN, 0, 0}, 0, 0, -1, 0},
+#define E10_ROWS
+#include "mm6_e10_all.h"                                 /* [MM10] the other seven stages' (one file each) */
+#undef E10_ROWS
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
-typedef unsigned __int128 Kinds;                         /* a bit per k_type entry (128 at most: Stage.flip too) */
-_Static_assert(sizeof k_type / sizeof k_type[0] <= 128, "Kinds");
+typedef struct { uint64_t b[3]; } Kinds;                 /* a bit per k_type entry */
+enum { MAXTYPE = 192 };
+_Static_assert(sizeof k_type / sizeof k_type[0] <= MAXTYPE, "Kinds");
+static int kin(const Kinds *k, int t) { return (int)(k->b[t >> 6] >> (t & 63) & 1); }
+static void kadd(Kinds *k, int t) { k->b[t >> 6] |= (uint64_t)1 << (t & 63); }
+static void kjoin(Kinds *k, const Kinds *o) { for (int i = 0; i < 3; ++i) k->b[i] |= o->b[i]; }
 /* the type whose id's low bits are a parameter (warp number, distance and speed, direction) */
 static uint32_t type_of(uint32_t id)
 {
@@ -348,7 +360,7 @@ static struct {
     struct { uint8_t lead, y, par; } mate[MAXMATE];      /* what shares the list entry of object `lead`, at its x (stack) */
     uint8_t nmate;
     uint8_t par[MAXO], par2[MAXO];                       /* per object: its id's low byte, its type record's parameter */
-    uint8_t flip[128];                                   /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
+    uint8_t flip[MAXTYPE];                                   /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
     uint16_t vt[MAXV], nvt;                              /* the tiles loaded as they are needed (mm6_en9x_dma): number -> s_chr tile */
     uint8_t keep[MAXR][12];                              /* per room: sprite tiles $A0-$FF it must not use (a bit each) */
     uint8_t ok;
@@ -879,7 +891,7 @@ static int row_clashes(int s, const Kinds *near, int pages)
     int n = 0;
     for (int q = 0; q < pages; ++q) {
         uint8_t pal[2][3], have[2] = {0, 0};
-        for (int t = 0; t < NTYPE; ++t) if ((near[q] >> t & 1) && !want_rows(s, t, pal, have)) ++n;
+        for (int t = 0; t < NTYPE; ++t) if (kin(&near[q], t) && !want_rows(s, t, pal, have)) ++n;
     }
     return n;
 }
@@ -949,7 +961,7 @@ static int build_(int s)
     if (p < 16 || p > end || end > n) return 0;
     int kind_of[NTYPE], nid[NTYPE] = {0}, base[NTYPE];
     static uint16_t ids[NTYPE][MAXID];
-    Kinds on[M4_MAX_PAGES] = {0}, in[MAXR] = {0};      /* the kinds placed on a page / drawn in a room */
+    Kinds on[M4_MAX_PAGES] = {{{0}}}, in[MAXR] = {{{0}}};      /* the kinds placed on a page / drawn in a room */
     for (int t = 0; t < NTYPE; ++t) kind_of[t] = -1;
     for (; p + 8 <= end; p += 8) {
         unsigned x = be16(w + p + 2), y = be16(w + p + 4), ty = be16(w + p + 6);
@@ -979,7 +991,7 @@ static int build_(int s)
             kind_of[t] = (int)s_nk;
             if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
-        on[page] |= (Kinds)1 << t;
+        kadd(&on[page], t);
     }
     for (unsigned i = 0; i < sizeof k_guard / sizeof k_guard[0]; ++i) {   /* the castle's bosses: MM9 makes them at their doors */
         int t = 0;
@@ -988,7 +1000,7 @@ static int build_(int s)
         Mm2Obj *o = &s_st[s].obj[g->nobj++];
         o->screen = k_guard[i].page; o->x = 128; o->y = 120; o->type = k_guard[i].type;
         if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_master(s, t)) return 0; }
-        on[k_guard[i].page] |= (Kinds)1 << t;
+        kadd(&on[k_guard[i].page], t);
     }
     if (!g->nobj && s < 13) return 0;                 /* [E9] an Endless arena or quiet segment may have none */
     for (int t = 0; t < NTYPE; ++t) {                    /* the Robot Master: MM6's intro puts him in the last room */
@@ -996,11 +1008,14 @@ static int build_(int s)
         if (s == 7 ? k_type[t].type != T_CONC : b < 0 || k_master[b].stage != s || !k_master[b].nintro) continue;
         kind_of[t] = (int)s_nk;
         if (!(s == 7 ? make_concrete(s, t, ids[t], &nid[t]) : make_master(s, t))) return 0;
-        on[L->pages - 1] |= (Kinds)1 << t;
+        kadd(&on[L->pages - 1], t);
     }
     /* Which kinds use rows 2 and 3 the other way round: while a swap of one kind saves a colour clash */
     Kinds near[M4_MAX_PAGES];
-    for (int q = 0; q < L->pages; ++q) near[q] = on[q] | (q + 1 < L->pages && L->section[q + 1] == L->section[q] ? on[q + 1] : 0);
+    for (int q = 0; q < L->pages; ++q) {
+        near[q] = on[q];
+        if (q + 1 < L->pages && L->section[q + 1] == L->section[q]) kjoin(&near[q], &on[q + 1]);
+    }
     for (int best = row_clashes(s, near, L->pages), go = 1; best && go;) {
         go = 0;
         for (int t = 0; t < NTYPE; ++t) {
@@ -1012,7 +1027,7 @@ static int build_(int s)
         if (!go && getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %d colour clashes left\n", g->name, best);
         for (int q = 0; !go && q < L->pages && getenv("MM6X_DEBUG"); ++q) {
             uint8_t pal[2][3], have[2] = {0, 0};
-            for (int t = 0; t < NTYPE; ++t) if ((near[q] >> t & 1) && !want_rows(s, t, pal, have)) fprintf(stderr, "[enemies9x] %s: page %d: %s not in its colours\n", g->name, q, k_type[t].name);
+            for (int t = 0; t < NTYPE; ++t) if (kin(&near[q], t) && !want_rows(s, t, pal, have)) fprintf(stderr, "[enemies9x] %s: page %d: %s not in its colours\n", g->name, q, k_type[t].name);
         }
     }
     for (int t = 0; t < NTYPE; ++t) {                    /* (the frames were made with the table's rows) */
@@ -1027,21 +1042,22 @@ static int build_(int s)
      * which shows beside it, get along with the colours so far */
     for (int q = 0; q < L->pages; ++q) {
         Mm2Room *rm = g->nrooms ? &s_st[s].room[g->nrooms - 1] : NULL;
-        Kinds k = on[q] | (q + 1 < L->pages && L->section[q + 1] == L->section[q] ? on[q + 1] : 0);
+        Kinds k = on[q];
+        if (q + 1 < L->pages && L->section[q + 1] == L->section[q]) kjoin(&k, &on[q + 1]);
         static uint8_t have[2];
         uint8_t pal[2][3], h[2];
         int ok = rm && L->section[rm->first] == L->section[q];
         if (ok) {
             memcpy(pal, rm->pal, sizeof pal); memcpy(h, have, sizeof h);
-            for (int t = 0; t < NTYPE && ok; ++t) if (k >> t & 1) ok = want_rows(s, t, pal, h);
+            for (int t = 0; t < NTYPE && ok; ++t) if (kin(&k, t)) ok = want_rows(s, t, pal, h);
         }
         if (!ok) {
             if (g->nrooms == MAXR) return 0;
             rm = &s_st[s].room[g->nrooms++];
             rm->first = (uint8_t)q; memset(h, 0, sizeof h); memset(pal, 0x0F, sizeof pal);
-            for (int t = 0; t < NTYPE; ++t) if (k >> t & 1) want_rows(s, t, pal, h);   /* (a clash: the first kind's colours) */
+            for (int t = 0; t < NTYPE; ++t) if (kin(&k, t)) want_rows(s, t, pal, h);   /* (a clash: the first kind's colours) */
         }
-        rm->last = (uint8_t)q; in[g->nrooms - 1] |= k;
+        rm->last = (uint8_t)q; kjoin(&in[g->nrooms - 1], &k);
         memcpy(rm->pal, pal, sizeof pal); memcpy(have, h, sizeof h);
     }
     /* a row nobody decides: the green of the first kind that has one there (the pit robots without a cannon) */
@@ -1049,14 +1065,14 @@ static int build_(int s)
         for (int t = 0; t < NTYPE; ++t)
             for (int q = 0; q < 4; ++q) {
                 int w2 = row_of(s, t, q);
-                if ((in[r] >> t & 1) && w2 >= 2 && !(k_type[t].row[q] & OWN) && s_st[s].room[r].pal[w2 - 2][1] == 0x0F)
+                if (kin(&in[r], t) && w2 >= 2 && !(k_type[t].row[q] & OWN) && s_st[s].room[r].pal[w2 - 2][1] == 0x0F)
                     set_colours(t, q, s_st[s].room[r].pal[w2 - 2]);
             }
     /* Sprite tiles. The elephants and Concrete Man load their own into a range of $A0-$FF. All other pictures name their
      * tiles by a number (256 up) whose high bits are in bits 2-4 of the sprite's attributes, which neither MM6 nor the
      * NES looks at: mm6_en9x_dma turns it into a tile that is in CHR-RAM when the sprites are sent. */
     for (int t = 0; t < NTYPE; ++t) {
-        Kinds with = 0;
+        Kinds with = {{0}};
         if (kind_of[t] < 0) continue;
         const Mm2Kind *kd = &s_kind[kind_of[t]];
         if (master_of(kd->type) >= 0) continue;          /* (numbered already) */
@@ -1079,11 +1095,11 @@ static int build_(int s)
             }
             continue;
         }
-        for (int r = 0; r < g->nrooms; ++r) if (in[r] >> t & 1) with |= in[r];
+        for (int r = 0; r < g->nrooms; ++r) if (kin(&in[r], t)) kjoin(&with, &in[r]);
         for (base[t] = 0;; ++base[t]) {
             int clash = 0;
             if (base[t] + nid[t] > 96) return 0;
-            for (int u = 0; u < t; ++u) clash |= is_ele(u) && !is_ele(t) && (with >> u & 1) && kind_of[u] >= 0 && base[u] < base[t] + nid[t] && base[t] < base[u] + nid[u];
+            for (int u = 0; u < t; ++u) clash |= is_ele(u) && !is_ele(t) && kin(&with, u) && kind_of[u] >= 0 && base[u] < base[t] + nid[t] && base[t] < base[u] + nid[u];
             if (!clash) break;
         }
         if (is_ele(t)) s_ele[k_type[t].type == T_ELE_B].base = 0xA0 + base[t];
@@ -1097,7 +1113,7 @@ static int build_(int s)
         Mm2Room *rm = &s_st[s].room[r];
         rm->tiles = (uint16_t)(MM6_EN9X_TBASE + s_nt);
         for (int t = 0; t < NTYPE; ++t) {
-            if (!(in[r] >> t & 1) || (!is_ele(t) && k_type[t].type != T_CONC)) continue;
+            if (!kin(&in[r], t) || (!is_ele(t) && k_type[t].type != T_CONC)) continue;
             for (int i = base[t]; i < base[t] + nid[t]; ++i) s_st[s].keep[r][i >> 3] |= (uint8_t)(1 << (i & 7));
             if (is_ele(t)) continue;                     /* (the elephants load their own) */
             int fixed = s_con.fixed;                     /* (his body's: mm6_en9x_boss_drawn) */
@@ -1106,7 +1122,7 @@ static int build_(int s)
         }
         if (getenv("MM6X_DEBUG"))
             fprintf(stderr, "[enemies9x] %s: pages %d-%d kinds %llX:%016llX, %u tiles, colours %02X %02X %02X / %02X %02X %02X\n", g->name, rm->first, rm->last,
-                    (unsigned long long)(in[r] >> 64), (unsigned long long)in[r], rm->ntiles, rm->pal[0][0], rm->pal[0][1], rm->pal[0][2], rm->pal[1][0], rm->pal[1][1], rm->pal[1][2]);
+                    (unsigned long long)in[r].b[1], (unsigned long long)in[r].b[0], rm->ntiles, rm->pal[0][0], rm->pal[0][1], rm->pal[0][2], rm->pal[1][0], rm->pal[1][1], rm->pal[1][2]);
     }
     if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %u rooms, %u objects, %u kinds, %u tiles loaded as needed\n", g->name, g->nrooms, g->nobj, g->nkinds, s_st[s].nvt);
     for (unsigned i = 0; i < g->nkinds && getenv("MM6X_DEBUG"); ++i) {
@@ -2192,6 +2208,19 @@ static void view_colours(int k, int s)
 #include "mm6_masters9x.h"
 #include "mm6_castleboss9x.h"
 #include "mm6_blade10x.h"                               /* [MM10] */
+#define E10_CODE
+#include "mm6_e10_all.h"
+#undef E10_CODE
+static void e10_tick(int k, int st)
+{
+    (void)k;
+    switch (st) {
+#define E10_TICK
+#include "mm6_e10_all.h"
+#undef E10_TICK
+    default: break;
+    }
+}
 
 AiFn mm6_ai9(uint8_t type)
 {
@@ -2267,6 +2296,9 @@ AiFn mm6_ai9(uint8_t type)
     case T_SPIDER10: case T_SPIDER10L: return ai_spider10;
     case T_SEESAW10: return ai_seesaw10;
     case T_WAVE10: case T_WAVE10L: return ai_wave10;
+#define E10_CASES
+#include "mm6_e10_all.h"
+#undef E10_CASES
     case T_FORT10: return ai_fort10;
     case T_BLADE10: return ai_blade10;
     case T_CBLOCK10: return ai_cblock10;
