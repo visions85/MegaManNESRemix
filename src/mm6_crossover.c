@@ -550,7 +550,7 @@ static int mm9_cell_type(int s, int page, int x16, int y16)
 static int cell_type(int k, int page, int x16, int y16)
 {
     switch (mm6x_game_of(k)) {
-    case 6: { uint8_t t[4], p, a[4]; int ty; mm6_hub_cell(page, x16, y16, t, &p, &ty, a); return ty; }   /* [HUB] */
+    case 6: { uint8_t t[4], p, a[4], h[4], hp; int ty, hty; mm6_hub_cell(page, x16, y16, t, &p, &ty, a, h, &hp, &hty); return ty; }   /* [HUB] */
     case 9: case 10: return mm9_cell_type(mm6x_x9_stage(k), page, x16, y16);   /* [MM9] [MM10] */
     case 2: return mm2_cell_type(k, page, x16, y16);
     case 3: return mm3_cell_type(k, page, x16, y16);
@@ -687,6 +687,7 @@ int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
         int cx = c->page * 256 + c->x16 * 16, cy = c->y16 * 16;
         if (c->group < SW_CRASH || sw_on(c->id) || x1 <= cx || x0 >= cx + 16 || y1 <= cy || y0 >= cy + 16) continue;
         mm6_crossover_switch_group(k, c->group);
+        { static int tr = -1; if (tr < 0) tr = getenv("MM6_CRASH_TRACE") != NULL; if (tr) fprintf(stderr, "[crossover] crash wall %d broken at %d,%d\n", c->group - SW_CRASH, cx, cy); }   /* QA */
         ++n;
     }
     return n;
@@ -1303,9 +1304,17 @@ static int convert_stage(int stage, Stage *out)
 
 /* [HUB] The rematch room (mm6_hub.c): its cells as they are, the capsules' glass as switch cells (one id
  * each, alternate = the dark glass, the same type); scroll objects per floor (left page x $40 flags 1,
- * back kind 3 above the ground floor; right page x $C0 flags 2, exit kind 2 below the top); no enemies. */
+ * back kind 3 above the ground floor; right page x $C0 flags 2, exit kind 2 below the top); no enemies.
+ * [MM9] The cells of Fake Man's cubicle get ids of their own too; s_hub_hid is the metatile table (planes
+ * $000-$4FF) with them drawn as an empty cubicle, installed at HUB_HID and read in place of the hall's own
+ * while he is not beaten (mm6_crossover_hub_hide). */
+#define HUB_HID (MM6X_HUB_LISTS * 0x2000u + 0x1000u)
+static uint8_t s_hub_hid[0x500];
+static int s_hub_hid_n;
 static int convert_hub(int stage, Stage *out)
 {
+    struct { uint8_t id, t[4], pal; int type; } hid[64];
+    int nhid = 0;
     const int pages = mm6_hub_pages();
     if (pages <= 0) return fail(stage, 1);
     memset(out, 0, sizeof *out);
@@ -1323,11 +1332,17 @@ static int convert_hub(int stage, Stage *out)
                 uint8_t id16[4];
                 for (int q = 0; q < 4; ++q) {
                     int x16 = col * 2 + (q & 1), y16 = row * 2 + (q >> 1), type;
-                    uint8_t tiles[4], pal, alt[4];
-                    int sw = mm6_hub_cell(page, x16, y16, tiles, &pal, &type, alt);
+                    uint8_t tiles[4], pal, alt[4], ht[4], hpal;
+                    int htype;
+                    int sw = mm6_hub_cell(page, x16, y16, tiles, &pal, &type, alt, ht, &hpal, &htype);
                     if (sw) {
                         int id = out->sw_low - 1;
                         if (id <= out->n16 || id < 0x28 || out->nsw >= MAX_SW) return fail(stage, 9);
+                        if (sw & 2) {                                   /* [MM9] Fake Man's cubicle */
+                            if (nhid == 64) return fail(stage, 9);
+                            hid[nhid].id = (uint8_t)id; memcpy(hid[nhid].t, ht, 4); hid[nhid].pal = hpal; hid[nhid].type = htype;
+                            ++nhid;
+                        }
                         out->sw_low = id;
                         for (int t = 0; t < 4; ++t) { out->tsa[0x100 * t + id] = tiles[t]; out->alt[t][id] = alt[t]; }
                         out->tsa[0x400 + id] = (uint8_t)(pal | type << 4);
@@ -1361,6 +1376,12 @@ static int convert_hub(int stage, Stage *out)
                 }
                 out->map[row * 0x100 + page * 8 + col] = (uint8_t)id;
             }
+    memcpy(s_hub_hid, out->tsa, sizeof s_hub_hid);                   /* [MM9] */
+    for (int i = 0; i < nhid; ++i) {
+        for (int t = 0; t < 4; ++t) s_hub_hid[0x100 * t + hid[i].id] = hid[i].t[t];
+        s_hub_hid[0x400 + hid[i].id] = (uint8_t)(hid[i].pal | hid[i].type << 4);
+    }
+    s_hub_hid_n = nhid;
     /* scroll objects */
     uint8_t pg[64], xs[64];
     for (int f = 0; f * 2 < pages; ++f) {
@@ -1402,6 +1423,12 @@ int mm6_crossover_boss_corridor(int k)
     if (!mm6_crossover_stage_ready(k)) return 0;
     int page = s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
     return k >= 32 && k < 38 ? mm6x1_restart_page(mm6x_mm1_stage(k), page) : page;   /* MM1: a floor to land on */
+}
+/* [MM9] the hall's Fake Man cubicle drawn empty (1) or as it is (0) */
+void mm6_crossover_hub_hide(int on)
+{
+    if (s_installed < 0 || !s_ready[MM6X_HUB] || !s_hub_hid_n) return;
+    cyc_mod_set_prg_read_redirect(MM6X_HUB_TSA * 0x2000u, on ? (uint32_t)sizeof s_hub_hid : 0, on ? HUB_HID : 0);
 }
 /* [HUB] the $0340 id of stage k's switch cell (page, x16, y16), or -1 */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16)
@@ -1843,6 +1870,7 @@ static int install_all(void)
             chr_byte = (uint8_t)CHR_PAGE;
         } else if (mm6x_is_hub(k)) {                    /* [HUB] the rematch room: 4 KB in MM6X_HUB_CHR, read through CHR_PAGE */
             memcpy(img + MM6X_HUB_CHR * 0x2000u, g->chr, 0x1000);
+            if (s_hub_hid_n) memcpy(img + HUB_HID, s_hub_hid, sizeof s_hub_hid);   /* [MM9] Fake Man's empty cubicle */
             chr_byte = (uint8_t)CHR_PAGE;
         } else if (mm6x_is_mm3x(k)) {                   /* [S3] MM3 endgame stage: 4 KB in MM6X_MM3X_CHR, read through CHR_PAGE */
             unsigned w = (unsigned)(k - MM6X_MM3X_FIRST);

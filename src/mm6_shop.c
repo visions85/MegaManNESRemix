@@ -12,8 +12,8 @@
  *
  * The shop: B on the stage select. The select's loop goes on underneath (mm6_select.c hands every press over).
  *
- * Items. 1-UP, energy tank, M-tank: MM6's counters and mm6_tanks.c's. A save gives back at most 4 energy tanks
- * (mm6_save.c), so the shop stops at 4 (MM9: 9). Energy Balancer: MM6's own ($0696). Eddie call and guard power up
+ * Items. 1-UP, energy tank, M-tank, W-tank (not in MM9; user, 2026-12-21): MM6's counters and mm6_tanks.c's. Energy and M-tanks stop at 9, as every tank
+ * here (user, 2026-12-21; MM9: 9 energy tanks, 1 M-tank). Energy Balancer: MM6's own ($0696). Eddie call and guard power up
  * are used from the pause menu's tank box (or with the Use-tank button), Beat call and shock guard by themselves:
  * - Eddie (state 800C1A3C): beams down beside Mega Man, throws one item (weights below) and leaves;
  * - guard power up: half damage (38:8F80) until the stage select;
@@ -56,13 +56,14 @@ enum { LIVES = 0xA9, ETANKS = 0x06A1, BALANCER = 0x0696, HP = 0x03E5, BLINK = 0x
        PAL_BUF = 0x0360, PAL_DIRTY = 0x46, OAM = 0x0200 };
 enum { SET_SCREW = 0x01, SET_MEGA = 0x38, SET_ICON = 0x39, SET_ROLL = 0x3C, SET_EDDIE = 0x10A, SET_BEAT = 0x10B };
 enum { F_COSTUME = 1, F_HAIR = 2 };
-enum { I_1UP, I_ETANK, I_MTANK, I_EDDIE, I_BEAT, I_BALANCER, I_GUARD, I_SHOCK, I_COSTUME, I_HAIR, ITEMS };
-enum { SCREWS_MAX = 999, SAVED_TANKS = 4 };
+enum { I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_BALANCER, I_GUARD, I_SHOCK, I_COSTUME, I_HAIR, ITEMS };
+enum { SCREWS_MAX = 999, TANKS_MAX = 9 };
 
 static const struct { uint8_t price, icon; const char *name, *what[2]; } k_item[ITEMS] = {
     {20, 2, "1-UP", {"ONE MORE LIFE.", ""}},
     {30, 0, "ENERGY TANK", {"FILLS THE LIFE ENERGY.", "KEPT UNTIL USED."}},
     {50, 1, "MYSTERY TANK", {"FILLS LIFE AND EVERY WEAPON.", "KEPT UNTIL USED."}},
+    {30, 0, "WEAPON TANK", {"FILLS ONE WEAPON.", "KEPT UNTIL USED."}},   /* not in MM9 (user): the E's icon with a W */
     {50, 3, "EDDIE CALL", {"EDDIE BRINGS AN ITEM.", "USE IT FROM THE TANK BOX."}},
     {50, 4, "BEAT CALL", {"BEAT CATCHES YOU WHEN YOU", "FALL INTO A HOLE. ONE USE."}},
     {100, 5, "ENERGY BALANCER", {"WEAPON ENERGY GOES TO THE", "WEAPON THAT NEEDS IT MOST."}},
@@ -278,7 +279,8 @@ void mm6_shop_stage_select(void)
 /* ---- the shop's screen ------------------------------------------------------------------ */
 /* The picture's map is 32x28 (22 rows of picture); it starts two rows down, so its 16x16 colour cells stay whole.
  * BG rows: 0, 1 the picture's; 2, 3 the icons'. Colour 1 is the text: yellow on the picture, white elsewhere. */
-enum { TOP = 2, ICON_COL = 6, ICON_STEP = 4, ICON_ROW = 6, ICON_ROWS = 4, SCREW_ROW = 14, SCREW_COL = 8, HAVE_COL = 15, TEXT_ROW = 26,
+/* [W-tank] eleven items: two rows of up to six (ROW_LEN), the icons at even columns (their own colour cells) */
+enum { ROW_LEN = 6, TOP = 2, ICON_COL = 4, ICON_STEP = 4, ICON_ROW = 6, ICON_ROWS = 4, SCREW_ROW = 14, SCREW_COL = 8, HAVE_COL = 15, TEXT_ROW = 26,
        FEET = (TOP + 22) * 8, ROLL_X = 80, MEGA_X = 168 };
 static const uint8_t k_icon_pal[2][4] = {{0x0F, 0x30, 0x21, 0x11}, {0x0F, 0x30, 0x16, 0x1A}};
 static const uint8_t k_spr_pal[4][4] = {{0x0F, 0x0F, 0x21, 0x37}, {0x0F, 0x0F, 0x21, 0x11}, {0x0F, 0x0F, 0x16, 0x37}, {0x0F, 0x0F, 0x16, 0x27}};
@@ -319,6 +321,33 @@ static void set_attr(uint8_t *nt, int row, int col, int pal)
     uint8_t *a = &nt[0x3C0 + row / 4 * 8 + col / 4];
     int sh = row % 4 / 2 * 4 + col % 4 / 2 * 2;
     *a = (uint8_t)((*a & ~(3 << sh)) | pal << sh);
+}
+/* [W-tank] the energy tank's icon with a W: its letter is the dark colour 0 in the 8 x 8 square at (4, 4) of the 16 x 16
+ * icon; each column's light colour is kept (the stem's columns take the first lit one's) */
+static int px_get(uint8_t t[4][16], int x, int y)
+{
+    const uint8_t *b = t[(y >= 8) * 2 + (x >= 8)];
+    int sh = 7 - (x & 7);
+    return (b[y & 7] >> sh & 1) | (b[8 + (y & 7)] >> sh & 1) << 1;
+}
+static void px_set(uint8_t t[4][16], int x, int y, int c)
+{
+    uint8_t *b = t[(y >= 8) * 2 + (x >= 8)];
+    int sh = 7 - (x & 7);
+    b[y & 7] = (uint8_t)((b[y & 7] & ~(1 << sh)) | (c & 1) << sh);
+    b[8 + (y & 7)] = (uint8_t)((b[8 + (y & 7)] & ~(1 << sh)) | (c >> 1 & 1) << sh);
+}
+static void w_letter(uint8_t t[4][16])
+{
+    static const uint8_t k_w[8] = {0xC3, 0xC3, 0xC3, 0xDB, 0xDB, 0xFF, 0xE7, 0xC3};   /* bit set: the letter */
+    int light[8], first = 0;
+    for (int x = 0; x < 8; ++x) {
+        light[x] = 0;
+        for (int y = 0; y < 8 && !light[x]; ++y) light[x] = px_get(t, 4 + x, 4 + y);
+        if (light[x] && !first) first = light[x];
+    }
+    for (int x = 0; x < 8; ++x)
+        for (int y = 0; y < 8; ++y) px_set(t, 4 + x, 4 + y, k_w[y] >> (7 - x) & 1 ? 0 : light[x] ? light[x] : first);
 }
 static void build_screen(int poke)
 {
@@ -370,6 +399,7 @@ static void build_screen(int poke)
             }
             if (best < 0 || e < best) { best = e; s_icon_row[i] = (uint8_t)r; }
         }
+        if (i == I_WTANK) w_letter(tiles[s_icon_row[i]]);
         for (int q = 0; q < 4; ++q) s_icon_tile[i][q] = (uint8_t)add_bg(tiles[s_icon_row[i]][q], poke);
     }
     s_built = 1;
@@ -385,6 +415,7 @@ static int have(int i)
     case I_1UP: return R(LIVES);
     case I_ETANK: return R(ETANKS);
     case I_MTANK: return mm6_tanks_m();
+    case I_WTANK: return mm6_tanks_w();
     case I_EDDIE: return S.own.eddie;
     case I_BEAT: return S.own.beat;
     case I_BALANCER: return R(BALANCER) != 0;
@@ -395,7 +426,7 @@ static int have(int i)
 }
 static int full(int i)
 {
-    static const uint8_t most[ITEMS] = {9, SAVED_TANKS, 1, 1, 3, 1, 1, 3, 255, 255};
+    static const uint8_t most[ITEMS] = {9, TANKS_MAX, TANKS_MAX, TANKS_MAX, 1, 3, 1, 1, 3, 255, 255};
     return have(i) >= most[i];
 }
 static void draw(void)
@@ -405,7 +436,7 @@ static void draw(void)
     if (!s_built) build_screen(0);
     memcpy(nt, s_base, sizeof nt);
     for (int i = 0; i < ITEMS; ++i) {
-        int row = ICON_ROW + i / 5 * ICON_ROWS, col = ICON_COL + i % 5 * ICON_STEP, ic = i == I_HAIR && S.own.flags & F_HAIR ? ITEMS : i;
+        int row = ICON_ROW + i / ROW_LEN * ICON_ROWS, col = ICON_COL + i % ROW_LEN * ICON_STEP, ic = i == I_HAIR && S.own.flags & F_HAIR ? ITEMS : i;
         for (int q = 0; q < 4; ++q) nt[(row + q / 2) * 32 + col + q % 2] = s_icon_tile[ic][q];
         set_attr(nt, row, col, 2 + s_icon_row[ic]);
         if (full(i)) snprintf(t, sizeof t, "---");
@@ -460,8 +491,8 @@ static void sprites(void)
     int over = 0, t = S.tick, tt = S.turn_tick;
     s_oam = 0; s_spr_tile = 0;
     if (S.mode != M_ASK || S.tick & 8)
-        show(SET_ICON, motion_frame(SET_ICON, 5, t, NULL), (ICON_COL + S.cursor % 5 * ICON_STEP) * 8 + 8,
-             (ICON_ROW + S.cursor / 5 * ICON_ROWS) * 8 + 8, 0, 0);
+        show(SET_ICON, motion_frame(SET_ICON, 5, t, NULL), (ICON_COL + S.cursor % ROW_LEN * ICON_STEP) * 8 + 8,
+             (ICON_ROW + S.cursor / ROW_LEN * ICON_ROWS) * 8 + 8, 0, 0);
     int rf = motion_frame(SET_ROLL, S.own.flags & F_COSTUME ? 8 : 6, t, NULL), mf = motion_frame(SET_MEGA, S.own.flags & F_HAIR ? 0x24 : 0xD, t, NULL);
     if (S.roll_turn) { rf = motion_frame(SET_ROLL, S.own.flags & F_COSTUME ? 9 : 7, tt, &over); if (over) S.roll_turn = 0; }
     if (S.mega_turn) { mf = motion_frame(SET_MEGA, S.own.flags & F_HAIR ? 0x22 : 0x23, tt, &over); if (over) S.mega_turn = 0; }
@@ -513,6 +544,7 @@ static void buy(int i)
     case I_1UP: W(LIVES, R(LIVES) + 1); break;
     case I_ETANK: W(ETANKS, R(ETANKS) + 1); break;
     case I_MTANK: mm6_tanks_set_counts(mm6_tanks_w(), mm6_tanks_m() + 1); break;
+    case I_WTANK: mm6_tanks_set_counts(mm6_tanks_w() + 1, mm6_tanks_m()); break;
     case I_EDDIE: ++S.own.eddie; break;
     case I_BEAT: ++S.own.beat; break;
     case I_BALANCER: W(BALANCER, 1); break;
@@ -555,8 +587,14 @@ void mm6_shop_select_frame(uint8_t pressed)
         redraw = 1;
     } else if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) {
         int c = S.cursor;
-        if (pressed & (PAD_UP | PAD_DOWN)) c = (c + 5) % 10;
-        else c = c / 5 * 5 + (c % 5 + (pressed & PAD_RIGHT ? 1 : 4)) % 5;
+        const int row = c / ROW_LEN, col = c % ROW_LEN, rows = (ITEMS + ROW_LEN - 1) / ROW_LEN;
+        if (pressed & (PAD_UP | PAD_DOWN)) {                 /* the other row, the same column or its last */
+            int r = (row + 1) % rows, len = r == rows - 1 ? ITEMS - r * ROW_LEN : ROW_LEN;
+            c = r * ROW_LEN + (col < len ? col : len - 1);
+        } else {
+            int len = row == rows - 1 ? ITEMS - row * ROW_LEN : ROW_LEN;
+            c = row * ROW_LEN + (col + (pressed & PAD_RIGHT ? 1 : len - 1)) % len;
+        }
         S.cursor = (uint8_t)c; S.mode = M_BROWSE;
         sfx(SE9_CURSOR, SFX_CURSOR);
         redraw = 1;

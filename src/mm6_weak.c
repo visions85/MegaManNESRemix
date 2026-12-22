@@ -73,17 +73,37 @@ static const Weak k_weak[MM6_WEAK_BOSSES] = {
     {{44,  8, 12, 28, 35, 0xA}, 3},   /* Centaur  Arm Crash Hard Dust Stone *Knight */
 };
 
-/* the game (1-5) of crossover weapon k (Rush, items, Wire, Balloon, Arrow, Beat, Magnet Beam: 0) */
+/* the game (1-5, [MM9] 9) of crossover weapon k (Rush, items, Wire, Balloon, Arrow, Beat, Magnet Beam: 0) */
 static int game_of(int k)
 {
     return k >= 1 && k <= 8 ? 2 : k >= 9 && k <= 16 ? 3 : k >= 23 && k <= 30 ? 4 : k >= 33 && k <= 40 ? 5 :
-           k >= 43 && k <= 48 ? 1 : 0;
+           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : 0;
 }
+/* [MM9] Every boss of MM1-MM6 (Robot Masters and castles) is weak to one MM9 weapon too, with the row's themed `dmg`.
+ * The pick follows the row's theme: an MM6 Wind Storm row takes Tornado Blow (54), a Plant Barrier row Jewel Satellite
+ * (55); otherwise the MM1 pick's kind: Rolling Cutter -> Hornet Chaser (52), Super Arm -> Concrete Shot (50), Ice Slasher
+ * -> Splash Trident (56), Hyper Bomb -> Black Hole Bomb (53), Fire Storm -> Magma Bazooka (51), Thunder Beam -> Plug
+ * Ball (57); a row with no MM1 pick goes by its MM6 one (Yamato, Blizzard -> Trident, Flame -> Bazooka, Knight ->
+ * Concrete, Tomahawk -> Hornet, Centaur -> Plug Ball). The chart: tools/crossover/weapons/MM9_WEAKNESS.md. */
+static int pick9(const Weak *b)
+{
+    switch (b->pick[5]) { case 0x6: return 54; case 0x9: return 55; default: break; }
+    switch (b->pick[0]) {
+    case 43: return 52; case 44: return 50; case 45: return 56; case 46: return 53; case 47: return 51; case 48: return 57;
+    default: break;
+    }
+    switch (b->pick[5]) {
+    case 0x5: case 0x7: return 56; case 0x8: return 51; case 0xA: return 50; case 0xB: return 52; case 0xC: return 57;
+    default: return 0;
+    }
+}
+/* the row's pick for game g (1-6, 9) */
+static int pick_of(const Weak *b, int g) { return g == 9 ? pick9(b) : g >= 1 && g <= 6 ? b->pick[g - 1] : 0; }
 static int own_game(int boss) { return boss < 32 ? 2 + boss / 8 : boss < MM6_WEAK_MM6 ? 1 : 6; }
 
 int mm6_weak_pick(int boss, int g)
 {
-    return boss >= 0 && boss < MM6_WEAK_BOSSES && g >= 1 && g <= 6 ? k_weak[boss].pick[g - 1] : 0;
+    return boss >= 0 && boss < MM6_WEAK_BOSSES ? pick_of(&k_weak[boss], g) : 0;
 }
 
 /* [MM9] besides MM9's own weapons (k_dmg9 below): the kind of weapon each is weak to in MM9. Concrete Man: bombs, drills and, as
@@ -122,7 +142,7 @@ int mm6_weak_hit(int stage, uint8_t v)
     }
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
-        return g && g != own && b->pick[g - 1] == k ? b->dmg : -1;
+        return g && g != own && pick_of(b, g) == k ? b->dmg : -1;
     }
     return w >= 5 && w <= 0xC && b->pick[5] == w ? b->dmg : -1;
 }
@@ -132,7 +152,7 @@ uint8_t mm6_weak_mm6_entry(int row, int k)
     if (row < 0 || row > 7) return 0xE1;
     const Weak *b = &k_weak[MM6_WEAK_MM6 + row];
     int g = game_of(k);
-    return (uint8_t)(0xE0 | (g && b->pick[g - 1] == k ? b->dmg : 1));
+    return (uint8_t)(0xE0 | (g && pick_of(b, g) == k ? b->dmg : 1));
 }
 
 int mm6_weak_time_drain(int stage)
@@ -161,7 +181,7 @@ static const Weak k_fort[6] = {
 };
 int mm6_weak_fortress_pick(int boss_id, int g)
 {
-    return boss_id >= 8 && boss_id <= 13 && g >= 1 && g <= 6 ? k_fort[boss_id - 8].pick[g - 1] : 0;
+    return boss_id >= 8 && boss_id <= 13 ? pick_of(&k_fort[boss_id - 8], g) : 0;
 }
 int mm6_weak_fortress_dmg(int boss_id) { return boss_id >= 8 && boss_id <= 13 ? k_fort[boss_id - 8].dmg : 0; }
 int mm6_weak_fortress_hit(int boss_id, uint8_t v)
@@ -174,7 +194,7 @@ int mm6_weak_fortress_hit(int boss_id, uint8_t v)
         /* Boobeam Trap: every explosive weapon (user, 2026-12-15): MM4's Dive Missile (29) as
          * well as the chart's Drill Bomb; Hyper Bomb, Crash Bomber, Napalm Bomb are its picks */
         if (boss_id == 11 && k == 29) return 1;
-        return g && g != 2 && b->pick[g - 1] == k;
+        return g && g != 2 && pick_of(b, g) == k;
     }
     return w >= 5 && w <= 0xC && b->pick[5] == w;
 }
@@ -206,7 +226,7 @@ static const Weak k_mm3x[14] = {
 };
 int mm6_weak_mm3x_pick(int boss, int g)
 {
-    return boss >= 0 && boss < 14 && g >= 1 && g <= 6 ? k_mm3x[boss].pick[g - 1] : 0;
+    return boss >= 0 && boss < 14 ? pick_of(&k_mm3x[boss], g) : 0;
 }
 int mm6_weak_mm3x_dmg(int boss) { return boss >= 0 && boss < 14 ? k_mm3x[boss].dmg : 0; }
 int mm6_weak_mm3x_hit(int boss, uint8_t v)
@@ -216,7 +236,7 @@ int mm6_weak_mm3x_hit(int boss, uint8_t v)
     int w = v >> 4;
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
-        return g && g != 3 && b->pick[g - 1] == k;
+        return g && g != 3 && pick_of(b, g) == k;
     }
     return w >= 5 && w <= 0xC && b->pick[5] == w;
 }
@@ -241,7 +261,7 @@ static const Weak k_mm4x[9] = {
 };
 int mm6_weak_mm4x_pick(int boss, int g)
 {
-    return boss >= 0 && boss < 9 && g >= 1 && g <= 6 ? k_mm4x[boss].pick[g - 1] : 0;
+    return boss >= 0 && boss < 9 ? pick_of(&k_mm4x[boss], g) : 0;
 }
 int mm6_weak_mm4x_dmg(int boss) { return boss >= 0 && boss < 9 ? k_mm4x[boss].dmg : 0; }
 int mm6_weak_mm4x_hit(int boss, uint8_t v)
@@ -251,7 +271,7 @@ int mm6_weak_mm4x_hit(int boss, uint8_t v)
     int w = v >> 4;
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
-        return g && g != 4 && b->pick[g - 1] == k;
+        return g && g != 4 && pick_of(b, g) == k;
     }
     return w >= 5 && w <= 0xC && b->pick[5] == w;
 }
@@ -272,7 +292,7 @@ static const Weak k_mm1x[5] = {
 };
 int mm6_weak_mm1x_pick(int boss, int g)
 {
-    return boss >= 0 && boss < 5 && g >= 1 && g <= 6 ? k_mm1x[boss].pick[g - 1] : 0;
+    return boss >= 0 && boss < 5 ? pick_of(&k_mm1x[boss], g) : 0;
 }
 int mm6_weak_mm1x_dmg(int boss) { return boss >= 0 && boss < 5 ? k_mm1x[boss].dmg : 0; }
 int mm6_weak_mm1x_hit(int boss, uint8_t v)
@@ -282,7 +302,7 @@ int mm6_weak_mm1x_hit(int boss, uint8_t v)
     int w = v >> 4;
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
-        return g && g != 1 && b->pick[g - 1] == k;
+        return g && g != 1 && pick_of(b, g) == k;
     }
     return w >= 5 && w <= 0xC && b->pick[5] == w;
 }
@@ -307,7 +327,7 @@ static const Weak k_mm5x[9] = {
 };
 int mm6_weak_mm5x_pick(int boss, int g)
 {
-    return boss >= 0 && boss < 9 && g >= 1 && g <= 6 ? k_mm5x[boss].pick[g - 1] : 0;
+    return boss >= 0 && boss < 9 ? pick_of(&k_mm5x[boss], g) : 0;
 }
 int mm6_weak_mm5x_dmg(int boss) { return boss >= 0 && boss < 9 ? k_mm5x[boss].dmg : 0; }
 int mm6_weak_mm5x_hit(int boss, uint8_t v)
@@ -317,7 +337,7 @@ int mm6_weak_mm5x_hit(int boss, uint8_t v)
     int w = v >> 4;
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
-        return g && g != 5 && b->pick[g - 1] == k;
+        return g && g != 5 && pick_of(b, g) == k;
     }
     return w >= 5 && w <= 0xC && b->pick[5] == w;
 }

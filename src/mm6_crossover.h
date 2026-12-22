@@ -408,6 +408,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y);
 int mm6_crossover_switch_at(int k, int x, int y, int group);
 int mm6_crossover_boss_corridor(int k);   /* [HUB] the page before stage k's boss room */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16);   /* [HUB] a switch cell's $0340 id, or -1 */
+void mm6_crossover_hub_hide(int on);   /* [MM9] the rematch room's Fake Man cubicle drawn empty (1) or as it is */
 void mm6_crossover_switch(int k, int cell);
 void mm6_crossover_switch_group(int k, int group);
 /* [E3] The inverse of mm6_crossover_switch (MM4 Ring Man's bridges, group 5: cells

@@ -18,7 +18,7 @@
  *
  * File: "MM6X", 1 version byte, the 13 bytes (5 password, E-tanks, the 32-bit
  * beaten mask low byte first, the MM5 letters, W-tanks, M-tanks), a checksum byte.
- * Written atomically. Tanks of each kind load clamped to 4.
+ * Written atomically. Tanks of each kind load clamped to 9 (was 4 until 2026-12-21; the user raised every tank limit).
  * Version 7 then adds the placed tanks collected (mm6_tanks.c): a count byte
  * and that many 16-bit keys, low byte first, before the checksum.
  * Version 8 inserts the MM1 byte after the M-tanks (file byte 18, before the
@@ -446,9 +446,9 @@ static int on_password_entry(uint16_t addr)
     mm6_weapons_set_mm9(mm6_bosses_beaten9() | mm6_char_other_beaten9());           /* (each boss gave its weapon, to either character) */
     mm6_weapons_set_mm10(b[111]);                                          /* [MM10] version 23; older: none */
     for (int i = 0; i < 5; ++i) W(0x0692 + i, b[i]);
-    s_etanks = b[5] > 4 ? 4 : b[5];
-    s_wtanks = b[11] > 4 ? 4 : b[11];
-    s_mtanks = b[12] > 4 ? 4 : b[12];
+    s_etanks = b[5] > 9 ? 9 : b[5];
+    s_wtanks = b[11] > 9 ? 9 : b[11];
+    s_mtanks = b[12] > 9 ? 9 : b[12];
     mm6_bosses_set_beaten((uint64_t)b[6] | (uint64_t)b[7] << 8 | (uint64_t)b[8] << 16 | (uint64_t)b[9] << 24 |
                           (uint64_t)(b[13] & 0x3F) << 32 | (uint64_t)(b[21] & 0x1F) << MM6X_DOC3_FIRST);   /* [S3] version 12 */
     mm6_weapons_mm5_set_letters(b[10]);

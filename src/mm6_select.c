@@ -878,7 +878,7 @@ static void draw_page(int page)
                 nt_text(18, 11, 20, 16, mm6_wily9_cleared() ? "CLEAR" : "CASTLE");
             } else if (page == PAGE_HUB) {                           /* [HUB] the room: progress, or what opens it */
                 char t[16];
-                if (mm6_hub_unlocked()) snprintf(t, sizeof t, "%d OF %d", mm6_hub_won_count(), MM6_HUB_RMS);
+                if (mm6_hub_unlocked()) snprintf(t, sizeof t, "%d OF %d", mm6_hub_won_count(), mm6_hub_total());
                 nt_text(17, 11, 20, 16, mm6_hub_unlocked() ? t : "BEAT ALL");
                 nt_text(18, 11, 20, 16, !mm6_hub_unlocked() ? "BOSSES" : mm6_hub_cleared() ? "CLEAR" : "REMATCH");
             } else {

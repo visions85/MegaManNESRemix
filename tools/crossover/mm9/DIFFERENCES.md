@@ -31,7 +31,7 @@ more.
 | Enemies can also drop W, E and M tanks (1 in 384, 576 and 1536 kills); MM9's drop none | choice |
 | Explosions are MM6's | choice |
 | MM9's weapons do the same damage to every ordinary enemy (their own power, 1 to 4); whether some enemies take more or less in MM9 was not looked into | choice |
-| Energy tanks stop at 4 | choice |
+| The shop sells up to 9 M-tanks (MM9: 1), as every tank holds 9 here, and W-tanks too (30 screws, up to 9; its icon is the energy tank's with a W); the items stand in two rows of six (user, 2026-12-21) | choice |
 
 Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21; Wily 2 page 20 (30 cells).
 
@@ -40,6 +40,8 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Difference | Kind |
 |---|---|
 | Black Hole Bomb does not drag enemies in; it hurts those inside it and swallows small shots | choice |
+| The open Black Hole Bomb breaks MM2's Crash Bomber walls, as every other game's bombs do here (user, 2026-12-21); MM9 has no such walls. Magma Bazooka is not counted as an explosive | choice |
+| The MM9 weapons hurt the bosses of MM1-MM6 too: each boss is weak to one of them, with the themed damage of the other games' picks (`pick9` in `src/mm6_weak.c`, chart in `tools/crossover/weapons/MM9_WEAKNESS.md`); the others do 1 | choice |
 | Hit boxes are the nearest of MM6's | limit |
 | Weapons that cost half a unit take one unit every second shot | limit |
 | Black Hole Bomb's two sounds were picked from a gap in MM9's list of sounds; no call for them was found | choice |
@@ -202,6 +204,12 @@ MM9's save screen is one of seven (`src/mm6_scene9.c`, painted over MM6's screen
 | GAME OVER is shown after a game over only; the song is always $07 (MM9 plays $08 GAMEOVER there) | choice |
 | The arrow is the title's (set $38 motion 14); MM9's own cursor for this screen was not found | not checked |
 | The labels' place in the window and the 16-frame fade-in are the remix's; MM6's fade ($48) darkens it on the way out | not checked |
+
+## Boss rematch room
+
+| Difference | Kind |
+|---|---|
+| Not in MM9: the eight Robot Masters and Fake Man are also in the crossover's rematch room (stage 67, `src/mm6_hub.c`), each fought in his own stage's boss room, normal version. Fake Man's capsule is there only once he has been beaten in the special stage | choice |
 
 ## Endless Attack
 
