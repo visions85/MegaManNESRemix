@@ -419,7 +419,7 @@ static const struct { uint8_t type, from, to[16]; int8_t dx; } k_map10[] = {
 };
 enum { NMAP10 = sizeof k_map10 / sizeof k_map10[0] };
 static int s_dx10;
-static const uint8_t *s_map10;                           /* the one for the frame being made */
+static const uint8_t *s_map10;                           /* the one for the frame being made (mm6_e10_pump.h sets its own) */
 static const uint8_t *map10(int type, unsigned frame)
 {
     const uint8_t *m = NULL;
@@ -500,8 +500,12 @@ static int frame_dy(int t, unsigned i)
 }
 /* The kind of k_type[t]: every frame of its sprite set. 0 = not decoded. */
 enum { TURNS = 5 };                                      /* T_ROLL: its last frames */
+static int pump10(int type);                             /* [MM10] mm6_e10_pump.h: kinds with pictures made there */
+static int pump10_make(int s, int t, uint16_t ids[MAXID], int *nid);
+static unsigned pump10_colour(int type, unsigned n);
 static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
 {
+    if (pump10(k_type[t].type)) return pump10_make(s, t, ids, nid);
     uint32_t nd;
     const uint8_t *d = part(F_DAT, k_type[t].set, &nd);
     if (!d || nd < 8 || s_nk == MAXK || be32(d) + 6 > nd) return 0;
@@ -875,7 +879,7 @@ static int set_colours(int t, int g, uint8_t c[3])
     if (!pal || pal + 32 > n) return 0;
     const int b = master_of(k_type[t].type);
     for (int i = 0; i < 3; ++i) {
-        unsigned n1 = b < 0 ? (unsigned)(4 * g + 1 + i) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i];
+        unsigned n1 = b < 0 ? pump10_colour(k_type[t].type, (unsigned)(4 * g + 1 + i)) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i];
         const uint8_t *m = map10(k_type[t].type, 0);
         for (unsigned q = 1; m && q < 16; ++q) if (m[q] == 4 * g + 1 + i) { n1 = q; break; }
         const unsigned v = be16(f + pal + 2 * n1);
@@ -996,7 +1000,7 @@ static int build_(int s)
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
         const uint32_t raw = be32(w + 16 + 12 * ty), id = s_g10 && raw >> 8 != 0x020600u ? M10(raw) : raw;   /* [MM10] (items as MM9's) */
-        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || type_of(id) == M10(0x01021d00u)) && w[16 + 12 * ty + 4] == 1)) ++t;
+        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || type_of(id) == M10(0x01021d00u)) && w[16 + 12 * ty + 4] == 1) + (id == M10(0x01022300u) && w[16 + 12 * ty + 4] == 2)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
         if (!item && t == NTYPE) continue;               /* not here yet */

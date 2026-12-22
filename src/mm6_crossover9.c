@@ -1270,7 +1270,7 @@ int mm6x9_front(int x, int y)
         if (a & M9_FRONT) front += w;
         else if (t[(cy >> 3 & 1) * 2 + (cx >> 3 & 1)]) other += w;
     }
-    return front && front >= other;
+    return front && front >= other && !mm6_e10_plug(x, y);
 }
 /* MM6's sprite pass has just written a part of an object (the OAM offset + 4 in X) */
 static int on_part9(uint16_t addr)
