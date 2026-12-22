@@ -416,6 +416,16 @@ static void head_missile(Obj *o)
     }
     if (en_offscreen(o)) o->fate = 2;
 }
+/* A shot that comes at its front, near it: its shield takes it. (MM6's class 3 bounced shots from both sides in the test runs.) */
+static int shot_in_front(const Obj *o)
+{
+    for (int s = 1; s <= 7; ++s) {
+        if (!R(O_TYPE + s) || !R(O_CLASS + s)) continue;
+        const int dx = px(en_get_x(s)) - px(o->x), dy = px(en_get_y(s)) - px(o->y);
+        if (abs(dx) < 40 && abs(dy) < 32 && (dx > 0) == o->right && !(R(O_FLAGS + s) & 0x40) == o->right) return 1;
+    }
+    return 0;
+}
 static void ai_head10(Obj *o)
 {
     if (o->phase >= HD_SHOT) { head_missile(o); return; }
@@ -429,7 +439,7 @@ static void ai_head10(Obj *o)
     if (o->phase == HD_GUN) box(o, 1, 3, 22, 46);
     else if (o->phase == HD_JOIN_A) box(o, 1, 3, 22, 40);
     else if (o->phase == HD_JOIN_B) box(o, 1, 3, 22, 32);
-    else if (o->phase >= HD_HOP) box(o, 3, 3, 18, 28);   /* (a shield in front) */
+    else if (o->phase >= HD_HOP) { box(o, 1, 3, 18, 28); if (shot_in_front(o)) en_shield(o); }
     else box(o, 1, 2, 21, 23);
     if (en_take_hits(o) == 2) return;
     if (o->phase <= HD_DIVE) {
