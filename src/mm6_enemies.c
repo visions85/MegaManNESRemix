@@ -2196,6 +2196,7 @@ static void boss_intro(void)
     /* (MM1: the boss kind's frames even before its AI exists: the room stays empty after the intro) */
     if (stage < 0 || (game_of(stage) == 1 ? s_st[stage].boss < 0 : mm6_enemies_boss_type(stage) < 0) || R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss)) return;
     W(O_SPRBANK + 8, KIND_ALIAS(stage, s_st[stage].boss));
+    if (mm6x_x9_stage(stage) == MM6X_X9_MM10 + 7) W(O_X + 8, 0xE0);   /* [MM10] Solar Man starts on the pillar at the right wall */
     int room = room_of(stage, page_now());
     if (room >= 0) load_room(stage, room);
 }
