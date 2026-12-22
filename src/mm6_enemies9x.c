@@ -810,6 +810,8 @@ static int place_tile(int s, int id)                     /* its number in the st
     if (v == s_st[s].nvt) s_st[s].vt[s_st[s].nvt++] = (uint16_t)id;
     return (int)(256 + v);
 }
+enum { SOLAR10_PICS = 15 };
+static int solar_canvas10(unsigned i, uint8_t c[EB_H][EB_W]);          /* [MM10] mm6_b10_solar.h */
 static int make_master(int s, int t)
 {
     static uint8_t raw[EB_H][EB_W], c[EB_H][EB_W], best_c[EB_H][EB_W];
@@ -822,7 +824,8 @@ static int make_master(int s, int t)
     const int twin = k_type[t].type == T_TWIN;         /* (the rest of the two's sets is only drawn into the background) */
     const int wily = k_type[t].type == T_WILY;
     const int fake = k_type[t].type == T_FAKE;         /* (one more: his bullet, the common one) */
-    const unsigned frames = fake ? FAKE_SHOT + 1 : wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
+    const int solar = k_type[t].type == T_SOLAR10;     /* (some more: the intro's, with his sun) */
+    const unsigned frames = solar ? SOLAR10_PICS : fake ? FAKE_SHOT + 1 : wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
     if (!frames || frames > 32 || s_nf + frames + nin > MAXF) return 0;
     Mm2Kind *kd = &s_kind[s_nk];
     memset(kd, 0, sizeof *kd);
@@ -834,13 +837,13 @@ static int make_master(int s, int t)
         fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
         if (k_master[b].unused >> i & 1) continue;
         s_up = k_master[b].up;
-        int ok = dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
+        int ok = solar ? solar_canvas10(i, raw) : dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
         if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
         s_up = EB_Y;
         if (!ok) return 0;
         for (int way = 0; way < 27; ++way) {             /* black's, white's and the third colour's row */
             int r[3] = {way % 3 + 1, way / 3 % 3 + 1, way / 9 + 1}, n = 0, g0[4] = {0};
-            if (!k_master[b].white[r[1]] || (r[0] == 2 && k_master[b].to[11] == 0x21)) continue;   /* (row 2 without black: the stone head) */
+            if (!k_master[b].white[r[1]] || (r[0] == 2 && (k_master[b].to[11] == 0x21 || k_master[b].row2[0] >= 16))) continue;   /* (row 2 without black: the stone head, Solar Man) */
             if (k_master[b].other[2] ? !k_master[b].other[r[2]] : r[2] > 1) continue;
             for (int y = 0; y < EB_H; ++y)
                 for (int x = 0; x < EB_W; ++x) {
@@ -907,7 +910,13 @@ static int set_colours(int t, int g, uint8_t c[3])
         unsigned n1 = b < 0 ? pump10_colour(k_type[t].type, (unsigned)(4 * g + 1 + i)) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i];
         const uint8_t *m = map10(k_type[t].type, 0);
         for (unsigned q = 1; m && q < 16; ++q) if (m[q] == 4 * g + 1 + i) { n1 = q; break; }
-        const unsigned v = be16(f + pal + 2 * n1);
+        const uint8_t *f2 = f;
+        if (n1 >= 16) {                                  /* [MM10] colour n1 - 16 of the next set (what he throws) */
+            s_g10 = id10(k_type[t].id); f2 = part(F_FNT, k_type[t].set + 1u, &n); s_g10 = g10;
+            if (!f2 || 20 + be16(f2 + 4) * 8u + 32 > n) return 0;
+            pal = 20 + be16(f2 + 4) * 8u; n1 -= 16;
+        }
+        const unsigned v = be16(f2 + pal + 2 * n1);
         c[i] = mm6_select_mm9_color(v);
         if (k_type[t].type == T_FAKE) c[i] = fake_blue(c[i]);
     }

@@ -12,6 +12,8 @@
     {T_SUN10, 7, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3}},      /* (its beam: white and MM6's skin) */
     {T_VENT10, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0}},     /* (the fire in the vents alone: the rest is in the map) */
     {T_VENT10, 12, {0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 10, 11, 0, 0, 0, 0}},
+    /* Solar Man's waves (mm6_b10_solar.h): the object is the middle of their box, behind the picture's origin */
+    {T_BLAZE10, 6, {0, 1, 2, 3}, -2}, {T_BLAZE10, 8, {0, 1, 2, 3}, -5}, {T_BLAZE10, 10, {0, 1, 2, 3}, -4},
 #endif
 #ifdef E10_ROWS
     {M10(0x01021400u), T_MISSILE10, 16, 14, 0x32, "MM10 missile launcher", 2, 3, -7, {0, 0, 0, 2 | OWN}, 0xFEF0, 0, -1, 0, 1},   /* (01021400-3: type_of) */
