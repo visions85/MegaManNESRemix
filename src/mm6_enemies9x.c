@@ -909,7 +909,7 @@ static int set_colours(int t, int g, uint8_t c[3])
         for (unsigned q = 1; m && q < 16; ++q) if (m[q] == 4 * g + 1 + i) { n1 = q; break; }
         const unsigned v = be16(f + pal + 2 * n1);
         c[i] = mm6_select_mm9_color(v);
-        if (k_type[t].type == T_FAKE) c[i] = fake_blue(c[i]);
+        if (k_type[t].type == T_FAKE || k_type[t].type == T_PUMP10) c[i] = fake_blue(c[i]);   /* ([MM10] Pump Man's 2039EE too) */
     }
     return 1;
 }
