@@ -184,7 +184,9 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
-    if (f == M10(0x02050f00u)) return f;                 /* [MM10] */
+    if (f == M10(0x02050f00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
+    if (f == M10(0x01021a00u)) return f | 6;
+    if (f == M10(0x01050b00u) && id <= f + 6) return f;                 /* [MM10] */
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
 }
@@ -407,6 +409,24 @@ const uint8_t *mm6_en9x_weapon_chr(void)
 
 /* the pixels of sprite tile t (4bpp) that row r draws (row[g] = the row of colour group g) as an NES tile: its index,
  * -1 no such pixel, -2 no room */
+/* [MM10] Sets whose pictures use colours 4, 8 and 12 or a group's colours in another order: from frame `from` on, colour c is drawn
+ * as to[c], dx px further right. (The colours black, white, own of every such kind are in one order, so that a clash of two kinds only tints.) */
+static const struct { uint8_t type, from, to[16]; int8_t dx; } k_map10[] = {
+    {0, 0, {0}, 0},
+#define E10_MAPS
+#include "mm6_e10_all.h"
+#undef E10_MAPS
+};
+enum { NMAP10 = sizeof k_map10 / sizeof k_map10[0] };
+static int s_dx10;
+static const uint8_t *s_map10;                           /* the one for the frame being made */
+static const uint8_t *map10(int type, unsigned frame)
+{
+    const uint8_t *m = NULL;
+    s_dx10 = 0;
+    for (int i = 1; i < NMAP10; ++i) if (k_map10[i].type == type && k_map10[i].from <= frame) { m = k_map10[i].to; s_dx10 = k_map10[i].dx; }
+    return m;
+}
 static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
 {
     uint8_t b[16];
@@ -415,6 +435,7 @@ static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
         unsigned lo = 0, hi = 0;
         for (int x = 0; x < 8; ++x) {
             unsigned c = t[y * 4 + x / 2] >> (x & 1 ? 4 : 0) & 15;
+            if (s_map10) c = s_map10[c];
             c = c && (row[(c - 1) >> 2] & 3) == r ? ((c - 1) & 3) + 1 : 0;
             if (c == 4) c = 0;                           /* colours 4, 8, 12 are the next group's "transparent" */
             any |= (int)c;
@@ -461,7 +482,7 @@ static int make_frame(unsigned set, unsigned frame, int dy, const uint8_t row[4]
                 if (j == *nid) ids[(*nid)++] = (uint16_t)id;
                 int cx = sp[2] & 0x80 ? cols - 1 - c % cols : c % cols, cy = sp[2] & 0x40 ? rows - 1 - c / cols : c / cols;
                 Mm2Spr *o = &s_spr[s_ns++];
-                o->x = (int8_t)((int8_t)sp[4] + cx * 8); o->y = (int8_t)((int8_t)sp[5] + cy * 8 + dy);
+                o->x = (int8_t)((int8_t)sp[4] + cx * 8 + (s_map10 ? s_dx10 : 0)); o->y = (int8_t)((int8_t)sp[5] + cy * 8 + dy);
                 o->chr = (uint8_t)j; o->attr = (uint8_t)(r | (sp[2] & 0x80 ? 0x40 : 0) | (sp[2] & 0x40 ? 0x80 : 0));
                 fr->n++;
             }
@@ -494,9 +515,12 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
     if (!frames || frames > 62) return 0;
     static const uint8_t row1[4] = {1, 1, 1, 1};
     uint64_t unused = k_type[t].type == T_PLANT ? 0xFFFFC0000000ull : k_type[t].type == T_PLANTC ? 0xF0003FFFFFE7ull : 0;   /* (the other one's) */
-    for (unsigned i = 0; i < frames; ++i)
+    for (unsigned i = 0; i < frames; ++i) {
+        s_map10 = map10(k_type[t].type, i);
         if (unused >> i & 1) { if (s_nf == MAXF) return 0; s_frame[s_nf].spr = MM6_EN9X_SBASE + s_ns; s_frame[s_nf].n = 0; s_frame[s_nf++].dur = 8; }
-        else if (!make_frame(k_type[t].set, i, frame_dy(t, i), i < 32 && k_type[t].shot >> i & 1 ? row1 : k_type[t].row, ids, nid)) return 0;
+        else if (!make_frame(k_type[t].set, i, frame_dy(t, i), i < 32 && k_type[t].shot >> i & 1 ? row1 : k_type[t].row, ids, nid)) { s_map10 = NULL; return 0; }
+    }
+    s_map10 = NULL;
     if (k_type[t].xset >= 0 && !make_frame((unsigned)k_type[t].xset, k_type[t].xframe, 0, row1, ids, nid)) return 0;
     kd->frames = (uint8_t)(frames + (k_type[t].xset >= 0));
     if (k_type[t].type == T_PIERO) {                     /* one more: the petal (48) upside down */
@@ -851,7 +875,10 @@ static int set_colours(int t, int g, uint8_t c[3])
     if (!pal || pal + 32 > n) return 0;
     const int b = master_of(k_type[t].type);
     for (int i = 0; i < 3; ++i) {
-        unsigned n1 = b < 0 ? (unsigned)(4 * g + 1 + i) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i], v = be16(f + pal + 2 * n1);
+        unsigned n1 = b < 0 ? (unsigned)(4 * g + 1 + i) : g == 2 ? k_master[b].row2[i] : k_master[b].row3[i];
+        const uint8_t *m = map10(k_type[t].type, 0);
+        for (unsigned q = 1; m && q < 16; ++q) if (m[q] == 4 * g + 1 + i) { n1 = q; break; }
+        const unsigned v = be16(f + pal + 2 * n1);
         c[i] = mm6_select_mm9_color(v);
         if (k_type[t].type == T_FAKE) c[i] = fake_blue(c[i]);
     }
@@ -968,7 +995,7 @@ static int build_(int s)
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
         const uint32_t raw = be32(w + 16 + 12 * ty), id = s_g10 && raw >> 8 != 0x020600u ? M10(raw) : raw;   /* [MM10] (items as MM9's) */
-        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u) && w[16 + 12 * ty + 4] == 1)) ++t;
+        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || type_of(id) == M10(0x01021d00u)) && w[16 + 12 * ty + 4] == 1)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
         if (!item && t == NTYPE) continue;               /* not here yet */
