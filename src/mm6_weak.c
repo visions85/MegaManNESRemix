@@ -125,11 +125,18 @@ static const Weak k_weak9[9] = {
 };
 #define SPECIAL9 88                    /* MM6X_SPEC9 */
 static int is_mm9(int stage) { return (stage >= MM9_FIRST && stage < MM9_FIRST + 8) || stage == SPECIAL9; }
-/* [MM10] Its Robot Masters. Blade Man: explosives, for MM10's Commando Bomb (blast 5, the missile 2; DOL $802EAEA0), and like
- * MM10 nothing else above the buster (his own Triple Blade 1) */
+/* [MM10] Its Robot Masters, themed on the one weapon each is weak to in MM10 (DOL $802EAEA0, [boss][weapon id - 1], 22 a boss, Blade
+ * Man the second: MM10_WEAKNESS.md); as in MM10 nothing else is above the buster. `dmg` is at most the original's. */
 #define MM10_FIRST 131                 /* MM6X_MM10_FIRST */
-static const Weak k_weak10[1] = {
-    {{46,  8, 12, 25, 39, 0x8}, 4},   /* Blade    Bomb Crash Hard Drill Napalm Flame */
+static const Weak k_weak10[8] = {
+    {{46,  8, 12, 25, 39, 0x8}, 4},   /* Blade    Bomb Crash Hard Drill Napalm Flame (MM10: Commando Bomb 5) */
+    {{48,  3, 15, 30, 38, 0xA}, 4},   /* Pump     Thunder Leaf Spark Skull Charge Knight (Thunder Wool 5) */
+    {{47,  1, 15, 26, 39, 0x8}, 3},   /* Chill    Fire Atomic Spark Pharaoh Napalm Flame (Solar Blaze 3) */
+    {{43,  5, 13, 27, 36, 0x5}, 3},   /* Commando Cutter Quick Top Ring Gyro Yamato (Wheel Cutter 4) */
+    {{44,  5, 11, 27, 40, 0xA}, 3},   /* Sheep    Arm Quick Gemini Ring Crystal Knight (Rebound Striker 3) */
+    {{43,  7, 16, 27, 36, 0xB}, 3},   /* Strike   Cutter Metal Shadow Ring Gyro Tomahawk (Triple Blade 4) */
+    {{45,  4,  9, 24, 34, 0x7}, 4},   /* Nitro    Ice Bubble Needle Rain Water Blizzard (Chill Spike 5) */
+    {{45,  4, 13, 24, 34, 0x7}, 4},   /* Solar    Ice Bubble Top Rain Water Blizzard (Water Shield 6) */
 };
 static int is_mm10(int stage) { return stage >= MM10_FIRST && stage < MM10_FIRST + (int)(sizeof k_weak10 / sizeof k_weak10[0]); }
 static int row9(int stage) { return stage == SPECIAL9 ? 8 : stage - MM9_FIRST; }
@@ -150,6 +157,7 @@ int mm6_weak_hit(int stage, uint8_t v)
         int k = mm6_weapons_selected(), d = k <= 57 ? k_dmg9[row9(stage)][k - 50] : 1;
         return k == 51 && d == 2 && (v & 0x0F) >= 3 ? 4 : d;   /* Hornet Man: the charged bazooka 4 */
     }
+    if (w == 0xE && is_mm10(stage) && mm6_weapons_selected() == 58) return stage == MM10_FIRST + 5 ? 4 : 1;   /* MM10's own weapon: MM10's table */
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
         return g && g != own && pick_of(b, g) == k ? b->dmg : -1;
