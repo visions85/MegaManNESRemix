@@ -383,11 +383,11 @@ Page 9 of `src/mm6_select.c`, between MM6's page and the rematch room's; there o
 
 - Screws: small 2, large 20, at most 999. Placed ones as in MM9; in **every** stage a kill that MM6 leaves without an item
   drops a small one in 24 of 224 (MM9's 24/256 of all kills; MM6's own drop rates stay).
-- Shop: **B on the stage select**. Ten items at MM9's prices. Bought things are saved at once (save version 17).
+- Shop: **B on the stage select**. Ten items at MM9's prices, and a W-tank (30 screws; user, 2026-12-21) in two rows of six. Bought things are saved at once (save version 17).
 - Eddie call and guard power up: the pause menu's tank box (Left / Right, shown when owned) or the Use-tank button. Beat
   call and shock guard work by themselves (pit; spikes). Costume and hairstyle change the two figures in the shop.
-- Our choices: the texts are ours (MM9's stay in the player's files, unread); energy tanks stop at 4, because a save
-  gives back at most 4; the hairstyle shows only in the shop, not on Mega Man in play. Off in co-op.
+- Our choices: the texts are ours (MM9's stay in the player's files, unread); energy tanks and M-tanks stop at 9, as
+  every tank (user, 2026-12-21; MM9 sells 1 M-tank); the hairstyle shows only in the shop, not on Mega Man in play. Off in co-op.
 - Trap: 3E:D9CD (MM6's terrain probe) takes its object from $8F, not X.
 - Trap: sprite set 1 (common items) ends inside its last tile and has no palette.
 - QA: `MM6_SHOP=screws,eddie,beat,guard,shock,looks`, `MM6_SHOP_TRACE=1`, `MM6_SCREW_DROP=1`, `MM6_EDDIE_GIFT=0-6`.

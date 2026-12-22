@@ -31,7 +31,7 @@ more.
 | Enemies can also drop W, E and M tanks (1 in 384, 576 and 1536 kills); MM9's drop none | choice |
 | Explosions are MM6's | choice |
 | MM9's weapons do the same damage to every ordinary enemy (their own power, 1 to 4); whether some enemies take more or less in MM9 was not looked into | choice |
-| Energy tanks stop at 4 | choice |
+| The shop sells up to 9 M-tanks (MM9: 1), as every tank holds 9 here, and W-tanks too (30 screws, up to 9; its icon is the energy tank's with a W); the items stand in two rows of six (user, 2026-12-21) | choice |
 
 Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21; Wily 2 page 20 (30 cells).
 
