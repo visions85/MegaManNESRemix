@@ -26,7 +26,8 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Weaknesses: MM10_WEAKNESS.md |
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
-| The other seven stages, the castle | not started |
+| The other seven stages | terrain, enemies, gimmicks and Robot Masters are in (below, `ENEMIES_*.md`, `BOSS_*.md`); not yet: their mini-bosses, the masters' weapons. Beaten, they teleport Mega Man out and are not remembered as beaten (that comes with the weapon) |
+| The castle | not started |
 
 ## Stage files
 
@@ -144,7 +145,7 @@ his moves ("[master] travel 1 -> 2", "fan at 2: ..."); `POKE 03ED 01` (slot 8's 
 from the player's `st_start.bin` and sprite sets $4C-$53; the steps and numbers are in the comment at its top. Compared with frames of
 the Wii game: same order, places, colours and name; the stripes light up when he lands. Without the file MM6's screen comes.
 **Differences:** 16 lines lower (whole attribute rows); black is drawn into the background, so he has no more sprites on a line than needed.
-For another master: his entry in `k_who`, and his stripes' colours (his five steps of the 46, `mm6_intro10_bg_colors`).
+All eight have it: a master's sprite set, name and stripe colours (his five steps of the 46) are all in stage order.
 
 ## Triple Blade (weapon 58)
 
@@ -183,7 +184,7 @@ Commando 37). Belts, water and ice act; doors of rooms whose mini-boss is not po
   them by look (for MM9 too).
 - **Strike Man's rocket balls** (WAVE_NEEDLE / WAVE_LAND, `ai_wave10`): in; the lifts carry Mega Man over the last room's wall.
 - `has_ai_in` (`src/mm6_enemies.c`) looked MM10's kinds up in MM2's table, so a kind whose number MM2 lacks was left out; fixed.
-- **Not yet:** mini-bosses and bosses (MM6's intro and room stand in).
+- **Not yet:** mini-bosses.
 
 ## The other seven stages: enemies and gimmicks (2026-12-22)
 
@@ -200,6 +201,18 @@ Terrain that changes is switch cells (`add_alt`, 1024 for all stages; a full tab
 nitro's traffic and pump's water their own; a kind that lives in several stages must not use it.
 
 Not done: a play through each stage from start to end, the sounds by ear.
+
+## The other seven Robot Masters (2026-12-22)
+
+One file each, `src/mm6_b10_*.h`, read several times through `mm6_b10_all.h` (B10_ENUM, B10_MASTERS the k_master entry, B10_ROWS, B10_MATES kinds of their
+own he makes, B10_CASES, B10_CODE), and one note each, `BOSS_*.md`. Common facts:
+
+- Superhero Mode plays MM10's Hard, difficulty **3**: Pump Man's wave, Strike Man's spin, Chill Man's five spikes, Solar Man's rain, Commando Man's punch and Blade
+  Man's dash exist only there.
+- While the energy bar fills MM6 steps the intro's pictures once in 4 frames, about 28 steps in all: MM10's ticks are divided by 4.
+- MM6's random numbers alone repeat a fight's moves from run to run: the frame, both positions and his hp are mixed in, with MM10's odds.
+- A stage's own tick may use the stage RAM a boss's state is in (MS_A up): keep clear of it.
+- A colour of 16 up in a k_master row is the next sprite set's (what he throws).
 
 ## Tools
 
