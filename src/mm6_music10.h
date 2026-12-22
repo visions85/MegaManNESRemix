@@ -19,7 +19,8 @@ enum { SE10_BUSTER = 0x00, SE10_LANDING = 0x01, SE10_T_BLADE = 0x02, SE10_OUT = 
        SE10_WEAPON_MENU = 0x30, SE10_ERROR = 0x31, SE10_GET_ITEM = 0x32, SE10_SHUTTER = 0x33, SE10_GAGE = 0x34, SE10_GET_SCREW = 0x39,
        SE10_CHECKPOINT = 0x3C, SE10_EM_SHOT = 0x3D, SE10_REFLECT = 0x3E, SE10_EM_T_BLADE = 0x3F, SE10_EM_AXE = 0x4C, SE10_EM_WALLLAND = 0x4E,
        SE10_EM_CANNON = 0x4F, SE10_EM_SPRINGER = 0x64, SE10_EM_LAND_S = 0x65, SE10_EM_LAND_L = 0x66, SE10_EM_SHUTTER = 0xAC,
-       SE10_SEESAW = 0xB2, SE10_SIGNAL = 0xB3, SE10_SEESAW_BACK = 0xB4, SE10_EM_COLLAPSE = 0xA7, SE10_WAVE = 0xBA };
+       SE10_SEESAW = 0xB2, SE10_SIGNAL = 0xB3, SE10_SEESAW_BACK = 0xB4, SE10_EM_COLLAPSE = 0xA7, SE10_WAVE = 0xBA,
+       SE10_BOMB = 0x2D, SE10_CAR_HORN = 0xB0, SE10_COUNT = 0xC0 };
 int mm6_music10_load(const char *dir);                  /* the folder with rockman10.brsar; 1 = usable */
 int mm6_music10_ready(void);
 int mm6_music10_sfx(int id);                            /* 0 = no MM10 sounds */
