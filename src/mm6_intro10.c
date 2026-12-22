@@ -27,8 +27,6 @@
 enum { FILE_SIZE = 5524, TILES = 24, TOP = 16, LINES = 224, MAP_W = 64 };
 enum { T_GO = 64, T_NAME_LEN = 96, T_HOLD = 150, NAME_COL = 10, NAME_LEN = 12, NAME_LINE = 17 * 8, SET0 = MM6_EN9X_SET10 | 0x4C };
 #define FNV 0x87C33DE8u
-/* stage (select order) -> which of the eight (his set, his map, his step); -1 not looked up yet */
-static const int8_t k_who[8] = {0, -1, -1, -1, -1, -1, -1, -1};
 static const uint8_t k_place[8] = {0, 1, 3, 2, 4, 5, 6, 7};                          /* $8067AFA0: his place in the rows */
 static const int16_t k_jump[8][2] = {{0x300, -0x400}, {0x100, -0x400}, {-0x100, -0x400}, {-0x2C0, -0x400},     /* $80306A10, by place */
     {0x340, -0x700}, {0x140, -0x700}, {-0xC0, -0x700}, {-0x300, -0x700}};
@@ -63,7 +61,7 @@ int mm6_intro10_load(const char *dir)
     s_cyc = d + (be32(d + 16) >> 1) + 8;                     /* 46 steps of three colours: black, then five for each master */
     return 1;
 }
-static int who(int stage) { return stage >= 0 && stage < 8 ? k_who[stage] : -1; }
+static int who(int stage) { return stage >= 0 && stage < 8 ? stage : -1; }   /* his set, name map and stripe colours are all in the stages' order */
 int mm6_intro10_ready(int stage)
 {
     uint32_t n;
@@ -114,7 +112,7 @@ static int land(int w)
     if (!s_land[w]) s_land[w] = play(w, 400).land;
     return s_land[w];
 }
-int mm6_intro10_end(void) { int most = 0; for (int i = 0; i < 8; ++i) if (k_who[i] >= 0 && land(k_who[i]) > most) most = land(k_who[i]); return most + 2 + T_NAME_LEN + T_HOLD; }
+int mm6_intro10_end(void) { int most = 0; for (int i = 0; i < 8; ++i) if (land(i) > most) most = land(i); return most + 2 + T_NAME_LEN + T_HOLD; }
 int mm6_intro10_boss(int stage, int t, unsigned *set, int *frame, int *x, int *y, int *flip)
 {
     const int w = who(stage);
@@ -179,7 +177,7 @@ void mm6_intro10_picture(int stage, int t, uint8_t (*dot)[256], uint8_t band[15]
 }
 int mm6_intro10_bg_colors(int stage, int t, uint8_t out[16])
 {
-    const int on = t - land(who(stage)), n = on > 0 ? on / 10 : 0, step = n < 6 ? n : 3 + (n - 3) % 3;   /* (steps 0-5, then 3-5: section 4's first list, Blade Man's) */
+    const int on = t - land(who(stage)), n = on > 0 ? on / 10 : 0, at = n < 6 ? n : 3 + (n - 3) % 3, step = at ? 5 * who(stage) + at : 0;   /* (black, his five steps, then the last three again: section 4's lists) */
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c)
             out[4 * r + c] = !c ? 0x0F : mm6_select_mm9_color(be16(r & 1 ? s_cyc + 2 * (3 * step + c - 1) : s_pals + 2 * c));
