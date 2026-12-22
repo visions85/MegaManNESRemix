@@ -188,8 +188,8 @@ static void ai_tier10(Obj *o)
  * Man, his shield in front (motion 0): shots bounce off it. After 40 frames he fires ($80039FAC; frames 1, 2: open to
  * shots): 20 frames, three bullets 9 frames apart from 15 px ahead, 10 up, at $300, 20 frames, three more, 20 frames; then waits 120. After two
  * such he jumps ($480, + $40 a frame; frame 3) and waits 30; and when Mega Man jumps within 32 px of him, three times in a row at
- * most. Four shots on the shield, each within 18 frames of the last, knock it off (it falls behind him: $200, up $300) for good.
- * phase JX_*; timer; aux: bits 0-1 volleys, 2-3 jumps in a row, 4-6 shots on the shield, 7 it is gone; vx: frames since. */
+ * most. Four shots on the shield, within 19 frames, knock it off (it falls behind him: $200, up $300) for good.
+ * phase JX_*; timer; aux: bits 0-1 volleys, 2-3 jumps in a row, 4-6 shots on the shield, 7 it is gone; vx: frames left for them. */
 enum { JX_INIT, JX_WAIT, JX_SHOOT, JX_JUMP, JX_LOSE, JX_BULLET = 0x80, JX_SHIELD };
 static void ai_joe10(Obj *o)
 {
@@ -207,7 +207,7 @@ static void ai_joe10(Obj *o)
     box(o, 1, 3, 20, 24);
     if (o->vx && !--o->vx) hits = 0;
     if (up && shield10(o, 24)) {
-        ++hits; o->vx = 18;
+        ++hits; if (!o->vx) o->vx = 19;
         if (hits >= 4) {
             hits = 0; o->aux |= 0x80; o->phase = JX_LOSE; o->timer = 30;
             const int s = child(o, px(o->x) + (o->right ? 8 : -8), feet(o) - 10, o->right, JX_SHIELD);
@@ -329,7 +329,7 @@ static void ai_count10(Obj *o)
         o->vx = 0; o->phase = CB_WAIT;
     }
     if (o->phase == CB_BURST) {
-        W(O_INBOX + o->slot, 0); box(o, 0xD, 4, 32, 32); o->hidden = 1;
+        W(O_INBOX + o->slot, 0); box(o, 0xD, 4, 32, 32);
         if (!--o->timer) o->fate = 2;
         return;
     }
@@ -353,7 +353,7 @@ static void ai_count10(Obj *o)
     } else if (o->phase == CB_LAST) {
         blank = o->timer >> 1 & 1;
         if (++o->timer >= 20) {
-            o->phase = CB_BURST; o->timer = 12; o->hidden = 1;
+            o->phase = CB_BURST; o->timer = 12;
             box(o, 0xD, 4, 32, 32); en_show_burst(o);
             SFX10(SE10_BOMB, SE9_EXPLOSION, 0x27);
             return;
@@ -448,7 +448,7 @@ static void ai_car10(Obj *o)
 
 /* its pictures: 1 white, 2 orange, 3 a light or an arrow, 4 black */
 static uint8_t s_npic[4][NC_H][NC_W], s_nlamp[24][32], s_nsign[2][16][32], s_nnes[4];
-static int s_nmade, s_nwhere = -1;
+static int s_nmade, s_nwhere = -1, s_nwait;               /* stage * 256 + page whose free tiles hold them; frames until they go back */
 static void nit_codes(uint8_t *p, size_t n)
 {
     static const uint8_t c2c[16] = {0, 1, 4, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 1, 2};
@@ -525,7 +525,17 @@ static void nit_scene(int k, int road)
         s_nwhere = k * 256 + page;
     }
     fort_slots(s, page);
-    s_nused = 0;
+    if (page == k_road[road].page) {                      /* nor those of the room he came from */
+        uint8_t used[256] = {0};
+        int n = 0;
+        for (int i = 0; i < 256; ++i) {
+            uint8_t tile[4], p;
+            if (mm6x9_cell(s, page - 1, i & 15, i >> 4, tile, &p) >= 0) for (int q = 0; q < 4; ++q) used[tile[q]] = 1;
+        }
+        for (int i = 0; i < s_fnslot; ++i) if (!used[s_fslot[i]]) s_fslot[n++] = s_fslot[i];
+        s_fnslot = n;
+    }
+    s_nused = 0; s_nwait = 90;
     /* the light: blue, red, blinking at the end */
     const int l = m[NR_LIGHT], red = l > 55 || (l && (55 - l) / 11 & 1);
     const uint8_t c3[3] = {s_nnes[0], s_nnes[1], s_nnes[red ? 3 : 2]};
@@ -590,12 +600,13 @@ static void nit_need(int k, int phase, int aux, int x, int y)   /* a box of ours
 static void tick_nitro(int k)
 {
     uint8_t *m = sram();
-    const int s = mm6x_x9_stage(k), page = R(0x57), cam = page << 8 | R(0x56);
+    const int page = R(0x57), cam = page << 8 | R(0x56);
     int v = 0;
     while (v < 4 && (page < k_road[v].page || page >= k_road[v].page + k_road[v].pages)) ++v;
     if (v == 4 || R(0x51)) {
         if (v == 4 && m[NR_ROAD]) memset(m, 0, EN_STAGE_RAM);
-        if (v == 4 && s_nwhere >= 0) { if (s_nwhere >> 8 == k) fort_restore(s); s_nwhere = -1; }
+        /* (while the room scrolls away its signs still show: the tiles are free in the room beside it too; 90 frames) */
+        if (s_nwhere >= 0 && (s_nwhere >> 8 != k || (v == 4 && !s_nwait--))) { if (s_nwhere >> 8 == k) fort_restore(mm6x_x9_stage(k)); s_nwhere = -1; }
         return;
     }
     if (m[NR_ROAD] != v + 1) { memset(m, 0, EN_STAGE_RAM); m[NR_ROAD] = (uint8_t)(v + 1); m[NR_TIMER] = 100; }
