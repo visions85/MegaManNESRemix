@@ -1181,7 +1181,7 @@ static int convert_stage(int stage, Stage *out)
                         const int other9 = mm9 ? mm6x9_alt(s9, page, x16, y16, other, &opal) : 0;
                         if (other9) {                    /* [MM9] an open hatch, a broken block, a painted floor */
                             if (crash) alt_type = T_AIR;      /* [MM10] a block an explosive breaks */
-                            if (other9 == 2) alt_type = T_WATER;
+                            if (other9 == 2) alt_type = T_WATER; else if (other9 == 3) alt_type = T_WALL;   /* (3: [MM10] sand) */
                             for (int t = 0; t < 4; ++t) out->alt[t][id] = other[t];
                             out->alt[4][id] = (uint8_t)(opal | alt_type << 4);
                         }

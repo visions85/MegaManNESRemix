@@ -606,7 +606,7 @@ static int hatch(int s, int page, int x16, int y16) { return page >= 0 && page =
 /* The castle's cells that change: Wily 1's and 2's blocks for the Laser Trident (object $01050100: 2 x 2 cells, block b becomes
  * b + 4) and the floors Wily 2's robots paint (DOL, class of $01021D00) */
 typedef struct { uint8_t s, page, x, y, group, pal9; uint16_t block, attr; Cell9 c; } Alt9;
-static Alt9 s_alt[128];
+static Alt9 s_alt[256];
 static int s_nalt;
 static const Mm9Paint k_paint[] = {{0, 0x4F, 0x33, 1, 0x71}, {0, 0x4F, 0x36, 1, 0x72}, {0, 0x4F, 0x39, 1, 0x73}, {1, 0x4A, 0x3D, 2, 0x74},
     {2, 0x3E, 0x33, 3, 0x77}, {3, 0x3D, 0x3A, 3, 0x7A}, {4, 0x40, 0x48, 1, 0x80}, {4, 0x40, 0x4A, 1, 0x81}, {4, 0x40, 0x4C, 1, 0x82},
@@ -650,7 +650,7 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     const Alt9 *a = alt_at(s, page, x16, y16);
-    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : 1; }
+    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 ? 3 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
     const Cell9 *c = &s_hatch[hatch_no(s)][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
@@ -901,6 +901,9 @@ static int build_stage(int s)
             add_alt(s, cx, cy, 0x10 + k, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
         }
     }
+    int mx, my;                                          /* [MM10] the pits Commando Man's mines (01020900) blow: 3 x 5 cells, blocks $30-$3E */
+    for (int i = 0; s == MM10 + 3 && mm6_en9x_place(s, 0x41020900u, i, &mx, &my); ++i)
+        for (int q = 0; q < 15; ++q) add_alt(s, (mx >> 4) - 1 + q % 3, (my >> 4) + q / 3, M9_SW_PIT, 0x30 + (unsigned)q);
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
         if (a->s != s) continue;

@@ -908,6 +908,7 @@ static void box(Obj *o, int cls, int damage, int w, int h);
 /* MM9's effect, or MM6's without MM9's sound file */
 #define SFX9(id, mm6) do { if (!mm6_music9_sfx(id)) SOUND(mm6); } while (0)
 #include "mm6_gimmicks9x.h"
+static int make_storm10(int s, int t, uint16_t ids[MAXID], int *nid);   /* [MM10] mm6_e10_commando.h */
 
 static Mm2Kind *new_kind(int s, int t, int frames)
 {
@@ -989,7 +990,7 @@ static int build_(int s)
         if (item) continue;
         if (kind_of[t] < 0) {
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
         kadd(&on[page], t);
     }
