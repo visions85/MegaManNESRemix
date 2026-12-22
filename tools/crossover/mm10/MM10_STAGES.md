@@ -183,7 +183,23 @@ Commando 37). Belts, water and ice act; doors of rooms whose mini-boss is not po
   them by look (for MM9 too).
 - **Strike Man's rocket balls** (WAVE_NEEDLE / WAVE_LAND, `ai_wave10`): in; the lifts carry Mega Man over the last room's wall.
 - `has_ai_in` (`src/mm6_enemies.c`) looked MM10's kinds up in MM2's table, so a kind whose number MM2 lacks was left out; fixed.
-- **Not yet:** the other enemies and gimmicks (Commando's sand is plain floor), mini-bosses and bosses (MM6's intro and room stand in).
+- **Not yet:** mini-bosses and bosses (MM6's intro and room stand in).
+
+## The other seven stages: enemies and gimmicks (2026-12-22)
+
+Every enemy and gimmick kind MM10 places in the seven stages is in, except the co-op blocks (MM10 deletes them with one player). One file a
+stage, `src/mm6_e10_*.h`, read several times by `mm6_enemies9x.c` through `mm6_e10_all.h` (E10_ENUM the T_ numbers, E10_MAPS colour maps,
+E10_ROWS the k_type entries, E10_CASES the AIs, E10_TICK a stage's own frame, E10_CODE). All of them end up in one C file: names must differ
+between stages. Kinds may number 192 (`Kinds` in mm6_enemies9x.c).
+
+What each does, its record in the DOL and how it differs from MM10: `ENEMIES_pump.md`, `_chill`, `_commando`, `_sheep`, `_strikesolar`, `_nitro`.
+Kinds in several stages: shield attacker and Big Eye (chill's file), SU-JI (pump's), countdown bombs (nitro's).
+
+Terrain that changes is switch cells (`add_alt`, 1024 for all stages; a full table is reported): groups 5 lockers, 8 `M9_SW_PIT` the mines' pits,
+9 `M10_SW_ICE` the ice, $10-$13 the bomb blocks, $40 on `M10_SW_CYBER` Sheep Man's vanishing sets. Stage RAM: chill's tick uses bytes 0-13,
+nitro's traffic and pump's water their own; a kind that lives in several stages must not use it.
+
+Not done: a play through each stage from start to end, the sounds by ear.
 
 ## Tools
 
