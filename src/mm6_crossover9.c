@@ -606,7 +606,7 @@ static int hatch(int s, int page, int x16, int y16) { return page >= 0 && page =
 /* The castle's cells that change: Wily 1's and 2's blocks for the Laser Trident (object $01050100: 2 x 2 cells, block b becomes
  * b + 4) and the floors Wily 2's robots paint (DOL, class of $01021D00) */
 typedef struct { uint8_t s, page, x, y, group, pal9; uint16_t block, attr; Cell9 c; } Alt9;
-static Alt9 s_alt[128];
+static Alt9 s_alt[576];
 static int s_nalt;
 static const Mm9Paint k_paint[] = {{0, 0x4F, 0x33, 1, 0x71}, {0, 0x4F, 0x36, 1, 0x72}, {0, 0x4F, 0x39, 1, 0x73}, {1, 0x4A, 0x3D, 2, 0x74},
     {2, 0x3E, 0x33, 3, 0x77}, {3, 0x3D, 0x3A, 3, 0x7A}, {4, 0x40, 0x48, 1, 0x80}, {4, 0x40, 0x4A, 1, 0x81}, {4, 0x40, 0x4C, 1, 0x82},
@@ -637,6 +637,41 @@ static const uint8_t k_cblock10[4] = {0x54, 0x62, 0x66, 0x5C};
 static unsigned cblock10(unsigned b)                     /* the whole block's cell for a broken one's, 0 none */
 {
     return (b >= 0x54 && b < 0x58) || (b >= 0x5C && b < 0x60) ? b - 4 : b == 0x62 || b == 0x63 || b == 0x66 || b == 0x67 ? b - 2 : 0;
+}
+/* [MM10] Sheep Man's stage: the coloured blocks that vanish when stepped on (objects 01050D00-3D, class $802F9880; the rules: ai in
+ * mm6_e10_sheep.h). A set is every block cell of one colour ($101-$104 blocks, $F1-$F4 hazards) that touches, corners too, one below its
+ * trigger boxes: that gives MM10's own cell lists ($802FBA48 / $802FC6E0) for all 33 placed sets. The boxes ($803005D8), in the
+ * stage's cells: set, x of the first and past the last, the row they lie on. */
+static const Mm10Cyber k_cyber[] = {
+    {0x00, 34, 44, 24}, {0x01, 46, 52, 22}, {0x02, 48, 56, 24}, {0x03, 66, 69, 24}, {0x03, 69, 71, 22}, {0x04, 73, 76, 20}, {0x07, 70, 76, 47},
+    {0x08, 72, 74, 48}, {0x09, 84, 96, 65}, {0x0A, 88, 94, 64}, {0x0B, 94, 102, 62}, {0x0B, 90, 94, 63}, {0x0B, 102, 104, 63}, {0x0B, 102, 103, 66},
+    {0x0B, 104, 107, 62}, {0x0C, 91, 93, 62}, {0x0C, 93, 95, 61}, {0x0D, 99, 103, 61}, {0x0D, 103, 104, 62}, {0x11, 138, 140, 65}, {0x11, 136, 138, 66},
+    {0x12, 130, 132, 76}, {0x12, 132, 136, 74}, {0x13, 136, 142, 76}, {0x13, 134, 136, 75}, {0x14, 134, 136, 78}, {0x1D, 187, 189, 81}, {0x20, 226, 238, 89},
+    {0x21, 226, 228, 90}, {0x21, 230, 236, 90}, {0x22, 228, 230, 91}, {0x22, 230, 235, 92}, {0x23, 226, 229, 92}, {0x23, 232, 236, 93}, {0x23, 236, 238, 91},
+    {0x32, 68, 71, 32}, {0x33, 69, 73, 33}, {0x34, 73, 74, 35}, {0x34, 69, 70, 35}, {0x34, 70, 73, 34}, {0x34, 68, 69, 36}, {0x35, 66, 68, 35},
+    {0x35, 68, 69, 34}, {0x36, 68, 72, 37}, {0x36, 72, 78, 36}, {0x37, 76, 78, 34}, {0x38, 226, 230, 73}, {0x39, 230, 234, 73}, {0x3A, 230, 236, 74},
+    {0x3B, 234, 238, 73}, {0x3B, 234, 236, 79}, {0x3B, 230, 232, 79}, {0x3C, 229, 231, 78}, {0x3C, 232, 234, 75}, {0x3D, 229, 230, 79}, {0x3D, 228, 230, 77}};
+const Mm10Cyber *mm6x10_cyber(int i) { return i >= 0 && i < (int)(sizeof k_cyber / sizeof k_cyber[0]) ? &k_cyber[i] : NULL; }
+static uint8_t s_cyflash[2][4];                          /* the white block's and hazard's tiles */
+const uint8_t *mm6x10_cyber_flash(int spike) { return s_cyflash[spike != 0]; }
+static int cyber_block(unsigned b) { return (b >= 0x101 && b <= 0x104) || (b >= 0xF1 && b <= 0xF4); }
+static int cyber_cell(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int cx, int cy, int *page)   /* a stage cell's block number, 0 off the route */
+{
+    for (int p = 0; p < k_route[s].pages; ++p)
+        if (k_route[s].at[p].x == cx >> 4 && k_route[s].at[p].y == cy / ROOM_ROWS) { *page = p; return (int)block9[p][cy % ROOM_ROWS + 1][cx & 15]; }
+    return 0;
+}
+static void cyber_fill(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int set, int cx, int cy, unsigned colour)
+{
+    int p, q;
+    const unsigned b = (unsigned)cyber_cell(block9, s, cx, cy, &p);
+    if (!cyber_block(b) || (colour && (b & 15) != colour)) return;
+    for (int i = 0; i < s_nalt; ++i) if (s_alt[i].s == s && s_alt[i].page == p && s_alt[i].x == (cx & 15) && s_alt[i].y == cy % ROOM_ROWS + 1) return;
+    /* gone, the wall behind it shows: $140, or $130 in the shadow of something solid above */
+    const unsigned above = (unsigned)cyber_cell(block9, s, cx, cy - 1, &q);
+    add_alt(s, cx, cy, M10_SW_CYBER + set, above >= 0x33 && above <= 0x10E && !cyber_block(above) ? 0x130 : 0x140);
+    if (cyber_cell(block9, s, cx, cy + 1, &q) == 0x130) add_alt(s, cx, cy + 1, M10_SW_CYBER + set, 0x140);   /* its own shadow */
+    for (int d = 0; d < 9; ++d) if (d != 4) cyber_fill(block9, s, set, cx + d % 3 - 1, cy + d / 3 - 1, b & 15);
 }
 static int shutter10(int s, int p, int x, int y, unsigned b)
 {
@@ -901,6 +936,8 @@ static int build_stage(int s)
             add_alt(s, cx, cy, 0x10 + k, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
         }
     }
+    for (unsigned i = 0; s == MM10 + 4 && i < sizeof k_cyber / sizeof k_cyber[0]; ++i)   /* [MM10] the blocks that vanish */
+        for (int x = k_cyber[i].x0; x < k_cyber[i].x1; ++x) cyber_fill((const uint32_t (*)[16][16])block9, s, k_cyber[i].set, x, k_cyber[i].y, 0);
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
         if (a->s != s) continue;
@@ -983,6 +1020,12 @@ static int build_stage(int s)
             if (id < 0) return 0;
             s_alt[i].c.tile[q] = (uint8_t)id;
         }
+    for (int k = 0; s == MM10 + 4 && k < 8; ++k) {       /* [MM10] ... blink white (blocks $100, $F0), in any row: white is colour 3 of both */
+        const unsigned v = be16(s0 + blocks + (k < 4 ? 0x100u : 0xF0u) * 8u + (unsigned)(k & 3) * 2);
+        const int id = (v >> 6) * 32 + 32 > tiles ? -1 : add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles);
+        if (id < 0) return 0;
+        s_cyflash[k >> 2][k & 3] = (uint8_t)id;
+    }
     s_ntiles[s] = ntiles;
     int8_t row[M4_MAX_PAGES][NPAL];
     if (!fit_palettes(s, need, pal9, colour, row)) return 0;

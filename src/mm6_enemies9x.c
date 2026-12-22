@@ -184,7 +184,7 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
-    if (f == M10(0x02050f00u)) return f;                 /* [MM10] */
+    if (f == M10(0x02050f00u) || f == M10(0x01050800u)) return f;   /* [MM10] */
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
 }
