@@ -133,7 +133,7 @@ static const Weak k_weak10[8] = {
     {{48,  3, 15, 30, 38, 0xA}, 4},   /* Pump     Thunder Leaf Spark Skull Charge Knight (Thunder Wool 5) */
     {{47,  1, 15, 26, 39, 0x8}, 3},   /* Chill    Fire Atomic Spark Pharaoh Napalm Flame (Solar Blaze 3) */
     {{43,  5, 13, 27, 36, 0x5}, 3},   /* Commando Cutter Quick Top Ring Gyro Yamato (Wheel Cutter 4) */
-    {{44,  5, 11, 27, 40, 0xA}, 4},   /* Sheep    Arm Quick Gemini Ring Crystal Knight (Rebound Striker 3, more after each bounce; from 4 it breaks off his move) */
+    {{43,  5, 11, 27, 40, 0xA}, 4},   /* Sheep    Cutter Quick Gemini Ring Crystal Knight (Rebound Striker 3, more after each bounce; from 4 it breaks off his move) */
     {{43,  7, 16, 27, 36, 0xB}, 3},   /* Strike   Cutter Metal Shadow Ring Gyro Tomahawk (Triple Blade 4) */
     {{45,  4,  9, 24, 34, 0x7}, 4},   /* Nitro    Ice Bubble Needle Rain Water Blizzard (Chill Spike 5) */
     {{45,  4, 13, 24, 34, 0x7}, 4},   /* Solar    Ice Bubble Top Rain Water Blizzard (Water Shield 6) */

@@ -31,7 +31,7 @@ inferred: they are in stage order and give MM10's known circle of weaknesses). W
 | Pump Man | Thunder Wool 5 | Thunder Beam | Leaf Shield | Spark Shock | Skull Barrier | Charge Kick | Knight Crush | Plug Ball | 4 |
 | Chill Man | Solar Blaze 3 | Fire Storm | Atomic Fire | Spark Shock | Pharaoh Shot | Napalm Bomb | Flame Blast | Magma Bazooka | 3 |
 | Commando Man | Wheel Cutter 4 | Rolling Cutter | Quick Boomerang | Top Spin | Ring Boomerang | Gyro Attack | Yamato Spear | Hornet Chaser | 3 |
-| Sheep Man | Rebound Striker 3, and more with its bounces ($80058374) | Super Arm | Quick Boomerang | Gemini Laser | Ring Boomerang | Crystal Eye | Knight Crush | Concrete Shot | 4 |
+| Sheep Man | Rebound Striker 3, and more with its bounces ($80058374) | Rolling Cutter | Quick Boomerang | Gemini Laser | Ring Boomerang | Crystal Eye | Knight Crush | Hornet Chaser | 4 |
 | Strike Man | Triple Blade 4 | Rolling Cutter | Metal Blade | Shadow Blade | Ring Boomerang | Gyro Attack | Silver Tomahawk | Hornet Chaser | 3 |
 | Nitro Man | Chill Spike 5 | Ice Slasher | Bubble Lead | Needle Cannon | Rain Flush | Water Wave | Blizzard Attack | Splash Trident | 4 |
 | Solar Man | Water Shield 6 | Ice Slasher | Bubble Lead | Top Spin | Rain Flush | Water Wave | Blizzard Attack | Splash Trident | 4 |
