@@ -184,7 +184,7 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
-    if (f == M10(0x02050f00u)) return f;                 /* [MM10] */
+    if (f == M10(0x02050f00u) || f == M10(0x01020600u) || f == M10(0x01020e00u)) return f;   /* [MM10] */
     if (f == 0x01021a00u) return f | (id & 2);
     return f == 0x10050800u || f == 0x01050700u || f == 0x04050c00u ? f : f == 0x04050b00u ? 0x04050b80u : id;
 }
@@ -968,7 +968,7 @@ static int build_(int s)
         if (16 + 12 * (ty + 1) > be32(w + 4)) continue;
         int t = 0, page = mm6x9_page_of(s, (int)(x >> 8), (int)(y / 224));
         const uint32_t raw = be32(w + 16 + 12 * ty), id = s_g10 && raw >> 8 != 0x020600u ? M10(raw) : raw;   /* [MM10] (items as MM9's) */
-        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u) && w[16 + 12 * ty + 4] == 1)) ++t;
+        while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || id >> 8 == M10(0x01020600u) >> 8 || id == M10(0x01020e00u)) && w[16 + 12 * ty + 4] == 1)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
         if (!item && t == NTYPE) continue;               /* not here yet */
