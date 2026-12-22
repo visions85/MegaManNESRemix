@@ -53,7 +53,7 @@ static int boss(int t, int *hurts)
         int fb = b2w_slot_boss(t);                            /* [A] MM2's fortress bosses: their chart row */
         if (fb >= 0) { *hurts = mm6_weak_fortress_pick(fb, 1) == K; return 1; }
         if (mm6_enemies_boss_type(st) < 0 || R(O_TYPE + t) != mm6_enemies_boss_type(st)) return 0;
-        *hurts = mm6x_is_mm1(st) || mm6_weak_pick(st, 1) == K;   /* [S1] */
+        *hurts = mm6x_is_mm1(st) || mm6_weak_pick(st, 1) == K || ((mm6x_is_mm9(st) || mm6x_is_mm10(st)) && mm6_weak_hit(st, 0xE1) > 1);   /* [S1] [MM9] [MM10] */
         return 1;
     }
     if (!R(0x0642)) return 0;
