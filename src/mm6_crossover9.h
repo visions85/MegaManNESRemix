@@ -37,6 +37,12 @@ enum { MM9_LAVA_ROW = 2 };
 typedef struct { int8_t page, x, y; uint8_t lava[4], self[4]; } Mm9Lava;
 const Mm9Lava *mm6x9_lava(int page, int x16, int y16);
 enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_PAINT = 6, M9_SW_WALL = 7, M9_SW_PIT = 8, M10_SW_ICE = 9 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
+/* [MM10] Sheep Man's vanishing blocks: switch groups M10_SW_CYBER + set (above mm6_crossover.c's SW_CRASH walls); a set's trigger box
+ * lies on cells x0 .. x1 - 1 of row y (stage cells); the tiles of the white blink, of a block or of a hazard */
+enum { M10_SW_CYBER = 0x40 };
+typedef struct { uint8_t set, x0, x1, y; } Mm10Cyber;
+const Mm10Cyber *mm6x10_cyber(int i);                   /* NULL: no more */
+const uint8_t *mm6x10_cyber_flash(int spike);
 int mm6x9_switch(int s, int page, int x16, int y16);    /* the cell's switch group, 0 none */
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2 */
 /* [MM10] Chill Man's ice blocks (group M10_SW_ICE; broken = the other picture): quadrant q (TL TR BL BR) of the cracked one */

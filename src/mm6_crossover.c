@@ -81,7 +81,8 @@ static uint8_t s_ready[MM6X_STAGES]; /* stage converted and installed */
 static char s_report[16384];
 /* Switchable cells of all stages (built at install; the state is MM6's $0340). */
 typedef struct { uint8_t page, x16, y16, id, group, alt_type; } SwCell;
-#define MAX_SW 400
+#define MAX_SW 448
+#define SW_CYBER 0x40                 /* [MM10] M10_SW_CYBER, mm6_crossover9.h: not for explosives */
 #define SW_CRASH 0x10                 /* groups $10 + i: MM2 Crash Bomber wall i (placement order) */
 static SwCell s_sw[MM6X_STAGES][MAX_SW];
 static int s_nsw[MM6X_STAGES];
@@ -589,7 +590,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     if (s_nsw[stage]) {
         int i = sw_find(stage, x >> 8, (x & 255) >> 4, y >> 4);
         if (i >= 0 && sw_on(s_sw[stage][i].id)) return s_sw[stage][i].alt_type;
-        if (i >= 0 && s_sw[stage][i].group >= SW_CRASH && mm6x_x9_stage(stage) < 0) return T_WALL;   /* a standing Crash Bomber wall */
+        if (i >= 0 && s_sw[stage][i].group >= SW_CRASH && s_sw[stage][i].group < SW_CYBER && mm6x_x9_stage(stage) < 0) return T_WALL;   /* a standing Crash Bomber wall */
     }
     int t = cell_type(stage, x >> 8, (x & 255) >> 4, y >> 4);
     if (t == T_AIR && mm6_wily2_water(stage, x)) t = T_WATER;            /* [H2] Bubble Man's refight */
@@ -699,7 +700,7 @@ int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
     for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i) {
         const SwCell *c = &s_sw[k][i];
         int cx = c->page * 256 + c->x16 * 16, cy = c->y16 * 16;
-        if (c->group < SW_CRASH || sw_on(c->id) || x1 <= cx || x0 >= cx + 16 || y1 <= cy || y0 >= cy + 16) continue;
+        if (c->group < SW_CRASH || c->group >= SW_CYBER || sw_on(c->id) || x1 <= cx || x0 >= cx + 16 || y1 <= cy || y0 >= cy + 16) continue;
         mm6_crossover_switch_group(k, c->group);
         { static int tr = -1; if (tr < 0) tr = getenv("MM6_CRASH_TRACE") != NULL; if (tr) fprintf(stderr, "[crossover] crash wall %d broken at %d,%d\n", c->group - SW_CRASH, cx, cy); }   /* QA */
         ++n;
@@ -710,7 +711,7 @@ int mm6_crossover_crash_wall_closed(int k, int x, int y0, int y1)
 {
     for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i) {
         const SwCell *c = &s_sw[k][i];
-        if (c->group >= SW_CRASH && c->page == (x >> 8) && c->x16 == ((x & 255) >> 4) &&
+        if (c->group >= SW_CRASH && c->group < SW_CYBER && c->page == (x >> 8) && c->x16 == ((x & 255) >> 4) &&
             c->y16 * 16 >= y0 && c->y16 * 16 < y1 && !sw_on(c->id)) return 1;
     }
     return 0;
@@ -1173,7 +1174,7 @@ static int convert_stage(int stage, Stage *out)
                                 continue;
                             }
                         }
-                        int id = out->sw_low - 1, crash = sk >= SW_CRASH, flood = (mm4 && sk >= 4 && sk < 8 && sk != 5) || (mm1 && sk == 6);   /* [E3] 5: Ring's bridges */
+                        int id = out->sw_low - 1, crash = sk >= SW_CRASH && sk < SW_CYBER, flood = (mm4 && sk >= 4 && sk < 8 && sk != 5) || (mm1 && sk == 6);   /* [E3] 5: Ring's bridges */
                         int lad = (mm1 && sk == SW_ELEC_FLOOR) || sk == SW_SHUT3;   /* a ladder, alternate the same picture solid; [D3] a shutter: same picture */
                         int gone = mm1 && sk == SW_MM1_GONE;   /* [S1] solid, alternate the same picture air */
                         /* MM4: cells with the same picture share an id (one $0340 bit) within a
@@ -1182,13 +1183,17 @@ static int convert_stage(int stage, Stage *out)
                          * one id per cell needs more ids and 32x32 blocks than MM6 has) */
                         int shared = -1;
                         uint8_t attr = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || (crash && !mm9) ? T_WALL : type) << 4);
-                        const int share = mm4 || (mm3x && sk == 2) || sk == SW_SHUT3;   /* [G2] MM5 Wily 1's bricks: one id per 16x16 cell, as MM5 (Wily 1 then uses all 256 32x32 blocks); [D3] shutters: one id per picture (only one is open at a time); [S3] Doc Gemini's many blocks: as MM4's (a 32 px band of a page) */
+                        const int cyber = sk >= SW_CYBER;   /* [MM10] a set vanishes at once: one id per picture (and what is behind) */
+                        uint8_t behind[5];
+                        if (cyber && !mm6x9_alt(s9, page, x16, y16, behind, &behind[4])) return fail(stage, 9);
+                        const int share = cyber || mm4 || (mm3x && sk == 2) || sk == SW_SHUT3;   /* [G2] MM5 Wily 1's bricks: one id per 16x16 cell, as MM5 (Wily 1 then uses all 256 32x32 blocks); [D3] shutters: one id per picture (only one is open at a time); [S3] Doc Gemini's many blocks: as MM4's (a 32 px band of a page) */
                         for (int i = 0; share && i < out->nsw && shared < 0; ++i) {
                             const SwCell *o = &s_sw[stage][i];
                             if (mm3x && sk == 2) {           /* Doc Gemini: one id per block, as MM3 */
                                 if (o->group != 2 || gem3x_key(o->page, o->x16, o->y16) != gem3x_key(page, x16, y16) || out->tsa[0x400 + o->id] != attr) continue;
                             } else
                             if (o->group != sk || (sk == 2 && (o->page != page || o->y16 >> 1 != y16 >> 1)) || out->tsa[0x400 + o->id] != attr) continue;
+                            if (cyber && (memcmp(behind, (uint8_t[4]){out->alt[0][o->id], out->alt[1][o->id], out->alt[2][o->id], out->alt[3][o->id]}, 4) || (out->alt[4][o->id] & 3) != behind[4])) continue;
                             if (sk == 5 && ring_slot(o->page, o->x16, o->y16) != ring_slot(page, x16, y16)) continue;   /* [E3] Ring */
                             if (out->tsa[o->id] == tiles[0] && out->tsa[0x100 + o->id] == tiles[1] &&
                                 out->tsa[0x200 + o->id] == tiles[2] && out->tsa[0x300 + o->id] == tiles[3]) shared = o->id;

@@ -185,6 +185,7 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
     if (f == M10(0x01050200u) || id == M10(0x10050208u)) return M10(0x01050200u);   /* [MM10] Chill Man's ice blocks */
+    if (f == M10(0x01050800u) || f == M10(0x01021800u) || f == M10(0x01022200u) || f == M10(0x01041300u) || f == M10(0x01022100u)) return f;   /* (Sheep Man's) */
     if (f == M10(0x02050f00u) || f == M10(0x01021900u) || f == M10(0x04050c00u) || f == M10(0x01020600u) || f == M10(0x01020e00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
     if (f == M10(0x01021a00u)) return f | 6;
     if (f == M10(0x01050b00u) && id <= f + 6) return f;                 /* [MM10] */
@@ -429,6 +430,18 @@ static const uint8_t *map10(int type, unsigned frame)
     for (int i = 1; i < NMAP10; ++i) if (k_map10[i].type == type && k_map10[i].from <= frame) { m = k_map10[i].to; s_dx10 = k_map10[i].dx; }
     return m;
 }
+/* [MM10] Sheep Man's kinds, with fewer sprites (their black is a colour of another group): 1 all in row 1 (colours 3 and 4 its third);
+ * 2 colours 9-11 in row 1, 13-15 in the kind's own, a tile that has no 11 or no 15 all in one of them; 3 colour 1 is 13 */
+static int s_mix;
+static unsigned mixed(const uint8_t *t, unsigned c, const uint8_t row[4], int r)
+{
+    if (s_mix == 1) return r != 1 || !c ? 0 : c == 4 ? 3 : c == 15 ? 2 : c < 4 ? c : 0;
+    if (s_mix == 3) return r != (row[3] & 3) || (c != 1 && c < 13) ? 0 : c == 1 ? 1 : c - 12;
+    int skin = 0, body = 0;
+    for (int i = 0; i < 32; ++i) { skin |= (t[i] & 15) == 11 || t[i] >> 4 == 11; body |= (t[i] & 15) == 15 || t[i] >> 4 == 15; }
+    if (r == 1) return !skin || c < 9 || c == 12 || (c > 12 && body) ? 0 : c > 12 ? c - 12 : c - 8;
+    return r != (row[3] & 3) || (skin && !body) || c < 9 || c == 12 || (c < 13 && skin) ? 0 : c > 12 ? c - 12 : c - 8;
+}
 static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
 {
     uint8_t b[16];
@@ -438,7 +451,8 @@ static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
         for (int x = 0; x < 8; ++x) {
             unsigned c = t[y * 4 + x / 2] >> (x & 1 ? 4 : 0) & 15;
             if (s_map10) c = s_map10[c];
-            c = c && (row[(c - 1) >> 2] & 3) == r ? ((c - 1) & 3) + 1 : 0;
+            if (s_mix) c = mixed(t, c, row, r);
+            else c = c && (row[(c - 1) >> 2] & 3) == r ? ((c - 1) & 3) + 1 : 0;
             if (c == 4) c = 0;                           /* colours 4, 8, 12 are the next group's "transparent" */
             any |= (int)c;
             lo = lo << 1 | (c & 1); hi = hi << 1 | c >> 1;
@@ -521,12 +535,15 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
     if (!frames || frames > 62) return 0;
     static const uint8_t row1[4] = {1, 1, 1, 1};
     uint64_t unused = k_type[t].type == T_PLANT ? 0xFFFFC0000000ull : k_type[t].type == T_PLANTC ? 0xF0003FFFFFE7ull : 0;   /* (the other one's) */
+    const int ty = k_type[t].type;
+    s_mix = ty == T_STAND10 || ty == T_STAND10L ? 1 : ty == T_HEAD10 || ty == T_PARTS10 ? 2 : ty == T_MOUSE10 || ty == T_RUN10 ? 3 : 0;
     for (unsigned i = 0; i < frames; ++i) {
         s_map10 = map10(k_type[t].type, i);
         if (unused >> i & 1) { if (s_nf == MAXF) return 0; s_frame[s_nf].spr = MM6_EN9X_SBASE + s_ns; s_frame[s_nf].n = 0; s_frame[s_nf++].dur = 8; }
-        else if (!make_frame(k_type[t].set, i, frame_dy(t, i), i < 32 && k_type[t].shot >> i & 1 ? row1 : k_type[t].row, ids, nid)) { s_map10 = NULL; return 0; }
+        else if (!make_frame(k_type[t].set, i, frame_dy(t, i), i < 32 && k_type[t].shot >> i & 1 ? row1 : k_type[t].row, ids, nid)) { s_map10 = NULL; s_mix = 0; return 0; }
     }
     s_map10 = NULL;
+    s_mix = 0;
     if (k_type[t].xset >= 0 && !make_frame((unsigned)k_type[t].xset, k_type[t].xframe, 0, row1, ids, nid)) return 0;
     kd->frames = (uint8_t)(frames + (k_type[t].xset >= 0));
     if (k_type[t].type == T_PIERO) {                     /* one more: the petal (48) upside down */
