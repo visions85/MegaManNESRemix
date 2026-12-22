@@ -176,7 +176,7 @@ int mm6_crossover_set_dump(const char *path) { snprintf(s_dump, sizeof s_dump, "
 int mm6_crossover_set_checkpoint(const char *value)
 {
     unsigned frame, page; int n = 0;
-    if (sscanf(value, "%u:%u%n", &frame, &page, &n) != 2 || value[n] || page > 31) return 0;
+    if (sscanf(value, "%u:%u%n", &frame, &page, &n) != 2 || value[n] || page > 63) return 0;
     s_ckpt_frame = frame; s_ckpt_page = page;
     return 1;
 }
@@ -240,13 +240,13 @@ void mm6_crossover_frame(uint32_t frame)
     mm6_scene4_frame(frame);                            /* [C4] MM4 scenes' uploads, QA */
     mm6_scene5_frame(frame);                            /* [C5] MM5 scenes' uploads, QA */
     mm6_scene1_frame(frame);                            /* [C1] MM1 scenes' uploads, QA */
-    if (s_ckpt_page <= 31 && frame == s_ckpt_frame && s_current >= 0 && (int)s_ckpt_page >= s_pages[s_current]) {
+    if (s_ckpt_page < 64 && frame == s_ckpt_frame && s_current >= 0 && (int)s_ckpt_page >= s_pages[s_current]) {
         /* past the stage's last page: MM6 would beam him into nothing and hang on READY */
         fprintf(stderr, "--mm2-checkpoint: page %u is past this stage's last page %d; ignored\n",
                 s_ckpt_page, s_pages[s_current] - 1);
-        s_ckpt_page = 32;
+        s_ckpt_page = 0x100;
     }
-    if (s_ckpt_page <= 31 && frame == s_ckpt_frame) {
+    if (s_ckpt_page < 64 && frame == s_ckpt_frame) {
         cyc_mod_poke(0x0684, (uint8_t)s_ckpt_page);
         cyc_mod_poke(0x0685, 0);
         cyc_mod_poke(0x0686, 0);
@@ -537,6 +537,10 @@ static int mm9_cell_type(int s, int page, int x16, int y16)
     if (a < 0) return -1;
     if ((a & ~M9_WATER) == M9_SPIKE) return T_SPIKE;
     if (a == M9_ICE) return T_ICE;
+    if (a == 0x2001) return T_CONV_R;                   /* [MM10] Solar Man's belts, 1 px/f (DOL $802EDC30[stage] + $100, + $FC) */
+    if (a == 0x4001) return T_CONV_L;
+    if ((a & ~M9_FRONT) == (M9_WATER | 6) || (a & ~M9_FRONT) == (M9_WATER | 7)) return T_WATER;   /* [MM10] Pump Man's deep water */
+    if ((a & 0xF) == 4) return T_WALL;                  /* [MM10] Commando Man's sand */
     if (a & M9_WATER && !(a & 3)) return T_WATER;       /* Splash Woman */
     switch (a & ~(M9_FRONT | M9_WATER)) {
     case M9_AIR: return T_AIR;
@@ -1208,7 +1212,7 @@ static int convert_stage(int stage, Stage *out)
                     keys32[out->n32++] = key;
                     memcpy(out->tsa + 0x500 + id * 4, id16, 4);
                 }
-                out->map[row * 0x100 + page * 8 + col] = (uint8_t)id;
+                out->map[row * 0x100 + ((page * 8) & 0xFF) + col] = (uint8_t)id;
             }
     if (out->nparts > 1 && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] %s part %d: %d 16x16, %d 32x32 blocks\n", k_names[stage], part, out->n16, out->n32);
     if (part) {
@@ -1272,7 +1276,7 @@ static int convert_stage(int stage, Stage *out)
         out->door_top = top;
         const int dpart = m4_part(out->split, page);
         const uint8_t *dm = dpart ? out->map2[dpart - 1] : out->map, *dt = dpart ? out->tsa2[dpart - 1] : out->tsa;
-        uint8_t id32 = dm[((top + 16) >> 5) * 0x100 + page * 8 + 7];
+        uint8_t id32 = dm[((top + 16) >> 5) * 0x100 + ((page * 8) & 0xFF) + 7];
         uint8_t id16 = dt[0x500 + id32 * 4 + (((top + 16) >> 4) & 1) * 2 + 1];
         for (int i = 0; i < 5; ++i) out->door_closed[i] = dt[0x100 * i + id16];
         if (blank < 0) return fail(stage, 7);
@@ -1375,7 +1379,7 @@ static int convert_hub(int stage, Stage *out)
                     keys32[out->n32++] = key;
                     memcpy(out->tsa + 0x500 + id * 4, id16, 4);
                 }
-                out->map[row * 0x100 + page * 8 + col] = (uint8_t)id;
+                out->map[row * 0x100 + ((page * 8) & 0xFF) + col] = (uint8_t)id;
             }
     memcpy(s_hub_hid, out->tsa, sizeof s_hub_hid);                   /* [MM9] */
     for (int i = 0; i < nhid; ++i) {
@@ -1481,6 +1485,7 @@ static unsigned tsa_bank(int k) { return mm6x_is_end9(k) ? MM6X_END9_TSA + 4u * 
 static unsigned mm9_part_bank(int k, int part)
 {
     static const uint8_t first[MM6X_MM9_RMS] = {0, 0, 1, 2, 0, 0, 4, 0};   /* magma, galaxy, tornado (2), plug */
+    if (part == 4) return MM6X_MM10_PART5 + 2u * (unsigned)(k - MM6X_MM10_FIRST);   /* [MM10] */
     return part < 2 || mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k) || mm6x_is_mm10(k) ? tsa_bank(k) + 2u * (unsigned)part : MM6X_MM9_PARTS + 2u * (first[mm6x_mm9_stage(k)] + (unsigned)part - 2u);
 }
 /* MM4, MM5, MM1 and MM2 Wily stage j share $B0+2j / $B1+2j: the chosen set's (tsa_game) */
@@ -2011,7 +2016,7 @@ static int install_all(void)
         memcpy(v, stock, SLOT_BYTES);                   /* MM3: MM6's boss room, intro and weapon get for now */
         if (!mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_break3(k) && !mm6x_is_mm4x(k) && !mm6x_is_wily1(k) && !mm6x_is_hub(k) && !mm6x_is_mm5x(k)) v[38] = boss_walk_x(k, st[k].door_top, stock[38]);   /* [S4] */   /* Wily: no boss room walk-in yet */
         if (v[38] != stock[38] && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] %s: boss walk-in stops at x $%02X\n", k_names[k], v[38]);
-        if (k == METAL) { v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; }   /* belts: -1.00 / +1.00 px/f */
+        if (k == METAL || k == MM6X_MM10_FIRST + 7) {   /* [MM10] Solar Man */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; }   /* belts: -1.00 / +1.00 px/f */
         v[0] = (uint8_t)(tsa_alias(k) + 1); v[1] = 0x00; v[2] = 0xA0;   /* map bank -> $A000, map base */
         v[3] = tsa_alias(k); v[4] = 0x80; v[5] = 0x85;                  /* TSA bank -> $8000, 16x16 / 32x32 pages */
         v[6] = (uint8_t)(k < 24 ? 0xE0 + k : 0xF0 + mm6x_set_index(k));   /* stage CHR set */

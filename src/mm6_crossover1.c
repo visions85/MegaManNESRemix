@@ -243,7 +243,7 @@ static int build_stage(int s)
     }
     S->boss = S->nrooms - 1;
     S->nscreens = screen - S->sc0;
-    if ((S->desc[S->boss] & 0xE0) || S->nscreens > M4_MAX_PAGES || S->boss < 2) return 0;
+    if ((S->desc[S->boss] & 0xE0) || S->nscreens > M4_BANK_PAGES || S->boss < 2) return 0;
     /* boss doors (MM1 screens -> pages; $FF none: Wily 1-3 have none, Wily 4 door 2 only) */
     S->door1 = m1(5, 0x9F02u + (unsigned)s); S->door2 = m1(5, 0x9EF7u + (unsigned)s);
     if (S->door1 != 0xFF) S->door1 -= S->sc0;

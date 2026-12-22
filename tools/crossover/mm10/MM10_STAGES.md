@@ -171,6 +171,19 @@ palette 3, $802EE980: $FFFE, $B83E).
 Testing: `MM6_WPN_MM10=1 MM6_WPN_EQUIP=58` (owned and equipped) in `~/mm10-remix-test/tb/` (fire on the ground and
 jumping at the stage's start) and `~/mm10-remix-test/tbb/` (against Blade Man: "[enemies] boss hit ... shot $E2").
 
+## The other seven stages: terrain (2026-12-22)
+
+Pump, Chill, Commando, Sheep, Strike, Nitro and Solar Man's routes are in `k_route9` (`src/mm6_crossover9.c`) with their spawns, doors,
+restarts, links where a way forks (Pump page 9, Commando page 5) and up to five parts of 256 blocks; more than 32 pages works (Pump 35,
+Commando 37). Belts, water and ice act; doors of rooms whose mini-boss is not ported stand open.
+
+- **Checked:** every page (209) beside MM10's own map; all eight stages start from the select page; the walk from the last room through
+  both doors into the boss's room in Pump, Chill, Commando, Sheep, Nitro and Solar Man's stages.
+- **Colours:** the files' colours are an NES palette's, but its hues are half a step off the renderer's; `mm6_select_mm9_color` maps
+  them by look (for MM9 too).
+- **Not yet:** their enemies, gimmicks (Strike Man's stage cannot be finished without the WAVE_LANDs of its last room; Commando's sand
+  is plain floor), mini-bosses and bosses (MM6's intro and room stand in).
+
 ## Tools
 
 `mm10lib.py` (`MM10_FILES` names the folder of the unpacked files), `spawns.py`, `grid.py` (the room grid): `python3 -I X.py tools/crossover/mm10 STAGE`.

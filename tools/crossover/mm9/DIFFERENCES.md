@@ -22,7 +22,7 @@ more.
 | While a room change scrolls, nothing is in front of the sprites | limit |
 | Moving colours (water, lava, lights) stand still for the few frames in which MM6 sends graphics, as at a restart | limit |
 | A room is one 16 px row taller: the top row repeats the room above | limit |
-| Colours are the nearest NES ones, at most four background palettes in view; where a room needs a fifth, a few cells take the nearest other palette (list below) | limit |
+| Colours are the NES ones that look nearest in this renderer (one table for MM9 and MM10, `mm6_select_mm9_color`: their files hold an NES palette whose hues are half a step off ours; user, 2026-12-22: MM9 to match MM10), at most four background palettes in view; where a room needs a fifth, a few cells take the nearest other palette (list below) | limit |
 | Enemies that share a room may share a sprite colour row, so some have colours not their own: Magma 10 cases, Hornet 8, Plug 9, Jewel 6, Tornado 4, Splash 4, Galaxy 0 | limit |
 | More than 8 sprites on a line flicker (the NO FLICKER option stops it) | limit |
 | At most 14 objects at once (enemies, shots and moving parts together); what does not fit is not made | limit |

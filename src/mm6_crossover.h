@@ -209,7 +209,8 @@ int mm6_crossover_set_mm9_mode(int mode);        /* 0 = not there; between stage
 #define MM6X_MM10_LISTS  1419u
 #define MM6X_MM10_CHR    1420u
 #define MM6X_MM10_ENEMIES 1424u
-#define MM6X_MM10_END    1440u
+#define MM6X_MM10_PART5  1440u   /* the fifth part of a stage's TSA / map (Pump, Sheep): 2 banks a stage */
+#define MM6X_MM10_END    1456u
 #define MM6X_X9_MM10     55     /* mm6_crossover9.c's index of MM10's first stage (after MM9's 55) */
 #define MM6X_STAGES      139    /* crossover stages: 0-7 MM2, 8-15 MM3, 16-23 MM4, 24-31 MM5, 32-37 MM1, 38-43 MM2 Wily 1-6,
                                   44-54 MM3 Doc 1-4, Break Man, Wily 1-6, 55-62 MM4 Cossack 1-4, Wily 1-4, 63-66 MM1 Wily 1-4,

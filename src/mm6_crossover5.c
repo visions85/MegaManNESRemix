@@ -267,7 +267,7 @@ static int build_w3(int s, const Rooms *S, M4Layout *L)
         if (TB(s, d[0]) != TB(s, 0)) continue;           /* an arena */
         int dup = 0;
         for (int j = 0; j < n; ++j) dup |= sc[j] == d[0];
-        if (dup || n >= M4_MAX_PAGES) continue;
+        if (dup || n >= M4_BANK_PAGES) continue;
         int at = n++;
         while (at > walked && sc[at - 1] > d[0]) { sc[at] = sc[at - 1]; room[at] = room[at - 1]; --at; }
         sc[at] = d[0]; room[at] = d[1];
@@ -309,13 +309,13 @@ static int build_stage(int s)
         for (int k = 0; k < nscreens(S.desc[i]) && k < 32; ++k) scr[i][ns[i]++] = (uint8_t)(S.first[i] + k);
         if (S.keep[i]) total += ns[i];
     }
-    for (int i = S.nrooms - 1; i >= 0 && total > M4_MAX_PAGES; --i)
+    for (int i = S.nrooms - 1; i >= 0 && total > M4_BANK_PAGES; --i)
         if (S.keep[i] && i != a && i != d1 && i < boss && i != 0 && dead_end(&S, i)) {
             S.keep[i] = 0; total -= ns[i]; L->dropped += ns[i];
         }
     /* a screen with the layout of the one before it, inside a horizontal room
      * (not its first or last screen), from the room with the most of them */
-    while (total > M4_MAX_PAGES) {
+    while (total > M4_BANK_PAGES) {
         int best = -1, bn = 0;
         for (int i = 0; i < S.nrooms; ++i) {
             if (!S.keep[i] || !(S.desc[i] & 0x20) || (d1 >= 0 && i >= d1) || i >= boss) continue;

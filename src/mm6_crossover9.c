@@ -60,7 +60,7 @@ typedef struct {
     int split[M4_MAX_PARTS - 1];                        /* M4Layout.split: MM6 has 256 32x32 blocks, the whole route needs more */
     int spawn_row[3];                                   /* the floor row (MM6 rows) under the start and the two restarts, column 8 */
     RoomAt at[M4_MAX_PAGES];
-    uint32_t gates;                                     /* pages with a one-way gate at the right edge (GATE_L): the next is a room of its own */
+    uint64_t gates;                                     /* pages with a one-way gate at the right edge (GATE_L): the next is a room of its own */
     /* The castle's routes also go left, so their pages are not in the player's order: pages of a row stand from left to right, */
     uint8_t nlink, link[4][2];                          /* and these ways (from, to) replace the one from a section to the next page */
     uint8_t loose;                                      /* the first page reached by teleporter only (0: none) */
@@ -132,6 +132,45 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
     [MM10 + 0] = {0x3a2a3bcau, 24, 21, 9, {11, 22}, {6, 14}, {13, 13, 13},
            {{2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {6, 3}, {6, 2}, {7, 2}, {8, 2}, {9, 2}, {10, 2}, {11, 2}, {11, 3}, {11, 4},
             {11, 5}, {12, 5}, {13, 5}, {14, 5}, {15, 5}, {16, 5}, {17, 5}, {18, 5}, {19, 5}, {20, 5}}, 1u << 9 | 1u << 10},
+    /* Pump Man (st02): down to (1, 5) and right to (7, 5), where the way forks: right over the falls (pages 21-31: (8, 5)-(11, 5), up, right,
+     * down) or down through the water (10-20: (7, 6)-(9, 9), (9, 8)-(12, 8), up); both come to (13, 7). Spawns (DOL $802F0DD8) (384, 592),
+     * (1920, 1280), (3712, 1728) */
+    [MM10 + 1] = {0x3c0741deu, 35, 32, 7, {9, 33}, {5, 11, 19, 25}, {10, 11, 11},
+           {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 5}, {3, 5}, {4, 5}, {5, 5}, {6, 5}, {7, 5}, {7, 6}, {7, 7}, {7, 8}, {7, 9},
+            {8, 9}, {9, 9}, {9, 8}, {10, 8}, {11, 8}, {12, 8}, {12, 7}, {8, 5}, {9, 5}, {10, 5}, {11, 5}, {11, 4}, {11, 3}, {12, 3},
+            {13, 3}, {13, 4}, {13, 5}, {13, 6}, {13, 7}, {14, 7}, {15, 7}}, 1ull << 8 | 1ull << 9 | 1ull << 16 | 1ull << 20, 4, {{9, 10}, {9, 21}, {20, 32}, {31, 32}}},
+    /* Chill Man (st03): right, down at x 6, right under the ice, up at x 10, right. Spawns ($802F1FC8) (640, 624), (2688, 1536), (4224, 624) */
+    [MM10 + 2] = {0x8dd8dab6u, 24, 21, 8, {12, 22}, {8, 13, 15}, {12, 13, 12},
+           {{2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {6, 3}, {6, 4}, {6, 5}, {6, 6}, {7, 6}, {8, 6}, {9, 6}, {10, 6}, {10, 5},
+            {10, 4}, {10, 3}, {10, 2}, {11, 2}, {12, 2}, {13, 2}, {14, 2}, {15, 2}, {16, 2}, {17, 2}}, 1ull << 11},
+    /* Commando Man (st04): right to (7, 2), where the way forks: down and along the bottom (pages 6-12) or right along the top and down (13-19);
+     * both come to (12, 5). Spawns ($802F1750) (640, 592), (3200, 1312), (7040, 1296) */
+    [MM10 + 3] = {0xe23fa97bu, 37, 34, 8, {20, 35}, {6, 17, 26}, {10, 13, 12},
+           {{2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {7, 3}, {7, 4}, {7, 5}, {8, 5}, {9, 5}, {10, 5}, {11, 5}, {8, 2},
+            {9, 2}, {10, 2}, {11, 2}, {12, 2}, {12, 3}, {12, 4}, {12, 5}, {13, 5}, {14, 5}, {15, 5}, {16, 5}, {17, 5}, {18, 5}, {19, 5},
+            {20, 5}, {21, 5}, {22, 5}, {23, 5}, {24, 5}, {25, 5}, {26, 5}, {27, 5}, {28, 5}}, 1ull << 5 | 1ull << 8 | 1ull << 12 | 1ull << 16 | 1ull << 24 | 1ull << 28 | 1ull << 29 | 1ull << 33, 4, {{5, 6}, {5, 13}, {12, 20}, {19, 20}}},
+    /* Sheep Man (st05): right, down at x 4, right, down at x 8 (the mini-boss is in (8, 6)), right, up by way of (10, 6), right, down at x 14.
+     * Spawns ($802F8508) (384, 384), (2432, 1760), (3968, 1760) */
+    [MM10 + 4] = {0xc72a6dddu, 29, 26, 9, {14, 27}, {6, 10, 15, 21}, {11, 13, 13},
+           {{1, 1}, {2, 1}, {3, 1}, {4, 1}, {4, 2}, {4, 3}, {4, 4}, {5, 4}, {6, 4}, {7, 4}, {8, 4}, {8, 5}, {8, 6}, {8, 7},
+            {9, 7}, {10, 7}, {11, 7}, {10, 6}, {11, 6}, {11, 5}, {11, 4}, {12, 4}, {13, 4}, {14, 4}, {14, 5}, {14, 6}, {14, 7}, {15, 7},
+            {16, 7}}, 1ull << 9, 1, {{16, 18}}},
+    /* Strike Man (st06): right, down at x 5 (the goal: (5, 4)), right, up at x 8, right, down at x 10 (the second goal), right, up at x 12, right.
+     * Spawns ($802F4158) (640, 624), (2176, 864), (4224, 544) */
+    [MM10 + 5] = {0x881540a4u, 26, 23, 3, {11, 24}, {6, 11, 19}, {12, 13, 7},
+           {{2, 2}, {3, 2}, {4, 2}, {5, 2}, {5, 3}, {5, 4}, {5, 5}, {6, 5}, {7, 5}, {8, 5}, {8, 4}, {8, 3}, {8, 2}, {9, 2},
+            {10, 2}, {10, 3}, {10, 4}, {11, 4}, {12, 4}, {12, 3}, {12, 2}, {13, 2}, {14, 2}, {15, 2}, {16, 2}, {17, 2}}, 1ull << 16},
+    /* Nitro Man (st07): three roads, each with a way up at its end, a fourth down, the shaft at x 17 and right. All 32 pages of a map bank.
+     * Spawns ($802F6568) (640, 1968), (2688, 848), (5248, 1968) */
+    [MM10 + 6] = {0x15032195u, 32, 29, 8, {13, 30}, {8, 18}, {12, 12, 12},
+           {{2, 8}, {3, 8}, {4, 8}, {4, 7}, {4, 6}, {5, 6}, {6, 6}, {7, 6}, {7, 5}, {7, 4}, {8, 4}, {9, 4}, {10, 4}, {10, 3},
+            {10, 2}, {11, 2}, {12, 2}, {13, 2}, {13, 3}, {14, 3}, {15, 3}, {16, 3}, {17, 3}, {17, 4}, {17, 5}, {17, 6}, {17, 7}, {17, 8},
+            {18, 8}, {19, 8}, {20, 8}, {21, 8}}},
+    /* Solar Man (st08): up at x 1, right through the mini-boss's room (6, 10), up at x 7, right, up at x 11, right.
+     * Spawns ($802E9978) (384, 3328), (1920, 2432), (3456, 592) */
+    [MM10 + 7] = {0x95e92a04u, 26, 23, 6, {10, 24}, {4, 12, 19}, {13, 13, 10},
+           {{1, 14}, {1, 13}, {1, 12}, {1, 11}, {1, 10}, {2, 10}, {3, 10}, {4, 10}, {5, 10}, {6, 10}, {7, 10}, {7, 9}, {7, 8}, {7, 7},
+            {8, 7}, {9, 7}, {10, 7}, {11, 7}, {11, 6}, {11, 5}, {11, 4}, {11, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}}, 1ull << 8 | 1ull << 9},
 };
 
 /* [E9] Endless Attack (st0d, MM9 stages 13-54 = crossover 89-130): MM9's segments (DOL $80268C20, 34) and boss arenas ($80268BC0, 8),
@@ -346,7 +385,7 @@ static int way_from(const Route *r, int l, int i)
     for (int n = 0; n < r->nlink; ++n) if (r->link[n][0] == l && !i--) return r->link[n][1];
     return own || i || l + 1 >= r->pages || is_door(r, l) || (r->loose && l + 1 >= r->loose) ? -1 : l + 1;
 }
-static uint32_t s_near[NST][M4_MAX_PAGES];              /* bit q: page q comes after or before page p: side by side, or a room change */
+static uint64_t s_near[NST][M4_MAX_PAGES];              /* bit q: page q comes after or before page p: side by side, or a room change */
 /* pages -> sections (a row of rooms scrolls; another grid row, a gate or a boss door starts a new one) and scroll objects:
  * one per single-page section, else its first (x $40, may scroll right) and last page (x $C0, left) */
 static int build_layout(int s)
@@ -360,8 +399,8 @@ static int build_layout(int s)
     for (int p = 0, n = 0; p < r->pages; ++p) {
         if (p && (r->at[p].y != r->at[p - 1].y || r->at[p].x != r->at[p - 1].x + 1 || (r->loose && p >= r->loose) || is_door(r, p - 1) || r->gates >> (p - 1) & 1)) ++n;
         L->section[p] = (int8_t)n; L->screen[p] = (int8_t)p; L->page_of[p] = (int8_t)p;
-        if (p && !(r->loose && p >= r->loose) && !r->nlink) { s_near[s][p] |= 1u << (p - 1); s_near[s][p - 1] |= 1u << p; }
-        else if (p && L->section[p - 1] == n) { s_near[s][p] |= 1u << (p - 1); s_near[s][p - 1] |= 1u << p; }
+        if (p && !(r->loose && p >= r->loose) && !r->nlink) { s_near[s][p] |= 1ull << (p - 1); s_near[s][p - 1] |= 1ull << p; }
+        else if (p && L->section[p - 1] == n) { s_near[s][p] |= 1ull << (p - 1); s_near[s][p - 1] |= 1ull << p; }
     }
     for (int cp = 0; cp < 2; ++cp) L->cp_trigger[cp] = L->cp_start[cp] = r->cp[cp];
     for (int f = 0, l; f < r->pages; f = l + 1) {
@@ -378,11 +417,12 @@ static int build_layout(int s)
         for (int a = 0; a < r->pages; ++a) {
             for (int i = 0, b; of[a] && (b = way_from(r, a, i)) >= 0; ++i) {
                 if (b == a + 1 && L->section[b] == L->section[a]) break;
-                const int dir = b == a + 1 && r->gates >> a & 1 ? 'R' : r->at[b].y < r->at[a].y ? 'U' : 'D';
+                const int dir = r->gates >> a & 1 && r->at[b].y == r->at[a].y && r->at[b].x == r->at[a].x + 1 ? 'R' :   /* ([MM10] a fork: a link to the right) */
+                                r->at[b].y < r->at[a].y ? 'U' : 'D';
                 if (!of[b] || (dir != 'R' && r->at[b].x != r->at[a].x)) return 0;
                 if (!pass) exit_to(of[a], dir, a, b);
                 else if (dir != 'R') exit_to(of[b], dir == 'D' ? 'U' : 'D', b, a);
-                s_near[s][a] |= 1u << b; s_near[s][b] |= 1u << a;
+                s_near[s][a] |= 1ull << b; s_near[s][b] |= 1ull << a;
             }
         }
     return 1;
@@ -408,9 +448,7 @@ static int add_tile(int s, const uint8_t *src, unsigned flips, const uint8_t slo
     return (*n)++;
 }
 
-/* an MM9 colour of the background. Its sky (11,18,31) is as near to $22 as to $21 in the select screen's table, but
- * shown, $22 is purple: $21 */
-static uint8_t bg_color(unsigned c) { return (c >> 1 & 0x7FFF) == (11u << 10 | 18u << 5 | 31u) ? 0x21 : mm6_select_mm9_color(c); }
+static uint8_t bg_color(unsigned c) { return mm6_select_mm9_color(c); }
 
 /* a BG row for each MM9 palette in need[page] (bit masks), by backtracking; clash[p] = palettes p may not share with */
 static int place(unsigned todo, const uint16_t clash[NPAL], int8_t row[NPAL])
@@ -599,6 +637,15 @@ static const uint8_t k_cblock10[4] = {0x54, 0x62, 0x66, 0x5C};
 static unsigned cblock10(unsigned b)                     /* the whole block's cell for a broken one's, 0 none */
 {
     return (b >= 0x54 && b < 0x58) || (b >= 0x5C && b < 0x60) ? b - 4 : b == 0x62 || b == 0x63 || b == 0x66 || b == 0x67 ? b - 2 : 0;
+}
+static int shutter10(int s, int p, int x, int y, unsigned b)
+{
+    const int n = s - MM10, side = x == 0 || x == 15;
+    if (k_route[s].door_page >= 0 && p >= k_route[s].door_page) return 0;
+    if (n == 7 && side && (p == 8 || p == 9 || p == 10)) return b >= 0x30 && b <= 0x3B;
+    if (n == 4 && (p == 11 || p == 12)) return y > 13 ? b >= 0x30 && b <= 0x33 : y < 2 && b >= 0x34 && b <= 0x37;
+    if (n == 5 && (p == 4 || p == 5 || p == 15 || p == 16)) return y > 13 ? (b >= 0x30 && b <= 0x33) || (b >= 0x50 && b <= 0x53) : y < 2 && ((b >= 0x34 && b <= 0x37) || (b >= 0x54 && b <= 0x57));
+    return 0;
 }
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
@@ -815,6 +862,9 @@ static int build_stage(int s)
                     const uint32_t ri = rroom < nroom ? be16(s0 + rooms + rroom * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + 1) * 2) : nblock;
                     if (li < nblock && ri < nblock && !(be16(s0 + attrs + li * 2) & 1) && !(be16(s0 + attrs + ri * 2) & 1)) c->attr &= M9_WATER;
                 }
+                /* [MM10] a mini-boss's shutters (blocks $10-$1B at a side, $30-$3B on Solar Man's stage; $30-$37, $50-$53 in a floor): open but
+                 * for the boss doors, until the mini-boss is there to shut them */
+                if (s > MM10 && shutter10(s, p, x, y, b)) c->attr &= M9_WATER;
                 block9[p][y][x] = b;
                 used9[p][y][x] = 0;
                 int pal = -1;

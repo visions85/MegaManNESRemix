@@ -318,11 +318,11 @@ static int build_stage(int s)
     /* MM6 has 32 pages: drop side rooms that lead nowhere */
     int total = 0;
     for (int i = 0; i < 16; ++i) if (S.keep[i]) total += nscreens(S.desc[i]);
-    for (int i = 15; i >= 0 && total > M4_MAX_PAGES; --i)
+    for (int i = 15; i >= 0 && total > M4_BANK_PAGES; --i)
         if (S.keep[i] && !LAST(i) && i != 0 && dead_end(&S, i)) {
             S.keep[i] = 0; total -= nscreens(S.desc[i]); L->dropped += nscreens(S.desc[i]);
         }
-    if (total > M4_MAX_PAGES) return 0;
+    if (total > M4_BANK_PAGES) return 0;
     int order[16], no = 0;
     for (int i = 0; i < 16; ++i) if (S.keep[i] && !LAST(i)) order[no++] = i;
     if (boss >= 0) order[no++] = boss;
