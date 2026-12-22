@@ -911,12 +911,13 @@ static int set_colours(int t, int g, uint8_t c[3])
         const uint8_t *m = map10(k_type[t].type, 0);
         for (unsigned q = 1; m && q < 16; ++q) if (m[q] == 4 * g + 1 + i) { n1 = q; break; }
         const uint8_t *f2 = f;
+        uint32_t pal2 = pal;
         if (n1 >= 16) {                                  /* [MM10] colour n1 - 16 of the next set (what he throws) */
             s_g10 = id10(k_type[t].id); f2 = part(F_FNT, k_type[t].set + 1u, &n); s_g10 = g10;
             if (!f2 || 20 + be16(f2 + 4) * 8u + 32 > n) return 0;
-            pal = 20 + be16(f2 + 4) * 8u; n1 -= 16;
+            pal2 = 20 + be16(f2 + 4) * 8u; n1 -= 16;
         }
-        const unsigned v = be16(f2 + pal + 2 * n1);
+        const unsigned v = be16(f2 + pal2 + 2 * n1);
         c[i] = mm6_select_mm9_color(v);
         if (k_type[t].type == T_FAKE) c[i] = fake_blue(c[i]);
     }
