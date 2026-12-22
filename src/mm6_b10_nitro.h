@@ -25,22 +25,30 @@
  * in 16 within 64 px / 128 px / farther, else the wheels; none more than twice running.
  * The wheels ($800EA160): arm up (frame 15) 17 frames, a wheel (16) and 31 frames' rest, the same with a second one, 31 frames.
  * The bike ($800E9464): a 40 px hop to 32 px from the room's edge away from Mega Man (gravity $40), 10 frames into a bike, 31
- * frames' revving with dust; then at $480 (Hard $500). Past Mega Man, or his braking distance (NITRO_BRAKE) from 32 px off the edge,
- * he brakes ($28 a frame, Hard $48) and comes back ($40, Hard $48, a frame faster), 0 / 1 / 2 times (4 / 6 / 6 in 16; Hard 0-4);
+ * frames' revving with dust; then at $480 (Hard $600). Past Mega Man, or his braking distance (NITRO_BRAKE) from 32 px off the edge,
+ * he brakes ($28 a frame, Hard $70) and comes back ($40, Hard $70, a frame faster), 0 / 1 / 2 times (4 / 6 / 6 in 16; Hard 2 / 3 / 4, 4 / 8 / 4);
  * the last run is on his back wheel, to the wall (11 px) and up it, at most $480. NITRO_BRAKE before 64 px from the top he
  * is himself again, slows down ($28) and drifts 16 px off the wall; in the air 17 frames' arm, two wheels, 17 frames, 30 more, down
  * on Mega Man's place (32 px from the edges at most), 9 frames, 31 frames.
  * Wheel Cutters (record $80303A20, $800E8134; set $44): 1 hp, 4 damage. The first falls $200 forwards, the second goes 96 px up
  * towards Mega Man; the wall's two fall 16 px to the wall and 154 px across. All bounce twice (2/3 of the speed), then roll ($20 a frame up to $3C0;
- * Hard $28, $400), up the wall likewise, and drop from the ceiling at Mega Man (at most 106 px across): that landing, or a second one, ends them.
- * Easy (no second wheel, no climb) is not here. phase = move << 4 | step; NITRO_DUST $80. */
+ * Hard $30, $480), up the wall likewise, and drop from the ceiling at Mega Man (at most 106 px across): that landing, or a second one, ends them.
+ * Hard is difficulty byte 3, the tables' last column (2 is never chosen); his code itself only asks for Easy. Easy (no second wheel, no climb) is not here. phase = move << 4 | step; NITRO_DUST $80. */
 enum { NITRO_INIT, NITRO_BIKE, NITRO_THROW, NITRO_DUST = 0x80 };
 enum { NITROM_FORM = MS_A, NITROM_TURNS };                        /* NITROM_FORM: NITROF_* while he drives; NITROM_TURNS: the ones left */
 enum { NITROF_RIDE, NITROF_BRAKE, NITROF_WHEELIE };
+static int nitro_rnd(const Obj *o)                        /* 0-15; the plain rnd() gave the same moves from run to run */
+{
+    int x, y; en_player_pos(&x, &y);
+    uint32_t v = (uint32_t)rnd(o) | (uint32_t)R(0xF3) << 8 | (uint32_t)R(0xE3) << 16;
+    v = (v ^ (uint32_t)x * 0x9E37u ^ (uint32_t)y * 0x6D2Bu ^ (uint32_t)o->x * 0x35u ^ (uint32_t)(o->hp << 5 | R(O_HP)) * 0x2F1Du) * 0x9E3779B1u;
+    v ^= v >> 15; v *= 0x85EBCA6Bu;
+    return (int)(v >> 28);
+}
 #define NITRO_HARD (s_mode >= 2)
-static int nitro_max(void) { return NITRO_HARD ? 0x500 : 0x480; }                     /* $80303C48 */
-static int nitro_acc(void) { return NITRO_HARD ? 0x48 : 0x40; }                       /* $80303C58 */
-static int nitro_dec(void) { return NITRO_HARD ? 0x48 : 0x28; }                       /* $80303C68 */
+static int nitro_max(void) { return NITRO_HARD ? 0x600 : 0x480; }                     /* $80303C48 */
+static int nitro_acc(void) { return NITRO_HARD ? 0x70 : 0x40; }                       /* $80303C58 */
+static int nitro_dec(void) { return NITRO_HARD ? 0x70 : 0x28; }                       /* $80303C68 */
 static int nitro_brake(void) { int d = 0; for (int v = nitro_max(); v > 0; v -= nitro_dec()) d += v - nitro_dec() / 2; return d; }   /* +$E0, 1/256 px */
 static int nitro_time(int h, int g)                          /* the frames (8.8) for h (1/256 px) with g a frame */
 {
@@ -60,7 +68,7 @@ static void nitro_wheel(const Obj *o, int how)
 }
 static void nitro_choose(Obj *o)
 {
-    const int d = abs(player_x() - px(o->x)), bike = (rnd(o) & 15) < (d <= 64 ? 6 : d <= 128 ? 8 : 10);
+    const int d = abs(player_x() - px(o->x)), bike = nitro_rnd(o) < (d <= 64 ? 6 : d <= 128 ? 8 : 10);
     const int mv = in_turn(bike ? NITRO_BIKE : NITRO_THROW, bike ? NITRO_THROW : NITRO_BIKE, 2);
     go(o, mv);
 }
@@ -74,7 +82,7 @@ static void nitro_dust(Obj *o)                               /* the exhaust behi
 }
 static void ai_nitro10(Obj *o)
 {
-    static const uint8_t turns[2][16] = {{0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2}, {1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4}};   /* $80303CB0, $80303CC0 */
+    static const uint8_t turns[2][16] = {{0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2}, {2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4}};   /* $80303CB0, $80303CD0 */
     if (o->phase >= NITRO_DUST) { nitro_dust(o); return; }
     uint8_t *m = sram();
     const int mv = o->phase >> 4, st = o->phase & 15, x0 = page_x(o), f3 = R(0xF3) / 3 & 1;
@@ -119,7 +127,7 @@ static void ai_nitro10(Obj *o)
         if (t >= 31) step(o);
         break;
     case NITRO_BIKE << 4 | 4:
-        m[NITROM_TURNS] = turns[NITRO_HARD][rnd(o) & 15];
+        m[NITROM_TURNS] = turns[NITRO_HARD][nitro_rnd(o)];
         m[NITROM_FORM] = m[NITROM_TURNS] ? NITROF_RIDE : NITROF_WHEELIE;
         o->vx = o->right ? nitro_max() : -nitro_max();
         SND10(SE10_EM_BIKE);
@@ -235,7 +243,7 @@ static int nitro_wall(const Obj *o, int x, int y) { return (x & 255) < 16 || (x 
 enum { NITROW_ROLL, NITROW_AIR, NITROW_CLIMB, NITROW_WAY = 3, NITROW_BOUNCE = 0x04, NITROW_BOUNCES = 0x0C, NITROW_WALL = 0x10, NITROW_FIRST = 0x20, NITROW_RIGHT = 0x40, NITROW_ON = 0x80 };
 static void ai_niwheel10(Obj *o)
 {
-    const int how = o->phase & 3, acc = NITRO_HARD ? 0x28 : 0x20, max = NITRO_HARD ? 0x400 : 0x3C0;   /* $80303A80, $80303A70 */
+    const int how = o->phase & 3, acc = NITRO_HARD ? 0x30 : 0x20, max = NITRO_HARD ? 0x480 : 0x3C0;   /* $80303A80, $80303A70 */
     if (!master_alive(T_NITRO10)) { o->fate = 2; return; }
     box(o, 1, 4, 12, 12);
     if (en_take_hits(o) == 2) { o->fate = 5; return; }
