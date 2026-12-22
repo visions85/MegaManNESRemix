@@ -18,6 +18,8 @@ int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, o
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set ([MM10] its: | MM6_EN9X_SET10) */
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
 int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
+void mm6_en10x_vent(unsigned v, int k, int x, int y, int *vx, int *vy, int *dir);   /* [MM10] Solar Man's flame vents, a pair placed at x, y: vent k's middle, on the surface; dir: it looks 0 up, 1 down, 2 right, 3 left */
+int mm6_en10x_vent_picture(int dir, uint8_t c[32][32]);  /* [MM10] its picture in NES colours (0 nothing) */
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
 int mm6_en9x_fake_portrait(uint8_t img[32][32]);         /* Fake Man for the stage select, NES colours; 0 = not there */
 const char *mm6_en9x_special_dir(void);                 /* the folder the DLC's special stage (wsc_sp0.bin, o182.bin, f182.bin) is in, NULL none */

@@ -168,7 +168,7 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
             {18, 8}, {19, 8}, {20, 8}, {21, 8}}},
     /* Solar Man (st08): up at x 1, right through the mini-boss's room (6, 10), up at x 7, right, up at x 11, right.
      * Spawns ($802E9978) (384, 3328), (1920, 2432), (3456, 592) */
-    [MM10 + 7] = {0x95e92a04u, 26, 23, 6, {10, 24}, {4, 12, 19}, {13, 13, 10},
+    [MM10 + 7] = {0x95e92a04u, 26, 23, 6, {10, 24}, {4, 12, 18, 21}, {13, 13, 10},
            {{1, 14}, {1, 13}, {1, 12}, {1, 11}, {1, 10}, {2, 10}, {3, 10}, {4, 10}, {5, 10}, {6, 10}, {7, 10}, {7, 9}, {7, 8}, {7, 7},
             {8, 7}, {9, 7}, {10, 7}, {11, 7}, {11, 6}, {11, 5}, {11, 4}, {11, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}}, 1ull << 8 | 1ull << 9},
 };
@@ -633,7 +633,7 @@ static void add_alt(int s, int cx, int cy, int group, unsigned block)   /* cx, c
 }
 /* [MM10] Blade Man's stage: the four blocks for the Commando Bomb (objects 02050F00-3, tables $80303640 / $80303688): the map
  * has them broken; the block numbers of the whole ones are 4 (2 x 2 cells) or 2 (1 x 2) lower */
-static const uint8_t k_cblock10[4] = {0x54, 0x62, 0x66, 0x5C};
+static const uint8_t k_cblock10[5] = {0x54, 0x62, 0x66, 0x5C, 0xB2};   /* (4: Solar Man's, 02050F04) */
 static unsigned cblock10(unsigned b)                     /* the whole block's cell for a broken one's, 0 none */
 {
     return (b >= 0x54 && b < 0x58) || (b >= 0x5C && b < 0x60) ? b - 4 : b == 0x62 || b == 0x63 || b == 0x66 || b == 0x67 ? b - 2 : 0;
@@ -753,6 +753,61 @@ static void build_flow(int s)
     if (full) fprintf(stderr, "[crossover] MM9 stage %d: no room for all the lava's tiles or colours\n", s + 1);
 }
 
+/* ---- [MM10] Solar Man's flame vents (objects 01050B00-0A, mm6_e10_solar.h): MM10 draws them as sprites, 32 x 24 px each in the
+ * floor, the ceiling or a wall; here their pixels go into the map's cells, in the BG colour row that is nearest (the metal's) */
+static void vent_cell(int s, int cx, int cy, const uint8_t c[32][32], int x0, int y0, int *full)
+{
+    for (int p = 0; p < k_route[s].pages; ++p) {
+        if (k_route[s].at[p].x != cx >> 4 || k_route[s].at[p].y != cy / ROOM_ROWS) continue;
+        Cell9 *cell = &s_cell[s][p][cy % ROOM_ROWS + 1][cx & 15];
+        const uint8_t *pal = s_pal[s][p];
+        uint8_t want[4][64];
+        int best = 0, bd = 0;
+        for (int q = 0; q < 4; ++q)
+            for (int i = 0; i < 64; ++i) {
+                const uint8_t *b = s_chr[s] + cell->tile[q] * 16 + (i >> 3);
+                const int v = (b[0] >> (7 - (i & 7)) & 1) | (b[8] >> (7 - (i & 7)) & 1) << 1;
+                const int x = cx * 16 + (q & 1) * 8 + (i & 7) - x0, y = cy * 16 + (q >> 1) * 8 + (i >> 3) - y0;
+                want[q][i] = x >= 0 && x < 32 && y >= 0 && y < 32 && c[y][x] ? c[y][x] : pal[cell->pal * 4 + v];
+            }
+        for (int r = 0; r < 4; ++r) {
+            int d = 0;
+            for (int i = 0; i < 256; ++i) {
+                int m = 1 << 30;
+                for (int k = 0; k < 4; ++k) { const int e = rgb_dist(want[i >> 6][i & 63], pal[r * 4 + k]); if (e < m) m = e; }
+                d += m >> 4;
+            }
+            if (!r || d < bd) { bd = d; best = r; }
+        }
+        for (int q = 0; q < 4; ++q) {
+            uint8_t t[64];
+            for (int i = 0; i < 64; ++i) {
+                int at = 0;
+                for (int k = 1; k < 4; ++k) if (rgb_dist(want[q][i], pal[best * 4 + k]) < rgb_dist(want[q][i], pal[best * 4 + at])) at = k;
+                t[i] = (uint8_t)at;
+            }
+            cell->tile[q] = (uint8_t)lava_tile(s, t, full);
+        }
+        cell->pal = (uint8_t)best;
+    }
+}
+static void build_vents(int s)
+{
+    int full = 0, x, y;
+    for (unsigned v = 0; v < 7; ++v)
+        for (int n = 0; mm6_en9x_place(s, 0x41050B00u + v, n, &x, &y); ++n)
+            for (int k = 0; k < 2; ++k) {
+                uint8_t c[32][32];
+                int vx, vy, dir;                         /* its middle on the surface */
+                mm6_en10x_vent(v, k, x, y, &vx, &vy, &dir);
+                const int x0 = dir == 2 ? vx - 24 : dir == 3 ? vx : vx - 16, y0 = dir == 0 ? vy : dir == 1 ? vy - 24 : vy - 16;
+                if (!mm6_en10x_vent_picture(dir, c)) return;
+                for (int cy = y0 >> 4; cy <= (y0 + (dir < 2 ? 23 : 31)) >> 4; ++cy)
+                    for (int cx = x0 >> 4; cx <= (x0 + (dir < 2 ? 31 : 23)) >> 4; ++cx) vent_cell(s, cx, cy, c, x0, y0, &full);
+            }
+    if (full) fprintf(stderr, "[crossover] MM10 stage 8: no room for all the flame vents' tiles\n");
+}
+
 static void build_cycles(int s);
 static uint8_t s_taken9;                                 /* [E9] (bits 8-15: numbers given to groups in this stage) */
 static int groups(int s, unsigned q, unsigned none, const uint8_t *pals, unsigned npals, const uint16_t in_pal[NPAL], uint8_t pal9[M4_MAX_PAGES][16][16],
@@ -846,6 +901,7 @@ static int build_stage(int s)
                 /* Hornet Man: blocks that MM9 places as objects, and writes into the map when they come into view */
                 for (int n = 0; n < nbaked; ++n)
                     if (baked[n][0] >> 4 == r->at[p].x * 16 + x && baked[n][1] >> 4 == gy * ROOM_ROWS + ry && b < nblock && be16(s0 + attrs + b * 2) != 0x31) { b = 0x150; s_breaks[p][y] |= (uint16_t)(1u << x); }
+                if (s == MM10 + 7 && (b == 0xB2 || b == 0xB3)) b -= 2;
                 if (s == MM10 && cblock10(b)) b = cblock10(b);   /* [MM10] the blocks MM10 writes into the map as they come into view */
                 if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
                 if (b >= nblock) return 0;
@@ -893,17 +949,20 @@ static int build_stage(int s)
         for (unsigned i = 0; s == 9 && i < sizeof k_paint / sizeof k_paint[0]; ++i)
             for (unsigned q = 0; q < k_paint[i].n; ++q) add_alt(s, k_paint[i].x + (int)q, k_paint[i].y, M9_SW_PAINT, k_paint[i].block + q);
     }
-    for (int k = 0; s == MM10 && k < 4; ++k) {           /* [MM10] ... and their cells broken, as the map has them */
+    for (int k = s == MM10 ? 0 : 4; (s == MM10 && k < 4) || (s == MM10 + 7 && k < 5); ++k) {           /* [MM10] ... and their cells broken, as the map has them */
         int x, y;
         if (!mm6_en9x_place(s, 0x42050F00u + (unsigned)k, 0, &x, &y)) continue;
-        for (int q = 0; q < (k == 1 || k == 2 ? 2 : 4); ++q) {
-            const int wide = k == 1 || k == 2 ? 1 : 2, cx = (x >> 4) + q % wide, cy = (y >> 4) + q / wide;
-            add_alt(s, cx, cy, 0x10 + k, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
+        for (int q = 0; q < (k == 1 || k == 2 || k == 4 ? 2 : 4); ++q) {
+            const int wide = k == 1 || k == 2 || k == 4 ? 1 : 2, cx = (x >> 4) + q % wide, cy = (y >> 4) + q / wide;
+            add_alt(s, cx, cy, 0x10 + k % 4, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
         }
     }
     int mx, my;                                          /* [MM10] the pits Commando Man's mines (01020900) blow: 3 x 5 cells, blocks $30-$3E */
     for (int i = 0; s == MM10 + 3 && mm6_en9x_place(s, 0x41020900u, i, &mx, &my); ++i)
         for (int q = 0; q < 15; ++q) add_alt(s, (mx >> 4) - 1 + q % 3, (my >> 4) + q / 3, M9_SW_PIT, 0x30 + (unsigned)q);
+    for (int k = 0; s == MM10 + 5 && k < 4; ++k)         /* [MM10] Strike Man: a locker shot open stays empty (block $A8 in the wet rooms, $277) */
+        for (int n = 0, x, y; mm6_en9x_place(s, 0x41021D00u + (unsigned)k, n, &x, &y); ++n)
+            add_alt(s, x >> 4, y >> 4, M9_SW_BLOCK, x >> 8 == 5 ? 0xA8 : 0x277);
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
         if (a->s != s) continue;
@@ -1006,6 +1065,7 @@ static int build_stage(int s)
         }
     if (s == 0) { build_lava(s); ntiles = s_ntiles[s]; }
     if (s == 8) { build_flow(s); ntiles = s_ntiles[s]; }
+    if (s == MM10 + 7) { build_vents(s); ntiles = s_ntiles[s]; }
     if (s == 9) s_free[s][25] |= 1;                      /* (the shark's first room: the corridor beside it is out of view then) */
     if (getenv("MM6X_LAYOUT")) {                        /* QA: the page / object plan */
         const M4Layout *L = &s_lay[s];
