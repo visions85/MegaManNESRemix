@@ -17,17 +17,21 @@
     case T_JOE10: return ai_joe10;
     case T_PUSH10: return ai_push10;
     case T_COUNT10: case T_COUNTS10: return ai_count10;
-    case T_CAR10: return ai_stub10;
+    case T_CAR10: return ai_car10;
 #endif
 #ifdef E10_TICK                                          /* case 6: tick_nitro(k); break; */
-
+    case 6: tick_nitro(k); break;
 #endif
 #ifdef E10_CODE
-/* A shot that meets a shield Mega Man is in front of: used up (MM10's flies off). 1 = one did. */
-static int shield10(Obj *o)
+/* A shot that meets a shield Mega Man is in front of, which reaches  px over the feet: used up (MM10's flies off). 1 = one did. */
+static int shield10(Obj *o, int top)
 {
     const uint8_t v = R(O_INBOX + o->slot);
     if (!v || v == 0x20 || v == 0x30 || v == 0x40 || (player_x() > px(o->x)) != o->right) return 0;
+    int low = -1;                                         /* which shot: the lowest beside it (none left: he fired at his own height) */
+    for (int s = 1; s < 8; ++s) if (R(O_TYPE + s) && abs(px(en_get_x(s)) - px(o->x)) < 32 && px(en_get_y(s)) > low && px(en_get_y(s)) < feet(o)) low = px(en_get_y(s));
+    if (low < 0) low = player_feet() - HEAD;
+    if (low < feet(o) - top) return 0;
     W(O_INBOX + o->slot, 0);
     SFX10(SE10_REFLECT, SE9_REFLECT, 0x27);
     return 1;
@@ -202,7 +206,7 @@ static void ai_joe10(Obj *o)
     int volleys = o->aux & 3, jumps = o->aux >> 2 & 3, hits = o->aux >> 4 & 7;
     box(o, 1, 3, 20, 24);
     if (o->vx && !--o->vx) hits = 0;
-    if (up && shield10(o)) {
+    if (up && shield10(o, 24)) {
         ++hits; o->vx = 18;
         if (hits >= 4) {
             hits = 0; o->aux |= 0x80; o->phase = JX_LOSE; o->timer = 30;
@@ -241,7 +245,7 @@ static void ai_joe10(Obj *o)
     o->aux = (o->aux & 0x80) | hits << 4 | jumps << 2 | volleys;
 }
 
-/* Pusher (PUSH_ZAKO 01021601; class $802F94E0: init $800D4F10; set $35; hp 12). Its hands in front stop shots; one pushes it back
+/* Pusher (PUSH_ZAKO 01021601; class $802F94E0: init $800D4F10; set $35; hp 12). Its hands in front, up to 31 px, stop shots; one pushes it back
  * ($160, - $20 a frame, then 15 frames). Every 10 frames it looks: Mega Man less than 80 px up or down of it, ahead and within
  * 160 px: 20 frames, then it charges at $200 (motion 5: frames 0-3; 3 ticks) until a wall, an edge, 128 px from its post
  * or he is behind it, and walks back at $C0 after 20 frames (motion 1: 6 ticks); behind it: it turns (motions 3, 4: frames 8, 9, 10; 3 ticks each) and
@@ -257,7 +261,7 @@ static void ai_push10(Obj *o)
 {
     if (o->phase == PZ_INIT) { const int i = placed(o); o->right = i >= 0 ? param(o, i) & 1 : 0; settle(o); o->vx = px(o->x); o->phase = PZ_LOOK; o->timer = 10; }
     box(o, 1, 5, 24, 40);
-    if (o->phase != PZ_TURN && shield10(o) && o->phase != PZ_PUSHED) { o->aux = o->phase == PZ_CHARGE || o->phase == PZ_READY ? PZ_READY : PZ_STAY; o->phase = PZ_PUSHED; o->timer = 0; }
+    if (o->phase != PZ_TURN && shield10(o, 31) && o->phase != PZ_PUSHED) { o->aux = o->phase == PZ_CHARGE || o->phase == PZ_READY ? PZ_READY : PZ_STAY; o->phase = PZ_PUSHED; o->timer = 0; }
     if (en_take_hits(o) == 2) return;
     fall10(o, 8);
     const int home = (uint16_t)o->vx, d = player_x() - px(o->x), dy = player_feet() - feet(o), ahead = (d > 0) == o->right;
@@ -358,5 +362,280 @@ static void ai_count10(Obj *o)
     en_hold(o, blank && o->phase == CB_LAST ? 42 + side : 14 * side + (o->phase == CB_WAIT ? 0 : 7) + (blank ? 0 : 1 + n));
     o->cls = 0x50; o->hitbox = (uint8_t)(tall ? en_hitbox(16, 24) : en_hitbox(24, 16)); o->right = 0;
     en_carry(o, ride, x0, y0);
+}
+
+/* Traffic (SMALL_CAR / BIG_CAR 04050C00-07; class $802F77C8: init $800C6288; set $2C): 00 / 04 buses to the left, 01 / 05 to the
+ * right, 02 / 06 trucks to the left, 03 / 07 to the right: the two ends of four roads, one manager a road. Every 196 frames
+ * (100, then the car's own wait) a car is made 64 px behind the road's end; it waits 96 frames, then drives at $380 to 64 px past
+ * the other end. Two of the road's signs (32 x 16, every 128 px, 8 px into the floor) show its way ahead of it (12 frames of
+ * every 20) and move on when it is 32 px past one; it hoots once ($B0) within 256 px of Mega Man. Its roof (46 px up; the truck's
+ * trailer 62) carries him; its front (5 damage) takes him, and it stops ($380, the truck $500, back, x $C0/256 a frame) and
+ * blows up (8 frames apart: 2 bursts, the truck 4). Shots bounce off it. A traffic light over the middle of each screen, blue: shot, it is
+ * red for 185 frames, then blinks (11 frames each, $B3) until 240: no new car, those not in sight are gone, the signs are blank.
+ * The cars are more than sprites can show (96 x 64), so all of it is drawn into the background, in BG row 1, which these rooms
+ * leave free, and row 2's blue-green (as the fort: mm6_blade10x.h); the objects are only boxes.
+ * Stage RAM NR_*: the road + 1; frames to the next car; the light's; three cars' ages (frames since made + 1, bit 15: has hooted);
+ * the one that crashed (+ 1), since when, where; cars were drawn; the camera's x.
+ * Boxes: phase CR_*, aux: the car (0-2). */
+enum { NR_ROAD, NR_TIMER, NR_LIGHT, NR_AGE, NR_CRASH = NR_AGE + 6, NR_CTIME, NR_CX, NR_DRAWN = NR_CX + 2, NR_CAM };
+enum { CR_INIT, CR_FRONT = 0x80, CR_ROOF, CR_CAB, CR_SHELL, CR_SHELL2, CR_BOOM, CR_LAMP };
+enum { NC_W = 112, NC_H = 64, NC_X = 56 };
+static const struct { uint8_t page, pages, big, right; } k_road[4] = {{4, 4, 0, 0}, {9, 4, 0, 1}, {14, 4, 1, 0}, {18, 5, 1, 1}};
+static int nit_age(const uint8_t *m, int i) { return (m[NR_AGE + 2 * i] | m[NR_AGE + 2 * i + 1] << 8) & 0x7FFF; }
+static void nit_set_age(uint8_t *m, int i, int a, int hoot) { m[NR_AGE + 2 * i] = (uint8_t)a; m[NR_AGE + 2 * i + 1] = (uint8_t)(a >> 8 | (hoot ? 0x80 : 0)); }
+/* car i's middle (world px) */
+static int nit_x(const uint8_t *m, int i)
+{
+    const int v = m[NR_ROAD] - 1, a = nit_age(m, i) - 1 - 96, far = a > 0 ? a * 7 / 2 : 0;
+    if (m[NR_CRASH] == i + 1) {
+        int d = 0;
+        for (int n = 0, sp = k_road[v].big ? 0x500 : 0x380; n < m[NR_CTIME]; ++n, sp = sp * 3 / 4) d += sp;
+        return (m[NR_CX] | m[NR_CX + 1] << 8) + (k_road[v].right ? -d : d) / 256;
+    }
+    return k_road[v].right ? k_road[v].page * 256 - 64 + far : (k_road[v].page + k_road[v].pages) * 256 - 16 + 64 - far;
+}
+static void ai_car10(Obj *o)
+{
+    uint8_t *m = sram();
+    const uint8_t v = R(O_INBOX + o->slot);
+    const int road = m[NR_ROAD] - 1, i = o->aux;
+    o->hidden = 1; en_hold(o, 0);
+    if (o->phase < CR_FRONT || road < 0) { harmless(o); o->fate = 2; return; }   /* (a placement: tick_nitro has the road) */
+    if (o->phase == CR_BOOM) { harmless(o); o->fate = 5; return; }
+    if (o->phase == CR_LAMP) {
+        box(o, 1, 0, 18, 16);
+        W(O_INBOX + o->slot, 0);
+        if (v && v != 0x20 && v != 0x30 && v != 0x40 && !m[NR_LIGHT]) { m[NR_LIGHT] = 240; SND10(SE10_SIGNAL); }
+        return;
+    }
+    if (i > 2 || !nit_age(m, i)) { harmless(o); o->fate = 2; return; }
+    const int big = k_road[road].big, dir = k_road[road].right ? 1 : -1, x = nit_x(m, i), f = 192;
+    if (m[NR_CRASH] == i + 1) {
+        if (o->phase == CR_FRONT && m[NR_CTIME] <= 2) return;   /* (his hit may come a frame later) */
+        harmless(o); o->fate = 2;
+        return;
+    }
+    const int32_t x0 = o->x, y0 = o->y;
+    const int ride = en_rider(o);
+    W(O_INBOX + o->slot, 0);
+    switch (o->phase) {
+    case CR_FRONT: {
+        static const int8_t bus[2][4] = {{29, -21, 12, 42}, {4, -21, 62, 42}}, truck[3][4] = {{36, -20, 29, 40}, {21, -28, 10, 58}, {47, -22, 8, 44}};   /* ahead, y, w, h */
+        int hx, hy, hit = 0; en_player_pos(&hx, &hy);
+        for (int n = 0; n < (big ? 3 : 2) && pl_alive(); ++n) {
+            const int8_t *b = big ? truck[n] : bus[n];
+            hit |= abs(hx - x - dir * b[0]) < b[2] / 2 + 8 && abs(hy - f - b[1]) < b[3] / 2 + HEAD;
+        }
+        harmless(o);
+        o->x = x * 256; o->y = (f - 24) * 256;
+        if (!hit || m[NR_CRASH]) return;
+        o->x = hx * 256; o->y = hy * 256; box(o, 0xD, 5, 8, 8);   /* (one box where he is) */
+        m[NR_CRASH] = (uint8_t)(i + 1); m[NR_CTIME] = 0; m[NR_CX] = (uint8_t)x; m[NR_CX + 1] = (uint8_t)(x >> 8);
+        return; }
+    case CR_ROOF: case CR_CAB:                            /* (its real box: mm6_en9x_platform) */
+        o->x = (x + (!big ? dir : o->phase == CR_CAB ? dir * 37 : -dir * 8)) * 256;
+        o->y = (f - (big && o->phase == CR_ROOF ? 62 : 46) + 4) * 256;
+        solid_box(o, CLS_ONEWAY, 64, 16);
+        en_carry(o, ride, x0, y0);
+        return;
+    case CR_SHELL: case CR_SHELL2:
+        o->x = (x + (!big ? 0 : o->phase == CR_SHELL ? -dir * 8 : dir * 37)) * 256;
+        o->y = (f - (big && o->phase == CR_SHELL ? 62 - 32 : big ? 24 : 46 - 32)) * 256;
+        if (big && o->phase == CR_SHELL2) solid_box(o, CLS_DEFLECT, 24, 48); else solid_box(o, CLS_DEFLECT, 64, 64);
+        return;
+    }
+}
+
+/* its pictures: 1 white, 2 orange, 3 a light or an arrow, 4 black */
+static uint8_t s_npic[4][NC_H][NC_W], s_nlamp[24][32], s_nsign[2][16][32], s_nnes[4];
+static int s_nmade, s_nwhere = -1;
+static void nit_codes(uint8_t *p, size_t n)
+{
+    static const uint8_t c2c[16] = {0, 1, 4, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 1, 2};
+    while (n--) { *p = c2c[*p & 15]; ++p; }
+}
+static int nit_pictures(void)
+{
+    if (s_nmade) return s_nmade > 0;
+    const int g10 = s_g10;
+    s_g10 = 1;
+    int ok = 1;
+    for (unsigned n = 0; n < 4; ++n) ok &= layout_put(0x2C, n, s_npic[n][0], NC_W, NC_H, NC_X, NC_H);
+    for (unsigned n = 0; n < 2; ++n) ok &= layout_put(0x2C, 4 + n, s_nsign[n][0], 32, 16, 16, 8);
+    ok = ok && layout_put(0x2C, 8, s_nlamp[0], 32, 24, 16, 24) && set_nes(0x2C, 14, &s_nnes[0]) && set_nes(0x2C, 15, &s_nnes[1]) && set_nes(0x2C, 5, &s_nnes[2]) && set_nes(0x2C, 4, &s_nnes[3]);
+    s_g10 = g10;
+    nit_codes((uint8_t *)s_npic, sizeof s_npic);
+    nit_codes((uint8_t *)s_nlamp, sizeof s_nlamp);
+    nit_codes((uint8_t *)s_nsign, sizeof s_nsign);
+    s_nmade = ok ? 1 : -1;
+    return ok;
+}
+typedef struct { const uint8_t *p; int w, h, ox, oy, x, y, flip; } NitPic;   /* w x h, its origin at ox, oy; there at world x, y */
+static uint8_t s_ntile[256][16];
+static int s_nused;
+/* the part of a picture in the 16x16 cells right of `left`, in BG row `row` with colours c3 (the stage's own, beside it, in the nearest) */
+static void nit_draw(int s, const NitPic *q, int left, int row, const uint8_t c3[3])
+{
+    const uint8_t *bg = mm6x9_chr(s);
+    const int x0 = q->flip ? q->x - (q->w - q->ox) : q->x - q->ox, y0 = q->y - q->oy;
+    for (int cy = y0 >> 4; cy <= (y0 + q->h - 1) >> 4; ++cy)
+        for (int cx = x0 >> 4; cx <= (x0 + q->w - 1) >> 4; ++cx) {
+            uint8_t tile[4], p;
+            int any = 0;
+            if (cx * 16 < left || cx * 16 > left + 264 || cy < 0 || mm6x9_cell(s, cx >> 4, cx & 15, cy, tile, &p) < 0) continue;
+            const uint8_t *pal = mm6x9_page_palette(s, cx >> 4);
+            uint8_t n[4][16] = {{0}};
+            for (int i = 0; i < 256; ++i) {
+                const int X = cx * 16 + (i & 15) - q->x, lx = (q->flip ? -1 - X : X) + q->ox, ly = cy * 16 + (i >> 4) - y0;
+                const int v0 = lx >= 0 && lx < q->w && ly >= 0 && ly < q->h ? q->p[ly * q->w + lx] : 0;
+                const int t = (i >> 7) * 2 + (i >> 3 & 1), yy = i >> 4 & 7, bit = 7 - (i & 7);
+                int v = v0 == 4 ? 0 : v0;
+                any |= v0;
+                if (!v0) {
+                    const uint8_t *b = bg + tile[t] * 16;
+                    const int c = (b[yy] >> bit & 1) | (b[yy + 8] >> bit & 1) << 1;
+                    v = c ? near_body(pal[p * 4 + c], c3) : 0;
+                } else if (row == 2 && v == 3) v = 1;     /* (the arrows: that row's first colour) */
+                n[t][yy] |= (uint8_t)((v & 1) << bit); n[t][yy + 8] |= (uint8_t)((v >> 1) << bit);
+            }
+            if (!any) continue;
+            for (int t = 0; t < 4; ++t) {
+                static const uint8_t none[16];
+                if (!memcmp(n[t], none, 16)) { tile[t] = 0; continue; }
+                int j = 0;
+                while (j < s_nused && memcmp(s_ntile[j], n[t], 16)) ++j;
+                if (j >= s_fnslot) { tile[t] = 0; continue; }
+                if (j == s_nused) memcpy(s_ntile[s_nused++], n[t], 16);
+                tile[t] = s_fslot[j];
+            }
+            en_put_cell(cx * 16, cy * 16, tile, row);
+        }
+}
+static void nit_scene(int k, int road)
+{
+    uint8_t *m = sram();
+    const int s = mm6x_x9_stage(k), page = R(0x57), cam = page << 8 | R(0x56), big = k_road[road].big, right = k_road[road].right;
+    const int moved = m[NR_CAM] != (uint8_t)cam, left = moved ? cam + 8 : cam - 4;   /* (scrolling: the left column is about to be the right one) */
+    size_t len = 0;
+    const uint8_t *chr = cyc_chr_ram(&len);
+    m[NR_CAM] = (uint8_t)cam;
+    if (!chr || len < 0x2000 || !nit_pictures() || !mm6x9_row_free(s, page, 1)) return;
+    if (s_nwhere != k * 256 + page) {                     /* other tiles are free here */
+        if (s_nwhere >> 8 == k) fort_restore(s); else memset(s_fdirty, 0, sizeof s_fdirty);
+        s_nwhere = k * 256 + page;
+    }
+    fort_slots(s, page);
+    s_nused = 0;
+    /* the light: blue, red, blinking at the end */
+    const int l = m[NR_LIGHT], red = l > 55 || (l && (55 - l) / 11 & 1);
+    const uint8_t c3[3] = {s_nnes[0], s_nnes[1], s_nnes[red ? 3 : 2]};
+    const uint8_t *row2 = mm6x9_page_palette(s, page) + 8;
+    put_colours(0x0365, c3);
+    if (mm6x9_row_free(s, page, 2)) put_colours(0x0369, row2 + 1);
+    mm6x9_lend_rows(page, 1u << 1 | (mm6x9_row_free(s, page, 2) ? 1u << 2 : 0));
+    /* the road as it is, where a car was */
+    if (m[NR_DRAWN])
+        for (int cx = (cam + 15 - (moved ? 0 : 19)) >> 4; cx <= (cam + 248) >> 4; ++cx)
+            for (int cy = 8; cy < 12; ++cy) {
+                uint8_t tile[4], p;
+                if (cx >= 0 && mm6x9_cell(s, cx >> 4, cx & 15, cy, tile, &p) >= 0) en_put_cell(cx * 16, cy * 16, tile, p);
+            }
+    m[NR_DRAWN] = 0;
+    for (int p = page; p < page + 2 && p < k_road[road].page + k_road[road].pages; ++p) {
+        const int y = road == 3 ? 32 : 48;
+        if (en_solid(en_tile(k, p * 256 + 128, y - 4))) continue;
+        const NitPic q = {s_nlamp[0], 32, 24, 16, 24, p * 256 + 128, y, 0};
+        nit_draw(s, &q, left, 1, c3);
+    }
+    /* the signs */
+    int sign[3], lit[3];
+    for (int i = 0; i < 3; ++i) {
+        const int a = nit_age(m, i), x = nit_x(m, i);
+        sign[i] = !a || m[NR_CRASH] == i + 1 ? -1 : right ? (x - 32 + 127) & ~127 : (x + 32) & ~127;
+        lit[i] = a % 20 < 12;
+    }
+    for (int x = (cam - 16) & ~127; x < cam + 272; x += 128) {
+        int show = l ? 2 : 0;
+        for (int i = 0; i < 3 && !l; ++i) if (sign[i] >= 0 && (x == sign[i] || x == sign[i] + (right ? 128 : -128))) show = lit[i] ? 1 : 2;
+        for (int cx = (x >> 4) - 1; cx <= x >> 4; ++cx) {
+            uint8_t tile[4], p;
+            if (cx < k_road[road].page * 16 || cx * 16 < left || mm6x9_cell(s, cx >> 4, cx & 15, 13, tile, &p) < 0) continue;
+            if (show) memset(tile, 0, sizeof tile);
+            en_put_cell(cx * 16, 13 * 16, tile, show ? 2 : p);
+        }
+        if (show != 1) continue;
+        const NitPic q = {s_nsign[right ? 0 : 1][0], 32, 16, 16, 8, x, 216, 0};
+        nit_draw(s, &q, left < k_road[road].page * 256 ? k_road[road].page * 256 : left, 2, row2 + 1);
+    }
+    for (int i = 0; i < 3; ++i) {
+        const int a = nit_age(m, i), x = nit_x(m, i);
+        if (a <= 96 || x < cam - 64 || x > cam + 256 + 64) continue;
+        const NitPic q = {s_npic[2 * big + (a / 6 & 1)][0], NC_W, NC_H, NC_X, NC_H, x, 192, right};
+        nit_draw(s, &q, left, 1, c3);
+        m[NR_DRAWN] = 1;
+    }
+    for (int j = 0; j < s_nused; ++j) {
+        const unsigned at = s_fslot[j] * 16u;
+        s_fdirty[s_fslot[j] >> 3] |= (uint8_t)(1u << (s_fslot[j] & 7));
+        if (memcmp(chr + at, s_ntile[j], 16)) for (unsigned b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(at + b), s_ntile[j][b]);
+    }
+}
+static void nit_need(int k, int phase, int aux, int x, int y)   /* a box of ours, if it is not there */
+{
+    for (int n = FIRST_SLOT; n <= LAST_SLOT; ++n) if (en_slot_kind(n) == T_CAR10 && R(O_PHASE + n) == phase && R(O_AUX + n) == aux) return;
+    const int n = en_spawn(k, T_CAR10, x, y, 0);
+    if (n >= 0) { W(O_PHASE + n, phase); W(O_AUX + n, aux); }
+}
+static void tick_nitro(int k)
+{
+    uint8_t *m = sram();
+    const int s = mm6x_x9_stage(k), page = R(0x57), cam = page << 8 | R(0x56);
+    int v = 0;
+    while (v < 4 && (page < k_road[v].page || page >= k_road[v].page + k_road[v].pages)) ++v;
+    if (v == 4 || R(0x51)) {
+        if (v == 4 && m[NR_ROAD]) memset(m, 0, EN_STAGE_RAM);
+        if (v == 4 && s_nwhere >= 0) { if (s_nwhere >> 8 == k) fort_restore(s); s_nwhere = -1; }
+        return;
+    }
+    if (m[NR_ROAD] != v + 1) { memset(m, 0, EN_STAGE_RAM); m[NR_ROAD] = (uint8_t)(v + 1); m[NR_TIMER] = 100; }
+    const int big = k_road[v].big, right = k_road[v].right, x9 = (k_road[v].page + k_road[v].pages) * 256 - 16;
+    if (m[NR_LIGHT]) {
+        const int l = m[NR_LIGHT]--;
+        if (l == 240)
+            for (int i = 0; i < 3; ++i) { const int x = nit_x(m, i); if (m[NR_CRASH] != i + 1 && (nit_age(m, i) <= 96 || x < cam - 64 || x > cam + 256 + 64)) nit_set_age(m, i, 0, 0); }
+        if (l <= 55 && l % 11 == 0) SND10(SE10_SIGNAL);
+        if (l == 1) m[NR_TIMER] = 100;
+    } else if (!--m[NR_TIMER]) {
+        for (int i = 0; i < 3; ++i) if (!nit_age(m, i)) { nit_set_age(m, i, 1, 0); break; }
+        m[NR_TIMER] = 100 + 96;
+    }
+    int hx, hy; en_player_pos(&hx, &hy);
+    for (int i = 0; i < 3; ++i) {
+        const int a = nit_age(m, i);
+        int hoot = m[NR_AGE + 2 * i + 1] >> 7;
+        if (!a) continue;
+        const int x = nit_x(m, i);
+        if (m[NR_CRASH] == i + 1) {
+            static const int8_t at[2][4][2] = {{{-25, -32}, {15, -8}, {-25, -8}, {15, -32}}, {{-32, -32}, {24, -16}, {-32, -8}, {24, -48}}};   /* $802F7A80 */
+            const int t = m[NR_CTIME]++, n = t >> 3;
+            if (!(t & 7) && n < (big ? 4 : 2)) {
+                const int b = en_spawn(k, T_CAR10, x + (right ? -1 : 1) * at[big][n][0], 192 + at[big][n][1], 0);
+                if (b >= 0) W(O_PHASE + b, CR_BOOM);
+                SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27);
+            }
+            if (t >= (big ? 32 : 16)) { m[NR_CRASH] = 0; nit_set_age(m, i, 0, 0); }
+            continue;
+        }
+        if (right ? x > x9 + 64 : x < k_road[v].page * 256 - 64) { nit_set_age(m, i, 0, 0); continue; }
+        if (!hoot && a > 96 && abs(hx - x) < 256 && (hx > x) == right && abs(hy - 180) < 128) { SND10(SE10_CAR_HORN); hoot = 1; }
+        nit_set_age(m, i, a + 1, hoot);
+        if (a > 96 && x > cam - 64 && x < cam + 256 + 64)
+            for (int p = CR_FRONT; p <= CR_SHELL2; ++p) if (big || (p != CR_CAB && p != CR_SHELL2)) nit_need(k, p, i, x, 168);
+    }
+    for (int p = page; p < page + 2 && p < k_road[v].page + k_road[v].pages; ++p) {
+        const int x = p * 256 + 128, y = v == 3 ? 32 : 48;
+        if (x > cam && x < cam + 256 && !en_solid(en_tile(k, x, y - 4))) nit_need(k, CR_LAMP, p, x, y - 6);
+    }
+    nit_scene(k, v);
 }
 #endif
