@@ -172,6 +172,32 @@ palette 3, $802EE980: $FFFE, $B83E).
 Testing: `MM6_WPN_MM10=1 MM6_WPN_EQUIP=58` (owned and equipped) in `~/mm10-remix-test/tb/` (fire on the ground and
 jumping at the stage's start) and `~/mm10-remix-test/tbb/` (against Blade Man: "[enemies] boss hit ... shot $E2").
 
+## The other seven weapons (59-65, 2026-12-22)
+
+`src/mm6_wpn10b.c`; costs, speeds, boxes, addresses and differences are in the comment at its top. Beating a master gives his weapon:
+
+| | Weapon | Master | Menu | What it does |
+|---|---|---|---|---|
+| 59 | Water Shield | Pump | W.SHIELD | eight bubbles round Mega Man; B again lets them go in a widening ring |
+| 60 | Chill Spike | Chill | C.SPIKE | an arc that sticks to floor, wall or ceiling as ice; an enemy it does not kill is frozen for 240 frames |
+| 61 | Commando Bomb | Commando | COM.BOMB | steered with the pad; on terrain flames run along the surface. Breaks what bombs break |
+| 62 | Thunder Wool | Sheep | T.WOOL | a rising cloud, then lightning down to the floor |
+| 63 | Rebound Striker | Strike | R.STRIKE | bounces, faster and stronger each time |
+| 64 | Wheel Cutter | Nitro | W.CUTTER | rolls and climbs; held against a wall it carries Mega Man up |
+| 65 | Solar Blaze | Solar | S.BLAZE | a ball that splits into two arcs |
+
+- Sprite sets $102-$108 (`mm6_en9x_weapon_chr`), pictures in the generator's `tens` list, colours from MM10's palettes ($802EE950; the wool's and the
+  blaze's yellow is $27, as $28 is green in our palette). The arc's middle, drawn twice in MM10, is drawn once (sprites on a line).
+- Frozen enemies use Ice Slasher's freeze: they stop where they are, also in the air (MM10's fall), and keep their colours. MM10 has the freeze on about 20 kinds, here
+  every enemy but bosses has it.
+- Saves: byte 116 has a bit for each (Sheep Man's seen). Savestates: record 112 bytes, 105 still loads by the code (not tried: the engine takes only states of the same build).
+- Copy Robot does not use 59, 61, 62 and 64.
+- Checked on screen: all seven fired, on floors and walls, the lift, steering, Blade Man's bomb blocks and Chill Man's ice, the menu, the award and weapon-get
+  screen after each of the seven masters; a savestate with each one out replayed pixel for pixel. Not checked: the sounds by ear, shields and ladders.
+  Each was also fired in a stage of another game (MM1-MM5, MM9). Water Shield's bubbles stay while Mega Man bursts, as Jewel Satellite's jewels do.
+
+Testing: `~/mm10-remix-test/w10/run.sh STAGE PAGE WEAPON OUT FRAMES EVERY`; `MM6_BOSS_HP=n` caps a boss's energy at his first hit (to see an award quickly).
+
 ## The other seven stages: terrain (2026-12-22)
 
 Pump, Chill, Commando, Sheep, Strike, Nitro and Solar Man's routes are in `k_route9` (`src/mm6_crossover9.c`) with their spawns, doors,
@@ -197,7 +223,7 @@ What each does, its record in the DOL and how it differs from MM10: `ENEMIES_pum
 Kinds in several stages: shield attacker and Big Eye (chill's file), SU-JI (pump's), countdown bombs (nitro's).
 
 Terrain that changes is switch cells (`add_alt`, 1024 for all stages; a full table is reported): groups 5 lockers, 8 `M9_SW_PIT` the mines' pits,
-9 `M10_SW_ICE` the ice, $10-$13 the bomb blocks, $40 on `M10_SW_CYBER` Sheep Man's vanishing sets. Stage RAM: chill's tick uses bytes 0-13,
+10 `M10_SW_ICE` the ice (9 is MM3's shutters), $10-$13 the bomb blocks, $40 on `M10_SW_CYBER` Sheep Man's vanishing sets. Stage RAM: chill's tick uses bytes 0-13,
 nitro's traffic and pump's water their own; a kind that lives in several stages must not use it.
 
 Not done: a play through each stage from start to end, the sounds by ear.

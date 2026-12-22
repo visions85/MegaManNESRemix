@@ -85,8 +85,9 @@ void mm6_weapons_mm1_set_magnet(int on);
  * whose weapon is won (save) */
 int mm6_weapons_mm9(void);
 void mm6_weapons_set_mm9(int mask);
-/* [MM10] weapons 58- (mm6_wpn10*.c), MM6_WEAPONS_MM10_FIRST + the stage slot: 58 Triple Blade. The mask of its bosses whose
- * weapon is won (bit = stage slot; savestates only so far: MM10 is not in the save file yet) */
+/* [MM10] weapons 58- (mm6_wpn10*.c), MM6_WEAPONS_MM10_FIRST + the stage slot: 58 Triple Blade, 59 Water Shield, 60 Chill
+ * Spike, 61 Commando Bomb, 62 Thunder Wool, 63 Rebound Striker, 64 Wheel Cutter, 65 Solar Blaze. The mask of its bosses whose
+ * weapon is won (bit = stage slot; save file byte 116, mm6_save.c) */
 #define MM6_WEAPONS_MM10_FIRST 58
 int mm6_weapons_mm10(void);
 void mm6_weapons_set_mm10(int mask);

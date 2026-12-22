@@ -150,7 +150,7 @@ static void tick_chill(int k)
     if (m[ICE_REST]) --m[ICE_REST];
     for (int s = 1; s <= 7; ++s) {
         const int t = R(O_TYPE + s), own = t >= 0x09 && t <= 0x0F;
-        if (!own && (t != 0x81 || m[ICE_REST])) continue;
+        if (!own && (t != 0x81 || m[ICE_REST] || mm6_weapons_selected() == 60)) continue;   /* (Chill Spike does nothing to it: MM10's weapons 5 and 6) */
         const int sx = px(en_get_x(s)), sy = px(en_get_y(s));
         for (int i = 0; i < s_nice10; ++i) {
             if (ice_broken10(i) || sx < ice_x10(i) || sx >= ice_x10(i) + 32 || sy < s_ice10[i].y || sy >= s_ice10[i].y + 32) continue;

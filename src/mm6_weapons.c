@@ -91,7 +91,7 @@ static const uint8_t *s_mm2, *s_mm3, *s_mm4, *s_mm5, *s_mm1;
  * weapon 32 + s5_cur, 0 none), the others' energies, Beat letter plates picked
  * up (bit j = letter j), $0699 kept while a scene reloads gfx (was RAM $06C6,
  * now W5_LIVE), and MM1's Magnet Beam picked up (s1_magnet) */
-#define SHARED_N 26                             /* (33-58) */
+#define SHARED_N 33                             /* (33-65) */
 static uint8_t s5_cur, s5_en[SHARED_N], s5_letters, s_stash, s1_magnet, s9_won, s10_won;   /* s9_won: [MM9] bosses whose weapon is won, bit = stage slot (mm6_weapons_mm9); s10_won: [MM10]'s (mm6_weapons_mm10) */
 /* MM1 Ice Slasher (savestate): frames each enemy slot 8-$15 stays frozen, and
  * the object type it was frozen as (a new object in the slot is not frozen) */
@@ -128,7 +128,7 @@ static uint16_t s_expl_ptr;
 static uint8_t s_expl_len, s_expl_frames;
 static int bank_of(int ki) { return ki >= WPN_KINDS1_FIRST ? 3 : ki >= WPN_KINDS5_FIRST ? 2 : ki >= WPN_KINDS4_FIRST; }
 static uint8_t alias_of(int ki) { static const uint8_t a[4] = {BANK_ALIAS, BANK4_ALIAS, BANK5_ALIAS, BANK1_ALIAS}; return a[bank_of(ki)]; }
-/* $0699 value of weapon k and back (k 1-22: $27 + k; 23-32: $45 + k; 33-58: $3E, s5_cur) */
+/* $0699 value of weapon k and back (k 1-22: $27 + k; 23-32: $45 + k; 33-65: $3E, s5_cur) */
 static int is_shared(int k) { return k >= MM6_WEAPONS_MM5_FIRST && k <= MM6_WEAPONS_MM5_FIRST + SHARED_N - 1 && k <= WPN_COUNT; }
 static int is5(int k) { return k >= MM6_WEAPONS_MM5_FIRST && k < MM6_WEAPONS_MM1_FIRST; }   /* MM5's own (33-42) */
 static int val_of(int k) { return k <= 22 ? 0x27 + k : is_shared(k) ? VAL5 : 0x45 + k; }
@@ -165,10 +165,11 @@ static const WpnDef *def_of(int k)
         mm6_wpn5_napalm, mm6_wpn5_crystal, mm6_wpn5_arrow, mm6_wpn5_beat, mm6_wpn1_cutter, mm6_wpn1_arm, mm6_wpn1_ice,
         mm6_wpn1_bomb, mm6_wpn1_fire, mm6_wpn1_thunder, mm6_wpn1_magnet, mm6_wpn9_concrete,
         mm6_wpn9_magma, mm6_wpn9_hornet, mm6_wpn9_hole, mm6_wpn9_tornado, mm6_wpn9_jewel, mm6_wpn9_trident, mm6_wpn9_plug,
-        mm6_wpn10_blade};
+        mm6_wpn10_blade, mm6_wpn10_shield, mm6_wpn10_spike, mm6_wpn10_bomb, mm6_wpn10_wool, mm6_wpn10_striker, mm6_wpn10_wheel,
+        mm6_wpn10_blaze};
     return k >= 1 && k <= WPN_COUNT && src_of(k) ? f[k - 1]() : NULL;
 }
-/* crossover weapon selected: 1-58, else 0 */
+/* crossover weapon selected: 1-65, else 0 */
 static int sel(void) { return s_on ? k_of(R(0x0699)) : 0; }
 static int s_tbl_k;
 static void boss_tables(int on);
@@ -987,7 +988,7 @@ void wpn_draw_frame(int k, int kind, int anim, int x, int y, int right)
 static int on_frame(uint16_t addr)
 {
     (void)addr;
-    /* QA: MM6_WPN_EQUIP=k (1-57) keeps weapon k equipped while the player is in play (routes
+    /* QA: MM6_WPN_EQUIP=k (1-65) keeps weapon k equipped while the player is in play (routes
      * cannot press L / R; owned weapons only: pair it with MM6_WPN_BEATEN) */
     const char *eq = s_on ? getenv("MM6_WPN_EQUIP") : NULL;
     if (eq) {
@@ -1129,7 +1130,7 @@ static void put(int row, int col, const uint8_t *t, int n) { cyc_mod_ciram_uploa
  * 0-4, column 1 = cells 5-9). Strip order (k_col_order): the Mega Buster alone (no game's: user, 2026-12-21),
  * MM1, MM2, MM3, MM4, MM5, MM6, MM9, MM10, then Rush + the items (Rush Coil / Jet / Marine, MM4's Wire / Balloon |
  * MM2's Items 1-3, MM5's Super Arrow and Beat). MM6's two columns keep its weapons in MM6's own cells, the
- * buster's (cell 0) empty, so its BEAT letter plates still sit over cell 9. Entries: 1-58 a crossover weapon,
+ * buster's (cell 0) empty, so its BEAT letter plates still sit over cell 9. Entries: 1-65 a crossover weapon,
  * NAT(n) MM6's own menu position n, 0 none. A column with nothing owned is left out (MM6's two go together,
  * kept while either has a weapon or a plate is out; the buster's partner, empty, only when the buster would be
  * alone). Left on the left column / Right on the right one scrolls one column
@@ -1155,7 +1156,7 @@ static const uint8_t k_strip[NCOLS][5] = {
     {0, NAT(1), NAT(2), NAT(3), NAT(4)}, {NAT(5), NAT(6), NAT(7), NAT(8), NAT(9)},        /* MM6 (its own cells; the buster's empty) */
     {17, 18, 19, 31, 32}, {20, 21, 22, 41, 42},                             /* Rush + items */
     {50, 51, 52, 53, 54}, {55, 56, 57, 0, 0},                                    /* MM9 */
-    {58, 0, 0, 0, 0}, {0, 0, 0, 0, 0},                                            /* MM10 */
+    {58, 59, 60, 61, 62}, {63, 64, 65, 0, 0},                                        /* MM10 */
     {NAT(0), 0, 0, 0, 0}, {0, 0, 0, 0, 0},                                        /* the Mega Buster, its empty partner (last: savestates hold column numbers) */
 };
 static const char *const k_col_name[NCOLS / 2] = {"MM1", "MM2", "MM3", "MM4", "MM5", "MM6", "RUSH", "MM9", "MM10", ""};
@@ -1752,8 +1753,10 @@ static int foe_ss_set(const uint8_t *in, int len)
  * (byte 0) is put back to MM6's own cells at the next menu hook (legacy_flush);
  * 92: + weapon 50's energy (88), won (89), the strip's columns 14-15 (90-91);
  * 99: + the energies of weapons 51-57 (92-98); byte 89 is the mask of MM9 bosses then;
- * 103: + weapon 58's energy (99), the mask of MM10 bosses (100), the strip's columns 16-17 (101-102). */
-#define SS_LEN 105
+ * 105: + weapon 58's energy (99), the mask of MM10 bosses (100), the strip's columns 16-19 (101-104);
+ * 112: + the energies of weapons 59-65 (105-111). */
+#define SS_LEN 112
+#define SS_LEN105 105
 #define SS_LEN99 99
 #define SS_LEN92 92
 #define SS_LEN88 88
@@ -1768,19 +1771,20 @@ static int ss_get(uint8_t *out, int cap)
     out[60] = s_view; out[61] = s_swapped; out[62] = s_pick; out[63] = s_ncols;
     memcpy(out + 64, s_nat, 10); memcpy(out + 74, s_cols, NCOLS14);
     out[88] = s5_en[17]; out[89] = s9_won; memcpy(out + 90, s_cols + NCOLS14, NCOLS16 - NCOLS14);
-    memcpy(out + SS_LEN92, s5_en + 18, SHARED_N - 18);           /* (92-99) */
+    memcpy(out + SS_LEN92, s5_en + 18, 8);           /* (92-99) */
     out[100] = s10_won; memcpy(out + 101, s_cols + NCOLS16, NCOLS - NCOLS16);
+    memcpy(out + SS_LEN105, s5_en + 26, SHARED_N - 26);
     return SS_LEN;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    if (len == SS_LEN || len == SS_LEN99 || len == SS_LEN92 || len == SS_LEN88) {   /* the strip: known columns, the view inside it */
-        const int nc = len == SS_LEN ? NCOLS : len != SS_LEN88 ? NCOLS16 : NCOLS14;
+    if (len == SS_LEN || len == SS_LEN105 || len == SS_LEN99 || len == SS_LEN92 || len == SS_LEN88) {   /* the strip: known columns, the view inside it */
+        const int nc = len >= SS_LEN105 ? NCOLS : len != SS_LEN88 ? NCOLS16 : NCOLS14;
         if (!in || in[63] > nc || in[61] > 1 || (in[63] && in[60] + 1 >= in[63])) return 0;
         for (int i = 0; i < in[63]; ++i) if (in[i < NCOLS14 ? 74 + i : i < NCOLS16 ? 76 + i : 85 + i] >= nc) return 0;
         if (len == SS_LEN92 && in[89] > 1) return 0;
     }
-    return !len || (in && (len == 11 || (len == 24 && in[12] <= 10) || ((len == 32 || len == SS_LEN60 || len == SS_LEN88 || len == SS_LEN92 || len == SS_LEN99 || len == SS_LEN) && in[12] <= (len == SS_LEN ? SHARED_N : SHARED_N - 1) && in[31] <= 1)) &&
+    return !len || (in && (len == 11 || (len == 24 && in[12] <= 10) || ((len == 32 || len == SS_LEN60 || len == SS_LEN88 || len == SS_LEN92 || len == SS_LEN99 || len == SS_LEN105 || len == SS_LEN) && in[12] <= (len == SS_LEN ? SHARED_N : len == SS_LEN105 ? 26 : 25) && in[31] <= 1)) &&
                     in[0] < NPAGES && in[1] <= WPN_COUNT);
 }
 static void reset5(void)
@@ -1803,8 +1807,9 @@ static int ss_set(const uint8_t *in, int len)
         memcpy(s_nat, in + 64, 10); memcpy(s_cols, in + 74, NCOLS14);
     }
     if (len >= SS_LEN92) { s5_en[17] = in[88]; s9_won = len == SS_LEN92 ? (in[89] ? 0x80 : 0) : in[89]; memcpy(s_cols + NCOLS14, in + 90, NCOLS16 - NCOLS14); }
-    if (len >= SS_LEN99) memcpy(s5_en + 18, in + SS_LEN92, SHARED_N - 1 - 18);
-    if (len == SS_LEN) { s5_en[SHARED_N - 1] = in[99]; s10_won = in[100]; memcpy(s_cols + NCOLS16, in + 101, NCOLS - NCOLS16); }
+    if (len >= SS_LEN99) memcpy(s5_en + 18, in + SS_LEN92, 7);
+    if (len >= SS_LEN105) { s5_en[25] = in[99]; s10_won = in[100]; memcpy(s_cols + NCOLS16, in + 101, NCOLS - NCOLS16); }
+    if (len == SS_LEN) memcpy(s5_en + 26, in + SS_LEN105, SHARED_N - 26);
     return 1;
 }
 

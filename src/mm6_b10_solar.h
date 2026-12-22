@@ -77,11 +77,11 @@ static int solar_canvas10(unsigned i, uint8_t c[EB_H][EB_W])
     return ok;
 }
 /* The weapon in Mega Man's hand is water or ice, for MM10's weapon id 4 (its best against him, damage 6): Bubble Lead, Rain Flush,
- * Water Wave, Ice Slasher, MM9's Laser Trident; MM6's Blizzard Attack by its hit (v). */
+ * Water Wave, Ice Slasher, MM9's Laser Trident, MM10's own Water Shield; MM6's Blizzard Attack by its hit (v). */
 static int so_water(uint8_t v)
 {
     const int k = mm6_weapons_selected();
-    return k == 4 || k == 24 || k == 34 || k == 45 || k == 56 || v >> 4 == 7;
+    return k == 4 || k == 24 || k == 34 || k == 45 || k == 56 || k == 59 || v >> 4 == 7;
 }
 static int so_doused(const Obj *o, uint8_t v, int w, int h)         /* a shot of such a weapon at a blaze (others go through) */
 {

@@ -47,14 +47,19 @@ MM10 code plays MM10's own effect ids (`mm6_music10.h` `SE10_*`, the table's ind
 |---|---|---|
 | select page | $2E cursor (cell changed), $2F choose | $80136398, $801361E8 |
 | Triple Blade | $02 throw, $3E reflected | $8007A9F8, $8007B06C |
+| Water Shield | $03 made, $04 let go | $8007B400 on |
+| Chill Spike | $05 throw, $06 sticks, $21 breaks, $29 an enemy freezes | $8007C390 on; $29 in each enemy's frozen state |
+| Commando Bomb | $16 fired, $08 turns, $07 blast | $8007DA98 on |
+| Thunder Wool | $09 thrown, $0A lightning | $8007F68C on |
+| Rebound Striker | $0B each kick and bounce | $80080BD0 on |
+| Wheel Cutter | $0C, $17 lands | $80081DD8 on |
+| Solar Blaze | $0D, $0E splits | $800B4C48 on |
 | Springer | $64 when it springs | $8003B8C0 |
 | flying axe | $4C into the floor | $8003C7E0 |
 | propeller gunner, cannon | $4F shot; the cannon's shell bursts $1F | $80097490, $800A20CC |
 | seesaw | $B2 turns over; $B3 each time its arrow lights while it blinks; $B4 goes back | $800AA974, $800AAF38, $800AAFA8 |
 | the Fort | $1F explosions, $4F tower cannons, $AC gate, $A7 its collapse (in its shaking step) | $800B9ECC..., $800BC26C, $800BBB30, $800BA254 |
 | Blade Man | $3F his blades (Normal's: $802F2720 has $98 / $3F / $99 by difficulty), $4E wall landing | $8009E6DC, $8009E024 |
-
-Not used: MM10's $29 (`SE_FREEZE`, Chill Spike's freeze on most enemies).
 
 ## Stage sounds: MM6's own, as MM9's or MM10's (`wii_stage_sound`, `src/mm6_music.c`)
 

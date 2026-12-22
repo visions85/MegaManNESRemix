@@ -1804,6 +1804,9 @@ int en_boss_hits(Obj *o)
      * iframes and chart picks (MM1: the mode's row; the refights keep the "MM1 Robot Masters" rows) */
     int st = o->stage;
     if (mm6x_is_wily1(st) && o->kd->game == 1 && o->kd->type >= 0x80 && o->kd->type < 0x86) o->stage = 32 + (o->kd->type - 0x80);
+    static int cap = -1;                                  /* QA: MM6_BOSS_HP=n caps a boss's energy at his first hit */
+    if (cap < 0) cap = getenv("MM6_BOSS_HP") ? atoi(getenv("MM6_BOSS_HP")) : 0;
+    if (cap > 0 && v && o->hp > cap) o->hp = cap;
     int hp = o->hp, r = boss_hits(o);
     o->stage = st;
     if (s_trace && v && hp != o->hp)

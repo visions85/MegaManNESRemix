@@ -22,7 +22,7 @@ columns $802F4E00; hit boxes $802F4E48 (his, 8 of them), $802F4CD8 (spike, wall,
 gives Easy one spike, Normal two, Hard three; the 5-spike leap is asked for by `== 3` alone ($800AECB0).
 
 Class byte (damage table $802EAEA0; his hurt box's 9th byte): **4**. His row
-($802EAFA8), weapon ids from 1: buster 1, full charge 3, id 13 3, ids 16, 18 and 22 2, id 19 **5**, the rest 1. Not in the weakness chart yet.
+($802EAFA8), weapon ids from 1: buster 1, full charge 3, id 13 3, ids 16, 18 and 22 2, id 19 **5**, the rest 1. The chart: MM10_WEAKNESS.md.
 
 ## Pictures and colours
 

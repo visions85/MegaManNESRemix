@@ -8,7 +8,7 @@ $800C52A4. Numbers: the comment above `ai_strike10`; tables $802F7404-$802F755F,
 | | |
 |---|---|
 | hp, touch | 28, 4; 20 frames without hits after one |
-| damage class | **7** (byte 8 of his hurt boxes): MM10's table gives weapon id 3, Triple Blade, 4, the buster 1, a full charge 3. Not in the weakness chart yet: Triple Blade does 1 here |
+| damage class | **7** (byte 8 of his hurt boxes): MM10's table gives weapon id 3, Triple Blade, 4, the buster 1, a full charge 3. The chart: MM10_WEAKNESS.md (Triple Blade 4) |
 | boxes (centre from the floor, size) | standing 11, 22 x 22; throwing 12, 23 x 23; hop 14, 20 x 24; ball 10, 19 x 19 (shots bounce); ball thrown 11 x 10 |
 | ball's damage | 2, then 3, 4, 5, 6, 7 after each bounce |
 | speeds | thrown $480 (Easy $3C0, Hard $500), 45 degrees = 181/256 of it on each axis |

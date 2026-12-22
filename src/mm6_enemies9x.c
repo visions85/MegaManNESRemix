@@ -390,15 +390,15 @@ const Mm2Tile *mm6_en9x_tile(unsigned i) { return i - MM6_EN9X_TBASE < s_nt ? &s
 const uint8_t *mm6_en9x_chr(void) { return s_chr; }
 
 /* The sprite sets of MM9's weapons, one after another (gen_weapon_data.py has the same order): Concrete Shot, then weapons
- * 51-57; then [MM10]'s (tile 117 on): Triple Blade. Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those
+ * 51-57; then [MM10]'s (tile 117 on), weapons 58-65. Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those
  * have MM6's other palette). Without MM10's files its tiles stay blank (its weapons are never won then) */
 const uint8_t *mm6_en9x_weapon_chr(void)
 {
-    static const struct { uint16_t set; uint8_t n, g10; } k[9] = {{0x108, 24, 0}, {0x101, 23, 0}, {0x102, 15, 0}, {0x103, 18, 0}, {0x104, 8, 0}, {0x105, 15, 0}, {0x106, 10, 0}, {0x107, 4, 0},
-                                                              {0x101, 28, 1}};
-    static uint8_t chr[145 * 16];
+    static const struct { uint16_t set; uint8_t n, g10; } k[16] = {{0x108, 24, 0}, {0x101, 23, 0}, {0x102, 15, 0}, {0x103, 18, 0}, {0x104, 8, 0}, {0x105, 15, 0}, {0x106, 10, 0}, {0x107, 4, 0},
+                                                              {0x101, 28, 1}, {0x102, 9, 1}, {0x103, 48, 1}, {0x104, 24, 1}, {0x105, 22, 1}, {0x106, 25, 1}, {0x107, 16, 1}, {0x108, 24, 1}};
+    static uint8_t chr[313 * 16];
     static int done;
-    for (int s = 0, base = 0; s < 9; base += k[s++].n) {
+    for (int s = 0, base = 0; s < 16; base += k[s++].n) {
         uint32_t n;
         const int g10 = s_g10;
         s_g10 = k[s].g10;

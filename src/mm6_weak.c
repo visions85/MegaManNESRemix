@@ -77,7 +77,7 @@ static const Weak k_weak[MM6_WEAK_BOSSES] = {
 static int game_of(int k)
 {
     return k >= 1 && k <= 8 ? 2 : k >= 9 && k <= 16 ? 3 : k >= 23 && k <= 30 ? 4 : k >= 33 && k <= 40 ? 5 :
-           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k == 58 ? 10 : 0;
+           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k >= 58 && k <= 65 ? 10 : 0;
 }
 /* [MM9] Every boss of MM1-MM6 (Robot Masters and castles) is weak to one MM9 weapon too, with the row's themed `dmg`.
  * The pick follows the row's theme: an MM6 Wind Storm row takes Tornado Blow (54), a Plant Barrier row Jewel Satellite
@@ -97,9 +97,24 @@ static int pick9(const Weak *b)
     default: return 0;
     }
 }
-/* [MM10] Triple Blade (58), the only MM10 weapon so far: a boss whose MM1 pick is Rolling Cutter or whose MM6 one is Silver
- * Tomahawk (cutting weapons) is weak to it too. The other themes wait for their MM10 weapons (MM10_WEAKNESS.md). */
-static int pick10(const Weak *b) { return b->pick[0] == 43 || b->pick[5] == 0xB ? 58 : 0; }
+/* [MM10] and to one MM10 weapon, by the same themes: Rolling Cutter or Silver Tomahawk -> Triple Blade (58); an MM6 Wind Storm
+ * row Wheel Cutter (64), a Plant Barrier row Water Shield (59); then Super Arm or Knight Crush -> Rebound Striker (63), Ice Slasher ->
+ * Chill Spike (60), or Water Shield where MM5's Water Wave is the pick too; Hyper Bomb -> Commando Bomb (61), Fire Storm ->
+ * Solar Blaze (65), Thunder Beam -> Thunder Wool (62); no MM1 pick: Yamato -> Wheel Cutter, Blizzard -> Chill Spike,
+ * Flame -> Solar Blaze, Centaur -> Thunder Wool. The chart: tools/crossover/mm10/MM10_WEAKNESS.md. */
+static int pick10(const Weak *b)
+{
+    if (b->pick[0] == 43 || b->pick[5] == 0xB) return 58;
+    switch (b->pick[5]) { case 0x6: return 64; case 0x9: return 59; default: break; }
+    switch (b->pick[0]) {
+    case 44: return 63; case 45: return b->pick[4] == 34 ? 59 : 60; case 46: return 61; case 47: return 65; case 48: return 62;
+    default: break;
+    }
+    switch (b->pick[5]) {
+    case 0x5: return 64; case 0x7: return 60; case 0x8: return 65; case 0xA: return 63; case 0xC: return 62;
+    default: return 0;
+    }
+}
 /* the row's pick for game g (1-6, 9, 10) */
 static int pick_of(const Weak *b, int g) { return g == 10 ? pick10(b) : g == 9 ? pick9(b) : g >= 1 && g <= 6 ? b->pick[g - 1] : 0; }
 static int own_game(int boss) { return boss < 32 ? 2 + boss / 8 : boss < MM6_WEAK_MM6 ? 1 : 6; }
@@ -157,7 +172,18 @@ int mm6_weak_hit(int stage, uint8_t v)
         int k = mm6_weapons_selected(), d = k <= 57 ? k_dmg9[row9(stage)][k - 50] : 1;
         return k == 51 && d == 2 && (v & 0x0F) >= 3 ? 4 : d;   /* Hornet Man: the charged bazooka 4 */
     }
-    if (w == 0xE && is_mm10(stage) && mm6_weapons_selected() == 58) return stage == MM10_FIRST + 5 ? 4 : 1;   /* MM10's own weapon: MM10's table */
+    if (w == 0xE && is_mm10(stage) && game_of(mm6_weapons_selected()) == 10) {   /* MM10's own weapon: MM10's table ($802EAEA0), by stage slot and weapon - 58 */
+        static const uint8_t k_dmg10[8][8] = {
+            /*              Blade Shield Spike Bomb Wool Striker Wheel Blaze (Spike: its ice, Bomb: its blast, Wool: its lightning) */
+            /* Blade    */ {1, 1, 1, 5, 1, 1, 1, 1}, /* Pump     */ {1, 1, 1, 2, 5, 1, 1, 1},
+            /* Chill    */ {1, 1, 1, 1, 1, 1, 1, 3}, /* Commando */ {1, 1, 1, 1, 1, 1, 4, 1},
+            /* Sheep    */ {1, 1, 1, 1, 1, 3, 1, 1}, /* Strike   */ {4, 1, 1, 1, 1, 1, 2, 1},
+            /* Nitro    */ {1, 1, 5, 2, 2, 1, 1, 1}, /* Solar    */ {1, 6, 1, 1, 1, 1, 1, 1}};
+        const int s10 = stage - MM10_FIRST, k = mm6_weapons_selected() - 58, p = v & 0x0F;
+        if ((k == 2 && p < 3) || (k == 4 && p < 4)) return 1;      /* the flying spike, the cloud */
+        if (k == 3 && p < 4) return s10 == 0 ? 2 : 1;              /* the bomb itself */
+        return k_dmg10[s10][k] + (k == 5 && s10 == 4 && p > 2 ? p - 2 : 0);   /* Sheep Man: 1 more a bounce ($80058374) */
+    }
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);
         return g && g != own && pick_of(b, g) == k ? b->dmg : -1;

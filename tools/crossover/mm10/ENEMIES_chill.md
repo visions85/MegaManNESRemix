@@ -24,9 +24,10 @@ bits for the pages about the camera each frame.
 Used memory: stage RAM bytes 0-13, and $0670, $0683, $067E, $067F (MM4's random number bytes).
 
 Differences:
-- MM10's two weapons (ids 5 and 6) that do nothing to a block are not told apart: every weapon counts.
+- MM10's Chill Spike (ids 5 and 6) does nothing to a block, as in MM10; every other weapon counts.
 - MM6's own shots are used up. Other games' weapons go on, and count again after 16 frames: one that stays on a block (a Crash Bomb
   stuck to it) cracks and then breaks it before it explodes.
 - With no free object slot a cracked block breaks at once, not after 10 frames, and pieces may be missing.
 
-Not checked in a run: an explosion on a whole block (on a cracked one it was seen), and the sounds by ear.
+An explosion breaks a whole block (seen with the Commando Bomb). Until 2026-12-22 the group had number 9, MM3's shutters' (`SW_SHUT3`), whose cells
+share ids by picture: breaking one block blanked every block on the screen. Not checked: the sounds by ear.

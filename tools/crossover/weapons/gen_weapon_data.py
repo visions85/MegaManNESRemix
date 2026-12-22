@@ -467,10 +467,49 @@ def main():
     # MM10 weapons 58-, as MM9's (game 9: mm6_en9x_weapon_chr, MM10's sets after MM9's 117 tiles), kind types 9 on.
     # 58 Triple Blade (set $101, 28 tiles): frames 0 level (MM10 frame 1), 1 / 2 16.9 / 33.75 degrees up (3, 0), 3 / 4
     # down (4, 2); two tile sets, the ground's fan and the air's (one volley at a time: mm6_wpn10.c's tileset()).
+    def corner(t):                                  # a ball whose quarters mirror its top left one
+        return [(t, 1, 1, 0, -8, -8), (t, 1, 1, H, 0, -8), (t, 1, 1, V, -8, 0), (t, 1, 1, HV, 0, 0)]
+    flames = [[(16, -6), (17, -14)], [(16, -6), (17, -10)], [(16, -20), (17, -28), (18, -12), (19, -6)],
+              [(16, -35), (17, -43), (18, -27), (19, -19), (19, -6), (19, -13)]]
+    flames4 = [[(16, -14), (17, -6)], [(16, -10), (17, -6)], [(16, -26), (17, -18), (18, -10), (19, -6)],
+               [(16, -41), (17, -33), (18, -25), (19, -6), (19, -12), (19, -18)]]
     tens = [
         ("T.BLADE", (0x0F, 0x20, 0x14), 117, [[(24, 2, 1, 0, -8, -4)], [(8, 2, 2, 0, -8, -8)], [(0, 2, 2, 0, -8, -8)],
                                                [(12, 2, 2, 0, -8, -7)], [(4, 2, 2, 0, -8, -8)]],
             [[24, 25] + list(range(8, 12)) + list(range(0, 4)), [24, 25] + list(range(12, 16)) + list(range(4, 8))], [(0, 2, 2, 0, -8, -8)]),
+        # 59-65: sets $102-$108. Colours: MM10's palettes $802EE950, picked by weapon index ($802EADF0). Many of their tiles are
+        # mirrored copies of others: only one of each is used (MM10 frame = its number in the set).
+        # 59 Water Shield: 0 a bubble (0), 1 it pops (1); drawn eight times by mm6_wpn10b.c
+        ("W.SHIELD", (0x0F, 0x31, 0x11), 145, [[(8, 1, 1, 0, -4, -4)], [(0, 2, 2, 0, -8, -8)]], [[8, 0, 1, 2, 3]], [(4, 2, 2, 0, -8, -8)]),
+        # 60 Chill Spike: 0-2 flying (0-2); on a floor 3 forming, 4 ice (4, 3); on a wall 5, 6 (6, 5); 7, 8 its shards (7, 8: the
+        # first two tiles of every set); under a ceiling 9, 10 (4, 3 upside down)
+        ("C.SPIKE", (0x0F, 0x3C, 0x1C), 154, [[(t, 2, 2, 0, -6, -8)] for t in (0, 4, 8)] + [
+            [(42, 2, 1, 0, -12, -6), (42, 2, 1, 0, -4, -6)], [(38, 1, 2, 0, 4, -7), (12, 2, 2, 0, -12, -7)],
+            [(36, 1, 2, 0, -2, -4), (36, 1, 2, 0, -2, -12)], [(40, 2, 1, 0, -8, 4), (16, 2, 2, 0, -8, -12)],
+            [(45, 1, 1, 0, -4, -3)], [(46, 1, 1, 0, -4, -3)],
+            [(42, 2, 1, V, -12, -2), (42, 2, 1, V, -4, -2)], [(38, 1, 2, V, 4, -9), (12, 2, 2, V, -12, -9)]],
+            [[45, 46] + list(range(12)), [45, 46, 12, 13, 14, 15, 38, 39, 42, 43], [45, 46, 16, 17, 18, 19, 36, 37, 40, 41]], [(0, 2, 2, 0, -8, -8)]),
+        # 61 Commando Bomb: 0 level, 1 up, 2 down (0, 1); its flames 3-6 up from a floor (2-5), 7-10 left (6-9), 11-14 down
+        ("COM.BOMB", (0x0F, 0x10, 0x16), 202, [[(0, 2, 2, 0, -8, -8)], [(4, 2, 2, 0, -8, -8)], [(4, 2, 2, V, -8, -8)]] + [
+            [(t, 1, 1, 0, -4, y) for t, y in f] for f in flames] + [[(t + 4, 1, 1, 0, y - 2, -4) for t, y in f] for f in flames4] + [
+            [(t, 1, 1, V, -4, -y - 8) for t, y in f] for f in flames],
+            [list(range(8)), list(range(16, 24))], [(0, 2, 2, 0, -8, -8)]),
+        # 62 Thunder Wool: 0-3 (0-3; the sparks of 2 and 3), 4, 5 dark (4, 5), 6, 7 as 2, 3 with one spark tile (while lightning
+        # runs: 16 tiles else), 8, 9 the lightning's splash (14, 15); tiles 9-12 of set 1 are its column, drawn by mm6_wpn10b.c
+        ("T.WOOL", (0x0F, 0x27, 0x00), 226, [[(0, 2, 2, 0, -8, -8)], [(0, 2, 2, H, -8, -8)],
+            [(21, 1, 1, 0, -8, 0), (20, 1, 1, 0, 0, -8), (0, 2, 2, 0, -8, -8)], [(21, 1, 1, H, 0, 0), (20, 1, 1, H, -8, -8), (0, 2, 2, H, -8, -8)],
+            [(4, 2, 2, 0, -8, -8)], [(4, 2, 2, H, -8, -8)],
+            [(20, 1, 1, HV, -8, 0), (20, 1, 1, 0, 0, -8), (0, 2, 2, 0, -8, -8)], [(20, 1, 1, V, 0, 0), (20, 1, 1, H, -8, -8), (0, 2, 2, H, -8, -8)],
+            [(16, 2, 1, 0, -8, -8), (16, 2, 1, HV, -8, 0)], [(16, 2, 1, V, -8, 0), (16, 2, 1, H, -8, -8)]],
+            [list(range(8)) + [20, 21], list(range(8)) + [20, 8, 9, 10, 11, 16, 17]], [(0, 2, 2, 0, -8, -8)]),
+        # 63 Rebound Striker: 0-3 (0-3; 1 and 3 with a glint), 4-7 fast (4-7)
+        ("R.STRIKE", (0x0F, 0x25, 0x14), 248, [corner(0), [(24, 1, 1, 0, -4, -4)] + corner(0), corner(4), [(24, 1, 1, 0, -4, -4)] + corner(4),
+            corner(8), corner(8), corner(16), corner(20)], [[0, 4, 8, 16, 20, 24]], corner(0)),
+        # 64 Wheel Cutter: 0, 1 (0, 2)
+        ("W.CUTTER", (0x0F, 0x20, 0x00), 273, [[(0, 2, 2, 0, -8, -8)], [(8, 2, 1, 0, -8, -8), (8, 2, 1, HV, -8, 0)]], [[0, 1, 2, 3, 8, 9]], [(0, 2, 2, 0, -8, -8)]),
+        # 65 Solar Blaze: 0, 1 the ball (4, 5), 2, 3 half of it (1, 3; MM10 draws their symmetrical middle twice)
+        ("S.BLAZE", (0x0F, 0x27, 0x16), 289, [[(8, 2, 2, 0, -8, -8)], [(12, 2, 2, 0, -8, -8)]] + [[(t, 2, 2, 0, -10, -12), (t, 2, 1, V, -10, 4)] for t in (0, 4)],
+            [list(range(8, 16)), list(range(8))], [(8, 2, 2, 0, -8, -8)]),
     ]
     for n10, (name, pal, base, frs, tsets, icon) in enumerate(tens):
         first_kind, first_frame, first_set = len(kinds), len(frames), len(sets)
@@ -505,7 +544,7 @@ def main():
         "    uint8_t kind, nkinds;              /* k_wpn_kind range */",
         "    uint8_t ntiles; uint32_t tile[%d]; /* ROM offsets of tiles $71.. (MM2 PRG / MM3 PRG+CHR / MM4 PRG) */" % NTILES,
         "    uint8_t pal[3];                    /* Mega Man's sprite palette 0 colours 1-3 */",
-        "    uint8_t icon, nicon;               /* k_wpn_icon range */",
+        "    uint16_t icon; uint8_t nicon;      /* k_wpn_icon range */",
         "    uint8_t game;                      /* 1 MM1, 2 MM2, 3 MM3, 4 MM4, 5 MM5, 9 MM9 */",
         "    uint32_t pal_off;                  /* MM5: ROM offset of the 3 colours (pal[] unused) */",
         "    uint8_t set, nsets;                /* MM5 / MM1: k_wpn_set range (tile sets; set 0 = tile[]) */",
@@ -532,7 +571,8 @@ def main():
         " * MM1 weapons 43-49: Cutter, Super Arm, Ice, Bomb, Fire, Thunder, Magnet;",
         " * MM9 weapons 50-57: Concrete Shot, Magma Bazooka, Hornet Chaser, Black Hole Bomb, Tornado Blow, Jewel Satellite,",
         " * Laser Trident, Plug Ball (tile offsets: mm6_en9x_weapon_chr);",
-        " * MM10 weapons 58-: Triple Blade (as MM9's: mm6_en9x_weapon_chr from tile 117) */",
+        " * MM10 weapons 58-65: Triple Blade, Water Shield, Chill Spike, Commando Bomb, Thunder Wool, Rebound Striker, Wheel Cutter,",
+        " * Solar Blaze (as MM9's: mm6_en9x_weapon_chr from tile 117) */",
         "#define WPN_COUNT %d" % len(infos),
         "/* Rush Marine's ridden sets: ROM offsets of MM6 sprite tiles WPN_RIDE_FIRST.. */",
         "#define WPN_RIDE_FIRST 0x%02X" % RIDE_FIRST,
