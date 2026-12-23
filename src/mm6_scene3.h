@@ -30,4 +30,5 @@ void mm6_scene3_frame(uint32_t frame);   /* frame_end (mm6_crossover_frame): upl
 /* [SL] MM3's stage select from the ROM (mm6_sellook3.c): layout 1 / 4 of bank $13 into nt ($2000 + attributes), the
  * CHR banks (bg1 = $E9: $7E faces, $74 Doc Robot, $76 none; chr may be NULL), the select's colours (pal may be NULL) */
 int mm6_scene3_select_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], int layout, uint8_t bg1);
+int mm6_scene3_castle_screen(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32], uint8_t oam[40]);   /* [INTRO] the Wily map's castle */
 #endif

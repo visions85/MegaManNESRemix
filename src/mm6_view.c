@@ -206,6 +206,7 @@ int mm6_select_paint(uint32_t *out,int width,int origin);      /* mm6_select.c: 
 int mm6_scene9_paint(uint32_t *out,int width,int origin);      /* mm6_scene9.c: [MM9] the castle map and the ending; NULL: any on screen? */
 int mm6_end9_paint(uint32_t *out,int width,int origin);        /* mm6_end9.c: [E9] Endless Attack's screen count; NULL: on screen? */
 int mm6_wget_bass_paint(uint32_t *out,int width,int origin);  /* mm6_wget_bass.c: [BASS] his picture on a weapon-get screen; NULL: on screen? */
+int mm6_remix_paint(uint32_t *out,int width,int origin);      /* mm6_remix.c: [INTRO] the remix's intro; NULL: on screen? */
 static int s_overlay;                                          /* bit 0 the skip icon, bit 1 the MM9 select page, bit 2 MM9's scenes, bit 3 Endless's count */
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx);
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
@@ -219,7 +220,8 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int wide=H==240 && W>256 && mm6_menu_wide_paint(NULL,0,0);        /* [WIDE] the pause menu over the whole picture */
     int theme=H==240 && mm6_menu_theme_showing(),options=H==240 && mm6_options_paint(NULL,0,0);   /* [THEME] */
     int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !menu && !wide && !theme && !options) || H!=240)return r;
+    int intro=(s_overlay&32) && H==240 && mm6_remix_paint(NULL,0,0);
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !menu && !wide && !theme && !options) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -232,6 +234,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(scene)mm6_scene9_paint(out,W,origin);
     if(count)mm6_end9_paint(out,W,origin);
     if(won)mm6_wget_bass_paint(out,W,origin);
+    if(intro)mm6_remix_paint(out,W,origin);
     if(menu)mm6_bass_menu_paint(out,W,origin);
     if(theme)mm6_menu_theme_paint(out,W,origin);
     if(wide)mm6_menu_wide_paint(out,W,origin);
@@ -311,6 +314,7 @@ void mm6_view_overlay_select(int on){overlay(2,on);}      /* mm6_select.c: the M
 void mm6_view_overlay_scene9(int on){overlay(4,on);}      /* mm6_scene9.c: a scene is on */
 void mm6_view_overlay_end9(int on){if(!!(s_overlay&8)!=!!on)overlay(8,on);}   /* mm6_end9.c: a run is on */
 void mm6_view_overlay_wget(int on){if(!!(s_overlay&16)!=!!on)overlay(16,on);}   /* mm6_wget_bass.c */
+void mm6_view_overlay_remix(int on){if(!!(s_overlay&32)!=!!on)overlay(32,on);}   /* mm6_remix.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}
 void mm6_view_no_flicker(int enabled){s_no_flicker=enabled!=0;refresh();}

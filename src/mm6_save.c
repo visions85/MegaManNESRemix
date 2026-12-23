@@ -190,6 +190,7 @@ static const char *settings_path(void)
     snprintf(out, sizeof out, "%s.settings", p);
     return out;
 }
+static int s_intro_seen;                               /* [INTRO] the remix's intro has played on this install */
 void mm6_save_settings_load(void)
 {
     const char *p = settings_path();
@@ -199,6 +200,7 @@ void mm6_save_settings_load(void)
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "weapon-sort %d", &v) == 1) mm6_weapons_menu_view(v < 0 ? 0 : v);
+        else if (sscanf(line, "intro-seen %d", &v) == 1) s_intro_seen = v != 0;
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
             for (int i = 0; i < 3; ++i) mm6_menu_theme.rgb[i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
@@ -213,7 +215,27 @@ void mm6_save_settings_store(void)
     if (!f) return;
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
+    if (s_intro_seen) fprintf(f, "intro-seen 1\n");
     fclose(f);
+}
+/* [INTRO] has the remix's intro played on this install? (mm6_title.c: the first launch always shows it) From the file, not
+ * the variable: the title's game is picked at power-on, whether or not the settings are loaded yet */
+int mm6_save_intro_seen(void)
+{
+    const char *p = settings_path();
+    FILE *f = p ? fopen(p, "r") : NULL;
+    char line[80];
+    int v, seen = 0;
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f)) if (sscanf(line, "intro-seen %d", &v) == 1) seen = v != 0;
+    fclose(f);
+    return seen;
+}
+void mm6_save_intro_mark(void)
+{
+    if (s_intro_seen) return;
+    s_intro_seen = 1;
+    mm6_save_settings_store();
 }
 static uint8_t sum(const uint8_t *b, int n)
 {

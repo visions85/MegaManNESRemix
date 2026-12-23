@@ -117,7 +117,7 @@ static void ppu(uint16_t a, uint8_t v)                   /* rendering on: at the
     if (S.nq < NQ) { S.qa[S.nq] = a; S.qv[S.nq] = v; S.nq++; }
 }
 
-static int chr_group(unsigned group)                     /* chr_ram_bank_load (0F:C644), as mm6_ending2.c */
+static int chr_group_to(unsigned group, uint8_t *to)      /* chr_ram_bank_load (0F:C644), as mm6_ending2.c; to: NULL = CHR RAM */
 {
     const uint8_t *code = mm2(0x0F, A_CHR_LOAD);
     if (!code || code[3] != 0xBD || code[8] != 0xBD || code[0x19] != 0xBD || code[0x1E] != 0xBD || code[0x23] != 0xBD) return 0;
@@ -129,10 +129,11 @@ static int chr_group(unsigned group)                     /* chr_ram_bank_load (0
         unsigned bank = mm2(0x0F, t_bank + e)[0], page = mm2(0x0F, t_page + e)[0], pages = mm2(0x0F, t_pages + e)[0];
         if (bank > 0x0E) return 0;
         const uint8_t *src = mm2(bank, page << 8);
-        for (unsigned i = 0; i < pages * 256u && at < 0x2000; ++i) cyc_mod_chr_poke((uint16_t)at++, src[i]);
+        for (unsigned i = 0; i < pages * 256u && at < 0x2000; ++i, ++at) if (to) to[at] = src[i]; else cyc_mod_chr_poke((uint16_t)at, src[i]);
     }
     return 1;
 }
+static int chr_group(unsigned group) { return chr_group_to(group, NULL); }
 
 /* metatile_column_render over one 64-byte layout of bank $07 (the format of mm6_ending2.c's render_layout) into
  * CIRAM page `page` */
@@ -526,6 +527,27 @@ static void step(void)
         S.run = 0;
         return;
     }
+}
+/* ---- [INTRO] the title's rooftop for the remix's intro (mm6_remix.c), read from the ROM alone ---------------- */
+int mm6_title2_roof(uint8_t chr[0x2000], uint8_t nt[0x400], uint8_t pal[32])
+{
+    if (!mm2(0, 0x8000) || !chr_group_to(2, chr)) return 0;
+    memcpy(chr + 0x1000, mm2(0x09, A_LOGO_CHR), 0x50 * 0x20);
+    for (unsigned r = 0; r < 30; ++r) for (unsigned c = 0; c < 32; ++c) nt[r * 32 + c] = title_tile(r, c);
+    for (unsigned i = 0; i < 64; ++i) nt[0x3C0 + i] = d(A_TITLE_NT + 0x3F - i);
+    for (unsigned x = 0; x < 32; ++x) pal[x] = d(A_ROOF_PAL + x);
+    for (unsigned x = 0; x < 16; ++x) pal[x] = d(A_GROUND_PAL + x);
+    return 1;
+}
+/* Mega Man there: picture `frame` (0-1 his hair in the wind, $0A the beam) or, frame < 0, the teleport's step
+ * -frame - 1 (0 the last, $18 the first): (y, tile, attributes, x) each; returns the count */
+int mm6_title2_megaman(int frame, uint8_t out[64][4])
+{
+    if (!mm2(0, 0x8000)) return 0;
+    if (frame < 0) frame = d(A_TELEPORT + (unsigned)(-frame - 1));
+    const unsigned p = d(A_MM_LO + (unsigned)frame) | (unsigned)d(A_MM_HI + (unsigned)frame) << 8, n = d(p);
+    for (unsigned i = 0; i < n && i < 64; ++i) for (unsigned j = 0; j < 4; ++j) out[i][j] = d(p + 1 + i * 4 + j);
+    return n < 64 ? (int)n : 64;
 }
 static const uint32_t T2_FINGERPRINT = (uint32_t)__LINE__ << 16 ^ (uint32_t)sizeof(Title2);   /* the script's layout */
 
