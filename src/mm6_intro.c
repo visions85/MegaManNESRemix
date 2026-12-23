@@ -306,6 +306,28 @@ static int on_palette(uint16_t addr)
     return 0;
 }
 
+/* [INTRO] boss k's pose for the remix's intro; the first frame's wait (his drop-in there) is cut to 8 frames */
+int mm6_intro_pose(int k, int tick, Mm6PosePart out[64], uint8_t pal[4][4])
+{
+    if (k < 0 || k >= INTRO_STAGES || !s_src[GAME(k)]) return 0;
+    const Mm6IntroBoss *b = &k_intro_bosses[k];
+    unsigned f = 0;
+    for (; f + 1u < b->frames; ++f) {
+        const int d = f ? k_intro_frames[b->frame + f].duration : 8;
+        if (tick < d) break;
+        tick -= d;
+    }
+    const Mm6IntroFrame *fr = &k_intro_frames[b->frame + f];
+    int n = 0;
+    for (; n < fr->sprites && n < 64; ++n) {
+        const Mm6IntroSprite *s = &k_intro_sprites[fr->sprite + n];
+        if (s->tile > k_src_size[GAME(k)]) return 0;           /* (file offset: the header's 16 bytes are not in s_src) */
+        out[n] = (Mm6PosePart){s_src[GAME(k)] + (s->tile - 16u), s->x, s->y, s->flags};
+    }
+    memcpy(pal, b->pal, 16);
+    return n;
+}
+
 void mm6_intro_enable(int on)
 {
     on = on && (s_built[0] || s_built[1] || s_built[2] || s_built[3] || s_built[4]);

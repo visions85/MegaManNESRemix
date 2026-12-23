@@ -201,6 +201,24 @@ void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, u
         }
     }
 }
+/* [INTRO] a sprite set's motion pixel by pixel from its origin, for another picture (mm6_remix.c) */
+int mm6_s9_sprite_dots(unsigned set, int motion, int tick, void (*dot)(int x, int y, uint32_t argb))
+{
+    Mm6Spr9 sp[128];
+    uint32_t bytes;
+    const int frame = mm6_shop_motion_frame(set, motion, tick);
+    const uint8_t *pal, *tiles = set_tiles(set, &bytes, &pal, mm6_shop_frame_font(set, frame));
+    const int n = tiles ? mm6_shop_frame_sprites(set, frame, sp, 128) : 0;
+    for (int i = n - 1; i >= 0; --i) {
+        const uint32_t src = (uint32_t)sp[i].tile * 32;
+        if (src + 32 > bytes) continue;
+        for (int b = 0; b < 64; ++b) {
+            const int u = b & 7, v = b >> 3, k = tiles[src + (unsigned)(v * 4 + u / 2)] >> (u & 1 ? 4 : 0) & 15;
+            if (k) dot(sp[i].x + (sp[i].flip & 0x40 ? 7 - u : u), sp[i].y + (sp[i].flip & 0x80 ? 7 - v : v), pal ? rgb(be16(pal + 2 * k)) : 0xFFFFFFFFu);
+        }
+    }
+    return n;
+}
 void mm6_s9_glyph(int code, int x, int y)
 {
     int g = code < 0x25 ? code : code == 0xA2 ? 0x68 : code >= 0x3F && code <= 0x5A ? code - 0x1A : 0;

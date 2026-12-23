@@ -19,4 +19,6 @@ void mm6_save_write(void);
 /* the settings every slot shares (the pause menu's weapon order) */
 void mm6_save_settings_load(void);
 void mm6_save_settings_store(void);
+int mm6_save_intro_seen(void);           /* [INTRO] the remix's intro has played on this install */
+void mm6_save_intro_mark(void);
 #endif

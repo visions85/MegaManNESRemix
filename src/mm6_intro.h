@@ -20,6 +20,11 @@ int mm6_intro_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom
 void mm6_intro_choose(int k);
 /* After the image is applied: point the sprite bank aliases at the banks. */
 int mm6_intro_aliases(void);
+/* [INTRO] the remix's intro (mm6_remix.c): boss k (0-37) `tick` frames into his pose, the last frame held; his sprites
+ * (tile: 16 bytes of his game's ROM; x, y from the pose's origin; OAM flags) and four palettes. Returns the count, 0
+ * without his game's ROM. */
+typedef struct { const uint8_t *tile; int x, y; uint8_t flags; } Mm6PosePart;
+int mm6_intro_pose(int k, int tick, Mm6PosePart out[64], uint8_t pal[4][4]);
 void mm6_intro_register(void);
 void mm6_intro_enable(int on);
 #endif

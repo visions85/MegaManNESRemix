@@ -16,6 +16,7 @@ void mm6_s9_colors(int file, int entry, int frame, int row);         /* a colour
 void mm6_s9_screen(int file, int scr, int font, int cx, int cy, int dx, int dy, const uint16_t *lines, int speed_t);
         /* a screen at cell cx, cy, moved by dx, dy pixels; `lines`: {end line, speed/256 px a frame} pairs, it wraps then */
 void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, unsigned colors);   /* colors: another set's first four (0: its own) */
+int mm6_s9_sprite_dots(unsigned set, int motion, int tick, void (*dot)(int x, int y, uint32_t argb));   /* [INTRO] */
 void mm6_s9_glyph(int code, int x, int y);                           /* MM9's message letters */
 void mm6_s9_tile(int file, int font, int tile, int x, int y, int row);   /* [T9] one 8x8 cell of a font, palette row `row` */
 void mm6_s9_nes_tile(const uint8_t *chr, int x, int y, const uint16_t *colors);   /* [T9] a 2bpp NES tile, colours 1-3 */
