@@ -801,7 +801,7 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
     if (n >= 8 && (k_route[s].door_page < 0 || p < k_route[s].door_page))   /* Wily's castle: $10-$1F, $30-$3F, $50-$57 in a floor, on Wily 3 $50-$53, $C0-$C7, $E0-$E7 at a side too */
         return side ? (b >= 0x10 && b <= 0x1B) || (b >= 0x30 && b <= 0x3F) || (n == 10 && ((b >= 0xC0 && b <= 0xC7) || (b >= 0x50 && b <= 0x53) || (b >= 0xE0 && b <= 0xE7))) :
                (y > 13 || y < 2) && ((b >= 0x10 && b <= 0x1F) || (b >= 0x50 && b <= 0x57)) ||
-               (y > 12 && ((n == 8 && b >= 0x170 && b <= 0x177) || (n == 9 && ((b >= 0xB0 && b <= 0xB3) || (b >= 0xB8 && b <= 0xBB)))));   /* the way down from a mini-boss */
+               (y > 12 && ((n == 9 && ((b >= 0xB0 && b <= 0xB3) || (b >= 0xB8 && b <= 0xBB)))));   /* the way down from a mini-boss */
     if (k_route[s].door_page >= 0 && p >= k_route[s].door_page) return 0;
     if (n == 7 && side && (p == 8 || p == 9 || p == 10)) return b >= 0x30 && b <= 0x3B;
     if (n == 4 && (p == 11 || p == 12)) return y > 13 ? b >= 0x30 && b <= 0x33 : y < 2 && b >= 0x34 && b <= 0x37;
@@ -1143,6 +1143,11 @@ static int build_stage(int s)
             add_alt(s, x + (int)(q & 1), y, 0, ice10_block(s) + 4 + q);
             s_alt[s_nalt - 1].y = 15; s_alt[s_nalt - 1].x = (uint8_t)q;
         }
+    for (int q = 0; s == MM10 + 8 && q < 16; ++q) {      /* [MM10] Wily 1: the floor under the second Weapons Archive, gone ($80110628) */
+        add_alt(s, 8 * 16 + 6 + q % 4, 9 * ROOM_ROWS + (q < 4 ? 12 : 13), M10_SW_ARCHIVE, 0);
+        if (q >= 8 && s_nalt) s_alt[s_nalt - 1].y = 15;  /* (the row again, under the page and over the next) */
+        if (q >= 12 && s_nalt) { s_alt[s_nalt - 1].page = 31; s_alt[s_nalt - 1].y = 0; }
+    }
     for (int n = 0; s == MM10 + 10 && n < 2; ++n) {      /* [MM10] Wily 3's shafts */
         const int cx = n ? 13 * 16 : 4 * 16, cy = n ? 8 * ROOM_ROWS : 14 * ROOM_ROWS;
         for (int q = 0; q < 16; ++q) add_alt(s, cx + q, cy + 13, M10_SW_LIFTFLOOR, floor10[n][q]);
