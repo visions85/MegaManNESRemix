@@ -4,6 +4,7 @@
  * The room is played by a list of steps (k_scene, MM9's director) that gives out cues; the actors wait for theirs and say
  * when they are done (`ff`). The staff roll follows from its clock alone. Messages wait for A, B or START as in MM9; B held
  * writes faster (in MM9 any button; A held skips the ending here, mm6_skip.c). */
+#include "mm6_bass.h"
 #include "mm6_scene9_int.h"
 #include "mm6_music9.h"
 #include "mm6_shop.h"
@@ -440,7 +441,8 @@ static int last_step(End9 *e)
 static void last_draw(const End9 *e)
 {
     static const uint8_t place[16] = {0x38, 0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x70, 0x80, 0x88, 0x98, 0xA0, 0xA8, 0xB0, 0xB8, 0xC0};
-    enum { MEGA = 0x140, X = 0xE0, Y = 0x78 };
+    enum { X = 0xE0, Y = 0x78 };
+    const unsigned MEGA = mm6_hair_set() ? mm6_hair_set() : 0x140u;      /* [HAIR] as MM9 */
     const int c = (int)e->clock;
     mm6_s9_clear();
     mm6_s9_palette(F9_ROLL, 8);

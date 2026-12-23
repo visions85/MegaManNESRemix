@@ -28,7 +28,7 @@
 void mm6_view_overlay_scene9(int on);                                /* mm6_view.c */
 
 enum { PH_OFF, PH_PENDING, PH_RUN, PH_FIN, PH_SELECT };
-enum { SS_VERSION = 2 };
+enum { SS_VERSION = 3 };                                           /* (2: before Bass; the actors were fewer) */
 static struct {
     uint8_t version, phase, scene, arg, saved[9];
     uint32_t frames;
@@ -269,8 +269,8 @@ int mm6_scene10_begin(int scene, int arg)
     const char *qa = getenv("MM6_SCENE10");
     if (!ready() || cyc_mod_isolated() || scene < MM6_SCENE10_MAP || scene > MM6_SCENE10_CURE) return 0;
     memset(&S, 0, sizeof S);
-    S.phase = PH_PENDING; S.scene = (uint8_t)scene; S.arg = (uint8_t)(scene == MM6_SCENE10_MAP && arg >= 0 && arg < 5 ? arg : scene == MM6_SCENE10_STORY && arg == 1);
-    S.e.part = (uint8_t)(scene == MM6_SCENE10_ENDING ? (arg == 1 ? P10_PROTO : P10_MEGA) : scene == MM6_SCENE10_FOUR ? P10_FOUR : scene == MM6_SCENE10_CURE ? P10_CURE : arg == 1 ? P10_CITY : P10_BASE);
+    S.phase = PH_PENDING; S.scene = (uint8_t)scene; S.arg = (uint8_t)(scene == MM6_SCENE10_MAP && arg >= 0 && arg < 5 ? arg : scene == MM6_SCENE10_STORY && arg >= 1);
+    S.e.part = (uint8_t)(scene == MM6_SCENE10_ENDING ? (arg == 2 ? P10_BASS : arg == 1 ? P10_PROTO : P10_MEGA) : scene == MM6_SCENE10_FOUR ? P10_FOUR : scene == MM6_SCENE10_CURE ? (arg == 2 ? P10_TREBLE : P10_CURE) : arg >= 1 ? P10_CITY : P10_BASE);
     if (qa && *qa && !qa_done) {
         const int n = strchr(qa, ':') ? atoi(strchr(qa, ':') + 1) : 0;
         qa_done = 1;
@@ -279,7 +279,8 @@ int mm6_scene10_begin(int scene, int arg)
         else if (!strncmp(qa, "story:", 6)) { S.scene = MM6_SCENE10_STORY; S.e.part = (uint8_t)(P10_BASE + (n > 0 && n < 3 ? n : 0)); }
         else if (!strcmp(qa, "four")) { S.scene = MM6_SCENE10_FOUR; S.e.part = P10_FOUR; }
         else if (!strcmp(qa, "cure")) { S.scene = MM6_SCENE10_CURE; S.e.part = P10_CURE; }
-        else { S.scene = MM6_SCENE10_ENDING; S.e.part = !strcmp(qa, "days") ? P10_DAYS : !strcmp(qa, "roll") ? P10_ROLL : !strcmp(qa, "proto") ? P10_PROTO : P10_MEGA; }
+        else if (!strcmp(qa, "treble")) { S.scene = MM6_SCENE10_CURE; S.e.part = P10_TREBLE; }
+        else { S.scene = MM6_SCENE10_ENDING; S.e.part = !strcmp(qa, "days") ? P10_DAYS : !strcmp(qa, "roll") ? P10_ROLL : !strcmp(qa, "proto") ? P10_PROTO : !strcmp(qa, "bass") ? P10_BASS : P10_MEGA; }
     }
     return 1;
 }
@@ -294,7 +295,7 @@ static int scene_step(uint8_t held, uint8_t pressed)                 /* 1 = the 
         else mm6_e10_start(&S.e, p + 1);
         return 0;
     }
-    if (p == P10_CURE) { S.scene = MM6_SCENE10_MAP; S.arg = 1; S.clock = 0; mm6_s10_song(-1); return 0; }
+    if (p == P10_CURE || p == P10_TREBLE) { S.scene = MM6_SCENE10_MAP; S.arg = 1; S.clock = 0; mm6_s10_song(-1); return 0; }
     if (p == P10_ROLL || p == P10_FOUR) return 1;
     mm6_e10_start(&S.e, p == P10_DAYS ? P10_ROLL : P10_DAYS);
     return 0;

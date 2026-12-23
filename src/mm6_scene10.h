@@ -10,8 +10,8 @@
 #include <stdint.h>
 enum { MM6_SCENE10_MAP = 1, MM6_SCENE10_STORY, MM6_SCENE10_ENDING, MM6_SCENE10_FOUR, MM6_SCENE10_CURE };
 int mm6_scene10_load(const char *dir);            /* wily_c00, dm01, dm02, dm03, dm04, dm04_txt_en, staff00_w, m_demo01_en, font_pal (.bin) */
-int mm6_scene10_begin(int scene, int arg);        /* MAP: arg = Wily stage 0-4; STORY: the map of Wily 1 follows, arg 1 = Proto Man's (the city only); FOUR: after four
-                                                   * masters, then the stage chosen; CURE: Proto Man's illness, the map of Wily 2 follows; ENDING: arg 1 = Proto Man's */
+int mm6_scene10_begin(int scene, int arg);        /* MAP: arg = Wily stage 0-4; STORY: the map of Wily 1 follows, arg = mm6_char_who(): Proto Man's and Bass's are the city only; FOUR: after four
+                                                   * masters, then the stage chosen; CURE: Proto Man's illness, the map of Wily 2 follows; ENDING, CURE: arg = mm6_char_who() */
 int mm6_scene10_active(void);
 int mm6_scene10_wanted(void);                     /* needs mm6_scene2.c's hooks */
 int mm6_scene10_on_map(void);

@@ -1,6 +1,7 @@
 /* Keep MM6's coroutine, native charge, slide and adapter mechanisms intact.
  * [PM] In the Remix Proto Man is always there: the stage select's centre icon chooses him (mm6_char.c,
  * mm6_select.c), so solo play follows mm6_char_proto() and Select no longer swaps during a stage. */
+#include "mm6_wget.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"
 #include <stdlib.h>
@@ -8,6 +9,7 @@
 #include "mm6_proto.h"
 #include "mm6_coop.h"
 #include "mm6_char.h"
+#include "mm6_bass.h"
 #include "mm6_proto_sheet.h"
 #include "mm6_net.h"
 #ifdef NESRECOMP_NET
@@ -51,7 +53,8 @@ int mm6_proto_source_hash(uint8_t out[32]) {
 }
 int mm6_proto_enabled(void) {return s_on;}
 /* [PM] MM9's Hero / Superhero, its special stage and Endless Attack are Mega Man's (MM9 forces character 0) */
-static int mega_only(void) {
+#define mega_only mm6_proto_mega_only
+int mega_only(void) {
     int k=mm6_crossover_current();
     if(k<0)return 0;
     if(k==MM6X_SPEC9 || (k>=MM6X_END9_FIRST && k<MM6X_END9_FIRST+MM6X_END9_STAGES))return 1;
@@ -179,7 +182,7 @@ static int jet(uint16_t address) {
  * then stock: $51 = 12, the Wily map, Wily 1. */
 static int reveal(uint16_t address) {
     (void)address;
-    if(R(0x51)!=0x0b || !mm6_proto_selected() || cyc_mod_isolated())return 0;
+    if(R(0x51)!=0x0b || !mm6_bass_guest() || cyc_mod_isolated())return 0;
     P(0x69d,0);P(0x69c,0);P(0x682,0);P(0x69f,0);P(0xf0,1);
     int x=R(0x8f)&31;P(0x3a0+x,0);P(0x3fc+x,255);P(0x3e5+x,255);
     PM_LOG("Mr. X reveal skipped\n");return 1;
@@ -228,7 +231,9 @@ static int shield(uint16_t address) {
     }
     P(0x3a0+enemy,0);P(0x3fc+enemy,255);P(0x3e5+enemy,255);S.blocks++;P(0xdc,0x27);return 1;
 }
-void mm6_proto_body(Mm6ProtoBody *b) {
+static void body_of(Mm6ProtoBody *b) {
+    if(!mm6_coop_enabled() && mm6_bass_selected()){mm6_bass_body(b);return;}   /* [BASS] */
+    if(!S.teleport && mm6_hair_body(b))return;   /* [HAIR] */
     memset(b,0,sizeof *b);
     b->active=(uint8_t)((mm6_proto_selected() || S.teleport) && R(0x3a0)==4 && R(0x3e5)<28);
     b->x=(uint8_t)(R(0x486)-R(0xf7));b->y=(uint8_t)(R(0x4cb)-R(0xf9));
@@ -261,6 +266,11 @@ void mm6_proto_body(Mm6ProtoBody *b) {
         if(b->form)b->active=(uint8_t)(b->active?2:0);
         else if(!known)b->active=0;
     }
+}
+void mm6_proto_body(Mm6ProtoBody *b) {
+    int dx,dy;
+    body_of(b);
+    if(mm6_wget_demo_shift(&dx,&dy)){b->x+=dx;b->y+=dy;}   /* a weapon-get demo over another game's look */
 }
 void mm6_proto_power(void) {if(!s_on)mm6_proto_set(1,s_mode,0);memset(s_players,0,sizeof s_players);for(int i=0;i<2;i++){s_players[i].selected=(uint8_t)s_start;s_players[i].native_animation=255;}mm6_view_power();}
 void mm6_proto_end(void) {

@@ -17,6 +17,7 @@
 #include "mm6_select.h"
 #include "mm6_sellook.h"
 #include "mm6_char.h"
+#include "mm6_bass.h"
 #include "mm6_icons.h"
 #include "mm6_select_data.h"
 #include "mm6_shop.h"
@@ -685,7 +686,7 @@ static int centre_open(int page);
 /* [PM] The centre cell shows the Mega Man icon (MM6's page: always; never the room's page) */
 static int face_shown(int page) { return page && page != PAGE_HUB && (page == PAGE_MM6 || !centre_open(page)); }
 /* ...and something else is painted over it: Proto Man's face or the shop */
-static int centre_icon(int page) { return face_shown(page) && (S.icon || mm6_char_proto()); }
+static int centre_icon(int page) { return face_shown(page) && (S.icon || mm6_char_who()); }
 /* [PM] the select's centre cell is on screen (its 16 tile ids in the nametable, as portrait_on does): the
  * icon is never painted over a stage, whatever S.page says */
 static int centre_on_screen(void)
@@ -696,9 +697,16 @@ static int centre_on_screen(void)
         if (cyc_render_nametable((uint16_t)(0x2000u + (unsigned)((12 + t / 4) * 32 + 14 + t % 4))) != k_centre[t]) return 0;
     return 1;
 }
+typedef struct { uint32_t *out; int width, origin; } Paint;
+static void paint_dot(void *ctx, int x, int y, uint32_t c) { const Paint *p = ctx; if (p->origin + x >= 0 && p->origin + x < p->width) p->out[y * p->width + p->origin + x] = c; }
 int mm6_select_paint(uint32_t *out, int width, int origin)
 {
-    int any = 0;
+    int any = 0, k_, c_, t_;
+    if (mm6_shop_people(&k_, &c_, &t_)) {          /* [BASS] his shop: Reggae and he, in their own colours */
+        Paint p = {out, width, origin};
+        any = 1;
+        if (out) mm6_bass_shop(paint_dot, &p);
+    }
     const int white = cyc_render_palette(1);
     const int level = mm6_sellook_up() ? mm6_sellook_level() : white == 0x20 ? 4 : white == 0x10 ? 2 : white == 0x00 ? 1 : 0;   /* of 4 */
     if (centre_icon(S.page) && !S.menu && !mm6_shop_is_open() && centre_on_screen()) {   /* [PM] Proto Man's face or the shop over Mega Man's */
@@ -707,7 +715,7 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
             int x0 = origin + 112, y0 = 96, lx, ly;
             if (mm6_sellook_icon_spot(&lx, &ly)) { x0 = origin + lx; y0 = ly; }   /* [SL] in the look's frame */
             for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) if (x0 + x >= 0 && x0 + x < width) out[(y0 + y) * width + x0 + x] = 0xFF000000u;
-            const uint32_t *icon = S.icon ? k_icon_shop_screw : k_icon_proto_face;   /* original PixelLab art (tools/crossover/icons) */
+            const uint32_t *icon = S.icon ? k_icon_shop_screw : mm6_bass_icon(mm6_char_who()) ? mm6_bass_icon(mm6_char_who()) : k_icon_proto_face;   /* original PixelLab art (tools/crossover/icons) */
             for (int y = 0; y < 32; ++y)
                 for (int x = 0; x < 32; ++x) {
                     const uint32_t c = icon[y * 32 + x];
@@ -1179,7 +1187,7 @@ static int swap_character(int row, int col)
     CycModRegs r; cyc_mod_regs(&r);
     const uint16_t top = (uint16_t)(0x100 + (uint8_t)(r.s + 1));
     if (cyc_mod_peek(top) != 0x48 || cyc_mod_peek((uint16_t)(top + 1)) != 0xCD) return 0;   /* not called from CD46 */
-    mm6_char_set_proto(!mm6_char_proto());
+    mm6_char_set(mm6_char_proto() && !mm6_bass_ready() ? MM6_CHAR_MEGA : (mm6_char_who() + 1) % MM6_CHARS);   /* [BASS] with MM10's files */
     cyc_mod_poke(top, 0x40);                       /* -> RTS to CD41 */
     cyc_mod_poke(0xFD, 0);                         /* screen off, as after a stage: MM6 loads the select's graphics at once (3E:CAA4), not queued behind the page */
     cyc_mod_poke(0x42, 0);
@@ -1224,9 +1232,9 @@ static int on_input(uint16_t addr)
         mm6_music_select_page(was, S.page);          /* [SEL] */
         draw_page(S.page);
     }
-    if ((press & 0x90) && !step && !chosen && S.page == PAGE_MM9 && mm6_char_proto() && mm6_crossover_mm9_mode() && playable(S.page, row * 3 + col))
+    if ((press & 0x90) && !step && !chosen && S.page == PAGE_MM9 && mm6_char_who() && mm6_crossover_mm9_mode() && playable(S.page, row * 3 + col))
         mm6_crossover_set_mm9_mode(0);               /* [PM] Proto Man: no version menu, the normal version (MM9's modes are Mega Man's) */
-    if ((press & 0x90) && !step && !chosen && !handed && S.page == PAGE_MM9 && mm6_crossover_mm9_modes() != 1 && !mm6_char_proto() && playable(S.page, row * 3 + col)) {   /* [MM9] which version? */
+    if ((press & 0x90) && !step && !chosen && !handed && S.page == PAGE_MM9 && mm6_crossover_mm9_modes() != 1 && !mm6_char_who() && playable(S.page, row * 3 + col)) {   /* [MM9] which version? */
         S.menu = 1; S.menu_at = (uint8_t)mm6_crossover_mm9_mode();
         menu_draw(row * 3 + col);
         cyc_mod_poke(0x42, 0); cyc_mod_poke(0xDC, 0x32);

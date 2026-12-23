@@ -174,7 +174,7 @@ Not known differences, but nobody has compared them yet:
 | Wily runs off as soon as he has landed; the code there can also be read as "after the police robots" | choice |
 | Debris: left or right handed by MM6's random numbers | choice |
 | What stands in front of what among the actors is set by eye | choice |
-| Cast: Mega Man always has his helmet, here and on the last screen; MM9 shows him without when the shop's hairstyle is on | choice |
+| Mega Man has his helmet in the ending's scene even with the shop's hairstyle on (the last screen follows it, as MM9) | choice |
 | After the last screen the MM9 page of the stage select comes, and the game is saved; MM9 goes to its records and title | choice |
 
 ## Title screen and opening story

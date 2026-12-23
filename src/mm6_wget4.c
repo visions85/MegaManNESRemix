@@ -96,7 +96,7 @@ static void suit(uint8_t out[16], uint8_t light, uint8_t dark)
 static void normal(uint8_t out[16])                      /* block 0 ($92DF + 16), or Proto Man's colours on it */
 {
     for (int y = 0; y < 16; ++y) out[y] = b39(A_PAL + 16u + (unsigned)y);
-    if (s_w.proto) { uint8_t p[16]; suit(p, 0x10, 0x16); memcpy(out, p, 4); memcpy(out + 12, p + 12, 4); }
+    if (s_w.proto) { uint8_t p[16]; suit(p, s_w.own_light, s_w.own_dark); memcpy(out, p, 4); memcpy(out + 12, p + 12, 4); }
 }
 
 /* L_9281 for a string: one letter a frame-wait of 10 (blip $35, spaces included) at row, col (locals l[0..2]) */

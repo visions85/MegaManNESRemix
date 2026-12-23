@@ -46,7 +46,6 @@ enum {
     SCROLL0 = 0x57, LINE0 = 0xCE, IRQ_MODE = 6, SHUT_STEP = 3,
     TEXT_STAGE = 0,                     /* "YOU GOT " from Gravity Man's text */
     AND_STAGE = 3,                      /* "AND" and the rows of the three-line form from Gyro Man's */
-    PROTO_LIGHT = 0x10, PROTO_DARK = 0x16,
 };
 static uint8_t b17(unsigned a) { return m5_b(0x17, a); }
 
@@ -114,7 +113,7 @@ static int cells(Cell *c)
 static void normal(uint8_t out[4])                       /* $8ED7 + $20, or Proto Man's */
 {
     for (int i = 0; i < 4; ++i) out[i] = b17(A_COL + 0x20u + (unsigned)i);
-    if (s_w.proto) { out[2] = PROTO_LIGHT; out[3] = PROTO_DARK; }
+    if (s_w.proto) { out[2] = s_w.own_light; out[3] = s_w.own_dark; }
 }
 static void weapon(uint8_t out[4])                       /* $8ED7 + stage * 4 for any weapon: 0F 0F light dark */
 {

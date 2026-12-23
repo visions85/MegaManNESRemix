@@ -1,7 +1,7 @@
-/* [PM] Mega Man or Proto Man, chosen on the stage select (mm6_select.c), with clears kept per character.
+/* [PM] Mega Man, Proto Man or [BASS] Bass, chosen on the stage select (mm6_select.c), with clears kept per character.
  *
  * The game's clear state (every boss beaten, castle progress, rematches, MM9's versions, Fake Man, the
- * Endless record) always describes the character playing; the other one's sits here as a blob, in the
+ * Endless record) always describes the character playing; the others' sit here as blobs, in the
  * same getters' and setters' terms as the save (mm6_save.c). A swap (only on the stage select) captures
  * the live state, applies the blob and keeps the captured one. Shared, never swapped: weapons and their
  * energy, MM6's Beat parts and Energy Balancer, the MM5 letters, the Magnet Beam, tanks, lives, screws
@@ -14,7 +14,9 @@
  * 3F:F4E7's F6B7) are per character, so before MM6's own refill the weapons the other character won are
  * filled the same way (mm6_char_mm6_weapons).
  *
- * Machine-side state: savestate record "mm6.char" (the character, the other's blob). */
+ * Saves and states: the character, then the first of the other two in order (Mega Man, Proto Man, Bass) where
+ * files from before Bass kept "the other one", then the second. An older file's second is empty: Bass's.
+ * Machine-side state: savestate record "mm6.char". */
 #include "mm6_char.h"
 #include "mm6_bosses.h"
 #include "mm6_crossover.h"
@@ -39,8 +41,9 @@
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 #define RM_BITS 0x03   /* $0692-$0695: bits 0-1 the Robot Masters (3F:F6AF / F6B7), the rest items */
 
-static uint8_t s_proto;
-static uint8_t s_other[MM6_CHAR_BLOB], s_other10[MM6_CHAR_BLOB10];
+static uint8_t s_who;
+static uint8_t s_blob[MM6_CHARS][MM6_CHAR_BLOB], s_blob10[MM6_CHARS][MM6_CHAR_BLOB10];   /* (the playing one's: not used) */
+static int other(int n) { return n ? (s_who == 2 ? 1 : 2) : s_who == 0; }                /* the first / second of the others */
 
 /* Blob: 0-3 MM6's Robot Master bits ($0692-$0695 & 3), 4-11 the crossover mask (low byte first), 12 MM2
  * Wily stage, 13 its capsules, 14 MM6's fortress stage, 15-18 MM6 Wily 3's capsules, 19-20 MM3 castle and
@@ -91,31 +94,37 @@ static void apply(const uint8_t b[MM6_CHAR_BLOB])
 /* [PM] Hero / Superhero, the special stage and Endless Attack are Mega Man's alone (as MM9: Proto Man is not in
  * them), so their records are one set, whoever is chosen: MM9's bosses and castle in versions 1-2, Fake Man, Endless */
 static int shared(int i) { return i == 36 || i == 37 || (i >= 41 && i <= 50); }
-int mm6_char_proto(void) { return s_proto; }
-void mm6_char_set_proto(int proto)
+int mm6_char_who(void) { return s_who; }
+int mm6_char_proto(void) { return s_who == MM6_CHAR_PROTO; }
+int mm6_char_bass(void) { return s_who == MM6_CHAR_BASS; }
+void mm6_char_set(int who)
 {
-    proto = proto != 0;
-    if (proto == s_proto) return;
-    uint8_t live[MM6_CHAR_BLOB], next[MM6_CHAR_BLOB];
+    static const char *const k_name[MM6_CHARS] = {"Mega Man", "Proto Man", "Bass"};
+    if (who < 0 || who >= MM6_CHARS || who == s_who) return;
+    uint8_t *live = s_blob[s_who], *live10 = s_blob10[s_who], next[MM6_CHAR_BLOB];
     capture(live);
-    memcpy(next, s_other, sizeof next);
+    memcpy(next, s_blob[who], sizeof next);
     for (int i = 0; i < MM6_CHAR_BLOB; ++i) if (shared(i)) next[i] = live[i];
     apply(next);
-    memcpy(s_other, live, sizeof live);
-    const uint8_t live10[MM6_CHAR_BLOB10] = {mm6_wily10_beaten(), mm6_wily10_flags(), mm6_wily10_refights()};   /* [MM10] */
-    mm6_wily10_set_progress(s_other10[0], s_other10[1], s_other10[2]);
-    memcpy(s_other10, live10, sizeof live10);
-    s_proto = (uint8_t)proto;
+    live10[0] = mm6_wily10_beaten(); live10[1] = mm6_wily10_flags(); live10[2] = mm6_wily10_refights();   /* [MM10] */
+    mm6_wily10_set_progress(s_blob10[who][0], s_blob10[who][1], s_blob10[who][2]);
+    s_who = (uint8_t)who;
     mm6_weapons_set_mm9(mm6_weapons_mm9() | mm6_bosses_beaten9());   /* (shared: already a union; kept so) */
-    fprintf(stderr, "[char] now %s\n", proto ? "Proto Man" : "Mega Man");
+    fprintf(stderr, "[char] now %s\n", k_name[who]);
 }
 uint64_t mm6_char_other_beaten(void)
 {
     uint64_t k = 0;
-    for (int i = 0; i < 8; ++i) k |= (uint64_t)s_other[4 + i] << (8 * i);
+    for (int n = 0; n < 2; ++n)
+        for (int i = 0; i < 8; ++i) k |= (uint64_t)s_blob[other(n)][4 + i] << (8 * i);
     return k;
 }
-uint8_t mm6_char_other_beaten9(void) { return (uint8_t)(s_other[35] | s_other[36] | s_other[37]); }
+uint8_t mm6_char_other_beaten9(void)
+{
+    uint8_t k = 0;
+    for (int n = 0; n < 2; ++n) for (int i = 35; i < 38; ++i) k |= s_blob[other(n)][i];
+    return k;
+}
 
 void mm6_char_mm6_weapons(void)
 {
@@ -125,44 +134,68 @@ void mm6_char_mm6_weapons(void)
         const int m = cyc_mod_prg_bank_read(0x3B, (uint16_t)(0xBA85 + y));
         const int w = cyc_mod_prg_bank_read(0x3B, (uint16_t)(0xBA91 + y));
         if (x < 0 || x > 3 || m < 0 || w < 0) continue;
-        if (s_other[x] & m & RM_BITS) W(0x0688 + w, 0x1B);
+        if ((s_blob[other(0)][x] | s_blob[other(1)][x]) & m & RM_BITS) W(0x0688 + w, 0x1B);
     }
 }
 
+static uint8_t qa_who(void)                                  /* QA: MM6_PROTO=1 / MM6_BASS=1: a new game starts as him */
+{
+    return getenv("MM6_BASS") ? MM6_CHAR_BASS : getenv("MM6_PROTO") ? MM6_CHAR_PROTO : MM6_CHAR_MEGA;
+}
 void mm6_char_save(uint8_t out[MM6_CHAR_SAVE])
 {
-    out[0] = s_proto;
-    memcpy(out + 1, s_other, MM6_CHAR_BLOB);
+    out[0] = s_who;
+    memcpy(out + 1, s_blob[other(0)], MM6_CHAR_BLOB);
 }
 void mm6_char_load(const uint8_t *in)
 {
-    s_proto = in ? in[0] & 1 : getenv("MM6_PROTO") != NULL;   /* QA: MM6_PROTO=1 starts a new game as Proto Man */
-    if (in) memcpy(s_other, in + 1, MM6_CHAR_BLOB);
-    else memset(s_other, 0, sizeof s_other);
+    memset(s_blob, 0, sizeof s_blob);
+    memset(s_blob10, 0, sizeof s_blob10);
+    s_who = in ? in[0] < MM6_CHARS ? in[0] : 0 : qa_who();
+    if (in) memcpy(s_blob[other(0)], in + 1, MM6_CHAR_BLOB);
 }
 
-void mm6_char_save10(uint8_t out[MM6_CHAR_BLOB10]) { memcpy(out, s_other10, sizeof s_other10); }
-void mm6_char_load10(const uint8_t *in) { if (in) memcpy(s_other10, in, sizeof s_other10); else memset(s_other10, 0, sizeof s_other10); }
+void mm6_char_save10(uint8_t out[MM6_CHAR_BLOB10]) { memcpy(out, s_blob10[other(0)], MM6_CHAR_BLOB10); }
+void mm6_char_load10(const uint8_t *in) { if (in) memcpy(s_blob10[other(0)], in, MM6_CHAR_BLOB10); else memset(s_blob10[other(0)], 0, MM6_CHAR_BLOB10); }
 
-enum { SS_LEN = MM6_CHAR_SAVE + MM6_CHAR_BLOB10 };          /* ([MM10] states from before its castle: MM6_CHAR_SAVE) */
+void mm6_char_save3(uint8_t out[MM6_CHAR_SAVE3])
+{
+    memcpy(out, s_blob[other(1)], MM6_CHAR_BLOB);
+    memcpy(out + MM6_CHAR_BLOB, s_blob10[other(1)], MM6_CHAR_BLOB10);
+}
+void mm6_char_load3(const uint8_t *in)
+{
+    static const uint8_t none[MM6_CHAR_SAVE3];
+    if (!in) in = none;
+    memcpy(s_blob[other(1)], in, MM6_CHAR_BLOB);
+    memcpy(s_blob10[other(1)], in + MM6_CHAR_BLOB, MM6_CHAR_BLOB10);
+}
+
+/* (states from before MM10's castle: MM6_CHAR_SAVE; from before Bass: SS_OLD) */
+enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_LEN = SS_OLD + MM6_CHAR_SAVE3 };
 static int ss_get(uint8_t *out, int cap)
 {
     if (cap < SS_LEN) return -1;
     mm6_char_save(out);
     mm6_char_save10(out + MM6_CHAR_SAVE);
+    mm6_char_save3(out + SS_OLD);
     return SS_LEN;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == MM6_CHAR_SAVE || len == SS_LEN) && in[0] <= 1); }
+static int ss_valid(const uint8_t *in, int len)
+{
+    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || (len == SS_LEN && in[0] < MM6_CHARS)));
+}
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     mm6_char_load(len ? in : NULL);
-    mm6_char_load10(len == SS_LEN ? in + MM6_CHAR_SAVE : NULL);
+    if (len >= SS_OLD) mm6_char_load10(in + MM6_CHAR_SAVE);
+    if (len == SS_LEN) mm6_char_load3(in + SS_OLD);
     return 1;
 }
 void mm6_char_register(void)
 {
     nes_mod_register_savestate_hook("mm6.char", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.char", ss_valid);
-    s_proto = getenv("MM6_PROTO") != NULL;
+    s_who = qa_who();
 }

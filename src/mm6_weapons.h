@@ -166,4 +166,5 @@ int mm6_weapons_foe_energy(int k);             /* weapon k's energy (-1 empty); 
 int mm6_wpn_shot_in(int k, int x0, int y0, int x1, int y1);   /* a flying shot of weapon k in that box (world px): its slot or -1 */
 void mm6_wpn_shot_end(int slot);
 int mm6_wpn9_tornado_age(void);               /* frames since the Tornado Blow, -1 none */
+int mm6_weapons_menu_open(void);          /* the pause menu is open */
 #endif

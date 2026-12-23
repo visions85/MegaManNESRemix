@@ -7,6 +7,7 @@ User's rules:
 - Every look ends with a firing demo, even MM2-MM5, whose own screens have none.
 - There is no START skip.
 - If Proto Man is playing, the big picture shows his colours until the weapon flash.
+- If Bass is playing, he stands in Mega Man's place, from the player's MM10 files (`src/mm6_wget_bass.c`, `../mm10/BASS.md`).
 - A second thing won with the same boss gets its own line: "AND RUSH JET", "AND ITEM-1", MM6's adaptors and Beat parts.
 
 The research on each game is in `WGET_MM1.md` .. `WGET_MM9.md`.

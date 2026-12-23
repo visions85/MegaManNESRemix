@@ -562,7 +562,7 @@ static int build(SelPic *p, const SelState *st)
     static uint8_t dot[240][256];
     uint8_t attr[15][16];
     memset(attr, 0, sizeof attr);
-    s_map_shop = !SL10 && !mm6_char_proto() && mm6_shop_ready();
+    s_map_shop = !SL10 && mm6_char_who() == MM6_CHAR_MEGA && mm6_shop_ready();
     const uint8_t *map = s_map[s_map_shop ? 0 : 1];
     for (int y = 0; y < 240; ++y)                              /* (MM9: lines 0-15 repeat its row 0; [MM10] 224-239 its last row) */
         for (int x = 0; x < 256; ++x) dot[y][x] = (uint8_t)bg_index(map_px(map, x, SL10 ? (y < 224 ? y : 216 + (y & 7)) : y < TOP ? y & 7 : y - TOP));

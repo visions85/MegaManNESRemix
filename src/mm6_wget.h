@@ -20,7 +20,8 @@ typedef struct {
     const char *name, *extra_name;      /* full names, A-Z, digits, space, '-' and '.' */
     uint8_t light, dark;                /* Mega Man's two body colours with the weapon (sprite palette 0, 2 and 3) */
     uint8_t extra_light, extra_dark;
-    int proto;                          /* Proto Man is playing (his colours on the big picture until the flash) */
+    unsigned char own_light, own_dark;  /* his two colours, when proto is set */
+    int proto;                          /* Proto Man or Bass is playing (his colours on the big picture until the flash) */
 } MM6Wget;
 
 /* the backdrop the demo plays over, as the look leaves it */
@@ -39,6 +40,12 @@ int mm6_wget3_begin(const MM6Wget *w); int mm6_wget3_frame(void); void mm6_wget3
 int mm6_wget4_begin(const MM6Wget *w); int mm6_wget4_frame(void); void mm6_wget4_backdrop(MM6WgetBackdrop *b); void mm6_wget4_end(void);
 int mm6_wget5_begin(const MM6Wget *w); int mm6_wget5_frame(void); void mm6_wget5_backdrop(MM6WgetBackdrop *b); void mm6_wget5_end(void);
 int mm6_wget9_begin(const MM6Wget *w); int mm6_wget9_frame(void); void mm6_wget9_backdrop(MM6WgetBackdrop *b); void mm6_wget9_end(void);
+
+int mm6_wget9_pose(int *feet);          /* [BASS] MM9's: MM10's picture of Bass for this frame, -1 while the beam shows */
+/* [BASS] mm6_wget_bass.c: Bass in Mega Man's place */
+void mm6_wget_bass_step(int game);      /* after the look's frame; 0: no look, or the demo */
+int mm6_wget_bass_paint(uint32_t *out, int width, int origin);   /* NULL: is he on the screen? */
+int mm6_wget_demo_shift(int *dx, int *dy);   /* 1: the demo runs over a look, its sprites moved by this */
 
 /* the host side */
 int mm6_wget_arm(int weapon, int extra);   /* mm6_bosses.c, 3F:F6FB: a weapon is won; returns the look (6 = MM6's own) */

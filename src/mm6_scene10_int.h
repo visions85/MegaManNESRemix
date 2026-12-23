@@ -14,9 +14,9 @@ void mm6_s10_song(int id);
 void mm6_s10_sfx(int id);
 
 /* ---- the story and the ending: scenes played by lists of steps, then two parts that follow from their clocks */
-enum { P10_FOUR, P10_CURE, P10_BASE, P10_CITY, P10_LAB, P10_MEGA, P10_PROTO, P10_DAYS, P10_ROLL, P10_COUNT };   /* MM10's scenes 4, 8, 5, 6, 7, 10, 11, 13 and its staff roll */
-enum { A10_MEGA, A10_ROLL, A10_AUTO, A10_LIGHT, A10_WILY, A10_PROTO, A10_PILL, A10_COUNT };
-enum { AM_STAND, AM_WALK, AM_FALL, AM_BEAM_IN, AM_LANDS, AM_BEAM_UP, AM_BEAM_OUT };
+enum { P10_FOUR, P10_CURE, P10_BASE, P10_CITY, P10_LAB, P10_MEGA, P10_PROTO, P10_TREBLE, P10_BASS, P10_DAYS, P10_ROLL, P10_COUNT };   /* MM10's scenes 4, 8, 5, 6, 7, 10, 11, 9, 12, 13 and its staff roll */
+enum { A10_MEGA, A10_ROLL, A10_AUTO, A10_LIGHT, A10_WILY, A10_PROTO, A10_PILL, A10_BASS, A10_TREBLE, A10_COUNT };
+enum { AM_STAND, AM_WALK, AM_FALL, AM_BEAM_IN, AM_LANDS, AM_BEAM_UP, AM_BEAM_OUT, AM_THROWN };
 typedef struct { uint8_t on, motion, flip, mode; uint16_t mt; int32_t x, y, tx, ty, vx, vy; } Act10;    /* 1/256 px; mode: STAND = free */
 typedef struct {
     uint8_t part, pc, pic, hide, fade, msg, msg_st, msg_wait, quit, bed;    /* bed: the song under the last picture is over */

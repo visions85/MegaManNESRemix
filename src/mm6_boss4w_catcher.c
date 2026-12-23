@@ -35,7 +35,7 @@
 #include "mm6_layer4.h"
 #include "mm6_enemies4x.h"
 #include "mm6_crossover.h"
-#include "mm6_proto.h"
+#include "mm6_bass.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
 #include <stdio.h>
@@ -447,7 +447,7 @@ static void hp_floor_end(Obj *o)                                  /* L_B94C */
     if (o->hp != 1 || !player_free() || (m[SR_FL] & FL_OVER)) return;
     W(0x0642, 0);
     m[SR_FL] |= FL_OVER;
-    if (mm6_proto_selected()) {                                   /* [PM] Proto Man: no rescue scene (no story, as MM9 for
+    if (mm6_bass_guest()) {                                   /* [PM] Proto Man: no rescue scene (no story, as MM9 for
                                                                    * him); the stage ends as at its last message ($8A5B) */
         m[SR_PST] = PS_OUT; m[SR_4F8] = 0;
         b2w_lock_input(0);

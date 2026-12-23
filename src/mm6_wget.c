@@ -172,6 +172,7 @@ static void look_end(void)
 }
 
 /* ---- the host ----------------------------------------------------------------------------------------------- */
+static void fill_w(void);
 int mm6_wget_arm(int weapon, int extra)
 {
     if (cyc_mod_isolated()) return 6;
@@ -182,6 +183,7 @@ int mm6_wget_arm(int weapon, int extra)
     if (S.game == 6) {
         if (dbg()) fprintf(stderr, "[wget] frame %u: weapon %d (+%d): MM6's own screen\n", (unsigned)cyc_ring_frame, weapon, extra);
         S.state = ST_OWN;
+        fill_w();
         return 6;
     }
     S.state = ST_ARMED;
@@ -202,7 +204,9 @@ static void fill_w(void)
     s_w.extra_name = S.extra ? mm6_wget_name(S.extra) : NULL;
     colours(S.weapon, &s_w.light, &s_w.dark);
     if (S.extra) colours(S.extra, &s_w.extra_light, &s_w.extra_dark);
-    s_w.proto = mm6_char_proto();                                   /* his colours on the big picture until the flash */
+    s_w.own_light = 0x10; s_w.own_dark = 0x16;
+    if (mm6_char_bass()) { s_w.own_light = 0x27; s_w.own_dark = 0x00; }  /* [BASS] orange and grey */
+    s_w.proto = mm6_char_who() != MM6_CHAR_MEGA;                                   /* his colours on the big picture until the flash */
 }
 static uint16_t caller(void)                                        /* the JSR's next instruction */
 {
@@ -284,7 +288,8 @@ void mm6_wget_frame_end(void)
 {
     if (S.state == ST_OWN && dbg() > 1 && !(cyc_ring_frame % 20))
         fprintf(stderr, "[wget] frame %u: MM6's own: ctrl %02X mask %02X\n", (unsigned)cyc_ring_frame, R(M_FC), R(M_FD));
-    if (S.state < ST_INTRO || cyc_mod_isolated()) return;
+    if (cyc_mod_isolated()) return;
+    if (S.state < ST_INTRO) { mm6_wget_bass_step(S.state == ST_OWN ? 6 : 0); return; }
     S.frames++;
     if (S.state == ST_INTRO) {
         if (look_frame()) S.done = 1;
@@ -293,10 +298,13 @@ void mm6_wget_frame_end(void)
             if (!S.done) W(0x25 + (S.thread & 3), 2);               /* MM6's thread waits on */
             else { S.hold = 0; demo_begin(); }
         }
+        mm6_wget_bass_step(S.state == ST_INTRO ? S.game : 0);
         return;
     }
     demo_present();
+    mm6_wget_bass_step(0);
 }
+int mm6_wget_demo_shift(int *dx, int *dy) { *dx = S.bg.dx; *dy = S.bg.dy; return S.state == ST_DEMO; }
 void mm6_wget_done(void)
 {
     if (S.state == ST_IDLE) { memset(&S, 0, sizeof S); return; }

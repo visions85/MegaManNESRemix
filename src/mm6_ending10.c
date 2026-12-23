@@ -1,8 +1,9 @@
 /* [MM10] Mega Man 10's story before the castle, its ending and its staff roll (mm6_scene10.h; tools/crossover/mm10/CASTLE_map.md).
  *
  * Scenes with actors are lists of steps ($80044DFC after four masters, $80046E18 Proto Man is ill, $800452B4 the base, $80045AE0 the city, $800460F0 the lab, $80047C5C Mega Man's
- * ending, $80048144 Proto Man's); "a few days later" ($80048B3C) and the staff roll ($8005346C) follow from their clocks.
+ * ending, $80048144 Proto Man's; Bass: $800474A4 he is ill, $80048640 his ending); "a few days later" ($80048B3C) and the staff roll ($8005346C) follow from their clocks.
  * Messages wait for A, B or START's skip as in MM10; START ends a scene (the whole story, or this part of the ending). */
+#include "mm6_bass.h"
 #include "mm6_scene10_int.h"
 #include "mm6_music10.h"
 #include "mm6_shop.h"
@@ -11,11 +12,11 @@
 
 enum { BTN_A = 0x80, BTN_B = 0x40, BTN_START = 0x10 };
 enum { SET_FX = 0, SET_WILY = 0x91, SET_TITLE = 0xA3, SET_BAND = 0xB3 };
-static const uint8_t k_set[A10_COUNT] = {0x89, 0x8C, 0x8D, 0x88, SET_WILY, 0x8A, 0x9B};      /* $80310DC4 */
+static const uint8_t k_set[A10_COUNT] = {0x89, 0x8C, 0x8D, 0x88, SET_WILY, 0x8A, 0x9B, 0x8B, 0x90};      /* $80310DC4 */
 
 enum { PIC_NONE, PIC_BASE, PIC_LOGO, PIC_CITY, PIC_NEWS, PIC_CLOSE, PIC_SPACE, PIC_TV, PIC_TV2, PIC_CASTLE, PIC_COUNT };
 enum { O_PIC, O_IN, O_OUT, O_WAIT, O_PUT, O_WALK, O_FALL, O_BEAM_IN, O_BEAM_OUT, O_FREE, O_PAST, O_POSE, O_OVER, O_GONE, O_HIDE,
-       O_SAY, O_TYPED, O_MORE, O_READ, O_SONG, O_FADE_SONG, O_SFX, O_END };
+       O_SAY, O_TYPED, O_MORE, O_READ, O_SONG, O_FADE_SONG, O_SFX, O_THROW, O_FRAME, O_NUDGE, O_END };
 #define R_ 0x80                                                      /* he looks right */
 typedef struct { uint8_t op, who, motion; int16_t a, b; } Step10;
 #define TALK(who, face, id) {O_POSE, who, 3 | (face), 0, 0}, {O_SAY, 0, 0, id, 0}, {O_TYPED, 0, 0, 0, 0}, {O_POSE, who, face, 0, 0}
@@ -56,15 +57,26 @@ static const Step10 k_cure[] = {
     {O_POSE, A10_PROTO, 4 | R_, 0, 0}, {O_SFX, 0, 0, SE10_RECOVERY, 0}, {O_OVER, A10_PROTO, 0, 0, 0}, WAIT(16), {O_SONG, 0, 0, 244, 0}, WAIT(14),
     {O_WALK, A10_MEGA, 1, 280, 0x160}, WAIT(12), {O_WALK, A10_PROTO, 1, 280, 0x160}, {O_FREE, A10_MEGA, 0, 0, 0}, {O_FADE_SONG, 0, 0, 60, 0},
     {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}};
+static const Step10 k_treble[] = {                                      /* [BASS] $800474A4: Bass is ill, and Treble brings the medicine */
+    {O_PIC, 0, PIC_CASTLE, 0, 0}, {O_PUT, A10_BASS, R_, -8, 142}, {O_WALK, A10_BASS, 1, 110, 0x160}, {O_IN, 0, 0, 0, 0}, {O_FREE, A10_BASS, 0, 0, 0},
+    {O_POSE, A10_BASS, 0 | R_, 0, 0}, WAIT(24), {O_POSE, A10_BASS, 2 | R_, 0, 0}, {O_NUDGE, A10_BASS, 0, 6, 0}, {O_FRAME, A10_BASS, 0, 3, 0}, {O_SONG, 0, 0, 246, 0},
+    {O_NUDGE, A10_BASS, 0, 4, 0}, {O_POSE, A10_BASS, 3 | R_, 0, 0}, SAY(29), WAIT(20),
+    {O_BEAM_IN, A10_TREBLE, 0, 160, 142}, {O_FREE, A10_TREBLE, 0, 0, 0}, WAIT(20), SAY(30), WAIT(20), {O_POSE, A10_TREBLE, 2, 0, 0}, {O_FRAME, A10_TREBLE, 0, 3, 0},
+    {O_FADE_SONG, 0, 0, 60, 0}, {O_PUT, A10_PILL, 0, 160, 142}, {O_THROW, A10_PILL, 0, 110, 78}, {O_FREE, A10_PILL, 0, 0, 0}, {O_GONE, A10_PILL, 0, 0, 0},
+    {O_POSE, A10_BASS, 6 | R_, 0, 0}, WAIT(40), {O_POSE, A10_BASS, 4 | R_, 0, 0}, {O_SFX, 0, 0, SE10_RECOVERY, 0}, WAIT(20),
+    {O_BEAM_OUT, A10_TREBLE, 0, 0, 0}, WAIT(30), {O_FREE, A10_TREBLE, 0, 0, 0}, {O_SONG, 0, 0, 244, 0}, {O_POSE, A10_BASS, 0 | R_, 0, 0}, SAY(31),
+    {O_WALK, A10_BASS, 1, 160, 0x160}, {O_FREE, A10_BASS, 0, 0, 0}, {O_WALK, A10_BASS, 5, 280, 0x280}, {O_FREE, A10_BASS, 0, 0, 0}, {O_FADE_SONG, 0, 0, 60, 0},
+    {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}};
 #define BEGS(who, first, wait, more) \
     WAIT(40), {O_PIC, 0, PIC_SPACE, 0, 0}, {O_PUT, A10_WILY, 2, 0xAC, -0x14}, {O_FALL, A10_WILY, 0, 0xA0, 0}, {O_PUT, who, R_, 0x60, 0xA0}, {O_IN, 0, 0, 0, 0}, \
     {O_FREE, A10_WILY, 0, 0, 0}, {O_POSE, A10_WILY, 3, 0, 0}, SAY(first), {O_POSE, A10_WILY, 20, 0, 0}, WAIT(90), {O_WALK, who, 1, 0x98, 0x160}, {O_FREE, who, 0, 0, 0}, \
     {O_POSE, who, R_, 0, 0}, WAIT(wait), {O_POSE, A10_WILY, 4, 0, 0}, WAIT(more), SAY(first + 1), SAY(first + 2), SAY(first + 3), {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}
-static const Step10 k_mega[] = {BEGS(A10_MEGA, 32, 60, 0)}, k_proto[] = {BEGS(A10_PROTO, 36, 40, 40)};
+static const Step10 k_mega[] = {BEGS(A10_MEGA, 32, 60, 0)}, k_proto[] = {BEGS(A10_PROTO, 36, 40, 40)}, k_bass[] = {BEGS(A10_BASS, 40, 40, 40)};
 static const struct { const Step10 *s; int n; } k_scene[P10_DAYS] = {
     {k_four, sizeof k_four / sizeof k_four[0]}, {k_cure, sizeof k_cure / sizeof k_cure[0]},
     {k_base, sizeof k_base / sizeof k_base[0]}, {k_city, sizeof k_city / sizeof k_city[0]}, {k_lab, sizeof k_lab / sizeof k_lab[0]},
-    {k_mega, sizeof k_mega / sizeof k_mega[0]}, {k_proto, sizeof k_proto / sizeof k_proto[0]}};
+    {k_mega, sizeof k_mega / sizeof k_mega[0]}, {k_proto, sizeof k_proto / sizeof k_proto[0]},
+    {k_treble, sizeof k_treble / sizeof k_treble[0]}, {k_bass, sizeof k_bass / sizeof k_bass[0]}};
 
 /* ---- messages: $FC a new line, $FD the next page, $FE / $FF the end ------------------------------------------- */
 enum { MSG_NONE, MSG_OPENS, MSG_TYPES, MSG_WAITS, MSG_CLOSES };
@@ -136,15 +148,22 @@ static void actor(int who, Act10 *a)
     case AM_LANDS: if (mm6_shop_motion_over(S10(SET_FX), 7, a->mt)) { a->mode = AM_STAND; pose(a, 0); } break;
     case AM_BEAM_UP: if (mm6_shop_motion_over(S10(SET_FX), 8, a->mt)) a->mode = AM_BEAM_OUT; break;   /* $8011FC98 */
     case AM_BEAM_OUT: if ((a->y -= 0x600) <= -0xA00) { a->on = 0; a->mode = AM_STAND; } break;
+    case AM_THROWN:                                                  /* $80120580 */
+        a->x += a->vx; a->y += a->vy;
+        if ((a->vy += 0x40) > 0x600) a->vy = 0x600;
+        if (a->y >= a->ty) { a->y = a->ty; a->mode = AM_STAND; }
+        break;
     default: break;
     }
     if (who == A10_WILY && a->motion == 4 && a->mt % 30 == 0) mm6_s10_sfx(0x26);          /* he sweats ($80310DC4's kind $15) */
 }
 static void actor_draw(int who, const Act10 *a)
 {
+    /* [HAIR] his set has each motion again without the helmet, same steps: 0-7 at 8-15, $10 at $11 */
+    const int motion = who == A10_MEGA && mm6_hair_on() ? a->motion < 8 ? a->motion + 8 : a->motion == 0x10 ? 0x11 : a->motion : a->motion;
     const int x = a->x >> 8, y = a->y >> 8;
     if (!a->on) return;
-    if (a->mode >= AM_BEAM_IN) {
+    if (a->mode >= AM_BEAM_IN && a->mode <= AM_BEAM_OUT) {
         mm6_s9_sprite(S10(SET_FX), a->mode == AM_LANDS ? 7 : a->mode == AM_BEAM_UP ? 8 : 6, a->mt, x, y, 0, S10(k_set[who]));
         return;
     }
@@ -153,7 +172,7 @@ static void actor_draw(int who, const Act10 *a)
         const int t = a->mt - 30;
         mm6_s9_sprite(S10(SET_WILY), 0x12, t % 30, x + k_x[t / 30 % 3], y - 8 - t % 30 / 2, 0, 0);
     }
-    mm6_s9_sprite(S10(k_set[who]), a->motion, a->mt, x, y, a->flip, 0);
+    mm6_s9_sprite(S10(k_set[who]), motion, a->mt, x, y, a->flip, 0);
 }
 
 /* ---- the scenes with actors ---------------------------------------------------------------------------------- */
@@ -194,6 +213,13 @@ static int scene_step(End10 *e, uint8_t held, uint8_t pressed)
         case O_SONG: mm6_s10_song(s->a); break;
         case O_FADE_SONG: mm6_music10_fade_frames(s->a); break;
         case O_SFX: mm6_s10_sfx(s->a); break;
+        case O_THROW: {                                              /* $8011F688: up to height b, down again at x = a */
+            const double up = sqrt(2.0 * 0x40 * (a->y - s->b * 256));
+            a->ty = a->y; a->vy = -(int)up; a->vx = (int)((s->a * 256 - a->x) / (2 * up / 0x40)); a->mode = AM_THROWN;
+            break;
+        }
+        case O_FRAME: done = mm6_shop_motion_frame(S10(k_set[s->who]), a->motion, a->mt) == s->a || ++e->n > 300; break;
+        case O_NUDGE: a->x += s->a * 256; break;
         default: return 1;
         }
         if (!done) break;
@@ -225,11 +251,15 @@ static void scene_draw(const End10 *e)
     }
     case PIC_CLOSE: mm6_s9_palette(F10_LAB, 2); mm6_s9_screen(F10_LAB, 9, 2, 0, 0, 0, 0, NULL, 0); break;
     case PIC_SPACE: mm6_s9_palette(F10_SPACE, 0); mm6_s9_screen(F10_SPACE, 0, 0, 0, 0, 0, 0, NULL, 0); break;
-    case PIC_TV: case PIC_TV2: mm6_s9_palette(F10_FOUR, e->pic - PIC_TV); mm6_s9_screen(F10_FOUR, e->pic - PIC_TV, e->pic - PIC_TV, 0, 0, 0, 0, NULL, 0); break;
+    case PIC_TV: case PIC_TV2: {
+        const int k = e->pic - PIC_TV;                               /* [HAIR] screens 2, 3: both without the helmet, same tiles */
+        mm6_s9_palette(F10_FOUR, k); mm6_s9_screen(F10_FOUR, k + (mm6_hair_on() ? 2 : 0), k, 0, 0, 0, 0, NULL, 0);
+        break;
+    }
     case PIC_CASTLE: mm6_s9_palette(F10_CURE, 0); mm6_s10_colors(F10_CURE, 0, 0, t, 0); mm6_s9_screen(F10_CURE, 0, 0, 0, 0, 0, 0, NULL, 0); break;
     default: break;
     }
-    static const uint8_t k_order[A10_COUNT] = {A10_AUTO, A10_LIGHT, A10_ROLL, A10_WILY, A10_PROTO, A10_MEGA, A10_PILL};   /* the last in front */
+    static const uint8_t k_order[A10_COUNT] = {A10_AUTO, A10_LIGHT, A10_ROLL, A10_WILY, A10_PROTO, A10_MEGA, A10_TREBLE, A10_BASS, A10_PILL};   /* the last in front */
     if (!e->hide) for (int i = 0; i < A10_COUNT; ++i) actor_draw(k_order[i], &e->a[k_order[i]]);
     message_draw(e);
     mm6_s9_fade(e->fade);
@@ -374,6 +404,6 @@ int mm6_e10_valid(const End10 *e)
 {
     int ok = e->part < P10_COUNT && (e->part >= P10_DAYS || e->pc < k_scene[e->part].n) && e->pic < PIC_COUNT && e->fade <= 32 && e->msg <= 47 && e->msg_st <= MSG_CLOSES &&
              e->msg_at < 1000 && e->msg_shown < 1000 && e->clock < 0x20000;
-    for (int i = 0; i < A10_COUNT; ++i) ok &= e->a[i].mode <= AM_BEAM_OUT && e->a[i].motion < 0x80;
+    for (int i = 0; i < A10_COUNT; ++i) ok &= e->a[i].mode <= AM_THROWN && e->a[i].motion < 0x80;
     return ok;
 }

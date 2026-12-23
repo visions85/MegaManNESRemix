@@ -16,6 +16,8 @@ plays every game's stages, with MM9's rules added. What differs from MM9 is in `
   full-shot sounds from MM9's files; Proto Jet from the start; no story (reveals and rescues; castle maps and endings
   stay); MM9's Hero / Superhero, special stage and Endless as Mega Man.
 
+- Since 2026-12-22 SELECT goes on to Bass (`../mm10/BASS.md`); with MM10's files the select icon, the NOR box and the face by the lives are MM10's pictures.
+
 ## Where things are
 | What | Where |
 |---|---|

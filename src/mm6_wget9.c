@@ -19,6 +19,7 @@
  * NES palette a tile uses), so MM6's demo sprites draw over the backdrop. The song (M9_GETWEAPON) is mm6_music.c's.
  * The backdrop for the demo: the last picture (band, stars where they stopped, the text). MM9's picture is 224 lines
  * high: 8 lines lower here. State: savestate record "mm6.wget9" (the tick). */
+#include "mm6_bass.h"
 #include "mm6_wget.h"
 #include "mm6_intro9.h"
 #include "mm6_scene9.h"
@@ -134,6 +135,7 @@ static void palettes(int t, uint8_t pal[32])
     const int proto = s_w.proto;
     const unsigned own = proto ? SET_PROTO : SET_COL;
     uint8_t light = colour(own, 2, proto ? 0x10 : 0x2C), dark = colour(own, 3, proto ? 0x16 : 0x11), line = 0x0F;
+    if (proto && s_w.own_light != 0x10) { light = s_w.own_light; dark = s_w.own_dark; }   /* [BASS] MM9 has none for him */
     if (t >= T_GLOW) { light = s_w.light; dark = s_w.dark; }
     else if (t >= T_FLASH && !((t - T_FLASH) / 8 & 1)) light = dark = line = 0x30;   /* MM9 loads FFFE into colours 0-3 */
     const uint8_t spr[16] = {0x0F, line, light, dark,
@@ -182,6 +184,7 @@ static void mega(int t)
     if (st == 0) n = sprites(SET_FX, mm6_shop_motion_frame(SET_FX, 6, tick), y, oam);
     else if (st == 1) n = sprites(SET_FX, mm6_shop_motion_frame(SET_FX, 7, tick), y, oam);
     else {
+        const unsigned mega = mm6_hair_set() ? mm6_hair_set() : SET_MEGA;   /* [HAIR] */
         int motion, mt;
         if (t >= T_GLOW) {                                           /* $1A (glow, sparkles), then standing (motion 0) */
             mt = t - T_GLOW; motion = 0x1A;
@@ -190,7 +193,7 @@ static void mega(int t)
             if (mt > g) { mt -= g + 1; motion = 0; }
         } else if (tick < T_STAND) { motion = 0x13; mt = tick; }
         else { motion = 0x14; mt = tick - T_STAND; }
-        n = sprites(SET_MEGA, mm6_shop_motion_frame(SET_MEGA, motion, mt), y, oam);
+        n = sprites(mega, mm6_shop_motion_frame(mega, motion, mt), y, oam);
     }
     for (int i = 0; i < 64; ++i)                                     /* another first one each frame: more than 8 in a line take turns */
         for (int q = 0; q < 4; ++q) W(OAM + 4 * i + q, i < n ? oam[(i + t * 7) % n][q] : 0xF8);
@@ -214,6 +217,20 @@ static void present(int t)
     W(M_FC, 0x88);                                                   /* NMI, BG $0000, sprites $1000, 8x8 */
     W(M_FD, 0x1E);
     if (dbg() > 1 && !(t % 20)) fprintf(stderr, "[wget9] tick %d of %d\n", t, end_tick());
+}
+
+/* [BASS] the same moment in MM10's pictures of Bass (his set has MM9's motions) */
+int mm6_wget9_pose(int *feet)
+{
+    const unsigned set = MM6_EN9X_SET10 | 0x143u;
+    const int t = S.t ? S.t - 1 : 0;
+    int y, tick;
+    if (!S.on || beam(t, &y, &tick) != 2) return -1;
+    *feet = (y >> 8) + TOP;
+    if (t < T_GLOW) return mm6_shop_motion_frame(set, tick < T_STAND ? 0x13 : 0x14, tick < T_STAND ? tick : tick - T_STAND);
+    int g = 0;
+    while (!mm6_shop_motion_over(set, 0x1A, g) && g < 64) ++g;
+    return t - T_GLOW > g ? mm6_shop_motion_frame(set, 0, t - T_GLOW - g - 1) : mm6_shop_motion_frame(set, 0x1A, t - T_GLOW);
 }
 
 /* ---- the look's interface (mm6_wget.h) ----------------------------------------------------------------------- */

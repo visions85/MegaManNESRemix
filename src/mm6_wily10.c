@@ -74,7 +74,7 @@ static void reached(int k)
 }
 static int before_wily2(void)                            /* Wily 1 is beaten: Proto Man's illness first, once (MM10: nine stages cleared, $8004D04C) */
 {
-    if (S.flags & (F_CURE | F_CLEAR) || !mm6_scene10_begin(MM6_SCENE10_CURE, 0)) return 0;
+    if (S.flags & (F_CURE | F_CLEAR) || !mm6_scene10_begin(MM6_SCENE10_CURE, mm6_char_who())) return 0;
     S.flags |= F_CURE; mm6_save_write();
     return 1;
 }
@@ -92,7 +92,7 @@ uint8_t mm6_wily10_enter(int k)
 {
     S.live = S.warp = 0; S.down = 0;
     const int story = k == W1 && !S.beaten && !(S.flags & (F_CLEAR | F_STORY));
-    S.map = (uint8_t)(story ? mm6_scene10_begin(MM6_SCENE10_STORY, mm6_char_proto()) : (k == W1 + 1 && before_wily2()) || mm6_scene10_begin(MM6_SCENE10_MAP, k - W1));
+    S.map = (uint8_t)(story ? mm6_scene10_begin(MM6_SCENE10_STORY, mm6_char_who()) : (k == W1 + 1 && before_wily2()) || mm6_scene10_begin(MM6_SCENE10_MAP, k - W1));
     if (S.map && story) { S.flags |= F_STORY; mm6_save_write(); }   /* once */
     return S.map ? MAP_51 : 0;
 }
@@ -137,7 +137,7 @@ int mm6_wily10_result(void)
         S.flags = F_CLEAR | F_SCENES; S.refights = 0;
         mm6_save_write();
         fprintf(stderr, "[wily10] castle cleared\n");
-        if (mm6_scene10_begin(MM6_SCENE10_ENDING, mm6_char_proto())) { W_(0x51, MAP_51); W_(0xF0, 4); return 0; }   /* then MM10's select page */
+        if (mm6_scene10_begin(MM6_SCENE10_ENDING, mm6_char_who())) { W_(0x51, MAP_51); W_(0xF0, 4); return 0; }   /* then MM10's select page */
         mm6_select_show_game(10);
         W_(0xF0, 0); W_(0x48, 0x50);                     /* CA3D's faded-out level */
         go(0xCD41);

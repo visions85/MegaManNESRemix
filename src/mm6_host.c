@@ -3,6 +3,7 @@
 #include "mm6_wget.h"
 #include "mm6_sellook.h"
 #include "mm6_proto.h"
+#include "mm6_bass.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
 #include "mm6_coop.h"
@@ -284,7 +285,7 @@ static void require_all_games(void) {
 }
 void mm6_title_power(void);   /* mm6_title.c: the title's game for this power-on */
 static void power(void *ctx) {
-    (void)ctx;require_all_games();memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_coop_power();mm6_proto_power();mm6_wide_power();free(s_cart);s_cart=NULL;
+    (void)ctx;require_all_games();memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_wide_power();free(s_cart);s_cart=NULL;
     mm6_crossover_power();
     mm6_select_power();
     mm6_title_power();
@@ -299,7 +300,7 @@ static void state_loaded(void *ctx){(void)ctx;cyc_set_extra_scanlines(s_lines);}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
-    (void)ctx;mm6_title_frame();mm6_skip_frame();if(!safe())S.pending=0;mm6_proto_end();mm6_coop_end();mm6_charge_end();mm6_menu_frame();mm6_crossover_frame(cyc_ring_frame);mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_sellook_frame_end();
+    (void)ctx;mm6_title_frame();mm6_skip_frame();if(!safe())S.pending=0;mm6_proto_end();mm6_bass_end();mm6_coop_end();mm6_charge_end();mm6_menu_frame();mm6_crossover_frame(cyc_ring_frame);mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_sellook_frame_end();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
     if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
         cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
@@ -434,6 +435,7 @@ int mm6_host_apply_settings(Mm6Settings c,int seat){
 }
 NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     mm6_proto_register();
+    mm6_bass_register();
     mm6_coop_register();
     mm6_wide_register();
     mm6_crossover_register();

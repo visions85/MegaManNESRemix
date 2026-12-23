@@ -45,7 +45,7 @@
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include "mm6_weapons.h"
-#include "mm6_proto.h"
+#include "mm6_bass.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <stdio.h>
@@ -237,8 +237,8 @@ static int on_sprites(uint16_t addr)
      * odd $F3, MM2 (render_hp_bars) after the entities on even frames and before them on odd ones:
      * so on odd frames the explosions leave the bars the room they took on the last even frame */
     if (!odd) s_ex.bars = (uint8_t)hud;
-    int bars = odd && !mm6_proto_selected() ? s_ex.bars : 0;
-    if (odd && !mm6_proto_selected()) {                        /* (Proto Man's view maps the OAM by index: append only; [PM] only while he plays, now that he is always there) */
+    int bars = odd && !mm6_bass_guest() ? s_ex.bars : 0;
+    if (odd && !mm6_bass_guest()) {                        /* (Proto Man's view maps the OAM by index: append only; [PM] only while he plays, now that he is always there) */
         int need = bars;
         for (int i = 0; i < NEXPL; ++i) {
             if (!(s_ex.id[i] & 0x80)) continue;
@@ -251,12 +251,12 @@ static int on_sprites(uint16_t addr)
     }
     /* even frames: MM2 draws the bars after the entities, only if room is left, so past the OAM's
      * end the explosions take the HUD's entries (from index 0) */
-    int limit = 256 + (!odd && !mm6_proto_selected() ? hud : 0) - bars;
+    int limit = 256 + (!odd && !mm6_bass_guest() ? hud : 0) - bars;
     /* even frames: MM2 writes all 28 sprites of the saucer's frame (sprite $74), the rows above
      * the screen too (y wrapped, not shown), before the explosions; MM6's own pass skips those
      * rows, so their entries are taken here (hidden), as the explosions after them do in MM2
      * (the saucer in slot 9 shown: not in the kill frame, which still draws form 2's art) */
-    if (!odd && !mm6_proto_selected() && sr()[SR_SHOW] == SHOW_74 && R(O_TYPE + 9) && !(R(O_FLAGS + 9) & 1)) {
+    if (!odd && !mm6_bass_guest() && sr()[SR_SHOW] == SHOW_74 && R(O_TYPE + 9) && !(R(O_FLAGS + 9) & 1)) {
         int vis = 0;
         for (int i = hud; i < n0 && i < 256; i += 4) { uint8_t t = R(0x0201 + i); vis += t >= 0xD8 && t <= 0xEB; }
         for (int j = vis ? vis : SAUCER_SPRITES; j < SAUCER_SPRITES && end < limit; ++j) { W(0x0200 + (end & 0xFF), 0xF8); end += 4; }

@@ -175,7 +175,7 @@ static void colours(uint8_t light, uint8_t dark)         /* palette_sprite +2 / 
 }
 static void normal(uint8_t *light, uint8_t *dark)        /* pair 0, or Proto Man's */
 {
-    if (s_w.proto) { *light = 0x10; *dark = 0x16; return; }
+    if (s_w.proto) { *light = s_w.own_light; *dark = s_w.own_dark; return; }
     *light = d(A_WPAL); *dark = d(A_WPAL + 1);
 }
 static uint8_t target(unsigned i)                        /* the fade's target for sprite colour $10 + i */

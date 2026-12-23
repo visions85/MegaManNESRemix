@@ -18,7 +18,7 @@
  *     [H5]'s mm6_wily5h.c (dispatched from the result / load / frame / leave / enable below; w3_pad, S5's
  *     stand-in for pad 0, is no longer called).
  * State: savestate record "mm6.wily5" (no NES RAM claimed); beaten / flags / refights in save v16. */
-#include "mm6_proto.h"
+#include "mm6_bass.h"
 #include "mm6_wily5.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -235,7 +235,7 @@ int mm6_wily5_result(void)
         go(0xCD41);
         return 1;
     }
-    int arg = 0, sc = (k == D4 || (k < D4 && nk > D4)) && !mm6_proto_selected() ? MM6_SCENE5_REVEAL : scene_for(nk, &arg);   /* [PM] Proto Man: no story, the map */
+    int arg = 0, sc = (k == D4 || (k < D4 && nk > D4)) && !mm6_bass_guest() ? MM6_SCENE5_REVEAL : scene_for(nk, &arg);   /* [PM] Proto Man: no story, the map */
     fprintf(stderr, "[wily5] stage %d clear -> %s -> stage %d\n", k, sc == MM6_SCENE5_REVEAL ? "Wily reveal" : sc == MM6_SCENE5_DARK_MAP ? "Dark Man map" : "Wily map", nk);
     next_stage(nk, sc, arg);
     return 0;

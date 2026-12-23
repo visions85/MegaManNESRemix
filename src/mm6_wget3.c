@@ -203,7 +203,7 @@ void m3_wget_step(void)
         W3(0x1B, 0xFF);
         for (int y = 0x1F; y >= 0; --y) W3(0x620 + y, b18(A_PAL + (unsigned)y));
         if (s_w.proto) {                                  /* Proto Man: his red and grey until the flash */
-            const uint8_t p0[3] = {0x30, 0x10, 0x16}, p2[3] = {0x06, 0x10, 0x16};
+            const uint8_t p0[3] = {0x30, s_w.own_light, s_w.own_dark}, p2[3] = {0x06, s_w.own_light, s_w.own_dark};
             for (int i = 0; i < 3; ++i) { W3(0x631 + i, p0[i]); W3(0x639 + i, p2[i]); }
         }
         W3(0x300, 0x80); W3(0x580, 0x90); W3(0x380, 0); W3(0x3E0, 0);

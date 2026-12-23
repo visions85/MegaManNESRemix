@@ -6,6 +6,7 @@ typedef struct {
     int16_t x,y;
     uint8_t pose,right,flipped,behind,active,weapon,charge,form,native_palette;
     uint8_t palette[8];
+    uint8_t who;   /* [BASS] MM6_CHAR_BASS: pose is a frame of his set (mm6_bass.c); else 0 (was padding: old states hold 0) */
 } Mm6ProtoBody;
 /* active: 0 native, 1 complete Proto pose, 2 native adapter with Proto head. */
 bool mm6_proto_set(int enabled,int mode,int start);
@@ -15,6 +16,7 @@ void mm6_proto_end(void);
 int mm6_proto_dispatch(void);
 int mm6_proto_enabled(void);
 int mm6_proto_selected(void);
+int mm6_proto_mega_only(void);   /* a mode that is Mega Man's alone (MM9's) */
 int mm6_proto_swapping(void);
 int mm6_proto_json(char *out,int capacity);
 void mm6_proto_body(Mm6ProtoBody *body);

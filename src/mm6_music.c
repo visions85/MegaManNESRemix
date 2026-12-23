@@ -48,6 +48,7 @@
  * bit 0 is set (MM1's pause flag; MM6 uses $41 for other things): call_driver
  * pokes $41 = 0 inside the isolated call (restored at its end). MM1 never
  * queues the $FD fade, so MM6's fade stops it ($FF). */
+#include "mm6_char.h"
 #include "mm6_proto.h"
 #include "mm6_post.h"
 #include "mm6_wget.h"
@@ -343,9 +344,10 @@ void mm6_music_shop(int open)
         if (s_game >= 0) queue(k_drv[S.game].stop); else mm6_push(0x1A);
         S.track = 0xFF;
         if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 song %02X\n", (unsigned)cyc_ring_frame, M9_SHOP);
-        start9(M9_SHOP);
-    } else if (mm6_music9_song() == M9_SHOP) {
-        mm6_music9_stop();
+        if (mm6_char_bass() && mm6_music10_ready()) mm6_music10_start(M10_SHOP_BASS);   /* [BASS] his own */
+        else start9(M9_SHOP);
+    } else if (mm6_music9_song() == M9_SHOP || mm6_music10_song() == M10_SHOP_BASS) {
+        mm6_music9_stop(); mm6_music10_stop();
         if (s_game == -2) start9(M9_STAGESELECT);
         else if (s_game == -3) mm6_music10_start(M10_STAGESELECT);
         else if (s_game >= 0) start_track(s_game, (uint8_t)s_track); else mm6_push(0x0F);

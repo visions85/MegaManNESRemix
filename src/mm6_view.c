@@ -1,5 +1,7 @@
 /* Immutable character pixels replace only actor0's actual emitted OAM parts. */
 #include "mm6_proto.h"
+#include "mm6_bass.h"
+#include "mm6_char.h"
 #include "cyc_ring.h"
 #include "mm6_coop.h"
 #include "mm6_sprites.h"
@@ -45,7 +47,7 @@ static void panels_build(void){
 static int begin(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
     memset(&s_build,0,sizeof s_build);memset(s_build.owners,255,sizeof s_build.owners);s_build.owner=255;
-    mm6_coop_build();
+    mm6_coop_build();mm6_bass_build();
     panels_build();
     if(mm6_proto_swapping()){mm6_proto_body(&s_build.body);s_build.valid=1;}
     return 0;
@@ -61,7 +63,7 @@ static int part(uint16_t address) {
     CycModRegs r;cyc_mod_regs(&r);s_build.owners[((r.x+252)&255)/4]=s_build.owner;
     return 0;
 }
-static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_frame=s_build;mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();}return 0;}
+static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_frame=s_build;mm6_bass_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();}return 0;}
 static int hud(uint16_t address){(void)address;if(!cyc_mod_isolated())mm6_hud_capture();return 0;}
 static int complete(uint16_t address){
     (void)address;if(!cyc_mod_isolated() && mm6_sprites_capture()){mm6_proto_body(&s_build.body);s_build.valid=1;}return 0;
@@ -70,7 +72,15 @@ static int animation(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
     CycModRegs r;cyc_mod_regs(&r);if(!r.x)mm6_proto_animation(r.y);return 0;
 }
+/* [BASS] MM10's colours 2 and 3 are the weapon's light and dark (Mega Man's blues) */
+static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
+    if(b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)return 0xff000000u;
+    if(b->weapon==0x38)return index==2?0xff7b00f7u:mm6_bass_color(index);   /* Treble Boost (weapon 17) */
+    return b->weapon && (index==2 || index==3)?cyc_render_color_value(b->palette[index]):mm6_bass_color(index);
+}
 static uint32_t color(int index,const Mm6ProtoBody *b) {
+    if(b->who==MM6_CHAR_BASS)return bass_color(index,b);
+    if(b->who==MM6_BODY_HAIR)return cyc_render_color_value(index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
     const CycProtoAtlas *atlas=mm6_proto_atlas();uint32_t c=atlas->colors[index-1];
     unsigned red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
     if(!b->native_palette && !b->weapon && b->charge>=0x24 && mm6_proto_selected()) {
@@ -87,17 +97,25 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {
     return c;
 }
 static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
-    const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
-    const CycProtoPose *p=&atlas->poses[b->pose];
-    for(int y=0;y<p->height;y++)for(int x=0;x<p->width;x++) {
-        int index=p->pixels[y*32+x];if(!index)continue;
-        int dx=x-p->origin_x,dy=y+p->top_y;
+    const uint8_t *pixels;int w,h,stride,ox,top;
+    if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR){pixels=b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
+    else{
+        const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
+        const CycProtoPose *p=&atlas->poses[b->pose];pixels=p->pixels;w=p->width;h=p->height;stride=32;ox=p->origin_x;top=p->top_y;
+    }
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
+        int index=pixels[y*stride+x];if(!index)continue;
+        int dx=x-ox,dy=y+top;
         int px=b->x+(b->right?-dx-1:dx),py=b->y+(b->flipped?-dy:dy+1);
         if(origin+px<0 || origin+px>=W || py<0 || py>=240 || !(cyc_render_line_mask(py)&16) ||
             (!s_panel_drawing && origin+px<8 && !(cyc_render_line_mask(py)&4)))continue;
         int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
         if(!s_opaque[at] || !(b->behind || (!cyc_mod_peek(0x58) && mm6x9_front(((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56))+px-4,py-4))))out[at]=color(index,b);
     }
+}
+void mm6_view_dot(uint32_t *out,int W,int origin,int x,int y,uint32_t c){   /* [BASS] */
+    if(origin+x<0 || origin+x>=W || y<0 || y>=240 || !(cyc_render_line_mask(y)&16))return;
+    int at=y*W+origin+x;if(s_claimed[at])return;s_claimed[at]=1;out[at]=c;
 }
 void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *b){body(out,width,origin,b);}
 int mm6_view_adapter_head_mask(const Mm6ProtoBody *b,int x,int y) {
@@ -184,6 +202,7 @@ void mm6_skip_draw(uint32_t *out,int width,int height,int origin);
 int mm6_select_paint(uint32_t *out,int width,int origin);      /* mm6_select.c: [MM9] the portraits in their own colours; NULL: any on screen? */
 int mm6_scene9_paint(uint32_t *out,int width,int origin);      /* mm6_scene9.c: [MM9] the castle map and the ending; NULL: any on screen? */
 int mm6_end9_paint(uint32_t *out,int width,int origin);        /* mm6_end9.c: [E9] Endless Attack's screen count; NULL: on screen? */
+int mm6_wget_bass_paint(uint32_t *out,int width,int origin);  /* mm6_wget_bass.c: [BASS] his picture on a weapon-get screen; NULL: on screen? */
 static int s_overlay;                                          /* bit 0 the skip icon, bit 1 the MM9 select page, bit 2 MM9's scenes, bit 3 Endless's count */
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx);
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
@@ -193,7 +212,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
     int count=(s_overlay&8) && H==240 && mm6_end9_paint(NULL,0,0);
-    if((!mm6_skip_visible() && !portraits && !scene && !count) || H!=240)return r;
+    int menu=H==240 && mm6_bass_menu_paint(NULL,0,0);
+    int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !menu) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -205,6 +226,8 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(portraits)mm6_select_paint(out,W,origin);
     if(scene)mm6_scene9_paint(out,W,origin);
     if(count)mm6_end9_paint(out,W,origin);
+    if(won)mm6_wget_bass_paint(out,W,origin);
+    if(menu)mm6_bass_menu_paint(out,W,origin);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
@@ -215,7 +238,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return 1;
     int replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2;
     memset(s_opaque,0,sizeof s_opaque);memset(s_claimed,0,(size_t)W*H);
@@ -247,6 +270,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         else if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }
     if(first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body);
+    mm6_bass_draw(out,W,origin);
     mm6_coop_draw(out,W,origin,s_opaque,s_claimed);
     mm6_hud_draw(out,W,H,-1);
     cyc_render_set_native_origin(origin);return 1;
@@ -275,6 +299,7 @@ void mm6_view_overlay(int on){overlay(1,on);}
 void mm6_view_overlay_select(int on){overlay(2,on);}      /* mm6_select.c: the MM9 page is the select's page */
 void mm6_view_overlay_scene9(int on){overlay(4,on);}      /* mm6_scene9.c: a scene is on */
 void mm6_view_overlay_end9(int on){if(!!(s_overlay&8)!=!!on)overlay(8,on);}   /* mm6_end9.c: a run is on */
+void mm6_view_overlay_wget(int on){if(!!(s_overlay&16)!=!!on)overlay(16,on);}   /* mm6_wget_bass.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}
 void mm6_view_no_flicker(int enabled){s_no_flicker=enabled!=0;refresh();}
@@ -299,7 +324,7 @@ static int valid(const uint8_t *in,int len) {
     for(int i=0;i<2;i++) {
         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
         const Mm6ProtoBody *b=&p[i].body;
-        if(b->pose>=CYC_PROTO_POSE_COUNT || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
+        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR) || b->pose>=(b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
     }

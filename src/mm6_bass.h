@@ -1,0 +1,36 @@
+#pragma once
+/* [BASS] Mega Man 10's Bass as a player in every game's stages (mm6_bass.c); chosen on the stage select (mm6_char.c).
+ * His pictures are the player's own MM10 files': without them he is not offered. */
+#include "mm6_proto.h"
+enum { MM6_BASS_FRAMES = 60, MM6_BASS_W = 64, MM6_BASS_OX = 32, MM6_BASS_OY = 36 };
+void mm6_bass_register(void);
+void mm6_bass_power(void);
+void mm6_bass_end(void);                       /* host frame end */
+int mm6_bass_ready(void);                      /* MM10's files are there */
+int mm6_bass_selected(void);                   /* he plays now (Mega Man in Hero / Superhero, the special stage, Endless) */
+int mm6_bass_guest(void);                      /* Proto Man or Bass plays: no story scenes, the overlay draws him */
+void mm6_bass_body(Mm6ProtoBody *b);
+const uint8_t *mm6_bass_picture(int frame);    /* MM6_BASS_W squared, 0 clear, else MM10's colour 1-15; facing left */
+uint32_t mm6_bass_color(int index);            /* his own colours */
+/* Treble Boost: weapon 17 (Rush Coil's) while he plays */
+enum { MM6_BASS_TREBLE = 17 };
+int mm6_bass_treble(void);                     /* 1: weapon 17 is his Treble Boost, and he has no Rush */
+int mm6_bass_treble_fire(int k);               /* the weapon's fire(): each frame while selected */
+int mm6_bass_menu_paint(uint32_t *out, int width, int origin);   /* Bass or Proto Man on the pause menu; NULL: is it there? */
+/* [HAIR] Mega Man without his helmet (the shop's hairstyle) */
+#define MM6_BODY_HAIR 3                        /* Mm6ProtoBody.who */
+int mm6_hair_on(void);
+int mm6_hair_body(Mm6ProtoBody *b);            /* 1: he is drawn so now */
+unsigned mm6_hair_set(void);                   /* his sprite set (laid out as $140), 0: with his helmet */
+const uint8_t *mm6_hair_picture(int frame);    /* as mm6_bass_picture, frames 0-28 */
+int mm6_bass_treble_icon(uint8_t px[16][16]);  /* the menu's icon, NES colours 0-3 */
+/* the sprites that are not Mega Man's object (Treble himself): built with the frame's sprites, latched at its DMA */
+void mm6_bass_build(void);
+void mm6_bass_latch(void);
+int mm6_bass_objects(void);
+void mm6_bass_draw(uint32_t *out, int width, int origin);
+void mm6_bass_shop(void (*dot)(void *ctx, int x, int y, uint32_t color), void *ctx);   /* the shop's two, over its screen */
+void mm6_view_dot(uint32_t *out, int width, int origin, int x, int y, uint32_t color);   /* mm6_view.c: behind what is drawn already */
+/* the stage select's centre icon: 32 x 32 from MM10's character select portraits; NULL without its files */
+const uint32_t *mm6_bass_icon(int who);
+const uint32_t *mm6_bass_portrait(int *w, int *h);   /* the character select's, whole; 0 = clear */

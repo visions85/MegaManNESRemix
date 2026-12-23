@@ -55,7 +55,7 @@ Stars (set $A3) from the middle, one more every 2 frames, each times (258 + 0-15
 QA: `MM6_SCENE10=four|cure`, `MM6_MM10_WON=hex` (masters beaten, for the first scene only).
 
 ## Left out
-Bass's scenes (he is not playable here), Mega Man without his helmet (a shop item the remix does not have), MM10's results after the roll.
+Bass's scenes are in since he plays (`BASS.md`). Mega Man goes without his helmet here too with the shop's hairstyle (`mm6_hair_on`). Not in: MM10's results after the roll.
 That screen (menu mode sub 15, `$8004B0EC`; messages $2C, $2D, $58 of m_sys_en.bin): CLEAR TIME, the whole game's play time ($2458, frames, at most 99:59:59);
 NEW RECORD! when it beats the best on Normal (characters 0 and 1); pop-ups for awards just earned; then, the first time, YOU CAN NOW ACCESS HARD MODE.
 The game's opening story (dm00) plays before the title: `../title/TITLE_MM10.md`.

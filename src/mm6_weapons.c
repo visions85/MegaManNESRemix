@@ -43,6 +43,7 @@
 #include "mm6_enemies.h"
 #include "mm6_proto.h"
 #include "mm6_char.h"
+#include "mm6_bass.h"
 #include "mm6_world.h"
 #include "mm6_wily2.h"
 #include "mm6_wily3.h"
@@ -167,6 +168,8 @@ static const WpnDef *def_of(int k)
         mm6_wpn9_magma, mm6_wpn9_hornet, mm6_wpn9_hole, mm6_wpn9_tornado, mm6_wpn9_jewel, mm6_wpn9_trident, mm6_wpn9_plug,
         mm6_wpn10_blade, mm6_wpn10_shield, mm6_wpn10_spike, mm6_wpn10_bomb, mm6_wpn10_wool, mm6_wpn10_striker, mm6_wpn10_wheel,
         mm6_wpn10_blaze};
+    static const WpnDef k_treble = {mm6_bass_treble_fire, NULL, 0, NULL, NULL, NULL};   /* [BASS] in place of Rush Coil */
+    if (k == MM6_BASS_TREBLE && src_of(k) && mm6_bass_treble()) return &k_treble;
     return k >= 1 && k <= WPN_COUNT && src_of(k) ? f[k - 1]() : NULL;
 }
 /* crossover weapon selected: 1-65, else 0 */
@@ -1020,6 +1023,7 @@ static int owned_by(uint64_t beaten, int k)
     if (!src_of(k)) return 0;
     static const uint8_t k_mm1_boss[6] = {32, 37, 33, 34, 35, 36};   /* weapons 43-48: Cut Guts Ice Bomb Fire Elec */
     if (k == 49) return s1_magnet;
+    if ((k == 18 || k == 19) && mm6_bass_treble()) return 0;    /* [BASS] no Rush: his Treble Boost is weapon 17 */
     if (k >= MM6_WEAPONS_MM10_FIRST) return s10_won >> (k - MM6_WEAPONS_MM10_FIRST) & 1;   /* [MM10] by stage slot (stages 131-138: no bit in the mask) */
     if (k >= 50) return (s9_won | mm6_bosses_beaten9()) >> (k == 50 ? 7 : k - 51) & 1;   /* [MM9] stages 76-83: no bit in the mask */
     if (k >= MM6_WEAPONS_MM1_FIRST) return beaten >> k_mm1_boss[k - MM6_WEAPONS_MM1_FIRST] & 1;
@@ -1101,7 +1105,8 @@ static void poke_icon(int k, int cell)
     const WpnInfo *w = &k_wpn[k - 1];
     uint8_t px[16][16];
     memset(px, 0, sizeof px);
-    for (int i = 0; i < w->nicon; ++i) {
+    const int treble = k == MM6_BASS_TREBLE && mm6_bass_treble() && mm6_bass_treble_icon(px);   /* [BASS] */
+    for (int i = 0; i < w->nicon && !treble; ++i) {
         const WpnIconSpr *sp = &k_wpn_icon[w->icon + i];
         for (int r = 0; r < 8; ++r)
             for (int c = 0; c < 8; ++c) {
@@ -1196,7 +1201,7 @@ static void draw_cell(int i)
     uint8_t icon[4] = {0}, name[8] = {0}, bar[7] = {0};
     if (owned) {
         int n = e >= NAT(0) ? e - NAT(0) : -1;
-        const char *nm = n >= 0 ? k_page1_name[n] : k_wpn[e - 1].name;
+        const char *nm = n >= 0 ? k_page1_name[n] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name;
         if (n >= 0) memcpy(icon, k_page1_icon[n], 4);
         else for (int q = 0; q < 4; ++q) icon[q] = (uint8_t)(ICON_TILE + 4 * i + q);
         for (int q = 0; q < 8 && nm[q]; ++q) name[q] = font(nm[q]);
@@ -1218,7 +1223,7 @@ static void draw_labels(void)
     for (int c = 0; c < 2; ++c) {
         uint8_t t[8] = {0};
         int col = s_cols[s_view + c];
-        const char *nm = s_ncols <= 2 || (c && col % 2) ? "" : col == COL_ITEMS ? "ITEMS" : k_col_name[col / 2];
+        const char *nm = s_ncols <= 2 || (c && col % 2) ? "" : col == COL_ITEMS ? "ITEMS" : col / 2 == 6 && mm6_bass_treble() ? "TREBLE" : k_col_name[col / 2];
         for (int q = 0; q < 8 && nm[q]; ++q) t[q] = font(nm[q]);
         put(9, c ? 21 : 7, t, 8);
     }
@@ -1303,6 +1308,7 @@ static int legacy_flush(void)
     return k ? k : -1;
 }
 static int menu_ok(void) { return s_on && !mm6_coop_ready(); }
+int mm6_weapons_menu_open(void) { return s_ncols != 0; }
 static int on_menu_open(uint16_t addr)
 {
     (void)addr;

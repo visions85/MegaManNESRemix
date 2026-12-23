@@ -1622,3 +1622,81 @@ id = "mm6.wget.wait"
 addr = 0xC5F6
 length = 8
 crc32 = 0x2C0BE165
+
+[[mod_function_hook]]
+id = "mm6.bass.input"
+addr = 0xE42C
+length = 8
+crc32 = 0x37E5481F
+
+[[mod_function_hook]]
+id = "mm6.bass.fly"
+addr = 0x8CA3
+length = 8
+crc32 = 0x61B1BA5B
+
+[[mod_function_hook]]
+id = "mm6.bass.dash-begin"
+addr = 0x8292
+length = 8
+crc32 = 0x7B7DD1BC
+
+[[mod_function_hook]]
+id = "mm6.bass.dash"
+addr = 0x82D2
+length = 8
+crc32 = 0x2339DE58
+
+[[mod_function_hook]]
+id = "mm6.bass.air"
+addr = 0x8BE7
+length = 8
+crc32 = 0x37572FDC
+
+[[mod_function_hook]]
+id = "mm6.bass.created"
+addr = 0x81F0
+length = 8
+crc32 = 0x30EBB500
+
+[[mod_function_hook]]
+id = "mm6.bass.slot4"
+addr = 0xE512
+length = 8
+crc32 = 0xF3986659
+
+[[mod_function_hook]]
+id = "mm6.bass.fly-move"
+addr = 0x86D5
+length = 8
+crc32 = 0x2F187F3A
+
+[[mod_function_hook]]
+id = "mm6.bass.fly-on"
+addr = 0x8146
+length = 8
+crc32 = 0xED9FF8BC
+
+[[mod_function_hook]]
+id = "mm6.bass.fly-hit"
+addr = 0x8EED
+length = 8
+crc32 = 0x29B8725C
+
+[[mod_function_hook]]
+id = "mm6.bass.no-power"
+addr = 0x932D
+length = 8
+crc32 = 0xCC98D802
+
+[[mod_function_hook]]
+id = "mm6.bass.no-jet"
+addr = 0x933D
+length = 8
+crc32 = 0xCEDE665B
+
+[[mod_function_hook]]
+id = "mm6.bass.half"
+addr = 0x9067
+length = 8
+crc32 = 0x669B11B0
