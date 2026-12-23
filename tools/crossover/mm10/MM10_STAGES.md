@@ -27,7 +27,7 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
 | The other seven stages | terrain, enemies, gimmicks and Robot Masters are in (below, `ENEMIES_*.md`, `BOSS_*.md`); not yet: their mini-bosses, the masters' weapons. Beaten, they teleport Mega Man out and are not remembered as beaten (that comes with the weapon) |
-| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; its own enemies in (`ENEMIES_wily.md`), its bosses, map and ending not yet (see "Wily's castle") |
+| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; its own enemies (`ENEMIES_wily.md`), five bosses, map, story and ending (`CASTLE_*.md`) in; not yet: the two mini-bosses of Wily 2 and real gates (see "Wily's castle") |
 
 ## Stage files
 
@@ -253,7 +253,10 @@ Wily 4's ten teleporters and eight rematches: `src/mm6_wily10h.c`; each stage's 
 | Wily 4 | 17 | 6, 7 | rematches on pages 8-15, Wily Machine $13, page 16 ($80310A68, $8011BED0, $8011C200) |
 | Wily 5 | 19 | 14 | the capsule $11, page 18 ($8030C8F8, $80110848, $80110ACC) |
 
-Shutters stand open (`shutter10`), the floor doors under the two mini-bosses' and the Archives' rooms too, until those are ported.
+Bosses: `CASTLE_archive.md`, `CASTLE_crab.md`, `CASTLE_block.md`, `CASTLE_machine.md`, `CASTLE_capsule.md`; story, five maps, ending: `CASTLE_map.md`.
+Switch groups of the castle: 12 the Block Devil's floor, 13 the second Archive's floor, 14 / 15 Wily 3's lift, $7F Wily 2's belts (9-11 are the mini-bosses').
+**Not yet:** Wily 2's mini-bosses on pages 8 and 13 (`crossover/mm10-mini` has them for their own stages); shutters stand open (`shutter10`), the Archives
+hold Mega Man by his position. With that branch merged they become gates; the Archive's floor ($170-$177) must stay out of `shutter10`.
 The castle's own enemies and hazards (presses, belt sensors, drill moles, lamps): `ENEMIES_wily.md`. The block for two players (COOP_BLOCK_WILY 02051205) is left out: MM10 removes it with one player.
 
 ### Wily 5's low gravity
@@ -271,6 +274,9 @@ spikes in both shafts.
 ### Tests
 `links.py STAGE.. | -r FILES` walks every link between rooms (`F` = frames). QA: `MM6_WILY10_OPEN=1` opens the castle, `MM6_WILY10_CLEAR=n` clears each stage
 after n frames, `MM6_WILY10_TRACE=1`, `MM6_WILY10_MASK=hex` rematches won, `MM6_WILY10_REFIGHT_HP=n`, `MM6_QA_BEAM=x:y` where he lands on a QA restart.
+A QA start on Wily 4's page 7 needs `MM6_WILY10_MASK=FF`: it is a restart only after the eight rematches (else he lands in the pipe and dies).
+Links that a boss room (Wily 1 4-5, 30-31) or a press (Wily 2 11-12) stops in the walker are fine. Seen together 2026-12-22: select page, story, maps, five
+stages, ending and back; every boss beaten with its energy cut short; savestates taken in each boss fight go on picture for picture in a fresh start.
 
 ## Tools
 
