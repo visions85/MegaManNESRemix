@@ -44,7 +44,8 @@ enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_
 enum { M10_SW_CYBER = 0x40 };
 /* [MM10] Wily 3's two shafts (mm6_e10_wily.h, the lift): the floor on their first page goes when the lift leaves, blocks on the last one build
  * the way to the exit. mm6x10_lift: p is a page of shaft 0 or 1 (*first, *last its pages), -1 none; mm6x10_bridge: block i of shaft n's, MM6 px */
-enum { M10_SW_LIFTFLOOR = 14, M10_SW_BRIDGE = 15 };
+enum { M10_SW_ARCHIVE = 13,                             /* Wily 1: the floor under the second Weapons Archive (mm6_c10_archive.h) */
+       M10_SW_LIFTFLOOR = 14, M10_SW_BRIDGE = 15 };
 enum { M10_SW_BLOCKS = 12 };                             /* [MM10] the Block Devil's six blocks in the floor (mm6_c10_block.h): the other picture is the hole */
 int mm6x10_lift(int s, int p, int *first, int *last);
 int mm6x10_bridge(int n, int i, int *x, int *y);

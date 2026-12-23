@@ -10,7 +10,7 @@
     case T_LIFT10: return ai_lift10;
 #endif
 #ifdef E10_TICK
-    case 8: cyber_tick(k); break;                        /* Wily 1: Sheep Man's vanishing blocks */
+    case 8: if (!tick_archive10(k)) cyber_tick(k); break; /* Wily 1: the Weapons Archives; Sheep Man's vanishing blocks */
     case 9: if (!crab_tick10(k)) tick_chill(k); break;   /* Wily 2: its boss (mm6_c10_crab.h) or Chill Man's ice */
     case 10: tick_wily3(k); break;                       /* Wily 3: the lift */
     case 11: machine_draw10(mm6x_x9_stage(k)); break;    /* Wily 4: the Wily Machine (mm6_c10_machine.h) */
