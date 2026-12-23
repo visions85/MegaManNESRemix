@@ -27,11 +27,11 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
 | The other seven stages | terrain, enemies, gimmicks and Robot Masters are in (below, `ENEMIES_*.md`, `BOSS_*.md`); not yet: their mini-bosses, the masters' weapons. Beaten, they teleport Mega Man out and are not remembered as beaten (that comes with the weapon) |
-| The castle | not started |
+| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; most of its own enemies, its bosses, map and ending not yet (see "Wily's castle") |
 
 ## Stage files
 
-st01 Blade, st02 Pump, st03 Chill, st04 Commando, st05 Sheep, st06 Strike, st07 Nitro, st08 Solar; st09-st0d the castle (not checked), st12 and
+st01 Blade, st02 Pump, st03 Chill, st04 Commando, st05 Sheep, st06 Strike, st07 Nitro, st08 Solar; st09-st0d the castle, Wily 1-5, st12 and
 st13 not identified. Placements: `wsc_esy.bin`, `wsc_nrm.bin`, `wsc_hrd.bin` (Easy / Normal / Hard), also `wsc_exp.bin` and `wsc_rts.bin`.
 Same type ids as MM9 (`spawns.py`): GATE_* 0105xxxx, items 0206xxxx; MM10 also places RETRY_POINT_1 / 2 (10041900).
 
@@ -239,6 +239,35 @@ own he makes, B10_CASES, B10_CODE), and one note each, `BOSS_*.md`. Common facts
 - MM6's random numbers alone repeat a fight's moves from run to run: the frame, both positions and his hp are mixed in, with MM10's odds.
 - A stage's own tick may use the stage RAM a boss's state is in (MS_A up): keep clear of it.
 - A colour of 16 up in a k_master row is the next sprite set's (what he throws).
+
+## Wily's castle (st09-st0d, 2026-12-22)
+Crossover stages 139-143 (`MM6X_WILY10_FIRST`), MM10 stages 8-12 here. Routes, restarts and shutters: `k_route[MM10 + 8..12]` in
+`src/mm6_crossover9.c`; the flow (select page's centre once all eight weapons are there, one stage after the other, save version 24): `src/mm6_wily10.c`;
+Wily 4's ten teleporters and eight rematches: `src/mm6_wily10h.c`; each stage's frame and its own enemies: `src/mm6_e10_wily.h`.
+
+| Stage | Pages | Restarts (page) | Boss: class 1 index, page (record, init, run) |
+|---|---|---|---|
+| Wily 1 | 46 | 5, 31, 44 | Weapons Archives $10, variants 0 / 1 / 2 on pages 4, 30, 45 ($8030C878, $8010FA28, $8010FCBC) |
+| Wily 2 | 33 | 12, 29 | page 8 Solar's fire bird $0A ($80300D60), page 13 Sheep's bulbs $09 variant 1 ($802F93B8), page 32 the crab $0F ($8030AA28, $80106638, $80106954) |
+| Wily 3 | 36 | 11, 34 | Block Devil $12, page 35 ($8030D3D8, $80117570, $80117758) |
+| Wily 4 | 17 | 6, 7 | rematches on pages 8-15, Wily Machine $13, page 16 ($80310A68, $8011BED0, $8011C200) |
+| Wily 5 | 19 | 14 | the capsule $11, page 18 ($8030C8F8, $80110848, $80110ACC) |
+
+Shutters stand open (`shutter10`), the floor doors under the two mini-bosses' and the Archives' rooms too, until those are ported.
+Not ported yet: PRESS 01051000-2, SENSOR_RIGHT 01022500-2 with PUSH_ZAKO 01021600 (Wily 2); SU-JI-HORIZONTAL 01020501, the teleporters' lamps
+01051700/1 (Wily 4); MALL 01020700 (Wily 5). The block for two players (COOP_BLOCK_WILY 02051205) is left out: MM10 removes it with one player.
+
+### Wily 3's lift
+Class 5 index $11 (record $80305960, init $800EDCD0, run $800EDEE0, moving $800EE4D0, arrival $800EE738; set $48). It is not in the stage's placements;
+shafts are pages 3-9 and 22-29. It waits 240 frames, rises $100 a frame; standing more than 16 px beside its middle steers it (+4 against the way it goes,
++2 up to $100, -2 with nobody at a side); at the top the way out is built a block every 5 frames (tables $80305A10, $80305A60).
+Differences: MM10 scrolls with it, here the rooms change (as with Splash Woman's bubbles) and it comes along; it is 12 sprites wide and flickers;
+the floor it starts from is made of the bridge's blocks (MM10's is not in the map: inferred). A search over its physics (4-frame steps) finds a way past the
+spikes in both shafts.
+
+### Tests
+`links.py STAGE.. | -r FILES` walks every link between rooms (`F` = frames). QA: `MM6_WILY10_OPEN=1` opens the castle, `MM6_WILY10_CLEAR=n` clears each stage
+after n frames, `MM6_WILY10_TRACE=1`, `MM6_WILY10_MASK=hex` rematches won, `MM6_WILY10_REFIGHT_HP=n`, `MM6_QA_BEAM=x:y` where he lands on a QA restart.
 
 ## Tools
 

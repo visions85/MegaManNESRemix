@@ -46,10 +46,19 @@ static void chill_land10(const Obj *o, int reach);
  * random number bytes, free in this stage). The object: a block about to break (phase IC_WAIT, aux its number), then a piece. */
 enum { IC_WAIT = 0x80, IC_PIECE = 0x90, IC_FALL = 0x94 };
 enum { ICE_MAX = 64, ICE_BROKEN = 0, ICE_CRACKED = 8, ICE_AIR = 7, ICE_REST = 12, ICE_MARK = 13 };   /* stage RAM: bits per block (byte 7's top bits: he was in the air), frames until a weapon that is not used up counts again, 1 = begun */
-static struct { uint8_t page, x, y, v; } s_ice10[ICE_MAX - 3];   /* (x, y: px in the page, the top left) */
-static int s_nice10;
-static int ice_add10(int page, int x, int y, int variant)
+typedef struct { struct { uint8_t page, x, y, v; } b[ICE_MAX - 3]; int n; } Ice10;   /* (x, y: px in the page, the top left) */
+static Ice10 s_ice10s[2], *s_ice10p = s_ice10s;          /* Chill Man's, Wily 2's; the current stage's (ice_stage10) */
+#define s_ice10 (s_ice10p->b)
+#define s_nice10 (s_ice10p->n)
+static int ice_stage10(int s)                            /* mm6_crossover9.c's stage s has ice blocks: they are the ones meant */
 {
+    if (s != MM6X_X9_MM10 + 2 && s != MM6X_X9_MM10 + 9) return 0;
+    s_ice10p = &s_ice10s[s == MM6X_X9_MM10 + 9];
+    return 1;
+}
+static int ice_add10(int s, int page, int x, int y, int variant)
+{
+    if (!ice_stage10(s)) return 0;
     for (int i = 0; i < s_nice10; ++i) if (s_ice10[i].page == page && s_ice10[i].x == (x & 0xF0) && s_ice10[i].y == (y & 0xF0)) return 1;   /* (built before) */
     if (s_nice10 == ICE_MAX - 3) return 0;
     s_ice10[s_nice10].page = (uint8_t)page; s_ice10[s_nice10].x = (uint8_t)(x & 0xF0); s_ice10[s_nice10].y = (uint8_t)(y & 0xF0);
@@ -118,11 +127,11 @@ static void ice_land10(int k, int x, int y, int lo, int hi)
     for (int i = 0; i < s_nice10; ++i)
         if (abs(s_ice10[i].y - y) <= 4 && x - ice_x10(i) > lo && x - ice_x10(i) < hi) ice_hit10(k, i, 0);
 }
-static void chill_land10(const Obj *o, int reach) { if (mm6x_x9_stage(o->stage) == MM6X_X9_MM10 + 2) ice_land10(o->stage, px(o->x), feet(o), 32 - reach, reach); }
+static void chill_land10(const Obj *o, int reach) { if (ice_stage10(mm6x_x9_stage(o->stage))) ice_land10(o->stage, px(o->x), feet(o), 32 - reach, reach); }
 int mm6_en10x_ice_blast(int k, int x0, int y0, int x1, int y1)
 {
     int n = 0;
-    if (k < 0 || mm6x_x9_stage(k) != MM6X_X9_MM10 + 2) return 0;
+    if (k < 0 || !ice_stage10(mm6x_x9_stage(k))) return 0;
     for (int i = 0; i < s_nice10; ++i) {
         const int x = ice_x10(i), y = s_ice10[i].y;
         if (ice_broken10(i) || x1 <= x || x0 >= x + 32 || y1 <= y || y0 >= y + 32) continue;
@@ -130,8 +139,9 @@ int mm6_en10x_ice_blast(int k, int x0, int y0, int x1, int y1)
     }
     return n;
 }
-static void tick_chill(int k)
+static void tick_chill(int k)                            /* (Wily 2's too) */
 {
+    if (!ice_stage10(mm6x_x9_stage(k))) return;
     uint8_t *m = sram();
     if (!m[ICE_MARK] || !pl_alive()) {                    /* a new start: every block whole */
         memset(m, 0, ICE_MARK); m[ICE_MARK] = 1;
@@ -168,7 +178,7 @@ static void tick_chill(int k)
             const int cx = ice_x10(i) + (q & 1) * 16, cy = s_ice10[i].y + (q >> 1) * 16;
             mm6_crossover_switch_set(k, cx, cy, M10_SW_ICE, broken);
             uint8_t t[4], pal = 0;
-            const uint8_t *c = cracked && !broken ? mm6x9_ice_crack(q) : NULL;
+            const uint8_t *c = cracked && !broken ? mm6x9_ice_crack(st, q) : NULL;
             if (!c || d < 0 || d > 1) continue;
             mm6x9_cell(st, s_ice10[i].page, (cx & 255) >> 4, cy >> 4, t, &pal);
             if (ice_shown10(cx, cy, t)) en_put_cell(cx, cy, c, pal);

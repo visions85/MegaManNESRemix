@@ -62,9 +62,11 @@ typedef struct {
     RoomAt at[M4_MAX_PAGES];
     uint64_t gates;                                     /* pages with a one-way gate at the right edge (GATE_L): the next is a room of its own */
     /* The castle's routes also go left, so their pages are not in the player's order: pages of a row stand from left to right, */
-    uint8_t nlink, link[4][2];                          /* and these ways (from, to) replace the one from a section to the next page */
+    uint8_t nlink, link[20][2];                         /* and these ways (from, to) replace the one from a section to the next page */
     uint8_t loose;                                      /* the first page reached by teleporter only (0: none) */
     uint8_t col;                                        /* [E9] the column the beam lands in on page 0 (0: 8, MM6's x $80) */
+    uint8_t cpx[2];                                     /* [MM10] ... and on the restart pages */
+    uint8_t cp3, row3;                                  /* [MM10] Wily 1's third restart: its page (0: none) and floor row (mm6_wily10.c starts him there) */
 } Route;
 static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
     /* Magma Man */
@@ -171,6 +173,39 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
     [MM10 + 7] = {0x95e92a04u, 26, 23, 6, {10, 24}, {4, 12, 18, 21}, {13, 13, 10},
            {{1, 14}, {1, 13}, {1, 12}, {1, 11}, {1, 10}, {2, 10}, {3, 10}, {4, 10}, {5, 10}, {6, 10}, {7, 10}, {7, 9}, {7, 8}, {7, 7},
             {8, 7}, {9, 7}, {10, 7}, {11, 7}, {11, 6}, {11, 5}, {11, 4}, {11, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}}, 1ull << 8 | 1ull << 9},
+    /* Wily 1 (st09): right through the first archive (6, 2), down to (7, 5), where the way forks: left (pages 8-18) or right (19-25), each with a fork of
+     * its own ((5, 6) right or down over the spikes, (9, 6) down or right); all come to (8, 8), page 26, down through the second archive (30), down at x 11,
+     * right and up to the third (45). MM10's gates to the left are open rows here (pages 8-10, 26-29). Spawns (DOL $80304C10): (640, 624), (1920, 624),
+     * (2176, 2432), (3968, 2880) */
+    [MM10 + 8] = {0x6539218fu, 46, 43, 9, {5, 31}, {11, 19, 26, 35}, {12, 12, 13},
+           {{2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {7, 3}, {7, 4}, {5, 5}, {6, 5}, {7, 5}, {5, 6}, {6, 6}, {7, 6}, {7, 7}, {5, 7},
+            {5, 8}, {6, 8}, {7, 8}, {8, 5}, {9, 5}, {9, 6}, {9, 7}, {10, 6}, {11, 6}, {11, 7}, {8, 8}, {9, 8}, {10, 8}, {11, 8}, {8, 9},
+            {8, 10}, {9, 10}, {10, 10}, {11, 10}, {11, 11}, {11, 12}, {11, 13}, {11, 14}, {12, 14}, {13, 14}, {14, 14}, {14, 13}, {14, 12}, {15, 12}, {16, 12}},
+           1ull << 3 | 1ull << 4 | 1ull << 10 | 1ull << 11 | 1ull << 17 | 1ull << 18 | 1ull << 19 | 1ull << 21, 18,
+           {{7, 10}, {10, 19}, {8, 11}, {11, 12}, {11, 15}, {13, 14}, {14, 18}, {15, 16}, {17, 18}, {18, 26}, {19, 20}, {20, 21}, {21, 22}, {21, 23}, {22, 27},
+            {24, 25}, {25, 29}, {26, 30}}, .cp3 = 44, .row3 = 13},
+    /* Wily 2 (st0a): right under the ice, up at x 6, right through (7, 2), down at x 10, right, up at x 15, right, down to the crab (32).
+     * Spawns ($8030591C): (384, 944), (2688, 832), (5312, 1536) */
+    [MM10 + 9] = {0x668addbau, 33, -1, -1, {12, 29}, {6, 12, 22}, {4, 11, 13},
+           {{1, 4}, {2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {6, 3}, {6, 2}, {7, 2}, {8, 2}, {9, 2}, {10, 2}, {10, 3}, {10, 4}, {10, 5}, {10, 6}, {10, 7},
+            {10, 8}, {11, 8}, {12, 8}, {13, 8}, {14, 8}, {15, 8}, {15, 7}, {15, 6}, {16, 6}, {17, 6}, {18, 6}, {19, 6}, {20, 6}, {20, 7}, {20, 8}, {20, 9}},
+           1ull << 7 | 1ull << 8 | 1ull << 17 | 1ull << 21 | 1ull << 27 | 1ull << 28, .cpx = {0, 12}},
+    /* Wily 3 (st0b): right to the first lift (pages 3-9, up), right, down through the water, right, up to the second (22-29), right, down to the Block
+     * Devil (35). Spawns ($8030694C): (384, 3328), (1728, 1936), (4304, 864) */
+    [MM10 + 10] = {0x9b5118dfu, 36, -1, -1, {11, 34}, {4, 12, 21, 30}, {13, 10, 13},
+           {{1, 14}, {2, 14}, {3, 14}, {4, 14}, {4, 13}, {4, 12}, {4, 11}, {4, 10}, {4, 9}, {4, 8}, {5, 8}, {6, 8}, {6, 9}, {6, 10}, {7, 10}, {8, 10},
+            {9, 10}, {10, 10}, {11, 10}, {12, 10}, {12, 9}, {12, 8}, {13, 8}, {13, 7}, {13, 6}, {13, 5}, {13, 4}, {13, 3}, {13, 2}, {13, 1}, {14, 1}, {15, 1},
+            {15, 2}, {15, 3}, {16, 3}, {16, 4}},
+           1ull << 2 | 1ull << 9 | 1ull << 10 | 1ull << 21 | 1ull << 29 | 1ull << 33, .cpx = {12, 13}},
+    /* Wily 4 (st0c): up at x 1; by teleporter: 6 the eight lights, 7 the room after them, 8-15 the rematches, 16 the Wily Machine.
+     * Spawns ($8030BC04): (384, 3776), (384, 2160), (336, 1760) */
+    [MM10 + 11] = {0x4bda37aau, 17, -1, -1, {6, 7}, {6}, {13, 10, 13},
+           {{1, 16}, {1, 15}, {1, 14}, {1, 13}, {1, 12}, {1, 11}, {1, 9}, {1, 7}, {3, 4}, {3, 6}, {3, 8}, {3, 10}, {3, 12}, {3, 14}, {3, 16}, {1, 5}, {2, 2}},
+           .loose = 6, .cpx = {8, 5}},
+    /* Wily 5 (st0d), the space station: right, down at x 7, right, down at x 11 to the capsule (18). Spawns ($8030BE68): (640, 416), (2880, 1488) */
+    [MM10 + 12] = {0xa5826021u, 19, -1, -1, {14, -1}, {7, 13}, {13, 10},
+           {{2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {7, 2}, {7, 3}, {8, 3}, {9, 3}, {10, 3}, {11, 3}, {11, 4}, {11, 5}, {11, 6}, {11, 7}, {11, 8},
+            {11, 9}, {11, 10}}, .cpx = {4, 0}},
 };
 
 /* [E9] Endless Attack (st0d, MM9 stages 13-54 = crossover 89-130): MM9's segments (DOL $80268C20, 34) and boss arenas ($80268BC0, 8),
@@ -355,6 +390,21 @@ int mm6x9_page_of(int s, int gx, int gy)
         if (k_route[s].at[p].x == gx && k_route[s].at[p].y == gy) return p;
     return -1;
 }
+/* [MM10] the third restart's page (0: none); the x he starts at on a restart page (0: MM6's, $80) */
+int mm6x9_third(int s) { return s >= 0 && s < NST && s_have[s] ? k_route[s].cp3 : 0; }
+/* QA: MM6_QA_BEAM=x:y, px: where the beam lands on a restart page of Wily's castle, any (tools/crossover/mm10/links.py) */
+static int qa_beam(int i)
+{
+    static int at[2] = {-1, 0};
+    if (at[0] < 0) { const char *e = getenv("MM6_QA_BEAM"); if (!e || sscanf(e, "%d:%d", &at[0], &at[1]) != 2) at[0] = at[1] = 0; }
+    return at[i];
+}
+int mm6x9_start_x(int s, int page)
+{
+    if (page && qa_beam(0)) return qa_beam(0);
+    const int c = s < 0 || s >= NST || !s_have[s] || !page ? 0 : page == k_route[s].cp[0] ? k_route[s].cpx[0] : page == k_route[s].cp[1] ? k_route[s].cpx[1] : 0;
+    return c ? c * 16 + 8 : 0;
+}
 int mm6x9_door_row(int s) { return s >= 0 && s < NST && s_have[s] ? k_route[s].door_row : -1; }
 int mm6x9_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
@@ -385,9 +435,24 @@ static int way_from(const Route *r, int l, int i)
     for (int n = 0; n < r->nlink; ++n) if (r->link[n][0] == l && !i--) return r->link[n][1];
     return own || i || l + 1 >= r->pages || is_door(r, l) || (r->loose && l + 1 >= r->loose) ? -1 : l + 1;
 }
+int mm6x10_lift(int s, int p, int *first, int *last)
+{
+    static const uint8_t k[2][2] = {{3, 9}, {22, 29}};
+    for (int n = 0; s == MM10 + 10 && n < 2; ++n)
+        if (p >= k[n][0] && p <= k[n][1]) { if (first) *first = k[n][0]; if (last) *last = k[n][1]; return n; }
+    return -1;
+}
+/* (tables $80305A10 / $80305A60: stage cells; blocks $99 down to $90 and $B6 down to $B0, $803059A8 / $803059D0) */
+int mm6x10_bridge(int n, int i, int *x, int *y)
+{
+    if (i < 0 || i >= (n ? 7 : 10)) return 0;
+    *x = ((n ? 9 : 6) + i) * 16 + 8; *y = (n && i >= 4 ? 7 : 10) * 16 + 8;
+    return 1;
+}
 static uint64_t s_near[NST][M4_MAX_PAGES];              /* bit q: page q comes after or before page p: side by side, or a room change */
 /* pages -> sections (a row of rooms scrolls; another grid row, a gate or a boss door starts a new one) and scroll objects:
  * one per single-page section, else its first (x $40, may scroll right) and last page (x $C0, left) */
+static int nofit(int s, int line) { if (getenv("MM6X_DEBUG")) fprintf(stderr, "[crossover] stage index %d refused at line %d\n", s, line); return 0; }
 static int build_layout(int s)
 {
     const Route *r = &k_route[s];
@@ -405,11 +470,14 @@ static int build_layout(int s)
     for (int cp = 0; cp < 2; ++cp) L->cp_trigger[cp] = L->cp_start[cp] = r->cp[cp];
     for (int f = 0, l; f < r->pages; f = l + 1) {
         for (l = f; l + 1 < r->pages && L->section[l + 1] == L->section[f]; ++l) {}
-        for (int p = f; p <= l; p = p == l ? l + 1 : l) {
-            if (L->nobj == M4_MAX_OBJS) return 0;
+        for (int p = f; p <= l; ++p) {
+            int in = p == f || p == l;                   /* ([MM10] and in the middle of a row where a link comes in) */
+            for (int n = 0; n < r->nlink; ++n) in |= r->link[n][1] == p;
+            if (!in) continue;
+            if (L->nobj == M4_MAX_OBJS) return nofit(s, __LINE__);
             M4Obj *o = of[p] = &L->obj[L->nobj++];
-            o->page = (uint8_t)p; o->x = f == l ? 0x80 : p == f ? 0x40 : 0xC0;
-            o->flags = f == l ? 0 : p == f ? 1 : 2;
+            o->page = (uint8_t)p; o->x = f == l || (p != f && p != l) ? 0x80 : p == f ? 0x40 : 0xC0;
+            o->flags = f == l ? 0 : p == f ? 1 : p == l ? 2 : 3;
             o->door = r->door_page < 0 ? 0 : p == r->pages - 1 ? 3 : p == r->door_page ? 1 : p == r->door_page + 1 ? 2 : 0;
         }
     }
@@ -419,9 +487,9 @@ static int build_layout(int s)
                 if (b == a + 1 && L->section[b] == L->section[a]) break;
                 const int dir = r->gates >> a & 1 && r->at[b].y == r->at[a].y && r->at[b].x == r->at[a].x + 1 ? 'R' :   /* ([MM10] a fork: a link to the right) */
                                 r->at[b].y < r->at[a].y ? 'U' : 'D';
-                if (!of[b] || (dir != 'R' && r->at[b].x != r->at[a].x)) return 0;
+                if (!of[b] || (dir != 'R' && r->at[b].x != r->at[a].x)) return nofit(s, __LINE__);
                 if (!pass) exit_to(of[a], dir, a, b);
-                else if (dir != 'R') exit_to(of[b], dir == 'D' ? 'U' : 'D', b, a);
+                else if (dir != 'R' && !(mm6x10_lift(s, a, NULL, NULL) >= 0 && dir == 'U')) exit_to(of[b], dir == 'D' ? 'U' : 'D', b, a);
                 s_near[s][a] |= 1ull << b; s_near[s][b] |= 1ull << a;
             }
         }
@@ -606,7 +674,7 @@ static int hatch(int s, int page, int x16, int y16) { return page >= 0 && page =
 /* The castle's cells that change: Wily 1's and 2's blocks for the Laser Trident (object $01050100: 2 x 2 cells, block b becomes
  * b + 4) and the floors Wily 2's robots paint (DOL, class of $01021D00) */
 typedef struct { uint8_t s, page, x, y, group, pal9; uint16_t block, attr; Cell9 c; } Alt9;
-static Alt9 s_alt[1024];
+static Alt9 s_alt[2048];
 static int s_nalt;
 static const Mm9Paint k_paint[] = {{0, 0x4F, 0x33, 1, 0x71}, {0, 0x4F, 0x36, 1, 0x72}, {0, 0x4F, 0x39, 1, 0x73}, {1, 0x4A, 0x3D, 2, 0x74},
     {2, 0x3E, 0x33, 3, 0x77}, {3, 0x3D, 0x3A, 3, 0x7A}, {4, 0x40, 0x48, 1, 0x80}, {4, 0x40, 0x4A, 1, 0x81}, {4, 0x40, 0x4C, 1, 0x82},
@@ -634,7 +702,20 @@ static void add_alt(int s, int cx, int cy, int group, unsigned block)   /* cx, c
 }
 /* [MM10] Blade Man's stage: the four blocks for the Commando Bomb (objects 02050F00-3, tables $80303640 / $80303688): the map
  * has them broken; the block numbers of the whole ones are 4 (2 x 2 cells) or 2 (1 x 2) lower */
-static const uint8_t k_cblock10[5] = {0x54, 0x62, 0x66, 0x5C, 0xB2};   /* (4: Solar Man's, 02050F04) */
+static const uint8_t k_cblock10[9] = {0x54, 0x62, 0x66, 0x5C, 0xB2, 0xC2, 0x72, 0x76, 0x32};   /* (4: Solar Man's, 02050F04; 5 Wily 2's, 6 and 7 Wily 3's, 8 Wily 5's two) */
+static int cblock10_wide(int k) { return k == 0 || k == 3 || k == 5; }
+static int cblock10_in(int s, int k) { return s == (k < 4 ? MM10 : k == 4 ? MM10 + 7 : k == 5 ? MM10 + 9 : k < 8 ? MM10 + 10 : MM10 + 12); }
+static unsigned cblock10_broken(int k, int q) { return k_cblock10[k] + (unsigned)(k == 5 ? (q & 1) + (q >> 1) * 4 : q); }
+static unsigned cblock10_whole(int s, int cx, int cy)    /* Wily's castle: the whole block's cell at a stage cell, 0 none */
+{
+    int x, y;
+    for (int k = 5; k < 9; ++k)
+        for (int j = 0; cblock10_in(s, k) && mm6_en9x_place(s, 0x42050F00u + (unsigned)k, j, &x, &y); ++j) {
+            const int dx = cx - (x >> 4), dy = cy - (y >> 4), wide = cblock10_wide(k) ? 2 : 1;
+            if (dx >= 0 && dx < wide && dy >= 0 && dy < 2) return cblock10_broken(k, dy * wide + dx) - 2;
+        }
+    return 0;
+}
 static unsigned cblock10(unsigned b)                     /* the whole block's cell for a broken one's, 0 none */
 {
     return (b >= 0x54 && b < 0x58) || (b >= 0x5C && b < 0x60) ? b - 4 : b == 0x62 || b == 0x63 || b == 0x66 || b == 0x67 ? b - 2 : 0;
@@ -642,23 +723,30 @@ static unsigned cblock10(unsigned b)                     /* the whole block's ce
 /* [MM10] Chill Man's ice blocks (class 5 index 2, $802F3280; mm6_e10_chill.h): 2 x 2 cells $100-$103, cracked $104-$107; a broken
  * one's cells by its variant (id 010502xx). 10050208 (variant 3) is not in the map: the object writes it */
 static unsigned ice10_broken(int v, unsigned q) { return v == 1 ? 0x109 + q / 2 : v == 2 ? 0x10A + q / 2 : v == 4 ? 0x10C + q : 0x110; }
-static int ice10_place(int i, int *v, int *x, int *y)    /* block i: its variant, its top left cell */
+#define ICE10_STAGE(s) ((s) == MM10 + 2 || (s) == MM10 + 9)
+/* Wily 2's ice: $200-$203, cracked $204-$207, broken $110's empty twin $208 (its variants are all 3 and 8: nothing behind) */
+static unsigned ice10_block(int s) { return s == MM10 + 2 ? 0x100 : 0x200; }
+static int ice10_place(int s, int i, int *v, int *x, int *y)    /* block i: its variant, its top left cell */
 {
-    static struct { int v, x, y; } at[64];
-    static int n = -1;
+    static struct { int v, x, y; } at2[2][64];
+    static int n2[2] = {-1, -1};
+    #define at at2[s != MM10 + 2]
+    #define n n2[s != MM10 + 2]
     if (n < 0) {
         n = 0;
         for (int k = 1; k <= 5; ++k)
-            for (int j = 0; n < 64 && mm6_en9x_place(MM10 + 2, k < 5 ? 0x41050200u + (unsigned)k : 0x50050208u, j, &at[n].x, &at[n].y); ++j)
+            for (int j = 0; n < 64 && mm6_en9x_place(s, k < 5 ? 0x41050200u + (unsigned)k : 0x50050208u, j, &at[n].x, &at[n].y); ++j)
                 at[n++].v = k < 5 ? k : 3;
     }
     if (i >= n) return 0;
     *v = at[i].v; *x = at[i].x >> 4; *y = at[i].y >> 4;
     return 1;
+    #undef at
+    #undef n
 }
-const uint8_t *mm6x9_ice_crack(int q)
+const uint8_t *mm6x9_ice_crack(int s, int q)
 {
-    for (int i = 0; i < s_nalt; ++i) if (s_alt[i].s == MM10 + 2 && s_alt[i].block == 0x104u + (unsigned)q) return s_alt[i].c.tile;
+    for (int i = 0; i < s_nalt; ++i) if (s_alt[i].s == s && s_alt[i].block == ice10_block(s) + 4u + (unsigned)q) return s_alt[i].c.tile;
     return NULL;
 }
 /* [MM10] Sheep Man's stage: the coloured blocks that vanish when stepped on (objects 01050D00-3D, class $802F9880; the rules: ai in
@@ -674,9 +762,20 @@ static const Mm10Cyber k_cyber[] = {
     {0x32, 68, 71, 32}, {0x33, 69, 73, 33}, {0x34, 73, 74, 35}, {0x34, 69, 70, 35}, {0x34, 70, 73, 34}, {0x34, 68, 69, 36}, {0x35, 66, 68, 35},
     {0x35, 68, 69, 34}, {0x36, 68, 72, 37}, {0x36, 72, 78, 36}, {0x37, 76, 78, 34}, {0x38, 226, 230, 73}, {0x39, 230, 234, 73}, {0x3A, 230, 236, 74},
     {0x3B, 234, 238, 73}, {0x3B, 234, 236, 79}, {0x3B, 230, 232, 79}, {0x3C, 229, 231, 78}, {0x3C, 232, 234, 75}, {0x3D, 229, 230, 79}, {0x3D, 228, 230, 77}};
-const Mm10Cyber *mm6x10_cyber(int i) { return i >= 0 && i < (int)(sizeof k_cyber / sizeof k_cyber[0]) ? &k_cyber[i] : NULL; }
-static uint8_t s_cyflash[2][4];                          /* the white block's and hazard's tiles */
-const uint8_t *mm6x10_cyber_flash(int spike) { return s_cyflash[spike != 0]; }
+/* Wily 1's (st09: 01050D25-30, WILY_SET_1-12): the same blocks and rules */
+static const Mm10Cyber k_cyber_w[] = {
+    {0x25, 114, 120, 49}, {0x25, 120, 126, 49}, {0x26, 116, 122, 50}, {0x26, 124, 126, 50}, {0x27, 117, 119, 52}, {0x27, 120, 122, 52}, {0x27, 122, 124, 51},
+    {0x28, 114, 116, 51}, {0x28, 116, 120, 53}, {0x28, 123, 126, 52}, {0x29, 146, 152, 103}, {0x29, 152, 156, 103}, {0x2A, 148, 151, 104}, {0x2A, 153, 156, 104},
+    {0x2A, 156, 158, 103}, {0x2B, 146, 148, 106}, {0x2B, 151, 153, 106}, {0x2C, 148, 151, 107}, {0x2C, 154, 156, 107}, {0x2C, 156, 158, 105},
+    {0x2D, 179, 185, 171}, {0x2D, 185, 188, 171}, {0x2E, 183, 186, 172}, {0x2E, 188, 190, 172}, {0x2F, 179, 183, 174}, {0x2F, 186, 188, 174},
+    {0x30, 184, 186, 176}, {0x30, 188, 190, 175}, {0x30, 179, 182, 176}};
+const Mm10Cyber *mm6x10_cyber(int s, int i)
+{
+    if (s == MM10 + 4) return i >= 0 && i < (int)(sizeof k_cyber / sizeof k_cyber[0]) ? &k_cyber[i] : NULL;
+    return s == MM10 + 8 && i >= 0 && i < (int)(sizeof k_cyber_w / sizeof k_cyber_w[0]) ? &k_cyber_w[i] : NULL;
+}
+static uint8_t s_cyflash[2][2][4];                       /* the white block's and hazard's tiles, Sheep Man's stage and Wily 1 */
+const uint8_t *mm6x10_cyber_flash(int s, int spike) { return s_cyflash[s != MM10 + 4][spike != 0]; }
 static int cyber_block(unsigned b) { return (b >= 0x101 && b <= 0x104) || (b >= 0xF1 && b <= 0xF4); }
 static int cyber_cell(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int cx, int cy, int *page)   /* a stage cell's block number, 0 off the route */
 {
@@ -688,7 +787,7 @@ static void cyber_fill(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int s
 {
     int p, q;
     const unsigned b = (unsigned)cyber_cell(block9, s, cx, cy, &p);
-    if (!cyber_block(b) || (colour && (b & 15) != colour)) return;
+    if (!cyber_block(b) || (colour && (b & 15) != colour) || s_nalt == (int)(sizeof s_alt / sizeof s_alt[0])) return;
     for (int i = 0; i < s_nalt; ++i) if (s_alt[i].s == s && s_alt[i].page == p && s_alt[i].x == (cx & 15) && s_alt[i].y == cy % ROOM_ROWS + 1) return;
     /* gone, the wall behind it shows: $140, or $130 in the shadow of something solid above */
     const unsigned above = (unsigned)cyber_cell(block9, s, cx, cy - 1, &q);
@@ -699,6 +798,10 @@ static void cyber_fill(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int s
 static int shutter10(int s, int p, int x, int y, unsigned b)
 {
     const int n = s - MM10, side = x == 0 || x == 15;
+    if (n >= 8 && (k_route[s].door_page < 0 || p < k_route[s].door_page))   /* Wily's castle: $10-$1F, $30-$3F, $50-$57 in a floor, on Wily 3 $50-$53, $C0-$C7, $E0-$E7 at a side too */
+        return side ? (b >= 0x10 && b <= 0x1B) || (b >= 0x30 && b <= 0x3F) || (n == 10 && ((b >= 0xC0 && b <= 0xC7) || (b >= 0x50 && b <= 0x53) || (b >= 0xE0 && b <= 0xE7))) :
+               (y > 13 || y < 2) && ((b >= 0x10 && b <= 0x1F) || (b >= 0x50 && b <= 0x57)) ||
+               (y > 12 && ((n == 8 && b >= 0x170 && b <= 0x177) || (n == 9 && ((b >= 0xB0 && b <= 0xB3) || (b >= 0xB8 && b <= 0xBB)))));   /* the way down from a mini-boss */
     if (k_route[s].door_page >= 0 && p >= k_route[s].door_page) return 0;
     if (n == 7 && side && (p == 8 || p == 9 || p == 10)) return b >= 0x30 && b <= 0x3B;
     if (n == 4 && (p == 11 || p == 12)) return y > 13 ? b >= 0x30 && b <= 0x33 : y < 2 && b >= 0x34 && b <= 0x37;
@@ -708,7 +811,7 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     const Alt9 *a = alt_at(s, page, x16, y16);
-    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 ? 3 : 1; }
+    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE ? 3 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
     const Cell9 *c = &s_hatch[hatch_no(s)][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
@@ -922,14 +1025,14 @@ static int build_stage(int s)
     const Route *r = &k_route[s];
     uint32_t n0, n1, n6;
     const uint8_t *s0 = section(s, 0, &n0), *s1 = section(s, 1, &n1), *s6 = section(s, 6, &n6);
-    if (!s0 || !s1 || !s6 || n0 < 12 || n1 < 20 || n6 < 8 || !build_layout(s)) return 0;
+    if (!s0 || !s1 || !s6 || n0 < 12 || n1 < 20 || n6 < 8 || !build_layout(s)) return nofit(s, __LINE__);
     uint32_t blocks = be32(s0), attrs = be32(s0 + 4), rooms = be32(s0 + 8), tiles = be16(s1 + 4) * 8u, g0 = be32(s6);
-    if (blocks > attrs || attrs > rooms || rooms > n0 || 20 + tiles > n1 || g0 + 4 > n6) return 0;
+    if (blocks > attrs || attrs > rooms || rooms > n0 || 20 + tiles > n1 || g0 + 4 > n6) return nofit(s, __LINE__);
     const uint32_t nblock = (attrs - blocks) / 8 < (rooms - attrs) / 2 ? (attrs - blocks) / 8 : (rooms - attrs) / 2;
     const uint32_t nroom = (n0 - rooms) / (16 * ROOM_ROWS * 2);
     const uint8_t *grid = s6 + g0 + 4;
     const unsigned stride = s6[g0], w = s6[g0 + 2], h = s6[g0 + 3];
-    if (w > stride || g0 + 4 + stride * h > n6) return 0;
+    if (w > stride || g0 + 4 + stride * h > n6) return nofit(s, __LINE__);
 
     memset(s_chr[s], 0, sizeof s_chr[s]);
     s_taken9 = 0;
@@ -944,29 +1047,32 @@ static int build_stage(int s)
     int baked[64][2], nbaked = 0;
     if (s == 1) memset(s_breaks, 0, sizeof s_breaks);
     while (nbaked < 64 && mm6_en9x_place(s, 0x01051100u, nbaked, &baked[nbaked][0], &baked[nbaked][1])) ++nbaked;
+    unsigned floor10[2][16] = {{0}};                     /* [MM10] Wily 3's shafts: what is under the first floor */
     for (int p = 0; p < r->pages; ++p) {
-        if (r->at[p].x >= w || r->at[p].y >= h) return 0;
+        if (r->at[p].x >= w || r->at[p].y >= h) return nofit(s, __LINE__);
         int above = 0;
         for (int o = 0; o < r->pages; ++o) above |= (s_near[s][p] >> o & 1) && r->at[o].x == r->at[p].x && r->at[o].y + 1 == r->at[p].y;
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
-                int gy = r->at[p].y, ry = y - 1;
+                int gy = r->at[p].y, ry = y - 1, first10 = -1;
                 if (ry < 0) { ry = 0; if (above) { --gy; ry = ROOM_ROWS - 1; } }
                 if (ry >= ROOM_ROWS) ry = ROOM_ROWS - 1;
                 uint32_t room = grid[(unsigned)gy * stride + r->at[p].x];
-                if (room >= nroom) return 0;
+                if (room >= nroom) return nofit(s, __LINE__);
                 uint32_t b = be16(s0 + rooms + room * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + x) * 2);
                 /* Hornet Man: blocks that MM9 places as objects, and writes into the map when they come into view */
                 for (int n = 0; n < nbaked; ++n)
                     if (baked[n][0] >> 4 == r->at[p].x * 16 + x && baked[n][1] >> 4 == gy * ROOM_ROWS + ry && b < nblock && be16(s0 + attrs + b * 2) != 0x31) { b = 0x150; s_breaks[p][y] |= (uint16_t)(1u << x); }
                 if (s == MM10 + 7 && (b == 0xB2 || b == 0xB3)) b -= 2;
+                if (s >= MM10 + 8) { const unsigned w = cblock10_whole(s, r->at[p].x * 16 + x, gy * ROOM_ROWS + ry); if (w) b = w; }
                 if (s == MM10 && cblock10(b)) b = cblock10(b);   /* [MM10] the blocks MM10 writes into the map as they come into view */
-                for (int n = 0, v, X, Y; s == MM10 + 2 && ice10_place(n, &v, &X, &Y); ++n) {   /* [MM10] (all of them: three are objects only) */
+                for (int n = 0, v, X, Y; ICE10_STAGE(s) && ice10_place(s, n, &v, &X, &Y); ++n) {   /* [MM10] (all of them: three are objects only) */
                     const int dx = r->at[p].x * 16 + x - X, dy = gy * ROOM_ROWS + ry - Y;
-                    if (dx >= 0 && dx < 2 && dy >= 0 && dy < 2) b = 0x100u + (unsigned)(dy * 2 + dx);
+                    if (dx >= 0 && dx < 2 && dy >= 0 && dy < 2) b = ice10_block(s) + (unsigned)(dy * 2 + dx);
                 }
+                if (y == ROOM_ROWS && mm6x10_lift(s, p, &first10, NULL) >= 0 && p == first10) { floor10[p > 20][x] = b; b = 0x98u - (unsigned)(x & 7); }
                 if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
-                if (b >= nblock) return 0;
+                if (b >= nblock) return nofit(s, __LINE__);
                 Cell9 *c = &s_cell[s][p][y][x];
                 c->attr = (uint16_t)be16(s0 + attrs + b * 2);
                 /* the half of a boss shutter on the far side of the page edge: MM6's door is one cell wide */
@@ -986,15 +1092,24 @@ static int build_stage(int s)
                 block9[p][y][x] = b;
                 used9[p][y][x] = 0;
                 int pal = -1;
+                unsigned before = 0;
                 for (int q = 0; q < 4; ++q) {
                     unsigned v = be16(s0 + blocks + b * 8 + (unsigned)q * 2), t = v >> 6;
-                    if (t * 32 + 32 > tiles) return 0;
+                    if (t * 32 + 32 > tiles) return nofit(s, __LINE__);
                     unsigned m = 0;
                     for (int i = 0; i < 32; ++i) { uint8_t two = s1[20 + t * 32 + (unsigned)i]; m |= 1u << (two >> 4) | 1u << (two & 15); }
                     if (!(m >> 1)) continue;            /* blank: any palette */
                     used9[p][y][x] |= (uint16_t)m;
-                    if (pal >= 0 && pal != (int)(v & 15)) return 0;   /* one palette per 16x16 (true of every MM9 stage) */
-                    pal = (int)(v & 15);
+                    const unsigned np = v & 15;           /* one palette per 16x16 (true of every MM9 stage) */
+                    if (pal >= 0 && pal != (int)np) {     /* [MM10] (Wily 2 has cells whose second palette's colours are the first's too) */
+                        int same[2] = {(unsigned)pal < npals && np < npals, (unsigned)pal < npals && np < npals};   /* this quarter's colours, those before it */
+                        for (int i = 1; i < 16; ++i)
+                            for (int k = 0; k < 2; ++k) if ((k ? before : m) >> i & 1) same[k] &= be16(pals + 32 * (unsigned)pal + 2 * i) == be16(pals + 32 * np + 2 * i);
+                        if (!same[0] && !same[1]) return nofit(s, __LINE__);
+                        if (same[0]) { before |= m; continue; }
+                    }
+                    before |= m;
+                    pal = (int)np;
                 }
                 pal9[p][y][x] = (uint8_t)(pal < 0 ? 0xFF : pal);
                 if (pal >= 0) in_pal[pal] |= used9[p][y][x];
@@ -1011,37 +1126,38 @@ static int build_stage(int s)
         for (unsigned i = 0; s == 9 && i < sizeof k_paint / sizeof k_paint[0]; ++i)
             for (unsigned q = 0; q < k_paint[i].n; ++q) add_alt(s, k_paint[i].x + (int)q, k_paint[i].y, M9_SW_PAINT, k_paint[i].block + q);
     }
-    for (int k = s == MM10 ? 0 : 4; (s == MM10 && k < 4) || (s == MM10 + 7 && k < 5); ++k) {           /* [MM10] ... and their cells broken, as the map has them */
-        int x, y;
-        if (!mm6_en9x_place(s, 0x42050F00u + (unsigned)k, 0, &x, &y)) continue;
-        for (int q = 0; q < (k == 1 || k == 2 || k == 4 ? 2 : 4); ++q) {
-            const int wide = k == 1 || k == 2 || k == 4 ? 1 : 2, cx = (x >> 4) + q % wide, cy = (y >> 4) + q / wide;
-            add_alt(s, cx, cy, 0x10 + k % 4, k_cblock10[k] + (unsigned)q);   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
-        }
-    }
+    for (int k = 0; k < 9; ++k)                          /* [MM10] ... and their cells broken, as the map has them */
+        for (int j = 0, x, y; cblock10_in(s, k) && mm6_en9x_place(s, 0x42050F00u + (unsigned)k, j, &x, &y); ++j)
+            for (int q = 0, wide = cblock10_wide(k) ? 2 : 1; q < 2 * wide; ++q)
+                add_alt(s, (x >> 4) + q % wide, (y >> 4) + q / wide, 0x10 + (k + j) % 4, cblock10_broken(k, q));   /* (0x10 on: mm6_crossover.c's SW_CRASH) */
     int mx, my;                                          /* [MM10] the pits Commando Man's mines (01020900) blow: 3 x 5 cells, blocks $30-$3E */
     for (int i = 0; s == MM10 + 3 && mm6_en9x_place(s, 0x41020900u, i, &mx, &my); ++i)
         for (int q = 0; q < 15; ++q) add_alt(s, (mx >> 4) - 1 + q % 3, (my >> 4) + q / 3, M9_SW_PIT, 0x30 + (unsigned)q);
     for (int k = 0; s == MM10 + 5 && k < 4; ++k)         /* [MM10] Strike Man: a locker shot open stays empty (block $A8 in the wet rooms, $277) */
         for (int n = 0, x, y; mm6_en9x_place(s, 0x41021D00u + (unsigned)k, n, &x, &y); ++n)
             add_alt(s, x >> 4, y >> 4, M9_SW_BLOCK, x >> 8 == 5 ? 0xA8 : 0x277);
-    for (int n = 0, v, x, y; s == MM10 + 2 && ice10_place(n, &v, &x, &y); ++n)   /* [MM10] the ice blocks broken, and (once, in a row nothing shows) cracked */
+    for (int n = 0, v, x, y; ICE10_STAGE(s) && ice10_place(s, n, &v, &x, &y); ++n)   /* [MM10] the ice blocks broken, and (once, in a row nothing shows) cracked */
         for (unsigned q = 0; q < 4; ++q) {
-            add_alt(s, x + (int)(q & 1), y + (int)(q >> 1), M10_SW_ICE, ice10_broken(v, q));
+            add_alt(s, x + (int)(q & 1), y + (int)(q >> 1), M10_SW_ICE, s == MM10 + 2 ? ice10_broken(v, q) : 0x208);
             if (n) continue;
-            add_alt(s, x + (int)(q & 1), y, 0, 0x104 + q);
+            add_alt(s, x + (int)(q & 1), y, 0, ice10_block(s) + 4 + q);
             s_alt[s_nalt - 1].y = 15; s_alt[s_nalt - 1].x = (uint8_t)q;
         }
-    for (unsigned i = 0; s == MM10 + 4 && i < sizeof k_cyber / sizeof k_cyber[0]; ++i)   /* [MM10] the blocks that vanish */
-        for (int x = k_cyber[i].x0; x < k_cyber[i].x1; ++x) cyber_fill((const uint32_t (*)[16][16])block9, s, k_cyber[i].set, x, k_cyber[i].y, 0);
+    for (int n = 0; s == MM10 + 10 && n < 2; ++n) {      /* [MM10] Wily 3's shafts */
+        const int cx = n ? 13 * 16 : 4 * 16, cy = n ? 8 * ROOM_ROWS : 14 * ROOM_ROWS;
+        for (int q = 0; q < 16; ++q) add_alt(s, cx + q, cy + 13, M10_SW_LIFTFLOOR, floor10[n][q]);
+        for (int q = 0; q < (n ? 7 : 10); ++q) add_alt(s, cx + (n ? 9 : 6) + q, (n ? 1 : 8) * ROOM_ROWS + (n && q >= 4 ? 6 : 9), M10_SW_BRIDGE, (n ? 0xB6u : 0x99u) - (unsigned)q);
+    }
+    for (const Mm10Cyber *c = mm6x10_cyber(s, 0); c; c = mm6x10_cyber(s, (int)(c - mm6x10_cyber(s, 0)) + 1))   /* [MM10] the blocks that vanish */
+        for (int x = c->x0; x < c->x1; ++x) cyber_fill((const uint32_t (*)[16][16])block9, s, c->set, x, c->y, 0);
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
         if (a->s != s) continue;
-        if (a->block >= nblock) return 0;
+        if (a->block >= nblock) return nofit(s, __LINE__);
         a->attr = (uint16_t)be16(s0 + attrs + a->block * 2u); a->pal9 = 0xFF;
         for (unsigned q = 0; q < 4; ++q) {
             unsigned v = be16(s0 + blocks + a->block * 8u + q * 2), m = 0;
-            if ((v >> 6) * 32 + 32 > tiles) return 0;
+            if ((v >> 6) * 32 + 32 > tiles) return nofit(s, __LINE__);
             for (unsigned b = 0; b < 32; ++b) { uint8_t two = s1[20 + (v >> 6) * 32 + b]; m |= 1u << (two >> 4) | 1u << (two & 15); }
             if (!(m >> 1)) continue;
             a->pal9 = (uint8_t)(v & 15); in_pal[v & 15] |= (uint16_t)m; need[a->page] |= (uint16_t)(1u << (v & 15));
@@ -1058,7 +1174,7 @@ static int build_stage(int s)
         for (int i = 1; i < 4; ++i) { slot[q][i] = (uint8_t)i; colour[q][i] = q < npals ? (uint16_t)be16(pals + 32 * q + 2 * i) : 0; source[q][i] = (uint8_t)(q << 4 | (unsigned)i); }
     for (unsigned q = 0; q < NPAL; ++q) {
         if (!in_pal[q]) continue;
-        if (q >= npals) return 0;
+        if (q >= npals) return nofit(s, __LINE__);
         if (!(in_pal[q] >> 4)) continue;
         unsigned none = 1, set[2] = {0, 0};
         for (int i = 1; i < 16; ++i) if (be16(pals + 32 * q + 2 * i) == be16(pals)) none |= 1u << i;
@@ -1073,7 +1189,7 @@ static int build_stage(int s)
         if (bits(set[0]) > 3 || bits(set[1]) > 3 || (two && (q >= 8 || in_pal[q + 8] || (s_taken9 >> q & 1)))) {
             /* [E9] Endless Attack's palettes hold up to five themes' colours: the cells go into groups of at most three colours, the first
              * keeps q, the others take free numbers from 15 down (not those of the file's palettes or of their second halves, q + 8) */
-            if (!groups(s, q, none, pals, npals, in_pal, pal9, used9, slot, colour, source)) return 0;
+            if (!groups(s, q, none, pals, npals, in_pal, pal9, used9, slot, colour, source)) return nofit(s, __LINE__);
             continue;
         }
         if (two) s_taken9 |= (uint8_t)(1u << q);
@@ -1092,20 +1208,20 @@ static int build_stage(int s)
                 for (int q = 0; q < 4; ++q) {
                     unsigned v = be16(s0 + blocks + block9[p][y][x] * 8 + (unsigned)q * 2);
                     int id = pal == 0xFF ? 0 : add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[pal], &ntiles);
-                    if (id < 0) return 0;
+                    if (id < 0) return nofit(s, __LINE__);
                     s_cell[s][p][y][x].tile[q] = (uint8_t)id;
                 }
                 if (pal != 0xFF && y < 15) need[p] |= (uint16_t)(1u << pal);
             }
     uint8_t hpal[6];
     for (unsigned i = 0; hatch_page(s) >= 0 && i < 6; ++i) {
-        if (hatch_open(s) + i >= nblock) return 0;
+        if (hatch_open(s) + i >= nblock) return nofit(s, __LINE__);
         hpal[i] = 0;
         for (unsigned q = 0; q < 4; ++q) {
             unsigned v = be16(s0 + blocks + (hatch_open(s) + i) * 8 + q * 2);
             if (v >> 6) hpal[i] = (uint8_t)(v & 15);    /* (palettes of three colours: no second one) */
             int id = v >> 6 ? add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles) : 0;
-            if (id < 0) return 0;
+            if (id < 0) return nofit(s, __LINE__);
             s_hatch[hatch_no(s)][i].tile[q] = (uint8_t)id;
         }
     }
@@ -1113,18 +1229,18 @@ static int build_stage(int s)
         for (unsigned q = 0; s_alt[i].s == s && s_alt[i].pal9 != 0xFF && q < 4; ++q) {
             unsigned v = be16(s0 + blocks + s_alt[i].block * 8u + q * 2);
             int id = add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles);
-            if (id < 0) return 0;
+            if (id < 0) return nofit(s, __LINE__);
             s_alt[i].c.tile[q] = (uint8_t)id;
         }
-    for (int k = 0; s == MM10 + 4 && k < 8; ++k) {       /* [MM10] ... blink white (blocks $100, $F0), in any row: white is colour 3 of both */
+    for (int k = 0; mm6x10_cyber(s, 0) && k < 8; ++k) {       /* [MM10] ... blink white (blocks $100, $F0), in any row: white is colour 3 of both */
         const unsigned v = be16(s0 + blocks + (k < 4 ? 0x100u : 0xF0u) * 8u + (unsigned)(k & 3) * 2);
         const int id = (v >> 6) * 32 + 32 > tiles ? -1 : add_tile(s, s1 + 20 + (v >> 6) * 32, v & 0x30, slot[v & 15], &ntiles);
-        if (id < 0) return 0;
-        s_cyflash[k >> 2][k & 3] = (uint8_t)id;
+        if (id < 0) return nofit(s, __LINE__);
+        s_cyflash[s != MM10 + 4][k >> 2][k & 3] = (uint8_t)id;
     }
     s_ntiles[s] = ntiles;
     int8_t row[M4_MAX_PAGES][NPAL];
-    if (!fit_palettes(s, need, pal9, colour, row)) return 0;
+    if (!fit_palettes(s, need, pal9, colour, row)) return nofit(s, __LINE__);
     build_palettes(s, npals ? be16(pals) : 0, need, colour, source, row);
     build_cycles(s);
     for (int p = 0; p < r->pages; ++p)
@@ -1180,10 +1296,11 @@ int mm6x9_build(void)
  * MM9 spawns on, else (QA jumps) above the first floor or ladder top at or below Y $70, then from the top */
 uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16))
 {
+    if (page && s >= MM10 + 8 && qa_beam(0)) return (uint8_t)qa_beam(1);
     if (s < 0 || s >= NST || !s_have[s]) return 0x70;
     const Route *r = &k_route[s];
-    const int col = s == 10 && page == r->cp[1] ? 5 : !page && r->col ? r->col : 8;   /* Wily 3's second restart is beside the shutter, at x $50; [E9] MM9's start */
-    int from = page == 0 ? r->spawn_row[0] : page == r->cp[0] ? r->spawn_row[1] : page == r->cp[1] ? r->spawn_row[2] : 7;
+    const int col = s == 10 && page == r->cp[1] ? 5 : !page && r->col ? r->col : page && page == r->cp[0] && r->cpx[0] ? r->cpx[0] : page && page == r->cp[1] && r->cpx[1] ? r->cpx[1] : 8;   /* Wily 3's second restart is beside the shutter, at x $50; [E9] MM9's start */
+    int from = page == 0 ? r->spawn_row[0] : page == r->cp[0] ? r->spawn_row[1] : page == r->cp[1] ? r->spawn_row[2] : page && page == r->cp3 ? r->row3 : 7;
     for (int pass = 0; pass < 2; ++pass, from = 1)
         for (int y16 = from; y16 < 15; ++y16)
             if ((solid_top(s, page, col, y16) && !solid_top(s, page, col, y16 - 1)) || mm6x9_cell(s, page, col, y16, NULL, NULL) == M9_LTOP) {

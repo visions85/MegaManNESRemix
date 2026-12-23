@@ -8,6 +8,8 @@
 
 /* DIR with MM9's unpacked stage files (stNN.bin), or a folder above them; 0 when none is usable */
 int mm6_crossover_set_mm9_dir(const char *dir);
+int mm6x9_third(int s);                              /* [MM10] a third restart's page, 0 none */
+int mm6x9_start_x(int s, int page);                  /* [MM10] the x he restarts at on a page, 0 MM6's */
 int mm6_crossover_set_mm10_dir(const char *dir);   /* [MM10] its stages as this module's 55 up (mm6x_x9_stage) */
 int mm6_crossover_has_mm9(int s);          /* MM9 stage s (0-7, st01-st08) is loaded and has a route here */
 int mm6x9_build(void);                     /* analyse the loaded stages; 0 when none */
@@ -40,13 +42,18 @@ enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_
 /* [MM10] Sheep Man's vanishing blocks: switch groups M10_SW_CYBER + set (above mm6_crossover.c's SW_CRASH walls); a set's trigger box
  * lies on cells x0 .. x1 - 1 of row y (stage cells); the tiles of the white blink, of a block or of a hazard */
 enum { M10_SW_CYBER = 0x40 };
+/* [MM10] Wily 3's two shafts (mm6_e10_wily.h, the lift): the floor on their first page goes when the lift leaves, blocks on the last one build
+ * the way to the exit. mm6x10_lift: p is a page of shaft 0 or 1 (*first, *last its pages), -1 none; mm6x10_bridge: block i of shaft n's, MM6 px */
+enum { M10_SW_LIFTFLOOR = 14, M10_SW_BRIDGE = 15 };
+int mm6x10_lift(int s, int p, int *first, int *last);
+int mm6x10_bridge(int n, int i, int *x, int *y);
 typedef struct { uint8_t set, x0, x1, y; } Mm10Cyber;
-const Mm10Cyber *mm6x10_cyber(int i);                   /* NULL: no more */
-const uint8_t *mm6x10_cyber_flash(int spike);
+const Mm10Cyber *mm6x10_cyber(int s, int i);            /* NULL: no more */
+const uint8_t *mm6x10_cyber_flash(int s, int spike);
 int mm6x9_switch(int s, int page, int x16, int y16);    /* the cell's switch group, 0 none */
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2 */
 /* [MM10] Chill Man's ice blocks (group M10_SW_ICE; broken = the other picture): quadrant q (TL TR BL BR) of the cracked one */
-const uint8_t *mm6x9_ice_crack(int q);
+const uint8_t *mm6x9_ice_crack(int s, int q);
 /* Wily 2's painting robots (mm6_castle9x.h): place i of robot v, NULL none: n cells from x on in row y of the stage (16 px) */
 typedef struct { uint8_t v, y, x, n, block; } Mm9Paint;
 const Mm9Paint *mm6x9_paint(int v, int i);

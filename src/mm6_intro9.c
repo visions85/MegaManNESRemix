@@ -73,7 +73,7 @@ int mm6_intro9_load(const char *dir)
 static int slot(void) { int k = mm6_crossover_current(); return mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k) ? -1 : mm6x_mm9_stage(k); }   /* (its castle and the special stage have no intro) */
 
 /* [MM10] its stage, 0-7, when its own screen can be shown (mm6_intro10.c), else -1 */
-static int slot10(void) { int k = mm6_crossover_current(); return mm6x_is_mm10(k) && mm6_intro10_ready(k - MM6X_MM10_FIRST) ? k - MM6X_MM10_FIRST : -1; }
+static int slot10(void) { int k = mm6_crossover_current(); return mm6x_is_mm10(k) && !mm6x_is_wily10(k) && mm6_intro10_ready(k - MM6X_MM10_FIRST) ? k - MM6X_MM10_FIRST : -1; }
 
 /* ---- the background: every line as MM9 scrolls it, then cut into tiles ----------------------------- */
 static int map_dot(const uint8_t *cell, int x, int y)

@@ -7,3 +7,9 @@
 #include "mm6_b10_strike.h"
 #include "mm6_b10_nitro.h"
 #include "mm6_b10_solar.h"
+/* what guards its castle (B10_GUARD: k_guard, too) */
+#include "mm6_c10_archive.h"
+#include "mm6_c10_crab.h"
+#include "mm6_c10_block.h"
+#include "mm6_c10_machine.h"
+#include "mm6_c10_capsule.h"

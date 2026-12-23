@@ -1101,7 +1101,7 @@ static void ai_cblock10(Obj *o)
     o->phase = 1;
     if (mm6_crossover_switch_at(o->stage, x, y, 0) >= 0) return;
     if (first) { o->fate = 2; return; }                   /* (broken before) */
-    o->x = (x + (param(o, i) == 1 || param(o, i) == 2 ? 8 : 16)) * 256; o->y = (y + 16) * 256; o->hidden = 0;
+    o->x = (x + (param(o, i) == 0 || param(o, i) == 3 || param(o, i) == 5 ? 16 : 8)) * 256; o->y = (y + 16) * 256; o->hidden = 0;
     SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x35);
     o->fate = 5;
 }

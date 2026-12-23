@@ -63,8 +63,8 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
 #undef B10_ENUM
        T_LAST10 };
 _Static_assert(T_LAST10 < 0xE0, "kind numbers run into the items (T_ITEM)");   /* our kind numbers (Mm2Kind.type) */
-enum { MAXK = 384, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
-        MAXO = 128, MAXR = 32, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
+enum { MAXK = 512, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
+        MAXO = 128, MAXR = 48, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
  * row[g]: the sprite colour row of colours 4g+1 .. 4g+3 (2 / 3: the room's, 1: MM6's own black / white / skin, | OWN:
@@ -563,6 +563,17 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
         }
         ++kd->frames;
     }
+    if (k_type[t].type == T_LIFT10) {                    /* [MM10] the same again, their sprites from last to first: it has 12 on a line (ai_lift10) */
+        if (s_nf + (int)frames > MAXF) return 0;
+        for (unsigned i = 0; i < frames; ++i) {
+            const Mm2Frame *fw = &s_frame[kd->frame - MM6_EN9X_FBASE + i];
+            Mm2Frame *fr = &s_frame[s_nf++];
+            if (s_ns + fw->n > MAXS) return 0;
+            *fr = *fw; fr->spr = MM6_EN9X_SBASE + s_ns;
+            for (unsigned q = fw->n; q--; ) s_spr[s_ns++] = s_spr[fw->spr - MM6_EN9X_SBASE + q];
+        }
+        kd->frames = (uint8_t)(2 * frames);
+    }
     if (k_type[t].type == T_ROLL) {                      /* TURNS more: Mega Man going round the rope (his set, frames 26-30; the last three upside down) */
         static const uint8_t own[4] = {0, 1, 1, 1};      /* (colours 9-15: none) */
         for (unsigned i = 0; i < TURNS; ++i) {
@@ -1011,13 +1022,17 @@ static int make_met_up(int s, int t, uint16_t ids[MAXID], int *nid)
     return make_frame(0, 25, 0, row1, ids, nid);
 }
 
-static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY}};
+static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {9, 25, T_SHARK}, {9, 24, T_SHARK}, {9, 23, T_SHARK}, {10, 28, T_TWIN}, {11, 18, T_WILY},
+#define B10_GUARD
+#include "mm6_b10_all.h"
+#undef B10_GUARD
+};
 static const struct { uint8_t s, type; } k_mate10[] = {     /* [MM10] what a Robot Master makes, when it is a kind of its own */
 #define B10_MATES
 #include "mm6_b10_all.h"
 #undef B10_MATES
     {0xFF, 0}};
-static int ice_add10(int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
+static int ice_add10(int s, int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
 static int build_(int s);
 static int build(int s) { s_g10 = is10(s); int ok = build_(s); s_g10 = 0; return ok; }   /* [MM10] its files while its stage is built */
 static int build_(int s)
@@ -1026,7 +1041,7 @@ static int build_(int s)
     memset(&s_st[s], 0, sizeof s_st[s]);
     Mm2Stage *g = &s_st[s].def;
     static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9",
-        [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar"};
+        [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5"};
     g->name = s < 13 || is10(s) ? names[s] : "endless9";   /* [E9] */
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
@@ -1056,7 +1071,7 @@ static int build_(int s)
             }
         }
         if (!item && k_type[t].type == T_ICEBLOCK10) {   /* [MM10] cells of the map, too many for MM6's list: the stage's tick looks after them */
-            if (!ice_add10(page, (int)(x & 255), (int)(y % 224 + 16), (int)(id & 255))) return 0;
+            if (!ice_add10(s, page, (int)(x & 255), (int)(y % 224 + 16), (int)(id & 255))) return 0;
             if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
             kadd(&on[page], t);
             continue;
@@ -1071,6 +1086,16 @@ static int build_(int s)
             kind_of[t] = (int)s_nk;
             if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
+        kadd(&on[page], t);
+    }
+    for (int page = 0; s == MM6X_X9_MM10 + 10 && page < L->pages; ++page) {   /* [MM10] Wily 3's lift: its pictures on every page of its shafts (tick_wily3 makes it) */
+        int t = 0;
+        if (mm6x10_lift(s, page, NULL, NULL) < 0) continue;
+        if (g->nobj == MAXO) return 0;
+        while (k_type[t].type != T_LIFT10) ++t;
+        Mm2Obj *o = &s_st[s].obj[g->nobj++];
+        o->screen = (uint8_t)page; o->x = 128; o->y = 120; o->type = T_LIFT10;
+        if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
         kadd(&on[page], t);
     }
     for (unsigned i = 0; i < sizeof k_guard / sizeof k_guard[0]; ++i) {   /* the castle's bosses: MM9 makes them at their doors */

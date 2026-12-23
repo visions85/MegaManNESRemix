@@ -6,7 +6,7 @@
 #define MM6_CROSSOVER4_H
 #include <stdint.h>
 
-#define M4_MAX_PAGES 40                /* a map bank holds 32; a stage of several parts may have more: each part holds its own, page & 31 */
+#define M4_MAX_PAGES 48                /* a map bank holds 32; a stage of several parts may have more: each part holds its own, page & 31 */
 #define M4_BANK_PAGES 32               /* the most a stage of one part has (MM1, MM4, MM5) */
 #define M4_MAX_OBJS 64
 #define M4_MAX_PARTS 5                 /* (the fifth: MM10's stages only, mm9_part_bank) */

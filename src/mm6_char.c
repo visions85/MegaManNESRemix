@@ -28,6 +28,7 @@
 #include "mm6_wily4.h"
 #include "mm6_wily5.h"
 #include "mm6_wily9.h"
+#include "mm6_wily10.h"   /* [MM10] */
 #include "cyc_mod.h"
 #include "mod_savestate.h"
 #include <stdio.h>
@@ -39,7 +40,7 @@
 #define RM_BITS 0x03   /* $0692-$0695: bits 0-1 the Robot Masters (3F:F6AF / F6B7), the rest items */
 
 static uint8_t s_proto;
-static uint8_t s_other[MM6_CHAR_BLOB];
+static uint8_t s_other[MM6_CHAR_BLOB], s_other10[MM6_CHAR_BLOB10];
 
 /* Blob: 0-3 MM6's Robot Master bits ($0692-$0695 & 3), 4-11 the crossover mask (low byte first), 12 MM2
  * Wily stage, 13 its capsules, 14 MM6's fortress stage, 15-18 MM6 Wily 3's capsules, 19-20 MM3 castle and
@@ -101,6 +102,9 @@ void mm6_char_set_proto(int proto)
     for (int i = 0; i < MM6_CHAR_BLOB; ++i) if (shared(i)) next[i] = live[i];
     apply(next);
     memcpy(s_other, live, sizeof live);
+    const uint8_t live10[MM6_CHAR_BLOB10] = {mm6_wily10_beaten(), mm6_wily10_flags(), mm6_wily10_refights()};   /* [MM10] */
+    mm6_wily10_set_progress(s_other10[0], s_other10[1], s_other10[2]);
+    memcpy(s_other10, live10, sizeof live10);
     s_proto = (uint8_t)proto;
     mm6_weapons_set_mm9(mm6_weapons_mm9() | mm6_bosses_beaten9());   /* (shared: already a union; kept so) */
     fprintf(stderr, "[char] now %s\n", proto ? "Proto Man" : "Mega Man");
@@ -137,17 +141,23 @@ void mm6_char_load(const uint8_t *in)
     else memset(s_other, 0, sizeof s_other);
 }
 
+void mm6_char_save10(uint8_t out[MM6_CHAR_BLOB10]) { memcpy(out, s_other10, sizeof s_other10); }
+void mm6_char_load10(const uint8_t *in) { if (in) memcpy(s_other10, in, sizeof s_other10); else memset(s_other10, 0, sizeof s_other10); }
+
+enum { SS_LEN = MM6_CHAR_SAVE + MM6_CHAR_BLOB10 };          /* ([MM10] states from before its castle: MM6_CHAR_SAVE) */
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < MM6_CHAR_SAVE) return -1;
+    if (cap < SS_LEN) return -1;
     mm6_char_save(out);
-    return MM6_CHAR_SAVE;
+    mm6_char_save10(out + MM6_CHAR_SAVE);
+    return SS_LEN;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == MM6_CHAR_SAVE && in[0] <= 1); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == MM6_CHAR_SAVE || len == SS_LEN) && in[0] <= 1); }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     mm6_char_load(len ? in : NULL);
+    mm6_char_load10(len == SS_LEN ? in + MM6_CHAR_SAVE : NULL);
     return 1;
 }
 void mm6_char_register(void)

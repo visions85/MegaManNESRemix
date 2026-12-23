@@ -589,6 +589,7 @@ static void ai_bubble(Obj *o)
  * for Wave Man's). The change deletes every object; when it is over a bubble of the same size is put back under him.
  * Stage RAM: LF_PHASE the bubble's phase (0 none), its x from his, its y below his. */
 enum { LF_PHASE = 0, LF_DX, LF_DY, LF_PAGE };
+static int lift10_up(int s);                             /* [MM10] mm6_e10_wily.h: Wily 3's lift takes him up */
 static uint8_t s_up94;                                  /* inside one such test: the real $94, + 1 */
 static int is_bubble(int slot)
 {
@@ -604,6 +605,7 @@ static int on_up9(uint16_t a)
         s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4);     /* Wily 3's shafts: up into the next room as from a ladder */
         return 0;
     }
+    if (!cyc_mod_isolated() && lift10_up(s)) { s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4); return 0; }
     if (cyc_mod_isolated() || s != 5 || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
     for (int i = 8; i <= 0x15; ++i) {
         if (!is_bubble(i) || R(O_YPAGE + i)) continue;
@@ -819,6 +821,7 @@ static void ai_plant(Obj *o)
 /* a platform of a size MM6 has no hit box for (it has one around it): its half width and height */
 int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
 {
+    if (type == T_LIFT10) { *hw = 48; *hh = 16; return 1; }   /* [MM10] Wily 3's lift */
     if (type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80) { *hw = 12; *hh = 4; return 1; }   /* [MM10] */
     if (type == T_CAR10) { *hw = R(O_PHASE + slot) == 0x82 ? 10 : sram()[0] > 2 ? 35 : 28; *hh = 4; return 1; }   /* [MM10] a car's cab, its roof */
     if (type != T_SWING && !(type == T_DRAW && R(O_PHASE + slot) == DR_FLOOR)) return 0;

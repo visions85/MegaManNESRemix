@@ -45,7 +45,7 @@ int mm6_bosses_weapon(int k)
     if (k >= 24 && k < 32) return MM6_WEAPONS_MM5_FIRST + (k - 24);   /* MM5: weapons 33-40 */
     static const uint8_t k_mm1_weapon[6] = {43, 45, 46, 47, 48, 44};   /* cut ice bomb fire elec guts */
     if (k >= 32 && k < 38) return k_mm1_weapon[k - 32];
-    if (mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k)) return 0;
+    if (mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k) || mm6x_is_wily10(k)) return 0;
     if (mm6x_is_mm9(k)) return mm6x_mm9_stage(k) == 7 ? 50 : 51 + mm6x_mm9_stage(k);   /* [MM9] */
     if (mm6x_is_mm10(k)) return MM6_WEAPONS_MM10_FIRST + (k - MM6X_MM10_FIRST);   /* [MM10] by stage slot: 58-65 */
     return 0;

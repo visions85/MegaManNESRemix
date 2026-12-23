@@ -53,7 +53,7 @@ static int cyber_cells(int k, int set, int op)
             const int a = mm6x9_cell(s, p, i & 15, i >> 4, t, &pal);
             any = 1;
             if (op == 2) mm6_crossover_switch(k, c);
-            else if (op < 2 && a & 1) en_put_cell(x, y, op ? mm6x10_cyber_flash(a == M9_SPIKE) : t, pal);   /* (not the shadow under it) */
+            else if (op < 2 && a & 1) en_put_cell(x, y, op ? mm6x10_cyber_flash(s, a == M9_SPIKE) : t, pal);   /* (not the shadow under it) */
         }
     return any;
 }
@@ -81,8 +81,8 @@ static void cyber_tick(int k)
     }
     if (R(O_TYPE) == 3 || R(0x94) > 2 || R(O_YPAGE) || R(0x58)) return;   /* (the beam;) not on the ground; a room change */
     int x, y; en_player_pos(&x, &y);
-    for (int i = 0; mm6x10_cyber(i); ++i) {
-        const Mm10Cyber *c = mm6x10_cyber(i);
+    for (int i = 0; mm6x10_cyber(s, i); ++i) {
+        const Mm10Cyber *c = mm6x10_cyber(s, i);
         const int p = mm6x9_page_of(s, c->x0 >> 4, c->y / 14), x0 = p * 256 + (c->x0 & 15) * 16, x1 = x0 + (c->x1 - c->x0) * 16;
         if (p < 0 || abs(y + HEAD - (c->y % 14 + 1) * 16) > 4 || x + 8 <= x0 + 4 || x - 8 >= x1 - 4) continue;
         int f = -1, busy = 0;
