@@ -207,6 +207,7 @@ static void step(void)
         if (S.game == 1) {
             draw_mm1();                                  /* drawn with rendering off, then NMI on: at once */
         } else {
+            YIELD();                                     /* (begin's $1A request to MM6 is played after this frame's step and would stop it) */
             mm6_music_mm3_scene(0x00);                   /* the title music (MM3: from power-on) */
             draw_mm3();
             for (S.k = 0x41; S.k; --S.k) YIELD();        /* 64 metatile frames, the palette reload's frame */
