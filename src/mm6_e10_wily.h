@@ -11,7 +11,7 @@
 #endif
 #ifdef E10_TICK
     case 8: cyber_tick(k); break;                        /* Wily 1: Sheep Man's vanishing blocks */
-    case 9: tick_chill(k); break;                        /* Wily 2: Chill Man's ice */
+    case 9: if (!crab_tick10(k)) tick_chill(k); break;   /* Wily 2: its boss (mm6_c10_crab.h) or Chill Man's ice */
     case 10: tick_wily3(k); break;                       /* Wily 3: the lift */
 #endif
 #ifdef E10_CODE
