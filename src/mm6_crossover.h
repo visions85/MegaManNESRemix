@@ -454,5 +454,6 @@ int mm6_crossover_crash_wall_closed(int k, int x, int y0, int y1);
 void mm6_crossover_register(void);
 /* JSON fields (no braces) for the TCP command. */
 int mm6_crossover_json(char *out, size_t cap);
+void mm6_crossover_free_palette(void);         /* on the stage select: the palette of the stage left, off until one is chosen */
 void mm6_crossover_lend_overrides(int lend);   /* for a foreign sound driver's call (mm6_music.c) */
 #endif

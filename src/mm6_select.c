@@ -1245,8 +1245,12 @@ static int on_input(uint16_t addr)
     if (step) cyc_mod_poke(0x42, (uint8_t)(press & ~0x90));
     if (S.page == 4 && !mm6_sellook_up() && mm6_wily4_reveal_step()) cyc_mod_poke(0x42, 0);   /* [S4] MM4's reveal plays: input ignored */
     if (S.page == 5 && !mm6_sellook_up() && mm6_wily5_flash_step()) cyc_mod_poke(0x42, 0);    /* [S5] MM5's centre flash plays (C5): input ignored */
-    if (centre_open(S.page))   /* [S1] [S5] [HUB] [MM9] */
-        cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00);
+    if (centre_open(S.page)) { /* [S1] [S5] [HUB] [MM9] */
+        if (!cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00)) {   /* [MM10] its stage just left still holds all 64 overrides: MM6 would refuse the centre */
+            mm6_crossover_free_palette();
+            cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00);
+        }
+    }
     else cyc_mod_remove_prg_read_override(CENTRE_OFF);
     inject_sprites();
     if (mm6_sellook_up()) return 0;                /* [SL] */

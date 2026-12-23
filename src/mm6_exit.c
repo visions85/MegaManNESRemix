@@ -75,7 +75,9 @@
 #define QMARK 0xAC           /* BG tile for '?' (free in the menu, after mm6_tanks.c's $A4-$AB) */
 #define WPN_N 49
 #define WILY5 MM6X_WILY5
-#define NO_STAGE 0xFF        /* stage codes: crossover k (0-43) or 0x80 | MM6 $51 */
+#define NO_STAGE 0xFF        /* stage codes: crossover k (below MM6_CODE) or MM6_CODE | MM6 $51 */
+#define MM6_CODE 0xE0        /* [MM10] (its stages are 131 up: bit 7 alone no longer tells them apart) */
+#define IS_MM6(code) (((code) & 0xF0) == MM6_CODE)
 #define CAPS_STAGE 0x0E      /* MM6's Wily 3 ($51): the refight capsule room (page 8) */
 #define CAPS_AT 0x0348       /* its capsules' bits in MM6's map-change bitmap $0340-$035F */
 #define CAPS_N 4
@@ -246,10 +248,10 @@ static int code_now(void)
 {
     int k = mm6_crossover_current();
     if (k >= 0 && R(0x51) == 0) return mm6_wily2_refight() >= 0 ? WILY5 : mm6_wily5h_refight() >= 0 ? MM6X_WILY5X_FIRST + 2 : k;   /* a refight: Wily 5; [H5] MM5's: Wily 3 */
-    return 0x80 | (R(0x51) & 0x0F);
+    return MM6_CODE | (R(0x51) & 0x0F);
 }
 /* a stage whose progress is kept (MM2 Wily stage, MM6 fortress): energy snapshot */
-static int kept(int code) { return code & 0x80 ? (code & 8) != 0 : mm6x_is_wily2(code) || mm6x_is_wily3(code) || mm6x_is_wily1(code) || mm6x_is_mm5x(code); }   /* [S3] MM3 Wily too; [S1] MM1's (energy carries over there); [S5] MM5's castle (as MM5) */
+static int kept(int code) { return IS_MM6(code) ? (code & 8) != 0 : mm6x_is_wily2(code) || mm6x_is_wily3(code) || mm6x_is_wily1(code) || mm6x_is_mm5x(code); }   /* [S3] MM3 Wily too; [S1] MM1's (energy carries over there); [S5] MM5's castle (as MM5) */
 
 /* 38:960E (JSR CA89, the menu close's fade-in) */
 static int on_fade_in(uint16_t addr)
@@ -302,7 +304,7 @@ static int on_result(uint16_t addr)
         mm6_weapons_energies(e, WPN_N + 8);
         memcpy(M.xw, e, WPN_N); memcpy(M.xw9, e + WPN_N, 8);
     }
-    if (code & 0x80) {
+    if (IS_MM6(code)) {
         if (code & 8) {                                             /* else $51 stays (MM6 stage) */
             M.fort = (uint8_t)(code & 0x0F); W(0x51, 0);
             for (int i = 0; i < CAPS_N; ++i) M.caps[i] = M.fort == CAPS_STAGE ? R(CAPS_AT + i) : 0;
@@ -316,7 +318,7 @@ static int on_result(uint16_t addr)
     W(0xF0, 0);
     W(0x48, 0x50);                                                  /* CA3D's faded-out level */
     mm6_save_write();
-    if (code & 0x80) fprintf(stderr, "[exit] left MM6 stage $%02X -> stage select\n", code & 0x0F);
+    if (IS_MM6(code)) fprintf(stderr, "[exit] left MM6 stage $%02X -> stage select\n", code & 0x0F);
     else fprintf(stderr, "[exit] left crossover stage %d -> stage select\n", code);
     go(0xCD41);                                                     /* MM6's stage select */
     return 1;
@@ -358,7 +360,7 @@ static int on_stage_begin(uint16_t addr)
     memcpy(e, M.xw, WPN_N); memcpy(e + WPN_N, M.xw9, 8);
     mm6_weapons_set_energies(e, WPN_N + 8);
     M.snap = NO_STAGE;
-    fprintf(stderr, "[exit] %s %d entered again: energy as left\n", code & 0x80 ? "MM6 stage" : "crossover stage", code & 0x7F);
+    fprintf(stderr, "[exit] %s %d entered again: energy as left\n", IS_MM6(code) ? "MM6 stage" : "crossover stage", IS_MM6(code) ? code & 0x0F : code);
     return 0;
 }
 
@@ -372,7 +374,7 @@ static int on_ending(uint16_t addr)
     fprintf(stderr, "[exit] MM6 ending ($51 $%02X): fortress progress cleared\n", R(0x51));
     M.fort = 0;
     memset(M.caps, 0, sizeof M.caps);
-    if (M.snap & 0x80) M.snap = NO_STAGE;
+    if (IS_MM6(M.snap)) M.snap = NO_STAGE;
     mm6_save_write();
     return 0;
 }

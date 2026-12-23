@@ -8,7 +8,7 @@ Flow: `src/mm6_wily10.c`. Every picture and text is read from the player's files
 | scene | here | in MM10 |
 |---|---|---|
 | story (three parts), then the map | first entry of the castle: nothing of it beaten; once (flags bit $40 in the save); not for Proto Man | the same moment (all eight masters beaten) |
-| castle map | before each of the five stages: from the select page, after a clear, after Continue from the select page | the same |
+| castle map | before each of the five stages: from the select page, after a clear (CONTINUE after a game over restarts the stage at once, as MM9's castle here) | the same |
 | ending, "a few days later", staff roll | after Wily 5, then MM10's select page | the same, then its results |
 
 START ends the story (on to the map) or the ending's current part; A held 3 s skips the ending (`mm6_skip.c`). A and B turn the pages.
@@ -57,3 +57,10 @@ results after the roll, the game's opening story (dm00).
 - The stars' directions come from a fixed list, not from MM10's random numbers.
 - MM10 lets START skip a story scene only once it has been seen; here always.
 - 224 lines of picture, 8 lines down, as MM9's scenes.
+
+## Seen in the game (2026-12-22, `--present-out`; `--screenshot` does not show these pictures)
+From the select page: story, the five maps with their stages, the ending and page 10 again; START's skips; the ending's texts turned with A; the staff roll
+to its end (18441 frames) with its song; CONTINUE; a save made at Wily 3 (its map, no story again); EXIT STAGE and in again; the cleared castle again;
+savestates taken on the map and in the story, loaded in a fresh start (same picture 400 frames later); without MM10's files; Proto Man (maps, no story; his ending); MM9's maps and the start of its ending.
+Two faults of the select found by this, in every MM10 stage: EXIT STAGE took stages from 128 up for MM6's fortress (`mm6_exit.c`, MM6_CODE), and
+the centre could not be chosen after an MM10 stage, all 64 read overrides being taken (`mm6_select.c` gives the stage's palette back).
