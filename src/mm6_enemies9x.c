@@ -31,6 +31,7 @@
 #include "mm6_wily9.h"
 #include "mm6_wily10.h"
 #include "mm6_wily9h.h"
+#include "mm6_wily10.h"
 #include "mm6_boss4w.h"
 #include "mm6_boss5w.h"
 #include "mm6_shop.h"
@@ -194,6 +195,8 @@ static uint32_t type_of(uint32_t id)
     if (f == M10(0x01050200u) || id == M10(0x10050208u)) return M10(0x01050200u);   /* [MM10] Chill Man's ice blocks */
     if (f == M10(0x01050800u) || f == M10(0x01021800u) || f == M10(0x01022200u) || f == M10(0x01041300u) || f == M10(0x01022100u)) return f;   /* (Sheep Man's) */
     if (f == M10(0x02050f00u) || f == M10(0x01021900u) || f == M10(0x04050c00u) || f == M10(0x01020600u) || f == M10(0x01020e00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
+    if (f == M10(0x01022500u) || f == M10(0x01051000u) || f == M10(0x01051700u)) return f;   /* (Wily's castle) */
+    if (f == M10(0x01021600u)) return f | 1;
     if (f == M10(0x01021a00u)) return f | 6;
     if (f == M10(0x01050b00u) && id <= f + 6) return f;                 /* [MM10] */
     if (f == M10(0x01050900u)) return f | (id & 0x10);
@@ -373,6 +376,7 @@ static struct {
     uint8_t nmate;
     uint8_t par[MAXO], par2[MAXO];                       /* per object: its id's low byte, its type record's parameter */
     uint8_t flip[MAXTYPE];                                   /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
+    uint8_t vpal[MAXTYPE];                                   /* [MM10] [type] its palette in this stage + 1, 0 = k_type's (castle) */
     uint16_t vt[MAXV], nvt;                              /* the tiles loaded as they are needed (mm6_en9x_dma): number -> s_chr tile */
     uint8_t keep[MAXR][12];                              /* per room: sprite tiles $A0-$FF it must not use (a bit each) */
     uint8_t ok;
@@ -915,6 +919,20 @@ static int is_boss(int t) { return k_type[t].type == T_CONC || master_of(k_type[
 /* the NES colours of group g of a kind's palette */
 /* (his blues as the screen shows them are nearer to MM9's one hue over) */
 static uint8_t fake_blue(uint8_t c) { return c == 0x12 || c == 0x22 ? (uint8_t)(c - 1) : c; }
+static const uint8_t *s_vpal;                            /* [MM10] vpal[] of the stage being built or shown */
+/* [MM10] the palette of a set for the parameter in a type record: the n-th, the frozen look (0073EE white ACE6FF) not counted */
+static int pal10(unsigned set, unsigned n)
+{
+    uint32_t len;
+    const uint8_t *f = part(F_FNT, set, &len);
+    const uint32_t at = f && len >= 20 ? 20 + be16(f + 4) * 8u : 0;
+    for (unsigned i = 0; at && at + 32 * (i + 1) <= len; ++i) {
+        int ice = 0;
+        for (unsigned q = 1; q < 16; ++q) { const unsigned c = be16(f + at + 32 * i + 2 * q) >> 1; ice |= c == 0x1DD ? 1 : c == 0x579F ? 2 : 0; }
+        if (ice != 3 && !n--) return (int)i;
+    }
+    return -1;
+}
 static int set_colours(int t, int g, uint8_t c[3])
 {
     uint32_t n;
@@ -923,7 +941,7 @@ static int set_colours(int t, int g, uint8_t c[3])
     const uint8_t *f = part(F_FNT, k_type[t].set, &n);
     s_g10 = g10;
     uint32_t pal = f && n >= 20 ? 20 + be16(f + 4) * 8u : 0;
-    if (pal) pal += 32u * k_type[t].pal;
+    if (pal) pal += 32u * (s_vpal && s_vpal[t] ? s_vpal[t] - 1u : k_type[t].pal);
     if (!pal || pal + 32 > n) return 0;
     const int b = master_of(k_type[t].type);
     for (int i = 0; i < 3; ++i) {
@@ -1048,6 +1066,7 @@ static int build_(int s)
 {
     const M4Layout *L = mm6x9_layout(s);
     memset(&s_st[s], 0, sizeof s_st[s]);
+    s_vpal = s_st[s].vpal;
     Mm2Stage *g = &s_st[s].def;
     static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9",
         [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5"};
@@ -1092,8 +1111,10 @@ static int build_(int s)
         o->type = item ? (uint8_t)(T_ITEM + id % 256) : k_type[t].type;
         if (item) continue;
         if (kind_of[t] < 0) {
+            const int pl = s >= MM6X_X9_MM10 + 8 && k_type[t].set ? pal10(k_type[t].set, w[16 + 12 * ty + 4]) : -1;
+            if (pl >= 0 && pl != k_type[t].pal) s_st[s].vpal[t] = (uint8_t)(pl + 1);   /* [MM10] the castle's: other colours than in the Robot Master's stage */
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 || k_type[t].type == T_PRESS10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
         }
         kadd(&on[page], t);
     }
@@ -2296,6 +2317,7 @@ static void view_colours(int k, int s)
 {
     const int cam = R(0x57) << 8 | R(0x56);
     uint8_t have[2] = {0, 0}, want[2][3];
+    s_vpal = s_st[s].vpal;
     for (int slot = FIRST_SLOT; slot <= LAST_SLOT; ++slot) {
         const int type = en_slot_kind(slot), sx = px(en_get_x(slot)) - cam;
         int t = 0;
@@ -2304,16 +2326,17 @@ static void view_colours(int k, int s)
         for (int g = 0; t < NTYPE && g < 4; ++g) {
             const int r = row_of(s, t, g) - 2;
             uint8_t c[3];
-            if (!(k_type[t].row[g] & OWN) || r < 0 || have[r] == 2 || !set_colours(t, g, c)) continue;
+            if (!(k_type[t].row[g] & OWN) || r < 0 || (have[r] == 2 && type != T_SENSOR10) || have[r] == 3 || !set_colours(t, g, c)) continue;
             int same = 1;
             for (int i = 0; i < 3; ++i) same &= R(0x0379 + r * 4 + i) == c[i];
-            if (same) have[r] = 2;                       /* somebody in view has the colours that are there */
+            if (type == T_SENSOR10) { memcpy(want[r], c, 3); have[r] = same ? 2 : 3; if (same) break; }   /* ([MM10] it comes first: of the pusher's only the lamp is in this row) */
+            else if (same) have[r] = 2;                  /* somebody in view has the colours that are there */
             else if (!have[r]) { memcpy(want[r], c, 3); have[r] = 1; }
         }
     }
     for (int r = 0; r < 2; ++r) {
         int planned = 0;
-        for (int t = 0; have[r] == 1 && t < NTYPE && !planned; ++t)
+        for (int t = 0; (have[r] & 1) && t < NTYPE && !planned; ++t)
             for (int g = 0; g < 4 && !planned; ++g) {
                 uint8_t c[3];
                 if (!(k_type[t].row[g] & OWN) || row_of(s, t, g) - 2 != r || !set_colours(t, g, c)) continue;

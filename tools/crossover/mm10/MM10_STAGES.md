@@ -27,7 +27,7 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
 | The other seven stages | terrain, enemies, gimmicks and Robot Masters are in (below, `ENEMIES_*.md`, `BOSS_*.md`); not yet: their mini-bosses, the masters' weapons. Beaten, they teleport Mega Man out and are not remembered as beaten (that comes with the weapon) |
-| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; most of its own enemies, its bosses, map and ending not yet (see "Wily's castle") |
+| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; its own enemies in (`ENEMIES_wily.md`), its bosses, map and ending not yet (see "Wily's castle") |
 
 ## Stage files
 
@@ -254,8 +254,7 @@ Wily 4's ten teleporters and eight rematches: `src/mm6_wily10h.c`; each stage's 
 | Wily 5 | 19 | 14 | the capsule $11, page 18 ($8030C8F8, $80110848, $80110ACC) |
 
 Shutters stand open (`shutter10`), the floor doors under the two mini-bosses' and the Archives' rooms too, until those are ported.
-Not ported yet: PRESS 01051000-2, SENSOR_RIGHT 01022500-2 with PUSH_ZAKO 01021600 (Wily 2); SU-JI-HORIZONTAL 01020501, the teleporters' lamps
-01051700/1 (Wily 4); MALL 01020700 (Wily 5). The block for two players (COOP_BLOCK_WILY 02051205) is left out: MM10 removes it with one player.
+The castle's own enemies and hazards (presses, belt sensors, drill moles, lamps): `ENEMIES_wily.md`. The block for two players (COOP_BLOCK_WILY 02051205) is left out: MM10 removes it with one player.
 
 ### Wily 5's low gravity
 The stage's own handler ($8010A69C) sets Mega Man's gravity to 40 % through $80074E40, on every page: $19 a frame, not $40, same start, same $700 at most
