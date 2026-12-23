@@ -1071,6 +1071,7 @@ static int build_stage(int s)
                     if (dx >= 0 && dx < 2 && dy >= 0 && dy < 2) b = ice10_block(s) + (unsigned)(dy * 2 + dx);
                 }
                 if (y == ROOM_ROWS && mm6x10_lift(s, p, &first10, NULL) >= 0 && p == first10) { floor10[p > 20][x] = b; b = 0x98u - (unsigned)(x & 7); }
+                if (s == MM10 + 10 && p == 35 && y == 12 && 0x318C >> x & 1) b = 0x261;   /* [MM10] the Block Devil's blocks in the floor (the map has the holes) */
                 if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
                 if (b >= nblock) return nofit(s, __LINE__);
                 Cell9 *c = &s_cell[s][p][y][x];
@@ -1143,6 +1144,7 @@ static int build_stage(int s)
             add_alt(s, x + (int)(q & 1), y, 0, ice10_block(s) + 4 + q);
             s_alt[s_nalt - 1].y = 15; s_alt[s_nalt - 1].x = (uint8_t)q;
         }
+    for (int x = 0; s == MM10 + 10 && x < 16; ++x) if (0x318C >> x & 1) add_alt(s, 16 * 16 + x, 4 * ROOM_ROWS + 11, M10_SW_BLOCKS, 0);   /* [MM10] the Block Devil's */
     for (int n = 0; s == MM10 + 10 && n < 2; ++n) {      /* [MM10] Wily 3's shafts */
         const int cx = n ? 13 * 16 : 4 * 16, cy = n ? 8 * ROOM_ROWS : 14 * ROOM_ROWS;
         for (int q = 0; q < 16; ++q) add_alt(s, cx + q, cy + 13, M10_SW_LIFTFLOOR, floor10[n][q]);

@@ -92,10 +92,12 @@ static void low_gravity10(void)
     if (!pl_alive() || R(0x94) != 7 || R(0x58) || v >= 0x700) return;
     W(O_VX, (uint8_t)((v - 0x27) >> 8)); W(O_VXSUB, (uint8_t)(v - 0x27));
 }
+static void block_tick10(int k);                         /* mm6_c10_block.h */
 static void tick_wily3(int k)
 {
     uint8_t *m = sram();
     const int p = R(O_XPAGE);
+    block_tick10(k);
     int first, last;
     if (!pl_alive() || mm6x10_lift(MM6X_X9_MM10 + 10, p, &first, &last) < 0) {
         m[LT_STEP] = LS_NONE;
