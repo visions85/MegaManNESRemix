@@ -433,9 +433,9 @@ static void ai_storm10(Obj *o)
         o->vx = px(o->x); o->phase = SAND_BLOW; o->timer = o->aux = 0;
         SND10(SE10_STORM);
     }
-    if (R(0x58) || abs(CAM_X + 128 - px(o->x)) > 400) { o->fate = 2; mm6_music10_sfx_stop(SE10_STORM_LOOP); return; }
+    if (R(0x58) || abs(CAM_X + 128 - px(o->x)) > 400) { o->fate = 2; mm6_music10_sfx_stop(SE10_STORM); mm6_music10_sfx_stop(SE10_STORM_LOOP); return; }
     o->x = (x > o->vx ? x : o->vx) * 256; o->y = 120 * 256;
-    if (px(o->x) > CAM_X + 256 + 40) { o->fate = 2; return; }
+    if (px(o->x) > CAM_X + 256 + 40) { o->fate = 2; mm6_music10_sfx_stop(SE10_STORM); mm6_music10_sfx_stop(SE10_STORM_LOOP); return; }
     int t = o->timer | o->aux << 8;
     if (o->phase == SAND_REST) {
         if (++t >= SAND_PAUSE) { t = 0; o->phase = SAND_BLOW; SND10(SE10_STORM); }

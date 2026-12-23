@@ -35,10 +35,19 @@ QA: `MM6_MUSIC_DEBUG=1` logs requests, songs and effects; `=3` also each Wii son
 
 The stage songs are taken by the archive's own names (MM10 starts them from stage data, `$80041648`: not decoded). One Wii
 song plays at a time: an MM9 song stops MM10's and the other way round; F0/F2 stop, F3/F4 pause and F6 fade both.
-Not used yet: 210 MENU, 225 TITLE, the Wily stages and bosses (226-232, 240, 241), shops (233-235: by character, $802EACAC),
-Endless (236), specials (237-239), story, castle map, ending (242-252), 253 CHALLENGE, 254 ALLSTAGECLEAR.
+The castle: 226 WILY1_1, 228-231 Wily 2-5; Wily 1 after a restart at a checkpoint 227 WILY1_2 (MM10's song table $802EA210; `$80041678` takes 17 for 16 when
+the restart number `$8050FFE0` is set; the song is only started at a stage's start or restart, script op $18). Bosses: 232 WILYBOSS on Wily 1-3 (Wily 1: only the
+third Archive), 224 for the rematches, 240 WILYMACHINE, 241 WILYCAPSULE. Map 249 / 250, story and ending 242-248, 251, roll 252 (`CASTLE_map.md`).
+Not used yet: 210 MENU, shops (233-235: by character, $802EACAC), Endless (236), specials (237-239), 253 CHALLENGE, 254 ALLSTAGECLEAR.
 
 ## Effects
+
+**Loops:** effects $24, $35, $75, $A0, $A4, $B7, $BF are looping waves: they play until stopped (`$800205B8`) or until another effect takes the channels.
+The player plays them so (MM9's stay single). Who starts one stops it where MM10 does: `mm6_music10_sfx_stop`; a stage or boss song also ends one.
+$75 (Archive's leaf shield) stops as the leaves set out ($80114E44), $35 with the saucer, $A4 with the sensor's beam, $B7 / $BF with the wind, $A0 Pump Man's.
+
+**Castle check (2026-12-22):** every effect id the castle's code asks for (all calls of $80020354 in the DOL) is played by the remix. 33 of them, recorded in the
+fights (`--wav-out`) and matched against the archive's own waves decoded apart from the player: right wave, pitch 1.0, 4-6 ms after the request, one level (0.33).
 
 MM10 code plays MM10's own effect ids (`mm6_music10.h` `SE10_*`, the table's index), each where MM10's own code plays it
 (`li r3, ID; bl $80020354`):

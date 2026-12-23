@@ -147,7 +147,7 @@ static int map_step(int k, int c)                                    /* 1 = over
 {
     const Times t = times(k);
     if (k == 0) {
-        if (c == 1) mm6_s10_sfx(SE_SAUCER);
+        if (c >= 1 && c < t.leave + 0x100 && !mm6_music10_sfx_on(SE_SAUCER)) mm6_s10_sfx(SE_SAUCER);   /* (it loops; the select page's chime may still hold the effects) */
         if (c == t.leave + 0x100) mm6_music10_sfx_stop(SE_SAUCER);
         if (c == t.leave + DAY) mm6_s10_song(M10_WILYCASTLE_S);
     } else if (c == 1) mm6_s10_song(k == 4 ? M10_WILYCASTLE_L : M10_WILYCASTLE_S);

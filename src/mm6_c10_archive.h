@@ -473,7 +473,7 @@ static void ai_arcshot10(Obj *o)
 {
     const int k = o->phase & 0xF0, i = o->phase & 15, t = o->timer, page = page_x(o);
     if (o->timer < 255) ++o->timer;
-    if (sram()[ARM_ON] != 1 || ar_phase() < 0 || ar_phase() == ARX_DEAD) { harmless(o); o->fate = 2; return; }
+    if (sram()[ARM_ON] != 1 || ar_phase() < 0 || ar_phase() == ARX_DEAD) { mm6_music10_sfx_stop(SE10_ARC_LEAF); harmless(o); o->fate = 2; return; }
     o->hidden = (k == AS_LEAF || k == AS_FALL) && (R(0xF3) ^ i) & 1;
     switch (k) {
     case AS_BEAM: {                                      /* 40 px further every 14 frames ($8030D0B0 / $8030D0D0: picture, boxes by the frames left) */
@@ -493,7 +493,8 @@ static void ai_arcshot10(Obj *o)
         const int r = t < 16 ? t + 1 : 16, right = o->right;
         const int base = CAM_X & ~255;
         if (!t) o->vy = px(o->y);
-        else if (t >= 60) o->vx += (right ? 1 : -1) * (ar_hard() ? 0x100 : 0xE0);
+        if (t == 60) mm6_music10_sfx_stop(SE10_ARC_LEAF);    /* (it loops: off as they set out, $80114E44) */
+        if (t >= 60) o->vx += (right ? 1 : -1) * (ar_hard() ? 0x100 : 0xE0);
         o->aux = (o->aux + 6) & 255;
         o->x = base * 256 + o->vx * 4 + r * sin256((uint16_t)((o->aux + 64) << 8));
         o->y = o->vy * 256 + r * sin256((uint16_t)(o->aux << 8));

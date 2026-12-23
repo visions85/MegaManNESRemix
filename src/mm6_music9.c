@@ -418,7 +418,7 @@ static void render_step(uint8_t audible, float *out)
         Wave w; float g;
         if (!S.e[i].on) continue;
         effect_wave(S.e[i].id, &w, &g);
-        w.loop = 0;
+        if (!M10) w.loop = 0;                            /* ([MM10] seven of its effects loop until they are stopped, $800205B8, or another plays) */
         if (!play(&w, &S.e[i].pos, 1.0, g, g, out, STEP)) S.e[i].on = 0;
     }
 }
@@ -439,6 +439,10 @@ void mm6_music9_start(int song)
 {
     int n = song_sound(song);
     mm6_music9_stop();
+#if M10
+    if (song <= M10_WILYCAPSULE)                         /* a stage begins, ends or meets its boss: no loop is left over (not in the scenes) */
+        for (int i = 0; i < SE_VOICES; ++i) { Wave w; float g; if (S.e[i].on && (effect_wave(S.e[i].id, &w, &g), w.loop)) S.e[i].on = 0; }
+#endif
     if (!D || n < 0) return;
     for (int c = 0; c < SEQS; ++c) {
         Seq *q = &S.q[c];

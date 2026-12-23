@@ -317,7 +317,7 @@ static int mm9_song_for(uint8_t id, int k)
 static int mm10_song_for(uint8_t id, int k)
 {
     if (k < 0 || !mm6_music10_ready() || !mm6x_is_mm10(k)) return -1;
-    if (id <= 0x07) return k == MM6X_WILY10_FIRST ? M10_WILY1_1 : mm6x_is_wily10(k) ? M10_WILY2 + k - MM6X_WILY10_FIRST - 1 : M10_BLADEMAN + k - MM6X_MM10_FIRST;   /* (MM10's songs 216-223 are its stages' in select order) */
+    if (id <= 0x07) return k == MM6X_WILY10_FIRST ? (R(0x684) ? M10_WILY1_2 : M10_WILY1_1) : mm6x_is_wily10(k) ? M10_WILY2 + k - MM6X_WILY10_FIRST - 1 : M10_BLADEMAN + k - MM6X_MM10_FIRST;   /* (MM10's songs 216-223 are its stages' in select order; Wily 1 from a restart on: its second song, $80041678) */
     if (id == 0x0C && mm6x_is_wily10(k)) {               /* its castle: the rematches as the masters, Wily's machine and capsule their own */
         const int w = k - MM6X_WILY10_FIRST;
         return w == 4 ? M10_WILYCAPSULE : w < 3 ? M10_WILYBOSS : R(0x57) == 16 ? M10_WILYMACHINE : M10_BOSS;
