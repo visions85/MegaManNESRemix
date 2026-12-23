@@ -2,7 +2,8 @@
 #ifndef MM6_SCENE9_INT_H
 #define MM6_SCENE9_INT_H
 #include <stdint.h>
-enum { F9_MAP, F9_ROOM, F9_ROLL, F9_PAGES, F9_TEXT, F9_FONT, F9_TITLE, F9_MENU, F9_STORY, F9_STXT, F9_SAVE, F9_FILES };   /* [T9] the title's and the story's; [POST] the save screen's */
+enum { F9_MAP, F9_ROOM, F9_ROLL, F9_PAGES, F9_TEXT, F9_FONT, F9_TITLE, F9_MENU, F9_STORY, F9_STXT, F9_SAVE, F9_FILES,   /* [T9] the title's and the story's; [POST] the save screen's */
+       F10_MAP = F9_FILES, F10_LAB, F10_SPACE, F10_DAYS, F10_ROLL, F10_FONT, F10_SLOTS };   /* [MM10] its files, given by mm6_scene10.c */
 enum { P9_LINES = 224, P9_TOP = 8 };
 
 /* ---- drawing: one 256x224 picture a frame, in MM9's colours, from the state alone */
@@ -25,6 +26,9 @@ void mm6_s9_fade(int level);                                         /* 0 black 
 const uint8_t *mm6_s9_message(int i, int *len);
 int mm6_s9_fade_in(int t);                                           /* MM9's palette fades: the frame 0-3 at tick t */
 int mm6_s9_fade_out(int t);
+
+void mm6_s9_put_file(int slot, const uint8_t *file);                  /* [MM10] F10_*: checked by its owner, who keeps it */
+extern const uint8_t *mm6_s9_sprite_colors;                          /* [MM10] 16 colours for mm6_s9_sprite in place of the set's (NULL: its own) */
 
 /* ---- sound */
 void mm6_s9_song(int id);                                            /* -1 stops */
