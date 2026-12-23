@@ -83,10 +83,12 @@ static int lift10_up(int s)
     const int i = lift10_slot();
     return i >= 0 && !R(O_YPAGE + i) && abs(px(en_get_x(i)) - px(en_get_x(0))) <= 56 && R(O_Y + i) - R(O_Y) <= 64;
 }
+static void block_tick10(int k);                         /* mm6_c10_block.h */
 static void tick_wily3(int k)
 {
     uint8_t *m = sram();
     const int p = R(O_XPAGE);
+    block_tick10(k);
     int first, last;
     if (!pl_alive() || mm6x10_lift(MM6X_X9_MM10 + 10, p, &first, &last) < 0) {
         m[LT_STEP] = LS_NONE;
