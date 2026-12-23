@@ -383,8 +383,8 @@ Page 9 of `src/mm6_select.c`, between MM6's page and the rematch room's; there o
 
 - Screws: small 2, large 20, at most 999. Placed ones as in MM9; in **every** stage a kill that MM6 leaves without an item
   drops a small one in 24 of 224 (MM9's 24/256 of all kills; MM6's own drop rates stay).
-- Shop: **B on the stage select**. Ten items at MM9's prices, and a W-tank (30 screws; user, 2026-12-21) in two rows of six. Bought things are saved at once (save version 17).
-- Eddie call and guard power up: the pause menu's tank box (Left / Right, shown when owned) or the Use-tank button. Beat
+- Shop: **B on the stage select**. Ten items at MM9's prices, and a W-tank (30 screws; user, 2026-12-21) in two rows (they scroll; the later items, prices and the pause menu: `../PAUSE_MENU.md`). Bought things are saved at once (save version 17).
+- Eddie call and guard power up: the pause menu's items pane or tank box (Left / Right, shown when owned), or the Use-tank button in play. Beat
   call and shock guard work by themselves (pit; spikes). The costume changes Roll in the shop; the hairstyle changes Mega Man everywhere (below).
 - Our choices: the texts are ours (MM9's stay in the player's files, unread); energy tanks and M-tanks stop at 9, as
   every tank (user, 2026-12-21; MM9 sells 1 M-tank). Off in co-op.
@@ -393,10 +393,11 @@ Page 9 of `src/mm6_select.c`, between MM6's page and the rematch room's; there o
   screen, MM10's scenes (set $89 has each motion again: 0-7 at 8-15, $10 at $11; dm01's pictures again as screens 2 and 3, same tiles), and the
   NOR box (needs MM10: set $27 frame 14). With the helmet still: Rush's adaptors and their change scene, the big portraits (MM2, 3, 4, 6
   weapon-get, select pages), the lives face, the other games' and MM9's story scenes, co-op. No game's files have those without it.
+  **Blue Hair** (user, 2026-12-22) is the same in blue; eyes and mouths stay black (only patches of 10 dots or more turn blue).
   His hair is black: on a black background only the face shows (MM10's ending, MM9's last screen).
 - Trap: 3E:D9CD (MM6's terrain probe) takes its object from $8F, not X.
 - Trap: sprite set 1 (common items) ends inside its last tile and has no palette.
-- QA: `MM6_SHOP=screws,eddie,beat,guard,shock,looks`, `MM6_SHOP_TRACE=1`, `MM6_SCREW_DROP=1`, `MM6_EDDIE_GIFT=0-6`.
+- QA: `MM6_SHOP=screws,eddie,beat,guard+2*charge,shock,on,has`, `MM6_SHOP_TRACE=1`, `MM6_SCREW_DROP=1`, `MM6_EDDIE_GIFT=0-6`.
 
 ## Fitting MM6
 

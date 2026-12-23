@@ -13,7 +13,21 @@ void mm6_shop_show(void);
 void mm6_shop_select_frame(uint8_t pressed);
 void mm6_shop_stage_select(void);                /* the stage is over: the guard power up wears off */
 int mm6_shop_screws(void);
+/* what is bought once and stays his; most of it can be put away and taken out again (the shop; the pause menu's item page) */
+enum { MM6_SHOP_COSTUME = 1, MM6_SHOP_HAIR = 2, MM6_SHOP_SHIELD = 4, MM6_SHOP_STEP = 8, MM6_SHOP_BLUE = 16, MM6_SHOP_CHARGER = 32, MM6_SHOP_PROTO = 64,
+       MM6_SHOP_BASS = 128, MM6_SHOP_BALANCER = 256, MM6_SHOP_N_EDDIE = 512, MM6_SHOP_N_BEAT, MM6_SHOP_N_GUARD, MM6_SHOP_N_SHOCK };
+int mm6_shop_owned(void);                        /* the first eight as a byte (mm6_save.c) */
+int mm6_shop_has(int flag);
+int mm6_shop_on(int flag);                       /* and in use */
+void mm6_shop_wear(int flag, int on);
+void mm6_shop_give(int flag);
+int mm6_shop_count(int n);                       /* MM6_SHOP_N_: how many he has */
+int mm6_shop_guard_on(void);
+int mm6_shop_charge(void);                       /* the tank charger: 0-27 of 28 units */
+void mm6_shop_menu_dots(int flag, const uint8_t pal[4], uint8_t px[256]);
+void mm6_shop_menu_icon(int flag, uint8_t tile, const uint8_t pal[4]);
 int mm6_shop_hair(void);                         /* Mega Man goes without his helmet */
+int mm6_shop_blue(void);                         /* and his hair is blue */
 int mm6_shop_costume(void);                      /* Roll's costume is bought */
 /* pickups and drops (mm6_tanks.c, mm6_enemies.c) */
 void mm6_shop_add_screws(int n);

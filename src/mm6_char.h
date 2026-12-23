@@ -11,6 +11,7 @@ enum { MM6_CHAR_MEGA, MM6_CHAR_PROTO, MM6_CHAR_BASS, MM6_CHARS };
 int mm6_char_who(void);                   /* MM6_CHAR_*: who plays */
 int mm6_char_proto(void);                 /* 1: Proto Man plays */
 int mm6_char_bass(void);                  /* 1: Bass plays */
+int mm6_char_open(int who);               /* he may be chosen: bought in the shop, or a save has him under way already */
 void mm6_char_set(int who);               /* swaps the clears when it changes (between stages only) */
 uint64_t mm6_char_other_beaten(void);     /* the other characters' crossover bosses beaten (mm6_bosses mask) */
 uint8_t mm6_char_other_beaten9(void);     /* ...and MM9's, all versions */

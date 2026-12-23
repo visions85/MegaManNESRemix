@@ -1362,13 +1362,8 @@ MM4 ROM at run time (offsets in comments). Entry points in `src/mm6_scene4.h` (S
    (`mm6_bosses_special9()`); till then his cubicle stays empty. His rematch is in his own room (stage 88's last
    page). **Unlock (user):** the room opens only when every Robot Master is beaten, the MM9 eight included
    (when MM9 is installed); Fake Man is not needed to open it.
-8. **Milestone (user, 2026-12-22): Mega Man 8's Power Shield and Step Booster in the shop** (`src/mm6_shop.c`). Not started.
-   - From memory, to be checked against MM8 before building: the Power Shield stops the knockback when hit; the
-     Step Booster makes ladder climbing faster.
-   - Hooks to start from: the knockback is 38:8504 (Proto Man's `mm6.proto.knockback`); MM6's climbing is pose $94 = 4.
-   - User (2026-12-22): **permanent, 300 screws each**. For all three characters unless the user says otherwise (proposed, not answered).
-   - Needs: two new shop places (Mega Man's two rows of six have one left), original icons, bits in the save
-     (`flags` in the shop's eight bytes uses 2 of 8).
+8. **Mega Man 8's Power Shield and Step Booster in the shop: done 2026-12-22**, with the Tank Charger, Blue Hair, Proto Man and Bass for sale, the
+   pause menu's two panes, weapon orders, options in a stage and the wide menu: `PAUSE_MENU.md`.
 
 ## Done (2026-12-17, C5): MM5's endgame cutscenes (WILY5_DESIGN.md work item 2; not committed)
 

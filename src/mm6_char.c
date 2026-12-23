@@ -14,11 +14,16 @@
  * 3F:F4E7's F6B7) are per character, so before MM6's own refill the weapons the other character won are
  * filled the same way (mm6_char_mm6_weapons).
  *
+ * Proto Man and Bass are bought in the shop first (user, 2026-12-22): mm6_char_open. Who already plays, or has
+ * cleared something in the save, is not taken away; leaving him keeps him (mm6_select.c gives his flag).
+ *
  * Saves and states: the character, then the first of the other two in order (Mega Man, Proto Man, Bass) where
  * files from before Bass kept "the other one", then the second. An older file's second is empty: Bass's.
  * Machine-side state: savestate record "mm6.char". */
 #include "mm6_char.h"
+#include "mm6_bass.h"
 #include "mm6_bosses.h"
+#include "mm6_shop.h"
 #include "mm6_crossover.h"
 #include "mm6_end9.h"
 #include "mm6_exit.h"
@@ -94,6 +99,15 @@ static void apply(const uint8_t b[MM6_CHAR_BLOB])
 /* [PM] Hero / Superhero, the special stage and Endless Attack are Mega Man's alone (as MM9: Proto Man is not in
  * them), so their records are one set, whoever is chosen: MM9's bosses and castle in versions 1-2, Fake Man, Endless */
 static int shared(int i) { return i == 36 || i == 37 || (i >= 41 && i <= 50); }
+/* (without the shop, MM9's files, everyone is free) */
+int mm6_char_open(int who)
+{
+    if (who == MM6_CHAR_BASS && !mm6_bass_ready()) return 0;
+    if (who == MM6_CHAR_MEGA || who == s_who || !mm6_shop_ready() || mm6_shop_has(who == MM6_CHAR_BASS ? MM6_SHOP_BASS : MM6_SHOP_PROTO)) return 1;
+    for (int i = 0; i < MM6_CHAR_BLOB; ++i) if (s_blob[who][i] && !shared(i)) return 1;
+    for (int i = 0; i < MM6_CHAR_BLOB10; ++i) if (s_blob10[who][i]) return 1;
+    return 0;
+}
 int mm6_char_who(void) { return s_who; }
 int mm6_char_proto(void) { return s_who == MM6_CHAR_PROTO; }
 int mm6_char_bass(void) { return s_who == MM6_CHAR_BASS; }

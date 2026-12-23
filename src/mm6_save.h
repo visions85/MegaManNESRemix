@@ -14,4 +14,7 @@ void mm6_save_register(void);
 void mm6_save_enable(int on);
 /* write the save now (no-op when saves are off or have no path) */
 void mm6_save_write(void);
+/* the settings every slot shares (the pause menu's weapon order) */
+void mm6_save_settings_load(void);
+void mm6_save_settings_store(void);
 #endif

@@ -19,6 +19,10 @@ int mm6_bass_treble_fire(int k);               /* the weapon's fire(): each fram
 int mm6_bass_menu_paint(uint32_t *out, int width, int origin);   /* Bass or Proto Man on the pause menu; NULL: is it there? */
 /* [HAIR] Mega Man without his helmet (the shop's hairstyle) */
 #define MM6_BODY_HAIR 3                        /* Mm6ProtoBody.who */
+#define MM6_HAIR_BLUE 8                        /* mm6_hair_picture's colour for blue hair */
+int mm6_bass_face(int proto, uint32_t px[256]);   /* 16 x 16, 0 clear; 0: no picture */
+const uint8_t *mm6_blue_part(unsigned set, const uint8_t *src, uint32_t n);   /* mm6_en9x_part's: the set's tiles with blue hair, or src */
+int mm6_blue_color(unsigned set);             /* the colour number of blue hair in it now, 0 none */
 int mm6_hair_on(void);
 int mm6_hair_body(Mm6ProtoBody *b);            /* 1: he is drawn so now */
 unsigned mm6_hair_set(void);                   /* his sprite set (laid out as $140), 0: with his helmet */

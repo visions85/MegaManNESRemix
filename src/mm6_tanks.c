@@ -267,7 +267,7 @@ static void menu_bars(void)
     for (int i = 1; i <= 9; ++i) {
         if (s_r.kind == K_W && i != s_r.target) continue;
         int e = R(0x0688 + i);
-        if (e == 0x80) continue;
+        if (e == 0x80 || (mm6_weapons_menu_open() && !mm6_weapons_cell(i))) continue;
         bar_at((11 + 2 * (i % 5)) * 32 + (i / 5 ? 21 : 7), e);
     }
 }
@@ -282,6 +282,7 @@ static void draw_box(void)
     uint8_t digit = (uint8_t)(count(0, s_equip) + 1);
     put(0x328, &digit, 1);
 }
+void mm6_tanks_menu_box(void) { if (s_equip) draw_box(); }
 /* the menu's E-tank icon (BG $4E $4F / $5E $5F) with the W / M plate -> BG $A4-$AB */
 static void build_icons(void)
 {
@@ -366,6 +367,7 @@ static int on_menu_wait(uint16_t addr)
 {
     (void)addr;
     int ret;
+    if (s_on && !s_r.active && !cyc_mod_isolated() && !mm6_exit_menu_chosen()) mm6_weapons_menu_select();
     if (s_on && !s_r.active && mm6_exit_menu_wait(&ret)) return ret;   /* EXIT STAGE selected (mm6_exit.c) */
     if (!s_on || !s_r.active || !s_r.menu || cyc_mod_isolated()) return 0;
     W(0x42, 0);

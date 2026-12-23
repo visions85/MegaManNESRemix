@@ -56,11 +56,14 @@ enum { LIVES = 0xA9, ETANKS = 0x06A1, BALANCER = 0x0696, HP = 0x03E5, BLINK = 0x
        P_XPAGE = 0x046F, P_X = 0x0486, P_YPAGE = 0x04B4, P_Y = 0x04CB, P_VYSUB = 0x05B1, P_VY = 0x05C8,
        PAL_BUF = 0x0360, PAL_DIRTY = 0x46, OAM = 0x0200 };
 enum { SET_SCREW = 0x01, SET_MEGA = 0x38, SET_ICON = 0x39, SET_ROLL = 0x3C, SET_EDDIE = 0x10A, SET_BEAT = 0x10B, SET_ICON10 = MM6_EN9X_SET10 | 0x7F };
-enum { F_COSTUME = 1, F_HAIR = 2 };
-enum { I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_BALANCER, I_GUARD, I_SHOCK, I_COSTUME, I_HAIR, ITEMS };
-enum { SCREWS_MAX = 999, TANKS_MAX = 9 };
+/* what is his for good: S.own.has; in use: S.own.on (the characters only has) */
+enum { F_COSTUME = MM6_SHOP_COSTUME, F_HAIR = MM6_SHOP_HAIR, F_SHIELD = MM6_SHOP_SHIELD, F_STEP = MM6_SHOP_STEP, F_BLUE = MM6_SHOP_BLUE,
+       F_CHARGER = MM6_SHOP_CHARGER, F_PROTO = MM6_SHOP_PROTO, F_BASS = MM6_SHOP_BASS, F_ON = 63 };
+enum { I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_BALANCER, I_GUARD, I_SHOCK, I_SHIELD, I_STEP, I_COSTUME, I_HAIR,
+       I_CHARGER, I_BLUE, I_PROTO, I_BASS, ITEMS };
+enum { SCREWS_MAX = 999, TANKS_MAX = 9, CHARGE_FULL = 28 };
 
-static const struct { uint8_t price, icon; const char *name, *what[2]; } k_item[ITEMS] = {
+static const struct { uint16_t price; uint8_t icon; const char *name, *what[2]; } k_item[ITEMS] = {
     {20, 2, "1-UP", {"ONE MORE LIFE.", ""}},
     {30, 0, "ENERGY TANK", {"FILLS THE LIFE ENERGY.", "KEPT UNTIL USED."}},
     {50, 1, "MYSTERY TANK", {"FILLS LIFE AND EVERY WEAPON.", "KEPT UNTIL USED."}},
@@ -70,20 +73,31 @@ static const struct { uint8_t price, icon; const char *name, *what[2]; } k_item[
     {100, 5, "ENERGY BALANCER", {"WEAPON ENERGY GOES TO THE", "WEAPON THAT NEEDS IT MOST."}},
     {100, 9, "GUARD POWER UP", {"HALF DAMAGE FOR ONE STAGE.", "USE IT FROM THE TANK BOX."}},
     {50, 8, "SHOCK GUARD", {"TAKES ONE HIT FROM SPIKES", "FOR YOU."}},
+    {300, 0, "POWER SHIELD", {"NO PUSH BACK WHEN YOU ARE", "HIT. YOURS FOR GOOD."}},   /* [MM8] both Mega Man 8's (user); prices the user's; our icons (k_own_icon) */
+    {300, 0, "STEP BOOSTER", {"YOU CLIMB LADDERS TWICE AS", "FAST. YOURS FOR GOOD."}},
     {200, 13, "COSTUME", {"NEW CLOTHES FOR ROLL.", ""}},
     {20, 14, "BOOK OF HAIRSTYLES", {"A LOOK WITHOUT THE HELMET.", "WORN IN EVERY STAGE."}},
+    {200, 0, "TANK CHARGER", {"HEALTH YOU DO NOT NEED", "FILLS A NEW ENERGY TANK."}},      /* the user's (2026-12-22), no game's */
+    {20, 14, "BLUE HAIR", {"NO HELMET AND BLUE HAIR.", "WORN IN EVERY STAGE."}},
+    {300, 0, "PROTO MAN", {"PLAY AS HIM. PRESS SELECT ON", "THE FACE OF THE STAGE SELECT."}},
+    {300, 0, "BASS", {"PLAY AS HIM. PRESS SELECT ON", "THE FACE OF THE STAGE SELECT."}},
 };
-#define ICON_HELMET 15
 /* [BASS] MM10's shop with him: lists $80678FC8 (which), $80678FB8 (screws); icon: a motion of its set $7F, or -1 the one above */
-static const struct { uint8_t item, price; int8_t icon; const char *name, *what[2]; } k_bass[] = {
+static const struct { uint8_t item; uint16_t price; int8_t icon; const char *name, *what[2]; } k_bass[] = {
     {I_1UP, 30, 0x11, NULL, {NULL, NULL}}, {I_ETANK, 40, 0, NULL, {NULL, NULL}}, {I_WTANK, 40, 2, NULL, {NULL, NULL}},
     {I_EDDIE, 20, 0x16, "TREBLE ITEM", {"TREBLE BRINGS AN ITEM.", "USE IT FROM THE TANK BOX."}},
     {I_BEAT, 30, 0x15, "TREBLE RESCUE", {"TREBLE CARRIES YOU WHEN YOU", "FALL INTO A HOLE. ONE USE."}},
-    {I_SHOCK, 30, -1, NULL, {NULL, NULL}}, {I_BALANCER, 150, -1, NULL, {NULL, NULL}}};
+    {I_SHOCK, 30, -1, NULL, {NULL, NULL}}, {I_BALANCER, 150, -1, NULL, {NULL, NULL}},
+    {I_SHIELD, 300, -1, NULL, {NULL, NULL}}, {I_STEP, 300, -1, NULL, {NULL, NULL}},
+    {I_CHARGER, 200, -1, NULL, {NULL, NULL}}};
 enum { BASS_ITEMS = sizeof k_bass / sizeof k_bass[0] };
 static int for_bass(void) { return mm6_bass_selected(); }
-static int stock(void) { return for_bass() ? BASS_ITEMS : ITEMS; }
-static int at_place(int p) { return !for_bass() ? p : p < BASS_ITEMS ? k_bass[p].item : I_1UP; }   /* the item at place p */
+/* two rows: what is used up, what stays his. They scroll (user, 2026-12-22): six columns are shown */
+static const uint8_t k_row[2][9] = {{I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_GUARD, I_SHOCK},
+                                    {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_COSTUME, I_HAIR, I_BLUE, I_PROTO, I_BASS}};
+static const uint8_t k_row_bass[2][9] = {{I_1UP, I_ETANK, I_WTANK, I_EDDIE, I_BEAT, I_SHOCK}, {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER}};
+static int row_len(int row) { return for_bass() ? row ? 4 : 6 : row ? 8 + (mm6_bass_ready() != 0) : 8; }
+static int at_place(int row, int col) { return (for_bass() ? k_row_bass : k_row)[row & 1][col < row_len(row & 1) ? col : 0]; }
 static int bass_row(int item) { if (for_bass()) for (int i = 0; i < BASS_ITEMS; ++i) if (k_bass[i].item == item) return i; return -1; }
 static int price(int item) { const int r = bass_row(item); return r >= 0 ? k_bass[r].price : k_item[item].price; }
 static const char *name(int item) { const int r = bass_row(item); return r >= 0 && k_bass[r].name ? k_bass[r].name : k_item[item].name; }
@@ -221,13 +235,15 @@ static void poke_tile(int at, const uint8_t t[16]) { for (int i = 0; i < 16; ++i
 
 /* ---- state ------------------------------------------------------------------------ */
 enum { M_BROWSE, M_ASK, M_SAY };
-enum { SAY_WELCOME, SAY_THANKS, SAY_NO, SAY_POOR, SAY_FULL };
+enum { SAY_WELCOME, SAY_THANKS, SAY_NO, SAY_POOR, SAY_FULL, SAY_HAVE, SAY_ON, SAY_OFF, SAY_LAST = SAY_OFF };
 static const char *const k_say[] = {"TRADE YOUR SCREWS HERE.", "THANK YOU! ANYTHING ELSE?", "NO? TAKE YOUR TIME.",
-                                    "YOU NEED MORE SCREWS.", "YOU CANNOT CARRY MORE."};
+                                    "YOU NEED MORE SCREWS.", "YOU CANNOT CARRY MORE.", "THAT IS YOURS ALREADY.", "NOW IT IS IN USE.", "PUT AWAY."};
 enum { CHR_BYTES = 0x2000, NT_BYTES = 0x400, PAL_BYTES = 32, OAM_BYTES = 0x100 };
 typedef struct {                                        /* progress: the save file */
     uint16_t screws;
-    uint8_t eddie, beat, guard, shock, flags;
+    uint8_t eddie, beat, guard, shock, on, has;         /* on, has: F_ */
+    uint8_t no_balancer;                                /* MM6's balancer ($0696) is his, but put away */
+    uint8_t charge;                                     /* the tank charger: units toward the next energy tank */
 } Own;
 typedef struct {
     uint8_t guard_on;
@@ -244,7 +260,7 @@ typedef struct {
 static struct {
     Own own;
     Play play;
-    uint8_t open, cursor, mode, say, roll_turn, mega_turn;
+    uint8_t open, row, col, view, mode, say, roll_turn, mega_turn;   /* view: the first column shown */
     uint8_t fade, closing;                              /* frames of black left while the screen changes */
     uint16_t shown, tick, turn_tick;
     uint8_t chr[CHR_BYTES], nt[NT_BYTES], pal[PAL_BYTES], oam[OAM_BYTES];   /* the select under it */
@@ -265,10 +281,10 @@ int mm6_shop_drop_roll(unsigned r)
 void mm6_shop_save(uint8_t b[MM6_SHOP_SAVE])
 {
     const Own *o = &S.own;
-    b[0] = (uint8_t)o->screws; b[1] = (uint8_t)(o->screws >> 8); b[2] = o->eddie; b[3] = o->beat; b[4] = o->guard; b[5] = o->shock;
-    b[6] = o->flags; b[7] = 0;
+    b[0] = (uint8_t)o->screws; b[1] = (uint8_t)(o->screws >> 8); b[2] = o->eddie; b[3] = o->beat; b[4] = (uint8_t)(o->guard | o->charge << 1); b[5] = o->shock;
+    b[6] = (uint8_t)(o->on | o->no_balancer << 6); b[7] = o->has;             /* (before 2026-12-22: b[6] = costume 1, hair 2; b[7] = 0) */
 }
-static int own_ok(const uint8_t *b) { return (b[0] | b[1] << 8) <= SCREWS_MAX && b[2] <= 1 && b[3] <= 3 && b[4] <= 1 && b[5] <= 3 && b[6] <= 3; }
+static int own_ok(const uint8_t *b) { return (b[0] | b[1] << 8) <= SCREWS_MAX && b[2] <= 1 && b[3] <= 3 && b[4] >> 1 < CHARGE_FULL && b[5] <= 3 && b[6] < 128; }
 void mm6_shop_restore(const uint8_t b[MM6_SHOP_SAVE])
 {
     memset(&S.own, 0, sizeof S.own);
@@ -277,18 +293,19 @@ void mm6_shop_restore(const uint8_t b[MM6_SHOP_SAVE])
     const int n = b[0] | b[1] << 8;
 #define UPTO(v, m) (uint8_t)((v) > (m) ? (m) : (v))
     S.own.screws = (uint16_t)(n > SCREWS_MAX ? SCREWS_MAX : n);
-    S.own.eddie = UPTO(b[2], 1); S.own.beat = UPTO(b[3], 3); S.own.guard = UPTO(b[4], 1); S.own.shock = UPTO(b[5], 3); S.own.flags = b[6] & 3;
+    S.own.eddie = UPTO(b[2], 1); S.own.beat = UPTO(b[3], 3); S.own.guard = b[4] & 1; S.own.shock = UPTO(b[5], 3);
+    S.own.charge = UPTO(b[4] >> 1, CHARGE_FULL - 1); S.own.on = b[6] & F_ON; S.own.no_balancer = b[6] >> 6 & 1; S.own.has = b[7] | S.own.on;
 #undef UPTO
 }
 void mm6_shop_stage_select(void)
 {
     static int qa_done;
-    const char *qa = getenv("MM6_SHOP");                          /* QA: screws,eddie,beat,guard,shock,flags */
+    const char *qa = getenv("MM6_SHOP");                          /* QA: screws,eddie,beat,guard + 2 * charge,shock,on,has */
     memset(&S.play, 0, sizeof S.play);
     if (qa && !qa_done) {
-        int v[6] = {0};
-        sscanf(qa, "%d,%d,%d,%d,%d,%d", v, v + 1, v + 2, v + 3, v + 4, v + 5);
-        uint8_t b[MM6_SHOP_SAVE] = {(uint8_t)v[0], (uint8_t)(v[0] >> 8), (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (uint8_t)v[4], (uint8_t)v[5], 0};
+        int v[7] = {0};
+        sscanf(qa, "%d,%d,%d,%d,%d,%d,%d", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6);
+        uint8_t b[MM6_SHOP_SAVE] = {(uint8_t)v[0], (uint8_t)(v[0] >> 8), (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (uint8_t)v[4], (uint8_t)v[5], (uint8_t)v[6]};
         mm6_shop_restore(b);
         qa_done = 1;
     }
@@ -297,8 +314,8 @@ void mm6_shop_stage_select(void)
 /* ---- the shop's screen ------------------------------------------------------------------ */
 /* The picture's map is 32x28 (22 rows of picture); it starts two rows down, so its 16x16 colour cells stay whole.
  * BG rows: 0, 1 the picture's; 2, 3 the icons'. Colour 1 is the text: yellow on the picture, white elsewhere. */
-/* [W-tank] eleven items: two rows of up to six (ROW_LEN), the icons at even columns (their own colour cells) */
-enum { ROW_LEN = 6, TOP = 2, ICON_COL = 4, ICON_STEP = 4, ICON_ROW = 6, ICON_ROWS = 4, SCREW_ROW = 14, SCREW_COL = 8, HAVE_COL = 15, TEXT_ROW = 26,
+/* the icons are at even columns (their own colour cells); only the shown ones are among the 256 tiles */
+enum { TOP = 2, ICON_COL = 4, ICON_STEP = 4, SHOWN = 6, ICON_ROW = 6, ICON_ROWS = 4, SCREW_ROW = 14, SCREW_COL = 8, HAVE_COL = 15, TEXT_ROW = 26,
        FEET = (TOP + 22) * 8, ROLL_X = 80, MEGA_X = 168 };
 static const uint8_t k_icon_pal[2][4] = {{0x0F, 0x30, 0x21, 0x11}, {0x0F, 0x30, 0x16, 0x1A}};
 static const uint8_t k_icon_pal_bass[2][4] = {{0x0F, 0x30, 0x27, 0x00}, {0x0F, 0x30, 0x37, 0x27}};
@@ -307,17 +324,24 @@ enum { ICON_CAP = 12 };
 /* item i's icon: sprites with 0, 0 its top left corner; returns the set */
 static unsigned icon_sprites(int i, Spr9 sp[ICON_CAP], int *n)
 {
-    const int r = i < ITEMS ? bass_row(i) : -1;
+    const int r = bass_row(i);
     if (r >= 0 && k_bass[r].icon >= 0) {
         *n = frame_sprites(SET_ICON10, motion_frame(SET_ICON10, k_bass[r].icon, 0, NULL), sp, ICON_CAP);
         for (int q = 0; q < *n; ++q) { sp[q].x += 8; sp[q].y += 8; }
         return SET_ICON10;
     }
-    *n = frame_sprites(SET_ICON, i == ITEMS ? ICON_HELMET : k_item[i].icon, sp, 4);
+    *n = frame_sprites(SET_ICON, k_item[i].icon, sp, 4);
     return SET_ICON;
 }
+/* [MM8] our own icons, colours 1-3 of the icon's row: a shield; a boot with an arrow up */
+static const char *const k_own_icon[2][16] = {
+    {"                ", "  333333333333  ", " 31111111111113 ", " 31222222222213 ", " 31222211222213 ", " 31222211222213 ", " 31221111112213 ", " 31221111112213 ",
+     " 31222211222213 ", " 31222211222213 ", "  312222222213  ", "  312222222213  ", "   3122222213   ", "    31222213    ", "     311113     ", "      3333      "},
+    {"                ", "            1   ", "  33333    111  ", "  32223   11111 ", "  32223  1111111", "  32223    111  ", "  32223    111  ", "  32223    111  ",
+     "  32223         ", "  322233333     ", "  3222222223    ", "  32222222223   ", "  32222222223   ", "  33333333333   ", "  111  111111   ", "                "}};
 static const uint8_t k_spr_pal[4][4] = {{0x0F, 0x0F, 0x21, 0x37}, {0x0F, 0x0F, 0x21, 0x11}, {0x0F, 0x0F, 0x16, 0x37}, {0x0F, 0x0F, 0x16, 0x27}};
-static uint8_t s_chr_tile[128], s_icon_tile[ITEMS + 1][4], s_icon_row[ITEMS + 1];
+static uint8_t s_chr_tile[128], s_icon[ITEMS][4][16], s_icon_row[ITEMS], s_slot, s_in_slot[2 * SHOWN];   /* s_slot: the shown icons' first tile; what each holds, 255 not known */
+static int s_slide, s_slide_t;                          /* scrolling: the way, frames left (not in a state: only the look) */
 static uint8_t s_base[NT_BYTES];
 static int s_free_tile, s_built;                        /* BG tiles in use while open (rebuilt after a savestate) */
 
@@ -325,7 +349,8 @@ static int glyph(char c, uint8_t g[8])
 {
     static const struct { char c; uint8_t g[8]; } k_extra[] = {
         {'.', {0, 0, 0, 0, 0, 0x18, 0x18, 0}}, {',', {0, 0, 0, 0, 0, 0x18, 0x18, 0x30}}, {'!', {0x18, 0x18, 0x18, 0x18, 0, 0x18, 0x18, 0}},
-        {'?', {0x3C, 0x66, 0x06, 0x1C, 0x18, 0, 0x18, 0}}, {'-', {0, 0, 0, 0x3C, 0x3C, 0, 0, 0}}};
+        {'?', {0x3C, 0x66, 0x06, 0x1C, 0x18, 0, 0x18, 0}}, {'-', {0, 0, 0, 0x3C, 0x3C, 0, 0, 0}},
+        {'<', {0x04, 0x0C, 0x1C, 0x3C, 0x1C, 0x0C, 0x04, 0}}, {'>', {0x20, 0x30, 0x38, 0x3C, 0x38, 0x30, 0x20, 0}}};
     for (unsigned i = 0; i < sizeof k_extra / sizeof k_extra[0]; ++i)
         if (k_extra[i].c == c) { memcpy(g, k_extra[i].g, 8); return 1; }
     int t = c >= '0' && c <= '9' ? 0x01 + c - '0' : c >= 'A' && c <= 'Z' ? 0x20 + c - 'A' : -1;
@@ -370,9 +395,10 @@ static void px_set(uint8_t t[4][16], int x, int y, int c)
     b[y & 7] = (uint8_t)((b[y & 7] & ~(1 << sh)) | (c & 1) << sh);
     b[8 + (y & 7)] = (uint8_t)((b[8 + (y & 7)] & ~(1 << sh)) | (c >> 1 & 1) << sh);
 }
-static void w_letter(uint8_t t[4][16])
+static void w_letter(uint8_t t[4][16], int plus)
 {
-    static const uint8_t k_w[8] = {0xC3, 0xC3, 0xC3, 0xDB, 0xDB, 0xFF, 0xE7, 0xC3};   /* bit set: the letter */
+    static const uint8_t k_letter[2][8] = {{0xC3, 0xC3, 0xC3, 0xDB, 0xDB, 0xFF, 0xE7, 0xC3}, {0x00, 0x18, 0x18, 0x7E, 0x7E, 0x18, 0x18, 0x00}};   /* bit set: the letter W; + (the tank charger) */
+    const uint8_t *k_w = k_letter[plus];
     int light[8], first = 0;
     for (int x = 0; x < 8; ++x) {
         light[x] = 0;
@@ -397,6 +423,46 @@ static long icon_tiles(unsigned set, const Spr9 *sp, int n, const uint8_t pal[4]
         }
     }
     return e;
+}
+/* every item's icon (s_icon), in the row of the shop's icon colours that fits it better (s_icon_row) */
+static uint32_t rgb_of(int nes) { return mm6_select_nes_rgb(nes) & 0xFFFFFF; }
+static int nearest(uint32_t c, const uint8_t pal[4])
+{
+    int best = 0;
+    for (int k = 1; k < 4; ++k) if (dist(c & 0xFFFFFF, rgb_of(pal[k])) < dist(c & 0xFFFFFF, rgb_of(pal[best]))) best = k;
+    return best;
+}
+static void build_icons(void)
+{
+    for (int i = 0; i < ITEMS; ++i) {
+        uint8_t tiles[2][4][16];
+        if (i == I_PROTO || i == I_BASS) {                   /* his face: MM10's by the lives */
+            uint32_t px[256];
+            const int r = i == I_PROTO;
+            memset(s_icon[i], 0, sizeof s_icon[i]);
+            s_icon_row[i] = (uint8_t)r;
+            if (mm6_bass_face(r, px)) for (int b = 0; b < 256; ++b) if (px[b]) px_set(s_icon[i], b & 15, b >> 4, nearest(px[b], icon_pal(r)));
+            continue;
+        }
+        Spr9 sp[ICON_CAP];
+        int n;
+        const unsigned set = icon_sprites(i, sp, &n);
+        long best = -1;
+        for (int r = 0; r < 2; ++r) {
+            const long e = icon_tiles(set, sp, n, icon_pal(r), tiles[r]);
+            if (best < 0 || e < best) { best = e; s_icon_row[i] = (uint8_t)r; }
+        }
+        if (i == I_BLUE || i == I_HAIR) s_icon_row[i] = i == I_HAIR;   /* the same book, in the blues and in red */
+        uint8_t (*t)[16] = tiles[s_icon_row[i]];
+        if (i == I_SHIELD || i == I_STEP) {
+            t = tiles[s_icon_row[i] = i == I_STEP];
+            memset(t, 0, 4 * 16);
+            for (int b = 0; b < 256; ++b) { const char c = k_own_icon[i == I_STEP][b >> 4][b & 15]; if (c != ' ') px_set(t, b & 15, b >> 4, c - '0'); }
+        }
+        if (i == I_CHARGER) { t = tiles[s_icon_row[i] = 1]; w_letter(t, 1); }
+        if (i == I_WTANK && set == SET_ICON) w_letter(t, 0);
+        memcpy(s_icon[i], t, sizeof s_icon[i]);
+    }
 }
 static void build_screen(int poke)
 {
@@ -425,21 +491,12 @@ static void build_screen(int poke)
         s_base[row * 32 + col] = map[t];
         if (map[t]) set_attr(s_base, row, col, v & 1);
     }
-    add_text("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-", poke);
-    for (int i = 0; i <= ITEMS; ++i) {                       /* icons: the row of colours that fits better */
-        Spr9 sp[ICON_CAP];
-        int n;
-        const unsigned set = icon_sprites(i, sp, &n);
-        if (i == ITEMS && s_free_tile > 252) { memcpy(s_icon_tile[i], s_icon_tile[I_HAIR], 4); s_icon_row[i] = s_icon_row[I_HAIR]; continue; }
-        long best = -1;
-        uint8_t tiles[2][4][16];
-        for (int r = 0; r < 2; ++r) {
-            const long e = icon_tiles(set, sp, n, icon_pal(r), tiles[r]);
-            if (best < 0 || e < best) { best = e; s_icon_row[i] = (uint8_t)r; }
-        }
-        if (i == I_WTANK && set == SET_ICON) w_letter(tiles[s_icon_row[i]]);
-        for (int q = 0; q < 4; ++q) s_icon_tile[i][q] = (uint8_t)add_bg(tiles[s_icon_row[i]][q], poke);
-    }
+    add_text("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-<>", poke);
+    build_icons();
+    s_slot = (uint8_t)s_free_tile;
+    s_free_tile += 4 * 2 * SHOWN;
+    memset(s_in_slot, 255, sizeof s_in_slot);
+    if (trace()) fprintf(stderr, "[shop] %d of 256 tiles\n", s_free_tile);
     s_built = 1;
 }
 static void put(uint8_t *nt, int row, int col, const char *s)
@@ -456,46 +513,69 @@ static int have(int i)
     case I_WTANK: return mm6_tanks_w();
     case I_EDDIE: return S.own.eddie;
     case I_BEAT: return S.own.beat;
-    case I_BALANCER: return R(BALANCER) != 0;
     case I_GUARD: return S.own.guard;
     case I_SHOCK: return S.own.shock;
     default: return -1;
     }
 }
+static int flag_of(int i)                               /* an item of the second row: its F_ */
+{
+    static const uint8_t f[ITEMS] = {[I_BALANCER] = 255, [I_SHIELD] = F_SHIELD, [I_STEP] = F_STEP, [I_COSTUME] = F_COSTUME, [I_HAIR] = F_HAIR,
+                                     [I_CHARGER] = F_CHARGER, [I_BLUE] = F_BLUE, [I_PROTO] = F_PROTO, [I_BASS] = F_BASS};
+    return f[i] == 255 ? MM6_SHOP_BALANCER : f[i];
+}
+int mm6_shop_owned(void) { return S.own.has; }
+int mm6_shop_has(int f) { return f == MM6_SHOP_BALANCER ? R(BALANCER) || S.own.no_balancer : (S.own.has & f) != 0; }
+int mm6_shop_on(int f) { return f == MM6_SHOP_BALANCER ? R(BALANCER) != 0 : (S.own.on & S.own.has & f) != 0; }
+void mm6_shop_wear(int f, int on)
+{
+    if (!mm6_shop_has(f)) return;
+    if (f == MM6_SHOP_BALANCER) { W(BALANCER, on ? 1 : 0); S.own.no_balancer = !on; return; }
+    if (f > F_ON) return;
+    if (on && f & (F_HAIR | F_BLUE)) S.own.on &= (uint8_t)~(F_HAIR | F_BLUE);
+    S.own.on = (uint8_t)(on ? S.own.on | f : S.own.on & ~f);
+}
+void mm6_shop_give(int f) { if (f != MM6_SHOP_BALANCER) S.own.has |= (uint8_t)f; else if (!mm6_shop_has(f)) W(BALANCER, 1); }
 static int full(int i)
 {
-    static const uint8_t most[ITEMS] = {9, TANKS_MAX, TANKS_MAX, TANKS_MAX, 1, 3, 1, 1, 3, 255, 255};
-    return have(i) >= most[i];
+    static const uint8_t most[ITEMS] = {[I_1UP] = 9, [I_ETANK] = TANKS_MAX, [I_MTANK] = TANKS_MAX, [I_WTANK] = TANKS_MAX, [I_EDDIE] = 1, [I_BEAT] = 3, [I_GUARD] = 1, [I_SHOCK] = 3};
+    return flag_of(i) ? mm6_shop_has(flag_of(i)) : have(i) >= most[i];
 }
+static int wearable(int i) { return flag_of(i) && flag_of(i) != F_PROTO && flag_of(i) != F_BASS; }
 static void draw(void)
 {
     uint8_t nt[NT_BYTES];
     char t[40];
     if (!s_built) build_screen(0);
     memcpy(nt, s_base, sizeof nt);
-    for (int p = 0; p < stock(); ++p) {
-        const int i = at_place(p);
-        int row = ICON_ROW + p / ROW_LEN * ICON_ROWS, col = ICON_COL + p % ROW_LEN * ICON_STEP, ic = i == I_HAIR && S.own.flags & F_HAIR ? ITEMS : i;
-        for (int q = 0; q < 4; ++q) nt[(row + q / 2) * 32 + col + q % 2] = s_icon_tile[ic][q];
-        set_attr(nt, row, col, 2 + s_icon_row[ic]);
-        if (full(i)) snprintf(t, sizeof t, "---");
+    const int off = s_slide_t ? 2 * s_slide : 0;             /* half a step from the way they come */
+    for (int c = S.view; c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
+        if (c >= row_len(r)) continue;
+        const int i = at_place(r, c), slot = c % SHOWN * 2 + r, row = ICON_ROW + r * ICON_ROWS, col = ICON_COL + (c - S.view) * ICON_STEP + off;
+        if (s_in_slot[slot] != i) { s_in_slot[slot] = (uint8_t)i; for (int q = 0; q < 4; ++q) poke_tile(s_slot + 4 * slot + q, s_icon[i][q]); }
+        if (col < ICON_COL || col >= ICON_COL + SHOWN * ICON_STEP) continue;
+        for (int q = 0; q < 4; ++q) nt[(row + q / 2) * 32 + col + q % 2] = (uint8_t)(s_slot + 4 * slot + q);
+        set_attr(nt, row, col, 2 + s_icon_row[i]);
+        if (full(i)) snprintf(t, sizeof t, "%s", !wearable(i) ? "---" : mm6_shop_on(flag_of(i)) ? " ON" : "OFF");
         else snprintf(t, sizeof t, "%3d", price(i));
         put(nt, row + 2, col - 1, t);
     }
+    if (S.view) put(nt, ICON_ROW + 3, ICON_COL, "<");
+    if (S.view + SHOWN < (row_len(0) > row_len(1) ? row_len(0) : row_len(1))) put(nt, ICON_ROW + 3, ICON_COL + SHOWN * ICON_STEP - 3, ">");
     snprintf(t, sizeof t, "%03d", S.shown);
     put(nt, SCREW_ROW, SCREW_COL, t);
-    int c = at_place(S.cursor);
+    const int c = at_place(S.row, S.col), his = flag_of(c) && full(c);
     if (have(c) >= 0) snprintf(t, sizeof t, "YOU HAVE %d", have(c));
-    else t[0] = 0;
+    else snprintf(t, sizeof t, "%s", his ? "YOURS" : "");
     put(nt, SCREW_ROW, HAVE_COL, t);
     for (int col = HAVE_COL - 1; col < 28; col += 2) set_attr(nt, SCREW_ROW, col, 2);
     for (int row = TOP + 22; row < 30; row += 2) for (int col = 0; col < 32; col += 2) set_attr(nt, row, col, 2);
-    put(nt, TEXT_ROW - 1, 2, c == I_HAIR && S.own.flags & F_HAIR ? "HELMET" : name(c));
-    put(nt, TEXT_ROW, 2, c == I_HAIR && S.own.flags & F_HAIR ? "PUTS THE HELMET BACK ON." : what(c, 0));
-    put(nt, TEXT_ROW + 1, 2, c == I_HAIR && S.own.flags & F_HAIR ? "" : what(c, 1));
+    put(nt, TEXT_ROW - 1, 2, name(c));
+    put(nt, TEXT_ROW, 2, what(c, 0));
+    put(nt, TEXT_ROW + 1, 2, what(c, 1));
     if (S.mode == M_ASK) put(nt, TEXT_ROW + 2, 2, "BUY IT?  A YES  B NO");
     else if (S.mode == M_SAY) put(nt, TEXT_ROW + 2, 2, k_say[S.say]);
-    else put(nt, TEXT_ROW + 2, 2, "A BUY  B LEAVE");
+    else put(nt, TEXT_ROW + 2, 2, his && wearable(c) ? "A ON OR OFF  B LEAVE" : "A BUY  B LEAVE");
     cyc_mod_ciram_upload(0, nt, sizeof nt);
 }
 static void set_palettes(void)
@@ -519,6 +599,21 @@ static void show(unsigned set, int frame, int x, int y, int mirror, int first)
     for (int i = 0; i < n && s_oam < 64 && s_spr_tile < 256; ++i) {
         uint8_t a[16], b[16];
         long ea = convert(set, sp[i].tile, k_spr_pal[first], 0, a), eb = convert(set, sp[i].tile, k_spr_pal[first + 1], 0, b);
+        if (set == SET_MEGA && eb >= ea) {                    /* blue hair beside his face: its dots once more in front, in the row that has the blue */
+            const int blue = mm6_blue_color(set);
+            uint32_t len;
+            const uint8_t *f = mm6_en9x_part(1, set, &len);
+            uint8_t c[16] = {0}, any = 0;
+            for (int d = 0; blue && d < 64; ++d) {
+                const uint32_t at = 20 + (uint32_t)sp[i].tile * 32 + (unsigned)(d >> 3) * 4 + (unsigned)(d & 7) / 2;
+                if (at < len && (f[at] >> (d & 1 ? 4 : 0) & 15) == blue) { c[d >> 3] |= (uint8_t)(0x80 >> (d & 7)); c[8 + (d >> 3)] |= (uint8_t)(0x80 >> (d & 7)); any = 1; }
+            }
+            if (any && s_oam < 63) {
+                const int o = OAM + 4 * s_oam++;
+                poke_tile(256 + s_spr_tile, c);
+                W(o, y + sp[i].y - 1); W(o + 1, s_spr_tile++); W(o + 2, (first + 1) | (sp[i].flip ^ (mirror ? 0x40 : 0))); W(o + 3, x + (mirror ? -sp[i].x - 8 : sp[i].x));
+            }
+        }
         poke_tile(256 + s_spr_tile, eb < ea ? b : a);
         int o = OAM + 4 * s_oam++, sx = x + (mirror ? -sp[i].x - 8 : sp[i].x);
         W(o, y + sp[i].y - 1); W(o + 1, s_spr_tile++);
@@ -528,14 +623,14 @@ static void show(unsigned set, int frame, int x, int y, int mirror, int first)
 static void sprites(void)
 {
     int over = 0, t = S.tick, tt = S.turn_tick;
-    s_oam = 0; s_spr_tile = 0;
+    s_oam = 0; s_spr_tile = S.tick & 1 ? 128 : 0;            /* tiles are there at once, the sprites a frame later: never over the ones on the screen */
     if (S.mode != M_ASK || S.tick & 8)
-        show(SET_ICON, motion_frame(SET_ICON, 5, t, NULL), (ICON_COL + S.cursor % ROW_LEN * ICON_STEP) * 8 + 8,
-             (ICON_ROW + S.cursor / ROW_LEN * ICON_ROWS) * 8 + 8, 0, 0);
+        show(SET_ICON, motion_frame(SET_ICON, 5, t, NULL), (ICON_COL + (S.col - S.view) * ICON_STEP) * 8 + 8,
+             (ICON_ROW + S.row * ICON_ROWS) * 8 + 8, 0, 0);
     if (for_bass()) { for (; s_oam < 64; ++s_oam) W(OAM + 4 * s_oam, 0xF8); return; }   /* [BASS] mm6_shop_people */
-    int rf = motion_frame(SET_ROLL, S.own.flags & F_COSTUME ? 8 : 6, t, NULL), mf = motion_frame(SET_MEGA, S.own.flags & F_HAIR ? 0x24 : 0xD, t, NULL);
-    if (S.roll_turn) { rf = motion_frame(SET_ROLL, S.own.flags & F_COSTUME ? 9 : 7, tt, &over); if (over) S.roll_turn = 0; }
-    if (S.mega_turn) { mf = motion_frame(SET_MEGA, S.own.flags & F_HAIR ? 0x22 : 0x23, tt, &over); if (over) S.mega_turn = 0; }
+    int rf = motion_frame(SET_ROLL, mm6_shop_costume() ? 8 : 6, t, NULL), mf = motion_frame(SET_MEGA, mm6_shop_hair() ? 0x24 : 0xD, t, NULL);
+    if (S.roll_turn) { rf = motion_frame(SET_ROLL, mm6_shop_costume() ? 9 : 7, tt, &over); if (over) S.roll_turn = 0; }
+    if (S.mega_turn) { mf = motion_frame(SET_MEGA, mm6_shop_hair() ? 0x22 : 0x23, tt, &over); if (over) S.mega_turn = 0; }
     show(SET_ROLL, rf, ROLL_X, FEET, 1, 2);
     show(SET_MEGA, mf, MEGA_X, FEET, 0, 0);
     for (; s_oam < 64; ++s_oam) W(OAM + 4 * s_oam, 0xF8);
@@ -548,8 +643,9 @@ static void go_black(void)
     S.fade = 3;
 }
 int mm6_shop_is_open(void) { return S.open; }
-int mm6_shop_hair(void) { return (S.own.flags & F_HAIR) != 0; }
-int mm6_shop_costume(void) { return (S.own.flags & F_COSTUME) != 0; }
+int mm6_shop_hair(void) { return (S.own.on & (F_HAIR | F_BLUE)) != 0; }
+int mm6_shop_blue(void) { return (S.own.on & F_BLUE) != 0; }
+int mm6_shop_costume(void) { return (S.own.on & F_COSTUME) != 0; }
 void mm6_shop_show(void)
 {
     size_t len = 0;
@@ -561,7 +657,7 @@ void mm6_shop_show(void)
     memcpy(S.nt, ci, NT_BYTES);
     for (int i = 0; i < PAL_BYTES; ++i) S.pal[i] = R(PAL_BUF + i);
     for (int i = 0; i < OAM_BYTES; ++i) S.oam[i] = R(OAM + i);
-    S.open = 1; S.cursor = 0; S.mode = M_SAY; S.say = SAY_WELCOME; S.shown = S.own.screws;
+    S.open = 1; S.row = S.col = S.view = 0; s_slide_t = 0; S.mode = M_SAY; S.say = SAY_WELCOME; S.shown = S.own.screws;
     S.tick = S.turn_tick = 0; S.roll_turn = S.mega_turn = 0;
     S.closing = 0;
     mm6_music_shop(1);
@@ -578,6 +674,14 @@ static void close_shop(void)
     S.open = 0;
     mm6_music_shop(0);
 }
+static void wear(int i, int on)                         /* and the two in the shop show it */
+{
+    mm6_shop_wear(flag_of(i), on);
+    if (i == I_COSTUME) S.roll_turn = 1;
+    else if (i == I_HAIR || i == I_BLUE) S.mega_turn = 1;
+    else return;
+    S.turn_tick = 0;
+}
 static void buy(int i)
 {
     S.own.screws = (uint16_t)(S.own.screws - price(i));
@@ -588,11 +692,9 @@ static void buy(int i)
     case I_WTANK: mm6_tanks_set_counts(mm6_tanks_w() + 1, mm6_tanks_m()); break;
     case I_EDDIE: ++S.own.eddie; break;
     case I_BEAT: ++S.own.beat; break;
-    case I_BALANCER: W(BALANCER, 1); break;
     case I_GUARD: ++S.own.guard; break;
     case I_SHOCK: ++S.own.shock; break;
-    case I_COSTUME: S.own.flags ^= F_COSTUME; S.roll_turn = 1; S.turn_tick = 0; break;
-    default: S.own.flags ^= F_HAIR; S.mega_turn = 1; S.turn_tick = 0; break;
+    default: mm6_shop_give(flag_of(i)); wear(i, 1); break;
     }
     mm6_save_write();
 }
@@ -615,29 +717,34 @@ void mm6_shop_select_frame(uint8_t pressed)
         S.shown = (uint16_t)(d > 4 ? S.shown - 4 : S.own.screws);
         redraw = 1;
     }
+    if (S.col >= row_len(S.row)) S.col = 0;                  /* (a state from before the rows scrolled) */
+    if (S.col < S.view || S.col >= S.view + SHOWN) S.view = (uint8_t)(S.col < SHOWN ? 0 : S.col - SHOWN + 1);
+    if (s_slide_t && !--s_slide_t) redraw = 1;
+    const int it = at_place(S.row, S.col);
     if (S.mode == M_ASK) {
         if (pressed & PAD_A) {
             S.mode = M_SAY;
-            if (S.own.screws < price(at_place(S.cursor))) { S.say = SAY_POOR; sfx(SE9_ERROR, SFX_ERROR); }
-            else { buy(at_place(S.cursor)); S.say = SAY_THANKS; sfx(SE9_BUY, SFX_ITEM); }
+            if (S.own.screws < price(it)) { S.say = SAY_POOR; sfx(SE9_ERROR, SFX_ERROR); }
+            else { buy(it); S.say = SAY_THANKS; sfx(SE9_BUY, SFX_ITEM); }
             redraw = 1;
         } else if (pressed & PAD_B) { S.mode = M_SAY; S.say = SAY_NO; sfx(SE9_CANCEL, SFX_CURSOR); redraw = 1; }
     } else if (pressed & PAD_B) { sfx(SE9_CANCEL, SFX_OK); S.closing = 1; go_black(); return; }
     else if (pressed & PAD_A) {
-        if (full(at_place(S.cursor))) { S.mode = M_SAY; S.say = SAY_FULL; sfx(SE9_ERROR, SFX_ERROR); }
+        if (full(it) && wearable(it)) {
+            const int on = !mm6_shop_on(flag_of(it));
+            wear(it, on); mm6_save_write();
+            S.mode = M_SAY; S.say = on ? SAY_ON : SAY_OFF; sfx(SE9_SELECT, SFX_CURSOR);
+        } else if (full(it)) { S.mode = M_SAY; S.say = flag_of(it) ? SAY_HAVE : SAY_FULL; sfx(SE9_ERROR, SFX_ERROR); }
         else { S.mode = M_ASK; sfx(SE9_SELECT, SFX_CURSOR); }
         redraw = 1;
     } else if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) {
-        int c = S.cursor;
-        const int row = c / ROW_LEN, col = c % ROW_LEN, items = stock(), rows = (items + ROW_LEN - 1) / ROW_LEN;
-        if (pressed & (PAD_UP | PAD_DOWN)) {                 /* the other row, the same column or its last */
-            int r = (row + 1) % rows, len = r == rows - 1 ? items - r * ROW_LEN : ROW_LEN;
-            c = r * ROW_LEN + (col < len ? col : len - 1);
-        } else {
-            int len = row == rows - 1 ? items - row * ROW_LEN : ROW_LEN;
-            c = row * ROW_LEN + (col + (pressed & PAD_RIGHT ? 1 : len - 1)) % len;
-        }
-        S.cursor = (uint8_t)c; S.mode = M_BROWSE;
+        int row = S.row, col = S.col, view = S.view;
+        if (pressed & (PAD_UP | PAD_DOWN)) { row ^= 1; if (col >= row_len(row)) col = row_len(row) - 1; }   /* the other row, the same column or its last */
+        else { const int len = row_len(row); col = (col + (pressed & PAD_RIGHT ? 1 : len - 1)) % len; }
+        if (col < view) view = col;
+        if (col >= view + SHOWN) view = col - SHOWN + 1;
+        if (view != S.view) { s_slide = view > S.view ? 1 : -1; s_slide_t = 4; }
+        S.row = (uint8_t)row; S.col = (uint8_t)col; S.view = (uint8_t)view; S.mode = M_BROWSE;
         sfx(SE9_CURSOR, SFX_CURSOR);
         redraw = 1;
     }
@@ -648,6 +755,7 @@ void mm6_shop_select_frame(uint8_t pressed)
 /* ---- the pause menu's items -------------------------------------------------------------- */
 int mm6_shop_plate_busy(void) { return S.play.eddie != 0; }
 int mm6_shop_item_count(int item) { return !active() ? 0 : item == MM6_SHOP_EDDIE ? S.own.eddie : S.own.guard; }
+int mm6_shop_guard_on(void) { return S.play.guard_on; }
 int mm6_shop_item_use(int item)
 {
     if (!mm6_shop_item_count(item)) return 0;
@@ -670,6 +778,39 @@ void mm6_shop_item_icon(int item, uint8_t tile, const uint8_t pal[4])
     (void)icon_tiles(set, sp, n, pal, t);
     for (int q = 0; q < 4; ++q) poke_tile(tile + q, t[q]);
 }
+
+/* the pause menu (mm6_items.c): an item's icon as four BG tiles in one palette of the menu's, by brightness (it has the greys) */
+static int light(uint32_t c) { return (int)((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)); }
+static void menu_tiles(int f, const uint8_t pal[4], uint8_t t[4][16])
+{
+    static const struct { int f; uint8_t i; } k[] = {{MM6_SHOP_BALANCER, I_BALANCER}, {F_SHIELD, I_SHIELD}, {F_STEP, I_STEP}, {F_CHARGER, I_CHARGER}, {F_COSTUME, I_COSTUME},
+        {F_HAIR, I_HAIR}, {F_BLUE, I_BLUE}, {MM6_SHOP_N_EDDIE, I_EDDIE}, {MM6_SHOP_N_BEAT, I_BEAT}, {MM6_SHOP_N_GUARD, I_GUARD}, {MM6_SHOP_N_SHOCK, I_SHOCK}};
+    int i = I_BALANCER;
+    for (unsigned q = 0; q < sizeof k / sizeof k[0]; ++q) if (k[q].f == f) i = k[q].i;
+    build_icons();
+    memset(t, 0, 4 * 16);
+    for (int b = 0; b < 256; ++b) {
+        const int v = px_get(s_icon[i], b & 15, b >> 4);
+        if (!v) continue;
+        const int l = light(rgb_of(icon_pal(s_icon_row[i])[v]));
+        int best = 1;
+        for (int c = 2; c < 4; ++c) if (abs(light(rgb_of(pal[c])) - l) < abs(light(rgb_of(pal[best])) - l)) best = c;
+        px_set(t, b & 15, b >> 4, best);
+    }
+}
+void mm6_shop_menu_icon(int f, uint8_t tile, const uint8_t pal[4])
+{
+    uint8_t t[4][16];
+    menu_tiles(f, pal, t);
+    for (int q = 0; q < 4; ++q) poke_tile(tile + q, t[q]);
+}
+void mm6_shop_menu_dots(int f, const uint8_t pal[4], uint8_t px[256])
+{
+    uint8_t t[4][16];
+    menu_tiles(f, pal, t);
+    for (int b = 0; b < 256; ++b) px[b] = (uint8_t)px_get(t, b & 15, b >> 4);
+}
+int mm6_shop_count(int f) { return f == MM6_SHOP_N_EDDIE ? S.own.eddie : f == MM6_SHOP_N_BEAT ? S.own.beat : f == MM6_SHOP_N_GUARD ? S.own.guard : f == MM6_SHOP_N_SHOCK ? S.own.shock : 0; }
 
 /* ---- play ----------------------------------------------------------------------------------- */
 #define CAM_X ((int)R(0x57) << 8 | R(0x56))
@@ -759,12 +900,15 @@ static int on_no_drop(uint16_t addr)
     return 1;
 }
 /* 3F:E41C, the object loop: before any object runs */
+static int s_filled;                                    /* the charger filled a tank: its's own sound, when MM6's unit is through */
 static int on_objects(uint16_t addr)
 {
     (void)addr;
     if (cyc_mod_isolated()) return 0;
     unhide();
     if (!active() || !in_stage_loop() || mm6_tanks_busy()) return 0;
+    if (S.own.no_balancer && R(BALANCER)) W(BALANCER, 0);
+    if (s_filled) { s_filled = 0; W(0xDC, SFX_ITEM); }
     eddie_tick();
     if ((S.play.beat == 1 || S.play.beat == 2) && (++S.play.beat_lost > 40 || R(HP) & 0x80)) S.play.beat = 3;
     if (S.play.beat == 3) {                                   /* Beat flies off */
@@ -983,7 +1127,7 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(o, &S.play, sizeof S.play); o += sizeof S.play;
     for (int i = 0; i < 4; ++i) *o++ = (uint8_t)(s_hidden >> 8 * i);
     if (!S.open) return SS_HEAD;
-    uint8_t h[14] = {S.open, S.cursor, S.mode, S.say, S.roll_turn, S.mega_turn, S.fade, S.closing, (uint8_t)S.shown, (uint8_t)(S.shown >> 8),
+    uint8_t h[14] = {S.open, (uint8_t)(S.col | S.row << 4 | S.view << 5), S.mode, S.say, S.roll_turn, S.mega_turn, S.fade, S.closing, (uint8_t)S.shown, (uint8_t)(S.shown >> 8),
                      (uint8_t)S.tick, (uint8_t)(S.tick >> 8), (uint8_t)S.turn_tick, (uint8_t)(S.turn_tick >> 8)};
     memcpy(o, h, 14); o += 14;
     memcpy(o, S.chr, CHR_BYTES); o += CHR_BYTES;
@@ -1000,7 +1144,7 @@ static int ss_valid(const uint8_t *in, int len)
     memcpy(&p, in + 4 + MM6_SHOP_SAVE, sizeof p);
     if (p.guard_on > 1 || p.eddie > ED_LEAVE || p.eddie_want > 1 || p.beat > 3) return 0;
     const uint8_t *h = in + SS_HEAD;
-    return len == SS_HEAD || (h[0] == 1 && h[1] < ITEMS && h[2] <= M_SAY && h[3] <= SAY_FULL && h[6] <= 3 && h[7] <= 1 && (h[8] | h[9] << 8) <= SCREWS_MAX);
+    return len == SS_HEAD || (h[0] == 1 && h[2] <= M_SAY && h[3] <= SAY_LAST && h[6] <= 3 && h[7] <= 1 && (h[8] | h[9] << 8) <= SCREWS_MAX);
 }
 static int ss_set(const uint8_t *in, int len)
 {
@@ -1013,7 +1157,7 @@ static int ss_set(const uint8_t *in, int len)
     const uint8_t *o = in + 4 + MM6_SHOP_SAVE + sizeof S.play;
     for (int i = 0; i < 4; ++i) s_hidden |= (uint32_t)*o++ << 8 * i;
     if (len == SS_HEAD) return 1;
-    S.open = 1; S.cursor = o[1]; S.mode = o[2]; S.say = o[3]; S.roll_turn = o[4]; S.mega_turn = o[5]; S.fade = o[6]; S.closing = o[7];
+    S.open = 1; S.col = o[1] & 15; S.row = o[1] >> 4 & 1; S.view = o[1] >> 5; S.mode = o[2]; S.say = o[3]; S.roll_turn = o[4]; S.mega_turn = o[5]; S.fade = o[6]; S.closing = o[7];
     S.shown = (uint16_t)(o[8] | o[9] << 8); S.tick = (uint16_t)(o[10] | o[11] << 8); S.turn_tick = (uint16_t)(o[12] | o[13] << 8);
     o += 14;
     memcpy(S.chr, o, CHR_BYTES); o += CHR_BYTES;
@@ -1022,7 +1166,33 @@ static int ss_set(const uint8_t *in, int len)
     memcpy(S.oam, o, OAM_BYTES);
     return 1;
 }
-static const char *const k_hooks[] = {"mm6.shop.objects", "mm6.shop.player", "mm6.shop.damage", "mm6.shop.spikes-floor",
+/* [MM8] 38:8504, each frame of MM6's knockback, its x speed just read into $EB / $ED (mm6_proto.c doubles it there: 0 stays 0) */
+static int on_knockback(uint16_t a)
+{
+    (void)a;
+    if (active() && S.own.on & F_SHIELD) { W(0xEB, 0); W(0xED, 0); }
+    return 0;
+}
+/* [MM8] 38:83D9, the climb's move (JSR E4D1), its y speed (+-1.30) in $EC / $EE: every game's ladders, each character */
+static int on_climb(uint16_t a)
+{
+    (void)a;
+    if (active() && S.own.on & F_STEP) { const int v = (int16_t)(R(0xEE) << 8 | R(0xEC)) * 2; W(0xEC, v); W(0xEE, v >> 8); }
+    return 0;
+}
+/* 3B:94CA, one unit of a health pickup (2 or 10 of them, each a call): the tank charger takes the ones he has no room for.
+ * MM6 fills his last unit again then: its sound and its wait, as with any refill (user, 2026-12-22) */
+static int on_health(uint16_t a)
+{
+    (void)a;
+    if (!active() || !(S.own.on & F_CHARGER) || R(HP) != CHARGE_FULL - 1 || R(ETANKS) >= TANKS_MAX) return 0;
+    W(HP, CHARGE_FULL - 2);
+    if (++S.own.charge >= CHARGE_FULL) { S.own.charge = 0; W(ETANKS, R(ETANKS) + 1); s_filled = 1; }
+    TRACE("charge %d, tanks %d\n", S.own.charge, R(ETANKS));
+    return 0;
+}
+int mm6_shop_charge(void) { return S.own.charge; }
+static const char *const k_hooks[] = {"mm6.shop.health", "mm6.shop.knockback", "mm6.shop.climb", "mm6.shop.objects", "mm6.shop.player", "mm6.shop.damage", "mm6.shop.spikes-floor",
                                       "mm6.shop.spikes-side", "mm6.shop.stage", "mm6.shop.sprites", "mm6.shop.no-drop"};
 void mm6_shop_enable(int on)
 {
@@ -1041,6 +1211,9 @@ void mm6_shop_register(void)
     nes_mod_register_function_entry_plugin("mm6.shop.stage", 0xCDC3, on_stage_load);
     nes_mod_register_function_entry_plugin("mm6.shop.sprites", 0xE1E1, on_sprites);
     nes_mod_register_function_entry_plugin("mm6.shop.no-drop", 0x820F, on_no_drop);
+    nes_mod_register_function_entry_plugin("mm6.shop.health", 0x94CA, on_health);
+    nes_mod_register_function_entry_plugin("mm6.shop.knockback", 0x8504, on_knockback);
+    nes_mod_register_function_entry_plugin("mm6.shop.climb", 0x83D9, on_climb);
     nes_mod_register_savestate_hook("mm6.shop", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.shop", ss_valid);
 }

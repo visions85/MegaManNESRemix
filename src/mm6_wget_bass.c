@@ -174,7 +174,7 @@ int mm6_wget_bass_paint(uint32_t *out, int width, int origin)
         const int c = p[y * MM6_BASS_W + x], dx = x - MM6_BASS_OX;
         if (!c) continue;
         DOT(s_show.x + (s_show.right ? -dx - 1 : dx), s_show.y + y - MM6_BASS_OY,
-            hair ? cyc_render_color_value(c == 6 ? 0x30 : c == 7 ? s_show.pal[7] : s_show.pal[c < 4 ? c : 1]) :
+            hair ? cyc_render_color_value(c == MM6_HAIR_BLUE ? 0x11 : c == 6 ? 0x30 : c == 7 ? s_show.pal[7] : s_show.pal[c < 4 ? c : 1]) :
             s_show.flash && (c == 2 || c == 3) ? cyc_render_color_value(s_show.pal[c]) : mm6_bass_color(c));
     }
     return 1;

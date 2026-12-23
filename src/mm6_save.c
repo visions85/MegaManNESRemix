@@ -107,15 +107,15 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-enum { SAVE_BYTES = 172, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 25 };
+enum { SAVE_BYTES = 173, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 26 };
 /* the collected-tank count's file byte (versions 7-21) */
-static int got_at(int v) { return v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
+static int got_at(int v) { return v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
 /* file size of version v (1-11): the mask has v bytes (1-4), version 5 adds the letters, 6 the W / M tanks,
  * 7 the collected tanks (got = their count), 8 the MM1 byte, 9 the Wily byte, 10 the hub and fortress bytes,
  * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1), 21 [E9] the Endless Attack record (3), 22 [PM] the character and the other one's clears (52), 23 [MM10] its weapons (1), 24 [MM10] its castle (6) */
 static size_t file_bytes(int v, int got)
 {
-    return (size_t)(4 + 1 + 6 + (v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
+    return (size_t)(4 + 1 + 6 + (v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
 }
 static char s_path[1024];
 static int s_explicit, s_on;
@@ -176,6 +176,32 @@ static const char *slot_path(int n)
     return out;
 }
 static const char *path(void) { return slot_path(s_slot); }
+/* settings of the remix's own that hold for every slot ("weapon-sort 1"), beside the save */
+static const char *settings_path(void)
+{
+    static char out[1100];
+    const char *p = base_path();
+    if (!p) return NULL;
+    snprintf(out, sizeof out, "%s.settings", p);
+    return out;
+}
+void mm6_save_settings_load(void)
+{
+    const char *p = settings_path();
+    FILE *f = p ? fopen(p, "r") : NULL;
+    int v;
+    if (!f) return;
+    if (fscanf(f, "weapon-sort %d", &v) == 1) mm6_weapons_menu_view(v < 0 ? 0 : v);
+    fclose(f);
+}
+void mm6_save_settings_store(void)
+{
+    const char *p = settings_path();
+    FILE *f = p ? fopen(p, "w") : NULL;
+    if (!f) return;
+    fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
+    fclose(f);
+}
 static uint8_t sum(const uint8_t *b, int n)
 {
     uint8_t s = 0x5A;
@@ -277,6 +303,7 @@ static void write_save(void)
     b[116] = (uint8_t)mm6_weapons_mm10();                                   /* [MM10] version 23 */
     b[117] = mm6_wily10_beaten(); b[118] = mm6_wily10_flags(); b[119] = mm6_wily10_refights(); mm6_char_save10(b + 120);   /* [MM10] version 24 */
     mm6_char_save3(b + 123);                                                /* [BASS] version 25: the third character */
+    b[177] = (uint8_t)mm6_shop_owned();                                     /* version 26: what the shop sold for good */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
@@ -444,7 +471,7 @@ static int on_password_entry(uint16_t addr)
     s_menu = -1;
     if (!read_save(b, got, &count)) return 1;                              /* no passwords: a new game (CD24) */
     mm6_tanks_set_collected(got, count);                                   /* GAME START's CD24 leaves them */
-    mm6_shop_restore(b + 38);                                              /* [MM9] version 17; older: 0 */
+    { uint8_t t[MM6_SHOP_SAVE]; memcpy(t, b + 38, sizeof t); t[7] = b[172]; mm6_shop_restore(t); }   /* [MM9] version 17; older: 0; version 26 (its last byte is not the shop's in the file) */
     mm6_bosses_set_clears9(0, flip8(b[45])); mm6_bosses_set_clears9(1, flip8(b[49])); mm6_bosses_set_clears9(2, flip8(b[52]));
     mm6_char_load(b + 59);                                                 /* [PM] version 22; older: Mega Man, Proto Man with nothing */
     mm6_weapons_set_mm9(mm6_bosses_beaten9() | mm6_char_other_beaten9());           /* (each boss gave its weapon, to either character) */
@@ -623,7 +650,7 @@ static int on_new_game(uint16_t addr)
         mm6_wily4_set(0, 0, 0);                                             /* [S4] */
         mm6_wily1_set_progress(0);                                          /* [S1] */
         { static const uint8_t none[7]; mm6_hub_load(none); }               /* [HUB] */
-        { static const uint8_t none[MM6_SHOP_SAVE]; mm6_shop_restore(none); }   /* [MM9] */
+        { static const uint8_t none[MM6_SHOP_SAVE]; mm6_shop_restore(none);}   /* [MM9] */
         mm6_crossover_set_mm9_mode(0);                                      /* [MM9] */
         mm6_wily5_set_progress(0, 0, 0);                                    /* [S5] */
         mm6_char_load(NULL);                                                /* [PM] */
@@ -666,6 +693,7 @@ static const char *const k_hooks[] = {"mm6.save.password-shown", "mm6.save.title
                                       "mm6.save.menu-text"};
 void mm6_save_enable(int on)
 {
+    if (on) mm6_save_settings_load();
     s_on = on;
     s_pending = 0;
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], on);

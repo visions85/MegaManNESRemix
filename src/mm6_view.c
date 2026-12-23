@@ -1,4 +1,5 @@
 /* Immutable character pixels replace only actor0's actual emitted OAM parts. */
+#include "mm6_menu_wide.h"
 #include "mm6_proto.h"
 #include "mm6_bass.h"
 #include "mm6_char.h"
@@ -80,7 +81,7 @@ static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
 }
 static uint32_t color(int index,const Mm6ProtoBody *b) {
     if(b->who==MM6_CHAR_BASS)return bass_color(index,b);
-    if(b->who==MM6_BODY_HAIR)return cyc_render_color_value(index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
+    if(b->who==MM6_BODY_HAIR)return cyc_render_color_value(index==MM6_HAIR_BLUE?(b->palette[1]==15?b->palette[3]==15?15:0x11:b->palette[1]):index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
     const CycProtoAtlas *atlas=mm6_proto_atlas();uint32_t c=atlas->colors[index-1];
     unsigned red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
     if(!b->native_palette && !b->weapon && b->charge>=0x24 && mm6_proto_selected()) {
@@ -213,8 +214,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
     int count=(s_overlay&8) && H==240 && mm6_end9_paint(NULL,0,0);
     int menu=H==240 && mm6_bass_menu_paint(NULL,0,0);
+    int wide=H==240 && W>256 && mm6_menu_wide_paint(NULL,0,0);        /* [WIDE] the pause menu over the whole picture */
     int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !menu) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !menu && !wide) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -228,6 +230,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(count)mm6_end9_paint(out,W,origin);
     if(won)mm6_wget_bass_paint(out,W,origin);
     if(menu)mm6_bass_menu_paint(out,W,origin);
+    if(wide)mm6_menu_wide_paint(out,W,origin);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }

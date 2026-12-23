@@ -1,0 +1,38 @@
+# The pause menu, its options page and the shop's equipment (user, 2026-12-22)
+
+## Pause menu (`src/mm6_weapons.c`, `mm6_items.c`)
+- Two panes. **Weapons**: what START opens. **Items**, to its left: gear, used-up items, Rush (Treble for Bass), tools. LEFT from the first weapon
+  goes to the items, RIGHT from the last item back. L, L1 or L2 opens the items (again: their next page), R the weapons (`mm6_host.c` input).
+- Three orders of the weapons: BY GAME (default; every column, a dashed line for a weapon not owned), A-Z and BY TYPE (owned ones only; the
+  types are ours). Set with **SELECT: OPTIONS → GAMEPLAY → WEAPON SORT**. One setting for all slots: `<progress file>.settings`, "weapon-sort N".
+- A on a piece of gear puts it on or off; A on Eddie, Guard Up (Treble's too) uses one. START with a Rush item in use opens the weapons; START again keeps it.
+- Rush and tools have letter plates (RC, RJ, RM, WI, BA, I1-I3, SA, BT, TB): drawings of 16x16 were unreadable.
+- MM6's ten cells ($0688-$0691) hold the two shown columns; the strip opens at 38:9363, before the fade in. The BEAT letters (objects type $50,
+  sprite tiles $23-$2D) are hidden while the shown columns are not MM6's.
+- Without the MM9 files there is no gear; in co-op the menu is MM6's own.
+
+## Options inside a stage (`src/mm6_options.c`)
+The title's OPTIONS screen over the menu; MM6 waits. Its pictures and palette are put back on leaving. Rows that switch a mod (co-op,
+L/R weapons, no flicker, slowdown, widescreen) are grey there: switching mods starts them all again. Change those on the title. Proto Man is no longer
+a row (user): he is bought in the shop.
+
+## Widescreen (`src/mm6_menu_wide.c`)
+Picture only: the game still runs its two columns. The 256-pixel picture is stretched at blank columns, the weapon box refilled with
+(width - 32) / 96 columns: 4 at 16:9, 5 at 21:9, 8 at 32:9.
+
+## Shop (`src/mm6_shop.c`)
+Two rows (used up / kept), scrolling right, six shown. New:
+
+| Item | Screws | Effect |
+|---|---|---|
+| Power Shield (MM8) | 300 (user) | no push back when hit; all characters |
+| Step Booster (MM8) | 300 (user) | ladders twice as fast; all characters |
+| Tank Charger | 200 (user) | health picked up at full health fills a new E-tank: 28 units a tank, with MM6's pause and refill sound; stops at 9 tanks |
+| Blue Hair | 20 (ours) | no helmet, blue hair |
+| Proto Man, Bass | 300 each (ours) | must be bought before SELECT on the centre icon offers them; a save that already played one keeps him |
+
+Save version 26 (173 bytes): what is owned, apart from what is on. Older saves load.
+
+## QA
+`MM6_SHOP=screws,eddie,beat,guard+2*charge,shock,on,has`, `MM6_SHOP_TRACE=1`, `MM6_BLUE_DUMP=1`. `--wide on --aspect 16-9` for the wide menu without a
+window (`--widescreen` does nothing there). Headless, the options' mod rows show "--".

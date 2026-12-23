@@ -661,9 +661,9 @@ crc32 = 0x3B5089BD
 
 [[mod_function_hook]]
 id = "mm6.wpn.menu-open"
-addr = 0x9366
+addr = 0x9363
 length = 8
-crc32 = 0x19844E7A
+crc32 = 0xCE9B6E43
 
 [[mod_function_hook]]
 id = "mm6.wpn.menu-move"
@@ -1700,3 +1700,27 @@ id = "mm6.bass.half"
 addr = 0x9067
 length = 8
 crc32 = 0x669B11B0
+
+[[mod_function_hook]]
+id = "mm6.shop.knockback"
+addr = 0x8504
+length = 8
+crc32 = 0xAF2E3EE4
+
+[[mod_function_hook]]
+id = "mm6.shop.climb"
+addr = 0x83D9
+length = 8
+crc32 = 0xD4633DB7
+
+[[mod_function_hook]]
+id = "mm6.shop.health"
+addr = 0x94CA
+length = 8
+crc32 = 0x5BC8F47A
+
+[[mod_function_hook]]
+id = "mm6.wpn.menu-forms"
+addr = 0x9397
+length = 8
+crc32 = 0x1A83C42A

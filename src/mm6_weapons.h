@@ -166,5 +166,16 @@ int mm6_weapons_foe_energy(int k);             /* weapon k's energy (-1 empty); 
 int mm6_wpn_shot_in(int k, int x0, int y0, int x1, int y1);   /* a flying shot of weapon k in that box (world px): its slot or -1 */
 void mm6_wpn_shot_end(int slot);
 int mm6_wpn9_tornado_age(void);               /* frames since the Tornado Blow, -1 none */
+void mm6_weapons_menu_select(void);           /* one of the menu's loops has its presses ($42): SELECT orders the weapons */
+int mm6_weapons_cell(int i);                 /* the menu's cell i shows a weapon (not the shop's things) */
+void mm6_weapons_menu_pane(int which);        /* the next SELECT press is L (1: the items side), R (2: the weapons) or a new order (3), mm6_host.c */
+int mm6_weapons_menu_view(int set);           /* the order SELECT chose (0-2; -1 only asks) */
+/* [WIDE] the open menu's strip, for the widescreen picture (mm6_menu_wide.c): tiles of the menu's BG table, icon colours 0-3 */
+enum { MM6_MENU_COLS = 40 };
+typedef struct { uint8_t name[8], line[8], icon[256]; } Mm6MenuCell;
+typedef struct { uint8_t from, to, view;                 /* this side's columns, the first of the two the game shows */
+                 uint8_t mode, main; uint8_t id[MM6_MENU_COLS], first[MM6_MENU_COLS], last[MM6_MENU_COLS]; Mm6MenuCell cell[MM6_MENU_COLS][5]; } Mm6MenuStrip;
+int mm6_weapons_menu_strip(Mm6MenuStrip *m);              /* 0 (and m as it was): not open */
+void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8]);   /* over column c; prev: the column before it shows too */
 int mm6_weapons_menu_open(void);          /* the pause menu is open */
 #endif

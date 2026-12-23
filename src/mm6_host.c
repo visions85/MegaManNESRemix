@@ -242,8 +242,13 @@ static void input(void *ctx,uint8_t buttons[2]) {
     for(int i=0;i<2;i++){
         Controls *p=&s_players[i];
         unsigned game=i && !mm6_coop_enabled()?0:nes_input_game_buttons(i+1);
+        if(!i && mm6_options_game_input(&buttons[0])){mm6_weapons_menu_pane(3);buttons[0]|=0x20;}   /* the OPTIONS over the pause menu */
         unsigned held=game&(CYC_GAME_L|CYC_GAME_R),fresh=held&~p->previous,x=game&CYC_GAME_X,y=game&CYC_GAME_Y;
         unsigned slide=y && !(p->previous&CYC_GAME_Y);
+        if(!i && mm6_weapons_menu_open() && !mm6_options_open() && !mm6_coop_enabled()){    /* the pause menu: L1 / L2 the items, R1 the weapons */
+            const int to=(fresh&CYC_GAME_L) || ((game&CYC_GAME_Z) && !p->tank_held)?1:fresh&CYC_GAME_R?2:0;
+            if(to){mm6_weapons_menu_pane(to);buttons[i]|=0x20;}      /* NES Select, which its loops look at */
+        }
         if(!s_on || held==(CYC_GAME_L|CYC_GAME_R) || !safe_for(i) || mm6_tanks_busy())p->pending=0;
         else if(fresh)p->pending=(uint8_t)fresh;
         p->previous=(uint8_t)(held|x|y);

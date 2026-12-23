@@ -167,7 +167,8 @@ No other song of his own in the archive's names. `m_demo01_en.bin` holds his sto
 
 # In the remix (2026-12-22)
 
-Bass plays the whole remix. SELECT on the select page's centre icon turns Mega Man, Proto Man, Bass (skipped without MM10's files).
+Bass plays the whole remix. SELECT on the select page's centre icon turns Mega Man, Proto Man, Bass (skipped without MM10's files). He is bought in
+Mega Man's shop first (300 screws; user, 2026-12-22).
 Own clears, shared weapons (every boss weapon too), items, tanks and screws: `mm6_char.c`, save version 25.
 
 | What | Where |

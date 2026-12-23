@@ -8,7 +8,8 @@
  * Three pages; the top row names the page ("< GAMEPLAY >" / "< VIDEO >" / "< CONTROLS >"): Left/Right/A
  * on it, or SELECT anywhere, turns the page.
  *   GAMEPLAY: the gameplay mod features and their options, as the launcher's Mods page has them:
- *     Proto Man, co-op, L/R weapons, no flicker, slowdown reduction.
+ *     the pause menu's weapon order, co-op, L/R weapons, no flicker, slowdown reduction. (Proto Man is bought in the
+ *     shop: his mod is only on the launcher's Mods page, user 2026-12-22.)
  *   VIDEO: the window's display settings, as the runtime menu's Graphics rows and the launcher's
  *     Display page have them (screen mode, window size, integer scale, filter, CRT shader, VSync),
  *     crop left 8 px (blacks the left column MM1/MM2 stages show; not with widescreen), then
@@ -45,6 +46,8 @@
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
 #include "mm6_options.h"
 #include "mm6_net.h"
+#include "mm6_save.h"
+#include "mm6_weapons.h"
 #include "mm6_proto.h"   /* mm6_controls_prg */
 #include "cyc_core.h"
 #include "cyc_input.h"
@@ -67,6 +70,7 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 
 #define PROTO "mega-man-6-usa.character.protoman"
 #define VIDEO_SHADER 100   /* Row.video: the shader row (the others are CYC_MOD_VIDEO_*) */
+#define SORT 101           /* Row.video: the pause menu's weapon order (mm6_weapons.c) */
 #define MOD (-1)           /* Row.video: a mod row */
 #define CTRL_PLAYER 200    /* Row.video: CONTROLS rows (fallback = the cyc_mod_input action) */
 #define CTRL_BUTTON 201
@@ -92,9 +96,7 @@ typedef struct {
 #define BUTTON(label, action) {C label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 
 static const Row k_rows[] = {
-    {G "PROTO MAN", 0, MOD, PROTO, "protoman", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
-    {G "START AS", 1, MOD, PROTO, "protoman", "start", 2, 1, {"megaman", "protoman"}, {"MEGA MAN", "PROTO MAN"}},
-    {G "PLAYS LIKE", 1, MOD, PROTO, "protoman", "mode", 2, 0, {"protoman", "megaman"}, {"PROTO MAN", "MEGA MAN"}},
+    {G "WEAPON SORT", 0, SORT, NULL, NULL, NULL, 3, 0, {0}, {"BY GAME", "A-Z", "BY TYPE"}},
     {G "CO-OP", 0, MOD, COOP, "coop", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "VIEW", 1, MOD, COOP, "coop", "coop-view", 4, 0, {"shared", "split", "p1", "p2"},
      {"SHARED", "SPLIT", "PLAYER 1", "PLAYER 2"}},
@@ -156,11 +158,17 @@ typedef struct {
     uint8_t confirm;                     /* NEW GAME on a used slot: A again overwrites it */
     uint8_t taken;                       /* the slot chosen, for mm6_options_slot_taken (0 none) */
     char slot_text[3][24];
+    /* over the pause menu (SELECT there): the mod rows rest (a change starts the mods again, in the middle of a stage), the
+     * menu's sprites are kept, the pad comes from the host's input and the menu's loops see none of it */
+    uint8_t game, held, sort;            /* on; the pad last frame; the order when it opened */
+    uint8_t phase;                       /* the picture changes in the dark: 1, 2 opening, 3, 4 closing, 0 open */
+    uint8_t oam[256];
 } State;
 typedef struct { uint8_t y, x, tile, pal; } Glyph;   /* a 16x16 glyph on screen (4 sprites) */
 static Glyph s_glyph[GLYPH_ROWS];
 static int s_glyphs, s_glyphs_stale = 1;
 static State S = {.pending_row = -1};
+static int s_closing;
 static int s_value[OPTION_ROWS];   /* each row's value index, read back from the mod runtime */
 static uint8_t s_tile[128];        /* character -> tile ($00 blank) */
 static int s_poke;                 /* load_font writes the glyphs (not when a savestate brings them) */
@@ -183,13 +191,14 @@ static int row_index(int page, int row)
 static int feature_on(const Row *r)
 {
     if (IS_CTRL(r)) return cyc_mod_input_family() >= 0;
-    if (r->video == VIDEO_SHADER) return 1;
+    if (r->video == VIDEO_SHADER || r->video == SORT) return 1;
     if (r->video != MOD) return cyc_mod_video_get(r->video) >= 0;
     return nes_mod_feature_selected(r->pkg, r->feat) != 0;
 }
 static int present(const Row *r)
 {
     if (IS_CTRL(r)) return cyc_mod_input_family() >= 0;
+    if (r->video == SORT) return 1;
     if (r->video == VIDEO_SHADER) { char path[8]; return cyc_mod_video_shader(path, sizeof path); }
     if (r->video != MOD) return cyc_mod_video_get(r->video) >= 0;
     return nes_mod_feature_present(r->pkg, r->feat) != 0;
@@ -205,6 +214,7 @@ static void read_values(void)
     for (int i = 0; i < OPTION_ROWS; ++i) {
         const Row *r = &k_rows[i];
         if (IS_CTRL(r)) { s_value[i] = r->video == CTRL_PLAYER ? S.player : 0; continue; }
+        if (r->video == SORT) { s_value[i] = mm6_weapons_menu_view(-1); continue; }
         if (r->video == VIDEO_SHADER) {
             char path[512];
             s_value[i] = r->count;   /* CUSTOM */
@@ -231,6 +241,7 @@ static int row_live(int i)
 {
     if (i < 0 || i >= OPTION_ROWS) return 1;
     const Row *r = &k_rows[i];
+    if (S.game && r->video == MOD) return 0;
     if (r->video == CYC_MOD_VIDEO_WINDOW_SCALE) return present(r) && cyc_mod_video_get(CYC_MOD_VIDEO_FULLSCREEN) == 0;
     /* the crop acts on the native-width picture only (cyc_sdl.c crop_left) */
     if (r->video == CYC_MOD_VIDEO_CROP_LEFT)
@@ -584,6 +595,8 @@ static void set_palette(void)
     W(PAL_DIRTY, 1);
 }
 
+static void move(int step);
+static void close_screen(void);
 /* ---- open / close -------------------------------------------------------- */
 int mm6_options_open(void) { return S.open; }
 static int copy_title(void)
@@ -604,18 +617,58 @@ void mm6_options_show(void)
 {
     if (!copy_title()) return;
     index_pages();
-    S.open = 1; S.slots = 0; S.page = PAGE_GAMEPLAY; S.row = 1; S.msg_timer = 0; S.pending_row = -1;
+    S.open = 1; S.slots = 0; S.game = 0; S.page = PAGE_GAMEPLAY; S.row = 1; S.msg_timer = 0; S.pending_row = -1;
     S.capture = 0; S.reread = 0;
     read_values();
     load_font(1);
     set_palette();
     draw();
 }
+static void dark(void)
+{
+    for (int i = 0; i < 2 * PAL_BYTES; ++i) W(PAL_BUF + i, 0x0F);
+    W(PAL_DIRTY, 1);
+}
+void mm6_options_show_game(void)
+{
+    if (S.open || !copy_title()) return;
+    index_pages();
+    for (int i = 0; i < 256; ++i) S.oam[i] = R(0x0200 + i);
+    S.open = 1; S.slots = 0; S.game = 1; S.page = PAGE_GAMEPLAY; S.msg_timer = 0; S.pending_row = -1; S.capture = 0; S.reread = 0;
+    S.held = 0xFF; S.sort = (uint8_t)mm6_weapons_menu_view(-1);
+    S.row = 0; move(1);
+    dark(); S.phase = 1;
+}
+static void game_phase(void)                 /* tiles are there at once, colours and sprites a frame later */
+{
+    switch (S.phase) {
+    case 1:
+        for (int i = 0; i < 64; ++i) W(0x0200 + 4 * i, 0xF8);
+        S.phase = 2;
+        return;
+    case 2:
+        read_values(); load_font(1); draw(); set_palette();
+        S.phase = 0;
+        return;
+    case 3: S.phase = 4; return;
+    default: S.phase = 0; s_closing = 1; close_screen(); s_closing = 0;
+    }
+}
+int mm6_options_game_input(uint8_t *pad)
+{
+    if (!S.open || !S.game) return 0;
+    const uint8_t fresh = (uint8_t)(*pad & ~S.held);
+    S.held = *pad;
+    *pad = 0;
+    if (S.phase) game_phase();
+    else { mm6_options_title_frame(fresh); if (!S.open) { S.open = 1; S.phase = 3; dark(); for (int i = 0; i < 64; ++i) W(0x0200 + 4 * i, 0xF8); } }
+    return !S.open && S.sort != mm6_weapons_menu_view(-1);
+}
 void mm6_options_show_slots(int from_continue, const char *const text[3], unsigned used, int row)
 {
     if (!copy_title()) return;
     index_pages();
-    S.open = 1; S.slots = 1; S.slot_continue = (uint8_t)(from_continue != 0); S.slot_used = (uint8_t)(used & 7);
+    S.open = 1; S.slots = 1; S.game = 0; S.slot_continue = (uint8_t)(from_continue != 0); S.slot_used = (uint8_t)(used & 7);
     S.confirm = 0; S.taken = 0; S.row = (uint8_t)(row >= 1 && row <= 3 ? row : 1);
     S.msg_timer = 0; S.pending_row = -1; S.capture = 0; S.reread = 0;
     for (int i = 0; i < 3; ++i) snprintf(S.slot_text[i], sizeof S.slot_text[i], "%s", text[i] ? text[i] : "");
@@ -634,11 +687,13 @@ static void close_screen(void)
 {
     if (S.capture) cyc_mod_input_capture_cancel();
     S.capture = 0;
+    if (S.game && S.open && !s_closing) { S.open = 0; return; }   /* (mm6_options_game_input: in the dark first) */
     for (int i = 0; i < CHR_BYTES; ++i) cyc_mod_chr_poke((uint16_t)i, S.chr[i]);
     for (int i = 0; i < SPR_BYTES; ++i) cyc_mod_chr_poke((uint16_t)(SPR_CHR + i), S.spr_chr[i]);
     cyc_mod_ciram_upload(0, S.nt, NT_BYTES);
     for (int i = 0; i < PAL_BYTES; ++i) W(PAL_BUF + i, S.pal[i]);
     for (int i = 0; i < PAL_BYTES; ++i) W(SPR_PAL + i, S.spr_pal[i]);
+    if (S.game) for (int i = 0; i < 256; ++i) W(0x0200 + i, S.oam[i]);
     s_glyphs = 0;
     W(PAL_DIRTY, 1);
     S.open = 0; S.slots = 0; S.confirm = 0; S.pending_row = -1;
@@ -693,8 +748,8 @@ static void slot_frame(uint8_t pressed)
 void mm6_options_title_frame(uint8_t pressed)
 {
     if (!S.open) return;
-    W(0x05F6, 0x40); W(0x05DF, 6);              /* hold the attract demo (3E:CE87 counts these down) */
-    W(CURSOR_Y, 0xF8);                          /* the title's cursor sprite off screen */
+    if (!S.game) { W(0x05F6, 0x40); W(0x05DF, 6); }   /* hold the attract demo (3E:CE87 counts these down) */
+    if (!S.game) W(CURSOR_Y, 0xF8);                          /* the title's cursor sprite off screen */
     for (int i = 0; i < 64; ++i) W(0x0200 + 4 * i, 0xF8);   /* and every sprite 3F:E1DD just drew (the (R)) */
     if (S.slots) { slot_frame(pressed); return; }
     int redraw = 0, i = row_index(S.page, S.row);
@@ -773,10 +828,11 @@ static int apply_video(const Row *r, int v)
 }
 void mm6_options_frame_end(void)
 {
-    if (!S.open || S.slots || S.pending_row < 0) return;
+    if (!S.open || S.slots || S.phase || S.pending_row < 0) return;
     const Row *r = &k_rows[S.pending_row];
     int msg = MSG_NONE;
-    if (r->video != MOD) msg = apply_video(r, S.pending_value);
+    if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
+    else if (r->video != MOD) msg = apply_video(r, S.pending_value);
     else {
         char err[256];
         int locked = mm6_net_locked();
@@ -797,11 +853,12 @@ void mm6_options_frame_end(void)
 #define SS_V3 (4 + SS_BODY + SPR_BYTES + PAL_BYTES)
 #define SS_SLOTS (4 + 3 * 24)   /* version 4 adds: slots, slot_continue, slot_used, confirm, the three texts */
 #define SS_V4 (SS_V3 + SS_SLOTS)
+#define SS_V5 (SS_V4 + 3 + 256)     /* version 5 adds: over the pause menu */
 static int ss_get(uint8_t *out, int cap)
 {
     if (!S.open) return 0;
-    if (cap < SS_V4) return -1;
-    out[0] = 4; out[1] = S.row; out[2] = S.page; out[3] = S.player;
+    if (cap < SS_V5) return -1;
+    out[0] = 5; out[1] = S.row; out[2] = S.page; out[3] = S.player;
     memcpy(out + 4, S.chr, CHR_BYTES);
     memcpy(out + 4 + CHR_BYTES, S.nt, NT_BYTES);
     memcpy(out + 4 + CHR_BYTES + NT_BYTES, S.pal, PAL_BYTES);
@@ -810,7 +867,9 @@ static int ss_get(uint8_t *out, int cap)
     uint8_t *o = out + SS_V3;
     o[0] = S.slots; o[1] = S.slot_continue; o[2] = S.slot_used; o[3] = S.confirm;
     memcpy(o + 4, S.slot_text, 3 * 24);
-    return SS_V4;
+    o = out + SS_V4;
+    o[0] = (uint8_t)(S.game | S.phase << 1); o[1] = S.held; o[2] = S.sort; memcpy(o + 3, S.oam, 256);
+    return SS_V5;
 }
 /* version 1 (one page, row 0 the first option): 2 header bytes; version 2: row, page (no CONTROLS);
  * version 3: row, page, player, then the sprite table's glyph tiles and the sprite palette */
@@ -820,7 +879,7 @@ static int ss_header(const uint8_t *in, int len)
     if (len == 2 + SS_BODY && in[0] == 1) return 2;
     if (len == 3 + SS_BODY && in[0] == 2 && in[2] < PAGE_CONTROLS) return 3;
     if (len == SS_V3 && in[0] == 3 && in[2] < PAGES && in[3] < 2) return 4;
-    if (len == SS_V4 && in[0] == 4 && in[2] < PAGES && in[3] < 2 && in[SS_V3] <= 1 && in[SS_V3 + 1] <= 1 && in[SS_V3 + 3] <= 1) return 5;
+    if (((len == SS_V4 && in[0] == 4) || (len == SS_V5 && in[0] == 5 && in[SS_V4] <= 9 && in[SS_V4 + 2] < 3)) && in[2] < PAGES && in[3] < 2 && in[SS_V3] <= 1 && in[SS_V3 + 1] <= 1 && in[SS_V3 + 3] <= 1) return 5;
     return 0;
 }
 static int ss_valid(const uint8_t *in, int len)
@@ -844,7 +903,8 @@ static int ss_set(const uint8_t *in, int len)
     S.page = h >= 3 ? in[2] : PAGE_GAMEPLAY;
     S.row = h >= 3 ? in[1] : 1;      /* a version-1 state reopens on the first option */
     S.player = h >= 4 ? in[3] : 0;
-    S.slots = 0; S.confirm = 0; S.taken = 0;
+    S.slots = 0; S.confirm = 0; S.taken = 0; S.game = 0; S.phase = 0;
+    if (in[0] == 5) { const uint8_t *o = in + SS_V4; S.game = o[0] & 1; S.phase = o[0] >> 1; S.held = o[1]; S.sort = o[2]; memcpy(S.oam, o + 3, 256); }
     if (h == 5) {
         const uint8_t *o = in + SS_V3;
         S.slots = o[0]; S.slot_continue = o[1]; S.slot_used = o[2] & 7; S.confirm = o[3];

@@ -31,7 +31,8 @@ more.
 | Enemies can also drop W, E and M tanks (1 in 384, 576 and 1536 kills); MM9's drop none | choice |
 | Explosions are MM6's | choice |
 | MM9's weapons do the same damage to every ordinary enemy (their own power, 1 to 4); whether some enemies take more or less in MM9 was not looked into | choice |
-| The shop sells up to 9 M-tanks (MM9: 1), as every tank holds 9 here, and W-tanks too (30 screws, up to 9; its icon is the energy tank's with a W); the items stand in two rows of six (user, 2026-12-21) | choice |
+| The shop sells up to 9 M-tanks (MM9: 1), as every tank holds 9 here, and W-tanks too (30 screws, up to 9; its icon is the energy tank's with a W); the items stand in two rows (user, 2026-12-21) | choice |
+| The shop also sells the Power Shield, Step Booster (both MM8), Tank Charger, Blue Hair, Proto Man and Bass, and scrolls right (user, 2026-12-22; `../PAUSE_MENU.md`) | choice |
 
 Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21; Wily 2 page 20 (30 cells).
 
@@ -236,7 +237,7 @@ Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_prot
 
 | Difference | Kind |
 |---|---|
-| He is chosen on the stage select: Select on the centre icon turns Mega Man → Proto Man → the shop (with MM9's files) → Mega Man. MM9 chooses him on the title's file menu. The icons are original pixel art made for this port | choice |
+| He is chosen on the stage select: Select on the centre icon turns Mega Man → Proto Man → Bass → Mega Man, once bought in the shop. MM9 chooses him on the title's file menu. The icons are original pixel art made for this port | choice |
 | He has his own clears (Robot Masters, castles, MM9's modes' records) but shares weapons, items and screws with Mega Man; MM9 keeps him in a save of his own | choice |
 | His sprite is upstream's, drawn over MM6's player by the view's compositor; poses MM6 has and upstream's sheet lacks (the Power and Jet adaptors' armour) stay MM6's own | limit |
 | The shield (only in the air, in front, as MM9) stops every game's shots: an object made during play that hurts and is at most 8×8 half-size. MM6's two pellets ($14, $1A) bounce back as upstream does; the others vanish. MM9 bounces them all | choice |

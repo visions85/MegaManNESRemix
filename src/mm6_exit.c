@@ -196,6 +196,7 @@ int mm6_exit_menu_press(void)
     W(0x42, 0);                                                     /* MM6: back to 9509, the wait loop */
     return 1;
 }
+int mm6_exit_menu_chosen(void) { return ok() && (M.sel || M.leaving); }
 /* continue at addr (a return address addr - 1 pushed; the hook then returns 1 = RTS) */
 static void go(uint16_t addr)
 {

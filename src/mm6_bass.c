@@ -18,6 +18,7 @@
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
+#include "mm6_icons.h"
 #include "mm6_music10.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
@@ -72,6 +73,8 @@ typedef struct {
 } Bass;
 static Bass S;
 
+static int s_blue_off;                         /* [HAIR] mm6_blue_part hands out the sets as they are */
+enum { SET_SHOP = 0x38 };
 /* ---- his pictures ------------------------------------------------------------------------------- */
 static uint8_t s_pic[MM6_BASS_FRAMES][MM6_BASS_W * MM6_BASS_W];
 static uint32_t s_color[16];
@@ -216,8 +219,8 @@ static uint32_t menu_color(int proto, int c)
 int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
 {
     enum { BX = 32, BY = 32, FX = 180, FY = 190 };
-    static Box24 pic[3], face[2];
-    static int done;
+    static Box24 pic[4], face[2];
+    static int done, blued;
     const int proto = mm6_proto_selected();
     size_t len = 0;
     const int hair = !proto && mm6_hair_on();
@@ -232,9 +235,11 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
     if (!out) return 1;
     if (!done) {
         done = 1;
-        plot(SET_MENU, 14, 12, 24, 1, box_dot, &pic[2]);              /* [HAIR] */
+        s_blue_off = 1; plot(SET_MENU, 14, 12, 24, 1, box_dot, &pic[2]); s_blue_off = 0;   /* [HAIR] */
         for (int i = 0; i < 2; ++i) { plot(SET_MENU, 16 - i, 12, 24, 1, box_dot, &pic[i]); plot(SET_MENU, 47 - i, 12, 12, 0, box_dot, &face[i]); }
     }
+    const int blue = hair && mm6_shop_blue();
+    if (blue && !blued) { blued = 1; plot(SET_MENU, 14, 12, 24, 1, box_dot, &pic[3]); }
 #define AT(x, y) out[(y) * width + origin + (x)]
     if (origin < 0 || origin + 256 > width) return 1;
     const uint32_t paper = AT(BX, BY);                                   /* the box's white, through the menu's fades */
@@ -245,7 +250,7 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
         if ((int)(c & 255) - (int)(c >> 16 & 255) > 60) chosen = 1;      /* MM6's Mega Man is blue there, else grey */
     }
     for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x) {
-        const int c = pic[hair ? 2 : proto].px[y][x];
+        const int c = pic[blue ? 3 : hair ? 2 : proto].px[y][x];
         uint32_t v = c ? menu_color(hair ? 2 : proto, c) : paper;
         const int own = c != 0;
         if (c && !chosen) { const unsigned g = ((v >> 16 & 255) * 77 + (v >> 8 & 255) * 150 + (v & 255) * 29) >> 9; v = 0xFF000000u | g << 16 | g << 8 | g; }
@@ -263,6 +268,25 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
     return 1;
 }
 
+/* his face by the lives, 16 x 16 (the shop: he is for sale) */
+static void face_dot(void *ctx, int x, int y, int c)
+{
+    uint8_t *p = ctx;
+    if (c > 1 && x >= 0 && x < 16 && y >= 0 && y < 16 && !p[y * 16 + x]) p[y * 16 + x] = (uint8_t)c;
+}
+int mm6_bass_face(int proto, uint32_t px[256])
+{
+    memset(px, 0, 256 * sizeof *px);
+    if (mm6_bass_ready()) {
+        uint8_t p[256] = {0};
+        plot(SET_MENU, 47 - proto, 8, 8, 0, face_dot, p);
+        for (int i = 0; i < 256; ++i) if (p[i]) px[i] = menu_color(proto, p[i]);
+        return 1;
+    }
+    if (!proto) return 0;
+    for (int i = 0; i < 256; ++i) px[i] = k_icon_proto_face[(i >> 4) * 64 + (i & 15) * 2];
+    return 1;
+}
 int mm6_bass_treble(void) { return mm6_bass_selected(); }
 int mm6_bass_selected(void) { return mm6_char_bass() && !mm6_coop_enabled() && !mm6_proto_mega_only() && mm6_bass_ready(); }
 int mm6_bass_guest(void) { return mm6_proto_selected() || mm6_bass_selected(); }
@@ -305,6 +329,108 @@ void mm6_bass_body(Mm6ProtoBody *b)
  * Set $141, laid out as Bass's up to frame 28 (MM9's: the shop is there only with its files), over MM6's sprite. His colours
  * are MM6's own, live: weapons and charging as ever. Rush's adaptors keep MM6's pictures. */
 enum { HAIR_FRAMES = 29 };
+/* Blue hair (user, 2026-12-22), no game's: hair and outline are one colour in his sets, so the hair is the pixels of it that
+ * touch neither the outside nor his suit. In a copy of the set's tiles they get a colour of their own, one the set
+ * does not use; mm6_en9x_part hands the copy out while it is chosen, so every scene that draws him has it. */
+typedef struct { unsigned set; uint8_t m0, m1, frames; uint8_t skin[2]; int8_t dark; uint8_t *copy; uint32_t n; uint8_t color; int8_t tried; } Blue;
+static Blue s_blue[] = {{.set = 0x141, .m1 = 255}, {.set = SET_SHOP, .m0 = 0x22, .m1 = 0x24}, {.set = MM6_EN9X_SET10 | 0x89u, .m0 = 8, .m1 = 0x11}, {.set = SET_MENU, .m0 = 14, .m1 = 14, .frames = 1}};
+enum { BW = 96, BO = 48 };
+static int blue_frame(Blue *b, int frame, const uint8_t *src, uint32_t h, uint32_t bytes, uint32_t used)
+{
+    static uint8_t px[BW][BW];
+    static uint32_t at[BW][BW];                              /* each dot's nibble */
+    Mm6Spr9 sp[128];
+    int changed = 0;
+    const int n = mm6_shop_frame_sprites(b->set, frame, sp, 128);
+    (void)used;
+    static uint8_t fill[BW][BW];
+    memset(px, 0, sizeof px); memset(fill, 0, sizeof fill);
+    for (int i = n - 1; i >= 0; --i) {
+        const uint32_t t = (uint32_t)sp[i].tile * 32;
+        if (t + 32 > bytes) continue;
+        for (int d = 0; d < 64; ++d) {
+            const int u = d & 7, v = d >> 3, c = src[h + t + (unsigned)(v * 4 + u / 2)] >> (u & 1 ? 4 : 0) & 15;
+            const int x = BO + sp[i].x + (sp[i].flip & 0x40 ? 7 - u : u), y = BO + 16 + sp[i].y + (sp[i].flip & 0x80 ? 7 - v : v);
+            if (c && x >= 0 && x < BW && y >= 0 && y < BW) { px[y][x] = (uint8_t)c; at[y][x] = (h + t + (unsigned)(v * 4 + u / 2)) * 2 + (u & 1); }
+        }
+    }
+    int top = BW;
+    for (int y = 0; y < BW && top == BW; ++y) for (int x = 0; x < BW; ++x) if (px[y][x]) { top = y; break; }
+    for (int y = 1; y < BW - 1 && y < top + 14; ++y) for (int x = 1; x < BW - 1; ++x) {
+        if (px[y][x] != b->dark) continue;
+        const uint8_t q[4] = {px[y - 1][x], px[y + 1][x], px[y][x - 1], px[y][x + 1]};
+        int in = 1;
+        for (int k = 0; k < 4; ++k) in &= q[k] == b->dark || (q[k] && (q[k] == b->skin[0] || q[k] == b->skin[1]));
+        fill[y][x] = (uint8_t)in;
+    }
+    /* only the big patches: an eye or a mouth is dark among skin as well */
+    for (int y = 1; y < BW - 1; ++y) for (int x = 1; x < BW - 1; ++x) {
+        static uint16_t q[BW * BW];
+        int head = 0, tail = 0;
+        if (fill[y][x] != 1) continue;
+        q[tail++] = (uint16_t)(y * BW + x); fill[y][x] = 2;
+        while (head < tail) {
+            const int u = q[head] % BW, v = q[head] / BW; ++head;
+            static const int8_t dx[4] = {0, 0, -1, 1}, dy[4] = {-1, 1, 0, 0};
+            for (int k = 0; k < 4; ++k) if (fill[v + dy[k]][u + dx[k]] == 1) { fill[v + dy[k]][u + dx[k]] = 2; q[tail++] = (uint16_t)((v + dy[k]) * BW + u + dx[k]); }
+        }
+        if (tail < 10) continue;
+        for (int i = 0; i < tail; ++i) {
+            const uint32_t d = at[q[i] / BW][q[i] % BW];
+            uint8_t *o = &b->copy[d >> 1];
+            *o = (uint8_t)(d & 1 ? (*o & 15) | b->color << 4 : (*o & 0xF0) | b->color);
+            ++changed;
+        }
+    }
+    return changed;
+}
+static void blue_make(Blue *b, const uint8_t *src, uint32_t n)
+{
+    b->tried = 1;
+    if (!src || n < 20) return;
+    const uint32_t h = be32(src), bytes = be16(src + 4) * 8u;
+    if (h + bytes > n) return;
+    uint32_t used = 0;
+    for (uint32_t i = 0; i < bytes; ++i) used |= 1u << (src[h + i] & 15) | 1u << (src[h + i] >> 4);
+    b->color = 0;
+    for (int c = 15; c > 3 && !b->color; --c) if (!(used >> c & 1)) b->color = (uint8_t)c;
+    if (getenv("MM6_BLUE_DUMP")) {                            /* QA */
+        fprintf(stderr, "[blue] set %X used %04X\n", b->set, used);
+        for (int c = 0; c < 16 && h + bytes + 32 <= n; ++c) fprintf(stderr, " %d:%04X", c, be16(src + h + bytes + 2 * c));
+        fprintf(stderr, "\n");
+    }
+    if (!b->color || !(b->copy = malloc(n))) return;
+    memcpy(b->copy, src, n); b->n = n;
+    b->dark = 1; b->skin[0] = 6; b->skin[1] = 7;
+    int total = 0;
+    uint8_t seen[256] = {0};
+    for (int m = b->m0; m <= b->m1; ++m) {
+        if (b->frames) { total += blue_frame(b, m, src, h, bytes, used); continue; }
+        if (b->set == 0x141) { if (m >= HAIR_FRAMES + 40) break; total += blue_frame(b, m, src, h, bytes, used); continue; }
+        if (b->set == SET_SHOP && m == 0x23) continue;        /* (that one has the helmet) */
+        if (b->set != SET_SHOP && m == 0x10) continue;
+        for (int t = 0; t < 256; ++t) { const int f = mm6_shop_motion_frame(b->set, m, t); if (f >= 0 && f < 256 && !seen[f]) { seen[f] = 1; total += blue_frame(b, f, src, h, bytes, used); } }
+    }
+    if (h + bytes + 32 <= n) { b->copy[h + bytes + 2 * b->color] = 0x03; b->copy[h + bytes + 2 * b->color + 1] = 0xFE; }   /* 0, 15, 31 of 31 */
+    LOG("blue: set %X, colour %d, %d dots\n", b->set, b->color, total);
+}
+const uint8_t *mm6_blue_part(unsigned set, const uint8_t *src, uint32_t n)
+{
+    if (s_blue_off || !mm6_shop_blue()) return src;
+    for (unsigned i = 0; i < sizeof s_blue / sizeof s_blue[0]; ++i) {
+        Blue *b = &s_blue[i];
+        if (b->set != set) continue;
+        if (!b->tried) { s_blue_off = 1; blue_make(b, src, n); s_blue_off = 0; }
+        return b->copy && b->n == n ? b->copy : src;
+    }
+    return src;
+}
+int mm6_blue_color(unsigned set)
+{
+    if (mm6_shop_blue()) for (unsigned i = 0; i < sizeof s_blue / sizeof s_blue[0]; ++i) if (s_blue[i].set == set && s_blue[i].copy) return s_blue[i].color;
+    return 0;
+}
+static uint8_t s_hair_blue[HAIR_FRAMES][MM6_BASS_W * MM6_BASS_W];
 static uint8_t s_hair[HAIR_FRAMES][MM6_BASS_W * MM6_BASS_W];
 static unsigned s_hair_set;
 static int hair_ready(void)
@@ -312,14 +438,27 @@ static int hair_ready(void)
     static int tried;
     if (!tried) {
         tried = 1;
+        s_blue_off = 1;
         if (pictures(0x141, HAIR_FRAMES, s_hair)) s_hair_set = 0x141;
+        s_blue_off = 0;
         LOG("hair: set %X\n", s_hair_set);
     }
     return s_hair_set != 0;
 }
 int mm6_hair_on(void) { return mm6_shop_hair() && !mm6_char_bass() && !mm6_char_proto() && !mm6_coop_enabled() && hair_ready(); }
 unsigned mm6_hair_set(void) { return mm6_hair_on() ? s_hair_set : 0; }
-const uint8_t *mm6_hair_picture(int frame) { return hair_ready() && frame >= 0 && frame < HAIR_FRAMES ? s_hair[frame] : NULL; }
+const uint8_t *mm6_hair_picture(int frame)
+{
+    static int blue;
+    if (!hair_ready() || frame < 0 || frame >= HAIR_FRAMES) return NULL;
+    if (!mm6_shop_blue()) return s_hair[frame];
+    if (!blue) {                                             /* its colour here is always MM6_HAIR_BLUE */
+        blue = 1;
+        pictures(0x141, HAIR_FRAMES, s_hair_blue);
+        for (int f = 0; f < HAIR_FRAMES; ++f) for (int i = 0; i < MM6_BASS_W * MM6_BASS_W; ++i) if (s_hair_blue[f][i] == s_blue[0].color) s_hair_blue[f][i] = MM6_HAIR_BLUE;
+    }
+    return s_hair_blue[frame];
+}
 static struct { uint8_t motion; uint16_t tick; } H;       /* presentation only */
 static int hair_motion(void)
 {

@@ -8,6 +8,7 @@ void mm6_exit_enable(int on);
 
 /* mm6_tanks.c's tank-row hooks call these first.
  * 38:9521 (a press in the tank row): 1 = handled, the tank code does nothing more. */
+int mm6_exit_menu_chosen(void);           /* the cursor is on it */
 int mm6_exit_menu_press(void);
 /* 38:9512 (the tank row's wait loop, every frame): 1 = handled, *ret is the hook's return value. */
 int mm6_exit_menu_wait(int *ret);

@@ -1183,11 +1183,15 @@ static int centre_open(int page)
 static int swap_character(int row, int col)
 {
     if (row != 1 || col != 1 || !face_shown(S.page)) return 0;
+    int next = (mm6_char_who() + 1) % MM6_CHARS;
+    while (!mm6_char_open(next)) next = (next + 1) % MM6_CHARS;
+    if (next == mm6_char_who()) return 0;          /* nobody else yet (the shop sells them): SELECT turns the page as elsewhere */
     S.icon = 0;
     CycModRegs r; cyc_mod_regs(&r);
     const uint16_t top = (uint16_t)(0x100 + (uint8_t)(r.s + 1));
     if (cyc_mod_peek(top) != 0x48 || cyc_mod_peek((uint16_t)(top + 1)) != 0xCD) return 0;   /* not called from CD46 */
-    mm6_char_set(mm6_char_proto() && !mm6_bass_ready() ? MM6_CHAR_MEGA : (mm6_char_who() + 1) % MM6_CHARS);   /* [BASS] with MM10's files */
+    if (mm6_char_who() && mm6_shop_ready()) mm6_shop_give(mm6_char_bass() ? MM6_SHOP_BASS : MM6_SHOP_PROTO);
+    mm6_char_set(next);
     cyc_mod_poke(top, 0x40);                       /* -> RTS to CD41 */
     cyc_mod_poke(0xFD, 0);                         /* screen off, as after a stage: MM6 loads the select's graphics at once (3E:CAA4), not queued behind the page */
     cyc_mod_poke(0x42, 0);

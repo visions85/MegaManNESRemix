@@ -23,7 +23,7 @@
  *   Left / Right scroll at the screen's edge (hook 38:9477); two columns show
  *   in MM6's layout, so the stock cursor, highlight and ownership skip work:
  *   $0688-$0691 hold the shown cells' energies (MM6's own kept in s_nat) and
- *   rows 9-19 are redrawn. Open (38:9366) shows the selected weapon's columns;
+ *   rows 9-19 are redrawn. Open (38:9363, before the fade in) shows the selected weapon's columns;
  *   close (38:958E) restores the bytes and keeps $0699 = 0 for a crossover pick
  *   so MM6 loads its normal palette and tiles; 38:95F8 then sets $0699.
  * - Firing: hook 38:856A (every frame); shots: hook 3F:E482 for slots 1-7;
@@ -44,9 +44,14 @@
 #include "mm6_proto.h"
 #include "mm6_char.h"
 #include "mm6_bass.h"
+#include "mm6_exit.h"
+#include "mm6_items.h"
+#include "mm6_options.h"
+#include "mm6_tanks.h"
 #include "mm6_world.h"
 #include "mm6_wily2.h"
 #include "mm6_wily3.h"
+#include "cyc_core.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <stdio.h>
@@ -1099,14 +1104,32 @@ static uint8_t font(char c)
     if (c >= 'A' && c <= 'Z') return (uint8_t)(0x20 + c - 'A');
     return c == '.' ? 0x46 : 0;
 }
+/* [VIEWS] Rush and the utility items: a plate with two letters, as MM10's menu has them (user, 2026-12-22: their sprites, cut
+ * to 16x16, looked odd). The letters are the menu's own font */
+static int plate(int k, uint8_t px[16][16])
+{
+    static const struct { uint8_t k; char t[3]; } k_plate[] = {{17, "RC"}, {18, "RJ"}, {19, "RM"}, {20, "I1"}, {21, "I2"}, {22, "I3"}, {31, "WI"}, {32, "BA"}, {41, "SA"}, {42, "BT"}};
+    size_t len = 0;
+    const uint8_t *chr = cyc_chr_ram(&len);
+    const char *t = NULL;
+    for (unsigned i = 0; i < sizeof k_plate / sizeof k_plate[0]; ++i) if (k_plate[i].k == k) t = k_plate[i].t;
+    if (k == MM6_BASS_TREBLE && mm6_bass_treble()) t = "TB";     /* [BASS] */
+    if (!t || !chr || len < 0x1000) return 0;
+    for (int y = 0; y < 15; ++y) for (int x = 0; x < 16; ++x) {
+        const int edge = !x || x == 15 || !y || y == 14, corner = (!x || x == 15) && (!y || y == 14);
+        px[y][x] = corner ? 0 : edge ? 2 : (x >= 9 && y <= 6) || (x <= 6 && y >= 8) ? 3 : 0;
+    }
+    for (int g = 0; g < 2; ++g) for (int y = 0; y < 7; ++y) for (int x = 0; x < 7; ++x)
+        if ((chr[font(t[g]) * 16 + y] | chr[font(t[g]) * 16 + 8 + y]) >> (7 - x) & 1) px[1 + 6 * g + y][1 + 7 * g + x] = 1;
+    return 1;
+}
 /* sprite tiles of weapon k's icon frame -> 16x16 of BG tiles ICON_TILE + 4 * cell .. */
-static void poke_icon(int k, int cell)
+static void icon_dots(int k, uint8_t px[16][16])
 {
     const WpnInfo *w = &k_wpn[k - 1];
-    uint8_t px[16][16];
-    memset(px, 0, sizeof px);
-    const int treble = k == MM6_BASS_TREBLE && mm6_bass_treble() && mm6_bass_treble_icon(px);   /* [BASS] */
-    for (int i = 0; i < w->nicon && !treble; ++i) {
+    memset(px, 0, 256);
+    const int own = plate(k, px);
+    for (int i = 0; i < w->nicon && !own; ++i) {
         const WpnIconSpr *sp = &k_wpn_icon[w->icon + i];
         for (int r = 0; r < 8; ++r)
             for (int c = 0; c < 8; ++c) {
@@ -1118,6 +1141,11 @@ static void poke_icon(int k, int cell)
                 if (v && x >= 0 && x < 16 && y >= 0 && y < 16) px[y][x] = (uint8_t)v;
             }
     }
+}
+static void poke_icon(int k, int cell)
+{
+    uint8_t px[16][16];
+    icon_dots(k, px);
     for (int q = 0; q < 4; ++q)
         for (int r = 0; r < 8; ++r) {
             uint8_t lo = 0, hi = 0;
@@ -1131,7 +1159,14 @@ static void poke_icon(int k, int cell)
 }
 static void put(int row, int col, const uint8_t *t, int n) { cyc_mod_ciram_upload((size_t)(row * 32 + col), t, (size_t)n); }
 
-/* The menu is one strip of 5-row columns, two of them on the screen (MM6's ten cells: column 0 = cells
+/* [VIEWS] (user, 2026-12-22) The strip has an items side, turned two columns at a time, left of the weapons:
+ *   the shop's things (mm6_items.c, two columns) | Rush, MM4's and MM2's items || the weapons.
+ * SELECT, while the weapons show, changes their order: by game (every column there is, what is not won as a line of
+ * dashes), A to Z, by kind (only what he has). A column with nothing in it still takes the cursor, on its first cell (NONE);
+ * the shop's cells (SHOP) take A for themselves. Both kinds hold a full $1B in MM6's cells, so no tank fills them.
+ * s_strip has the entries, s_colid each column's number in k_strip (255 none), s_main the first weapon column.
+ *
+ * The menu is one strip of 5-row columns, two of them on the screen (MM6's ten cells: column 0 = cells
  * 0-4, column 1 = cells 5-9). Strip order (k_col_order): the Mega Buster alone (no game's: user, 2026-12-21),
  * MM1, MM2, MM3, MM4, MM5, MM6, MM9, MM10, then Rush + the items (Rush Coil / Jet / Marine, MM4's Wire / Balloon |
  * MM2's Items 1-3, MM5's Super Arrow and Beat). MM6's two columns keep its weapons in MM6's own cells, the
@@ -1146,6 +1181,14 @@ static void put(int row, int col, const uint8_t *t, int n) { cyc_mod_ciram_uploa
  * 38:9477 on A / Start) is applied: a crossover weapon after the close (s_pending, 38:95F8), one of MM6's
  * by its own $0699. */
 #define NAT(n) (100 + (n))
+#define NONE 99                                 /* the cell an empty column lends the cursor */
+#define SHOP(n) (120 + (n))
+#define IS_NAT(e) ((e) >= NAT(0) && (e) < SHOP(0))
+#define COL_SHOP 30                             /* s_colid: the shop's two */
+#define COLS_MAX 40
+enum { V_GAME, V_AZ, V_KIND, V_COUNT };
+enum { DASH = 0xAD, TO_LEFT = 0xAE, TO_RIGHT = 0xAF };   /* BG tiles, free in the menu */
+static uint8_t s_mode, s_main, s_strip[COLS_MAX][5], s_colid[COLS_MAX];
 #define NCOLS 20
 #define COL_BUSTER 18
 #define NCOLS14 14                              /* (savestates of 88 bytes) */
@@ -1175,73 +1218,159 @@ static int cell_entry(int i)
 {
     if (i < 0 || i > 9) return 0;
     if (!s_ncols) return NAT(i);
-    int e = k_strip[s_cols[s_view + i / 5]][i % 5];
-    return e >= NAT(0) || ent_cross(e) ? e : 0;
+    int e = s_strip[s_view + i / 5][i % 5];
+    return e >= NONE || ent_cross(e) ? e : 0;
 }
 static int entry_cell(int e) { for (int i = 0; i < 10; ++i) if (cell_entry(i) == e) return i; return -1; }
 /* entry e's energy while it is not shown ($80 = not owned) */
-static int ent_energy(int e) { return e >= NAT(0) ? s_nat[e - NAT(0)] : ent_cross(e) ? en_get(e) : 0x80; }
-/* strip column c has an owned entry (the energies stored: store_view) */
-static int col_owned(int c)
+static int ent_energy(int e)
 {
-    for (int r = 0; r < 5; ++r) {
-        int e = k_strip[s_cols[c]][r];
-        if (e == NAT(0) || (e >= NAT(0) ? s_nat[e - NAT(0)] != 0x80 : ent_cross(e) && en_get(e) != 0x80)) return 1;
-    }
-    return 0;
+    if (e == NONE) return 0x1B;
+    if (e >= SHOP(0)) return mm6_items_has(e - SHOP(0)) ? 0x1B : 0x80;
+    return IS_NAT(e) ? s_nat[e - NAT(0)] : ent_cross(e) ? en_get(e) : 0x80;
 }
-static int mm6_view(void) { return s_cols[s_view] == COL_MM6 && s_cols[s_view + 1] == COL_MM6 + 1; }
+static int ent_owned(int e) { return e == NAT(0) || (e && ent_energy(e) != 0x80); }
+static int mm6_view(void) { return s_colid[s_view] == COL_MM6 && s_colid[s_view + 1] == COL_MM6 + 1; }
+static const char *ent_name(int e)
+{
+    if (e >= SHOP(0)) return mm6_items_name(e - SHOP(0));
+    return IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name;
+}
 
+/* the tiles of strip column at's entry e, energy en: its name and the line under it (bar or the shop's text); 0: not his */
+static int cell_tiles(int at, int e, int en, uint8_t name[8], uint8_t line[8])
+{
+    const int owned = e && e != NONE && en != 0x80;
+    memset(name, 0, 8); memset(line, 0, 8);
+    if (owned) {
+        const char *nm = ent_name(e);
+        for (int q = 0; q < 8 && nm[q]; ++q) name[q] = font(nm[q]);
+        if (e >= SHOP(0)) { mm6_items_line(e - SHOP(0), line); return 1; }
+        int n = e == NAT(0) ? 0x1B : en, b = 0;          /* 38:9A2A */
+        if (n < 0x80) {
+            for (int q = 0; q < n >> 2; ++q) line[b++] = 0x0F;
+            line[b++] = (uint8_t)(0x0C + (n & 3));
+        }
+        while (b < 7) line[b++] = 0x0B;
+    } else if (e == NONE || (e && s_mode == V_GAME) || e >= SHOP(0) || (e && at < s_main)) {   /* not his yet */
+        if (e == NONE || !(e == NAT(9) && mm6_view())) for (int q = 0; q < 8; ++q) name[q] = DASH;   /* (BEAT's letter plates are there) */
+    }
+    return owned;
+}
 /* one menu cell: position i (column i/5, row i%5) */
 static void draw_cell(int i)
 {
     int c = i / 5, r = i % 5, row = 10 + 2 * r;
-    int e = cell_entry(i), energy = R(0x0688 + i);
-    int owned = e && energy != 0x80;
-    uint8_t icon[4] = {0}, name[8] = {0}, bar[7] = {0};
-    if (owned) {
-        int n = e >= NAT(0) ? e - NAT(0) : -1;
-        const char *nm = n >= 0 ? k_page1_name[n] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name;
-        if (n >= 0) memcpy(icon, k_page1_icon[n], 4);
+    int e = cell_entry(i);
+    uint8_t icon[4] = {0}, name[8], line[8];
+    if (cell_tiles(s_view + c, e, R(0x0688 + i), name, line)) {
+        if (IS_NAT(e)) memcpy(icon, k_page1_icon[e - NAT(0)], 4);
         else for (int q = 0; q < 4; ++q) icon[q] = (uint8_t)(ICON_TILE + 4 * i + q);
-        for (int q = 0; q < 8 && nm[q]; ++q) name[q] = font(nm[q]);
-        int en = n == 0 ? 0x1B : energy, b = 0;          /* 38:9A2A */
-        if (en < 0x80) {
-            for (int q = 0; q < en >> 2; ++q) bar[b++] = 0x0F;
-            bar[b++] = (uint8_t)(0x0C + (en & 3));
-        }
-        while (b < 7) bar[b++] = 0x0B;
     }
     int ic = c ? 18 : 4, tc = c ? 21 : 7;
     put(row, ic, icon, 2); put(row + 1, ic, icon + 2, 2);
-    put(row, tc, name, 8); put(row + 1, tc, bar, 7);
+    put(row, tc, name, 8);
+    put(row + 1, tc, line, 8);
 }
-/* row 9 (blank inside the weapon box): the game of each shown column, over the first column of a game
- * and over the left one; none while the strip is only MM6's own */
+/* what a weapon does, for the view by kind; of the items side's and a kind's columns, only the first is named */
+enum { K_SHOT, K_SPREAD, K_HOMING, K_BOUNCE, K_RETURN, K_GROUND, K_BOMB, K_SHIELD, K_CLOSE, K_SCREEN, K_TOOL, KINDS };
+static const char *const k_kind_name[KINDS] = {"SHOTS", "SPREAD", "HOMING", "BOUNCING", "RETURN", "GROUND", "BOMBS", "SHIELDS", "CLOSE", "SCREEN", "TOOLS"};
+static int kind_of_entry(int e)
+{
+    static const uint8_t nat[10] = {K_SHOT, K_SHOT, K_GROUND, K_SPREAD, K_BOMB, K_SHIELD, K_RETURN, K_RETURN, K_SCREEN, K_HOMING};
+    static const uint8_t k[WPN_COUNT + 1] = {0,
+        K_SHOT, K_SPREAD, K_SHIELD, K_GROUND, K_RETURN, K_SCREEN, K_SHOT, K_BOMB,                    /* MM2: 1-8 */
+        K_SHOT, K_HOMING, K_BOUNCE, K_SHOT, K_CLOSE, K_GROUND, K_SHOT, K_RETURN,                    /* MM3: 9-16 */
+        K_TOOL, K_TOOL, K_TOOL, K_TOOL, K_TOOL, K_TOOL,                                            /* Rush, Items 1-3 */
+        K_SCREEN, K_SCREEN, K_BOMB, K_SHOT, K_RETURN, K_SHOT, K_HOMING, K_SHIELD, K_TOOL, K_TOOL,   /* MM4: 23-30, Wire, Balloon */
+        K_SCREEN, K_GROUND, K_SPREAD, K_SHOT, K_SHIELD, K_CLOSE, K_BOMB, K_BOUNCE, K_TOOL, K_HOMING, /* MM5: 33-40, Arrow, Beat */
+        K_RETURN, K_BOMB, K_SHOT, K_BOMB, K_SHOT, K_SPREAD, K_TOOL,                                 /* MM1: 43-49 */
+        K_SHOT, K_SPREAD, K_HOMING, K_BOMB, K_SCREEN, K_SHIELD, K_SHOT, K_GROUND,                   /* MM9: 50-57 */
+        K_SPREAD, K_SHIELD, K_BOMB, K_BOMB, K_GROUND, K_BOUNCE, K_GROUND, K_SPREAD};                /* MM10: 58-65 */
+    return IS_NAT(e) ? nat[e - NAT(0)] : k[e];
+}
+static void text(int row, int col, const char *s, int n)
+{
+    uint8_t t[32] = {0};
+    for (int q = 0; q < n && s[q]; ++q) t[q] = s[q] == '-' ? DASH : s[q] == '<' ? TO_LEFT : s[q] == '>' ? TO_RIGHT : font(s[q]);
+    put(row, col, t, n);
+}
+static int first_of(int at) { return s_strip[at][0]; }
+static int last_of(int at) { int z = s_strip[at][0]; for (int r = 0; r < 5; ++r) if (s_strip[at][r]) z = s_strip[at][r]; return z; }
+/* over a column: its game, letters (first and last entry) or kind; a game's second column, or a kind's, only when the one before
+ * it (id0 -1: not shown) does not say it */
+static void label(int id, int e, int z, int mode, int id0, int e0, uint8_t t[8])
+{
+    char nm[9] = "";
+    if (id >= COL_SHOP && id < 255) snprintf(nm, sizeof nm, "%s", id == COL_SHOP ? "GEAR" : "ITEMS");
+    else if (id < NCOLS) snprintf(nm, sizeof nm, "%s", id == COL_ITEMS ? "TOOLS" : id0 >= 0 && id % 2 ? "" : id / 2 == 6 && mm6_bass_treble() ? "TREBLE" : k_col_name[id / 2]);
+    else if (e && mode == V_KIND) { if (id0 < 0 || kind_of_entry(e0) != kind_of_entry(e)) snprintf(nm, sizeof nm, "%s", k_kind_name[kind_of_entry(e)]); }
+    else if (e) snprintf(nm, sizeof nm, "%c-%c", *ent_name(e), *ent_name(z));
+    memset(t, 0, 8);
+    for (int q = 0; q < 8 && nm[q]; ++q) t[q] = nm[q] == '-' ? DASH : font(nm[q]);
+}
+/* row 28, the border under the boxes: what SELECT does, white on the border's own colour, a tile to each letter */
+static void draw_hint(void)
+{
+    enum { ROW = 28, COL = 9, N = 15, TILE = 0x80, BORDER = 0x10 };
+    static const char k[N + 1] = "SELECT: OPTIONS";
+    static const uint8_t colon[8] = {0, 0x18, 0x18, 0, 0x18, 0x18, 0, 0};
+    size_t len = 0;
+    const uint8_t *chr = cyc_chr_ram(&len);
+    uint8_t t[N];
+    if (!chr || len < 0x1000) return;
+    for (int i = 0; i < N; ++i) {
+        const int a = (TILE + i) * 16;
+        t[i] = k[i] == ' ' ? BORDER : (uint8_t)(TILE + i);
+        for (int y = 0; y < 8 && k[i] != ' '; ++y) {
+            const int g = k[i] == ':' ? colon[y] : chr[font(k[i]) * 16 + y] | chr[font(k[i]) * 16 + 8 + y];
+            cyc_mod_chr_poke((uint16_t)(a + y), 0xFF); cyc_mod_chr_poke((uint16_t)(a + 8 + y), (uint8_t)~g);
+        }
+    }
+    put(ROW, COL, t, N);
+}
+/* row 9 (blank inside the weapon box): the game, the letters or the kind of each shown column; row 20: where Left / Right lead */
 static void draw_labels(void)
 {
+    static const uint8_t glyph[3][8] = {{0, 0, 0, 0x3C, 0, 0, 0, 0}, {0x04, 0x0C, 0x1C, 0x3C, 0x1C, 0x0C, 0x04, 0}, {0x20, 0x30, 0x38, 0x3C, 0x38, 0x30, 0x20, 0}};
+    for (int g = 0; g < 3; ++g) for (int y = 0; y < 8; ++y) { cyc_mod_chr_poke((uint16_t)((DASH + g) * 16 + y), glyph[g][y]); cyc_mod_chr_poke((uint16_t)((DASH + g) * 16 + 8 + y), 0); }
     for (int c = 0; c < 2; ++c) {
-        uint8_t t[8] = {0};
-        int col = s_cols[s_view + c];
-        const char *nm = s_ncols <= 2 || (c && col % 2) ? "" : col == COL_ITEMS ? "ITEMS" : col / 2 == 6 && mm6_bass_treble() ? "TREBLE" : k_col_name[col / 2];
-        for (int q = 0; q < 8 && nm[q]; ++q) t[q] = font(nm[q]);
+        uint8_t t[8];
+        const int at = s_view + c, e = first_of(at);
+        label(s_colid[at], e, last_of(at), s_mode, c ? s_colid[at - 1] : -1, c ? first_of(at - 1) : 0, t);
         put(9, c ? 21 : 7, t, 8);
     }
+    const int side = s_view < s_main;
+    text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8);
+    text(20, 14, side ? "     WEAPONS >" : "", 14);
+    draw_hint();
 }
-/* MM6's BEAT letter plates (objects type $50 in slots 1-4, drawn over cell 9 while Beat is not owned)
- * are hidden while the cells are not MM6's own: $03B7 bit 0 (a redraw) and their OAM entries, drawn at
- * the open (tile $2D). s_oam_y[0] = the slots hidden here, s_oam_y[1 + i] = OAM entry i's y (0 = shown) */
+/* MM6's BEAT letter plates (objects type $50 in slots 1-4, drawn over cell 9 while Beat is not owned) are hidden while the
+ * cells are not MM6's own: $03B7 bit 0 for MM6's next redraw, and their OAM entries, which are kept to put them back.
+ * s_oam_y[0] = the slots hidden here, then the 16 entries. show 2: the menu closes, the objects back but not on the picture */
+static int letter(const uint8_t *q) { return q[1] >= 0x23 && q[1] <= 0x2D && q[0] >= 0x8C && q[0] < 0xA0 && q[3] >= 0x90; }   /* $23-$2C one he has, $2D an empty plate */
 static void plates(int show)
 {
+    uint8_t (*const kept)[4] = (uint8_t (*)[4])(s_oam_y + 1), on[16][4];
+    int n = 0;
     for (int s = 1; s <= 4; ++s) {
         if (R(O_TYPE + s) != 0x50) continue;
         if (!show && !(R(O_FLAGS + s) & 1)) { W(O_FLAGS + s, R(O_FLAGS + s) | 1); s_oam_y[0] |= (uint8_t)(1 << s); }
         else if (show && (s_oam_y[0] >> s & 1)) { W(O_FLAGS + s, R(O_FLAGS + s) & ~1); s_oam_y[0] &= (uint8_t)~(1 << s); }
     }
-    for (int i = 0; i < 64; ++i) {                              /* (drawn already: their OAM entries, tile $2D) */
-        uint16_t a = (uint16_t)(0x0200 + 4 * i);
-        if (!show && R(a + 1) == 0x2D && R(a) < 0xF0 && R(a + 3) >= 0x80 && !s_oam_y[1 + i]) { s_oam_y[1 + i] = R(a); W(a, 0xF8); }
-        else if (show && s_oam_y[1 + i]) { W(a, s_oam_y[1 + i]); s_oam_y[1 + i] = 0; }
+    memset(on, 0, sizeof on);
+    for (int i = 0; i < 64; ++i) {
+        const uint16_t a = (uint16_t)(0x0200 + 4 * i);
+        const uint8_t q[4] = {R(a), R(a + 1), R(a + 2), R(a + 3)};
+        if (!letter(q)) continue;
+        if (n < 16) memcpy(on[n++], q, 4);
+        if (!show) W(a, 0xF8);
+    }
+    if (n) memcpy(kept, on, sizeof on);
+    else if (show == 1) for (int i = 63, k = 0; i >= 0 && k < 16; --i) {   /* MM6 has drawn its sprites without them since: into free ones */
+        const uint16_t a = (uint16_t)(0x0200 + 4 * i);
+        while (k < 16 && !letter(kept[k])) ++k;
+        if (k < 16 && R(a) >= 0xF0) { for (int d = 0; d < 4; ++d) W(a + d, kept[k][d]); ++k; }
     }
 }
 /* the shown cells' energies back to their owners */
@@ -1249,9 +1378,19 @@ static void store_view(void)
 {
     for (int i = 0; i < 10; ++i) {
         int e = cell_entry(i);
-        if (e >= NAT(0)) s_nat[e - NAT(0)] = R(0x0688 + i);
-        else if (e) en_set(e, R(0x0688 + i));
+        if (IS_NAT(e)) s_nat[e - NAT(0)] = R(0x0688 + i);
+        else if (e && e < NONE) en_set(e, R(0x0688 + i));
     }
+}
+static void shop_icon(int e, int cell)                   /* in the colours its cell has now */
+{
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    const int row = 10 + 2 * (cell % 5), col = cell / 5 ? 18 : 4;
+    uint8_t pal[4] = {0x0F, 0x30, 0x10, 0x00};
+    if (ci && len >= 0x400) { const int p = ci[0x3C0 + row / 4 * 8 + col / 4] >> (row % 4 / 2 * 4 + col % 4 / 2 * 2) & 3; for (int q = 0; q < 4; ++q) pal[q] = R(0x0360 + 4 * p + q); }
+    pal[0] = R(0x0360);
+    mm6_items_icon(e - SHOP(0), (uint8_t)(ICON_TILE + 4 * cell), pal);
 }
 static void show_view(int v, int store)
 {
@@ -1260,7 +1399,8 @@ static void show_view(int v, int store)
     for (int i = 0; i < 10; ++i) {
         int e = cell_entry(i), en = e ? ent_energy(e) : 0x80;
         W(0x0688 + i, en);
-        if (e && e < NAT(0) && en != 0x80) poke_icon(e, i);
+        if (e && e < NONE && en != 0x80) poke_icon(e, i);
+        if (e >= SHOP(0) && en != 0x80) shop_icon(e, i);
     }
     s_swapped = 1;
     plates(mm6_view());
@@ -1268,23 +1408,74 @@ static void show_view(int v, int store)
     draw_labels();
 }
 static void set_view(int v) { show_view(v, 1); }
-/* the strip of columns with something owned (MM6's live energies: the menu was just built) */
+/* columns of the list e[n], five to a column, from strip column s_ncols on */
+static void add_list(const uint8_t *e, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        if (i % 5 == 0) { if (s_ncols >= COLS_MAX) return; memset(s_strip[s_ncols], 0, 5); s_colid[s_ncols++] = 255; }
+        s_strip[s_ncols - 1][i % 5] = e[i];
+    }
+}
+static void add_col(int c)                               /* k_strip's */
+{
+    int any = 0, own = 0;
+    uint8_t *q = s_strip[s_ncols];
+    for (int r = 0; r < 5; ++r) { const int e = k_strip[c][r]; q[r] = (uint8_t)(IS_NAT(e) || ent_cross(e) ? e : 0); any |= q[r]; own |= ent_owned(q[r]); }
+    if (!any) return;                                        /* (that game's files are not there) */
+    if (!own) q[0] = NONE;
+    s_colid[s_ncols++] = (uint8_t)c;
+}
+/* the strip in the view s_mode; MM6's own energies are in s_nat */
+static void lay_out(void)
+{
+    s_ncols = 0;
+    if (mm6_items_ready()) for (int c = 0; c < 2; ++c) {
+        int own = 0;
+        for (int r = 0; r < 5; ++r) { s_strip[c][r] = (uint8_t)SHOP(5 * c + r); own |= ent_owned(SHOP(5 * c + r)); }
+        if (!own) s_strip[c][0] = NONE;
+        s_colid[s_ncols++] = (uint8_t)(COL_SHOP + c);
+    }
+    add_col(COL_ITEMS - 1); add_col(COL_ITEMS);
+    if (s_ncols & 1) { memset(s_strip[s_ncols], 0, 5); s_strip[s_ncols][0] = NONE; s_colid[s_ncols++] = 255; }
+    s_main = s_ncols;
+    if (s_mode == V_GAME) { for (int o = 0; o < NCOLS - 1; ++o) if (k_col_order[o] / 2 != COL_ITEMS / 2) add_col(k_col_order[o]); }
+    else {
+        uint8_t e[WPN_COUNT + 10];
+        int n = 0;
+        for (int i = 0; i < 10; ++i) if (ent_owned(NAT(i))) e[n++] = (uint8_t)NAT(i);
+        for (int c = 0; c < NCOLS; ++c) if (c / 2 != COL_ITEMS / 2) for (int r = 0; r < 5; ++r) if (k_strip[c][r] && k_strip[c][r] < NONE && ent_owned(k_strip[c][r])) e[n++] = k_strip[c][r];
+        for (int i = 1; i < n; ++i)                          /* by name */
+            for (int j = i; j && strcmp(ent_name(e[j - 1]), ent_name(e[j])) > 0; --j) { const uint8_t t = e[j]; e[j] = e[j - 1]; e[j - 1] = t; }
+        if (s_mode == V_AZ) add_list(e, n);
+        else for (int k = 0; k < KINDS; ++k) {
+            uint8_t q[WPN_COUNT + 10];
+            int m = 0;
+            if (k == K_SHOT) q[m++] = NAT(0);                /* (the buster first) */
+            for (int i = 0; i < n; ++i) if (e[i] != NAT(0) && kind_of_entry(e[i]) == k) q[m++] = e[i];
+            add_list(q, m);
+        }
+    }
+    if (s_ncols - s_main < 2) { memset(s_strip[s_ncols], 0, 5); s_colid[s_ncols++] = 255; }   /* (two are shown) */
+}
 static void build_strip(void)
 {
-    int mm6 = 0;                                                /* MM6's two: a weapon of its own, or a BEAT plate out */
-    for (int i = 1; i <= 9; ++i) mm6 |= R(0x0688 + i) != 0x80;
-    for (int s = 1; s <= 4; ++s) mm6 |= R(O_TYPE + s) == 0x50;
-    s_ncols = 0;
-    for (int o = 0; o < NCOLS; ++o) {
-        const int c = k_col_order[o];
-        int any = c == COL_BUSTER || ((c == COL_MM6 || c == COL_MM6 + 1) && mm6);
-        for (int r = 0; r < 5 && !any; ++r) { int e = k_strip[c][r]; any = s_on && ent_cross(e) && en_get(e) != 0x80; }
-        if (any) s_cols[s_ncols++] = (uint8_t)c;
-    }
-    if (s_ncols < 2) s_cols[s_ncols++] = COL_BUSTER + 1;       /* (two shown: the buster's empty partner) */
     for (int i = 0; i < 10; ++i) s_nat[i] = R(0x0688 + i);
     s_view = 0; s_swapped = 0; s_pick = 0;
     memset(s_oam_y, 0, sizeof s_oam_y);
+    lay_out();
+}
+static int col_owned(int c) { for (int r = 0; r < 5; ++r) if (ent_owned(s_strip[c][r])) return 1; return 0; }
+/* the left column to show for entry e, and its cell there in *pos (-1: it is not in the strip, the weapons' first column) */
+static int view_of(int e, int *pos)
+{
+    int at = -1, row = 0;
+    for (int c = 0; c < s_ncols && at < 0; ++c) for (int r = 0; r < 5; ++r) if (s_strip[c][r] == e) { at = c; row = r; }
+    *pos = -1;
+    if (at < 0) return s_main;
+    int v = at < s_main ? at & ~1 : at > s_main && s_colid[at] < NCOLS && s_colid[at - 1] / 2 == s_colid[at] / 2 ? at - 1 : at;
+    if (v > s_ncols - 2) v = s_ncols - 2;
+    *pos = (at - v) * 5 + row;
+    return v;
 }
 /* old savestates (page menu): a page > 0 shown at the save (s_page, MM6's $0689-$0691 in s_saved; no
  * strip, so the move hook stays out); at the close the page's energies go back, MM6's own return and the
@@ -1307,7 +1498,48 @@ static int legacy_flush(void)
     build_strip();                                              /* (MM6's own in place: the close's restore) */
     return k ? k : -1;
 }
+static uint8_t s_still;                                  /* it is on the items side, and the cursor has not moved */
+static uint8_t s_pane;                                   /* the SELECT press is L (1) or R (2) */
+static uint8_t s_was;                                    /* the entry in use when the menu opened */
 static int menu_ok(void) { return s_on && !mm6_coop_ready(); }
+/* the weapon a cell of MM6's menu shows (its tank code): 0 = none is there */
+int mm6_weapons_cell(int i) { const int e = cell_entry(i); return e && e != NONE && e < SHOP(0); }
+int mm6_weapons_menu_view(int set) { if (set >= 0) s_mode = (uint8_t)(set < V_COUNT ? set : 0); return s_mode; }
+/* [WIDE] */
+int mm6_weapons_menu_strip(Mm6MenuStrip *m)
+{
+    static const uint8_t grey[4] = {0x0F, 0x20, 0x10, 0x00};
+    if (!s_ncols || s_page) return 0;
+    const int side = s_view < s_main;
+    memset(m, 0, sizeof *m);
+    m->from = side ? 0 : s_main; m->to = side ? s_main : s_ncols; m->view = s_view; m->mode = s_mode; m->main = s_main;
+    for (int c = m->from; c < m->to && c < MM6_MENU_COLS; ++c) {
+        m->id[c] = s_colid[c]; m->first[c] = (uint8_t)first_of(c); m->last[c] = (uint8_t)last_of(c);
+        if (c == s_view || c == s_view + 1) continue;           /* (the game's own picture has them) */
+        for (int r = 0; r < 5; ++r) {
+            const int e = s_strip[c][r];
+            Mm6MenuCell *q = &m->cell[c][r];
+            if (!e || !cell_tiles(c, e, ent_energy(e), q->name, q->line)) continue;
+            if (e >= SHOP(0)) mm6_items_dots(e - SHOP(0), grey, q->icon);
+            else if (IS_NAT(e)) {                                /* MM6's own icons: BG tiles */
+                size_t len = 0;
+                const uint8_t *chr = cyc_chr_ram(&len);
+                for (int d = 0; d < 256 && chr && len >= 0x1000; ++d) {
+                    const uint8_t *t = chr + k_page1_icon[e - NAT(0)][(d >> 7) * 2 + (d >> 3 & 1)] * 16 + (d >> 4 & 7);
+                    q->icon[d] = (uint8_t)((t[0] >> (7 - (d & 7)) & 1) | (t[8] >> (7 - (d & 7)) & 1) << 1);
+                }
+            } else {
+                uint8_t px[16][16];
+                icon_dots(e, px); memcpy(q->icon, px, 256);
+            }
+        }
+    }
+    return 1;
+}
+void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8])
+{
+    label(m->id[c], m->first[c], m->last[c], m->mode, prev ? m->id[c - 1] : -1, prev ? m->first[c - 1] : 0, t);
+}
 int mm6_weapons_menu_open(void) { return s_ncols != 0; }
 static int on_menu_open(uint16_t addr)
 {
@@ -1317,20 +1549,14 @@ static int on_menu_open(uint16_t addr)
     for (int s = 8; s <= 0x15; ++s) if (is_rush_plat(s)) wpn_plat_kill(s);   /* (924D removed him already) */
     s_page = 0;
     build_strip();
-    int k = sel(), idx = -1;
-    for (int c = 0; k && c < s_ncols && idx < 0; ++c)
-        for (int r = 0; r < 5; ++r) if (k_strip[s_cols[c]][r] == k) idx = c;
-    if (idx >= 0) {                                             /* a crossover weapon: its game's columns, cursor on it */
-        int v = idx > 0 && s_cols[idx - 1] / 2 == s_cols[idx] / 2 ? idx - 1 : idx;
-        if (v > s_ncols - 2) v = s_ncols - 2;
-        show_view(v, 0);                                        /* (MM6's own are in s_nat: nothing to store) */
-        int pos = entry_cell(k);
-        W(0x06A4, 1); W(0x06A2, pos / 5); W(0x06A3, pos % 5); W(0x0699, pos);
-    } else {                                                    /* the buster: its column; one of MM6's: MM6's two (its cells) */
-        int v = 0;
-        if (R(0x0699)) for (int c = 0; c + 1 < s_ncols; ++c) if (s_cols[c] == COL_MM6) v = c;
-        show_view(v, 0);
-    }
+    const int k = sel(), now = k ? k : NAT(R(0x0699) <= 9 ? R(0x0699) : 0);
+    int pos;
+    int v = view_of(now, &pos);
+    s_still = v < s_main;
+    if (s_still) { v = s_main; pos = 0; }                       /* (START opens the weapons, user 2026-12-22: START again keeps the item in use) */
+    show_view(v, 0);                                            /* (MM6's own are in s_nat: nothing to store) */
+    if (now != NAT(0) && pos >= 0) { W(0x06A4, 1); W(0x06A2, pos / 5); W(0x06A3, pos % 5); W(0x0699, pos); }
+    s_was = (uint8_t)now;
     return 0;
 }
 /* 3F:EAB3: MM6's tough enemies read damage from tables by weapon id
@@ -1384,6 +1610,56 @@ static int on_draw(uint16_t addr)
     }
     return 0;
 }
+/* another order (the OPTIONS screen): the weapons laid out again, the cursor's weapon kept in sight; its cell, -1 when the cursor was elsewhere */
+static int sort_view(int cell)
+{
+    const int e = cell >= 0 ? cell_entry(cell) : NAT(0);
+    int pos;
+    store_view();
+    lay_out();
+    show_view(view_of(e, &pos), 0);
+    return pos < 0 ? 0 : pos;
+}
+/* [VIEWS] L1 / L2: the items side (user, 2026-12-22), again: its other two columns; R1: back to the weapons, the one in use
+ * in sight. mm6_host.c turns the press into SELECT, which all of the menu's loops look at, and says so in s_pane.
+ * Returns the cell for the cursor, -1 when there is nowhere to go */
+static int turn_pane(void)
+{
+    const int which = s_pane;
+    int pos = -1;
+    s_pane = 0;
+    if (which == 1 ? s_view < 2 || !s_main : s_view >= s_main) return -1;
+    store_view();
+    if (which == 1) show_view(s_view >= s_main ? s_main - 2 : s_view - 2, 0);
+    else {
+        const int v = view_of(s_was, &pos);
+        if (v < s_main) pos = -1;
+        show_view(v < s_main ? s_main : v, 0);
+    }
+    W(0xDC, 0x32);
+    for (int i = 0; i < 10 && pos < 0; ++i) if (R(0x0688 + i) != 0x80) pos = i;
+    return pos < 0 ? 0 : pos;
+}
+void mm6_weapons_menu_pane(int which) { s_pane = (uint8_t)which; }
+/* 38:9397, the forms' loop has the new presses ($42; the tanks': mm6_tanks.c) */
+void mm6_weapons_menu_select(void)
+{
+    if (!menu_ok() || !s_ncols || s_page || !(R(0x42) & 0x20)) return;
+    W(0x42, 0);
+    if (s_pane == 3) { s_pane = 0; if (s_view >= s_main) (void)sort_view(-1); }
+    else if (s_pane) (void)turn_pane();
+    else mm6_options_show_game();
+}
+static int on_menu_forms(uint16_t addr) { (void)addr; if (!cyc_mod_isolated()) mm6_weapons_menu_select(); return 0; }
+/* go on at addr when the hook returns 1 (its RTS) */
+static void go(uint16_t addr)
+{
+    CycModRegs r; cyc_mod_regs(&r);
+    const uint8_t s = (uint8_t)(r.s - 2);
+    W(0x0100 + (uint8_t)(s + 1), (uint8_t)(addr - 1)); W(0x0100 + (uint8_t)(s + 2), (uint8_t)((addr - 1) >> 8));
+    r.s = s;
+    cyc_mod_set_regs(&r);
+}
 /* 38:9477, the weapon row after a new press (and after MM6 skips a $80 cell: then $42 has no Left /
  * Right bit). A / Start: the cell chosen. Left / Right at the screen's edge: the strip scrolls one
  * column and $06A2 is pre-toggled, so MM6's own toggle keeps the cursor in the same screen column and
@@ -1393,14 +1669,47 @@ static int on_menu_move(uint16_t addr)
     (void)addr;
     if (!menu_ok() || !s_ncols) return 0;
     int b = R(0x42);
-    if (b & 0x90) { s_pick = (uint8_t)cell_entry(R(0x0699)); return 0; }
+    const int here = R(0x0699), e = cell_entry(here), still = s_still;
+    s_still = 0;
+    if (still && b & 0x10) { s_pick = s_was; return 0; }
+    if (b & 0x20) {
+        W(0x42, 0);
+        if (!s_pane) { mm6_options_show_game(); return 0; }      /* (user, 2026-12-22) */
+        const int again = s_pane == 3, to = !again ? turn_pane() : s_view >= s_main ? sort_view(e == NONE ? -1 : here) : -1;
+        s_pane = 0;
+        if (to < 0) return 0;
+        W(0x06A2, to / 5); W(0x06A3, to % 5);
+        go(0x9441);                                            /* MM6 lights the cell */
+        return 1;
+    }
+    if (b & 0x80 && (e == NONE || e >= SHOP(0))) {              /* the shop's: used here, the menu stays */
+        W(0x42, 0);
+        const int ok = e != NONE && mm6_items_use(e - SHOP(0));
+        W(0xDC, ok ? 0x33 : 0x38);
+        if (ok && ent_owned(e)) shop_icon(e, here);
+        if (ok) { if (!ent_owned(e)) W(0x0688 + here, 0x80); draw_cell(here); mm6_tanks_menu_box(); }
+        if (ok && !ent_owned(e)) {                              /* the last one: on to the next cell there is */
+            const int c = s_view + here / 5;
+            if (!col_owned(c)) { s_strip[c][0] = NONE; W(0x0688 + here / 5 * 5, 0x1B); draw_cell(here / 5 * 5); }
+            for (int r = 0; r < 5; ++r) if (R(0x0688 + here / 5 * 5 + r) != 0x80) { W(0x06A3, r); break; }
+            go(0x9441);
+            return 1;
+        }
+        return 0;
+    }
+    if (b & 0x90) { s_pick = e == NONE || e >= SHOP(0) ? s_was : (uint8_t)e; return 0; }
     if (!(b & 3)) return 0;
-    int col = R(0x06A2) & 1, dir = b & 1 ? 1 : -1, t = s_view + col + dir;
+    int col = R(0x06A2) & 1, dir = b & 1 ? 1 : -1, t = s_view + col + dir, v = s_view;
     store_view();
-    while (t >= 0 && t < s_ncols && !col_owned(t)) t += dir;    /* (MM6's right column with nothing owned) */
-    if (t < 0 || t >= s_ncols) { W(0x42, 0); return 0; }       /* the strip's end */
+    if (t < 0 || t >= s_ncols || !s_strip[t][0]) {              /* the strip's end ([0] of a real column can be empty: MM6's first) */
+        int any = 0;
+        if (t >= 0 && t < s_ncols) for (int r = 0; r < 5; ++r) any |= s_strip[t][r];
+        if (!any) { W(0x42, 0); return 0; }
+    }
     if (t == s_view + (col ^ 1)) return 0;                     /* the other shown column: MM6's toggle */
-    int v = dir > 0 ? t - 1 : t;
+    if (t < s_main) v = t & ~1;                                /* the items side: two at a time */
+    else if (s_view < s_main) v = s_main;
+    else v = dir > 0 ? t - 1 : t;
     if (v > s_ncols - 2) v = s_ncols - 2;
     if (v < 0) v = 0;
     set_view(v);
@@ -1417,10 +1726,10 @@ static int on_menu_close(uint16_t addr)
     int pick = lk > 0 ? lk : lk < 0 ? 0 : s_pick;
     store_view();
     for (int i = 0; i < 10; ++i) W(0x0688 + i, s_nat[i]);   /* MM6's own back in place */
-    plates(1);
+    plates(mm6_view() ? 1 : 2);
     s_ncols = 0; s_swapped = 0; s_pick = 0;
-    if (pick >= NAT(0)) W(0x0699, pick - NAT(0));               /* one of MM6's: its close loads it (95E2) */
-    else if (pick) { s_pending = (uint8_t)pick; W(0x0699, 0); }
+    if (IS_NAT(pick)) W(0x0699, pick - NAT(0));               /* one of MM6's: its close loads it (95E2) */
+    else if (pick && pick < NONE) { s_pending = (uint8_t)pick; W(0x0699, 0); }
     return 0;
 }
 static int on_menu_closed(uint16_t addr)
@@ -1774,7 +2083,8 @@ static int ss_get(uint8_t *out, int cap)
     out[11] = s_stash; out[12] = s5_cur; memcpy(out + 13, s5_en, 10); out[23] = s5_letters;
     memcpy(out + 24, s5_en + 10, 7); out[31] = s1_magnet;
     memcpy(out + 32, s1_frz, FRZ_N); memcpy(out + 32 + FRZ_N, s1_frz_type, FRZ_N);
-    out[60] = s_view; out[61] = s_swapped; out[62] = s_pick; out[63] = s_ncols;
+    out[60] = 0; out[61] = s_swapped; out[62] = s_pick; out[63] = s_ncols ? 2 : 0;   /* (the strip: record "mm6.menu-strip") */
+    s_cols[0] = COL_BUSTER; s_cols[1] = COL_BUSTER + 1;
     memcpy(out + 64, s_nat, 10); memcpy(out + 74, s_cols, NCOLS14);
     out[88] = s5_en[17]; out[89] = s9_won; memcpy(out + 90, s_cols + NCOLS14, NCOLS16 - NCOLS14);
     memcpy(out + SS_LEN92, s5_en + 18, 8);           /* (92-99) */
@@ -1816,12 +2126,43 @@ static int ss_set(const uint8_t *in, int len)
     if (len >= SS_LEN99) memcpy(s5_en + 18, in + SS_LEN92, 7);
     if (len >= SS_LEN105) { s5_en[25] = in[99]; s10_won = in[100]; memcpy(s_cols + NCOLS16, in + 101, NCOLS - NCOLS16); }
     if (len == SS_LEN) memcpy(s5_en + 26, in + SS_LEN105, SHARED_N - 26);
+    s_main = 0;                                                /* a state from before the views: its strip, by game */
+    for (int c = 0; c < s_ncols; ++c) { s_colid[c] = s_cols[c]; memcpy(s_strip[c], k_strip[s_cols[c]], 5); }
+    return 1;
+}
+/* the views: which one; while the menu is open its strip */
+static int strip_get(uint8_t *out, int cap)
+{
+    if (!s_mode && !s_ncols) return 0;
+    const int len = 5 + 6 * s_ncols;
+    if (cap < len) return -1;
+    out[0] = (uint8_t)(s_mode | s_still << 4 | s_pane << 5); out[1] = s_ncols; out[2] = s_view; out[3] = s_main; out[4] = s_was;
+    for (int c = 0; c < s_ncols; ++c) { out[5 + 6 * c] = s_colid[c]; memcpy(out + 6 + 6 * c, s_strip[c], 5); }
+    return len;
+}
+static int strip_valid(const uint8_t *in, int len)
+{
+    if (!len) return 1;
+    if (!in || len < 5 || (in[0] & 15) >= V_COUNT || in[0] > 0x72 || in[1] > COLS_MAX || len != 5 + 6 * in[1] || in[3] > in[1] || (in[1] && in[2] + 1 >= in[1])) return 0;
+    for (int i = 5; i < len; ++i) {
+        const int v = in[i];
+        if ((i - 5) % 6 == 0 ? v >= NCOLS && v != COL_SHOP && v != COL_SHOP + 1 && v != 255 : v > WPN_COUNT && v != NONE && !(v >= NAT(0) && v <= NAT(9)) && !(v >= SHOP(0) && v < SHOP(MM6_ITEMS_N))) return 0;
+    }
+    return 1;
+}
+static int strip_set(const uint8_t *in, int len)              /* (registered after "mm6.weapons": read after it) */
+{
+    if (!strip_valid(in, len)) return 0;
+    s_mode = len ? in[0] & 15 : 0; s_still = len ? in[0] >> 4 & 1 : 0; s_pane = len ? in[0] >> 5 : 0;
+    if (!len || !in[1]) return 1;
+    s_ncols = in[1]; s_view = in[2]; s_main = in[3]; s_was = in[4];
+    for (int c = 0; c < s_ncols; ++c) { s_colid[c] = in[5 + 6 * c]; memcpy(s_strip[c], in + 6 + 6 * c, 5); }
     return 1;
 }
 
 /* ---- enable / register ----------------------------------------------------- */
 static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.palette", "mm6.wpn.frame",
-    "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-close", "mm6.wpn.menu-closed",
+    "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed",
     "mm6.wpn.scene", "mm6.wpn.scene-end", "mm6.wpn.get-demo",
     "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.draw", "mm6.wpn.sprites"};
 /* MM6's own bosses read damage by weapon id from tables with no sane id-E
@@ -1858,8 +2199,9 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.palette", 0xC9EF, on_palette);
     nes_mod_register_function_entry_plugin("mm6.wpn.frame", 0xE41C, on_frame);
     nes_mod_register_function_entry_plugin("mm6.wpn.stage-entry", 0xBA3F, on_stage_entry);
-    nes_mod_register_function_entry_plugin("mm6.wpn.menu-open", 0x9366, on_menu_open);
+    nes_mod_register_function_entry_plugin("mm6.wpn.menu-open", 0x9363, on_menu_open);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-move", 0x9477, on_menu_move);
+    nes_mod_register_function_entry_plugin("mm6.wpn.menu-forms", 0x9397, on_menu_forms);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-close", 0x958E, on_menu_close);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-closed", 0x95F8, on_menu_closed);
     nes_mod_register_function_entry_plugin("mm6.wpn.get-demo", 0xBE42, on_get_demo);
@@ -1871,6 +2213,8 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.scene-end", 0x9AE5, on_scene);
     nes_mod_register_savestate_hook("mm6.weapons", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.weapons", ss_valid);
+    nes_mod_register_savestate_hook("mm6.menu-strip", strip_get, strip_set);
+    nes_mod_register_savestate_validator("mm6.menu-strip", strip_valid);
     nes_mod_register_savestate_hook("mm6.wpnfoe", foe_ss_get, foe_ss_set);   /* [B1b] */
     nes_mod_register_savestate_validator("mm6.wpnfoe", foe_ss_valid);
 }

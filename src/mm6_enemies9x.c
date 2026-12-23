@@ -22,6 +22,7 @@
 #include "cyc_core.h"
 #include "mod_function_hooks.h"
 #include "mm6_enemies9x.h"
+#include "mm6_bass.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_music9.h"
@@ -350,12 +351,12 @@ int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y)
 
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len)
 {
-    if (!(set & MM6_EN9X_SET10)) return part(fnt ? F_FNT : F_DAT, set, len);
+    if (!(set & MM6_EN9X_SET10)) { const uint8_t *p = part(fnt ? F_FNT : F_DAT, set, len); return fnt ? mm6_blue_part(set, p, *len) : p; }
     const int was = s_g10;                               /* [MM10] its set (mm6_sellook10.c) */
     s_g10 = 1;
     const uint8_t *d = part(fnt ? F_FNT : F_DAT, set & ~MM6_EN9X_SET10, len);
     s_g10 = was;
-    return d;
+    return fnt ? mm6_blue_part(set, d, *len) : d;
 }
 
 /* ---- the built data --------------------------------------------------------- */
