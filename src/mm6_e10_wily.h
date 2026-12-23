@@ -13,6 +13,7 @@
     case 8: cyber_tick(k); break;                        /* Wily 1: Sheep Man's vanishing blocks */
     case 9: if (!crab_tick10(k)) tick_chill(k); break;   /* Wily 2: its boss (mm6_c10_crab.h) or Chill Man's ice */
     case 10: tick_wily3(k); break;                       /* Wily 3: the lift */
+    case 11: machine_draw10(mm6x_x9_stage(k)); break;    /* Wily 4: the Wily Machine (mm6_c10_machine.h) */
     case 12: low_gravity10(); capsule10_draw(k); break;                   /* Wily 5: the capsule and its copy (mm6_c10_capsule.h) */
 #endif
 #ifdef E10_CODE

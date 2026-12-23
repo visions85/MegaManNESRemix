@@ -827,6 +827,8 @@ static int solar_canvas10(unsigned i, uint8_t c[EB_H][EB_W]);          /* [MM10]
 static int capsule_canvas10(unsigned i, uint8_t c[EB_H][EB_W]);        /* [MM10] mm6_c10_capsule.h */
 enum { BLOCK10_PICS = 34 };
 static int block_canvas10(unsigned i, uint8_t c[EB_H][EB_W]);          /* [MM10] mm6_c10_block.h */
+enum { MACHINE10_PICS = 31 };
+static int machine_canvas10(unsigned i, uint8_t c[EB_H][EB_W]);        /* [MM10] mm6_c10_machine.h */
 static int make_master(int s, int t)
 {
     static uint8_t raw[EB_H][EB_W], c[EB_H][EB_W], best_c[EB_H][EB_W];
@@ -840,9 +842,10 @@ static int make_master(int s, int t)
     const int wily = k_type[t].type == T_WILY;
     const int fake = k_type[t].type == T_FAKE;         /* (one more: his bullet, the common one) */
     const int solar = k_type[t].type == T_SOLAR10;     /* (some more: the intro's, with his sun) */
+    const int machine = k_type[t].type == T_MACHINE10; /* (only its shots; the rest is drawn into the background) */
     const int capsule = k_type[t].type == T_CAPSULE10; /* (and the common pellet) */
     const int bdevil = k_type[t].type == T_BLOCK10;    /* (the rest of its set is only drawn into the background) */
-    const unsigned frames = bdevil ? BLOCK10_PICS : solar ? SOLAR10_PICS : capsule ? 22 : fake ? FAKE_SHOT + 1 : wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
+    const unsigned frames = machine ? MACHINE10_PICS : bdevil ? BLOCK10_PICS : solar ? SOLAR10_PICS : capsule ? 22 : fake ? FAKE_SHOT + 1 : wily ? WILY_PICS : twin ? 12 : k_type[t].type == T_SHARK && all > 32 ? 32 : all;
     if (!frames || frames > (k_type[t].type == T_SHEEP10 || bdevil ? 34u : 32u) || s_nf + frames + nin > MAXF) return 0;
     Mm2Kind *kd = &s_kind[s_nk];
     memset(kd, 0, sizeof *kd);
@@ -854,7 +857,7 @@ static int make_master(int s, int t)
         fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
         if (i < 32 && k_master[b].unused >> i & 1) continue;
         s_up = k_master[b].up;
-        int ok = bdevil ? block_canvas10(i, raw) : solar ? solar_canvas10(i, raw) : capsule ? capsule_canvas10(i, raw) : dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
+        int ok = machine ? machine_canvas10(i, raw) : bdevil ? block_canvas10(i, raw) : solar ? solar_canvas10(i, raw) : capsule ? capsule_canvas10(i, raw) : dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
         if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
         s_up = EB_Y;
         if (!ok) return 0;
