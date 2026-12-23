@@ -16,6 +16,9 @@
 # launch, so the app can be moved). ROMs: MM6_ROM_DIR, else the folder remembered in
 # Application Support (rom-dir), else Application Support/ROMs, else ~/mm-roms; if none has
 # "Mega Man 6 (USA).nes" the app asks for the folder once and remembers it.
+# Mega Man 9 and 10 are optional: the player's own unpacked WiiWare files (game/02_0000000d/stNN.bin, the DLC
+# in dlc/ beside game/), in a folder "mm9-files" / "mm10-files" in Application Support, beside the ROMs or in
+# the home folder (or MM6_MM9_DIR / MM6_MM10_DIR). Without them the app has Mega Man 1-6.
 # Bottles are built for the macOS they were installed on: the minimum macOS written into
 # Info.plist is the highest one any bundled library asks for.
 set -euo pipefail
@@ -137,6 +140,18 @@ if [ -z "$ROMS" ]; then
     printf '%s\n' "$ROMS" > "$SUPPORT/rom-dir"
 fi
 
+# Mega Man 9 and 10, if the player has them: a folder holding game/02_0000000d/st01.bin (or its inside).
+for n in 10 9; do
+    eval "given=\$MM6_MM${n}_DIR"
+    for d in "$given" "$SUPPORT/mm$n-files" "$ROMS/mm$n-files" "$HOME/mm$n-files"; do
+        [ -n "$d" ] || continue
+        if [ -f "$d/game/02_0000000d/st01.bin" ]; then d="$d/game"
+        elif [ ! -f "$d/02_0000000d/st01.bin" ] && [ ! -f "$d/st01.bin" ]; then continue; fi
+        set -- "--mm$n-dir" "$d" "$@"
+        break
+    done
+done
+
 # The engine's base folder: writable files here, read-only data linked from the bundle.
 ln -sfn "$RES/assets" "$SUPPORT/assets"
 ln -sfn "$RES/mods/packages" "$SUPPORT/mods/packages"
@@ -150,6 +165,13 @@ STATUS=$?
 # The game refuses to start without all six games ([remix] in the log; it showed which are missing):
 # forget the folder, so the next launch asks for one again.
 [ "$STATUS" -eq 1 ] && grep -q '^\[remix\]' "$SUPPORT/last-run.log" && rm -f "$SUPPORT/rom-dir"
+# Files of another version of Mega Man 9 / 10 stop the game before it starts: say so.
+if [ "$STATUS" -eq 2 ]; then
+    for n in 9 10; do
+        grep -q "^\[crossover\] no usable Mega Man $n stage files" "$SUPPORT/last-run.log" &&
+            alert "The Mega Man $n files could not be used (they must be from the USA WiiWare version). Move the mm$n-files folder away to play without them."
+    done
+fi
 exit "$STATUS"
 EOF
 chmod +x "$C/MacOS/launch"
@@ -213,7 +235,9 @@ $NAME (macOS $MINOS or later, $(uname -m))
 
 Drag the app to Applications. The first launch asks for the folder that holds your
 Mega Man 1-6 (USA) .nes ROMs (all six are required).
-No ROM data is included.
+Mega Man 9 and 10 are optional: put your own unpacked WiiWare files in folders named
+mm9-files and mm10-files (each with game/ and dlc/ inside) in your home folder.
+No game data is included.
 
 The app is not notarized: the first time, right-click it and choose Open (or allow it in
 System Settings > Privacy & Security).
