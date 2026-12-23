@@ -724,10 +724,12 @@ static void mini_cells10(int s)
         for (int q = 0; q < 2; ++q) { add_alt_at(s, 5, 7 + q, 3, M10_SW_GOAL, 0x15Au + (unsigned)q); add_alt_at(s, 16, 7 + q, 3, M10_SW_GOAL, 0x16Au + (unsigned)q); }
         for (int y = 10; y < 13; ++y) { add_alt_at(s, 16, 14, y, M10_SW_EXIT, 0); add_alt_at(s, 16, 15, y, M10_SW_EXIT, 0); add_alt_at(s, 17, 0, y, M10_SW_EXIT, 0); }
     }
-    for (int q = 0; s == MM10 + 4 && q < 4; ++q) {
-        add_alt_at(s, 12, 6 + q, 13, M10_SW_EXIT, 0x194u + (unsigned)q);
-        add_alt_at(s, 12, 6 + q, 14, M10_SW_EXIT, 0x19Cu + (unsigned)q); add_alt_at(s, 12, 6 + q, 15, M10_SW_EXIT, 0x19Cu + (unsigned)q);
-        add_alt_at(s, 13, 6 + q, 0, M10_SW_EXIT, 0x19Cu + (unsigned)q);
+    const int wily2 = s == MM10 + 9, bp = wily2 ? 13 : 12;
+    const unsigned b0 = wily2 ? 0xB4 : 0x194;            /* (Wily 2's second bulb: $B4-$B7 / $BC-$BF) */
+    for (int q = 0; (wily2 || s == MM10 + 4) && q < 4; ++q) {
+        add_alt_at(s, bp, 6 + q, 13, M10_SW_EXIT, b0 + (unsigned)q);
+        add_alt_at(s, bp, 6 + q, 14, M10_SW_EXIT, b0 + 8u + (unsigned)q); add_alt_at(s, bp, 6 + q, 15, M10_SW_EXIT, b0 + 8u + (unsigned)q);
+        add_alt_at(s, bp + 1, 6 + q, 0, M10_SW_EXIT, b0 + 8u + (unsigned)q);
     }
 }
 /* [MM10] Blade Man's stage: the four blocks for the Commando Bomb (objects 02050F00-3, tables $80303640 / $80303688): the map
@@ -830,8 +832,7 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
     const int n = s - MM10, side = x == 0 || x == 15;
     if (n >= 8 && (k_route[s].door_page < 0 || p < k_route[s].door_page))   /* Wily's castle: $10-$1F, $30-$3F, $50-$57 in a floor, on Wily 3 $50-$53, $C0-$C7, $E0-$E7 at a side too */
         return side ? (b >= 0x10 && b <= 0x1B) || (b >= 0x30 && b <= 0x3F) || (n == 10 && ((b >= 0xC0 && b <= 0xC7) || (b >= 0x50 && b <= 0x53) || (b >= 0xE0 && b <= 0xE7))) :
-               (y > 13 || y < 2) && ((b >= 0x10 && b <= 0x1F) || (b >= 0x50 && b <= 0x57)) ||
-               (y > 12 && ((n == 9 && ((b >= 0xB0 && b <= 0xB3) || (b >= 0xB8 && b <= 0xBB)))));   /* the way down from a mini-boss */
+               (y > 13 || y < 2) && ((b >= 0x10 && b <= 0x1F) || (b >= 0x50 && b <= 0x57));
     if (k_route[s].door_page >= 0 && p >= k_route[s].door_page) return 0;
     if (n == 7 && side && (p == 8 || p == 9 || p == 10)) return b >= 0x30 && b <= 0x3B;
     if (n == 4 && (p == 11 || p == 12)) return y > 13 || !y ? b >= 0x30 && b <= 0x33 : y == 1 && b >= 0x34 && b <= 0x37;
@@ -1119,7 +1120,7 @@ static int build_stage(int s)
                 }
                 /* [MM10] a mini-boss's shutters (blocks $10-$1B at a side, $30-$3B on Solar Man's stage; $30-$37, $50-$53 in a floor): but for
                  * the boss doors: switch cells, mm6_e10_mini.h opens them */
-                if (s > MM10 && shutter10(s, p, x, y, b)) { if (s < MM10 + 8) add_alt_at(s, p, x, y, M9_SW_SHUT, 0); else c->attr &= M9_WATER; }
+                if (s > MM10 && shutter10(s, p, x, y, b)) { if (s != MM10 + 11) add_alt_at(s, p, x, y, M9_SW_SHUT, 0); else c->attr &= M9_WATER; }   /* (Wily 4 has none that move) */
                 block9[p][y][x] = b;
                 used9[p][y][x] = 0;
                 int pal = -1;

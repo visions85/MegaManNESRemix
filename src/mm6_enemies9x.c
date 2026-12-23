@@ -1155,7 +1155,11 @@ static int build_(int s)
         o->screen = mini[i].page; o->x = mini[i].x; o->y = mini[i].y; o->type = mini[i].type;
         if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
         kadd(&on[mini[i].page], t);
-        for (int q = 0; mini[i].type == T_BULB10 && q < NTYPE; ++q) if (k_type[q].type == T_BOONE10 && kind_of[q] >= 0) kadd(&on[mini[i].page], q);   /* (its steps) */
+        for (int q = 0; mini[i].type == T_BULB10 && q < NTYPE; ++q) {   /* (its steps) */
+            if (k_type[q].type != T_BOONE10) continue;
+            if (kind_of[q] < 0) { kind_of[q] = (int)s_nk; if (!make_kind(s, q, ids[q], &nid[q])) return 0; }
+            kadd(&on[mini[i].page], q);
+        }
     }
     if (!g->nobj && s < 13) return 0;                 /* [E9] an Endless arena or quiet segment may have none */
     for (int t = 0; t < NTYPE; ++t) {                    /* the Robot Master: MM6's intro puts him in the last room */

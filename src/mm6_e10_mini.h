@@ -8,6 +8,7 @@
 #ifdef E10_MINI                                          /* {stage, page, kind, x, y} */
     {MM6X_X9_MM10 + 5, 5, T_GOAL10, 128, 80}, {MM6X_X9_MM10 + 5, 16, T_GOAL10, 128, 80}, {MM6X_X9_MM10 + 7, 9, T_FIRE10, 128, 120},
     {MM6X_X9_MM10 + 4, 12, T_BULB10, 128, 76},
+    {MM6X_X9_MM10 + 9, 8, T_FIRE10, 128, 120}, {MM6X_X9_MM10 + 9, 13, T_BULB10, 128, 76},   /* Wily 2's */
 #endif
 #ifdef E10_MAPS
     {T_GOAL10, 0, {0, 0, 14, 15, 1, 13}}, {T_GOAL10, 1, {0, 0, 0, 0, 0, 13, 13, 15, 15}}, {T_GOAL10, 3, {0, 0, 14, 15, 1, 13}},
@@ -56,41 +57,50 @@ static int mini_cell(int k, int x, int y, int group, int on)   /* 1: it was the 
     if (on) mm6_crossover_switch(k, i); else mm6_crossover_unswitch(k, i);
     return 1;
 }
-/* A shutter between page p and p + 1: 4 cells wide in p's floor from column at on (vert), or 4 high in its right edge from row at on.
+/* A shutter between page p and to (the next, but for Wily 1's second archive): 4 cells wide in p's floor from column at on (vert), or 4 high in its right edge from row at on.
  * One step every 4 frames; all: at once. */
-static void mini_gate(int k, int p, int vert, int at, int open, int all)
+static void mini_gate(int k, int p, int to, int vert, int at, int open, int all)
 {
     if (!all && R(0xF3) & 3) return;
     for (int c = 0; c < 4; ++c) {
-        const int i = at + (vert || !open ? c : 3 - c), a = p * 256 + 16 * i + 8, b = 16 * i + 8;   /* (one in a wall opens from below) */
+        const int i = at + (vert || !open ? c : 3 - c), a = p * 256 + 16 * i + 8, a2 = to * 256 + 16 * i + 8, b = 16 * i + 8;   /* (one in a wall opens from below) */
         int n;
-        if (vert) n = mini_cell(k, a, 0xE8, M9_SW_SHUT, open) | mini_cell(k, a, 0xF0 - 1, M9_SW_SHUT, open) | mini_cell(k, a + 256, 8, M9_SW_SHUT, open) | mini_cell(k, a + 256, 24, M9_SW_SHUT, open);
-        else n = mini_cell(k, p * 256 + 0xF8, b, M9_SW_SHUT, open) | mini_cell(k, p * 256 + 0x108, b, M9_SW_SHUT, open);
+        if (vert) n = mini_cell(k, a, 0xE8, M9_SW_SHUT, open) | mini_cell(k, a, 0xF0 - 1, M9_SW_SHUT, open) | mini_cell(k, a2, 8, M9_SW_SHUT, open) | mini_cell(k, a2, 24, M9_SW_SHUT, open);
+        else n = mini_cell(k, p * 256 + 0xF8, b, M9_SW_SHUT, open) | mini_cell(k, to * 256 + 8, b, M9_SW_SHUT, open);
         if (!n) continue;
         if (!c) SFX10(SE10_EM_SHUTTER, SE9_SHUTTER, 0x30);
         if (!all) return;
     }
 }
+/* room: the page of the pair with a boss who keeps him in (0 none) */
+static const struct { uint8_t st, page, to, vert, at, room; } k_gate10[] = {
+    {4, 11, 12, 1, 1, 0}, {5, 4, 5, 1, 6, 0}, {5, 15, 16, 1, 6, 0}, {7, 8, 9, 0, 9, 9}, {7, 9, 10, 0, 9, 9},
+    {8, 3, 4, 0, 9, 4}, {8, 4, 5, 0, 9, 4}, {8, 26, 30, 1, 6, 0}, {8, 43, 44, 0, 9, 0}, {8, 44, 45, 0, 9, 45},   /* Wily's castle */
+    {9, 7, 8, 0, 9, 8}, {9, 8, 9, 0, 9, 8}, {9, 12, 13, 1, 1, 0}, {9, 28, 29, 0, 9, 0}, {9, 29, 30, 1, 6, 0},
+    {10, 2, 3, 0, 9, 0}, {10, 9, 10, 0, 6, 0}, {10, 21, 22, 0, 9, 0}, {10, 29, 30, 0, 3, 0}, {10, 33, 34, 0, 9, 0}, {10, 34, 35, 1, 6, 0},
+    {12, 13, 14, 1, 6, 0}, {12, 14, 15, 1, 6, 0},
+};
 static void mini_tick(int k, int st)
 {
-    static const struct { uint8_t st, page, vert, at; } g[] = {{4, 11, 1, 1}, {5, 4, 1, 6}, {5, 15, 1, 6}, {7, 8, 0, 9}, {7, 9, 0, 9}};
-    if (st != 4 && st != 5 && st != 7) return;
+    if (st != 4 && st != 5 && (st < 7 || st > 12 || st == 11)) return;
     if (!en_player_placed()) {                           /* a restart: MM10 loads its map again */
         mm6_crossover_unswitch_group(k, M10_SW_EXIT); mm6_crossover_unswitch_group(k, M10_SW_GOAL); mm6_crossover_unswitch_group(k, M9_SW_SHUT);
-        if (st == 7) sram()[MINI_DONE] = 0;
+        if (st == 7 || st == 9) sram()[MINI_DONE] = 0;
         return;
     }
     if (!pl_alive() || R(O_YPAGE) || R(0x58) || R(0xF9)) return;
-    const int p = R(O_XPAGE), x = R(O_X), y = R(O_Y);
-    for (unsigned i = 0; i < sizeof g / sizeof g[0]; ++i) {
-        if (g[i].st != st || (p != g[i].page && p != g[i].page + 1)) continue;
-        if (g[i].vert) {
-            const int c = 16 * g[i].at + 32, near = p == g[i].page && y >= 0xB8 && abs(x - c) <= 40;
-            if (p == g[i].page) mini_gate(k, p, 1, g[i].at, near, near && y > 0xD8);   /* (falling: the rest at once, a closed cell below would crush him) */
-            else if (y >= 0x38 && y < 0xE0) mini_gate(k, g[i].page, 1, g[i].at, 0, 0);
+    const int p = R(O_XPAGE), x = R(O_X), y = R(O_Y), archive = st == 8 && sram()[13] == 1;   /* (mm6_c10_archive.h: ARM_ON) */
+    for (unsigned i = 0; i < sizeof k_gate10 / sizeof k_gate10[0]; ++i) {
+        const int a = k_gate10[i].page, b = k_gate10[i].to, at = k_gate10[i].at, room = k_gate10[i].room;
+        if (k_gate10[i].st != st || (p != a && p != b)) continue;
+        if (k_gate10[i].vert) {
+            const int c = 16 * at + 32, near = p == a && y >= 0xB8 && abs(x - c) <= 40;
+            if (p == a) mini_gate(k, a, b, 1, at, near, near && y > 0xD8);   /* (falling: the rest at once, a closed cell below would crush him) */
+            else if (y >= 0x38 && y < 0xE0) mini_gate(k, a, b, 1, at, 0, 0);
         } else {
-            const int near = p == g[i].page ? x >= 0xD0 : x < 0x20, held = (g[i].page == 9 || p == 9) && !(sram()[MINI_DONE]) && mini_slot(T_FIRE10) >= 0 && (g[i].page == 9 || x >= 0x20);
-            mini_gate(k, g[i].page, 0, g[i].at, near && !held, 0);
+            const int near = (p == a ? x >= 0xD0 : x < 0x20) && abs(y - 16 * at - 40) <= 56;   /* (not from the floor above) */
+            const int held = p == room && room && (archive || (st != 8 && !sram()[MINI_DONE] && mini_slot(T_FIRE10) >= 0 && (a == room || x >= 0x20)));
+            mini_gate(k, a, b, 0, at, near && !held, 0);
         }
     }
 }
@@ -506,7 +516,8 @@ static void ai_fire10(Obj *o)
 enum { BH_INIT, BH_ENTER, BH_WAIT, BH_LIT, BH_BOLTS, BH_DIE, BH_BROKEN,
        BR_BELTS = 0x80, BR_CHARGE = 0x90, BR_ACROSS, BR_CHARGE_L = 0x9F, BR_ROCK = 0xA0, BR_JELLY = 0xB0, BR_JFLY, BR_JREST, BR_JELLY_L = 0xBF, BR_BOLT = 0xC0, BR_BRUN };
 enum { BL_DARK, BL_DIM, BL_FULL, BP_EYES = 4, BP_BODY = 8, BP_BROKEN = 16 };
-enum { BP_W = 224, BP_H = 192, BP_X = 16, BP_Y = 32, BP_BELT = 16, BP_PAGE = 12 };   /* the picture's left top on the page; codes from BP_BELT on: the belts' */
+enum { BP_W = 224, BP_H = 192, BP_X = 16, BP_Y = 32, BP_BELT = 16 };   /* the picture's left top on the page; codes from BP_BELT on: the belts' */
+static int bulb_page(int s) { return s == MM6X_X9_MM10 + 9 ? 13 : 12; }   /* (Sheep Man's stage; Wily 2) */
 static uint8_t s_bpart[8][BP_H][BP_W], s_bpic[BP_H][BP_W], s_bnes[3][BP_BELT + 6];   /* frames 0-4, 17-19; as it is now; the codes' colours by BL_* */
 static int s_bmade, s_bkey = -1, s_bwant;                /* as s_fmade; the picture in s_bpic; the one to draw: aux | the belts' frames << 8, << 10 */
 static int bulb_pictures(void)
@@ -563,16 +574,25 @@ static void bulb_clear(int s, int page)                  /* the room as it was *
 }
 static void bulb_draw(int s, int page)
 {
-    if (page != BP_PAGE || mini_slot(T_BULB10) < 0) { bulb_clear(s, page); return; }
+    if (page != bulb_page(s) || mini_slot(T_BULB10) < 0) { bulb_clear(s, page); return; }
     if (R(0x56) || !bulb_pictures()) return;
     bulb_compose(s_bwant);
     const uint8_t *pal = mm6x9_page_palette(s, page);
-    static const int rr[3] = {1, 3, 0};
+    static const int k_rr1[3] = {1, 3, 0}, k_rr2[3] = {2, 1, 3};
+    const int *rr = k_rr1;
     uint8_t c3[3][3];
     for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k) c3[i][k] = pal[4 * rr[i] + 1 + k];
-    c3[0][0] = s_bnes[BL_FULL][7];
-    mm6x9_lend_rows(page, 1u << 1);
-    put_colours(0x0365, c3[0]);
+    if (page == 13) {                                    /* (Wily 2: the belts are row 2; the room leaves 1 and 3 free: the greens; pale yellow, white and green) */
+        rr = k_rr2;
+        for (int k = 0; k < 3; ++k) { c3[0][k] = pal[9 + k]; c3[2][k] = s_bnes[BL_FULL][7 + k]; }
+        c3[1][0] = 0x09; c3[1][1] = 0x0B; c3[1][2] = 0x1B;
+        mm6x9_lend_rows(page, 1u << 1 | 1u << 3);
+        put_colours(0x0365, c3[1]); put_colours(0x036D, c3[2]);
+    } else {
+        c3[0][0] = s_bnes[BL_FULL][7];
+        mm6x9_lend_rows(page, 1u << 1);
+        put_colours(0x0365, c3[0]);
+    }
     const BgPic b = {s_bpic[0], s_bnes[s_bwant & 3], BP_W, BP_H, BP_BELT + 6, 1};
     bg_pic(s, page, page * 256 + BP_X, BP_Y, &b, 3, rr, (const uint8_t (*)[3])c3);
 }
@@ -690,9 +710,10 @@ static void bulb_part(Obj *o)
 }
 static void bulb_open(int k)
 {
+    const int page = bulb_page(mm6x_x9_stage(k));
     for (int x = 6; x < 10; ++x) {
-        for (int y = 13; y < 16; ++y) mini_cell(k, BP_PAGE * 256 + x * 16 + 8, y * 16 + 8 - (y == 15), M10_SW_EXIT, 1);
-        mini_cell(k, (BP_PAGE + 1) * 256 + x * 16 + 8, 8, M10_SW_EXIT, 1);
+        for (int y = 13; y < 16; ++y) mini_cell(k, page * 256 + x * 16 + 8, y * 16 + 8 - (y == 15), M10_SW_EXIT, 1);
+        mini_cell(k, (page + 1) * 256 + x * 16 + 8, 8, M10_SW_EXIT, 1);
     }
 }
 static void ai_bulb10(Obj *o)
