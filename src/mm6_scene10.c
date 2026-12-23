@@ -28,7 +28,7 @@
 void mm6_view_overlay_scene9(int on);                                /* mm6_view.c */
 
 enum { PH_OFF, PH_PENDING, PH_RUN, PH_FIN, PH_SELECT };
-enum { SS_VERSION = 1 };
+enum { SS_VERSION = 2 };
 static struct {
     uint8_t version, phase, scene, arg, saved[9];
     uint32_t frames;
@@ -40,11 +40,11 @@ static int s_on, s_loaded;
 static int trace(void) { static int v = -1; if (v < 0) v = getenv("MM6_SCENE10_TRACE") != NULL; return v; }
 
 /* ---- the files ------------------------------------------------------------------------------------ */
-enum { FILES = 7, TEXTS = 6 };
+enum { FILES = 9, TEXTS = 8 };
 static const struct { const char *name; uint32_t size, fnv; int slot; } k_file[FILES] = {
     {"wily_c00.bin", 50056, 0xE6D092A3, F10_MAP}, {"dm02.bin", 35040, 0xA99B293D, F10_LAB}, {"dm04.bin", 18512, 0x9CB9F5CE, F10_SPACE},
     {"dm04_txt_en.bin", 6384, 0xB313E60C, F10_DAYS}, {"staff00_w.bin", 101828, 0xFB5B7D7E, F10_ROLL}, {"font_pal.bin", 1000, 0x9B7FC5E0, F10_FONT},
-    {"m_demo01_en.bin", 3439, 0x8842D63B, -1}};
+    {"dm01.bin", 35688, 0x2379F53E, F10_FOUR}, {"dm03.bin", 3744, 0xA9D4EF9B, F10_CURE}, {"m_demo01_en.bin", 3439, 0x8842D63B, -1}};
 static uint8_t *s_file[FILES];
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
@@ -231,16 +231,18 @@ int mm6_scene10_begin(int scene, int arg)
 {
     static int qa_done;
     const char *qa = getenv("MM6_SCENE10");
-    if (!ready() || cyc_mod_isolated() || scene < MM6_SCENE10_MAP || scene > MM6_SCENE10_ENDING) return 0;
+    if (!ready() || cyc_mod_isolated() || scene < MM6_SCENE10_MAP || scene > MM6_SCENE10_CURE) return 0;
     memset(&S, 0, sizeof S);
-    S.phase = PH_PENDING; S.scene = (uint8_t)scene; S.arg = (uint8_t)(scene == MM6_SCENE10_MAP && arg >= 0 && arg < 5 ? arg : 0);
-    S.e.part = (uint8_t)(scene == MM6_SCENE10_ENDING ? (arg == 1 ? P10_PROTO : P10_MEGA) : P10_BASE);
+    S.phase = PH_PENDING; S.scene = (uint8_t)scene; S.arg = (uint8_t)(scene == MM6_SCENE10_MAP && arg >= 0 && arg < 5 ? arg : scene == MM6_SCENE10_STORY && arg == 1);
+    S.e.part = (uint8_t)(scene == MM6_SCENE10_ENDING ? (arg == 1 ? P10_PROTO : P10_MEGA) : scene == MM6_SCENE10_FOUR ? P10_FOUR : scene == MM6_SCENE10_CURE ? P10_CURE : arg == 1 ? P10_CITY : P10_BASE);
     if (qa && *qa && !qa_done) {
         const int n = strchr(qa, ':') ? atoi(strchr(qa, ':') + 1) : 0;
         qa_done = 1;
         S.arg = 0;
         if (!strncmp(qa, "map:", 4)) { S.scene = MM6_SCENE10_MAP; S.arg = (uint8_t)(n >= 0 && n < 5 ? n : 0); }
         else if (!strncmp(qa, "story:", 6)) { S.scene = MM6_SCENE10_STORY; S.e.part = (uint8_t)(P10_BASE + (n > 0 && n < 3 ? n : 0)); }
+        else if (!strcmp(qa, "four")) { S.scene = MM6_SCENE10_FOUR; S.e.part = P10_FOUR; }
+        else if (!strcmp(qa, "cure")) { S.scene = MM6_SCENE10_CURE; S.e.part = P10_CURE; }
         else { S.scene = MM6_SCENE10_ENDING; S.e.part = !strcmp(qa, "days") ? P10_DAYS : !strcmp(qa, "roll") ? P10_ROLL : !strcmp(qa, "proto") ? P10_PROTO : P10_MEGA; }
     }
     return 1;
@@ -252,11 +254,12 @@ static int scene_step(uint8_t held, uint8_t pressed)                 /* 1 = the 
     const int p = S.e.part;
     if (trace()) fprintf(stderr, "[scene10] part %d over at frame %u\n", p, (unsigned)S.frames);
     if (S.scene == MM6_SCENE10_STORY) {
-        if (p >= P10_MEGA - 1 || S.e.quit) { S.scene = MM6_SCENE10_MAP; S.clock = 0; mm6_s10_song(-1); }   /* START: all of it, to the map */
+        if (p >= P10_LAB || S.arg || S.e.quit) { S.scene = MM6_SCENE10_MAP; S.arg = 0; S.clock = 0; mm6_s10_song(-1); }   /* START: all of it, to the map */
         else mm6_e10_start(&S.e, p + 1);
         return 0;
     }
-    if (p == P10_ROLL) return 1;
+    if (p == P10_CURE) { S.scene = MM6_SCENE10_MAP; S.arg = 1; S.clock = 0; mm6_s10_song(-1); return 0; }
+    if (p == P10_ROLL || p == P10_FOUR) return 1;
     mm6_e10_start(&S.e, p == P10_DAYS ? P10_ROLL : P10_DAYS);
     return 0;
 }
@@ -358,7 +361,7 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len != (int)sizeof S || in[0] != SS_VERSION || in[1] > PH_SELECT || in[2] > MM6_SCENE10_ENDING || in[3] > 4) return 0;
+    if (!in || len != (int)sizeof S || in[0] != SS_VERSION || in[1] > PH_SELECT || in[2] > MM6_SCENE10_CURE || in[3] > 4) return 0;
     End10 e;
     uint32_t clock;
     memcpy(&clock, in + ((uint8_t *)&S.clock - (uint8_t *)&S), sizeof clock);

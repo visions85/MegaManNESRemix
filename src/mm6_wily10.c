@@ -21,6 +21,9 @@
 #define W5 (MM6X_WILY10_FIRST + 4)
 #define F_CLEAR 0x80
 #define F_STORY 0x40                                     /* flags: the story before the castle was shown */
+#define F_FOUR 0x10                                      /* ... the scene after four masters */
+#define F_CURE 0x20                                      /* ... Proto Man's illness, after Wily 1 */
+#define F_SCENES (F_STORY | F_FOUR | F_CURE)
 #define MAP_51 0x0C
 #define REACHED 7                                        /* flags: the stage reached */
 
@@ -44,8 +47,8 @@ uint8_t mm6_wily10_flags(void) { return S.flags; }
 uint8_t mm6_wily10_refights(void) { return S.refights; }
 void mm6_wily10_set_progress(uint8_t beaten, uint8_t flags, uint8_t refights)
 {
-    S.beaten = beaten & 31; S.flags = (uint8_t)(flags & (F_CLEAR | F_STORY | REACHED)); S.refights = refights;
-    if ((S.flags & REACHED) > W5 - W1) S.flags &= F_CLEAR | F_STORY;
+    S.beaten = beaten & 31; S.flags = (uint8_t)(flags & (F_CLEAR | F_SCENES | REACHED)); S.refights = refights;
+    if ((S.flags & REACHED) > W5 - W1) S.flags &= F_CLEAR | F_SCENES;
 }
 void mm6_wily10_set_refights(uint8_t mask) { S.refights = mask; }
 int mm6_wily10_cleared(void) { return (S.flags & F_CLEAR) != 0; }
@@ -66,14 +69,30 @@ int mm6_wily10_cell_stage(int cell)
 }
 static void reached(int k)
 {
-    S.flags = (uint8_t)((S.flags & (F_CLEAR | F_STORY)) | (k - W1));
+    S.flags = (uint8_t)((S.flags & (F_CLEAR | F_SCENES)) | (k - W1));
     mm6_save_write();
+}
+static int before_wily2(void)                            /* Wily 1 is beaten: Proto Man's illness first, once (MM10: nine stages cleared, $8004D04C) */
+{
+    if (S.flags & (F_CURE | F_CLEAR) || !mm6_scene10_begin(MM6_SCENE10_CURE, 0)) return 0;
+    S.flags |= F_CURE; mm6_save_write();
+    return 1;
+}
+uint8_t mm6_wily10_before_stage(void)                    /* a Robot Master's stage is chosen: MM10's scene after four of them ($8004CE7C), once */
+{
+    const char *qa = getenv("MM6_MM10_WON");              /* QA: these masters are beaten (hex) */
+    const int m = qa ? (int)strtol(qa, NULL, 16) : mm6_weapons_mm10();
+    int n = 0;
+    for (int i = 0; i < 8; ++i) n += m >> i & 1;
+    if (!s_on || n < 4 || n > 7 || S.flags & (F_FOUR | F_CLEAR) || !mm6_scene10_begin(MM6_SCENE10_FOUR, 0)) return 0;
+    S.flags |= F_FOUR; S.map = 1; mm6_save_write();
+    return MAP_51;
 }
 uint8_t mm6_wily10_enter(int k)
 {
     S.live = S.warp = 0; S.down = 0;
-    const int story = k == W1 && !S.beaten && !(S.flags & (F_CLEAR | F_STORY)) && !mm6_char_proto();   /* (Proto Man has no part in it) */
-    S.map = (uint8_t)mm6_scene10_begin(story ? MM6_SCENE10_STORY : MM6_SCENE10_MAP, k - W1);
+    const int story = k == W1 && !S.beaten && !(S.flags & (F_CLEAR | F_STORY));
+    S.map = (uint8_t)(story ? mm6_scene10_begin(MM6_SCENE10_STORY, mm6_char_proto()) : (k == W1 + 1 && before_wily2()) || mm6_scene10_begin(MM6_SCENE10_MAP, k - W1));
     if (S.map && story) { S.flags |= F_STORY; mm6_save_write(); }   /* once */
     return S.map ? MAP_51 : 0;
 }
@@ -115,7 +134,7 @@ int mm6_wily10_result(void)
     int nk = k + 1;
     while (nk <= W5 && !mm6_crossover_stage_ready(nk)) ++nk;
     if (nk > W5) {                                       /* the castle is cleared: from Wily 1 next time */
-        S.flags = F_CLEAR | F_STORY; S.refights = 0;
+        S.flags = F_CLEAR | F_SCENES; S.refights = 0;
         mm6_save_write();
         fprintf(stderr, "[wily10] castle cleared\n");
         if (mm6_scene10_begin(MM6_SCENE10_ENDING, mm6_char_proto())) { W_(0x51, MAP_51); W_(0xF0, 4); return 0; }   /* then MM10's select page */
@@ -130,7 +149,7 @@ int mm6_wily10_result(void)
     S.frames = 0; S.stage = (uint8_t)nk;
     for (int i = 0; i < 64 && mm6_weapons_refill_all(1); ++i) mm6_weapons_refill_all(0);
     reached(nk);
-    if (mm6_scene10_begin(MM6_SCENE10_MAP, nk - W1)) { S.map = 1; W_(0x51, MAP_51); W_(0xF0, 4); return 0; }
+    if ((nk == W1 + 1 && before_wily2()) || mm6_scene10_begin(MM6_SCENE10_MAP, nk - W1)) { S.map = 1; W_(0x51, MAP_51); W_(0xF0, 4); return 0; }
     W_(0xF0, 2);                                         /* MM6's death exit: CD4C loads at page $0684, no life lost */
     return 0;
 }

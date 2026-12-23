@@ -1,6 +1,6 @@
 /* [MM10] Mega Man 10's story before the castle, its ending and its staff roll (mm6_scene10.h; tools/crossover/mm10/CASTLE_map.md).
  *
- * Scenes with actors are lists of steps ($800452B4 the base, $80045AE0 the city, $800460F0 the lab, $80047C5C Mega Man's
+ * Scenes with actors are lists of steps ($80044DFC after four masters, $80046E18 Proto Man is ill, $800452B4 the base, $80045AE0 the city, $800460F0 the lab, $80047C5C Mega Man's
  * ending, $80048144 Proto Man's); "a few days later" ($80048B3C) and the staff roll ($8005346C) follow from their clocks.
  * Messages wait for A, B or START's skip as in MM10; START ends a scene (the whole story, or this part of the ending). */
 #include "mm6_scene10_int.h"
@@ -13,7 +13,7 @@ enum { BTN_A = 0x80, BTN_B = 0x40, BTN_START = 0x10 };
 enum { SET_FX = 0, SET_WILY = 0x91, SET_TITLE = 0xA3, SET_BAND = 0xB3 };
 static const uint8_t k_set[A10_COUNT] = {0x89, 0x8C, 0x8D, 0x88, SET_WILY, 0x8A, 0x9B};      /* $80310DC4 */
 
-enum { PIC_NONE, PIC_BASE, PIC_LOGO, PIC_CITY, PIC_NEWS, PIC_CLOSE, PIC_SPACE, PIC_COUNT };
+enum { PIC_NONE, PIC_BASE, PIC_LOGO, PIC_CITY, PIC_NEWS, PIC_CLOSE, PIC_SPACE, PIC_TV, PIC_TV2, PIC_CASTLE, PIC_COUNT };
 enum { O_PIC, O_IN, O_OUT, O_WAIT, O_PUT, O_WALK, O_FALL, O_BEAM_IN, O_BEAM_OUT, O_FREE, O_PAST, O_POSE, O_OVER, O_GONE, O_HIDE,
        O_SAY, O_TYPED, O_MORE, O_READ, O_SONG, O_FADE_SONG, O_SFX, O_END };
 #define R_ 0x80                                                      /* he looks right */
@@ -45,12 +45,24 @@ static const Step10 k_lab[] = {
     {O_POSE, A10_MEGA, 4, 0, 0}, {O_SFX, 0, 0, SE10_RECOVERY, 0}, {O_OVER, A10_MEGA, 0, 0, 0}, WAIT(30), {O_SONG, 0, 0, 244, 0}, {O_POSE, A10_MEGA, 0, 0, 0},
     TALK(A10_LIGHT, R_, 22), READ, TALK(A10_AUTO, 0, 23), READ, SAY(24),
     {O_BEAM_OUT, A10_MEGA, 0, 0, 0}, {O_FREE, A10_MEGA, 0, 0, 0}, {O_FADE_SONG, 0, 0, 60, 0}, {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}};
+static const Step10 k_four[] = {                                        /* (the songs' and sounds' numbers are the sound archive's) */
+    {O_SONG, 0, 0, 244, 0}, {O_PIC, 0, PIC_TV, 0, 0}, {O_IN, 0, 0, 0, 0}, SAY(0), SAY(1), SAY(2), SAY(3), SAY(4), {O_OUT, 0, 0, 0, 0},
+    {O_PIC, 0, PIC_TV2, 0, 0}, {O_IN, 0, 0, 0, 0}, SAY(5), SAY(6), SAY(7), {O_FADE_SONG, 0, 0, 60, 0}, {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}};
+static const Step10 k_cure[] = {
+    {O_PIC, 0, PIC_CASTLE, 0, 0}, {O_PUT, A10_MEGA, R_, -8, 142}, {O_PUT, A10_PROTO, R_, -52, 142}, {O_WALK, A10_MEGA, 1, 208, 0x160}, {O_WALK, A10_PROTO, 1, 128, 0x160},
+    {O_IN, 0, 0, 0, 0}, {O_FREE, A10_PROTO, 0, 0, 0}, {O_POSE, A10_PROTO, 2 | R_, 0, 0}, {O_SONG, 0, 0, 246, 0}, {O_FREE, A10_MEGA, 0, 0, 0}, {O_POSE, A10_MEGA, 0, 0, 0},
+    SAY(25), SAY(26), {O_WALK, A10_MEGA, 1, 132, 0x160}, {O_FREE, A10_MEGA, 0, 0, 0}, {O_POSE, A10_MEGA, 0, 0, 0}, SAY(27), {O_PUT, A10_PILL, 0, 132, 135}, SAY(28),
+    {O_FADE_SONG, 0, 0, 60, 0}, {O_GONE, A10_PILL, 0, 0, 0}, {O_POSE, A10_PROTO, 7 | R_, 0, 0}, WAIT(40),
+    {O_POSE, A10_PROTO, 4 | R_, 0, 0}, {O_SFX, 0, 0, SE10_RECOVERY, 0}, {O_OVER, A10_PROTO, 0, 0, 0}, WAIT(16), {O_SONG, 0, 0, 244, 0}, WAIT(14),
+    {O_WALK, A10_MEGA, 1, 280, 0x160}, WAIT(12), {O_WALK, A10_PROTO, 1, 280, 0x160}, {O_FREE, A10_MEGA, 0, 0, 0}, {O_FADE_SONG, 0, 0, 60, 0},
+    {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}};
 #define BEGS(who, first, wait, more) \
     WAIT(40), {O_PIC, 0, PIC_SPACE, 0, 0}, {O_PUT, A10_WILY, 2, 0xAC, -0x14}, {O_FALL, A10_WILY, 0, 0xA0, 0}, {O_PUT, who, R_, 0x60, 0xA0}, {O_IN, 0, 0, 0, 0}, \
     {O_FREE, A10_WILY, 0, 0, 0}, {O_POSE, A10_WILY, 3, 0, 0}, SAY(first), {O_POSE, A10_WILY, 20, 0, 0}, WAIT(90), {O_WALK, who, 1, 0x98, 0x160}, {O_FREE, who, 0, 0, 0}, \
     {O_POSE, who, R_, 0, 0}, WAIT(wait), {O_POSE, A10_WILY, 4, 0, 0}, WAIT(more), SAY(first + 1), SAY(first + 2), SAY(first + 3), {O_OUT, 0, 0, 0, 0}, {O_END, 0, 0, 0, 0}
 static const Step10 k_mega[] = {BEGS(A10_MEGA, 32, 60, 0)}, k_proto[] = {BEGS(A10_PROTO, 36, 40, 40)};
 static const struct { const Step10 *s; int n; } k_scene[P10_DAYS] = {
+    {k_four, sizeof k_four / sizeof k_four[0]}, {k_cure, sizeof k_cure / sizeof k_cure[0]},
     {k_base, sizeof k_base / sizeof k_base[0]}, {k_city, sizeof k_city / sizeof k_city[0]}, {k_lab, sizeof k_lab / sizeof k_lab[0]},
     {k_mega, sizeof k_mega / sizeof k_mega[0]}, {k_proto, sizeof k_proto / sizeof k_proto[0]}};
 
@@ -213,6 +225,8 @@ static void scene_draw(const End10 *e)
     }
     case PIC_CLOSE: mm6_s9_palette(F10_LAB, 2); mm6_s9_screen(F10_LAB, 9, 2, 0, 0, 0, 0, NULL, 0); break;
     case PIC_SPACE: mm6_s9_palette(F10_SPACE, 0); mm6_s9_screen(F10_SPACE, 0, 0, 0, 0, 0, 0, NULL, 0); break;
+    case PIC_TV: case PIC_TV2: mm6_s9_palette(F10_FOUR, e->pic - PIC_TV); mm6_s9_screen(F10_FOUR, e->pic - PIC_TV, e->pic - PIC_TV, 0, 0, 0, 0, NULL, 0); break;
+    case PIC_CASTLE: mm6_s9_palette(F10_CURE, 0); mm6_s10_colors(F10_CURE, 0, 0, t, 0); mm6_s9_screen(F10_CURE, 0, 0, 0, 0, 0, 0, NULL, 0); break;
     default: break;
     }
     static const uint8_t k_order[A10_COUNT] = {A10_AUTO, A10_LIGHT, A10_ROLL, A10_WILY, A10_PROTO, A10_MEGA, A10_PILL};   /* the last in front */

@@ -3,7 +3,7 @@
 #define MM6_SCENE9_INT_H
 #include <stdint.h>
 enum { F9_MAP, F9_ROOM, F9_ROLL, F9_PAGES, F9_TEXT, F9_FONT, F9_TITLE, F9_MENU, F9_STORY, F9_STXT, F9_SAVE, F9_FILES,   /* [T9] the title's and the story's; [POST] the save screen's */
-       F10_MAP = F9_FILES, F10_LAB, F10_SPACE, F10_DAYS, F10_ROLL, F10_FONT, F10_SLOTS };   /* [MM10] its files, given by mm6_scene10.c */
+       F10_MAP = F9_FILES, F10_LAB, F10_SPACE, F10_DAYS, F10_ROLL, F10_FONT, F10_FOUR, F10_CURE, F10_SLOTS };   /* [MM10] its files, given by mm6_scene10.c */
 enum { P9_LINES = 224, P9_TOP = 8 };
 
 /* ---- drawing: one 256x224 picture a frame, in MM9's colours, from the state alone */

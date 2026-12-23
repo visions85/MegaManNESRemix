@@ -3,14 +3,15 @@
  * calls mm6_scene10_begin and, on a 1, lets MM6 run its castle map ($51 = $0C, $F0 = 4). 0 = no scene (files missing).
  * After the map MM6 loads the stage chosen; after the ending comes the MM10 select page, and the save is written.
  * mm6_scene9.c's hook functions, painter and savestate order call these first.
- * QA: MM6_SCENE10=map:N|story:N|ending|days|roll plays one instead of the first scene asked for (story:N, N 0-2, one of its
+ * QA: MM6_SCENE10=map:N|story:N|four|cure|ending|days|roll plays one instead of the first scene asked for (story:N, N 0-2, one of its
  * three parts and what follows); MM6_SCENE10_SKIP=N starts N frames in; MM6_SCENE10_TRACE=1. */
 #ifndef MM6_SCENE10_H
 #define MM6_SCENE10_H
 #include <stdint.h>
-enum { MM6_SCENE10_MAP = 1, MM6_SCENE10_STORY, MM6_SCENE10_ENDING };
-int mm6_scene10_load(const char *dir);            /* wily_c00, dm02, dm04, dm04_txt_en, staff00_w, m_demo01_en, font_pal (.bin) */
-int mm6_scene10_begin(int scene, int arg);        /* MAP: arg = Wily stage 0-4; STORY: the map of Wily 1 follows; ENDING: arg 1 = Proto Man's */
+enum { MM6_SCENE10_MAP = 1, MM6_SCENE10_STORY, MM6_SCENE10_ENDING, MM6_SCENE10_FOUR, MM6_SCENE10_CURE };
+int mm6_scene10_load(const char *dir);            /* wily_c00, dm01, dm02, dm03, dm04, dm04_txt_en, staff00_w, m_demo01_en, font_pal (.bin) */
+int mm6_scene10_begin(int scene, int arg);        /* MAP: arg = Wily stage 0-4; STORY: the map of Wily 1 follows, arg 1 = Proto Man's (the city only); FOUR: after four
+                                                   * masters, then the stage chosen; CURE: Proto Man's illness, the map of Wily 2 follows; ENDING: arg 1 = Proto Man's */
 int mm6_scene10_active(void);
 int mm6_scene10_wanted(void);                     /* needs mm6_scene2.c's hooks */
 int mm6_scene10_on_map(void);

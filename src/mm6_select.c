@@ -1302,7 +1302,7 @@ static int on_choose(uint16_t addr)
         return 0;
     }
     if (cell_stage(S.page, cell) >= 0 && mm6_crossover_choose(cell_stage(S.page, cell))) {
-        CycModRegs r; cyc_mod_regs(&r); r.a = S.page == PAGE_MM9 && cell == 4 ? mm6_wily9_enter(cell_stage(S.page, cell)) : S.page == PAGE_MM10 && cell == 4 ? mm6_wily10_enter(cell_stage(S.page, cell)) : 0; cyc_mod_set_regs(&r);   /* [MM9] its castle map first */
+        CycModRegs r; cyc_mod_regs(&r); r.a = S.page == PAGE_MM9 && cell == 4 ? mm6_wily9_enter(cell_stage(S.page, cell)) : S.page == PAGE_MM10 && cell == 4 ? mm6_wily10_enter(cell_stage(S.page, cell)) : S.page == PAGE_MM10 ? mm6_wily10_before_stage() : 0; cyc_mod_set_regs(&r);   /* [MM9] its castle map first */
     } else if (S.page == PAGE_MM6 && mm6_crossover_installed()) {
         CycModRegs r; cyc_mod_regs(&r);
         if (r.a == 8 && mm6_exit_fortress_choice(8) != 8) {          /* the MM6 fortress stage reached (mm6_exit.c) */

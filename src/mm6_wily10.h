@@ -12,6 +12,7 @@
 uint8_t mm6_wily10_beaten(void);           /* save: stages cleared, bit i = stage 139 + i */
 uint8_t mm6_wily10_flags(void);            /* save: bits 0-2 the stage reached, 0x80 cleared */
 uint8_t mm6_wily10_refights(void);         /* save: Wily 4's rematches won, bit = the Robot Master's stage slot */
+uint8_t mm6_wily10_before_stage(void);                   /* a Robot Master's stage of MM10 is chosen: the $51 for the scene after four, 0 none */
 void mm6_wily10_set_progress(uint8_t beaten, uint8_t flags, uint8_t refights);
 void mm6_wily10_set_refights(uint8_t mask);
 int mm6_wily10_unlocked(void);
