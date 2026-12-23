@@ -76,6 +76,7 @@
 #include "mm6_options.h"
 #include "mm6_bosses.h"
 #include "mm6_weapons.h"
+#include "mm6_menu_theme.h"
 #include "mm6_tanks.h"
 #include "mm6_shop.h"
 #include "mm6_wily2.h"
@@ -189,9 +190,16 @@ void mm6_save_settings_load(void)
 {
     const char *p = settings_path();
     FILE *f = p ? fopen(p, "r") : NULL;
-    int v;
+    char line[80];
+    int v, c[3];
     if (!f) return;
-    if (fscanf(f, "weapon-sort %d", &v) == 1) mm6_weapons_menu_view(v < 0 ? 0 : v);
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "weapon-sort %d", &v) == 1) mm6_weapons_menu_view(v < 0 ? 0 : v);
+        else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
+            mm6_menu_theme.on = v != 0;
+            for (int i = 0; i < 3; ++i) mm6_menu_theme.rgb[i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
+        }
+    }
     fclose(f);
 }
 void mm6_save_settings_store(void)
@@ -200,6 +208,7 @@ void mm6_save_settings_store(void)
     FILE *f = p ? fopen(p, "w") : NULL;
     if (!f) return;
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
+    fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
     fclose(f);
 }
 static uint8_t sum(const uint8_t *b, int n)

@@ -57,7 +57,7 @@ a third sprite bank pair (WPN_KINDS5_FIRST on). Mega Man's colours are read
 from the MM5 ROM at run time (WpnInfo.pal_off: 01:$854B + 4 * menu cursor).
 The menu icon is one of the weapon's own frames (MM5 draws its menu icons as
 BG tiles of the menu screen, not decoded; Star Crash: one star; Gravity Hold's
-only sprite is a blank tile, so its icon stays empty). MM5 weapons may have several TILE
+only sprite is a blank tile, so it has MM5's icon: OWN_ICONS). MM5 weapons may have several TILE
 SETS of up to 15 tiles each, all loaded at $71-$7F; the weapon file says which
 set is shown (WpnDef.tileset), so sprites that never show together can share
 tile ids:
@@ -136,6 +136,14 @@ WEAPONS3 = [
     (9,  "R.MARINE", ["D9", "DA", "DB", "DC"]),
 ]
 
+# Icons no single frame gives (x, y, tile offset in the weapon's ROM, attribute): MM2's Leaf Shield orbits outside the cell
+# (its leaf four times), Time Stopper's twinkles fill the screen (four of them), Gravity Hold's sprite is blank (MM5's own
+# menu icon: CHR page 205, tiles 2, 3, $12, $13)
+OWN_ICONS = {
+    "L.SHIELD": [(-8, -8, 0x15C00, 0x40), (0, -8, 0x15C00, 0), (-8, 0, 0x15C00, 0xC0), (0, 0, 0x15C00, 0x80)],
+    "T.STOPPR": [(-8, -8, 0x15AC0, 1), (0, 0, 0x15AC0, 1), (0, -8, 0x15AD0, 1), (-8, 0, 0x15AD0, 1)],
+    "G.HOLD": [(-8, -8, 0x73420, 0), (0, -8, 0x73430, 0), (-8, 0, 0x73520, 0), (0, 0, 0x73530, 0)],
+}
 # MM2 items (our weapons 20-22): id -> (menu name, sprite types, merges, icon)
 ITEMS = {
     9:  ("ITEM 1", ["38"], {}, ("38", 0)),
@@ -284,7 +292,9 @@ def main():
                 defines4.append("#define WPN4_ROPE_HOOKED_TILE 0x%02X" % tile_of[0x92])
         # icon: the sprites of one frame, drawn into a 16x16 BG cell at runtime
         first_icon = len(icons)
-        if game == 2:
+        if name in OWN_ICONS:
+            icons += ["{%d,%d,0x%05X,0x%02X}" % q for q in OWN_ICONS[name]]
+        elif game == 2:
             it, ia = icon
             f = w["sprite_types"][it]["frames"]["sequence"][ia]
             for s in f["sprites"]:

@@ -22,4 +22,6 @@ int mm6_options_slot_taken(void);
 void mm6_options_title_frame(uint8_t pressed);
 /* the host's frame_end: apply a change the player made (the mod runtime commits it between frames) */
 void mm6_options_frame_end(void);
+/* [THEME] the menu colour's preview, over the native picture at origin; 1 while it shows (out NULL: only asks) */
+int mm6_options_paint(uint32_t *out, int width, int origin);
 #endif

@@ -7,6 +7,7 @@
  * others are drawn from mm6_weapons.c's strip, in the colours of a cell that is not chosen. Colours are the PPU's own, so
  * the menu's fades hold; what is drawn is kept for the fade out, when the strip is gone. */
 #include "mm6_menu_wide.h"
+#include "mm6_menu_theme.h"
 #include "mm6_coop.h"
 #include "mm6_weapons.h"
 #include "cyc_core.h"
@@ -51,13 +52,14 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
     if (width < MIN_W || width > MAX_W || origin < 0 || origin + 256 > width) return 1;
     for (int y = 0; y < H; ++y) memcpy(src[y], out + y * width + origin, sizeof src[y]);
     const int more = width - 256;
+    const uint32_t border = mm6_menu_theme_border();
     for (int y = 0, k = 0; y < H; ++y) {
         if (y == k_band[k].to) ++k;
         const int a = k_band[k].a, b = k_band[k].b, half = a == b ? more : more / 2;
         uint32_t *o = out + y * width;
         for (int x = 0; x < width; ++x)
             o[x] = src[y][x < a ? x : x < a + half ? a : x < b + half ? x - half : x < b + more ? b : x - more];
-        for (int x = 0; x < 8; ++x) o[x] = cyc_render_color(15);   /* the border (the PPU leaves these black) */
+        for (int x = 0; x < 8; ++x) o[x] = border;   /* the border (the PPU leaves these black) */
     }
     /* the columns: both of the game's among them, moving no further than they have to */
     const Mm6MenuStrip *m = &s_menu;

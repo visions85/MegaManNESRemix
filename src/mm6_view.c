@@ -1,5 +1,7 @@
 /* Immutable character pixels replace only actor0's actual emitted OAM parts. */
 #include "mm6_menu_wide.h"
+#include "mm6_menu_theme.h"
+#include "mm6_options.h"
 #include "mm6_proto.h"
 #include "mm6_bass.h"
 #include "mm6_char.h"
@@ -215,8 +217,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int count=(s_overlay&8) && H==240 && mm6_end9_paint(NULL,0,0);
     int menu=H==240 && mm6_bass_menu_paint(NULL,0,0);
     int wide=H==240 && W>256 && mm6_menu_wide_paint(NULL,0,0);        /* [WIDE] the pause menu over the whole picture */
+    int theme=H==240 && mm6_menu_theme_showing(),options=H==240 && mm6_options_paint(NULL,0,0);   /* [THEME] */
     int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !menu && !wide) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !menu && !wide && !theme && !options) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -230,7 +233,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(count)mm6_end9_paint(out,W,origin);
     if(won)mm6_wget_bass_paint(out,W,origin);
     if(menu)mm6_bass_menu_paint(out,W,origin);
+    if(theme)mm6_menu_theme_paint(out,W,origin);
     if(wide)mm6_menu_wide_paint(out,W,origin);
+    if(options)mm6_options_paint(out,W,origin);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }

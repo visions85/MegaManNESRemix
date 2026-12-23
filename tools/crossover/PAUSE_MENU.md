@@ -4,8 +4,9 @@
 - Two panes. **Weapons**: what START opens. **Items**, to its left: gear, used-up items, Rush (Treble for Bass), tools. LEFT from the first weapon
   goes to the items, RIGHT from the last item back. L, L1 or L2 opens the items (again: their next page), R the weapons (`mm6_host.c` input).
 - Three orders of the weapons: BY GAME (default; every column, a dashed line for a weapon not owned), A-Z and BY TYPE (owned ones only; the
-  types are ours). Set with **SELECT: OPTIONS → GAMEPLAY → WEAPON SORT**. One setting for all slots: `<progress file>.settings`, "weapon-sort N".
+  types are ours). Set with **SELECT: OPTIONS → PAUSE MENU → WEAPON SORT**. One setting for all slots: `<progress file>.settings`, "weapon-sort N".
 - A on a piece of gear puts it on or off; A on Eddie, Guard Up (Treble's too) uses one. START with a Rush item in use opens the weapons; START again keeps it.
+- Leaf Shield, Time Stopper and Gravity Hold have icons since 2026-12-22 (`OWN_ICONS` in `weapons/gen_weapon_data.py`; the last is MM5's own menu icon).
 - Rush and tools have letter plates (RC, RJ, RM, WI, BA, I1-I3, SA, BT, TB): drawings of 16x16 were unreadable.
 - MM6's ten cells ($0688-$0691) hold the two shown columns; the strip opens at 38:9363, before the fade in. The BEAT letters (objects type $50,
   sprite tiles $23-$2D) are hidden while the shown columns are not MM6's.
@@ -15,6 +16,12 @@
 The title's OPTIONS screen over the menu; MM6 waits. Its pictures and palette are put back on leaving. Rows that switch a mod (co-op,
 L/R weapons, no flicker, slowdown, widescreen) are grey there: switching mods starts them all again. Change those on the title. Proto Man is no longer
 a row (user): he is bought in the shop.
+
+## Colour (`src/mm6_menu_theme.c`; user, 2026-12-22)
+OPTIONS → PAUSE MENU → COLOR: ORIGINAL or CUSTOM, then RED, GREEN, BLUE 0-255 (hold Left / Right to run), with a preview; from the title or the pause menu.
+The border takes the colour, the boxes' lines a lighter one; "SELECT: OPTIONS" turns black on a light border. Picture only: MM6's palette ($13 border,
+$23 lines) is not changed, and fades follow it. Kept in the settings file ("menu-color on R G B"), for all slots, not in savestates. Split co-op's own
+menus keep MM6's colour.
 
 ## Widescreen (`src/mm6_menu_wide.c`)
 Picture only: the game still runs its two columns. The 256-pixel picture is stretched at blank columns, the weapon box refilled with
