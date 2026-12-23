@@ -71,6 +71,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_wily4h.h"
 #include "mm6_end9.h"
 #include "mm6_end10.h"
+#include "mm6_endnes.h"
 #include "mm6_wily9h.h"
 #include "mm6_wily10.h"   /* [MM10] */
 #include "mm6_enemies3x.h"
@@ -2529,6 +2530,7 @@ static int on_hurt(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     int stage = s_built ? stage_now() : -1;
+    if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
     uint8_t type = R(O_TYPE + r.y);
     for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)
@@ -2537,7 +2539,7 @@ static int on_hurt(uint16_t addr)
             if (c > 15) W(0x04, c);
             break;
         }
-    const int lv = mm6_end9_level() + mm6_end10_level();                          /* [E9] Endless Attack: MM9 adds its level ($8009A044) */
+    const int lv = mm6_end9_level() + mm6_end10_level() + mm6_endnes_level();                          /* [E9] Endless Attack: MM9 adds its level ($8009A044) */
     if (lv && R(0x04)) W(0x04, R(0x04) + lv > 0x7F ? 0x7F : R(0x04) + lv);
     return 0;
 }

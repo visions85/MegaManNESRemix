@@ -56,6 +56,7 @@ void b2w_lock_register(void);           /* [M] mm6_boss2w.c: the fortress bosses
 #include "mm6_spec10.h"
 #include "mm6_end9.h"   /* [MM9] */
 #include "mm6_end10.h"
+#include "mm6_endnes.h"  /* [EN] */
 #include "mm6_wily9h.h"
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
@@ -201,10 +202,10 @@ void mm6_crossover_frame(uint32_t frame)
      * y page:y, hp, $94 pose, MM5 gravity flip, the stage's page count) for building routes */
     static int pos_log = -1;
     if (pos_log < 0) { const char *e = getenv("MM6_POS_LOG"); pos_log = e && *e == '1'; }
-    if (pos_log && s_current >= 0)
-        fprintf(stderr, "[pos] %u %02X:%02X %02X:%02X hp %02X pose %02X flip %d pages %d\n", frame, cyc_mod_peek(0x046F),
+    if (pos_log)
+        fprintf(stderr, "[pos] %u %02X:%02X %02X:%02X hp %02X pose %02X flip %d pages %d wpn %02X.%d cam %02X:%02X\n", frame, cyc_mod_peek(0x046F),
                 cyc_mod_peek(0x0486), cyc_mod_peek(0x04B4), cyc_mod_peek(0x04CB), cyc_mod_peek(0x03E5),
-                cyc_mod_peek(0x94), en5_flipped(), s_pages[s_current]);
+                cyc_mod_peek(0x94), en5_flipped(), s_current >= 0 ? s_pages[s_current] : 32, cyc_mod_peek(0x0699), mm6_weapons_selected(), cyc_mod_peek(0x57), cyc_mod_peek(0x56));
     switch (s_current < 0 ? 0 : mm6x_game_of(s_current)) {
     case 1:
         mm6x1_frame(s_current); mm4_beam(s_current);
@@ -243,6 +244,7 @@ void mm6_crossover_frame(uint32_t frame)
     mm6_wily9_frame();                                  /* [MM9] its castle: clears, QA */
     mm6_spec10_frame();
     mm6_wily10_frame();                                 /* [MM10] likewise */
+    mm6_endnes_frame();                                 /* [EN] MM1-6's */
     mm6_end10_frame();                                  /* [E10] MM10's */
     mm6_end9_frame();                                   /* [E9] Endless Attack: teleporters, rooms */
     mm6_wily5_frame();                                  /* [S5] MM5 endgame: clears, W3's first pad, QA */
@@ -2274,6 +2276,7 @@ static void enable_modules(void)
     mm6_wily9_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_WILY9_FIRST));   /* [MM9] */
     mm6_spec10_enable(s_installed >= 0 && (mm6_crossover_stage_ready(MM6X_SPEC10_FIRST) || mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + 1) || mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + 2)));   /* [MM10] */
     mm6_wily10_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_WILY10_FIRST));   /* [MM10] */
+    mm6_endnes_enable(s_installed >= 0);                /* [EN] */
     mm6_end10_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_END10_FIRST));   /* [E10] */
     mm6_end9_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_END9_FIRST));   /* [E9] */
     mm6_wily5_enable(s_installed >= 0 && mm6_crossover_has_mm5());   /* [S5] MM5's endgame flow */
@@ -2420,6 +2423,7 @@ void mm6_crossover_register(void)
     mm6_wily9_register();                               /* [MM9] */
     mm6_spec10_register();
     mm6_wily10_register();                              /* [MM10] */
+    mm6_endnes_register();                              /* [EN] */
     mm6_end10_register();
     mm6_end9_register();                                /* [E9] */
     mm6_wily5_register();                               /* [S5] */

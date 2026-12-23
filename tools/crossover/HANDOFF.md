@@ -1338,6 +1338,7 @@ MM4 ROM at run time (offsets in comments). Entry points in `src/mm6_scene4.h` (S
    a deployment target).
 6. **Milestone (user, 2026-12-20): an Endless stage for each game, then a Super Endless.** Model: MM9's Endless
    Attack as ported (`src/mm6_end9.c`, `tools/crossover/mm9/MM9_STAGES.md` "Endless Attack").
+   - **MM1-MM6 built 2026-12-23** (branch `crossover/nes-endless`): `tools/crossover/NES_ENDLESS.md`. Super Endless is next: its cell is the centre of the ENDLESS page.
    - **Per game (MM1-MM6):** each game's own Endless, made from its own stages: short segments cut from its
      stage rooms (each ending at a teleporter, as MM9's) and arenas with its Robot Masters. MM9's rules: five
      segments, then a boss not yet met in this cycle (MM1: six bosses, the others eight); no segment twice

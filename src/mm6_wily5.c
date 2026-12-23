@@ -20,6 +20,7 @@
  * State: savestate record "mm6.wily5" (no NES RAM claimed); beaten / flags / refights in save v16. */
 #include "mm6_bass.h"
 #include "mm6_wily5.h"
+#include "mm6_endnes.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_bosses.h"
@@ -132,6 +133,7 @@ int mm6_wily5_hub_page(void)
 }
 static void reached(int k)
 {
+    if (mm6_endnes_run()) return;                        /* [EN] Endless passes through: nothing is reached */
     S.flags = (uint8_t)((S.flags & (F_CLEAR | F_FLASH)) | (k - D1));
     mm6_save_write();
 }

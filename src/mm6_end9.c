@@ -42,7 +42,8 @@
 #define TAG "end9"
 #define QA(n) getenv("MM6_END9_" n)
 #define END_OF mm6x9_end
-#define PAGE_OF MM6_HUB_PAGE
+#include "mm6_endnes.h"
+#define PAGE_OF MM6_ENDLESS_PAGE
 #define RM_FIRST MM6X_MM9_FIRST
 #endif
 enum { SEGS = MM6X_END9_SEGS, ARENAS = MM6X_END9_STAGES - MM6X_END9_SEGS, RECENT = 8, MAX_LEVEL = 28, ROW = 16, NONE = 0xFF };
@@ -210,15 +211,18 @@ static int counting(void) { return s_on && S.run && S.live && here() >= 0 && R(0
 int mm6_end9_paint(uint32_t *out, int width, int origin)
 {
 #if !END10
-    if (!counting()) return mm6_end10_paint(out, width, origin);   /* (one hook for both) */
+    uint32_t n = S.count;
+    const int gate = mm6_endnes_paint(out, width, origin), nes = mm6_endnes_count(&n);   /* [EN] MM1-6's: the teleporter, the same count */
+    if (!counting() && !nes) return mm6_end10_paint(out, width, origin) || gate;   /* (one hook for all) */
 #else
     if (!counting()) return 0;
+    const uint32_t n = S.count;
 #endif
     if (!out) return 1;
-    char t[8]; const int n = snprintf(t, sizeof t, "%ld", (long)S.count);
+    char t[8]; const int len = snprintf(t, sizeof t, "%ld", (long)n);
     const uint32_t white = cyc_render_color_value(0x30), black = cyc_render_color_value(0x0F);
-    const int x0 = origin + 256 - 16 - 8 * n, y0 = 16;
-    for (int i = 0; i < n; ++i) {
+    const int x0 = origin + 256 - 16 - 8 * len, y0 = 16;
+    for (int i = 0; i < len; ++i) {
         const unsigned tile = 0x01 + (unsigned)(t[i] - '0');
         for (int y = 0; y < 8; ++y) {                    /* a black outline all round, so it reads on any wall */
             const unsigned g = mm6_controls_prg(0x11, 0x9000 + 16 * tile + (unsigned)y) | mm6_controls_prg(0x11, 0x9008 + 16 * tile + (unsigned)y);
@@ -333,7 +337,8 @@ void mm6_end9_frame(void)
     if (cyc_mod_isolated()) return;
 #if !END10
     mm6_char_frame();
-    mm6_view_overlay_end9(counting() || mm6_end10_paint(NULL, 0, 0));
+    uint32_t nes;
+    mm6_view_overlay_end9(counting() || mm6_end10_paint(NULL, 0, 0) || mm6_endnes_count(&nes));
 #endif
     if (!s_on) return;
     guest();

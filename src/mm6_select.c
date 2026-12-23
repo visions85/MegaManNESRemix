@@ -32,6 +32,7 @@
 #include "mm6_wily10.h"  /* [MM10] */
 #include "mm6_spec10.h"
 #include "mm6_end9.h"   /* [E9] */
+#include "mm6_endnes.h"
 #include "mm6_end10.h"  /* [E10] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_scene1.h"
@@ -63,10 +64,17 @@ int mm6_weapons_mm10(void);                                             /* [MM10
 #define PAGE_MM9 9              /* [MM9] = its game number (mm6_select_show_game); there with a stage of it */
 #define PAGE_MM10 10            /* [MM10] likewise */
 #define PAGE_DLC10 MM6_SPEC10_PAGE   /* [MM10] its special stages (DLC), in MM6's frame as the room's page */
+#define PAGE_END MM6_ENDLESS_PAGE       /* [EN] every game's Endless (user, 2026-12-23), in MM6's frame: MM1-3 / MM4, MM5 / MM6, MM9, MM10; the centre is for Super Endless */
+static const uint8_t k_end_game[9] = {1, 2, 3, 4, 0, 5, 6, 9, 10};
+static int end_there(int cell)
+{
+    const int g = cell >= 0 && cell < 9 ? k_end_game[cell] : 0;
+    return g == 9 ? mm6_end9_there() : g == 10 ? mm6_end10_there() : g && mm6_endnes_there(g);
+}
 static int dlc10_there(void)
 {
     for (int i = 0; i < MM6X_SPEC10_STAGES; ++i) if (mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + i)) return 1;
-    return mm6_crossover_stage_ready(MM6X_END10_FIRST);
+    return 0;
 }
 static int page_there(int page)
 {
@@ -75,6 +83,7 @@ static int page_there(int page)
         return 0;
     }
     if (page == PAGE_DLC10) return dlc10_there();
+    if (page == PAGE_END) { for (int c = 0; c < 9; ++c) if (end_there(c)) return 1; return 0; }
     if (page == PAGE_HUB) return mm6_crossover_stage_ready(MM6X_HUB);
     if (page == PAGE_MM9) {
         for (int s = 0; s < MM6X_MM9_RMS; ++s) if (mm6_crossover_stage_ready(MM6X_MM9_FIRST + s)) return 1;
@@ -86,7 +95,7 @@ static int page_there(int page)
  * last, so it wraps back to MM1's */
 static int page_step(int page, int step)
 {
-    static const uint8_t order[] = {1, 2, 3, 4, 5, PAGE_MM6, PAGE_MM9, PAGE_MM10, PAGE_DLC10, PAGE_HUB};
+    static const uint8_t order[] = {1, 2, 3, 4, 5, PAGE_MM6, PAGE_MM9, PAGE_MM10, PAGE_DLC10, PAGE_END, PAGE_HUB};
     const int n = (int)sizeof order;
     int at = 0;
     for (int i = 0; i < n; ++i) if (order[i] == page) at = i;
@@ -142,7 +151,7 @@ static const int8_t k_mm9_stage[9] = {7, 4, 1, 3, -1, 6, 2, 0, 5};
 static const int8_t k_mm10_stage[9] = {0, 7, 4, 2, -1, 3, 6, 5, 1};
 /* Fake Man (MM9's special stage): on the last page, right of the rematch room. Grey until everything of MM9 is cleared in
  * every version there is (MM6_SPECIAL9_OPEN=1: QA, open). */
-enum { FAKE_CELL = 5, ENDLESS_CELL = 2, ENDLESS10_CELL = 7 };   /* [E10] MM10's on its special stages' page */   /* [E9] Endless Attack: above Fake Man, open from the start */
+enum { FAKE_CELL = 5 };
 int mm6_en9x_fake_portrait(uint8_t img[32][32]);           /* mm6_enemies9x.c */
 int mm6_en10x_portrait(int i, uint8_t img[32][32]);        /* [MM10] likewise: Enker, Punk, Ballade (cells 0-2 of their page, open from the start as in MM10) */
 static int fake_there(void) { return mm6_crossover_stage_ready(MM6X_SPEC9); }
@@ -157,9 +166,8 @@ static int fake_open(void)
 static int cell_stage(int page, int cell)
 {
     if (cell < 0 || cell > 8) return -1;
-    if (page == PAGE_HUB && cell == ENDLESS_CELL) return mm6_end9_there() ? MM6X_END9_FIRST : -1;   /* [E9] (its first stage is chosen on entry) */
+    if (page == PAGE_END) return !end_there(cell) ? -1 : k_end_game[cell] == 9 ? MM6X_END9_FIRST : k_end_game[cell] == 10 ? MM6X_END10_FIRST : -1;   /* (the first stage is chosen on entry) */
     if (page == PAGE_HUB) return cell == FAKE_CELL && fake_there() ? MM6X_SPEC9 : -1;
-    if (page == PAGE_DLC10 && cell == ENDLESS10_CELL) return mm6_end10_there() ? MM6X_END10_FIRST : -1;
     if (page == PAGE_DLC10) return cell < MM6X_SPEC10_STAGES ? MM6X_SPEC10_FIRST + cell : -1;
     if (page == PAGE_MM9 && cell == 4) return mm6_wily9_cell_stage(cell);   /* its castle */
     if (page == PAGE_MM9) return MM6X_MM9_FIRST + k_mm9_stage[cell];
@@ -189,7 +197,7 @@ typedef struct {
 } Page;
 
 static uint8_t *s_rom[GAMES + 1]; static size_t s_rom_size[GAMES + 1];
-static Page s_fit[GAMES + 1], s_fit_mm9, s_fit_mm10, s_fit_dlc10, s_fit_hub[3][2];   /* [HUB] [no Fake Man, Fake Man, grey][Endless Attack there] */
+static Page s_fit[GAMES + 1], s_fit_mm9, s_fit_mm10, s_fit_dlc10, s_fit_end, s_fit_hub[3];   /* [HUB] [no Fake Man, Fake Man, grey] */
 static int s_fitted;
 static uint8_t s_mm6_tiles[0x800];      /* MM6's portrait tiles $80-$FF (CHR $0800-$0FFF) */
 static int s_have_mm6_tiles;
@@ -342,15 +350,27 @@ static const char k_end_pic[32][33] = {           /* [E9] Endless Attack's pictu
     "................................",
     "................................",
 };
+enum { END_PIC_Y = 7, END_DIGIT_Y = 1 };                 /* the sign lower, the number over it */
 static uint8_t s_fake_img[32][32], s_dlc10_img[MM6X_SPEC10_STAGES][32][32];
 /* One boss as a 32x32 picture of NES colors. */
 static void compose(int game, const Mm6SelBoss *b, uint8_t img[32][32])
 {
     if (game == PAGE_MM9) { compose9(s_mm9_set, b, img); return; }
     if (game == PAGE_MM10) { compose9(s_mm10_set, b, img); return; }   /* [MM10] */
-    if ((game == PAGE_HUB && b->cell == ENDLESS_CELL) || (game == PAGE_DLC10 && b->cell == ENDLESS10_CELL)) {        /* [E9] white, light blue, blue */
+    if (game == PAGE_END) {                                /* the game's number over the sign: white, light blue, blue */
+        static const uint8_t digit[10][7] = {{14, 17, 17, 17, 17, 17, 14}, {4, 12, 4, 4, 4, 4, 14}, {14, 17, 1, 6, 8, 16, 31}, {30, 1, 1, 14, 1, 1, 30},
+            {2, 6, 10, 18, 31, 2, 2}, {31, 16, 30, 1, 1, 17, 14}, {14, 16, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 4, 4, 4}, {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 1, 14}};
+        const int g = k_end_game[b->cell], two = g > 9;
         for (int y = 0; y < 32; ++y)
-            for (int x = 0; x < 32; ++x) { const char c = k_end_pic[y][x]; img[y][x] = c == 'w' ? 0x20 : c == 'l' ? 0x21 : c == 'b' ? 0x11 : BLACK; }
+            for (int x = 0; x < 32; ++x) { const char c = y >= END_PIC_Y ? k_end_pic[y - END_PIC_Y][x] : '.'; img[y][x] = c == 'w' ? 0x20 : c == 'l' ? 0x21 : c == 'b' ? 0x11 : BLACK; }
+        for (int d = 0; d <= two; ++d)
+            for (int y = 0; y < 14; ++y)
+                for (int x = 0; x < 10; ++x)
+                    if (digit[two ? (d ? g % 10 : g / 10) : g][y / 2] >> (4 - x / 2) & 1) {
+                        const int px = (two ? 5 + 12 * d : 11) + x, py = END_DIGIT_Y + y;
+                        if (img[py + 1][px + 1] == BLACK) img[py + 1][px + 1] = 0x11;
+                        img[py][px] = 0x20;
+                    }
         return;
     }
     if (game == PAGE_DLC10) { memcpy(img, s_dlc10_img[b->cell], sizeof s_dlc10_img[0]); return; }
@@ -486,8 +506,7 @@ static void fit_mm10(void)                                        /* [MM10] as f
     }
     fit_list(&s_fit_mm10, PAGE_MM10, s_mm10_boss, 8);
 }
-static Mm6SelBoss s_dlc10_boss[MM6X_SPEC10_STAGES + 1];
-static const Mm6SelBoss k_end_boss;
+static Mm6SelBoss s_dlc10_boss[MM6X_SPEC10_STAGES];
 static void fit_dlc10(void)                                       /* [MM10] the special stages' bosses, each quarter with its own commonest colours */
 {
     static const char *const word[] = {"ENKER", "PUNK", "BALLADE"};
@@ -508,35 +527,32 @@ static void fit_dlc10(void)                                       /* [MM10] the 
             }
         }
     }
-    if (mm6_crossover_stage_ready(MM6X_END10_FIRST)) {   /* [E10] Endless Attack's picture, as MM9's */
-        s_dlc10_boss[n] = k_end_boss; s_dlc10_boss[n++].cell = ENDLESS10_CELL;
-    }
     if (n) fit_list(&s_fit_dlc10, PAGE_DLC10, s_dlc10_boss, n);
 }
 static Mm6SelBoss s_fake_boss = {.word = "FAKE", .cell = FAKE_CELL, .attr = {0, 1, 2, 3}};
-static const Mm6SelBoss k_end_boss = {.cell = ENDLESS_CELL, .pal = {{0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x21, 0x11}}};
-/* [HUB] the room's page: Fake Man (coloured, or grey till he is open) and Endless Attack's picture, each when its files are
- * there; one fit for each, as the page's three colour sets are shared */
+static const Mm6SelBoss k_end_boss = {.pal = {{0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x21, 0x11}}};
+static void fit_end(void)                                         /* [EN] (which are there: end_there, when shown) */
+{
+    Mm6SelBoss list[8]; int n = 0;
+    for (int c = 0; c < 9; ++c) if (k_end_game[c]) { list[n] = k_end_boss; list[n++].cell = (uint8_t)c; }
+    memset(&s_fit_end, 0, sizeof s_fit_end);
+    fit_list(&s_fit_end, PAGE_END, list, n);
+}
+/* [HUB] the room's page: Fake Man, coloured, or grey till he is open */
 static void fit_fake(void)
 {
     static const uint8_t pal[2][4][4] = {{{0x0F, 0x0F, 0x21, 0x11}, {0x0F, 0x0F, 0x20, 0x28}, {0x0F, 0x20, 0x21, 0x11}, {0x0F, 0x20, 0x28, 0x11}},
                                          {{0x0F, 0x20, 0x10, 0x00}, {0x0F, 0x20, 0x10, 0x00}, {0x0F, 0x20, 0x10, 0x00}, {0x0F, 0x20, 0x10, 0x00}}};
     memset(s_fit_hub, 0, sizeof s_fit_hub);
     const int have = mm6_en9x_fake_portrait(s_fake_img);
-    for (int f = 0; f < 3; ++f) {
-        if (f && !have) break;
+    for (int f = 1; f < 3 && have; ++f) {
         if (f == 2)
             for (int i = 0; i < 32 * 32; ++i) {               /* grey: white, the light colours, the dark blue */
                 uint8_t *c = &s_fake_img[i / 32][i % 32];
                 *c = *c == BLACK || *c == 0x20 ? *c : (*c >> 4) >= 2 ? 0x10 : 0x00;
             }
-        if (f) memcpy(s_fake_boss.pal, pal[f - 1], sizeof s_fake_boss.pal);
-        for (int e = 0; e < 2; ++e) {
-            Mm6SelBoss list[2]; int n = 0;
-            if (f) list[n++] = s_fake_boss;
-            if (e) list[n++] = k_end_boss;
-            if (n) fit_list(&s_fit_hub[f][e], PAGE_HUB, list, n);
-        }
+        memcpy(s_fake_boss.pal, pal[f - 1], sizeof s_fake_boss.pal);
+        fit_list(&s_fit_hub[f], PAGE_HUB, &s_fake_boss, 1);
     }
 }
 static void fit_list(Page *p, int game, const Mm6SelBoss *list, int nlist)
@@ -798,6 +814,7 @@ static void title(int page)
 {
     if (page == PAGE_HUB) { nt_text(2, 8, 23, 16, "BOSS REMATCH"); return; }   /* [HUB] */
     if (page == PAGE_DLC10) { nt_text(2, 8, 23, 16, "MM10 SPECIAL"); return; }
+    if (page == PAGE_END) { nt_text(2, 8, 23, 16, "ENDLESS"); return; }   /* [EN] */
     char t[16]; snprintf(t, sizeof t, "MEGA MAN %d", page);
     nt_text(2, 8, 23, 16, t);
 }
@@ -833,12 +850,12 @@ static int beaten(int page, int cell)
     if (mm6x_is_end9(k) || mm6x_is_end10(k)) return 0;                             /* [E9] never beaten */
     return mm6x_is_mm9(k) ? mm6_bosses_beaten9() >> mm6x_mm9_stage(k) & 1 : (int)(mm6_bosses_beaten() >> k & 1);
 }
-static int shown(const Page *p, int page, int cell) { return p->ok && p->present[cell] && !beaten(page, cell); }
+static int shown(const Page *p, int page, int cell) { return p->ok && p->present[cell] && !beaten(page, cell) && (page != PAGE_END || end_there(cell)); }
 
 static const Page k_none;                                                   /* [HUB] the room's page without Fake Man: black cells */
 static const Page *hub_page(void)
 {
-    const Page *p = &s_fit_hub[fake_there() ? 1 + !fake_open() : 0][mm6_end9_there()];
+    const Page *p = &s_fit_hub[fake_there() ? 1 + !fake_open() : 0];
     return p->ok ? p : &k_none;
 }
 static int cleared_centre(int page)
@@ -896,9 +913,9 @@ static void draw_page(int page)
         return;
     }
     const int doc = page == 3 && mm6_wily3_tier() >= 1 && s_fit_doc.ok;   /* [S3] MM3's Doc tier and after */
-    const Page *p = page == PAGE_HUB ? hub_page() : page == PAGE_DLC10 ? &s_fit_dlc10 : page == PAGE_MM9 ? &s_fit_mm9 : page == PAGE_MM10 ? &s_fit_mm10 : doc ? &s_fit_doc : &s_fit[page];
-    const Mm6SelBoss *list = page == PAGE_HUB ? &s_fake_boss : page == PAGE_DLC10 ? s_dlc10_boss : page == PAGE_MM9 ? s_mm9_boss : page == PAGE_MM10 ? s_mm10_boss : &k_sel_bosses[k_sel_games[page - 1].boss];
-    const int nlist = page == PAGE_HUB ? fake_there() : page == PAGE_DLC10 ? MM6X_SPEC10_STAGES + 1 : page == PAGE_MM9 || page == PAGE_MM10 ? 8 : k_sel_games[page - 1].bosses;
+    const Page *p = page == PAGE_HUB ? hub_page() : page == PAGE_END ? &s_fit_end : page == PAGE_DLC10 ? &s_fit_dlc10 : page == PAGE_MM9 ? &s_fit_mm9 : page == PAGE_MM10 ? &s_fit_mm10 : doc ? &s_fit_doc : &s_fit[page];
+    const Mm6SelBoss *list = page == PAGE_HUB || page == PAGE_END ? &s_fake_boss : page == PAGE_DLC10 ? s_dlc10_boss : page == PAGE_MM9 ? s_mm9_boss : page == PAGE_MM10 ? s_mm10_boss : &k_sel_bosses[k_sel_games[page - 1].boss];
+    const int nlist = page == PAGE_HUB ? fake_there() : page == PAGE_END ? 0 : page == PAGE_DLC10 ? MM6X_SPEC10_STAGES : page == PAGE_MM9 || page == PAGE_MM10 ? 8 : k_sel_games[page - 1].bosses;
     for (int i = 0; i < 8; ++i) cyc_mod_poke((uint16_t)(0x3A0 + 0x0F + i), 0);   /* MM6's overlays off */
     uint8_t colors[32];
     for (int i = 0; i < 32; ++i) colors[i] = S.saved ? S.palette[i] : cyc_mod_peek((uint16_t)(0x360 + i));
@@ -988,16 +1005,15 @@ static void draw_page(int page)
         nt_text(name_row, c0, c0 + 9, c0 + 5, dname ? "DOC" : word);
         nt_text(name_row + 1, c0, c0 + 9, c0 + 6, dname ? word : page == PAGE_MM9 && cell == 8 ? "WOMAN" : word[0] && page != PAGE_DLC10 ? "MAN" : "");   /* [MM9] Splash Woman */
     }
-    const int end10 = page == PAGE_DLC10;
-    if (end10 ? mm6_end10_there() : page == PAGE_HUB && mm6_end9_there()) {               /* [E9] Endless Attack: its name, the record, the last run */
+    for (int cell = 0; page == PAGE_END && cell < 9; ++cell) {     /* [EN] the record, the last run (the game's number is in the picture) */
+        const int g = k_end_game[cell], c0 = 1 + cell % 3 * 10, r0 = 9 + cell / 3 * 8, on = end_there(cell);
+        if (!g) continue;
+        const int last = !on ? -1 : (int)(g == 10 ? mm6_end10_last() : g == 9 ? mm6_end9_last() : mm6_endnes_last(g));
         char t[16];
-        const int at = end10 ? ENDLESS10_CELL : ENDLESS_CELL, c0 = 1 + at % 3 * 10, r0 = 9 + at / 3 * 8;
-        const int last = (int)(end10 ? mm6_end10_last() : mm6_end9_last());
-        nt_text(r0, c0, c0 + 9, c0 + 5, "ENDLESS");
-        snprintf(t, sizeof t, "BEST %u", (unsigned)(end10 ? mm6_end10_best() : mm6_end9_best()));
-        nt_text(r0 + 1, c0, c0 + 9, c0 + 5, t);
-        if (last >= 0) snprintf(t, sizeof t, "LAST %d", last);
-        nt_text(r0 + 2, c0, c0 + 9, c0 + 5, last >= 0 ? t : "");
+        snprintf(t, sizeof t, "BEST %u", (unsigned)(!on ? 0 : g == 10 ? mm6_end10_best() : g == 9 ? mm6_end9_best() : mm6_endnes_best(g)));
+        nt_text(r0, c0, c0 + 9, c0 + 5, on ? t : "");
+        snprintf(t, sizeof t, "LAST %d", last);
+        nt_text(r0 + 1, c0, c0 + 9, c0 + 5, last >= 0 ? t : "");
     }
     if (page == PAGE_HUB && fake_there() && !fake_open()) {   /* [MM9] what is left to do for Fake Man */
         nt_text(26, 1, 30, 16, "COMPLETE ALL MEGA MAN 9");
@@ -1053,9 +1069,9 @@ static void inject_sprites(void)
     int next = 0;
     if (mm6_sellook_up()) return;                  /* [SL] the look's own (at the frame's end) */
     if (S.page) inject_arrows(&next);
-    if (S.page != PAGE_MM9 && S.page != PAGE_MM10 && S.page != PAGE_DLC10 && S.page != PAGE_HUB && (!S.page || S.page > GAMES)) return;
-    if (!(S.page == PAGE_HUB ? hub_page() : S.page == PAGE_DLC10 ? &s_fit_dlc10 : S.page == PAGE_MM9 ? &s_fit_mm9 : S.page == PAGE_MM10 ? &s_fit_mm10 : &s_fit[S.page])->ok) return;
-    const Page *p = S.page == PAGE_HUB ? hub_page() : S.page == PAGE_DLC10 ? &s_fit_dlc10 : S.page == PAGE_MM9 ? &s_fit_mm9 : S.page == PAGE_MM10 ? &s_fit_mm10 : S.page == 3 && mm6_wily3_tier() >= 1 && s_fit_doc.ok ? &s_fit_doc : &s_fit[S.page];   /* [S3] */
+    if (S.page != PAGE_MM9 && S.page != PAGE_MM10 && S.page != PAGE_DLC10 && S.page != PAGE_END && S.page != PAGE_HUB && (!S.page || S.page > GAMES)) return;
+    if (!(S.page == PAGE_HUB ? hub_page() : S.page == PAGE_END ? &s_fit_end : S.page == PAGE_DLC10 ? &s_fit_dlc10 : S.page == PAGE_MM9 ? &s_fit_mm9 : S.page == PAGE_MM10 ? &s_fit_mm10 : &s_fit[S.page])->ok) return;
+    const Page *p = S.page == PAGE_HUB ? hub_page() : S.page == PAGE_END ? &s_fit_end : S.page == PAGE_DLC10 ? &s_fit_dlc10 : S.page == PAGE_MM9 ? &s_fit_mm9 : S.page == PAGE_MM10 ? &s_fit_mm10 : S.page == 3 && mm6_wily3_tier() >= 1 && s_fit_doc.ok ? &s_fit_doc : &s_fit[S.page];   /* [S3] */
     uint8_t line[240] = {0};
     for (int y = 0; y < 32; ++y) line[96 + y] = k_sel_face_lines[y];
     for (int cell = 0; cell < 9; ++cell) {
@@ -1163,8 +1179,7 @@ static int menu_frame(uint8_t press)
 static int playable(int page, int cell)
 {
     if (page == PAGE_HUB && cell == FAKE_CELL) return fake_there() && fake_open();
-    if (page == PAGE_DLC10 && cell == ENDLESS10_CELL) return mm6_end10_there();   /* [E10] */
-    if (page == PAGE_HUB && cell == ENDLESS_CELL) return mm6_end9_there();   /* [E9] */
+    if (page == PAGE_END) return end_there(cell);
     if (page == PAGE_HUB) return cell == 4 && mm6_hub_unlocked();   /* [HUB] */
     if (cell == 4) return page == PAGE_MM6 || (page == PAGE_MM2 && mm6_wily2_unlocked()) || (page == 3 && mm6_wily3_tier() >= 2) ||
                           (page == 4 && mm6_wily4_unlocked()) || (page == 1 && mm6_wily1_unlocked()) || (page == 5 && mm6_wily5_unlocked()) || (page == PAGE_MM9 && mm6_wily9_unlocked()) || (page == PAGE_MM10 && mm6_wily10_unlocked());   /* [S4] [S1] [S5] [MM9] [MM10] */
@@ -1344,14 +1359,12 @@ static int on_choose(uint16_t addr)
         if (mm6_crossover_choose(k)) { CycModRegs r; cyc_mod_regs(&r); r.a = mm6_wily5_enter(k); cyc_mod_set_regs(&r); }
         return 0;
     }
-    if (S.page == PAGE_DLC10 && cell == ENDLESS10_CELL && mm6_end10_there()) {   /* [E10] */
-        const int k = mm6_end10_start();
-        if (k >= 0 && mm6_crossover_choose(k)) { CycModRegs r; cyc_mod_regs(&r); r.a = 0; cyc_mod_set_regs(&r); }
-        return 0;
-    }
-    if (S.page == PAGE_HUB && cell == ENDLESS_CELL && mm6_end9_there()) {   /* [E9] Endless Attack: a run starts in MM9's first pick */
-        const int k = mm6_end9_start();
-        if (k >= 0 && mm6_crossover_choose(k)) { CycModRegs r; cyc_mod_regs(&r); r.a = 0; cyc_mod_set_regs(&r); }
+    const char *qa_game = getenv("MM6_ENDN_GAME");                  /* [EN] QA: any stage picked */
+    if (qa_game || (S.page == PAGE_END && end_there(cell))) {        /* a run starts in the first pick */
+        const int g = qa_game ? atoi(qa_game) : k_end_game[cell];
+        const int k = g == 9 ? mm6_end9_start() : g == 10 ? mm6_end10_start() : mm6_endnes_start(g);
+        if (k == -1 && g <= 6) mm6_crossover_choose(-1);             /* one of MM6's own stages (mm6_endnes_stage_begin) */
+        if (k >= 0 ? mm6_crossover_choose(k) : k == -1 && g <= 6) { CycModRegs r; cyc_mod_regs(&r); r.a = 0; cyc_mod_set_regs(&r); }
         return 0;
     }
     if (S.page == PAGE_HUB && cell == 4 && mm6_hub_unlocked()) {   /* [HUB] the rematch room: no intro screen */
@@ -1397,7 +1410,7 @@ void mm6_select_power(void)
         fit_mm9();                                                 /* [MM9] */
         fit_mm10();                                                /* [MM10] */
         fit_dlc10();                                               /* [MM10] */
-        fit_fake();
+        fit_fake(); fit_end();
         s_fitted = 1;
         char line[256] = ""; int n = 0;
         for (int g = 1; g <= GAMES; ++g)
@@ -1439,7 +1452,7 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    return in && (len == (int)sizeof S || len == (int)SS_OLD || len == (int)SS_MENU) && (len < (int)sizeof S || in[SS_MENU] <= 1) && !memcmp(in, "M6SL", 4) && in[4] <= PAGE_DLC10 && in[4] != 8 && in[5] <= 1 && in[6] <= 3 && (len == (int)SS_OLD || (in[SS_OLD] <= 2 && in[SS_OLD + 1] < MM6X_MM9_MODES));
+    return in && (len == (int)sizeof S || len == (int)SS_OLD || len == (int)SS_MENU) && (len < (int)sizeof S || in[SS_MENU] <= 1) && !memcmp(in, "M6SL", 4) && in[4] <= PAGE_END && in[4] != 8 && in[5] <= 1 && in[6] <= 3 && (len == (int)SS_OLD || (in[SS_OLD] <= 2 && in[SS_OLD + 1] < MM6X_MM9_MODES));
 }
 static int ss_set(const uint8_t *in, int len)
 {

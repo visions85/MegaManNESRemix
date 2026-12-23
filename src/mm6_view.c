@@ -291,16 +291,19 @@ void mm6_view_power(void) {
     s_build.owner=s_frame.owner=255;
     s_capture_policy=s_enabled || s_coop || s_no_flicker || s_wide;cyc_render_capture_background(s_capture_policy!=0);
 }
+/* [EN] the Endless overlay draws its teleporter behind the sprites: it needs the background alone too */
+static void capture(int active){int want=active || (s_overlay&8);if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
 static void refresh(void) {
     int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);
     static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","animation","animation-update","complete","complete-full","hud"};
     for(int i=0;i<sizeof ids/sizeof *ids;i++){char id[48];snprintf(id,sizeof id,"mm6.view.%s",ids[i]);nes_mod_set_function_hook_enabled(id,active);}
     cyc_render_set_compositor(active || s_overlay?render:NULL,NULL);cyc_render_set_stock_compositing(active || s_overlay);
-    if(s_capture_policy!=active){cyc_render_capture_background(active);s_capture_policy=active;}
+    capture(active);
 }
 /* mm6_skip.c: the skip icon shows (compositor needed even with every view feature off) */
 static void overlay(int bit,int on){
     s_overlay=on?s_overlay|bit:s_overlay&~bit;int active=s_enabled || s_coop || s_no_flicker || s_wide;
+    capture(active);
     cyc_render_set_compositor(active || s_overlay?render:NULL,NULL);cyc_render_set_stock_compositing(active || s_overlay);
 }
 void mm6_view_overlay(int on){overlay(1,on);}

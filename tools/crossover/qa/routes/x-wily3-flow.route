@@ -1,5 +1,5 @@
 # args: --frames 13200
-# env: MM6_WPN_BEATEN=FF00 MM6_WILY3_CLEAR=300
+# env: MM6_SELECT_PAGE=12 MM6_WPN_BEATEN=FF00 MM6_WILY3_CLEAR=300
 # [S3] MM3 endgame flow (mm6_wily3.c, mm6_select.c): the 8 MM3 Robot Masters counted as beaten
 # (MM6_WPN_BEATEN=FF00) put the MM3 page (three SELECTs from MM6's) in the Doc tier: Doc Robot faces in the
 # corners. MM6_WILY3_CLEAR=300 forces each MM3 endgame stage's clear ($F0 = 1) 300 frames after it loads.

@@ -17,6 +17,7 @@
  * QA (mm6_wily4.h): MM6_WILY4_CLEAR, MM6_WILY4_PAGE, MM6_WILY4_TRACE. */
 #include "mm6_bass.h"
 #include "mm6_wily4.h"
+#include "mm6_endnes.h"
 #include "mm6_crossover.h"
 #include "mm6_bosses.h"
 #include "mm6_save.h"
@@ -183,7 +184,7 @@ static int on_new_stage(uint16_t addr)
     int k = cur();
     int was_map = S.map;
     S.map = 0;
-    if (!s_on || k < 0 || !mm6x_is_mm4x(k)) return 0;
+    if (!s_on || k < 0 || !mm6x_is_mm4x(k) || mm6_endnes_run()) return 0;   /* [EN] */
     mm6_wily4h_new_stage(k);                             /* [H4] */
     if (R(0x51) & 0x08) W_(0x51, 0);                     /* after the castle map: stage 0's slot */
     S.flags = (uint8_t)((S.flags & ~7) | (k - C1));

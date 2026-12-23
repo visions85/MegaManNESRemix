@@ -18,6 +18,7 @@
  *     stages). Wily 4's warp item calls mm6_wily1_warp: a reload at the next arena's page.
  * State: savestate record "mm6.wily1" (no NES RAM claimed). */
 #include "mm6_wily1.h"
+#include "mm6_endnes.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
 #include "mm6_bosses.h"
@@ -88,6 +89,7 @@ int mm6_wily1_cell_stage(int cell)
 }
 static void reached(int k)
 {
+    if (mm6_endnes_run()) return;                        /* [EN] Endless passes through: nothing is reached */
     S.prog = (uint8_t)((S.prog & F_CLEAR) | (k - W1));
     mm6_save_write();
 }

@@ -291,7 +291,7 @@ Flow: `src/mm6_end9.c`.
   doorways are opened at conversion, and `fight()` keeps him in the room till the boss is beaten.
 - **Screen count** ($8007245C): a room not among the last 8 adds 1 (at most 99999). One life: a death ends the run, back to the select page; the best count is
   save version 21, bytes 61-63; the select cell shows BEST and LAST.
-- **Select page**: `ENDLESS_CELL` (2), above Fake Man on BOSS REMATCH, open from the start; its picture is an infinity sign made here (`k_end_pic` in `src/mm6_select.c`: MM9 has no NES-size picture for it), fitted with Fake Man's into the page's colours (`s_fit_hub`).
+- **Select page**: its cell on the ENDLESS page (`PAGE_END`, `tools/crossover/NES_ENDLESS.md`; till 2026-12-23 above Fake Man on BOSS REMATCH), open from the start; its picture is an infinity sign made here (`k_end_pic` in `src/mm6_select.c`: MM9 has no NES-size picture for it) with the game's number over it.
 - QA: `MM6_END9_SEED=n`, `MM6_END9_WARP=n` (take the teleporter n frames in), `MM6_END9_STAGES=m` (die in the m-th), `MM6_END9_BOSS_HP=n`, `MM6_END9_LEVEL=n`,
   `MM6_END9_TRACE=1`.
 

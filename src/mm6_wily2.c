@@ -64,6 +64,7 @@
  * which this module's CD84 hook chains to the castle map and Wily 6.
  */
 #include "mm6_wily2.h"
+#include "mm6_endnes.h"
 #include "mm6_crossover.h"
 #include "mm6_bosses.h"
 #include "mm6_save.h"
@@ -253,7 +254,7 @@ static int on_new_stage(uint16_t addr)
     (void)addr;
     int k = cur(), from_select = S.map != 0;                       /* the select (or QA) set the map */
     S.map = 0;
-    if (!s_on || k < 0 || !mm6x_is_wily2(k)) { S.chain = 0; S.keep = 0; return 0; }
+    if (!s_on || k < 0 || !mm6x_is_wily2(k) || mm6_endnes_run()) { S.chain = 0; S.keep = 0; return 0; }   /* [EN] */
     if (R(0x51) & 0x08) W_(0x51, 0);                                 /* after the castle map: stage 0's slot */
     S.keep = S.chain;
     /* the capsules start over on CONTINUE (MM2) and on any other Wily stage; Wily 5 entered

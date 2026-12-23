@@ -21,10 +21,11 @@
 #define END10 1
 #include "mm6_crossover.h"
 #include "mm6_spec10.h"
+#include "mm6_endnes.h"
 #define FIRST MM6X_END10_FIRST
 #define TAG "end10"
 #define QA(n) getenv("MM6_END10_" n)
 #define END_OF mm6x10_end
-#define PAGE_OF MM6_SPEC10_PAGE
+#define PAGE_OF MM6_ENDLESS_PAGE
 #define RM_FIRST MM6X_MM10_FIRST
 #include "mm6_end9.c"

@@ -216,7 +216,7 @@ MM9's save screen is one of seven (`src/mm6_scene9.c`, painted over MM6's screen
 
 | Difference | Kind |
 |---|---|
-| It is a cell on the last page of the stage select (BOSS REMATCH), above Fake Man, open from the start; its best screen count is in the save. Its picture is an infinity sign drawn for this port. In MM9 it is a paid extra with its own menu and online records | choice |
+| It is a cell on the stage select's ENDLESS page (every game's Endless; till 2026-12-23 above Fake Man on BOSS REMATCH), open from the start; its best screen count is in the save. Its picture is an infinity sign drawn for this port. In MM9 it is a paid extra with its own menu and online records | choice |
 | The weapons, Rush and tanks are those the save owns, and tanks used are spent. MM9 starts with the buster and its own items | choice |
 | Each of MM9's 34 segments and 8 boss arenas is a stage of its own; a teleporter loads the next one (MM6's reload, about a second of black). MM9's map is one stage, its teleporter a fade | limit |
 | Mega Man lands from the last frames of MM6's beam, 9 px above MM9's place, not by a fall from the top of the screen (over the arenas' starts there is wall) | choice |

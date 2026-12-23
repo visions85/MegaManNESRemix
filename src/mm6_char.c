@@ -27,6 +27,7 @@
 #include "mm6_crossover.h"
 #include "mm6_end9.h"
 #include "mm6_end10.h"
+#include "mm6_endnes.h"
 #include "mm6_exit.h"
 #include "mm6_hub.h"
 #include "mm6_weapons.h"
@@ -139,7 +140,7 @@ void mm6_char_set(int who)
     live10[0] = mm6_wily10_beaten(); live10[1] = mm6_wily10_flags(); live10[2] = mm6_wily10_refights();   /* [MM10] */
     mm6_wily10_set_progress(s_blob10[who][0], s_blob10[who][1], s_blob10[who][2]);
     put24(s_rec10[s_who], mm6_end10_best()); mm6_end10_set_best(get24(s_rec10[who]));   /* [E10] */
-    mm6_end9_forget_last(); mm6_end10_forget_last();
+    mm6_end9_forget_last(); mm6_end10_forget_last(); mm6_endnes_forget_last();
     s_who = (uint8_t)who;
     mm6_weapons_set_mm9(mm6_weapons_mm9() | mm6_bosses_beaten9());   /* (shared: already a union; kept so) */
     fprintf(stderr, "[char] now %s\n", k_name[who]);

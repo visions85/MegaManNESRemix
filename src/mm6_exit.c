@@ -49,6 +49,7 @@
 #include "mm6_spec10.h"
 #include "mm6_end9.h"   /* [MM9] */
 #include "mm6_end10.h"
+#include "mm6_endnes.h"  /* [EN] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_wily5h.h"   /* [H5] */
@@ -271,6 +272,7 @@ static int on_fade_in(uint16_t addr)
     mm6_wily9_leave();                                              /* [MM9] its castle */
     mm6_spec10_leave();
     mm6_wily10_leave();                                             /* [MM10] its castle */
+    mm6_endnes_leave();                                             /* [EN] */
     mm6_end10_leave();
     mm6_end9_leave();                                               /* [E9] Endless Attack: the run ends, its count kept */
     mm6_hub_leave();                                                /* [HUB] (the select shows the room's page) */
@@ -284,6 +286,8 @@ static int on_result(uint16_t addr)
     (void)addr;
     if (!s_on || cyc_mod_isolated()) return 0;
     if (M.leaving != 2) {
+        const int en = mm6_endnes_result();                         /* [EN] MM1-6's Endless: first, its stages are the others' */
+        if (en) return en == 2;
         int hub = mm6_hub_result();                                 /* [HUB] the rematch room's teleports */
         if (hub == 2) {                                             /* its exit: back to the select, the room's page */
             W(0x51, 0);
@@ -304,7 +308,8 @@ static int on_result(uint16_t addr)
     }
     M.leaving = 0; M.sel = 0;
     int code = M.stage;
-    if (kept(code)) {
+    const int endless = mm6_endnes_take_left();                     /* [EN] a run: nothing of its stage is kept */
+    if (kept(code) && !endless) {
         M.snap = (uint8_t)code;
         for (int i = 0; i < 9; ++i) M.mm6[i] = R(0x0689 + i);
         uint8_t e[WPN_N + 8];
@@ -313,14 +318,16 @@ static int on_result(uint16_t addr)
     }
     if (IS_MM6(code)) {
         if (code & 8) {                                             /* else $51 stays (MM6 stage) */
-            M.fort = (uint8_t)(code & 0x0F); W(0x51, 0);
-            for (int i = 0; i < CAPS_N; ++i) M.caps[i] = M.fort == CAPS_STAGE ? R(CAPS_AT + i) : 0;
+            W(0x51, 0);
+            if (!endless) M.fort = (uint8_t)(code & 0x0F);
+            if (!endless) for (int i = 0; i < CAPS_N; ++i) M.caps[i] = M.fort == CAPS_STAGE ? R(CAPS_AT + i) : 0;
         }
         mm6_select_show_game(6);
     } else {
         W(0x51, 0);
-        mm6_select_show_game(mm6x_is_spec10(code) || mm6x_is_end10(code) ? MM6_SPEC10_PAGE : mm6x_is_spec9(code) || mm6x_is_end9(code) ? MM6_HUB_PAGE : mm6x_game_of(code));   /* [MM9] (Fake Man is on the last page) */
+        mm6_select_show_game(mm6x_is_end9(code) || mm6x_is_end10(code) ? MM6_ENDLESS_PAGE : mm6x_is_spec10(code) ? MM6_SPEC10_PAGE : mm6x_is_spec9(code) ? MM6_HUB_PAGE : mm6x_game_of(code));   /* [MM9] (Fake Man is on the last page) */
     }
+    if (endless) mm6_select_show_game(MM6_ENDLESS_PAGE);
     if (mm6_hub_take_left()) mm6_select_show_game(MM6_HUB_PAGE);   /* [HUB] left the room or a rematch */
     W(0xF0, 0);
     W(0x48, 0x50);                                                  /* CA3D's faded-out level */
@@ -348,6 +355,7 @@ static int on_stage_begin(uint16_t addr)
 {
     (void)addr;
     if (!s_on || cyc_mod_isolated()) return 0;
+    mm6_endnes_stage_begin();                                       /* [EN] first: its page and $51 */
     mm6_wily1_stage_begin();                                        /* [S1] first: puts $51 back after MM1's intro */
     mm6_wily5_stage_begin();                                        /* [S5] puts $51 back after C5's scene */
     mm6_wily9_stage_begin();                                        /* [MM9] */
@@ -356,6 +364,7 @@ static int on_stage_begin(uint16_t addr)
     mm6_end10_stage_begin();                                        /* [E10] */
     mm6_end9_stage_begin();                                         /* [E9] */
     mm6_hub_stage_begin();                                          /* [HUB] the dark capsules */
+    if (mm6_endnes_run()) return 0;                                 /* [EN] nothing reached, no energy put back */
     if (R(0x51) & 8) M.fort = R(0x51);
     if (R(0x51) == CAPS_STAGE) restore_caps();
     int code = code_now();

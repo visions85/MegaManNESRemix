@@ -10,7 +10,7 @@ Branch `crossover/mm10-dlc` (from main 940a520). Bosses: `BOSS_enker.md`, `BOSS_
 | `special10-3` | st10 | 146, 25 pages | Ballade (page 24) |
 
 - Routes, rooms and palettes: `src/mm6_crossover9.c` (MM10 + 13 up). Flow after a win: `src/mm6_spec10.c`. Songs 237-239 (`SEQ_R10_19_SPECIAL1` - `21_SPECIAL3`).
-- Select page 11, "MM10 SPECIAL" (after MM10's, before the rematch room): Enker, Punk, Ballade on the top row, ENDLESS bottom middle (best and last count).
+- Select page 11, "MM10 SPECIAL" (after MM10's, before the rematch room): Enker, Punk, Ballade on the top row. (Endless Attack moved to the ENDLESS page, `../NES_ENDLESS.md`.)
 - Clears are per character (byte 47 of `mm6_char.c`'s blob, bits 1-3; bit 0 is Fake Man, one for all). `mm6_char_other_special10` tells the weapons what the others won.
 - Bomb blocks (stage 3, 60 of them): `src/mm6_e10_special.h`. A shot sets one off; 12 frames of a 40 x 40 blast take 4; the hole stays until a death or a new start.
 - QA: `MM6_SPEC10_CLEAR=n` wins after n frames.

@@ -1,5 +1,5 @@
 # args: --frames 1700
-# env: MM6_WPN_BEATEN=3F00000000
+# env: MM6_SELECT_PAGE=12 MM6_WPN_BEATEN=3F00000000
 # [C1] The MM1 page's centre cell with Dr. Wily's box open (the six MM1 Robot Masters counted as beaten): one
 # SELECT to the MM1 page (~1500): the centre shows the face inside MM1's Wily box (stage_select_main's seventh
 # box, BG tiles $30-$3F, fitted to the page palettes; mm6_scene1_centre_draw via mm6_select.c). Without the
