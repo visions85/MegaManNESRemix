@@ -811,7 +811,7 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     const Alt9 *a = alt_at(s, page, x16, y16);
-    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE ? 3 : 1; }
+    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->group == M10_SW_BELT ? (a->attr & 0x2000 ? 4 : 5) : a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE ? 3 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
     const Cell9 *c = &s_hatch[hatch_no(s)][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
@@ -1142,6 +1142,11 @@ static int build_stage(int s)
             if (n) continue;
             add_alt(s, x + (int)(q & 1), y, 0, ice10_block(s) + 4 + q);
             s_alt[s_nalt - 1].y = 15; s_alt[s_nalt - 1].x = (uint8_t)q;
+        }
+    for (int p = 0; s == MM10 + 9 && p < r->pages; ++p)  /* [MM10] Wily 2's belts ($10C-$10E left, $11C-$11E right), turned round */
+        for (int i = 16; i < 240; ++i) {
+            const unsigned b = block9[p][i >> 4][i & 15];
+            if ((b & ~0x10u) >= 0x10C && (b & ~0x10u) <= 0x10E) add_alt(s, r->at[p].x * 16 + (i & 15), r->at[p].y * ROOM_ROWS + (i >> 4) - 1, M10_SW_BELT, b ^ 0x10);
         }
     for (int n = 0; s == MM10 + 10 && n < 2; ++n) {      /* [MM10] Wily 3's shafts */
         const int cx = n ? 13 * 16 : 4 * 16, cy = n ? 8 * ROOM_ROWS : 14 * ROOM_ROWS;

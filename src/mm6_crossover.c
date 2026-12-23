@@ -593,11 +593,12 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     if (stage < 0 || stage >= MM6X_STAGES || !have_game(stage) || x < 0 || y < 0 || y >= 240 || (x >> 8) >= s_pages[stage]) return 0;
     if (s_nsw[stage]) {
         int i = sw_find(stage, x >> 8, (x & 255) >> 4, y >> 4);
-        if (i >= 0 && sw_on(s_sw[stage][i].id)) return s_sw[stage][i].alt_type;
+        if (i >= 0 && sw_on(s_sw[stage][i].id)) return s_sw[stage][i].group == M10_SW_BELT ? T_WALL : s_sw[stage][i].alt_type;
         if (i >= 0 && s_sw[stage][i].group >= SW_CRASH && s_sw[stage][i].group < SW_CYBER && mm6x_x9_stage(stage) < 0) return T_WALL;   /* a standing Crash Bomber wall */
     }
     int t = cell_type(stage, x >> 8, (x & 255) >> 4, y >> 4);
     if (t == T_AIR && mm6_wily2_water(stage, x)) t = T_WATER;            /* [H2] Bubble Man's refight */
+    if (stage == MM6X_WILY10_FIRST + 1 && (t == T_CONV_L || t == T_CONV_R)) t = T_WALL;   /* [MM10] a belt is floor to all others */
     return t < 0 ? 0 : t;
 }
 
@@ -1212,7 +1213,7 @@ static int convert_stage(int stage, Stage *out)
                         if (shared >= 0) {
                             SwCell *c = &s_sw[stage][out->nsw++];
                             c->page = (uint8_t)page; c->x16 = (uint8_t)x16; c->y16 = (uint8_t)y16; c->id = (uint8_t)shared; c->group = (uint8_t)sk;
-                            c->alt_type = flood ? T_WALL : T_AIR;
+                            c->alt_type = flood ? T_WALL : sk == M10_SW_BELT ? (uint8_t)(out->alt[4][shared] >> 4) : T_AIR;
                             id16[q] = (uint8_t)shared;
                             continue;
                         }
@@ -1228,6 +1229,7 @@ static int convert_stage(int stage, Stage *out)
                         if (other9) {                    /* [MM9] an open hatch, a broken block, a painted floor */
                             if (crash) alt_type = T_AIR;      /* [MM10] a block an explosive breaks */
                             if (other9 == 2) alt_type = T_WATER; else if (other9 == 3) alt_type = T_WALL;   /* (3: [MM10] sand) */
+                            else if (other9 >= 4) alt_type = other9 == 4 ? T_CONV_R : T_CONV_L;   /* (a belt turned round) */
                             for (int t = 0; t < 4; ++t) out->alt[t][id] = other[t];
                             out->alt[4][id] = (uint8_t)(opal | alt_type << 4);
                         }
@@ -2080,7 +2082,7 @@ static int install_all(void)
         memcpy(v, stock, SLOT_BYTES);                   /* MM3: MM6's boss room, intro and weapon get for now */
         if (!mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_break3(k) && !mm6x_is_mm4x(k) && !mm6x_is_wily1(k) && !mm6x_is_hub(k) && !mm6x_is_mm5x(k)) v[38] = boss_walk_x(k, st[k].door_top, stock[38]);   /* [S4] */   /* Wily: no boss room walk-in yet */
         if (v[38] != stock[38] && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] %s: boss walk-in stops at x $%02X\n", k_names[k], v[38]);
-        if (k == METAL || k == MM6X_MM10_FIRST + 7) {   /* [MM10] Solar Man */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; }   /* belts: -1.00 / +1.00 px/f */
+        if (k == METAL || k == MM6X_MM10_FIRST + 7 || k == MM6X_WILY10_FIRST + 1) {   /* [MM10] Solar Man, Wily 2 */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; }   /* belts: -1.00 / +1.00 px/f */
         v[0] = (uint8_t)(tsa_alias(k) + 1); v[1] = 0x00; v[2] = 0xA0;   /* map bank -> $A000, map base */
         v[3] = tsa_alias(k); v[4] = 0x80; v[5] = 0x85;                  /* TSA bank -> $8000, 16x16 / 32x32 pages */
         v[6] = (uint8_t)(k < 24 ? 0xE0 + k : 0xF0 + mm6x_set_index(k));   /* stage CHR set */

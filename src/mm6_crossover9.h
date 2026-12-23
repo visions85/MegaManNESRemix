@@ -41,7 +41,7 @@ const Mm9Lava *mm6x9_lava(int page, int x16, int y16);
 enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_PAINT = 6, M9_SW_WALL = 7, M9_SW_PIT = 8, M10_SW_ICE = 10 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
 /* [MM10] Sheep Man's vanishing blocks: switch groups M10_SW_CYBER + set (above mm6_crossover.c's SW_CRASH walls); a set's trigger box
  * lies on cells x0 .. x1 - 1 of row y (stage cells); the tiles of the white blink, of a block or of a hazard */
-enum { M10_SW_CYBER = 0x40 };
+enum { M10_SW_CYBER = 0x40, M10_SW_BELT = 0x7F };        /* BELT: Wily 2's belts, turned round (mm6_e10_wily.h); shares ids as a set does */
 /* [MM10] Wily 3's two shafts (mm6_e10_wily.h, the lift): the floor on their first page goes when the lift leaves, blocks on the last one build
  * the way to the exit. mm6x10_lift: p is a page of shaft 0 or 1 (*first, *last its pages), -1 none; mm6x10_bridge: block i of shaft n's, MM6 px */
 enum { M10_SW_LIFTFLOOR = 14, M10_SW_BRIDGE = 15 };
@@ -51,7 +51,7 @@ typedef struct { uint8_t set, x0, x1, y; } Mm10Cyber;
 const Mm10Cyber *mm6x10_cyber(int s, int i);            /* NULL: no more */
 const uint8_t *mm6x10_cyber_flash(int s, int spike);
 int mm6x9_switch(int s, int page, int x16, int y16);    /* the cell's switch group, 0 none */
-int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2 */
+int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2, solid 3, a belt to the right / left 4 / 5 */
 /* [MM10] Chill Man's ice blocks (group M10_SW_ICE; broken = the other picture): quadrant q (TL TR BL BR) of the cracked one */
 const uint8_t *mm6x9_ice_crack(int s, int q);
 /* Wily 2's painting robots (mm6_castle9x.h): place i of robot v, NULL none: n cells from x on in row y of the stage (16 px) */
