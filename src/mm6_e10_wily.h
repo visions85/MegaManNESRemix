@@ -359,7 +359,7 @@ static int press_picture(void)
     int ok = layout_put(0x47, 0, s_prpic[0], PS10_W, PS10_H, PS10_W / 2, PS10_H / 2) && set_nes(0x47, 10, &s_prnes[2]) && set_nes(0x47, 11, &s_prnes[3]) && set_nes(0x47, 12, &s_prnes[4])
              && set_nes(0x47, 14, &s_prnes[5]) && set_nes(0x47, 15, &s_prnes[6]);
     s_g10 = g10;
-    for (int i = 0; ok && i < PS10_H * PS10_W; ++i) { uint8_t *v = &s_prpic[0][i]; *v = *v == 0 ? 0 : *v >= 10 && *v <= 12 ? *v - 8 : *v >= 14 ? *v - 9 : 1; }
+    for (int i = 0; ok && i < PS10_H * PS10_W; ++i) { uint8_t *v = (uint8_t *)s_prpic + i; *v = *v == 0 ? 0 : *v >= 10 && *v <= 12 ? *v - 8 : *v >= 14 ? *v - 9 : 1; }
     made = ok ? 1 : -1;
     return ok;
 }
@@ -403,7 +403,7 @@ static void press_draw(int k)
             if (r != grey && (!bd || d < bd)) { bd = d + 1; brown = r; }
         }
         const int foot = press_foot(k, x, s_st[s].par[i] & 3, &st);
-        for (int cy = 0; cy < 15 && cy <= (foot >> 4) + 1; ++cy)
+        for (int cy = 0; cy < 15; ++cy)                   /* (below its foot: the room again) */
             for (int cx = (x - 24) >> 4; cx < (x + 24) >> 4; ++cx) {
                 uint8_t tile[4], p;
                 if (cx * 16 + 16 <= cam || cx * 16 >= cam + 256 || mm6x9_cell(s, cx >> 4, cx & 15, cy, tile, &p) < 0) continue;

@@ -24,3 +24,10 @@ set. Castle stages take it from there (`pal10`, `vpal`), so some enemies have ot
 - Its solid side is one box (MM6's biggest), kept beside Mega Man; MM10's is the whole pillar.
 - A drill's way inside a wall is a wait at the next surface (same time), not an unseen object on its way.
 - The dust of a drill is left out when 12 or more objects are there.
+- While a sensor is in view it has its colours: the pusher beside it on page 2 then has a blue lamp instead of a red one.
+- Drills pile up (a pair lives longer than the 96 frames to the next); with all 14 object places taken a pair is left out.
+
+## Seen (QA runs, 2026-12-22)
+Press: 26 from the foot, crushed, solid at its side, clock from 0 after a death. Sensor: 3, one shot, belts turned and carrying him the other way, back after a
+death, unturned when it is shot first. Drill: 4, four shots, back after a death and after leaving. Ball (Wily 4): 4. Lamps: pages 5-7. Not watched: that a sensor
+stays away when he leaves its page and comes back.

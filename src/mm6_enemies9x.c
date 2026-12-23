@@ -2317,16 +2317,17 @@ static void view_colours(int k, int s)
         for (int g = 0; t < NTYPE && g < 4; ++g) {
             const int r = row_of(s, t, g) - 2;
             uint8_t c[3];
-            if (!(k_type[t].row[g] & OWN) || r < 0 || have[r] == 2 || !set_colours(t, g, c)) continue;
+            if (!(k_type[t].row[g] & OWN) || r < 0 || (have[r] == 2 && type != T_SENSOR10) || have[r] == 3 || !set_colours(t, g, c)) continue;
             int same = 1;
             for (int i = 0; i < 3; ++i) same &= R(0x0379 + r * 4 + i) == c[i];
-            if (same) have[r] = 2;                       /* somebody in view has the colours that are there */
+            if (type == T_SENSOR10) { memcpy(want[r], c, 3); have[r] = same ? 2 : 3; if (same) break; }   /* ([MM10] it comes first: of the pusher's only the lamp is in this row) */
+            else if (same) have[r] = 2;                  /* somebody in view has the colours that are there */
             else if (!have[r]) { memcpy(want[r], c, 3); have[r] = 1; }
         }
     }
     for (int r = 0; r < 2; ++r) {
         int planned = 0;
-        for (int t = 0; have[r] == 1 && t < NTYPE && !planned; ++t)
+        for (int t = 0; (have[r] & 1) && t < NTYPE && !planned; ++t)
             for (int g = 0; g < 4 && !planned; ++g) {
                 uint8_t c[3];
                 if (!(k_type[t].row[g] & OWN) || row_of(s, t, g) - 2 != r || !set_colours(t, g, c)) continue;
