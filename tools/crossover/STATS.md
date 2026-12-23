@@ -9,7 +9,7 @@ being played. `SHOW` picks the list, `PAGE` turns it.
 | DEATHS | by cause (enemies, bosses, pits, spikes, crushed, force beams) with their share, then by character |
 | SHOTS | weapons by shots fired |
 | WEAPON TIME | weapons by the time they were the one in hand |
-| STAGES | stages by deaths in them; Endless counts as one stage per game |
+| STAGES | stages by deaths in them; Endless counts as one stage per game, Super Endless as one more |
 
 ## Rules
 

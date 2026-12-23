@@ -12,7 +12,7 @@ User, 2026-12-23. MM9's Endless Attack with the NES games' own stages, one mode 
 
 ## The ENDLESS page
 
-Page 12 (`MM6_ENDLESS_PAGE`), after MM10's special stages: MM1-3, MM4 and MM5, MM6, MM9 and MM10. MM9's cell was on BOSS REMATCH and MM10's on MM10 SPECIAL. The centre is free for Super Endless; till then it is the character's icon, as on the other pages.
+Page 12 (`MM6_ENDLESS_PAGE`), after MM10's special stages: MM1-3, MM4 and MM5, MM6, MM9 and MM10. MM9's cell was on BOSS REMATCH and MM10's on MM10 SPECIAL. The centre is Super Endless. Each is locked until its game is completed (user, 2026-12-23): `SUPER_ENDLESS.md`.
 
 ## Segments
 

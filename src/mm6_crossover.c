@@ -58,6 +58,7 @@ void b2w_lock_register(void);           /* [M] mm6_boss2w.c: the fortress bosses
 #include "mm6_end9.h"   /* [MM9] */
 #include "mm6_end10.h"
 #include "mm6_endnes.h"  /* [EN] */
+#include "mm6_endsup.h"  /* [ES] */
 #include "mm6_wily9h.h"
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
@@ -2427,6 +2428,7 @@ void mm6_crossover_register(void)
     mm6_spec10_register();
     mm6_wily10_register();                              /* [MM10] */
     mm6_endnes_register();                              /* [EN] */
+    mm6_endsup_register();                              /* [ES] */
     mm6_end10_register();
     mm6_end9_register();                                /* [E9] */
     mm6_wily5_register();                               /* [S5] */

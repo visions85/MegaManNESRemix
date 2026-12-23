@@ -8,6 +8,9 @@
 #define MM6_CHAR_SAVE (1 + MM6_CHAR_BLOB)   /* save bytes: the character playing, the other's clears */
 
 enum { MM6_CHAR_MEGA, MM6_CHAR_PROTO, MM6_CHAR_BASS, MM6_CHARS };
+/* [ES] some character has completed the game (its castle; MM6: its ending) / has a record in MM9's or MM10's Endless */
+int mm6_char_completed(int game);
+int mm6_char_any_end(int game);
 int mm6_char_who(void);                   /* MM6_CHAR_*: who plays */
 int mm6_char_proto(void);                 /* 1: Proto Man plays */
 int mm6_char_bass(void);                  /* 1: Bass plays */

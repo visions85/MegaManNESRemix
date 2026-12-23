@@ -22,6 +22,7 @@
 #include "mm6_char.h"
 #include "mm6_crossover.h"
 #include "mm6_endnes.h"
+#include "mm6_endsup.h"
 #include "mm6_hub.h"
 #include "mm6_net.h"
 #include "mm6_save.h"
@@ -84,6 +85,7 @@ static void stage_name(int s, char *out, size_t cap)
                                           "KNIGHT MAN", "CENTAUR MAN", "MR. X 1", "MR. X 2", "MR. X 3", "MR. X 4",
                                           "WILY 1", "WILY 2", "WILY 3", "WILY 4"};
     static const char *const k_spec10[3] = {"ENKER", "PUNK", "BALLADE"};
+    if (s == ST_ENDLESS + MM6_ENDSUP) { snprintf(out, cap, "SUPER ENDLESS"); return; }
     if (s >= ST_ENDLESS) { snprintf(out, cap, "MM%d ENDLESS", s - ST_ENDLESS); return; }
     if (s >= ST_MM6) { snprintf(out, cap, "MM6 %s", k_mm6[s - ST_MM6]); return; }
     const int g = mm6x_game_of(s);
@@ -113,8 +115,9 @@ static void stage_name(int s, char *out, size_t cap)
 /* the stage being played, as the table has it */
 static int stage_now(void)
 {
-    const int k = mm6_crossover_current(), run = mm6_endnes_run();
-    if (run > 0 && run <= 10) return ST_ENDLESS + run;
+    const int k = mm6_crossover_current(), run = mm6_endnes_game();
+    if (mm6_endsup_run()) return ST_ENDLESS + MM6_ENDSUP;
+    if (run) return ST_ENDLESS + run;
     if (R(0x51)) return ST_MM6 + (R(0x51) & 15);
     if (k < 0) return ST_MM6;
     return mm6x_is_end9(k) ? ST_ENDLESS + 9 : mm6x_is_end10(k) ? ST_ENDLESS + 10 : k;
@@ -194,7 +197,8 @@ void mm6_stats_post(void)
     if (s_over) { mm6_stats_add(STAT_CONTINUES, 1); TRACE("continue\n"); write_file(); }
     s_over = 0;
 }
-static int endless(void) { return stage_now() >= ST_ENDLESS; }
+static int s_endless;                    /* the stage played last was one of an Endless run (over by the time $F0 is looked at) */
+static int endless(void) { return s_endless; }
 static void stage_over(int f)                                               /* $F0: 1 won, 2 again, 3 game over, else MM6's next fortress */
 {
     if (f == 3 && !endless()) { mm6_stats_add(STAT_GAME_OVERS, 1); s_over = 1; TRACE("game over\n"); }
@@ -214,6 +218,7 @@ void mm6_stats_kill(int slot)
 }
 static void look(void)
 {
+    s_endless = stage_now() >= ST_ENDLESS;
     const int menu = mm6_weapons_menu_open(), v = R(0x0699), k = v > 9 ? mm6_weapons_selected() : 0;
     if (!menu) s_now.held[v <= 9 ? v : k >= 1 && k <= WPN_N ? NATIVE - 1 + k : 0]++;
     for (int i = 0; i < 14; ++i) {

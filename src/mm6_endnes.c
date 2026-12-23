@@ -18,6 +18,7 @@
  * MM6_ENDN_GATE=1 he lands at each segment's end, on its teleporter, which does not work (to look at it). */
 #include "mm6_endnes.h"
 #include "mm6_stats.h"
+#include "mm6_endsup.h"
 #include "mm6_crossover.h"
 #include "mm6_char.h"
 #include "mm6_save.h"
@@ -114,6 +115,7 @@ int mm6_endnes_there(int g)
     return 1;
 }
 int mm6_endnes_run(void) { return s_on && S.run; }
+int mm6_endnes_game(void) { return s_on ? S.run : 0; }
 int mm6_endnes_arena(void) { return s_on && S.run && is_arena(S.at) && here(); }
 int mm6_endnes_level(void)
 {
@@ -227,6 +229,7 @@ static void go(uint16_t addr)                            /* the hook's RTS goes 
 static void end_run(const char *why)
 {
     if (!S.run) return;
+    if (mm6_endsup_run()) { S.run = S.live = S.load = S.warp = S.land = 0; mm6_endsup_end(why); return; }   /* [ES] */
     const int g = S.run - 1;
     uint32_t *best = &S.best[mm6_char_who()][g];
     const int record = S.count > *best;
@@ -241,7 +244,7 @@ void mm6_endnes_leave(void) { if (S.run) { end_run("left"); S.left = 1; } }
 int mm6_endnes_take_left(void) { const int l = S.left; S.left = 0; return l; }
 
 /* CE58's clears (3E:CE58: a new stage), as the stages follow by $F0 = 2 (mm6_hub.c) */
-static void new_stage_clears(void)
+void mm6_endnes_new_stage(void)
 {
     W_(0x0642, 0); W_(0xEF, 0); W_(0x06A0, 0); W_(0x069E, 0);
     W_(0x0684, 0); W_(0x0685, 0); W_(0x0686, 0);
@@ -251,11 +254,26 @@ static void new_stage_clears(void)
 static void load_next(void)                              /* S.at, by MM6's death exit: CD4C loads at page $0684, no life lost */
 {
     const int s = stage_of(S.at);
-    new_stage_clears();
+    mm6_endnes_new_stage();
     mm6_crossover_choose(s & OWN ? -1 : s);
     W_(0x51, s & OWN ? s & 15 : 0);
     W_(0xF0, 2);
     S.load = 1;
+}
+/* [ES] */
+int mm6_endnes_segs(int g) { return segs_of(g); }
+int mm6_endnes_arenas(int g) { return arenas_of(g); }
+int mm6_endnes_any_best(int g) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c) if (S.best[c][g - 1]) return 1; return 0; }
+int mm6_endnes_take(int g, const Mm6EndTake *t)
+{
+    S.run = (uint8_t)g; S.at = t->e; S.level = t->level; S.count = t->count; S.stages = t->stages;
+    S.live = S.warp = S.land = S.left = S.body = S.room_at = S.shift = 0; S.frames = 0;
+    S.bosses = S.segs = 0;
+    S.hp = t->start ? 0 : (uint8_t)(0x80 | t->hp);
+    S.load = 1;
+    if (!t->start) load_next();
+    const int s = stage_of(S.at);
+    return s & OWN ? -1 : s;
 }
 int mm6_endnes_result(void)
 {
@@ -263,6 +281,12 @@ int mm6_endnes_result(void)
     const int f = R(0xF0), won = f == 1 && is_arena(S.at) && here();
     S.live = 0;
     if (!S.warp && !won && QA("TOUR") && !(QA("STAGES") && S.stages >= qa_num(QA("STAGES")))) { TR("died in %d ($F0 %02X, hp %02X, boss %02X, here %d, $51 %02X)\n", S.at, f, R(0x03E5), R(0x03E5 + 8), here(), R(0x51)); S.at = (uint8_t)choose(); S.hp = 0x80 | 27; S.warp = 1; }
+    if (mm6_endsup_run() && (S.warp || won)) {           /* [ES] the next segment may be another game's */
+        const int hp = won && !S.warp ? R(0x03E5) & 0x7F : S.hp & 0x7F;
+        S.run = S.warp = S.load = S.land = 0;
+        mm6_endsup_next(hp);
+        return 1;
+    }
     if (S.warp || won) {
         if (!S.warp) { TR("arena %d won\n", S.at - segs_of(S.run)); S.hp = (uint8_t)(0x80 | (R(0x03E5) & 0x7F)); S.at = (uint8_t)choose(); }
         S.warp = 0;
@@ -296,6 +320,7 @@ static int player_alive(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x
 static void enter_room(int page)
 {
     const uint16_t room = (uint16_t)(S.at << 8 | page);
+    if (mm6_endsup_run()) { S.count = mm6_endsup_room(S.run, room); return; }   /* [ES] */
     if (S.room_at && S.room == room) return;
     const int first = !S.room_at;
     S.room_at = 1; S.room = room;
@@ -355,7 +380,7 @@ void mm6_endnes_frame(void)
         if (!past && (page != g->last || abs(dx) > 10 || dy < -28 || dy > 8)) return;
     }
     TR("teleporter of %d at page %d %02X,%02X (frame %u)\n", S.at, page, R(0x0486), R(0x04CB), S.frames);
-    S.at = (uint8_t)choose();
+    if (!mm6_endsup_run()) S.at = (uint8_t)choose();     /* ([ES] chooses in mm6_endnes_result) */
     S.hp = (uint8_t)(0x80 | (QA("TOUR") ? 27 : R(0x03E5)));
     S.live = 0; S.warp = 1;
     W_(0xF0, 2);
