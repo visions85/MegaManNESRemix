@@ -13,6 +13,7 @@
     case 8: cyber_tick(k); break;                        /* Wily 1: Sheep Man's vanishing blocks */
     case 9: tick_chill(k); break;                        /* Wily 2: Chill Man's ice */
     case 10: tick_wily3(k); break;                       /* Wily 3: the lift */
+    case 11: machine_draw10(mm6x_x9_stage(k)); break;    /* Wily 4: the Wily Machine (mm6_c10_machine.h) */
 #endif
 #ifdef E10_CODE
 /* Wily 3's lift (class 5 index $11, $80305960: init $800EDCD0, run $800EDEE0, states $80305978; set $48), 96 x 32 px. It waits 240 frames
