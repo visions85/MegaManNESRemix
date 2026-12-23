@@ -206,7 +206,7 @@ int mm6_sellook_input(uint8_t *press)
     return 0;
 }
 
-/* ---- the centre icon ----------------------------------------------------------------------------------------- */
+/* ---- the centre cell ----------------------------------------------------------------------------------------- */
 int mm6_sellook_icon_spot(int *x, int *y)
 {
     if (!mm6_sellook_up()) return 0;

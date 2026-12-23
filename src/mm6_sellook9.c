@@ -54,15 +54,20 @@ enum { PIC_TOP = SL10 ? 0 : TOP, BLINK = SL10 ? 12 : 8 };   /* the map's line 0 
 enum { M_CURSOR = SL10 ? 6 : 0, M_W = 9, M_FACE = 0x0A, M_SHOP = 0x13, FACE_ROW = 5, SHOP_X = 128, SHOP_Y = 208 + TOP };
 enum { T_CENTRE = 1, S_SKIN = 16, S_ARROW = 2, S_FIRST = 32 };      /* BG ids 1-16: the centre; sprite ids 16-31: its skin */
 enum { C_BLANK = 9, C_W = 10, CONTENTS = 11 };                         /* centre contents: 0-8 the faces by cell, the W, none */
+/* the other faces of the set: Proto Man's and the glint on his visor after a move, Mega Man's without his helmet, [MM10] Bass's; the nine
+ * in M_FACE's order; their colour rows ([MM10] bytes at $80679CBC; MM9's set is the same, without Bass) */
+enum { M_PROTO = 0x15, M_HAIR = 0x16, M_GLINT = 0x1F, M_BASS = 0x20, PROTO_ROW = 0, BASS_ROW = 6 };
 enum { TITLE_LINE = 12,                                               /* [MM10] its top bar's black inside: lines 12-19 (STAGE SELECT there) */
        BAR_LINE = 205, ENTRY_FLASH = 64, CHOOSE_FLASH = 48, FADE = 16, MAX_OVER = 96 };
 /* motion 1-8 of set 3: the cell it is drawn in and the set's colour row (DOL $80280760 / $80280790 as SELECT_MM9.md reads them) */
 #if SL10   /* [MM10] motion 1-8 = Blade, Pump, Chill, Commando, Sheep, Strike, Nitro, Solar ($802F96A4); rows $802F96B0; cells from $80313C54/60 */
 static const struct { uint8_t cell, row; } k_portrait[8] = {{0, 2}, {8, 3}, {3, 3}, {5, 4}, {2, 1}, {7, 4}, {6, 1}, {1, 2}};
 #define TAG "[sellook10]"
+#define FACE_FN mm6_sellook10_face
 #else
 static const struct { uint8_t cell, row; } k_portrait[8] = {{0, 1}, {1, 3}, {2, 1}, {3, 2}, {5, 1}, {6, 3}, {7, 4}, {8, 5}};
 #define TAG "[sellook9]"
+#define FACE_FN mm6_sellook9_face
 #endif
 
 static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_SELLOOK_DEBUG") != NULL; return d; }
@@ -162,12 +167,12 @@ static int cset_px(int tile, int x, int y)                    /* the cursor's se
     return tile >= 0 && at < 20 + s_cset_tiles ? s_cset[at] >> (x & 1 ? 4 : 0) & 15 : 0;
 }
 static uint8_t cset_color(int c) { return mm6_select_mm9_color(be16(s_cset + 20 + s_cset_tiles + 2 * c)); }
-/* a motion's first frame drawn into a 64x64 canvas of NES colours + 1 (0: nothing), the object at (32, 32) */
-static void raster(int motion, int row, uint8_t can[64][64])
+/* a motion's frame at `tick` drawn into a 64x64 canvas of NES colours + 1 (0: nothing), the object at (32, 32) */
+static void raster(int motion, int row, int tick, uint8_t can[64][64])
 {
     Mm6Spr9 sp[64];
     memset(can, 0, 64 * 64);
-    const int n = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, motion, 0), sp, 64);
+    const int n = mm6_shop_frame_sprites(SET, mm6_shop_motion_frame(SET, motion, tick), sp, 64);
     for (int i = n - 1; i >= 0; --i)                         /* the first piece on top */
         for (int y = 0; y < 8; ++y)
             for (int x = 0; x < 8; ++x) {
@@ -264,7 +269,7 @@ static void centre(int k)
     memset(F.centre_bg[k], 0, sizeof F.centre_bg[k]);
     memset(F.centre_spr[k], 0, sizeof F.centre_spr[k]);
     if (k == C_BLANK) return;
-    raster(k == C_W ? M_W : M_FACE + (k < 4 ? k : k == 4 ? 8 : k - 1), FACE_ROW, can);
+    raster(k == C_W ? M_W : M_FACE + (k < 4 ? k : k == 4 ? 8 : k - 1), FACE_ROW, 0, can);
     for (int y = 0; y < 32; ++y)
         for (int x = 0; x < 32; ++x) {
             const int v = can[16 + y][16 + x], t = y / 8 * 4 + x / 8;
@@ -313,7 +318,7 @@ static int fit(void)
     /* the skin: the front face's colours that palette 0 has not */
     static uint8_t can[64][64];
     uint32_t h[64] = {0};
-    raster(M_FACE + 8, FACE_ROW, can);
+    raster(M_FACE + 8, FACE_ROW, 0, can);
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) if (can[y][x]) {
         const int c = can[y][x] - 1;
         if (c != BLACK && c != F.bg0[1] && c != F.bg0[2] && c != F.bg0[3]) h[c]++;
@@ -331,7 +336,7 @@ static int fit(void)
     static uint8_t out[8][64][64];
     memset(hist, 0, sizeof hist);
     for (int i = 0; i < 8; ++i) {
-        raster(1 + i, k_portrait[i].row, out[i]);
+        raster(1 + i, k_portrait[i].row, 0, out[i]);
         for (int y = 0; y < 32; ++y)
             for (int x = 0; x < 32; ++x) {
                 const int v = out[i][16 + y][16 + x];
@@ -521,6 +526,8 @@ static int fit(void)
 static int s_centre = -1;                                     /* the centre contents in the pattern memory now (-1: unknown) */
 static int s_map_shop;                                        /* map 0 (the shop box) is drawn */
 static int s_last_cell = -1;
+static struct { uint8_t on, motion, row; int tick; } s_face;     /* the centre's face now, painted (mm6_sellook9_face) */
+static uint32_t s_glint = UINT32_MAX;                          /* since when Proto Man's visor glints */
 static int contents(const SelState *s, int cell, uint32_t t);
 static int bg_index(int c) { return c == 1 ? 1 : c == 2 ? 2 : c == 4 ? 3 : 0; }   /* MM9's map colours in palette 0 */
 static void bar_text(uint8_t (*dot)[256], int centre, const char *s)   /* the bar's letters: white, font_pal.bin's, on its black band */
@@ -619,6 +626,7 @@ static int build(SelPic *p, const SelState *st)
     const int cell = cyc_mod_peek(0x05) * 3 + cyc_mod_peek(0x04);   /* (MM6's cursor) */
     centre_chr(p->chr, contents(s, cell >= 0 && cell < 9 ? cell : 4, s->open ? ENTRY_FLASH : 0));
     s_last_cell = -1;
+    s_face.on = 0; s_glint = UINT32_MAX;
     s_centre = -1;                                             /* (sprites() writes it again: after a load the PPU may hold another) */
     /* colours */
     memcpy(p->pal, F.bg0, 4);
@@ -641,13 +649,40 @@ static int put(uint8_t *oam, int n, int y, int t, int a, int x)
 }
 static int contents(const SelState *s, int cell, uint32_t t)
 {
-    if (s->icon) return C_BLANK;                              /* (the remix paints Proto Man's face or the shop there) */
     if (s->open && t >= ENTRY_FLASH) return C_W;
     return cell < 0 ? 4 : cell;
 }
+/* the character's own face in the centre, which needs more colours than the NES picture has left there: painted over it. Mega Man's
+ * with his helmet is the picture's; Bass in MM9, which has none of him: Mega Man's as well */
+static int face_of(int k, uint32_t t)
+{
+    const int who = mm6_char_who(), way = k < 4 ? k : k == 4 ? 8 : k - 1;
+    s_face.on = 0;
+    if (k > 8 || (who == MM6_CHAR_BASS && !SL10) || (who == MM6_CHAR_MEGA && !mm6_shop_hair())) return 0;
+    s_face.row = FACE_ROW; s_face.tick = 0;
+    if (who == MM6_CHAR_PROTO) {
+        const int glint = s_glint != UINT32_MAX && t >= s_glint && !mm6_shop_motion_over(SET, M_GLINT, (int)(t - s_glint));
+        s_face.motion = glint ? M_GLINT : M_PROTO; s_face.row = PROTO_ROW;
+        if (glint) s_face.tick = (int)(t - s_glint);
+    } else if (who == MM6_CHAR_BASS) { s_face.motion = (uint8_t)(M_BASS + way); s_face.row = BASS_ROW; }
+    else s_face.motion = (uint8_t)(M_HAIR + way);
+    return s_face.on = 1;
+}
+int FACE_FN(uint8_t px[32 * 32])
+{
+    static uint8_t can[64][64];
+    if (!s_face.on) return 0;
+    raster(s_face.motion, s_face.row, s_face.tick, can);
+    for (int i = 0; i < 32 * 32; ++i) {                       /* (black: the backdrop, which flashes with the frame) */
+        const int v = can[16 + i / 32][16 + i % 32];
+        px[i] = (uint8_t)(!v || v - 1 == BLACK ? 0xFF : v - 1);
+    }
+    return 1;
+}
 static int draw(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, int cursor)
 {
-    const int k = contents(s, cell, t);
+    int k = contents(s, cell, t);
+    if (face_of(k, t)) k = C_BLANK;
     if (k != s_centre) {                                      /* the centre's 16 BG tiles and its skin */
         centre_chr(p->chr, k);
         for (int i = 0; i < 16 * 16; ++i) {
@@ -686,7 +721,7 @@ static int sprites(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t 
     const SelState q = qa(st), *s = &q;
     if (t && cell >= 0 && s_last_cell >= 0 && cell != s_last_cell) { if (!SL10 || !mm6_music10_sfx(SE10_CURSOR)) (void)mm6_music9_sfx(SE9_CURSOR); }   /* (id 0: the host's move_sfx can't say it) */
     static uint32_t moved;                                    /* [MM10] its cursor shows again on a move (MM9's dots keep their count) */
-    if (cell != s_last_cell) moved = t;
+    if (cell != s_last_cell) { moved = t; if (s_last_cell >= 0) s_glint = t; }
     s_last_cell = cell;
     const int n = draw(p, s, cell, t, oam, ((SL10 ? t - moved : t) % (2 * BLINK)) < BLINK);
     if (s->open && t < ENTRY_FLASH && !(((ENTRY_FLASH - 1 - t) >> 3) & 1)) pal[0] = pal[16] = WHITE_FLASH;   /* all eight beaten: 4 white pulses */
@@ -696,7 +731,7 @@ static int choose(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *
 {
     const SelState q = qa(st), *s = &q;
     if (t == 0) mm6_music9_stop();                            /* MM9 stops the song on a choice */
-    s_last_cell = -1;
+    s_last_cell = -1; s_glint = UINT32_MAX;
     *n = draw(p, s, cell, ENTRY_FLASH + t, oam, 1);
     const int flash = cell != 4 && cell >= 0 && cell < 9 && !(s->beaten >> cell & 1);   /* a boss not beaten: 3 white pulses */
     const uint32_t end = (flash ? CHOOSE_FLASH : 0) + FADE;

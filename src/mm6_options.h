@@ -18,6 +18,9 @@ int mm6_options_game_input(uint8_t *pad);
 void mm6_options_show_slots(int from_continue, const char *const text[3], unsigned used, int row);
 /* the slot the slot screen took (1-3) once, then 0; 0 while open or after BACK */
 int mm6_options_slot_taken(void);
+/* [PSEL] who plays, as a list on the same screen: bit n of mask = character n (MM6_CHAR_*); then once: 1-3 the character + 1, 4 back */
+void mm6_options_show_players(int mask, int who);
+int mm6_options_player_taken(void);
 /* every title frame while open, with the buttons newly pressed ($42); the title sees none of them */
 void mm6_options_title_frame(uint8_t pressed);
 /* the host's frame_end: apply a change the player made (the mod runtime commits it between frames) */

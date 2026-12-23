@@ -11,7 +11,7 @@ files), over MM6's select, which keeps running underneath. MM6's page and the re
 | Title row | `MEGA MAN N` in that game's own font, in place of its own title text (PRESS START ...); glyphs its select font lacks (digits) borrowed from elsewhere in its ROM. The remix's page arrows stay. |
 | Choosing a stage | That game's own effect and confirm sound, then MM6's fade. |
 | MM1's page | MM1's hexagon; the cursor skips the empty top-middle and bottom-middle cells; the centre stays reachable. |
-| Centre | The game's own centre picture while Mega Man is chosen; the Proto Man icon painted in its frame when SELECT turns it. MM1 (no picture of its own): MM1's standing Mega Man in an MM1 box (painted), so SELECT has something to turn. An open centre (a castle) does not turn. |
+| Centre | (2026-12-23) The game's own centre picture, whoever plays; MM9's and MM10's pages show their own faces of the character. MM1 (no picture of its own): who plays, standing in an MM1 box, no name (painted). SELECT no longer turns it: the character is chosen on PLAYER SELECT (`../mm10/PLAYER_SELECT.md`). |
 | Shop | (2026-12-21) No longer on the centre: START opens it from any page (B too); A picks the stage. |
 
 ## How it works
@@ -38,7 +38,7 @@ files), over MM6's select, which keeps running underneath. MM6's page and the re
   back and the look is off.
 - **Sounds.** MM6's select sounds (`$32` cursor, `$38` / `$33` choice) are not heard under a look
   (`mm6_sellook_mute`, `mm6_music.c`); the look's game's own move and confirm sounds play.
-- **Centre icon.** `mm6_select_paint` paints the Proto Man / shop icon at the look's `icon_x/icon_y`, at the fade
+- **Painted centres.** `mm6_select_paint` paints MM1's standing character and MM9's / MM10's extra faces at the look's `icon_x/icon_y`, at the fade
   level MM6's `$48` gives (`mm6_sellook_level`).
 - **MM9's version menu** is written with the look's letters, blank and backdrop tile (`font()`); the look's sprites
   stay off the box and the menu's pointer is the arrow tile.

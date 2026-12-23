@@ -75,11 +75,10 @@ static int screen_sprites(const SelState *s, int cell, int cur_on, int dark, uin
     if (cell >= 0 && cur_on)
         for (int k = 0; k < 8; ++k)
             n = put(oam, n, (uint8_t)(b(A_CUR_Y + cell / 3) + b(A_OFF_Y + k)), b(A_OAM + 1), b(A_OAM + 2), (uint8_t)(b(A_CUR_X + cell % 3) + b(A_OFF_X + k)));
-    if (!s->icon)
-        for (int k = 0; k < 8; ++k) {
-            const unsigned a = dark ? A_FACE_OAM + 4u * k : A_OAM + 4u * (8 + k);
-            if (b(a) < 0xEF) n = put(oam, n, b(a), b(a + 1), b(a + 2), b(a + 3));
-        }
+    for (int k = 0; k < 8; ++k) {
+        const unsigned a = dark ? A_FACE_OAM + 4u * k : A_OAM + 4u * (8 + k);
+        if (b(a) < 0xEF) n = put(oam, n, b(a), b(a + 1), b(a + 2), b(a + 3));
+    }
     uint8_t hide[N_OAM];
     memset(hide, 0, sizeof hide);
     for (int c = 0; c < 9; ++c) {
@@ -93,7 +92,7 @@ static int screen_sprites(const SelState *s, int cell, int cur_on, int dark, uin
 }
 static int sprites(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, uint8_t *pal)
 {
-    const int open = s->open && !s->icon;
+    const int open = s->open;
     /* L8AF1 runs once the fade-in is over (MM6's here: level 4; at once when the page flips); a savestate loaded
      * on the page later: the flash is over */
     if (t == 0) s_flash_from = UINT32_MAX;
@@ -117,7 +116,7 @@ static void bg_chr(SelPic *p, uint8_t bank)              /* BG $00-$7F: MMC3 R0 
 }
 static int choose(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, int *n, uint8_t *pal)
 {
-    const int open = s->open && !s->icon;
+    const int open = s->open;
     if (cell == 4) {                                     /* the castle: on at once (MM5: sound $28, the map) */
         if (open) face_patch(p);
         *n = screen_sprites(s, -1, 0, open, oam);

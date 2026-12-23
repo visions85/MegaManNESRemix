@@ -35,6 +35,4 @@ int mm6_bass_objects(void);
 void mm6_bass_draw(uint32_t *out, int width, int origin);
 void mm6_bass_shop(void (*dot)(void *ctx, int x, int y, uint32_t color), void *ctx);   /* the shop's two, over its screen */
 void mm6_view_dot(uint32_t *out, int width, int origin, int x, int y, uint32_t color);   /* mm6_view.c: behind what is drawn already */
-/* the stage select's centre icon: 32 x 32 from MM10's character select portraits; NULL without its files */
-const uint32_t *mm6_bass_icon(int who);
-const uint32_t *mm6_bass_portrait(int *w, int *h);   /* the character select's, whole; 0 = clear */
+const uint32_t *mm6_bass_portrait(int *w, int *h);   /* MM10's picture of him (set $57), whole; 0 = clear; NULL without its files */

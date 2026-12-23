@@ -2,6 +2,7 @@
 #ifndef MM6_END9_H
 #define MM6_END9_H
 #include <stdint.h>
+#include "mm6_endnes.h"
 
 enum { MM6_END9_MAX = 99999 };
 
@@ -19,7 +20,11 @@ int mm6_end9_level(void);
  * mm6_wily9h_guest); -1 none. */
 int mm6_end9_guest(void);
 int mm6_end9_guest_page(void);
-/* from mm6_exit.c: the result hook (1 = handled: back to the select), a stage loads, the stage is left by the menu */
+/* [ES] Super Endless: its segments (past them the arenas), one is there, and one played by this module */
+int mm6_end9_segs(void);
+int mm6_end9_ready(int e);
+int mm6_end9_take(const Mm6EndTake *t);
+/* from mm6_exit.c: the result hook (1 = handled: back to the select; 2 = handled: a stage loads), a stage loads, the stage is left by the menu */
 int mm6_end9_result(void);
 void mm6_end9_stage_begin(void);
 void mm6_end9_leave(void);

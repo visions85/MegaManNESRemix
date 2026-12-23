@@ -36,7 +36,8 @@ The end asks for MM6's title song (`$DC` = `$19`), which ends MM3's.
 - Power-on with MM6's title picked: MM6's intro is skipped as for another game's title (`skips()`), the screen stays dark
   until the title loop (3E:CEB3), then `mm6_remix_frame` runs once a loop frame over MM6's waiting title.
 - START or A ends it (own edge detection on `$40`: mm6_save.c's hook clears `$42` first). MM6's idle timer is held; after
-  1330 idle frames on the title the intro plays again, where MM6 would play its own. SAVE AND QUIT: the title, no intro.
+  1330 idle frames on the title the intro plays again, where MM6 would play its own (not while the options, the
+  save slots or PLAYER SELECT are open). SAVE AND QUIT: the title, no intro.
 - The picture is a function of the tick alone, painted by the compositor (overlay bit 32) at the picture's full width.
   Colours are NES colours, fades step their rows (`LV`); MM9 / MM10 sprites keep their own palettes.
 - Figures: MM1-MM5 `mm6_intro_pose`, MM9 / MM10 `mm6_s9_sprite_dots`, MM6's eight and the saucers

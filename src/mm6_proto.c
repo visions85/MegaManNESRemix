@@ -1,5 +1,5 @@
 /* Keep MM6's coroutine, native charge, slide and adapter mechanisms intact.
- * [PM] In the Remix Proto Man is always there: the stage select's centre icon chooses him (mm6_char.c,
+ * [PM] In the Remix Proto Man is always there: PLAYER SELECT chooses him (mm6_psel.c, mm6_char.c,
  * mm6_select.c), so solo play follows mm6_char_proto() and Select no longer swaps during a stage. */
 #include "mm6_wget.h"
 #include "mm6_music9.h"

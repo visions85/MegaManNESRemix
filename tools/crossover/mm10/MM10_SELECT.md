@@ -32,7 +32,8 @@ running MM10). Sounds and select song: MM10's own from `rockman10.brsar` (MM10_S
 - Map drawn at line 0, lines 224-239 repeat its last 8; BG palette 0 MM10's own blue / light blue / white ($12 shown as $11).
 - Title: `MEGA MAN 10` in the top bar in font_pal.bin's letters (MM10's own file, read from its folder), where MM10 writes
   STAGE SELECT. The page arrows sit in the bar.
-- Portraits, centre face (looking toward the cursor), W, overlays: MM9's fit, on set $38 (`MM6_EN9X_SET10 | set` reads MM10's sets
+- The centre is the face of who plays (2026-12-23, `PLAYER_SELECT.md`): Proto Man's and Bass's are painted.
+- Portraits, Mega Man's centre face (looking toward the cursor), W, overlays: MM9's fit, on set $38 (`MM6_EN9X_SET10 | set` reads MM10's sets
   through `mm6_en9x_part`).
 - Cursor: MM10's box from set $37, 12 / 12, reset on a move. Choosing: MM9's flash and fade. Sounds: MM10's
   cursor ($2E, when the cursor changes cell, $80136398) and choose ($2F, $801361E8); its select song (211) on the page,

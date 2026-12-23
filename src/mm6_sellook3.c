@@ -125,7 +125,7 @@ static int sprites(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *
         }
         for (int i = 0; i < N_OVERLAY; ++i) if (!hide[i]) n = image(n, oam, i);
     }
-    if (tier < 2 && !s->icon) {                           /* Mega Man's brow and eyes for the cursor's cell, his mouth */
+    if (tier < 2) {                           /* Mega Man's brow and eyes for the cursor's cell, his mouth */
         const unsigned e = A_EYES + (unsigned)(cell >= 0 && cell < 9 ? cell : 4) * 12;
         for (int i = 0; i < 6; ++i) {
             const unsigned a = A_OAM + 4u * (unsigned)(S_EYES + i);

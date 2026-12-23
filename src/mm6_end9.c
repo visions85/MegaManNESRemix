@@ -16,6 +16,7 @@
  * State: savestate record "mm6.end9"; the record in save version 21.
  * QA: MM6_END9_SEED=n the random numbers' start; MM6_END9_WARP=n take the teleporter n frames into each stage (MM6_END9_STAGES=m: die in the m-th); MM6_END9_BOSS_HP=n an arena's Robot Master's energy; MM6_END9_LEVEL=n the level; MM6_END9_TRACE=1. */
 #include "mm6_end9.h"
+#include "mm6_endsup.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_enemies.h"
@@ -256,6 +257,7 @@ static int room_of(int e, int page)
 static int last_page(int e) { const Mm9End *d = END_OF(e); return d ? (int)strlen(d->way) : 0; }
 static void enter_room(int e, int page)
 {
+    if (mm6_endsup_run()) { S.count = mm6_endsup_room(END10 ? 10 : 9, room_of(e, page)); return; }   /* [ES] */
     if (S.room_at && S.room_stage == e && S.room_page == page) return;
     const int first = !S.room_at;
     S.room_at = 1; S.room_stage = (uint8_t)e; S.room_page = (uint8_t)page;
@@ -281,6 +283,7 @@ static void go(uint16_t addr)                            /* the hook's RTS goes 
 static void end_run(const char *why)
 {
     if (!S.run) return;
+    if (mm6_endsup_run()) { S.run = S.live = S.warp = S.land = 0; mm6_endsup_end(why); return; }   /* [ES] */
     const int record = S.count > S.best;
     if (record) S.best = S.count;
     S.last = (int32_t)S.count;
@@ -300,11 +303,35 @@ static int tour(int step)
     if (at >= 0) S.next = (uint8_t)(at >> 3);
     return at < 0 ? -1 : at & 7;
 }
+/* [ES] Super Endless */
+int mm6_end9_segs(void) { return SEGS; }
+int mm6_end9_ready(int e) { return ready(e); }
+int mm6_end9_take(const Mm6EndTake *t)
+{
+    const uint32_t best = S.best;
+    const int32_t last = S.last;
+    memset(&S, 0, sizeof S);
+    S.best = best; S.last = last;
+    S.run = 1; S.next = t->e; S.level = t->level; S.count = t->count; S.stages = t->stages;
+    if (!t->start) {
+        S.warp = 2; S.hp = (uint8_t)(0x80 | t->hp);
+        mm6_endnes_new_stage();                          /* (it may come from another game's stage, or one of MM6's own) */
+        mm6_crossover_choose(FIRST + t->e);
+        W_(0x51, 0); W_(0xF0, 2);
+    }
+    return FIRST + t->e;
+}
 int mm6_end9_result(void)
 {
     const int e = here();
     if (!s_on || R(0x51) != 0 || e < 0 || !S.run) return 0;
     S.live = 0;
+    if (S.warp == 1 && mm6_endsup_run()) {               /* [ES] the next segment may be another game's */
+        const int hp = S.hp & 0x7F;
+        S.run = S.warp = S.land = 0;
+        mm6_endsup_next(hp);
+        return 2;
+    }
     const int page = tour(1);
     if (S.warp == 1 || page >= 0) {                      /* a teleporter: the next stage, at its start */
         S.warp = 2;
@@ -373,7 +400,7 @@ void mm6_end9_frame(void)
         const int dx = R(0x0486) - k_gate[e].x, dy = R(0x04CB) + 12 - (k_gate[e].y + ROW);
         if (abs(dx) > 10 || dy < -24 || dy > 16) return;
     }
-    S.next = (uint8_t)choose();
+    if (!mm6_endsup_run()) S.next = (uint8_t)choose();   /* ([ES] chooses in mm6_end9_result) */
     S.hp = (uint8_t)(0x80 | R(0x03E5));
     S.live = 0; S.warp = 1;
     W_(0xF0, 2);                                         /* MM6's death exit: CD4C loads at page $0684, no life lost */
