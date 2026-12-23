@@ -36,3 +36,9 @@ Sheep Man's stage is close to it: `make_kind` limits the frames of `T_BOONE10`, 
 `--mm2-stage strike|sheep|solar --mm2-checkpoint 2410:PAGE` with the page above. `MM6_ENEMY_TRACE=1` prints every hit; `POKE 056C+slot 11` is a plain
 shot's hit (the bulb takes it only while lit). To test an entry, start on the page before it, but not with Mega Man's x over the shutter:
 it opens under the teleport beam, which then never lands.
+
+## In the castle (2026-12-22)
+- Wily 2 page 8: Solar Man's fire birds; beaten, the gate on the right opens. Page 13: Sheep Man's light bulb (variant 1), lit by the belts; beaten, the floor opens
+  (group `M10_SW_EXIT` = 1). Its room has other colour rows: the bulb brings its own (rows 1-3, two of them lent for the fight).
+- Gates: `k_gate10[]` in `src/mm6_e10_mini.h` (stage, page, next page, upright or floor, where, whether a fight holds it).
+- Checked: beaten and passed; a death afterwards shuts them again (or keeps the Archive's open past its restart); savestates; Superhero Mode.

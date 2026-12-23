@@ -7,7 +7,7 @@ Flow: `src/mm6_wily10.c`. Every picture and text is read from the player's files
 ## When
 | scene | here | in MM10 |
 |---|---|---|
-| story (three parts), then the map | first entry of the castle: nothing of it beaten; once (flags bit $40 in the save); not for Proto Man | the same moment (all eight masters beaten) |
+| story (three parts), then the map | first entry of the castle: nothing of it beaten; once (flags bit $40 in the save); Proto Man sees the city part only, as in MM10 | the same moment (all eight masters beaten) |
 | castle map | before each of the five stages: from the select page, after a clear (CONTINUE after a game over restarts the stage at once, as MM9's castle here) | the same |
 | ending, "a few days later", staff roll | after Wily 5, then MM10's select page | the same, then its results |
 
@@ -48,9 +48,15 @@ Actors' sets by kind: `$80310DC4`. A letter in 4 frames; after a press 3 a frame
 Stars (set $A3) from the middle, one more every 2 frames, each times (258 + 0-15) / 256 a frame; title; band (set $B3) with the eight masters
 (sets 4C 4D 4F 4E 50 51 52 53, motion 3; colours white -> own from the sets' own part 2), 51 pages, the earth with the sunrise.
 
+## The two scenes before the end (flags $10 and $20 in the save, each once, both characters)
+- After four masters (`$80044DFC`, dm01): two pictures, messages 0-4 and 5-7, song 244. MM10 shows it back at the select page when exactly four are beaten; here it
+  comes when the next MM10 stage is chosen with four to seven beaten (`mm6_wily10_before_stage`), then that stage begins.
+- After Wily 1, before Wily 2's map (`$80046E18`, dm03; MM10: nine stages cleared): Proto Man is ill, Mega Man gives him the cure. Songs 246, 244; messages 25-28.
+QA: `MM6_SCENE10=four|cure`, `MM6_MM10_WON=hex` (masters beaten, for the first scene only).
+
 ## Left out
-The scene after four masters (`$80044DFC`, dm01), Bass's scenes, Proto Man's scenes before the end (`$80046E18`, dm03), Mega Man without his helmet, MM10's
-results after the roll, the game's opening story (dm00).
+Bass's scenes (he is not playable here), Mega Man without his helmet (a shop item the remix does not have), MM10's results after the roll (records the remix does not keep).
+The game's opening story (dm00) plays before the title: `../title/TITLE_MM10.md`.
 
 ## Different from MM10
 - The saucer's sound does not fade (it stops after 256 frames; 128 in the ending): the sound player has no fade for effects.
@@ -61,6 +67,6 @@ results after the roll, the game's opening story (dm00).
 ## Seen in the game (2026-12-22, `--present-out`; `--screenshot` does not show these pictures)
 From the select page: story, the five maps with their stages, the ending and page 10 again; START's skips; the ending's texts turned with A; the staff roll
 to its end (18441 frames) with its song; CONTINUE; a save made at Wily 3 (its map, no story again); EXIT STAGE and in again; the cleared castle again;
-savestates taken on the map and in the story, loaded in a fresh start (same picture 400 frames later); without MM10's files; Proto Man (maps, no story; his ending); MM9's maps and the start of its ending.
+savestates taken on the map and in the story, loaded in a fresh start (same picture 400 frames later); without MM10's files; Proto Man (the city, maps, his ending); MM9's maps and the start of its ending.
 Two faults of the select found by this, in every MM10 stage: EXIT STAGE took stages from 128 up for MM6's fortress (`mm6_exit.c`, MM6_CODE), and
 the centre could not be chosen after an MM10 stage, all 64 read overrides being taken (`mm6_select.c` gives the stage's palette back).

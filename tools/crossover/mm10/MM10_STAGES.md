@@ -27,7 +27,7 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
 | The other seven stages | terrain, enemies, gimmicks, Robot Masters (below, `ENEMIES_*.md`, `BOSS_*.md`), mini-bosses (`MINIBOSSES.md`) and weapons are in |
-| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; its own enemies (`ENEMIES_wily.md`), five bosses, map, story and ending (`CASTLE_*.md`) in; not yet: the two mini-bosses of Wily 2 and real gates (see "Wily's castle") |
+| The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; its own enemies (`ENEMIES_wily.md`), five bosses, Wily 2's two mini-bosses, gates, map, story and ending (`CASTLE_*.md`) in (see "Wily's castle") |
 
 ## Stage files
 
@@ -254,9 +254,9 @@ Wily 4's ten teleporters and eight rematches: `src/mm6_wily10h.c`; each stage's 
 | Wily 5 | 19 | 14 | the capsule $11, page 18 ($8030C8F8, $80110848, $80110ACC) |
 
 Bosses: `CASTLE_archive.md`, `CASTLE_crab.md`, `CASTLE_block.md`, `CASTLE_machine.md`, `CASTLE_capsule.md`; story, five maps, ending: `CASTLE_map.md`.
-Switch groups of the castle: 12 the Block Devil's floor, 13 the second Archive's floor, 14 / 15 Wily 3's lift, $7F Wily 2's belts (9-11 are the mini-bosses').
-**Not yet:** Wily 2's mini-bosses on pages 8 and 13 (`crossover/mm10-mini` has them for their own stages); shutters stand open (`shutter10`), the Archives
-hold Mega Man by his position. With that branch merged they become gates; the Archive's floor ($170-$177) must stay out of `shutter10`.
+Switch groups of the castle: 12 the Block Devil's floor, 13 the second Archive's floor, 14 / 15 Wily 3's lift, $7F Wily 2's belts; 1 `M10_SW_EXIT` what a beaten mini-boss opens.
+Wily 2's mini-bosses (pages 8 and 13) and the castle's gates: `MINIBOSSES.md`, `src/mm6_e10_mini.h` (`k_gate10`). The first two Archives' rooms have gates too, held
+shut while the fight is on (`sram()[13]`); the Archive's floor ($170-$177) and Wily 4's shutters stay out of `shutter10`.
 The castle's own enemies and hazards (presses, belt sensors, drill moles, lamps): `ENEMIES_wily.md`. The block for two players (COOP_BLOCK_WILY 02051205) is left out: MM10 removes it with one player.
 
 ### Wily 5's low gravity

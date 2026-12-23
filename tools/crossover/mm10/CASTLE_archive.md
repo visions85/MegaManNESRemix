@@ -31,7 +31,7 @@ The boss song ($10) plays for variant 2 alone. Hits use the weakness chart (`mm6
 ## Here
 
 - Rooms 1 and 2 do not end the stage. Room 2's floor is a switch group (`M10_SW_ARCHIVE`); room 3 calls `mm6_wily10_boss_down`.
-- He is held in the room by his position (`ar_keep_him`), not by gates.
+- The room's gates (`k_gate10`) stay shut while the fight is on; he is held by his position as well (`ar_keep_him`).
 - Stage RAM: 0-11 are the fight's while it runs (else `cyber_tick`'s), 12 the beaten rooms, 13 fight on. A restart clears 12 and 13.
 - QA: `MM6_ARCHIVE_BALL=0-2` picks the ball.
 
