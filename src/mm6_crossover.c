@@ -1565,6 +1565,7 @@ static void end9_palette(int k)
 }
 /* The 24 palette bytes off (lend = 1) and back on: an MM10 or Endless stage takes all 64 read overrides there are, and a
  * foreign sound driver needs up to 10 for its call after the frame (mm6_music.c), when nothing reads the palette. */
+void mm6_crossover_free_palette(void) { end9_palette(-1); }
 void mm6_crossover_lend_overrides(int lend)
 {
     static int lent = -1;

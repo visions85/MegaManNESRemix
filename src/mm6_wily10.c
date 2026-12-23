@@ -1,9 +1,11 @@
-/* [MM10] Mega Man 10's Wily Castle: the flow (mm6_wily10.h; made after mm6_wily10.c). No castle map yet: a stage follows at once.
+/* [MM10] Mega Man 10's Wily Castle: the flow (mm6_wily10.h; made after mm6_wily9.c), with its story, castle map and ending (mm6_scene10.c).
  * State: savestate record "mm6.wily10"; beaten / flags / rematches in save version 24. */
 #include "mm6_wily10.h"
 #include "mm6_crossover9.h"
 #include "mm6_crossover.h"
+#include "mm6_char.h"
 #include "mm6_save.h"
+#include "mm6_scene10.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
@@ -18,6 +20,8 @@
 #define W4 (MM6X_WILY10_FIRST + 3)
 #define W5 (MM6X_WILY10_FIRST + 4)
 #define F_CLEAR 0x80
+#define F_STORY 0x40                                     /* flags: the story before the castle was shown */
+#define MAP_51 0x0C
 #define REACHED 7                                        /* flags: the stage reached */
 
 static struct {
@@ -28,8 +32,9 @@ static struct {
     uint8_t stage;                                       /* the stage of `frames` */
     uint16_t down;                                       /* frames left until the clear (0 none) */
     uint16_t frames;                                     /* since the stage started (deaths do not reset it) */
+    uint8_t map;                                         /* MM10's castle map comes first (mm6_scene10.c) */
 } S;
-#define SS_VERSION 1
+#define SS_VERSION 2
 static int s_on;
 static int cur(void) { return mm6_crossover_current(); }
 static int trace(void) { static int t = -1; if (t < 0) t = getenv("MM6_WILY10_TRACE") != NULL; return t; }
@@ -39,12 +44,12 @@ uint8_t mm6_wily10_flags(void) { return S.flags; }
 uint8_t mm6_wily10_refights(void) { return S.refights; }
 void mm6_wily10_set_progress(uint8_t beaten, uint8_t flags, uint8_t refights)
 {
-    S.beaten = beaten & 31; S.flags = (uint8_t)(flags & (F_CLEAR | REACHED)); S.refights = refights;
-    if ((S.flags & REACHED) > W5 - W1) S.flags &= F_CLEAR;
+    S.beaten = beaten & 31; S.flags = (uint8_t)(flags & (F_CLEAR | F_STORY | REACHED)); S.refights = refights;
+    if ((S.flags & REACHED) > W5 - W1) S.flags &= F_CLEAR | F_STORY;
 }
 void mm6_wily10_set_refights(uint8_t mask) { S.refights = mask; }
 int mm6_wily10_cleared(void) { return (S.flags & F_CLEAR) != 0; }
-void mm6_wily10_leave(void) { S.live = S.warp = S.stage = 0; S.down = S.frames = 0; mm6_wily10h_leave(); }
+void mm6_wily10_leave(void) { S.live = S.warp = S.stage = S.map = 0; S.down = S.frames = 0; mm6_wily10h_leave(); }
 int mm6_wily10_unlocked(void)
 {
     return s_on && (mm6_weapons_mm10() == 0xFF || getenv("MM6_WILY10_OPEN")) && mm6_crossover_stage_ready(W1);
@@ -61,14 +66,16 @@ int mm6_wily10_cell_stage(int cell)
 }
 static void reached(int k)
 {
-    S.flags = (uint8_t)((S.flags & F_CLEAR) | (k - W1));
+    S.flags = (uint8_t)((S.flags & (F_CLEAR | F_STORY)) | (k - W1));
     mm6_save_write();
 }
 uint8_t mm6_wily10_enter(int k)
 {
-    (void)k;
     S.live = S.warp = 0; S.down = 0;
-    return 0;
+    const int story = k == W1 && !S.beaten && !(S.flags & (F_CLEAR | F_STORY)) && !mm6_char_proto();   /* (Proto Man has no part in it) */
+    S.map = (uint8_t)mm6_scene10_begin(story ? MM6_SCENE10_STORY : MM6_SCENE10_MAP, k - W1);
+    if (S.map && story) { S.flags |= F_STORY; mm6_save_write(); }   /* once */
+    return S.map ? MAP_51 : 0;
 }
 void mm6_wily10_boss_down(int k, int hold)
 {
@@ -108,9 +115,10 @@ int mm6_wily10_result(void)
     int nk = k + 1;
     while (nk <= W5 && !mm6_crossover_stage_ready(nk)) ++nk;
     if (nk > W5) {                                       /* the castle is cleared: from Wily 1 next time */
-        S.flags = F_CLEAR; S.refights = 0;
+        S.flags = F_CLEAR | F_STORY; S.refights = 0;
         mm6_save_write();
         fprintf(stderr, "[wily10] castle cleared\n");
+        if (mm6_scene10_begin(MM6_SCENE10_ENDING, mm6_char_proto())) { W_(0x51, MAP_51); W_(0xF0, 4); return 0; }   /* then MM10's select page */
         mm6_select_show_game(10);
         W_(0xF0, 0); W_(0x48, 0x50);                     /* CA3D's faded-out level */
         go(0xCD41);
@@ -122,6 +130,7 @@ int mm6_wily10_result(void)
     S.frames = 0; S.stage = (uint8_t)nk;
     for (int i = 0; i < 64 && mm6_weapons_refill_all(1); ++i) mm6_weapons_refill_all(0);
     reached(nk);
+    if (mm6_scene10_begin(MM6_SCENE10_MAP, nk - W1)) { S.map = 1; W_(0x51, MAP_51); W_(0xF0, 4); return 0; }
     W_(0xF0, 2);                                         /* MM6's death exit: CD4C loads at page $0684, no life lost */
     return 0;
 }
@@ -129,6 +138,8 @@ void mm6_wily10_stage_begin(void)
 {
     const int k = cur();
     if (!s_on) return;
+    if (S.map && R(0x51) == MAP_51) W_(0x51, 0);         /* after the map: stage 0's slot */
+    S.map = 0;
     if (k < 0 || !mm6x_is_wily10(k) || R(0x51) != 0) { S.live = 0; return; }
     if (S.stage != k) { S.stage = (uint8_t)k; S.frames = 0; }
     if ((S.flags & REACHED) != k - W1) reached(k);

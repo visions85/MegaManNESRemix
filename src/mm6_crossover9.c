@@ -36,6 +36,7 @@
 #include "mm6_shop.h"
 #include "mm6_intro9.h"
 #include "mm6_intro10.h"
+#include "mm6_scene10.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -352,7 +353,7 @@ int mm6_crossover_set_mm10_dir(const char *dir)
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) { mm6_music10_load(path); mm6_intro10_load(path); }   /* its objects, its sounds, its boss screen */
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) { mm6_music10_load(path); mm6_intro10_load(path); mm6_scene10_load(path); }   /* its objects, its sounds, its boss screen, its castle map and ending */
                 any = 1;
                 break;
             }

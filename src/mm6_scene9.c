@@ -11,6 +11,7 @@
  * It follows from the state alone. State: savestate record "mm6.scene9". */
 #include "mm6_scene9.h"
 #include "mm6_scene9_int.h"
+#include "mm6_scene10.h"                                              /* [MM10] its scenes use this host's hooks, picture and drawing */
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
@@ -58,8 +59,10 @@ static const struct { const char *name; uint32_t size, fnv; } k_file[F9_FILES] =
     {"title_usa.bin", 12508, 0xAF0A78A5}, {"gm_menu_en.bin", 4228, 0xC8CA7915},
     {"demo00.bin", 80984, 0xBDA80424}, {"dm00_txt_en.bin", 14568, 0xD9E79F08}, {"sav_en.bin", 8412, 0x2701FC4B}};
 /* the parts' order: screens, fonts, colour frames (the demo files'; the title and menu files have the menus' order) */
-static const uint8_t k_lay[F9_FILES][3] = {{0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}};
-static uint8_t *s_file[F9_FILES];
+static const uint8_t k_lay[F10_SLOTS][3] = {{0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4},
+    {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}};   /* [MM10] */
+static const uint8_t *s_file[F10_SLOTS];
+void mm6_s9_put_file(int slot, const uint8_t *file) { if (slot >= F9_FILES && slot < F10_SLOTS) s_file[slot] = file; }   /* [MM10] */
 static uint8_t *s_sel;                                               /* [SL] st_sel00.bin */
 static uint32_t s_sel_len;
 static int s_loaded;
@@ -81,7 +84,7 @@ int mm6_scene9_load(const char *dir)
     }
     for (int i = 0; i < F9_FILES; ++i) {
         if (!ok) { free(d[i]); continue; }
-        free(s_file[i]);
+        free((void *)s_file[i]);
         s_file[i] = d[i];
     }
     {                                                                /* [SL] st_sel00.bin, MM9's stage select (mm6_sellook9.c): on its own */
@@ -173,13 +176,14 @@ static const uint8_t *set_tiles(unsigned set, uint32_t *bytes, const uint8_t **p
     *bytes = h + b <= n ? b : n - h;
     return f + h;
 }
+const uint8_t *mm6_s9_sprite_colors;                                 /* [MM10] */
 void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, unsigned colors)
 {
-    Mm6Spr9 sp[128];
+    Mm6Spr9 sp[512];                                                 /* ([MM10] its staff roll's band has more than 128) */
     uint32_t bytes, other;
     const int frame = mm6_shop_motion_frame(set, motion, tick);
     const uint8_t *pal, *like = NULL, *tiles = set_tiles(set, &bytes, &pal, mm6_shop_frame_font(set, frame));
-    int n = tiles ? mm6_shop_frame_sprites(set, frame, sp, 128) : 0;
+    int n = tiles ? mm6_shop_frame_sprites(set, frame, sp, 512) : 0;
     if (colors) (void)set_tiles(colors, &other, &like, 0);
     for (int i = n - 1; i >= 0; --i) {                               /* the first is in front */
         uint32_t src = (uint32_t)sp[i].tile * 32;
@@ -190,7 +194,7 @@ void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, u
             int u = b & 7, v = b >> 3, k = tiles[src + (unsigned)(v * 4 + u / 2)] >> (u & 1 ? 4 : 0) & 15;
             int X = x + ox + (fx ? 7 - u : u), Y = y + sp[i].y + (sp[i].flip & 0x80 ? 7 - v : v);
             if (!k || X < 0 || X > 255 || Y < 0 || Y >= P9_LINES) continue;
-            const uint8_t *p = like && (!pal || k < 4) ? like : pal;
+            const uint8_t *p = mm6_s9_sprite_colors ? mm6_s9_sprite_colors : like && (!pal || k < 4) ? like : pal;
             PIX(Y, X) = p ? rgb(be16(p + 2 * k)) : 0xFFFFFFFFu;
         }
     }
@@ -198,7 +202,8 @@ void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, u
 void mm6_s9_glyph(int code, int x, int y)
 {
     int g = code < 0x25 ? code : code == 0xA2 ? 0x68 : code >= 0x3F && code <= 0x5A ? code - 0x1A : 0;
-    const uint8_t *p = s_file[F9_FONT] + 0x20 + 8 * g;
+    const uint8_t *f = s_file[F9_FONT] ? s_file[F9_FONT] : s_file[F10_FONT], *p = f + 0x20 + 8 * g;   /* ([MM10] the same file) */
+    if (!f) return;
     for (int b = 0; g && b < 64; ++b)
         if (p[b >> 3] >> (b & 7) & 1 && x + (b & 7) < 256 && y + (b >> 3) < P9_LINES) PIX(y + (b >> 3), x + (b & 7)) = 0xFFFFFFFFu;
 }
@@ -322,7 +327,7 @@ static void map_draw(const Map9 *m)
 static int ready(void) { return s_on && s_loaded; }
 int mm6_scene9_wanted(void) { return ready(); }
 int mm6_scene9_active(void) { return S.phase == PH_RUN || S.phase == PH_FIN; }
-static void overlay(void) { mm6_view_overlay_scene9(mm6_scene9_active()); }
+static void overlay(void) { mm6_view_overlay_scene9(mm6_scene9_active() || mm6_scene10_active()); }
 
 int mm6_scene9_begin(int scene, int arg)
 {
@@ -340,6 +345,7 @@ int mm6_scene9_begin(int scene, int arg)
 }
 int mm6_scene9_on_map(void)                                          /* 3B:BB4C: take MM6's castle map over */
 {
+    if (mm6_scene10_on_map()) return 1;                              /* [MM10] */
     if (S.phase != PH_PENDING || cyc_mod_isolated()) return 0;
     S.version = SS_VERSION;
     for (int i = 0; i < 9; ++i) S.saved[i] = R(k_saved[i]);
@@ -364,6 +370,7 @@ int mm6_scene9_on_map(void)                                          /* 3B:BB4C:
 }
 int mm6_scene9_on_wait(void)                                         /* 3E:C5F6, from BB51: one frame */
 {
+    if (mm6_scene10_on_wait()) return 1;                             /* [MM10] */
     if (!mm6_scene9_active() || cyc_mod_isolated()) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
@@ -392,6 +399,7 @@ int mm6_scene9_on_wait(void)                                         /* 3E:C5F6,
 }
 int mm6_scene9_on_select(void)                                       /* 3E:CDC0 after the ending: MM6's stage select (CD41), MM9's page */
 {
+    if (mm6_scene10_on_select()) return 1;                           /* [MM10] */
     if (S.phase != PH_SELECT || cyc_mod_isolated()) return 0;
     memset(&S, 0, sizeof S);
     W(0x51, 0);
@@ -509,15 +517,18 @@ void mm6_scene9_post_end(void)
 }
 int mm6_scene9_skip_ending(int now)
 {
+    if (mm6_scene10_skip_ending(now)) return 1;                      /* [MM10] */
     if (S.phase != PH_RUN || S.scene != MM6_SCENE9_ENDING) return 0;
     if (now) S.phase = PH_FIN;
     return 1;
 }
 int mm6_scene9_paint(uint32_t *out, int width, int origin)
 {
-    if (!mm6_scene9_active() || !s_loaded) return 0;
+    const int ten = mm6_scene10_active();                            /* [MM10] */
+    if (!ten && (!mm6_scene9_active() || !s_loaded)) return 0;
     if (!out) return 1;
-    if (!s_drawn) {
+    if (ten) { (void)mm6_scene10_picture(); s_drawn = 0; }
+    else if (!s_drawn) {
         if (S.phase == PH_FIN || (S.frames < 3 && S.scene != MM6_SCENE9_TITLE)) mm6_s9_clear();
         else if (S.scene == MM6_SCENE9_TITLE) { if (S.story) mm6_y9_draw(&S.y); else mm6_t9_draw(&S.t); }
         else if (S.scene == MM6_SCENE9_POST) post_draw();
@@ -571,10 +582,12 @@ void mm6_scene9_enable(int on)
 {
     s_on = on;
     memset(&S, 0, sizeof S);
+    mm6_scene10_enable(on);                                          /* [MM10] */
     overlay();
 }
 void mm6_scene9_register(void)
 {
+    mm6_scene10_register();                                          /* [MM10] */
     nes_mod_register_savestate_hook("mm6.scene9", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.scene9", ss_valid);
 }
