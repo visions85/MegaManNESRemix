@@ -22,6 +22,13 @@ int mm6_endnes_arena(void);                              /* ...and now against a
 int mm6_endnes_level(void);                              /* added to the damage he takes, as MM9's */
 int mm6_endnes_paint(uint32_t *out, int width, int origin);   /* the teleporter; NULL: is it to be drawn? */
 int mm6_endnes_count(uint32_t *n);                       /* 1: the screen count is on screen */
+/* [ES] Super Endless (mm6_endsup.c): a segment of its run, played by this module (or mm6_end9.c, mm6_end10.c) */
+typedef struct { uint8_t e, hp, level, start; uint16_t stages; uint32_t count; } Mm6EndTake;   /* start: the select loads it (else its load is started here) */
+int mm6_endnes_take(int game, const Mm6EndTake *t);      /* its crossover stage, -1 one of MM6's own */
+int mm6_endnes_segs(int game);
+int mm6_endnes_arenas(int game);
+int mm6_endnes_any_best(int game);                       /* some character has a record */
+void mm6_endnes_new_stage(void);                         /* CE58's clears, for a stage that follows by $F0 = 2 */
 /* from mm6_exit.c */
 int mm6_endnes_result(void);                             /* 0 not ours, 1 the next stage loads ($F0 = 2), 2 the run is over: RTS taken */
 void mm6_endnes_stage_begin(void);

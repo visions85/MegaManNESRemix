@@ -50,6 +50,7 @@
 #include "mm6_end9.h"   /* [MM9] */
 #include "mm6_end10.h"
 #include "mm6_endnes.h"  /* [EN] */
+#include "mm6_endsup.h"
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_wily5h.h"   /* [H5] */
@@ -298,8 +299,9 @@ static int on_result(uint16_t addr)
             return 1;
         }
         if (hub) return 0;                                          /* a stage loads ($F0 = 2) */
-        if (mm6_end10_result()) return 1;                           /* [E10] */
-        if (mm6_end9_result()) return 1;                            /* [E9] Endless Attack: a teleporter, or the run ends */
+        const int e10 = mm6_end10_result(), e9 = e10 ? 0 : mm6_end9_result();   /* [E10] */
+        if (e10 == 2 || e9 == 2) return 0;                          /* [ES] another game's stage loads ($F0 = 2) */
+        if (e10 || e9) return 1;                            /* [E9] Endless Attack: a teleporter, or the run ends */
         if (mm6_wily9_result()) return 1;                           /* [MM9] its castle */
         if (mm6_spec10_result()) return 1;                          /* [MM10] its special stages */
         if (mm6_wily10_result()) return 1;                          /* [MM10] its castle */
@@ -393,6 +395,7 @@ static int on_ending(uint16_t addr)
     M.fort = 0;
     memset(M.caps, 0, sizeof M.caps);
     if (IS_MM6(M.snap)) M.snap = NO_STAGE;
+    mm6_endsup_mm6_ending();                                        /* [ES] completed: its Endless opens */
     mm6_save_write();
     return 0;
 }

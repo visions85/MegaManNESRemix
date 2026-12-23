@@ -18,6 +18,9 @@
 #define mm6_end9_enable mm6_end10_enable
 #define mm6_end9_register mm6_end10_register
 #define mm6_end9_paint mm6_end10_paint
+#define mm6_end9_segs mm6_end10_segs
+#define mm6_end9_ready mm6_end10_ready
+#define mm6_end9_take mm6_end10_take
 #define END10 1
 #include "mm6_crossover.h"
 #include "mm6_spec10.h"
