@@ -19,6 +19,13 @@ int mm6_scene10_on_wait(void);
 int mm6_scene10_on_select(void);
 int mm6_scene10_skip_ending(int now);             /* mm6_skip.c, as mm6_scene9_skip_ending */
 int mm6_scene10_picture(void);                    /* 1: draws its picture into mm6_scene9.c's (0: no scene on) */
+/* [T10] MM10's opening story and title as the remix's title (mm6_title.c); its files are loaded apart from the castle's */
+int mm6_scene10_title_can_play(void);
+int mm6_scene10_title_begin(void);
+int mm6_scene10_title_in_intro(void);
+void mm6_scene10_title_frame(uint8_t held);       /* held: MM6's $40 (START skips the story) */
+void mm6_scene10_title_pause(void);
+void mm6_scene10_title_end(void);
 void mm6_scene10_enable(int on);
 void mm6_scene10_register(void);
 #endif

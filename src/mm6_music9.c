@@ -463,6 +463,7 @@ void mm6_music9_pause(int on) { S.paused = S.song && on; }
 void mm6_music9_fade(void) { if (S.song) { S.fading = 1; S.rate = 0; } }
 void mm6_music9_fade_frames(int frames) { if (S.song && frames > 0) { S.fading = 1; S.rate = 3.f * 60.f / (1000.f * (float)frames); } }   /* [T9] over that many 60 Hz frames */
 int mm6_music9_song(void) { return S.song ? S.song - 1 + (M10 ? M10_FIRST_SONG : 0) : -1; }
+int mm6_music9_song_over(void) { for (int c = 0; c < SEQS; ++c) if (S.song && S.q[c].on) return 0; return 1; }   /* [T10] it does not loop and has played (it stays the song), or there is none */
 
 /* ---- effects ------------------------------------------------------------------------------ */
 #if M10

@@ -40,6 +40,8 @@
 #include "mm6_title13.h"
 #include "mm6_scene5.h"
 #include "mm6_scene9.h"
+#include "mm6_scene10.h"
+#include "mm6_music10.h"
 #include "mm6_music9.h"
 #include "mm6_crossover5.h"
 #include "mod_runtime.h"
@@ -117,6 +119,7 @@ static int can_play(int g)
     if (g == 1 || g == 3) return mm6_title13_can_play(g);
     if (g == 5) return mm6_crossover_mm5() && mm6_scene5_wanted();
     if (g == 9) return mm6_scene9_wanted();
+    if (g == 10) return mm6_scene10_title_can_play();
     return 0;
 }
 static int dbg(void);
@@ -127,7 +130,7 @@ static int pick_game(unsigned salt)
     const char *e = getenv("MM6_TITLE_GAME");
     int g = e && *e ? atoi(e) : 0;
     if (!g && !cyc_mod_headless()) {
-        static const int k_games[] = {1, 2, 3, 4, 5, 6, 9};
+        static const int k_games[] = {1, 2, 3, 4, 5, 6, 9, 10};
         int n = 0, ok[8];
         for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) if (can_play(k_games[i])) ok[n++] = k_games[i];
         g = n ? ok[((unsigned)time(NULL) + salt) % (unsigned)n] : 6;
@@ -161,6 +164,7 @@ int mm6_title_input_blocked(void)
     if (T.game == 1 || T.game == 3) return mm6_title13_in_intro();
     if (T.game == 5) return mm6_scene5_title_in_intro();
     if (T.game == 9) return mm6_scene9_title_in_intro();
+    if (T.game == 10) return mm6_scene10_title_in_intro();
     return 0;
 }
 int mm6_title_sfx(uint8_t id)
@@ -171,9 +175,10 @@ int mm6_title_sfx(uint8_t id)
     if (T.game == 1 || T.game == 3) mm6_title13_sfx(id);
     if (T.game == 5) mm6_music_mm5_scene(id == 0x32 ? 0x27 : 0x28);   /* MM5: cursor / choice */
     if (T.game == 9) (void)mm6_music9_sfx(id == 0x32 ? SE9_CURSOR : SE9_SELECT);
+    if (T.game == 10) (void)mm6_music10_sfx(id == 0x32 ? SE10_CURSOR : SE10_SELECT);
     return 1;
 }
-static void host_pause(void) { if (T.game == 4) mm6_scene4_title_pause(); if (T.game == 2) mm6_title2_pause(); if (T.game == 1 || T.game == 3) mm6_title13_pause(); if (T.game == 5) mm6_scene5_title_pause(); if (T.game == 9) mm6_scene9_title_pause(); }
+static void host_pause(void) { if (T.game == 4) mm6_scene4_title_pause(); if (T.game == 2) mm6_title2_pause(); if (T.game == 1 || T.game == 3) mm6_title13_pause(); if (T.game == 5) mm6_scene5_title_pause(); if (T.game == 9) mm6_scene9_title_pause(); if (T.game == 10) mm6_scene10_title_pause(); }
 static void host_end(void)
 {
     if (T.game == 4) mm6_scene4_title_end();
@@ -181,6 +186,7 @@ static void host_end(void)
     if (T.game == 1 || T.game == 3) mm6_title13_end();
     if (T.game == 5) mm6_scene5_title_end();
     if (T.game == 9) mm6_scene9_title_end();
+    if (T.game == 10) mm6_scene10_title_end();
     T.host = H_IDLE;
     if (dbg()) fprintf(stderr, "[title] frame %u: the title ends\n", (unsigned)cyc_ring_frame);
 }
@@ -192,7 +198,7 @@ static int host_title_frame(void)
     if (T.host != H_RUN) {
         if ((T.game == 4 && !mm6_scene4_title_begin()) || (T.game == 2 && !mm6_title2_begin()) ||
             ((T.game == 1 || T.game == 3) && !mm6_title13_begin(T.game)) || (T.game == 5 && !mm6_scene5_title_begin()) ||
-            (T.game == 9 && !mm6_scene9_title_begin())) {
+            (T.game == 9 && !mm6_scene9_title_begin()) || (T.game == 10 && !mm6_scene10_title_begin())) {
             T.game = 6; T.host = H_IDLE; return 0;
         }
         T.host = H_RUN;
@@ -206,6 +212,7 @@ static int host_title_frame(void)
     if (T.game == 1 || T.game == 3) mm6_title13_frame();
     if (T.game == 5) mm6_scene5_title_frame(held);
     if (T.game == 9) mm6_scene9_title_frame(held);
+    if (T.game == 10) mm6_scene10_title_frame(held);
     return 1;
 }
 /* frame end: the loop left (a game starts) ends the other title */

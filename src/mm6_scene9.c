@@ -60,7 +60,8 @@ static const struct { const char *name; uint32_t size, fnv; } k_file[F9_FILES] =
     {"demo00.bin", 80984, 0xBDA80424}, {"dm00_txt_en.bin", 14568, 0xD9E79F08}, {"sav_en.bin", 8412, 0x2701FC4B}};
 /* the parts' order: screens, fonts, colour frames (the demo files'; the title and menu files have the menus' order) */
 static const uint8_t k_lay[F10_SLOTS][3] = {{0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4},
-    {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}};   /* [MM10] */
+    {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3},   /* [MM10] */
+    {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}};   /* [T10] */
 static const uint8_t *s_file[F10_SLOTS];
 void mm6_s9_put_file(int slot, const uint8_t *file) { if (slot >= F9_FILES && slot < F10_SLOTS) s_file[slot] = file; }   /* [MM10] */
 static uint8_t *s_sel;                                               /* [SL] st_sel00.bin */

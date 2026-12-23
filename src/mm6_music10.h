@@ -47,6 +47,7 @@ void mm6_music10_pause(int on);
 void mm6_music10_fade(void);
 void mm6_music10_fade_frames(int frames);
 int mm6_music10_song(void);                             /* the song on (its sound number), -1 none */
+int mm6_music10_song_over(void);                        /* [T10] none, or it has played to its end */
 uint8_t mm6_music10_channels(void);                     /* always 0: MM10's effects silence nothing */
 void mm6_music10_frame(uint8_t audible);
 void mm6_music10_mix(int16_t *samples, size_t count);

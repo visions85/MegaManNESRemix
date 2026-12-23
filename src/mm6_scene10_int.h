@@ -28,4 +28,28 @@ void mm6_e10_start(End10 *e, int part);
 int mm6_e10_step(End10 *e, uint8_t held, uint8_t pressed);                  /* 1 = this part is over */
 void mm6_e10_draw(const End10 *e);
 int mm6_e10_valid(const End10 *e);
+
+/* ---- [T10] MM10's opening story and title as the remix's title (mm6_story10.c, mm6_title10.c) */
+enum { Y10_MEGA, Y10_ROLL, Y10_RUSH, Y10_LIGHT, Y10_BEAT, Y10_WILY, Y10_PROTO, Y10_COUNT };
+enum { Y10_TEXT = 9 };                                                      /* a slot's list: the text's file, else dm00.bin's list */
+typedef struct { uint8_t on, list, script; uint16_t k; } Slot10;            /* a colour script; k: its ticks so far */
+typedef struct {
+    uint8_t st, sub, bright, next, left, page, pic, ok, prev;               /* next: the next text page; page: the one on screen + 1, 0 none */
+    uint8_t txt, pe, pf;                                                    /* the text's colour frame; the picture's list and frame ($FF its own colours) */
+    uint8_t cue, wait, gone, song, boom, fly, whistle, puff;
+    int8_t px, py;
+    uint16_t timer, tb, puff_t, rnd;
+    uint16_t blast[4], blast_t[4];                                          /* the explosions: wait, tick + 1 */
+    Slot10 slot[3];
+    Act10 a[Y10_COUNT];
+} Sty10;
+void mm6_y10_start(Sty10 *y);
+int mm6_y10_step(Sty10 *y, uint8_t held);                                   /* 1 = over (the title next) */
+void mm6_y10_draw(const Sty10 *y);
+int mm6_y10_valid(const Sty10 *y);
+typedef struct { uint8_t st, bright, in_intro, quiet; uint16_t n, t, face, logo; int16_t a, b, s; } Ttl10;
+void mm6_t10_start(Ttl10 *t);
+int mm6_t10_step(Ttl10 *t);                                                 /* 1 = the title timed out: the story again */
+void mm6_t10_draw(const Ttl10 *t);
+int mm6_t10_valid(const Ttl10 *t);
 #endif

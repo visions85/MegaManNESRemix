@@ -13,6 +13,7 @@
 #define mm6_music9_fade mm6_music10_fade
 #define mm6_music9_fade_frames mm6_music10_fade_frames
 #define mm6_music9_song mm6_music10_song
+#define mm6_music9_song_over mm6_music10_song_over
 #define mm6_music9_channels mm6_music10_channels
 #define mm6_music9_frame mm6_music10_frame
 #define mm6_music9_mix mm6_music10_mix

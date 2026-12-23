@@ -29,6 +29,7 @@ void mm6_music9_pause(int on);
 void mm6_music9_fade(void);
 void mm6_music9_fade_frames(int frames);                /* [T9] a fade-out over that many frames (MM9's story) */
 int mm6_music9_song(void);                              /* the song on, -1 none */
+int mm6_music9_song_over(void);                        /* [T10] none, or it has played to its end */
 uint8_t mm6_music9_channels(void);                      /* NES channels MM9 effects hold: bit 0 pulse 1, 1 pulse 2, 2 triangle, 3 noise */
 void mm6_music9_frame(uint8_t audible);                 /* same bits: the music channels no MM6 effect holds */
 void mm6_music9_mix(int16_t *samples, size_t count);

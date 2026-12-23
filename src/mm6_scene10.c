@@ -36,7 +36,13 @@ static struct {
     End10 e;
 } S;
 static const uint16_t k_saved[9] = {0xFB, 0xFC, 0xFA, 0xF7, 0xF9, 0xF8, 0xF4, 0x069C, 0x069D};
-static int s_on, s_loaded;
+static struct {                                                      /* [T10] the remix's title; savestate record "mm6.title10" */
+    uint8_t version, on, story, saved[9];
+    uint32_t frames;
+    Sty10 y;
+    Ttl10 t;
+} T;
+static int s_on, s_loaded, s_title_loaded;
 static int trace(void) { static int v = -1; if (v < 0) v = getenv("MM6_SCENE10_TRACE") != NULL; return v; }
 
 /* ---- the files ------------------------------------------------------------------------------------ */
@@ -50,8 +56,36 @@ static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 static uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 
+/* [T10] the opening and the title, on their own: without them only MM10's title is not there */
+enum { TITLES = 4 };
+static const struct { const char *name; uint32_t size, fnv; int slot; } k_title[TITLES] = {
+    {"dm00.bin", 75912, 0x1A245497, F10_STORY}, {"dm00_txt_en.bin", 22688, 0x80639902, F10_STXT},
+    {"title_en.bin", 24104, 0x9A7925B3, F10_TITLE}, {"gm_menu_en.bin", 4228, 0xC8CA7915, F10_MENU}};
+static uint8_t *s_title[TITLES];
+static void load_title(const char *dir)
+{
+    uint8_t *d[TITLES] = {0};
+    int ok = 1;
+    for (int i = 0; ok && i < TITLES; ++i) {
+        char path[1100];
+        FILE *f = snprintf(path, sizeof path, "%s/%s", dir, k_title[i].name) < (int)sizeof path ? fopen(path, "rb") : NULL;
+        d[i] = f ? malloc(k_title[i].size) : NULL;
+        ok = d[i] && fread(d[i], 1, k_title[i].size, f) == k_title[i].size && fgetc(f) == EOF && fnv(d[i], k_title[i].size) == k_title[i].fnv;
+        if (f) fclose(f);
+        if (!ok) fprintf(stderr, "[scene10] %s is missing or not Mega Man 10 (USA, WiiWare)'s: its title is not among the titles\n", path);
+    }
+    for (int i = 0; i < TITLES; ++i) {
+        if (!ok) { free(d[i]); continue; }
+        mm6_s9_put_file(k_title[i].slot, d[i]);
+        free(s_title[i]);
+        s_title[i] = d[i];
+    }
+    s_title_loaded |= ok;
+}
+
 int mm6_scene10_load(const char *dir)
 {
+    load_title(dir);
     uint8_t *d[FILES] = {0};
     int ok = 1;
     for (int i = 0; ok && i < FILES; ++i) {                          /* exactly the files known: no other checks of them are needed */
@@ -70,8 +104,8 @@ int mm6_scene10_load(const char *dir)
     }
     return s_loaded |= ok;
 }
-static const uint8_t *slot_file(int slot) { for (int i = 0; i < FILES; ++i) if (k_file[i].slot == slot) return s_file[i]; return NULL; }
-int mm6_s10_script(int file, int list, int script, int tick, int *over)     /* {frame, ticks} pairs; 0, $FF stops, 0, $FE repeats */
+static const uint8_t *slot_file(int slot) { for (int i = 0; i < FILES; ++i) if (k_file[i].slot == slot) return s_file[i]; for (int i = 0; i < TITLES; ++i) if (k_title[i].slot == slot) return s_title[i]; return NULL; }
+int mm6_s10_script(int file, int list, int script, int tick, int *over)     /* {frame, ticks} pairs; 0, $FF stops; p, $FE repeats from pair p */
 {
     const uint8_t *f = slot_file(file), *p = f + (be32(f + 20) >> 1);
     p += be32(p + 4 * list);
@@ -82,7 +116,9 @@ int mm6_s10_script(int file, int list, int script, int tick, int *over)     /* {
     if (tick < 0) tick = 0;
     if (tick >= all) {
         if (p[2 * n + 1] == 0xFF) { if (over) *over = 1; return last; }
-        tick %= all;
+        int before = 0;
+        for (int i = 0; i < p[2 * n] && i < n; ++i) before += p[2 * i + 1];
+        if (all > before) tick = before + (tick - before) % (all - before);
     }
     for (int i = 0; i < n; ++i) { if (tick < p[2 * i + 1]) return p[2 * i]; tick -= p[2 * i + 1]; }
     return last;
@@ -224,7 +260,7 @@ static void map_draw(int k, int c)
 /* ---- the host --------------------------------------------------------------------------------------- */
 static int ready(void) { return s_on && s_loaded; }
 int mm6_scene10_wanted(void) { return ready(); }
-int mm6_scene10_active(void) { return S.phase == PH_RUN || S.phase == PH_FIN; }
+int mm6_scene10_active(void) { return S.phase == PH_RUN || S.phase == PH_FIN || T.on; }
 static void overlay(void) { mm6_view_overlay_scene9(mm6_scene10_active()); }
 
 int mm6_scene10_begin(int scene, int arg)
@@ -288,7 +324,7 @@ int mm6_scene10_on_map(void)                                         /* 3B:BB4C:
 }
 int mm6_scene10_on_wait(void)                                        /* 3E:C5F6, from BB51: one frame */
 {
-    if (!mm6_scene10_active() || cyc_mod_isolated()) return 0;
+    if ((S.phase != PH_RUN && S.phase != PH_FIN) || cyc_mod_isolated()) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
     uint16_t lo = (uint16_t)(0x0100 + (uint8_t)(r.s + 1)), hi = (uint16_t)(0x0100 + (uint8_t)(r.s + 2));
@@ -340,8 +376,57 @@ int mm6_scene10_skip_ending(int now)
     if (now) S.phase = PH_FIN;
     return 1;
 }
+/* [T10] the remix's title: MM10's story and title painted over MM6's title loop, one frame per loop frame, as
+ * mm6_scene9_title_* do MM9's; MM6's menu logic (mm6_save.c) stays in charge */
+int mm6_scene10_title_can_play(void) { return s_on && s_title_loaded; }
+int mm6_scene10_title_begin(void)
+{
+    if (!mm6_scene10_title_can_play() || cyc_mod_isolated()) return 0;
+    memset(&T, 0, sizeof T);
+    for (int i = 0; i < 9; ++i) T.saved[i] = R(k_saved[i]);
+    T.on = T.story = 1;
+    mm6_y10_start(&T.y);
+    W(0xDC, 0x1A);                                                   /* MM6: its silent track (not the title's) */
+    overlay();
+    if (trace()) fprintf(stderr, "[scene10] title starts\n");
+    return 1;
+}
+int mm6_scene10_title_in_intro(void) { return T.on && (T.story || T.t.in_intro); }
+void mm6_scene10_title_frame(uint8_t held)
+{
+    if (!T.on || cyc_mod_isolated()) return;
+    overlay();                                                       /* (back from MM6's options screen) */
+    if (T.frames++ == 0) return;                                     /* MM6's title asks for its silent track this frame: it would stop a song */
+    if (trace() && T.story && T.frames > 1) {
+        static int st = -1;
+        if (st != T.y.st) fprintf(stderr, "[scene10] title frame %u: story state %d\n", (unsigned)T.frames, st = T.y.st);
+    }
+    if (T.story) { if (mm6_y10_step(&T.y, held)) { T.story = 0; mm6_t10_start(&T.t); if (trace()) fprintf(stderr, "[scene10] title frame %u: the title\n", (unsigned)T.frames); } }
+    else if (mm6_t10_step(&T.t)) { T.story = 1; mm6_y10_start(&T.y); T.y.prev = held; if (trace()) fprintf(stderr, "[scene10] title frame %u: the story again\n", (unsigned)T.frames); }
+}
+void mm6_scene10_title_pause(void)                                   /* MM6's own screen for a while */
+{
+    if (!T.on) return;
+    for (int i = 0; i < 9; ++i) W(k_saved[i], T.saved[i]);
+    mm6_view_overlay_scene9(0);
+}
+void mm6_scene10_title_end(void)
+{
+    if (!T.on) return;
+    for (int i = 0; i < 9; ++i) W(k_saved[i], T.saved[i]);
+    W(0x48, 0x50);                                                   /* the NMI turns rendering off */
+    if (trace()) fprintf(stderr, "[scene10] title ends after %u frames\n", (unsigned)T.frames);
+    memset(&T, 0, sizeof T);
+    overlay();
+}
 int mm6_scene10_picture(void)
 {
+    if (T.on) {
+        if (!s_title_loaded) mm6_s9_clear();
+        else if (T.story) mm6_y10_draw(&T.y);
+        else mm6_t10_draw(&T.t);
+        return 1;
+    }
     if (!mm6_scene10_active() || !s_loaded) return 0;
     if (S.phase == PH_FIN || S.frames < 3) mm6_s9_clear();
     else if (S.scene == MM6_SCENE10_MAP) map_draw(S.arg, (int)S.clock);
@@ -376,13 +461,42 @@ static int ss_set(const uint8_t *in, int len)
     overlay();
     return 1;
 }
+static int tt_get(uint8_t *out, int cap)                             /* [T10] a record of its own: none without this title, so older states load */
+{
+    if (!T.on) return 0;
+    if (cap < (int)sizeof T) return -1;
+    T.version = 1;
+    memcpy(out, &T, sizeof T);
+    return (int)sizeof T;
+}
+static int tt_valid(const uint8_t *in, int len)
+{
+    if (!len) return 1;
+    if (!in || len != (int)sizeof T || in[0] != 1 || in[1] != 1 || in[2] > 1) return 0;
+    Sty10 y;
+    Ttl10 t;
+    memcpy(&y, in + ((uint8_t *)&T.y - (uint8_t *)&T), sizeof y);
+    memcpy(&t, in + ((uint8_t *)&T.t - (uint8_t *)&T), sizeof t);
+    return mm6_y10_valid(&y) && mm6_t10_valid(&t);
+}
+static int tt_set(const uint8_t *in, int len)
+{
+    if (!tt_valid(in, len)) return 0;
+    memset(&T, 0, sizeof T);
+    if (len && s_title_loaded) memcpy(&T, in, sizeof T);
+    overlay();
+    return 1;
+}
 void mm6_scene10_enable(int on)
 {
     s_on = on;
+    memset(&T, 0, sizeof T);
     memset(&S, 0, sizeof S);
 }
 void mm6_scene10_register(void)
 {
     nes_mod_register_savestate_hook("mm6.scene10", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.scene10", ss_valid);
+    nes_mod_register_savestate_hook("mm6.title10", tt_get, tt_set);
+    nes_mod_register_savestate_validator("mm6.title10", tt_valid);
 }
