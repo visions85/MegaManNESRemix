@@ -1,141 +1,146 @@
-# Mega Man NES Remix — NESRecomp
+# Mega Man NES Remix
 
-NESRecomp cycle-backend project for the original USA cartridge. Supply your own ROM; cartridge data is excluded from source and releases.
+**The classic Mega Man games in one.** Pick a Robot Master from any of the six NES games, take his weapon, and use it everywhere else.
+Bring your own Mega Man 9 and 10 files, and those games join in too.
 
-Development takes place on the feature branch. Native gameplay is the baseline for the character, co-op, controls and adaptive widescreen implementation.
+<p align="center"><img src="docs/images/title.png" width="384" alt="The Mega Man NES Remix title screen"></p>
 
-```text
-cmake -S . -B build -DNESRECOMP_ROM="/path/to/Mega Man 6 (USA).nes"
-cmake --build build --config Release --parallel 2
+This is a free fan project that runs as its own program on your computer. It contains no games: you need your own copies.
+
+## What's in it
+
+- **Mega Man 1 to 6, all together.** Every Robot Master stage and every castle, including the Doc Robots, Dr. Cossack and Dark Man,
+  with their own enemies, bosses, music and sounds.
+- **One big set of weapons.** Every weapon you win works in every game. Every Robot Master has a weakness in each of the six games, so
+  there is always something new to try.
+- **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
+- **Proto Man.** Play the whole game as him, with his shield and his own buster.
+- **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
+- **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.
+  Play every Endless to unlock **Super Endless**, which mixes all the games.
+- **Two players**, on one screen, in split screen or online. This comes from the Mega Man 6 project the remix grew from, and hasn't been
+  tested much in the other games' stages.
+- **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
+  slots and a page of statistics about how you play.
+
+### With your own Mega Man 9 and 10 files
+
+These are optional. Adding them gives you:
+
+- All of their stages, castles, bosses and weapons, and their downloadable extras: more special stages, and Endless Attack.
+- The shop, where the screws you collect buy tanks, helpers and upgrades (Mega Man 9).
+- Bass, playable in the whole game (Mega Man 10). When the shop is there, Bass and Proto Man are unlocked in it.
+
+## Pictures
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/select-mm3.png" width="384" alt="Stage select in Mega Man 3's style"><br>Each game keeps its own stage select</td>
+    <td align="center"><img src="docs/images/stage-crystal-man.png" width="384" alt="Crystal Man's stage"><br>Crystal Man's stage, from Mega Man 5</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/stage-gemini-man.png" width="384" alt="Gemini Man's stage"><br>Gemini Man's stage, from Mega Man 3</td>
+    <td align="center"><img src="docs/images/player-select.png" width="384" alt="Choosing Proto Man on the player select screen"><br>Choosing Proto Man, on Mega Man 10's screen</td>
+  </tr>
+</table>
+
+## What you need
+
+- A computer with **Linux**, or a **Mac with Apple silicon**. The code this is built on also supports Windows, but the remix has not
+  been tested there.
+- Your own copies of **all six NES games**, USA versions, as `.nes` files in one folder. The game won't start if one is missing. For
+  Mega Man 4, both USA versions work.
+- Optional: your own unpacked files from the USA WiiWare versions of Mega Man 9 and 10.
+
+Please don't ask for game files here. None are included, and none can be shared.
+
+## Getting started
+
+There is no ready-made download yet, so you build the game yourself. It takes a few commands.
+
+**1. Install the tools.** You need Git, CMake, Ninja, Python 3.11 or newer, a C and C++ compiler, and the SDL2, FreeType and HarfBuzz
+libraries. On Linux, get them from your package manager. On a Mac, install [Homebrew](https://brew.sh) and Apple's command line tools,
+then:
+
+```bash
+brew install cmake ninja python pkgconf sdl2 freetype harfbuzz
 ```
 
-Use `NESRECOMP_ROOT` and `NESRECOMP_RECOMP_UI` to select existing engine and launcher checkouts. Runtime tests use isolated configuration and explicit ROM paths.
+**2. Download the project.**
 
-Version 0.2.0 provides optional Proto Man, local and online co-op, and adaptive widescreen while retaining native slide, charge and Rush adapters. Fresh profiles enable Fit to screen, No sprite flicker, Reduce slowdown, quick weapon switching and VSync; saved choices remain in effect.
-
-## Launcher selections and online sessions
-
-The launcher exposes Proto Man, co-op, adaptive widescreen and slowdown reduction alongside weapon switching and complete sprite presentation. Fit to screen, weapon switching, complete sprites and slowdown reduction are enabled in a fresh catalog. Proto Man and co-op are optional. Both characters retain native charge, slide and Rush adapter restrictions.
-
-The online session profile adopts the host's roster, character behavior, native abilities, weapon controls, sprite policy, CPU budget and camera class before gameplay starts. It also verifies the cartridge and embedded character artwork, including the adapter-head policy. Shared online play uses a fixed common logical canvas; the physical windows can have different sizes. Independent views retain native 256-pixel grids and allow local Split, Player one and Player two choices within that camera class. Runtime changes cannot switch the agreed camera class. Leaving a match restores the prior runtime settings, catalog preferences, command-line precedence and video geometry.
-
-Netplay is built by default for compatible two-player profiles. Enable Co-op before hosting or joining a room. Peers agree on a fixed gameplay profile before the match; leaving restores offline preferences. Delayed-input checks cover native/interpreter execution, shared and independent views, rollback, restoration and moving carriers.
-
-A 5,220-frame route through stage selection, teleport, movement, camera scrolling, enemies and the inventory matches the interpreter at every frame. This is representative baseline evidence, not complete stage or enhancement acceptance.
-
-```text
-python tools/qa_route.py tests/routes/boot-play.route --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/baseline
+```bash
+git clone --recurse-submodules https://github.com/visions85/MegaManNESRemix.git
+cd MegaManNESRemix
 ```
 
-The route helper is adapted from MegaMan2NESRecomp under the included license and additional permissions. No game cartridge bytes or extracted donor assets are included.
+**3. Build it.** Put in the path to your own Mega Man 6 file:
 
-## Adaptive widescreen
-
-`--wide on --aspect fit` extends horizontal terrain from the native layout, block, metatile and palette tables. Authored director records bound connected horizontal rooms; vertical and unrecognized scene layouts retain the native view. The original viewport remains intact, with its clipped left edge filled when that edge moves inside the wider picture.
-
-```text
-MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --wide on --aspect fit --no-flicker on
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNESRECOMP_ROM="/path/to/Mega Man 6 (USA).nes"
+ninja -C build
 ```
 
-Ordinary authored enemies in the added horizontal area use their original constructor, AI, projectiles and collision routines. The stage director stays on its native camera. Signed world positions place complete sprite packets without byte-wrapped duplicates in the original viewport. A killed authored enemy stays absent until its spawn position leaves the complete view, including when the native camera later reaches that position. Failed native allocations remain eligible for retry.
+**4. Play.** Give it your Mega Man 6 file and the folder with all six games:
 
-Fit has targeted checks at 256, 426, 568 and 854 pixels, with native/interpreter agreement and current-build moving-scene continuation. Terrain conformance retains the original game's edge differences separately: each such pixel must be reproduced from live native CIRAM. An assisted combat route activates six authored actors, damages and kills two margin enemies through original shots, and retains their identities without immediate respawn. The 740-frame cold continuation reproduces the first picture and PCM; the sprite-limit option changes presentation while hardware execution and audio stay identical. Stock width matches the disabled extension. Fresh packaged profiles use adaptive Fit, and saved aspect and mod choices remain in effect.
-
-## Quick weapon switching
-
-The default-on optional package maps L/R (LB/RB) to the previous/next acquired weapon or Beat in normal form. It wraps, skips locked equipment and includes empty weapons. Held presses change once; simultaneous shoulders cancel. The native inventory chooses Jet and Power adapters, whose native weapon restrictions are retained. Native graphics, palettes and personal shot cleanup come from the supplied cartridge's own tables.
-
-Presses during recoil are discarded. A new press after recovery works normally, including at the native life meter's last unit.
-
-```text
-python tools/qa_controls.py --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/controls
+```bash
+build/MegaManNESRemix "/path/to/Mega Man 6 (USA).nes" --mm-rom-dir "/path/to/your/games"
 ```
 
-The regression checks compare native/interpreter execution, ordinary gameplay with the feature idle or disabled, acquired/locked/empty equipment, native inventory graphics and palettes, player/menu input isolation, and held-input state continuation. This controls slice does not establish full adapter, character, co-op or stage acceptance.
+If you have Mega Man 9 or 10, add `--mm9-dir "/path/to/mm9"` or `--mm10-dir "/path/to/mm10"`.
 
-## Proto Man
+**On a Mac** you can also turn your build into a normal app in your Applications folder:
 
-Enable Proto Man in Mods or with the command line:
-
-```text
-MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --protoman on --proto-mode protoman
+```bash
+tools/crossover/package_macos.sh build
 ```
 
-Select swaps characters using a 32-frame teleport. Proto Man retains the native charge and slide mechanisms, limits ordinary Buster shots to two, takes double native contact damage with normal recoil, and reflects the native small pellets (types 14/1A) while airborne and facing them without firing. `--proto-mode megaman` retains Mega Man's traits with Proto Man's artwork. `--proto-start megaman` starts as Mega Man.
+## Controls
 
-Airborne firing shares the open-jump helmet and boot baseline. The native Buster starts at the matching cannon height in both directions, with ground and ladder origins retained.
+A game controller works, and you can change every button in OPTIONS. On the keyboard, the standard keys are:
 
-Native actor ownership identifies the body OAM parts; the compositor replaces those parts with the credited immutable sprite atlas. Native entry/effect animations retain their original artwork. Jet and Power adapters keep the original animated armor, wings, punches and exhaust, with Proto Man's credited helmet, visor and scarf replacing the native head. Fuel, attacks, movement and adapter restrictions continue through the original game routines. Native inventory portraits distinguish Normal, Jet and Power forms.
+| Key | What it does |
+|---|---|
+| Arrow keys | Move |
+| Z | Jump |
+| X | Shoot (hold to charge) |
+| C | Mega Buster, whatever weapon you have out |
+| V | Slide |
+| A / S | Previous / next weapon |
+| F | Use a tank |
+| Enter | Start: the weapon menu |
+| \\ | Select |
+| F7 / F8 | Save states / rewind |
+| F11 | Full screen |
+| Esc | Settings menu |
 
-The initial gallery matches native/interpreter execution for 4,800 frames in both modes. Mid-swap and mid-recoil loads reproduce memory and presentation; actual contact deals 6 damage with Proto Man traits and 3 in reskin mode with the same recoil. A real native pellet reflects into a native Buster shot, which damages an enemy while a special weapon is selected. Rear, grounded, firing and reskin cases retain native damage. Mid-reflection continuation matches the uninterrupted picture, memory and PCM. These are targeted checks, not complete game acceptance.
+On the stage select, choose a page with Select to change games.
 
-```text
-python tools/qa_route.py tests/routes/proto-gallery.route --frames 4800 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/proto --extra=--protoman --extra=on
-python tools/qa_route.py tests/routes/proto-reflected-target.route --frames 4040 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/reflection --extra=--protoman --extra=on
-```
+## How finished is it?
 
-## Co-op
+It is playable and still being worked on. The Mega Man 1 to 6 stages have been tested the most. The Mega Man 9 and 10 stages are newer:
+their rooms and bosses were tested one at a time, so you may still find rough edges.
 
-```text
-MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --coop on --weapon-cycle on
-```
+## For the curious
 
-`--coop-roster protoman-megaman` reverses the two characters. Co-op enables the Proto Man dependency; `--proto-mode megaman` keeps both characters' native Mega Man traits. Each personal actor pool runs its original coroutine on the real game clock, while level actors run once. The partner uses the native animation and sprite emitter with personal weapon patterns and palettes. Controls, charge, slide, ordinary Buster limits, contact damage and airborne reflection belong to each seat.
+- [Notes on how the remix is made](tools/crossover/HANDOFF.md)
+- [How this Mega Man 9 differs from the original](tools/crossover/mm9/DIFFERENCES.md)
+- [The Endless modes](tools/crossover/NES_ENDLESS.md) and [Super Endless](tools/crossover/SUPER_ENDLESS.md)
+- [Technical notes on the Mega Man 6 base](docs/TECHNICAL.md): co-op, widescreen and online play
 
-Either player can lead a native room transition. The room director and cartridge camera keep one owner, and the partner follows the original body continuation with personal HP, weapon and ammo retained. Vertical arrivals keep the native entry column. Native attacks retain their seat identity so a Robot Master finisher can own the original victory script. Weapon-get, password and selection screens then use global input, and the next native stage intro restores both player controllers.
+## Thanks
 
-The optional **Room transitions** setting waits for both players at shutters and vertical exits. The first player's body waits at its native contact point while the partner and shared world keep running. The original scroll starts when the partner approaches the same exit. A lone survivor can continue. Choose the policy in the Co-op package or the runtime Gameplay menu; `--coop-wait either|both` provides the command-line equivalent. Online matches adopt the host's policy before gameplay and keep it fixed for the match.
+- **Matthew Stanley (mstan)** for [MegaMan6NESRecomp](https://github.com/mstan/MegaMan6NESRecomp), which this project grew from, and
+  [NESRecomp](https://github.com/mstan/nesrecomp), the engine that runs it.
+- **[RetroPortingToolKit](https://github.com/RetroPortingToolKit)** for the launcher and the online play library.
+- **Mister Man** for the Proto Man sprites, from [The Spriters Resource](https://www.spriters-resource.com/wii/mm9/asset/68438/).
+- The people who took the original games apart and wrote down how they work: [plasticsmoke](https://github.com/plasticsmoke),
+  [lsmmega](https://github.com/lsmmega), [refreshing-lemonade](https://github.com/refreshing-lemonade) and
+  [arceuss](https://github.com/arceuss).
+- **Capcom** and everyone who made these games.
 
-Targeted checks cover both leaders through Tomahawk Man's horizontal and vertical rooms, P2 opening both boss shutters, and a real P2 charged lethal hit through the native clear, password, stage selection and a fresh intro. Native/interpreter execution and cold loads during the vertical scroll and boss outro reproduce state, pictures and PCM. Both players can ride rising platforms and the native platforms made with charged shots, jump off and land again. Opening the native inventory pauses these platforms with the world.
+## License
 
-Personal ammo also survives the global clear and selection screens. Actual native weapon grants and refills update both inventories; the weapon demonstration keeps its original single native body without replacing the other player's retained ammo. A native new-game reset discards the retained bank. Distinct-ammo, native-refill and new-weapon cases cover these boundaries, including a cold load while the personal inventories are pending in the password screen.
+The code is free for noncommercial use under the [PolyForm Noncommercial License](LICENSE), with some
+[extra permissions](PERMISSIONS.md).
 
-Independent partner movement uses a personal 256-pixel viewport for the original controller's bounds and helper checks. It leaves the shared source camera, NMI and native coroutine clock intact. A targeted route crosses a screen boundary with the other player stationary, then opens the guest's native inventory, changes equipment and closes it. Each pane presents its own native inventory; only the initiating player resumes the common world. Actual distant source loading and room handoffs preserve both players' resources and match the nearby native terrain. Native/interpreter execution and cold loads during movement, inventory and source loading reproduce state, pixels and PCM.
-
-Either controller can open and operate its own native inventory while the world pauses. The menu page, cursor, equipment and ammo belong to that player; E-tanks and stage progress remain shared. Native base/form and weapon graphics packets keep different equipped weapons from sharing the wrong patterns.
-
-An individual death retains the native cue and particles while the partner keeps playing with stage music. The last death uses one shared life and the native retry, restoring both players to full HP and their own ammo with the native Buster selection. Both death orders, a load during the partner's actual in-flight death routine, and native/interpreter execution have targeted coverage. These assisted routes set health, inventory and projectile/position prerequisites; they leave deaths, the life decrement and retry to the native game.
-
-Either controller can navigate the boot screens and accept Game Over. After selecting another stage, both players revive with native full HP, Buster selected and their own retained ammo. A living player's personal inventory continues to accept only its owner's controls. Native/interpreter execution and cold loads cover the Game Over menu and subsequent stage intro.
-
-In co-op, hold Select for 90 gameplay updates to withdraw while the other player is alive. Release Select and press it again to return beside the survivor on safe ground. Departure and arrival each take 32 gameplay updates and pause with the native inventory. Returning preserves personal health, equipment, ammo and Jet fuel. Advancing a native checkpoint recovers a fallen partner with full health and Buster while preserving personal ammo; recovery waits for a safe landing. A withdrawn partner does not prevent the survivor's native death/retry from spending one shared life. Turning co-op off resumes solo play with the active survivor at the next native actor boundary.
-
-New partners use verified nearby ground or share the original native entry position, keeping narrow checkpoint ledges safe.
-
-Charge flashes belong to each character. Pausing freezes both effects; releasing a shot or changing equipment clears only that player's effect. A charged survivor retains the charge and its artwork after the partner dies. The small palette sequence reads the native cartridge's own packets; Buster movement, damage and allocation remain native.
-
-Both players have health and equipment meters in MM2's stacked co-op layout, with Proto Man's health tint and a separate boss meter. The native meter routine supplies the original glyphs and amounts; completed packets latch with the displayed frame and survive current-build loads. Native personal menus keep their original picture. Jet fuel also receives its original passive recharge for the non-anchor player, with actual flight/recovery matching the original player's fuel trajectory. The adapter visuals work for either seat, in solo play and with either sprite-limit setting. Native hardware state, sprite packets and audio remain unchanged; picture differences are confined to the helmet and scarf. Targeted checks cover real inventory selection, flight, Power attacks, both directions and the first picture/audio after a current-build load.
-
-The optional, default-on **No sprite flicker** display package captures complete native sprite packets in the game's original priority. It draws parts beyond the hardware scanline and 64-part OAM limits without changing the native OAM, gameplay or audio. This keeps a surviving player visible during dense death effects. `--no-flicker off` restores the original hardware limits. The native inventory and other global screens retain their original rendering.
-
-A targeted death-effect scene captures 109 native parts, including all nine survivor parts omitted by the full hardware OAM. On/off gameplay and PCM match; native/interpreter runs and a cold load reproduce the complete packets and first picture. A fresh packaged catalog enables the option, and a simple gameplay scene matches the original native pixels exactly. These checks do not establish complete stage coverage.
-
-`--coop-view split|player1|player2` provides independent 256-pixel horizontal views; split uses two adjacent panes. The in-game Display menu can switch views, including between the two individual views while paused. Logical view widths remain stable through Fit/aspect and window changes; returning to Shared restores the selected aspect policy. Each pane has its own native health/equipment meters. Connected horizontal terrain comes from the native tables, while vertical and scripted scenes retain their native camera.
-
-Ordinary actors activate across the union of the two views, excluding the empty gap. Their native identities retire when they leave that union and can respawn after returning. The distant partner retains real movement, shots and native collisions. Enemies target the nearest living player through their original actor routines, with one shared update and each player's own body, health and inventory. Both target seats, a partner's native death, shared and independent layouts, sprite flicker removal on/off and current-build backend/cold continuation have targeted coverage. Native room scripts retain their leader and source-camera handling. When the anchor dies in a recognized horizontal room, the survivor takes ownership of the original player and camera without a shared retry or life loss. Both death orders, native/interpreter execution, current-build cold loads, terrain pixels and actor reentry have targeted coverage. Unprotected native enemy hits continue to damage the survivor normally.
-
-```text
-python tools/qa_views.py --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/views
-```
-
-Split and individual views provide native personal inventories while the original pauser holds the common world clock. Each player can select equipment independently; only the pauser resumes play. Shared E-tanks are consumed in a deterministic order, with the pauser first when both request the last tank. A guest's native refill completes before play resumes. The pauser's own menu retains the original pixels, and Proto Man has matching header portraits for Normal, Jet and Power. Different weapon and adapter choices, both pausers, native/interpreter execution and current-build cold picture/state/audio continuation have targeted coverage.
-
-Checkpoint recovery restores personal health and the Buster while retaining ammunition. A team wipe spends a shared life. Hold Select for 90 gameplay updates to withdraw; release and press it again to return beside a safely grounded partner. Shared and independent online policies keep their agreed gameplay profile for the match.
-
-```text
-python tools/qa_route.py tests/routes/coop-controls.route --frames 4700 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/coop-controls --extra=--coop --extra=on
-python tools/qa_route.py tests/routes/coop-traits.route --frames 4400 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/coop-traits --extra=--coop --extra=on
-python tools/qa_route.py tests/routes/coop-weapons.route --frames 4850 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/coop-weapons --extra=--coop --extra=on --extra=--weapon-cycle --extra=on
-python tools/qa_route.py tests/routes/coop-life.route --frames 5400 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/coop-life --extra=--coop --extra=on
-python tools/qa_route.py tests/routes/coop-life-reverse.route --frames 5600 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/coop-life-reverse --extra=--coop --extra=on
-python tools/qa_route.py tests/routes/coop-charge.route --frames 4600 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/coop-charge --extra=--coop --extra=on
-python tools/qa_route.py tests/routes/coop-charge-handoff.route --frames 4700 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/sprite-overflow --extra=--coop --extra=on --extra=--coop-roster --extra=protoman-megaman --extra=--no-flicker --extra=on
-python tools/qa_route.py tests/routes/coop-gameover.route --frames 7400 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/game-over --extra=--coop --extra=on
-```
-
-The adapter routes grant the native acquisition prerequisites, select each form through the original inventory, and exercise native movement and attacks:
-
-```text
-python tools/qa_route.py tests/routes/proto-adapter-jet.route --frames 5600 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/adapter-jet --extra=--protoman --extra=on --extra=--no-flicker --extra=off
-python tools/qa_route.py tests/routes/proto-adapter-power.route --frames 5600 --exe build/Release/MegaManNESRemix.exe --rom "/path/to/Mega Man 6 (USA).nes" --out qa/adapter-power --extra=--protoman --extra=on --extra=--no-flicker --extra=off
-```
+Mega Man and its characters, art and music belong to Capcom. This project is not made, approved or supported by Capcom.
