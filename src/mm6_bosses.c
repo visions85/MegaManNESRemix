@@ -150,6 +150,25 @@ static int on_victory_walk(uint16_t addr)
     return mm2_stage() >= 0;
 }
 
+/* 3F:FA39 (CMP #$40, once a frame): MM6 walks him into the boss room until x >= $40, without jumping, and only
+ * then starts the intro. A room whose floor steps up before that can stop him for good: Flash Man's, when he
+ * jumps through the door so that he falls past the ledge at x $30. Standing right before a wall, he is there
+ * (MM2 starts the fight wherever he stands). */
+static int on_walk_in(uint16_t addr)
+{
+    (void)addr;
+    const int k = mm2_stage();
+    if (k < 0 || cyc_mod_isolated() || cyc_mod_peek(0x05C8) || cyc_mod_peek(0x05B1)) return 0;   /* in the air */
+    const int x = cyc_mod_peek(0x57) * 256 + cyc_mod_peek(0x0486), y = cyc_mod_peek(0x04CB);
+    #define SOLID(px, py) (mm6_crossover_mm2_tile(k, px, py) == 1 || mm6_crossover_mm2_tile(k, px, py) == 5)   /* wall, ice */
+    if (!(SOLID(x - 7, y + 12) || SOLID(x + 7, y + 12)) || !(SOLID(x + 8, y + 4) || SOLID(x + 8, y - 8))) return 0;   /* (not his feet: beamed in, he lands 1 px deep) */
+    #undef SOLID
+    CycModRegs r; cyc_mod_regs(&r);
+    r.a = 0xFF;
+    cyc_mod_set_regs(&r);
+    return 0;
+}
+
 uint64_t mm6_bosses_beaten(void) { return s_beaten; }
 void mm6_bosses_set_beaten(uint64_t mask) { s_beaten = mask; }
 uint8_t mm6_bosses_beaten9(void) { return s_beaten9[0] | s_beaten9[1] | s_beaten9[2]; }
@@ -190,6 +209,7 @@ void mm6_bosses_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.boss.beaten2", on);
     nes_mod_set_function_hook_enabled("mm6.boss.weapon-get", on);
     nes_mod_set_function_hook_enabled("mm6.boss.victory-walk", on);
+    nes_mod_set_function_hook_enabled("mm6.boss.walk-in", on);
 }
 void mm6_bosses_register(void)
 {
@@ -198,6 +218,7 @@ void mm6_bosses_register(void)
     nes_mod_register_function_entry_plugin("mm6.boss.beaten2", 0xF52F, on_beaten);
     nes_mod_register_function_entry_plugin("mm6.boss.weapon-get", 0xF6FB, on_weapon_get);
     nes_mod_register_function_entry_plugin("mm6.boss.victory-walk", 0xF9C6, on_victory_walk);
+    nes_mod_register_function_entry_plugin("mm6.boss.walk-in", 0xFA39, on_walk_in);
     nes_mod_register_savestate_hook("mm6.bosses", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.bosses", ss_valid);
 }

@@ -611,6 +611,13 @@ addr = 0xF6FB
 length = 8
 crc32 = 0x7256BB0C
 
+# the walk-in to the boss room, 3F:FA39 CMP #$40 (its operand is overridden on some stages: the key is the opcode)
+[[mod_function_hook]]
+id = "mm6.boss.walk-in"
+addr = 0xFA39
+length = 1
+crc32 = 0x30BA9599
+
 [[mod_function_hook]]
 id = "mm6.boss.victory-walk"
 addr = 0xF9C6

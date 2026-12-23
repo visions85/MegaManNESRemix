@@ -33,3 +33,7 @@ The stages are the real ones, so `mm6_endnes_run()` turns off what they do for t
 ## QA
 
 `MM6_ENDN_GAME`, `_SEED`, `_SEG`, `_TOUR`, `_WARP`, `_GATE`, `_STAGES`, `_BOSS_HP`, `_LEVEL`, `_TRACE`: see the head of `src/mm6_endnes.c`. `MM6_POS_LOG=1` now covers MM6's own stages and shows the weapon.
+
+## Found on the way
+
+- Flash Man's boss room (his own stage too, older than Endless): MM6 walks him in until x >= $40 before the intro. Jumping through the door so that he came in at y $56-$6D, he fell past the ledge at x $30, stood in the gap and the boss never came. `mm6.boss.walk-in` (3F:FA39, `src/mm6_bosses.c`): standing right before a wall, he has arrived. For every converted stage.
