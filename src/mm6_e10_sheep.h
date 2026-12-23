@@ -112,8 +112,10 @@ static void tick_sheep(int k)
 
 /* Blocks that come and go (BOONE_BLOCK 01050800-3; class $802F6160, set $20). Block n is there for 128 frames from frame 64 n of every
  * 256 ($800BE374), with sound $AF; it comes with motion 1 (frames 1 0 2 3 4, 5 8 3 6 3 ticks), then frame 0. */
+static void bulb_step(Obj *o);                            /* mm6_e10_mini.h: four of them are the light bulb's */
 static void ai_boone10(Obj *o)
 {
+    if (o->phase >= 0x80) { bulb_step(o); return; }
     if (!o->phase) { const int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = param(o, i) & 3; o->phase = 1; }
     const int t = (R(0xF3) - 64 * o->aux) & 255;
     W(O_INBOX + o->slot, 0);
