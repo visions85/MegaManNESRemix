@@ -243,7 +243,8 @@ static int mm1_track_for(uint8_t id, int stage)
  * page's track. A page flip switches between them: to a foreign theme, MM6's driver gets its silent
  * track $1A; back to MM6, its $0F is pushed into MM6's sound queue ($B0,$D9 as 3E:C8B2 does). */
 static const uint8_t k_sel_track[6] = {0, 0x01, 0x0C, 0x10, 0x10, 0x0D};
-enum { SEL_MM9 = 9, SEL_MM10 = 10 };   /* mm6_select.c's PAGE_MM9, PAGE_MM10 */
+enum { SEL_MM9 = 9, SEL_MM10 = 10, SEL_DLC10 = 11 };   /* mm6_select.c's PAGE_MM9, PAGE_MM10, PAGE_DLC10 */
+#define SEL_IS10(p) ((p) == SEL_MM10 || (p) == SEL_DLC10)
 /* [MM10] an MM9 song: MM10's stops (one Wii song at a time) */
 static void start9(int song) { mm6_music10_stop(); mm6_music9_start(song); }
 static int s_sel_open;          /* page named at F100, for the next $0F (0 none) */
@@ -267,12 +268,12 @@ static void mm6_push(uint8_t id)
 }
 void mm6_music_select_open(int page) { s_sel_open = s_on ? page : 0; }
 /* [MM10] the page's select theme is MM9's or MM10's own and playing */
-static int sel_wii(int page) { return (page == SEL_MM9 && mm6_music9_song() == M9_STAGESELECT) || (page == SEL_MM10 && mm6_music10_song() == M10_STAGESELECT); }
+static int sel_wii(int page) { return (page == SEL_MM9 && mm6_music9_song() == M9_STAGESELECT) || (SEL_IS10(page) && mm6_music10_song() == M10_STAGESELECT); }
 void mm6_music_select_page(int old_page, int page)
 {
     if (!s_on || cyc_mod_isolated()) return;
     if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u select page %d -> %d\n", (unsigned)cyc_ring_frame, old_page, page);
-    if ((page == SEL_MM9 && mm6_music9_ready()) || (page == SEL_MM10 && mm6_music10_ready())) {   /* [MM9] [MM10] their pages have their select themes */
+    if ((page == SEL_MM9 && mm6_music9_ready()) || (SEL_IS10(page) && mm6_music10_ready())) {   /* [MM9] [MM10] their pages have their select themes */
         if (sel_ready(old_page)) { if (S.track != 0xFF) queue(k_drv[S.game].stop); S.track = 0xFF; S.paused = 0; }
         else if (!sel_wii(old_page)) mm6_push(0x1A);
         mm6_music9_stop();
@@ -318,7 +319,7 @@ static int mm9_song_for(uint8_t id, int k)
 static int mm10_song_for(uint8_t id, int k)
 {
     if (k < 0 || !mm6_music10_ready() || !mm6x_is_mm10(k)) return -1;
-    if (id <= 0x07) return k == MM6X_WILY10_FIRST ? (R(0x684) ? M10_WILY1_2 : M10_WILY1_1) : mm6x_is_wily10(k) ? M10_WILY2 + k - MM6X_WILY10_FIRST - 1 : M10_BLADEMAN + k - MM6X_MM10_FIRST;   /* (MM10's songs 216-223 are its stages' in select order; Wily 1 from a restart on: its second song, $80041678) */
+    if (id <= 0x07) return mm6x_is_end10(k) ? M10_ENDLESS : mm6x_is_spec10(k) ? 237 + k - MM6X_SPEC10_FIRST : k == MM6X_WILY10_FIRST ? (R(0x684) ? M10_WILY1_2 : M10_WILY1_1) : mm6x_is_wily10(k) ? M10_WILY2 + k - MM6X_WILY10_FIRST - 1 : M10_BLADEMAN + k - MM6X_MM10_FIRST;   /* (MM10's songs 216-223 are its stages' in select order; Wily 1 from a restart on: its second song, $80041678) */
     if (id == 0x0C && mm6x_is_wily10(k)) {               /* its castle: the rematches as the masters, Wily's machine and capsule their own */
         const int w = k - MM6X_WILY10_FIRST;
         return w == 4 ? M10_WILYCAPSULE : w < 3 ? M10_WILYBOSS : R(0x57) == 16 ? M10_WILYMACHINE : M10_BOSS;
@@ -628,7 +629,7 @@ static int on_request(uint16_t addr)
             cyc_mod_set_regs(&r);
             return 0;
         }
-        if (page == SEL_MM10 && mm6_music10_ready()) {   /* [MM10] */
+        if (SEL_IS10(page) && mm6_music10_ready()) {   /* [MM10] */
             mm6_music10_start(M10_STAGESELECT);
             r.a = 0x1A;
             cyc_mod_set_regs(&r);

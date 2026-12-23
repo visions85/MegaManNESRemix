@@ -15,6 +15,8 @@ int mm6_crossover_has_mm9(int s);          /* MM9 stage s (0-7, st01-st08) is lo
 int mm6x9_build(void);                     /* analyse the loaded stages; 0 when none */
 const M4Layout *mm6x9_layout(int s);       /* after mm6x9_build, or NULL */
 const uint8_t *mm6x9_chr(int s);           /* BG CHR (256 tiles) */
+const uint8_t *mm6x10_bomb_tiles(int frame, int *first);   /* [MM10] special stage 3's bomb blocks: BOMB10_TILES tiles from BG tile *first on, step 0-3 of their turning; NULL none */
+enum { BOMB10_TILES = 16 };
 int mm6x9_ntiles(int s);                   /* tiles used of the 256 */
 const uint8_t *mm6x9_page_palette(int s, int page);   /* 16 BG colours */
 int mm6x9_row_free(int s, int page, int r);           /* neither the page nor the next uses BG colour row r */
@@ -67,4 +69,5 @@ const Mm9Flow *mm6x9_flow(void);
 /* [E9] Endless Attack stage e (0-33 segments, 34-41 boss arenas): first room of the grid, the way on (R L U D), MM9's start (stage px), facing */
 typedef struct { uint8_t x, y; const char *way; uint16_t px, py; uint8_t right; } Mm9End;
 const Mm9End *mm6x9_end(int e);
+const Mm9End *mm6x10_end(int e);                         /* [E10] MM10's */
 #endif

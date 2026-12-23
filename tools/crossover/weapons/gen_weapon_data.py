@@ -520,6 +520,19 @@ def main():
         # 65 Solar Blaze: 0, 1 the ball (4, 5), 2, 3 half of it (1, 3; MM10 draws their symmetrical middle twice)
         ("S.BLAZE", (0x0F, 0x27, 0x16), 289, [[(8, 2, 2, 0, -8, -8)], [(12, 2, 2, 0, -8, -8)]] + [[(t, 2, 2, 0, -10, -12), (t, 2, 1, V, -10, 4)] for t in (0, 4)],
             [list(range(8, 16)), list(range(8))], [(8, 2, 2, 0, -8, -8)]),
+        # 66-68, the DLC's: sets $110-$112. 66 Mirror Buster: 0, 1 the mirror, large and small, 2 its laser (0-2). Two colours in every
+        # tile, the weapon's (2) and white (6): each drawn twice, tiles 10-19 are the white alone, in MM6's row 1; 32, 33: tiles 2 and 3
+        # of each colour in one. Lower halves are the upper ones turned over
+        ("MIRROR.B", (0x0F, 0x27, 0x12), 313, [[(1, 1, 1, 0, 0, -16), (32, 1, 1, 0, -3, -8), (32, 1, 1, V, -3, 0), (1, 1, 1, V, 0, 8),
+             (11, 1, 1, 1, 0, -16), (33, 1, 1, 1, -4, -8), (33, 1, 1, V | 1, -4, 0), (11, 1, 1, V | 1, 0, 8)]] + [[(t + w, n, h, fl | (w > 0), x, y) for w in (0, 10) for t, n, h, fl, x, y in f] for f in (
+            [(9, 1, 1, V, -4, -8), (9, 1, 1, 0, -4, 0)],
+            [(6, 2, 1, V, -6, -7), (6, 2, 1, 0, -6, 0)])], [[1, 11, 32, 33] + [t + w for w in (0, 10) for t in (6, 7, 9)]],
+            [(9 + w, 1, 1, fl, -4, y) for w in (0, 10) for fl, y in ((V, -8), (0, 0))]),
+        # 67 Screw Crusher: 0, 1
+        ("S.CRUSH", (0x0F, 0x36, 0x16), 333, [[(t, 2, 2, 0, -8, -8)] for t in (0, 4)], [list(range(8))], [(0, 2, 2, 0, -8, -8)]),
+        # 68 Ballade Cracker: 0-3, one picture turned
+        ("B.CRACK", (0x0F, 0x32, 0x13), 341, [[(0, 2, 2, 0, -8, -8)], [(0, 2, 2, HV, -8, -7)], [(0, 2, 2, H, -8, -8)], [(0, 2, 2, V, -8, -8)]],
+            [list(range(4))], [(0, 2, 2, 0, -8, -8)]),
     ]
     for n10, (name, pal, base, frs, tsets, icon) in enumerate(tens):
         first_kind, first_frame, first_set = len(kinds), len(frames), len(sets)
@@ -582,7 +595,7 @@ def main():
         " * MM9 weapons 50-57: Concrete Shot, Magma Bazooka, Hornet Chaser, Black Hole Bomb, Tornado Blow, Jewel Satellite,",
         " * Laser Trident, Plug Ball (tile offsets: mm6_en9x_weapon_chr);",
         " * MM10 weapons 58-65: Triple Blade, Water Shield, Chill Spike, Commando Bomb, Thunder Wool, Rebound Striker, Wheel Cutter,",
-        " * Solar Blaze (as MM9's: mm6_en9x_weapon_chr from tile 117) */",
+        " * Solar Blaze (as MM9's: mm6_en9x_weapon_chr from tile 117); 66-68, its DLC's: Mirror Buster, Screw Crusher, Ballade Cracker */",
         "#define WPN_COUNT %d" % len(infos),
         "/* Rush Marine's ridden sets: ROM offsets of MM6 sprite tiles WPN_RIDE_FIRST.. */",
         "#define WPN_RIDE_FIRST 0x%02X" % RIDE_FIRST,

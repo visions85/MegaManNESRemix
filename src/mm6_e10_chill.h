@@ -12,6 +12,7 @@
     {M10(0x01020f00u), T_DARUMA10, 20, 15, 0x19, "MM10 snowman", 2, 3, -7, {3 | OWN, 0, 0, 0}, 0x1E, 0, 0, 26},
     {M10(0x01050200u), T_ICEBLOCK10, 8, 8, 0x11, "MM10 ice block", 0x7F, 0, 0, {0, 0, 0, 3}, 0, 0, -1, 0},   /* (01050201-4, 10050208: type_of; its pieces, the block is the map's) */
     {M10(0x01022401u), T_BIRD10, 26, 12, 0x66, "MM10 egg bird", 1, 3, 0, {1, 0, 1, 2 | OWN}, 0, 0, -1, 0},
+    {M10(0x01022400u), T_BIRD10, 26, 12, 0x66, "MM10 egg bird", 1, 3, 0, {1, 0, 1, 2 | OWN}, 0, 0, -1, 0},   /* [E10] BIRD_RIGHT: the same object ($80100E08) */
 #endif
 #ifdef E10_CASES
     case T_SHIELD10: case T_SHIELD10W: return ai_shield10;

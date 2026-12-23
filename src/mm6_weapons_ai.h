@@ -80,7 +80,7 @@
  *   Bomb, Tornado Blow, Jewel Satellite, Laser Trident, Plug Ball; the $0699 value and live energy byte shared as above;
  *   tiles converted from the player's own MM9 files (mm6_en9x_weapon_chr). Damage: the nibble (MM9's shot power), on MM9's
  *   bosses MM9's table (mm6_weak.c), on other bosses the buster's.
- * - MM10 weapons 58 (mm6_wpn10.c) and 59-65 (mm6_wpn10b.c): as MM9's, from the player's MM10 files; on MM10's bosses MM10's table.
+ * - MM10 weapons 58 (mm6_wpn10.c), 59-65 (mm6_wpn10b.c) and 66-68 (mm6_wpn10c.c, its DLC's): as MM9's, from the player's MM10 files; on MM10's bosses MM10's table.
  */
 #ifndef MM6_WEAPONS_AI_H
 #define MM6_WEAPONS_AI_H
@@ -347,6 +347,9 @@ const WpnDef *mm6_wpn9_jewel(void);
 const WpnDef *mm6_wpn9_trident(void);
 const WpnDef *mm6_wpn9_plug(void);
 const WpnDef *mm6_wpn10_blade(void);          /* [MM10] mm6_wpn10.c: 58 Triple Blade */
+const WpnDef *mm6_wpn10_mirror(void);   /* 66-68: mm6_wpn10c.c */
+const WpnDef *mm6_wpn10_screw(void);
+const WpnDef *mm6_wpn10_cracker(void);
 const WpnDef *mm6_wpn10_shield(void);   /* 59-65: mm6_wpn10b.c */
 const WpnDef *mm6_wpn10_spike(void);
 const WpnDef *mm6_wpn10_bomb(void);

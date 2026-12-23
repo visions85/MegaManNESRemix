@@ -16,13 +16,19 @@ const char *mm6_en10x_dir(void);                 /* [MM10] the folder they were 
 #define MM6_EN9X_SET10 0x10000u                  /* [MM10] mm6_en9x_part(fnt, MM6_EN9X_SET10 | set): MM10's set */
 int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set ([MM10] its: | MM6_EN9X_SET10) */
+int mm6_en9x_mirror(int slot);               /* [MM10] the Mirror Buster: 1 throws the object in that enemy slot back, 0 does not, -1 no word on it */
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
 int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
 void mm6_en10x_vent(unsigned v, int k, int x, int y, int *vx, int *vy, int *dir);   /* [MM10] Solar Man's flame vents, a pair placed at x, y: vent k's middle, on the surface; dir: it looks 0 up, 1 down, 2 right, 3 left */
+int mm6_en10x_bomb_blast(int k, int x0, int y0, int x1, int y1);   /* [MM10] an explosion in that box: the bomb blocks it sets off */
+int mm6_en10x_bomb_picture(unsigned frame, uint8_t c[16][32], uint8_t pal[32]);   /* [MM10] a bomb block's picture (colours 0-15) and its palette as in the file */
 int mm6_en10x_vent_picture(int dir, uint8_t c[32][32]);  /* [MM10] its picture in NES colours (0 nothing) */
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
+int mm6_en10x_portrait(int i, uint8_t img[32][32]);      /* [MM10] Enker, Punk, Ballade likewise */
 int mm6_en9x_fake_portrait(uint8_t img[32][32]);         /* Fake Man for the stage select, NES colours; 0 = not there */
 const char *mm6_en9x_special_dir(void);                 /* the folder the DLC's special stage (wsc_sp0.bin, o182.bin, f182.bin) is in, NULL none */
+const char *mm6_en10x_endless_dir(void);                 /* [E10] the folder of MM10's Endless Attack (st11.bin, wsc_ato.bin), NULL none */
+const char *mm6_en10x_special_dir(int i);                /* [MM10] the folder of its special stage i (0-2: st0e, st0f, st10 and their wsc_spN.bin), NULL none */
 const char *mm6_en9x_endless_dir(void);                    /* [E9] the folder of Endless Attack's st0d.bin and wsc_ato.bin, NULL none */
 int mm6_en9x_modes(void);                        /* bit m: the placements of mode m are loaded (0 normal, 1 Hero, 2 Superhero) */
 void mm6_en9x_set_mode(int mode);                /* whose placements the next build (terrain too) takes */
@@ -38,7 +44,9 @@ const Mm2Anim *mm6_en9x_anim(unsigned i);
 const Mm2Tile *mm6_en9x_tile(unsigned i);        /* off = offset in mm6_en9x_chr() */
 const uint8_t *mm6_en9x_chr(void);               /* the sprite tiles, converted to NES 2bpp */
 int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y);   /* the Robot Master; 0 = none */
+int mm6_en9x_fall_pic(int k, int y);             /* [MM10] the Robot Master's picture while he falls into the intro, -1 k_master's (Punk: mm6_b10_punk.h) */
 int mm6_en9x_boss_tiles(int k);                  /* 1: the Robot Master of crossover stage k loads his own tiles (Concrete Man; the next two) */
+int mm6_en10x_intro_form(int k, int f);          /* [MM10] Ballade's two looks: f -1 his intro starts, else the frame to draw for f in it, -1 as it is */
 void mm6_en9x_boss_drawn(int f);                 /* the sprite pass: his frame in it, -1 none */
 void mm6_en9x_dma(int k, int room);               /* the same moment: the tiles of all other sprites; room: the index in mm6_en9x_room, -1 none */
 const uint8_t *mm6_en9x_vtile(int k, int attr, int tile);   /* the 16 bytes of a tile mm6_en9x_dma has not placed yet; NULL: a real tile number */

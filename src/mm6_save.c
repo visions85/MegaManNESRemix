@@ -47,7 +47,7 @@
  * [MM9] Version 18 adds three bytes after them (file bytes 51-53, mm6_wily9.c): castle stages cleared, flags, rematches won.
  * [MM9] Version 19 adds six after them (file bytes 54-59): for Hero, then Superhero Mode: the eight bosses beaten (bits as
  * byte 50, which is the normal version's), castle stages cleared with the flags in bits 4-5 and 7 (stage reached, cleared), rematches won.
- * [MM9] Version 20 adds one after them (file byte 60): bit 0 Fake Man beaten (the special stage).
+ * [MM9] Version 20 adds one after them (file byte 60): bit 0 Fake Man beaten (the special stage); [MM10] bits 1-3 its special stages' bosses (older files: 0).
  * Save slots: three files, slot 1 the base name (the single save from before slots), slots 2 and 3 with
  * "-2" / "-3" before ".progress". The title's CONTINUE (shown when any slot holds a save) and NEW GAME open
  * mm6_options.c's slot screen: each slot's bosses beaten (of 46) or EMPTY; CONTINUE starts on the newest
@@ -61,12 +61,14 @@
  * version 17 (no MM9 castle bytes), version 18 (no Hero / Superhero bytes), version 19 (no special stage byte), version 20 (no Endless Attack record),
  * version 21 (no character bytes), version 24 (no third character).
  * [PM] Version 22 adds 52 bytes after them (file bytes 64-115, mm6_char.c): bit 0 Proto Man plays, then the other character's clears.
+ * [E10] Version 27 adds nine before the collected tanks (file bytes 178-186): MM10's Endless Attack record, then the other two characters'. From it on MM9's (61-63) is the character's too.
  * [MM10] Version 23 adds one after them (file byte 116): MM10's weapons won (mm6_weapons_mm10: bit 0 Triple Blade).
  * [MM10] Version 24 adds six after it (file bytes 117-122, mm6_wily10.c): its castle's stages cleared, flags, rematches won, then the other character's. */
 #include "mm6_post.h"
 #include "mm6_wget.h"
 #include "mm6_sellook.h"
 #include "mm6_end9.h"
+#include "mm6_end10.h"
 #include "mm6_char.h"
 #include "mm6_wily9.h"   /* [MM9] */
 #include "mm6_wily10.h"  /* [MM10] */
@@ -108,18 +110,19 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-enum { SAVE_BYTES = 173, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 26 };
+enum { SAVE_BYTES = 182, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 27 };
 /* the collected-tank count's file byte (versions 7-21) */
-static int got_at(int v) { return v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
+static int got_at(int v) { return v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
 /* file size of version v (1-11): the mask has v bytes (1-4), version 5 adds the letters, 6 the W / M tanks,
  * 7 the collected tanks (got = their count), 8 the MM1 byte, 9 the Wily byte, 10 the hub and fortress bytes,
  * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1), 21 [E9] the Endless Attack record (3), 22 [PM] the character and the other one's clears (52), 23 [MM10] its weapons (1), 24 [MM10] its castle (6) */
 static size_t file_bytes(int v, int got)
 {
-    return (size_t)(4 + 1 + 6 + (v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
+    return (size_t)(4 + 1 + 6 + (v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
 }
 static char s_path[1024];
 static int s_explicit, s_on;
+static int s_file_version;   /* of the save read last */
 static int s_slot = 1;   /* the save slot in play (1-3): chosen on the title's slot screen */
 static uint8_t s_pending, s_etanks, s_wtanks, s_mtanks;   /* a save was loaded: tanks wait for CD41 */
 
@@ -235,6 +238,7 @@ static int read_slot(int slot, uint8_t out[SAVE_BYTES], uint16_t *got, int *ngot
     }
     size_t want = file_bytes(b[4], count);
     if (n != want || b[want - 1] != sum(b, (int)want - 1)) return 0;
+    s_file_version = b[4];
     memset(out, 0, SAVE_BYTES);
     memcpy(out, b + 5, (b[4] > 6 ? (size_t)at : want - 1) - 5);
     if (got) for (int i = 0; i < count; ++i) got[i] = (uint16_t)(b[at + 1 + 2 * i] | b[at + 2 + 2 * i] << 8);
@@ -306,13 +310,14 @@ static void write_save(void)
         q[1] = (uint8_t)(mm6_wily9_beaten(m) | (mm6_wily9_flags(m) & 3) << 4 | (mm6_wily9_flags(m) & 0x80));
         q[2] = mm6_wily9_refights_of(m);
     }
-    b[60] = (uint8_t)mm6_bosses_special9();                                 /* [MM9] version 20 */
+    b[60] = (uint8_t)mm6_bosses_specials();                                 /* [MM9] version 20 */
     { const uint32_t n = mm6_end9_best(); b[61] = (uint8_t)n; b[62] = (uint8_t)(n >> 8); b[63] = (uint8_t)(n >> 16); }   /* [E9] version 21 */
     mm6_char_save(b + 64);                                                  /* [PM] version 22 */
     b[116] = (uint8_t)mm6_weapons_mm10();                                   /* [MM10] version 23 */
     b[117] = mm6_wily10_beaten(); b[118] = mm6_wily10_flags(); b[119] = mm6_wily10_refights(); mm6_char_save10(b + 120);   /* [MM10] version 24 */
     mm6_char_save3(b + 123);                                                /* [BASS] version 25: the third character */
     b[177] = (uint8_t)mm6_shop_owned();                                     /* version 26: what the shop sold for good */
+    { const uint32_t n = mm6_end10_best(); b[178] = (uint8_t)n; b[179] = (uint8_t)(n >> 8); b[180] = (uint8_t)(n >> 16); mm6_char_save_e10(b + 181); }   /* [E10] version 27 */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
@@ -509,8 +514,10 @@ static int on_password_entry(uint16_t addr)
         const uint8_t *q = b + 46 + 3 * m;
         mm6_wily9_set_progress(m, q[1] & 15, (uint8_t)((q[1] >> 4 & 3) | (q[1] & 0x80)), q[2]);
     }
-    mm6_bosses_set_special9(b[55] & 1);                                    /* [MM9] version 20; older: 0 */
+    mm6_bosses_set_specials(b[55]);                                    /* [MM9] version 20; older: 0 */
     mm6_end9_set_best((uint32_t)b[56] | (uint32_t)b[57] << 8 | (uint32_t)b[58] << 16);   /* [E9] version 21; older: 0 */
+    mm6_end10_set_best((uint32_t)b[173] | (uint32_t)b[174] << 8 | (uint32_t)b[175] << 16); mm6_char_load_e10(b + 176);   /* [E10] version 27; older: 0 */
+    if (s_file_version < 27) mm6_char_old_records();
     mm6_crossover_set_mm9_mode(0);
     s_pending = 1;
     return 1;                                                              /* RTS: start from the save */
@@ -650,7 +657,8 @@ static int on_new_game(uint16_t addr)
     (void)addr;
     s_menu = -1;
     if (!s_pending) {
-        mm6_bosses_set_special9(0);
+        mm6_bosses_set_specials(0);
+        mm6_end10_set_best(0);
         mm6_end9_set_best(0);                                               /* [E9] */
         mm6_bosses_set_beaten(0); for (int m = 0; m < 3; ++m) { mm6_bosses_set_clears9(m, 0); mm6_wily9_set_progress(m, 0, 0, 0); } mm6_weapons_mm5_set_letters(0); mm6_weapons_mm1_set_magnet(0); mm6_weapons_set_mm9(0); mm6_weapons_set_mm10(0); mm6_wily10_set_progress(0, 0, 0);
         mm6_tanks_set_counts(0, 0); mm6_tanks_set_collected(NULL, 0); mm6_wily2_set_progress(0);

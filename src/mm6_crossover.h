@@ -204,7 +204,7 @@ int mm6_crossover_set_mm9_mode(int mode);        /* 0 = not there; between stage
  * parts a stage: 1355 + 8i, +2 a part), then lists (1 KB per stage), stage BG CHR (4 KB each), the objects' sprite banks (2 per
  * stage), the fifth parts. Game-switched set MM6X_SET_MM10. Wily's castle, 139-143 (st09-st0d), are its stages 8-12 (set MM6X_SET_WILY10). */
 #define MM6X_MM10_FIRST  131
-#define MM6X_MM10_STAGES 13    /* the Robot Masters', then Wily 1-5 */
+#define MM6X_MM10_STAGES 58    /* the Robot Masters', then Wily 1-5, then the DLC's three special stages, then its Endless Attack's 42 */
 #define MM6X_MM10_RMS    8
 #define MM6X_WILY10_FIRST 139
 #define MM6X_WILY10_STAGES 5
@@ -214,12 +214,35 @@ int mm6_crossover_set_mm9_mode(int mode);        /* 0 = not there; between stage
 #define MM6X_MM10_ENEMIES 1468u
 #define MM6X_WILY10_ENEMIES 1484u   /* Wily's castle: 4 banks a stage (two pairs) */
 #define MM6X_MM10_PART5  1504u   /* the fifth part of a stage's TSA / map: 2 banks a stage */
-#define MM6X_MM10_END    1530u
+/* The DLC's special stages (st0e, st0f, st10), 144-146, are its stages 13-15 (set MM6X_SET_SPEC10). Their banks come after all the
+ * others, so that no bank of an older save state moves: the functions below take MM10's stage index. */
+#define MM6X_SPEC10_FIRST 144
+#define MM6X_SPEC10_STAGES 3
+#define MM6X_SPEC10_TSA  1530u   /* 8 a stage */
+#define MM6X_SPEC10_LISTS 1554u
+#define MM6X_SPEC10_CHR  1555u
+#define MM6X_SPEC10_ENEMIES 1557u   /* 4 a stage (two pairs) */
+#define MM6X_SPEC10_PART5 1569u
+#define MM6X_MM10_END    1575u
+/* [E10] MM10's Endless Attack (the DLC's st11, optional): as MM9's, 34 segments and 8 boss arenas, 147-188, its stages 16-57, one after another
+ * by teleporter (mm6_end10.c). Banks: two TSA/map parts a stage, lists, CHR, 2 sprite banks a stage. A set of one each (MM6X_SET_END10 + e). */
+#define MM6X_END10_FIRST 147
+#define MM6X_END10_SEGS  34
+#define MM6X_END10_STAGES 42
+#define MM6X_END10_TSA   1575u
+#define MM6X_END10_LISTS 1743u
+#define MM6X_END10_CHR   1749u
+#define MM6X_END10_ENEMIES 1770u
+#define MM6X_END10_END   1854u
+static inline unsigned mm6x_mm10_tsa(int i) { return i >= 16 ? MM6X_END10_TSA + 4u * (unsigned)(i - 16) : i < 13 ? MM6X_MM10_TSA + 8u * (unsigned)i : MM6X_SPEC10_TSA + 8u * (unsigned)(i - 13); }
+static inline unsigned mm6x_mm10_part5(int i) { return i < 13 ? MM6X_MM10_PART5 + 2u * (unsigned)i : MM6X_SPEC10_PART5 + 2u * (unsigned)(i - 13); }
+static inline unsigned mm6x_mm10_list(int i) { return i >= 16 ? MM6X_END10_LISTS * 0x2000u + 0x400u * (unsigned)(i - 16) : i < 13 ? MM6X_MM10_LISTS * 0x2000u + 0x400u * (unsigned)i : MM6X_SPEC10_LISTS * 0x2000u + 0x400u * (unsigned)(i - 13); }   /* offsets, not banks */
+static inline unsigned mm6x_mm10_chr(int i) { return i >= 16 ? MM6X_END10_CHR * 0x2000u + 0x1000u * (unsigned)(i - 16) : i < 13 ? MM6X_MM10_CHR * 0x2000u + 0x1000u * (unsigned)i : MM6X_SPEC10_CHR * 0x2000u + 0x1000u * (unsigned)(i - 13); }
 #define MM6X_X9_MM10     55     /* mm6_crossover9.c's index of MM10's first stage (after MM9's 55) */
-#define MM6X_STAGES      144    /* crossover stages: 0-7 MM2, 8-15 MM3, 16-23 MM4, 24-31 MM5, 32-37 MM1, 38-43 MM2 Wily 1-6,
+#define MM6X_STAGES      189    /* crossover stages: 0-7 MM2, 8-15 MM3, 16-23 MM4, 24-31 MM5, 32-37 MM1, 38-43 MM2 Wily 1-6,
                                   44-54 MM3 Doc 1-4, Break Man, Wily 1-6, 55-62 MM4 Cossack 1-4, Wily 1-4, 63-66 MM1 Wily 1-4,
                                   67 the boss rematch room, [S5] 68-75 MM5 Dark Man 1-4, Wily 1-4, [MM9] 76-83 MM9, 84-87 MM9 Wily 1-4, 88 its special stage,
-                                  [E9] 89-130 its Endless Attack, [MM10] 131-138 MM10, 139-143 its Wily 1-5 */
+                                  [E9] 89-130 its Endless Attack, [MM10] 131-138 MM10, 139-143 its Wily 1-5, 144-146 its special stages, [E10] 147-188 its Endless Attack */
 /* Mega Man 5 (USA) (worker P's side of the MM5 API, agreed with worker S):
  * - PRG: MM5 8 KB bank n = physical MM6X_MM5_FIRST + n (381-412);
  * - aliases $7C ($18 code), $7D ($19 data), $7E ($1A extra): MM5's sound
@@ -276,8 +299,10 @@ static inline int mm6x_is_end9(int k) { return k >= MM6X_END9_FIRST && k < MM6X_
 static inline int mm6x_mm9_stage(int k) { return mm6x_is_mm9(k) ? k - MM6X_MM9_FIRST : -1; }
 /* [MM10] MM10's stages (game 10) */
 static inline int mm6x_is_mm10(int k) { return k >= MM6X_MM10_FIRST && k < MM6X_MM10_FIRST + MM6X_MM10_STAGES; }
+static inline int mm6x_is_spec10(int k) { return k >= MM6X_SPEC10_FIRST && k < MM6X_SPEC10_FIRST + MM6X_SPEC10_STAGES; }
+static inline int mm6x_is_end10(int k) { return k >= MM6X_END10_FIRST && k < MM6X_END10_FIRST + MM6X_END10_STAGES; }   /* [E10] */
 static inline int mm6x_is_wily10(int k) { return k >= MM6X_WILY10_FIRST && k < MM6X_WILY10_FIRST + MM6X_WILY10_STAGES; }
-/* [MM10] the stage index of mm6_crossover9.c (MM9's and MM10's terrain): MM9 0-54 (mm6x_mm9_stage), MM10 55 up (63-67 its castle); else -1.
+/* [MM10] the stage index of mm6_crossover9.c (MM9's and MM10's terrain): MM9 0-54 (mm6x_mm9_stage), MM10 55 up (63-67 its castle, 68-70 its special stages); else -1.
  * Only mm6_crossover.c and mm6_crossover9.c take it: the rest of MM9's modules take mm6x_mm9_stage, MM9's alone. */
 static inline int mm6x_x9_stage(int k) { return mm6x_is_mm9(k) ? k - MM6X_MM9_FIRST : mm6x_is_mm10(k) ? MM6X_X9_MM10 + k - MM6X_MM10_FIRST : -1; }
 static inline int mm6x_is_x9(int k) { return mm6x_x9_stage(k) >= 0; }
@@ -331,20 +356,22 @@ static inline int mm6x_game_count(int g) { return g == 1 ? MM6X_MM1_STAGES : 8; 
 #define MM6X_SET_MM5X 12     /* [S5] MM5 Dark Man 1-4, Wily 1-4 (68-75) */
 #define MM6X_SET_MM10 (MM6X_SET_END9 + MM6X_END9_STAGES)   /* [MM10] (131-138), after Endless Attack's sets */
 #define MM6X_SET_WILY10 (MM6X_SET_MM10 + 1)   /* [MM10] Wily 1-5 (139-143) */
+#define MM6X_SET_SPEC10 (MM6X_SET_MM10 + 2)   /* [MM10] the special stages (144-146) */
+#define MM6X_SET_END10 (MM6X_SET_MM10 + 3)    /* [E10] Endless Attack stage e (147 + e) is set this + e */
 static inline int mm6x_alias_set(int k)
 {
-    return mm6x_is_wily10(k) ? MM6X_SET_WILY10 : mm6x_is_mm10(k) ? MM6X_SET_MM10 : mm6x_is_end9(k) ? MM6X_SET_END9 + k - MM6X_END9_FIRST : mm6x_is_spec9(k) ? MM6X_SET_SPEC9 : mm6x_is_wily9(k) ? MM6X_SET_WILY9 : mm6x_is_mm9(k) ? MM6X_SET_MM9 : mm6x_is_wily2(k) ? MM6X_SET_WILY2 : mm6x_is_wily3(k) ? MM6X_SET_WILY3 : mm6x_is_mm3x(k) ? MM6X_SET_DOC3 :
+    return mm6x_is_end10(k) ? MM6X_SET_END10 + k - MM6X_END10_FIRST : mm6x_is_spec10(k) ? MM6X_SET_SPEC10 : mm6x_is_wily10(k) ? MM6X_SET_WILY10 : mm6x_is_mm10(k) ? MM6X_SET_MM10 : mm6x_is_end9(k) ? MM6X_SET_END9 + k - MM6X_END9_FIRST : mm6x_is_spec9(k) ? MM6X_SET_SPEC9 : mm6x_is_wily9(k) ? MM6X_SET_WILY9 : mm6x_is_mm9(k) ? MM6X_SET_MM9 : mm6x_is_wily2(k) ? MM6X_SET_WILY2 : mm6x_is_wily3(k) ? MM6X_SET_WILY3 : mm6x_is_mm3x(k) ? MM6X_SET_DOC3 :
            mm6x_is_mm4x(k) ? MM6X_SET_MM4X : mm6x_is_wily1(k) ? MM6X_SET_WILY1 : mm6x_is_hub(k) ? MM6X_SET_HUB : mm6x_is_mm5x(k) ? MM6X_SET_MM5X : k >= 32 && k < 38 ? 1 : k >= 16 && k < 32 ? 2 + k / 8 : 0;
 }
 static inline int mm6x_set_first(int set)
 {
-    return set == MM6X_SET_WILY10 ? MM6X_WILY10_FIRST : set == MM6X_SET_MM10 ? MM6X_MM10_FIRST : set >= MM6X_SET_END9 ? MM6X_END9_FIRST + set - MM6X_SET_END9 : set == MM6X_SET_SPEC9 ? MM6X_SPEC9 : set == MM6X_SET_WILY9 ? MM6X_WILY9_FIRST : set == MM6X_SET_MM9 ? MM6X_MM9_FIRST : set == MM6X_SET_WILY2 ? MM6X_WILY2_FIRST : set == MM6X_SET_DOC3 ? MM6X_DOC3_FIRST : set == MM6X_SET_WILY3 ? MM6X_WILY3_FIRST :
+    return set >= MM6X_SET_END10 ? MM6X_END10_FIRST + set - MM6X_SET_END10 : set == MM6X_SET_SPEC10 ? MM6X_SPEC10_FIRST : set == MM6X_SET_WILY10 ? MM6X_WILY10_FIRST : set == MM6X_SET_MM10 ? MM6X_MM10_FIRST : set >= MM6X_SET_END9 ? MM6X_END9_FIRST + set - MM6X_SET_END9 : set == MM6X_SET_SPEC9 ? MM6X_SPEC9 : set == MM6X_SET_WILY9 ? MM6X_WILY9_FIRST : set == MM6X_SET_MM9 ? MM6X_MM9_FIRST : set == MM6X_SET_WILY2 ? MM6X_WILY2_FIRST : set == MM6X_SET_DOC3 ? MM6X_DOC3_FIRST : set == MM6X_SET_WILY3 ? MM6X_WILY3_FIRST :
            set == MM6X_SET_MM4X ? MM6X_MM4X_FIRST : set == MM6X_SET_WILY1 ? MM6X_WILY1_FIRST : set == MM6X_SET_HUB ? MM6X_HUB :
            set == MM6X_SET_MM5X ? MM6X_MM5X_FIRST : mm6x_game_first(set);
 }
 static inline int mm6x_set_count(int set)
 {
-    return set == MM6X_SET_WILY10 ? MM6X_WILY10_STAGES : set == MM6X_SET_MM10 ? MM6X_MM10_RMS : set >= MM6X_SET_END9 || set == MM6X_SET_SPEC9 ? 1 : set == MM6X_SET_WILY9 ? MM6X_WILY9_STAGES : set == MM6X_SET_MM9 ? MM6X_MM9_RMS : set == MM6X_SET_WILY2 ? MM6X_WILY2_STAGES : set == MM6X_SET_DOC3 ? MM6X_DOC3_STAGES + 1 : set == MM6X_SET_WILY3 ? MM6X_WILY3_STAGES :
+    return set >= MM6X_SET_END10 ? 1 : set == MM6X_SET_SPEC10 ? MM6X_SPEC10_STAGES : set == MM6X_SET_WILY10 ? MM6X_WILY10_STAGES : set == MM6X_SET_MM10 ? MM6X_MM10_RMS : set >= MM6X_SET_END9 || set == MM6X_SET_SPEC9 ? 1 : set == MM6X_SET_WILY9 ? MM6X_WILY9_STAGES : set == MM6X_SET_MM9 ? MM6X_MM9_RMS : set == MM6X_SET_WILY2 ? MM6X_WILY2_STAGES : set == MM6X_SET_DOC3 ? MM6X_DOC3_STAGES + 1 : set == MM6X_SET_WILY3 ? MM6X_WILY3_STAGES :
            set == MM6X_SET_MM4X ? MM6X_MM4X_STAGES : set == MM6X_SET_WILY1 ? MM6X_WILY1_STAGES : set == MM6X_SET_HUB ? 1 :
            set == MM6X_SET_MM5X ? MM6X_MM5X_STAGES : mm6x_game_count(set);
 }
@@ -390,6 +417,7 @@ int mm6_crossover_set_dump(const char *path);
  * k - 32, 38-43 MM2 Wily 1-6) or stock Blizzard Man (-1). The select page calls this. */
 int mm6_crossover_choose(int k);
 int mm6_crossover_current(void);
+int mm6_crossover_menu(void);               /* the pause menu's colours are loaded: the stages' own wait (mm6x*_frame) */
 /* 1 while MM6's stage slot holds an MM1 or MM2 crossover stage: those games show the left 8 px, MM3-MM6 clip them */
 int mm6_crossover_left_column(void);
 void mm6x2_air_sprites(void);   /* the object pass ended: the player behind Air Man's clouds */

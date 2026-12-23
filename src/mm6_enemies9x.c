@@ -66,7 +66,7 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
 #undef B10_ENUM
        T_LAST10 };
 _Static_assert(T_LAST10 < 0xE0, "kind numbers run into the items (T_ITEM)");   /* our kind numbers (Mm2Kind.type) */
-enum { MAXK = 512, MAXF = 6144, MAXS = 65536, MAXT = 4096,   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
+enum { MAXK = 1024, MAXF = 12288, MAXS = 131072, MAXT = 4096,   /* [E10] (were 512, 6144, 65536) */   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
         MAXO = 128, MAXR = 48, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
@@ -193,6 +193,7 @@ static uint32_t type_of(uint32_t id)
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
+    if (f == M10(0x01051500u)) return f;                 /* (special stage 3's bomb blocks) */
     if (f == M10(0x01050200u) || id == M10(0x10050208u)) return M10(0x01050200u);   /* [MM10] Chill Man's ice blocks */
     if (f == M10(0x01050800u) || f == M10(0x01021800u) || f == M10(0x01022200u) || f == M10(0x01041300u) || f == M10(0x01022100u)) return f;   /* (Sheep Man's) */
     if (f == M10(0x02050f00u) || f == M10(0x01021900u) || f == M10(0x04050c00u) || f == M10(0x01020600u) || f == M10(0x01020e00u) || f == M10(0x01021d00u) || f == M10(0x01021400u) || f == M10(0x01021b00u)) return f;
@@ -229,9 +230,16 @@ static const struct { const char *name; uint32_t size, fnv; } k_file[NALL] = {
     {"wsc_hrd.bin", 25412, 0xd96baf13u}, {"wsc_exp.bin", 26860, 0x0c19f672u},
     {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}, {"wsc_ato.bin", 9320, 0x3dead8c0u}};
 static uint8_t *s_file[NALL];
-static const struct { const char *name; uint32_t size, fnv; } k_file10[NFILE] = {   /* [MM10] (USA, WiiWare) */
-    {"wsc_nrm.bin", 31560, 0xab30c019u}, {"obj_dat.bin", 146024, 0xee2d491eu}, {"obj_fnt.bin", 976704, 0xb7c7cf32u}};
-static uint8_t *s_file10[NFILE];
+enum { F10_SP = NFILE, F10_O185 = F10_SP + 3, F10_F185, F10_O186, F10_O187, F10_O188, F10_O189, F10_ATO, NALL10 };   /* [MM10] */
+static const struct { const char *name; uint32_t size, fnv; } k_file10[NALL10] = {   /* [MM10] (USA, WiiWare) */
+    {"wsc_nrm.bin", 31560, 0xab30c019u}, {"obj_dat.bin", 146024, 0xee2d491eu}, {"obj_fnt.bin", 976704, 0xb7c7cf32u},
+    {"wsc_sp0.bin", 3192, 0x8397e37eu}, {"wsc_sp1.bin", 2484, 0x439d3ee1u}, {"wsc_sp2.bin", 2276, 0xa45fe976u},   /* the DLC's special stages */
+    {"o185.bin", 484, 0x8f437918u}, {"f185.bin", 5684, 0xdbdca404u}, {"o186.bin", 328, 0x025309abu}, {"o187.bin", 48, 0x071b37a2u},   /* their bosses' */
+    {"o188.bin", 308, 0x3551f488u}, {"o189.bin", 72, 0xa9c4523eu},
+    {"wsc_ato.bin", 8760, 0x6aaab8c9u}};                 /* [E10] Endless Attack's placements */
+static uint8_t *s_file10[NALL10];
+static char s_special10[MM6X_SPEC10_STAGES][1024];       /* [MM10] the special stages' folders, "" without them */
+static char s_endless10[1024];                           /* [E10] the folder of st11.bin and wsc_ato.bin, "" without them */
 static char s_dir10[1024];                               /* [MM10] the folder they were found in ("" none) */
 static char s_special[1024];                             /* the folder of the special stage's files, "" without them */
 static char s_endless[1024];                             /* [E9] Endless Attack's (st0d.bin, wsc_ato.bin), "" without them */
@@ -267,8 +275,25 @@ int mm6_en10x_load(const char *dir)
         return 0;
     }
     snprintf(s_dir10, sizeof s_dir10, "%s", dir);
+    /* the DLC's special stages: beside the others, or in "dlc" next to the game's folder (as unpacked: dlc/03_00000003, 04, 05) */
+    static const char *const up[] = {"", "/dlc", "/../dlc", "/../../dlc"}, *const sub[3] = {"/03_00000003", "/04_00000004", "/05_00000005"};
+    static const uint8_t obj[3][2] = {{F10_O185, F10_F185}, {F10_O186, F10_O187}, {F10_O188, F10_O189}};
+    for (int s = 0; s < MM6X_SPEC10_STAGES; ++s)
+        for (int q = 0; q < 8 && !s_special10[s][0]; ++q) {
+            if (snprintf(s_special10[s], sizeof s_special10[s], "%s%s%s", dir, up[q / 2], q & 1 ? sub[s] : "") >= (int)sizeof s_special10[s]) { s_special10[s][0] = 0; break; }
+            for (int i = 0; i < 3 && s_special10[s][0]; ++i) {
+                const int f = i ? obj[s][i - 1] : F10_SP + s;
+                if (snprintf(path, sizeof path, "%.1000s/%s", s_special10[s], k_file10[f].name) >= (int)sizeof path || !load_file(NALL + f, path)) s_special10[s][0] = 0;
+            }
+        }
+    for (int q = 0; q < 8 && !s_endless10[0]; ++q) {     /* [E10] */
+        if (snprintf(s_endless10, sizeof s_endless10, "%s%s%s", dir, up[q / 2], q & 1 ? "/02_00000002" : "") >= (int)sizeof s_endless10) { s_endless10[0] = 0; break; }
+        if (snprintf(path, sizeof path, "%.1000s/%s", s_endless10, k_file10[F10_ATO].name) >= (int)sizeof path || !load_file(NALL + F10_ATO, path)) s_endless10[0] = 0;
+    }
     return 1;
 }
+const char *mm6_en10x_endless_dir(void) { return s_endless10[0] ? s_endless10 : NULL; }
+const char *mm6_en10x_special_dir(int i) { return i >= 0 && i < MM6X_SPEC10_STAGES && s_special10[i][0] ? s_special10[i] : NULL; }
 const char *mm6_en10x_dir(void) { return s_dir10[0] ? s_dir10 : NULL; }
 int mm6_en9x_load(const char *dir)
 {
@@ -305,6 +330,8 @@ static const uint8_t *part(int f, unsigned i, uint32_t *len)
     if (s_g10) {                                         /* [MM10] */
         if (f >= NFILE) return NULL;
         if (f == F_WSC) i -= MM6X_X9_MM10;
+        if (f == F_WSC && i > 16) { f = F10_ATO; i = 17; if (!s_file10[f]) return NULL; }   /* [E10] */
+        else if (f == F_WSC && i > 13) { f = F10_SP + (int)i - 14; if (!s_file10[f]) return NULL; }   /* a special stage: part 14, 15, 16 of its own file */
         const uint8_t *d = s_file10[f];
         const uint32_t size = k_file10[f].size;
         if (!d || i >= be32(d) || 4 + 4 * (i + 2) > size) return NULL;
@@ -396,15 +423,16 @@ const Mm2Tile *mm6_en9x_tile(unsigned i) { return i - MM6_EN9X_TBASE < s_nt ? &s
 const uint8_t *mm6_en9x_chr(void) { return s_chr; }
 
 /* The sprite sets of MM9's weapons, one after another (gen_weapon_data.py has the same order): Concrete Shot, then weapons
- * 51-57; then [MM10]'s (tile 117 on), weapons 58-65. Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those
+ * 51-57; then [MM10]'s (tile 117 on), weapons 58-65, 66-68 (the mirror's set twice: its colour 2, then its white, 6). Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those
  * have MM6's other palette). Without MM10's files its tiles stay blank (its weapons are never won then) */
 const uint8_t *mm6_en9x_weapon_chr(void)
 {
-    static const struct { uint16_t set; uint8_t n, g10; } k[16] = {{0x108, 24, 0}, {0x101, 23, 0}, {0x102, 15, 0}, {0x103, 18, 0}, {0x104, 8, 0}, {0x105, 15, 0}, {0x106, 10, 0}, {0x107, 4, 0},
-                                                              {0x101, 28, 1}, {0x102, 9, 1}, {0x103, 48, 1}, {0x104, 24, 1}, {0x105, 22, 1}, {0x106, 25, 1}, {0x107, 16, 1}, {0x108, 24, 1}};
-    static uint8_t chr[313 * 16];
+    static const struct { uint16_t set; uint8_t n, g10, only; } k[20] = {{0x108, 24, 0}, {0x101, 23, 0}, {0x102, 15, 0}, {0x103, 18, 0}, {0x104, 8, 0}, {0x105, 15, 0}, {0x106, 10, 0}, {0x107, 4, 0},
+                                                              {0x101, 28, 1}, {0x102, 9, 1}, {0x103, 48, 1}, {0x104, 24, 1}, {0x105, 22, 1}, {0x106, 25, 1}, {0x107, 16, 1}, {0x108, 24, 1},
+                                                              {0x110, 10, 1, 2}, {0x110, 10, 1, 6}, {0x111, 8, 1}, {0x112, 4, 1}};
+    static uint8_t chr[347 * 16];
     static int done;
-    for (int s = 0, base = 0; s < 16; base += k[s++].n) {
+    for (int s = 0, base = 0; s < 20; base += k[s++].n) {
         uint32_t n;
         const int g10 = s_g10;
         s_g10 = k[s].g10;
@@ -414,12 +442,25 @@ const uint8_t *mm6_en9x_weapon_chr(void)
         if (!f || n < 12 + k[s].n * 32u) return NULL;      /* (no palette: its header is 12 bytes) */
         for (int i = 0; i < k[s].n * 64 && !done; ++i) {
             unsigned c = f[12 + i / 2] >> (i & 1 ? 4 : 0) & 15, v = c ? ((c - 1) & 3) + 1 : 0, bit = 7 - (i & 7);
+            if (k[s].only && c != k[s].only) continue;
             uint8_t *t = chr + (base + i / 64) * 16 + (i >> 3 & 7);
             t[0] |= (uint8_t)((v & 1) << bit); t[8] |= (uint8_t)((v >> 1 & 1) << bit);
         }
     }
+    for (int w = 0; w < 2; ++w) for (int y = 0; y < 16; ++y) {   /* the mirror's middle, tiles 2 and 3: each colour is at most 8 px wide, one tile (from pixel 5, 4 on) */
+        const uint8_t *t = chr + (313 + 10 * w + 2) * 16 + y;
+        chr[(345 + w) * 16 + y] = (uint8_t)((t[0] << 8 | t[16]) >> (3 + w));
+    }
     done = 1;
     return chr;
+}
+
+/* [MM10] the Mirror Buster (mm6_wpn10c.c) and what is in enemy slot t: 1 it throws that back, 0 it does not, -1 as its class says. In
+ * MM10 the attack's byte 6 says it (bit 3: not): Punk's crushers yes; Ballade's bombs and Solar Man's fire no */
+int mm6_en9x_mirror(int t)
+{
+    if (!mm6x_is_mm10(mm6_crossover_current())) return -1;
+    switch (en_slot_kind(t)) { case T_PUCRUSH10: return 1; case T_BALBOMB10: case T_BLAZE10: return 0; default: return -1; }
 }
 
 /* the pixels of sprite tile t (4bpp) that row r draws (row[g] = the row of colour group g) as an NES tile: its index,
@@ -430,6 +471,7 @@ static const struct { uint8_t type, from, to[16]; int8_t dx; } k_map10[] = {
     {0, 0, {0}, 0},
 #define E10_MAPS
 #include "mm6_e10_all.h"
+#include "mm6_b10_ballade.h"
 #undef E10_MAPS
 };
 enum { NMAP10 = sizeof k_map10 / sizeof k_map10[0] };
@@ -978,6 +1020,30 @@ int mm6_en9x_fake_portrait(uint8_t img[32][32])
     for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) img[y][x] = img[y][x] ? fake_blue(mm6_select_mm9_color(be16(pal + 2 * img[y][x]))) : 0x0F;
     return 1;
 }
+/* [MM10] the special stages' bosses likewise: the picture's top 32 lines, its middle */
+int mm6_en10x_portrait(int i, uint8_t img[32][32])
+{
+    static const struct { uint8_t set, pic; } k[3] = {{0x63, 0}, {0x61, 6}, {0x64, 0}};
+    static uint8_t c[96][96];
+    uint32_t n;
+    const int g10 = s_g10;
+    s_g10 = 1;
+    memset(c, 0, sizeof c); memset(img, 0x0F, 32 * 32);
+    const uint8_t *f = part(F_FNT, k[i].set, &n);
+    const int ok = f && layout_put(k[i].set, k[i].pic, c[0], 96, 96, 48, 72);
+    s_g10 = g10;
+    if (!ok) return 0;
+    const uint8_t *pal = f + 20 + be16(f + 4) * 8u;
+    int top = 96, x0 = 96, x1 = 0;
+    for (int y = 0; y < 96; ++y) for (int x = 0; x < 96; ++x) if (c[y][x]) { if (y < top) top = y; if (y < top + 32) { if (x < x0) x0 = x; if (x > x1) x1 = x; } }
+    x0 = (x0 + x1 + 1) / 2 - 16;
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x) {
+            const int v = top + y < 96 && x0 + x >= 0 && x0 + x < 96 ? c[top + y][x0 + x] : 0;
+            if (v) img[y][x] = mm6_select_mm9_color(be16(pal + 2 * v));
+        }
+    return 1;
+}
 /* the row (0 none, 1-3) of colour group g of kind t in stage s */
 static int row_of(int s, int t, int g) { int r = k_type[t].row[g] & 3; return r >= 2 && s_st[s].flip[t] ? r ^ 1 : r; }
 /* the colours kind t wants in rows 2 and 3 join pal[] (have[] = the rows taken); 0 = another kind's are there (they stay) */
@@ -1064,6 +1130,7 @@ static const struct { uint8_t s, type; } k_mate10[] = {     /* [MM10] what a Rob
 #include "mm6_b10_all.h"
 #undef B10_MATES
     {0xFF, 0}};
+static int bomb_add10(int page, int x, int y);           /* [MM10] (mm6_e10_special.h) */
 static int ice_add10(int s, int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
 static int build_(int s);
 static int build(int s) { s_g10 = is10(s); int ok = build_(s); s_g10 = 0; return ok; }   /* [MM10] its files while its stage is built */
@@ -1074,8 +1141,8 @@ static int build_(int s)
     s_vpal = s_st[s].vpal;
     Mm2Stage *g = &s_st[s].def;
     static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9",
-        [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5"};
-    g->name = s < 13 || is10(s) ? names[s] : "endless9";   /* [E9] */
+        [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5", "special10-1", "special10-2", "special10-3"};
+    g->name = names[s] ? names[s] : is10(s) ? "endless10" : "endless9";   /* [E9] */
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
     if (!L || !w || n < 16) return 0;
@@ -1093,7 +1160,10 @@ static int build_(int s)
         while (t < NTYPE && k_type[t].id != type_of(id) + ((id == 0x01022c00u || id == 0x01021b00u || type_of(id) == M10(0x01021d00u) || id >> 8 == M10(0x01020600u) >> 8 || id == M10(0x01020e00u)) && w[16 + 12 * ty + 4] == 1) + (id == M10(0x01022300u) && w[16 + 12 * ty + 4] == 2)) ++t;
         if (page < 0) continue;                          /* a room off the route */
         int item = id >> 8 == 0x020600u && id % 256 < 16 && mm6_en9x_item((uint8_t)(T_ITEM + id % 256)) >= 0;
-        if (!item && t == NTYPE) continue;               /* not here yet */
+        if (!item && t == NTYPE) {                       /* not here yet */
+            if (mm6x_is_end10(MM6X_MM10_FIRST + s - MM6X_X9_MM10) && getenv("MM6X_DEBUG") && raw >> 8 != 0x010500u && raw >> 8 != 0x010518u) fprintf(stderr, "[enemies9x] stage %d page %d: no kind for %08x\n", s, page, raw);
+            continue;
+        }
         if (s == 9 && s_mode == 2 && !item && (k_type[t].type == T_FISH || k_type[t].type == T_MINE || k_type[t].type == T_SAUCER)) {
             unsigned l = 0;                              /* MM6's lists end at 128 entries, Wily 2 has 150 in Superhero Mode: one above the other they share one */
             while (l < g->nobj && (s_st[s].obj[l].screen != page || s_st[s].obj[l].x != (uint8_t)x || s_st[s].obj[l].type != k_type[t].type)) ++l;
@@ -1109,6 +1179,12 @@ static int build_(int s)
             kadd(&on[page], t);
             continue;
         }
+        if (!item && k_type[t].type == T_BOMB10) {       /* [MM10] likewise */
+            if (!bomb_add10(page, (int)(x & 255), (int)(y % 224 + 16))) return 0;
+            if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_blank(s, t)) return 0; }
+            kadd(&on[page], t);
+            continue;
+        }
         if (g->nobj == MAXO) return 0;
         s_st[s].par[g->nobj] = (uint8_t)id; s_st[s].par2[g->nobj] = w[16 + 12 * ty + 4];
         Mm2Obj *o = &s_st[s].obj[g->nobj++];             /* (an item is drawn by MM6: no kind, no room) */
@@ -1116,7 +1192,8 @@ static int build_(int s)
         o->type = item ? (uint8_t)(T_ITEM + id % 256) : k_type[t].type;
         if (item) continue;
         if (kind_of[t] < 0) {
-            const int pl = s >= MM6X_X9_MM10 + 8 && k_type[t].set ? pal10(k_type[t].set, w[16 + 12 * ty + 4]) : -1;
+            /* ([E10] the blocks that come and go: 5-9 colours 3, 10-14 colours 4, $800BE038) */
+            const int pl = s >= MM6X_X9_MM10 + 8 && k_type[t].set ? pal10(k_type[t].set, k_type[t].type == T_BOONE10 && (id & 255) > 4 ? ((id & 255) - 5) / 5 + 3 : w[16 + 12 * ty + 4]) : -1;
             if (pl >= 0 && pl != k_type[t].pal) s_st[s].vpal[t] = (uint8_t)(pl + 1);   /* [MM10] the castle's: other colours than in the Robot Master's stage */
             kind_of[t] = (int)s_nk;
             if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 || k_type[t].type == T_PRESS10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;

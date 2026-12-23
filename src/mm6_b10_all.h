@@ -13,3 +13,7 @@
 #include "mm6_c10_block.h"
 #include "mm6_c10_machine.h"
 #include "mm6_c10_capsule.h"
+/* the bosses of its special stages */
+#include "mm6_b10_enker.h"
+#include "mm6_b10_punk.h"
+#include "mm6_b10_ballade.h"

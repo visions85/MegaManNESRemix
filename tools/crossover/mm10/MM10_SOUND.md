@@ -38,7 +38,7 @@ song plays at a time: an MM9 song stops MM10's and the other way round; F0/F2 st
 The castle: 226 WILY1_1, 228-231 Wily 2-5; Wily 1 after a restart at a checkpoint 227 WILY1_2 (MM10's song table $802EA210; `$80041678` takes 17 for 16 when
 the restart number `$8050FFE0` is set; the song is only started at a stage's start or restart, script op $18). Bosses: 232 WILYBOSS on Wily 1-3 (Wily 1: only the
 third Archive), 224 for the rematches, 240 WILYMACHINE, 241 WILYCAPSULE. Map 249 / 250, story and ending 242-248, 251, roll 252 (`CASTLE_map.md`).
-Title 225 and the opening: `../title/TITLE_MM10.md`. Not used yet: 210 MENU, shops (233-235: by character, $802EACAC), Endless (236), specials (237-239), 253 CHALLENGE, 254 ALLSTAGECLEAR.
+The DLC: Endless 236, special stages 237-239 (`DLC_STAGES.md`). Title 225 and the opening: `../title/TITLE_MM10.md`. Not used yet: 210 MENU, shops (233-235: by character, $802EACAC), 253 CHALLENGE, 254 ALLSTAGECLEAR.
 
 ## Effects
 

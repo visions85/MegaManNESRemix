@@ -154,7 +154,7 @@ static void crab_push10(int slot) { if (pu_hit(R(O_INBOX + slot))) sram()[CR_GO]
 static int crab_eye_hit10(Obj *o)
 {
     const uint8_t v = R(O_INBOX + o->slot);
-    const int w = mm6_weapons_selected(), own = v >> 4 == 0xE && w >= 58 && w <= 65, hp = o->hp, r = en_take_hits(o);
+    const int w = mm6_weapons_selected(), own = v >> 4 == 0xE && w >= 58 && w <= 68, hp = o->hp, r = en_take_hits(o);
     o->flash = 0; o->fate = 0;
     if (!r || !own) return r;
     o->hp = hp - ((w == 61 || w == 62) && (v & 15) >= 4 ? 4 : 1);

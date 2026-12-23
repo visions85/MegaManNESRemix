@@ -70,6 +70,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_wily3h.h"
 #include "mm6_wily4h.h"
 #include "mm6_end9.h"
+#include "mm6_end10.h"
 #include "mm6_wily9h.h"
 #include "mm6_wily10.h"   /* [MM10] */
 #include "mm6_enemies3x.h"
@@ -100,6 +101,8 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
                       : mm6x_is_spec9(k) ? MM6X_SPEC9_ENEMIES \
                       : mm6x_is_wily9(k) ? MM6X_WILY9_ENEMIES + 2u * (unsigned)((k) - MM6X_WILY9_FIRST) \
                       : mm6x_is_mm9(k) ? MM6X_MM9_ENEMIES + 2u * (unsigned)((k) - MM6X_MM9_FIRST) \
+                      : mm6x_is_end10(k) ? MM6X_END10_ENEMIES + 2u * (unsigned)((k) - MM6X_END10_FIRST) \
+                      : mm6x_is_spec10(k) ? MM6X_SPEC10_ENEMIES + 4u * (unsigned)((k) - MM6X_SPEC10_FIRST) \
                       : mm6x_is_wily10(k) ? MM6X_WILY10_ENEMIES + 4u * (unsigned)((k) - MM6X_WILY10_FIRST) \
                       : mm6x_is_mm10(k) ? MM6X_MM10_ENEMIES + 2u * (unsigned)((k) - MM6X_MM10_FIRST) \
                       : mm6x_is_mm5x(k) ? MM6X_MM5X_ENEMIES + 2u * (unsigned)((k) - MM6X_MM5X_FIRST) \
@@ -109,9 +112,10 @@ static const uint8_t k_types[30] = {0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0x
 /* MM4, MM5, MM1 and MM2 Wily stage j share the aliases $C0+2j / $C1+2j: they point at the
  * chosen set's banks (mm6_enemies_choose, from mm6_crossover_choose: stage entry, savestate load) */
 #define BANK_ALIAS(k) (!mm6x_alias_set(k) ? ((k) < 8 ? 0x60u + 2u * (unsigned)(k) : 0x90u + 2u * (unsigned)((k) - 8)) \
+                       : mm6x_is_spec10(k) ? 0xC0u + 4u * (unsigned)((k) - MM6X_SPEC10_FIRST) \
                        : mm6x_is_wily10(k) ? ((k) == MM6X_WILY10_FIRST + 4 ? 0xBAu : 0xC0u + 4u * (unsigned)((k) - MM6X_WILY10_FIRST)) \
                        : 0xC0u + 2u * (unsigned)mm6x_set_index(k))
-#define PAIRS(k) (mm6x_is_spec9(k) || mm6x_is_wily10(k) ? 2u : 1u)   /* [MM9] its special stage: a second pair of sprite banks, right after the first (aliases $C2/$C3); [MM10] the castle's stages ($C0-$CF; Wily 5 $BA-$BD, after the set's TSA aliases $B0-$B9) */
+#define PAIRS(k) (mm6x_is_spec9(k) || mm6x_is_wily10(k) || mm6x_is_spec10(k) ? 2u : 1u)   /* [MM9] its special stage: a second pair of sprite banks, right after the first (aliases $C2/$C3); [MM10] the castle's stages ($C0-$CF; Wily 5 $BA-$BD, after the set's TSA aliases $B0-$B9) */
 
 /* MM4 weapons (worker W, mm6_weapons.c): MM4 table damage of the selected MM4 weapon's shot
  * byte against an MM4 type (enemy or Robot Master routine type; 0 = tink, $FF = Flash Stopper
@@ -866,12 +870,13 @@ static int stage_now(void)
     if (g < 0) g = mm6_wily9h_guest();                    /* [MM9] Wily 4's rematches */
     if (g < 0) g = mm6_wily10h_guest();                   /* [MM10] likewise */
     if (g < 0) g = mm6_end9_guest();                      /* [E9] Endless Attack's arenas */
+    if (g < 0) g = mm6_end10_guest();                     /* [E10] */
     if (g >= 0 && g < NSTAGES && s_have[g]) return g;
     return k >= 0 && k < NSTAGES && s_have[k] ? k : -1;
 }
 /* the page whose room the camera shows ([H2] the refight arena: its Robot Master's boss room) */
 static int page_now(void) { return mm6_wily2_guest() >= 0 ? mm6_wily2_guest_page() : mm6_wily3h_guest() >= 0 ? mm6_wily3h_guest_page() :
-                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : mm6_wily10h_guest() >= 0 ? mm6_wily10h_guest_page() : mm6_end9_guest() >= 0 ? mm6_end9_guest_page() : R(0x57); }   /* [H4] */
+                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : mm6_wily10h_guest() >= 0 ? mm6_wily10h_guest_page() : mm6_end9_guest() >= 0 ? mm6_end9_guest_page() : mm6_end10_guest() >= 0 ? mm6_end10_guest_page() : R(0x57); }   /* [H4] */
 static int room_of(int stage, int page)
 {
     const Mm2Stage *g = stage_def(stage);
@@ -2204,6 +2209,8 @@ static void boss_intro(void)
     if (stage < 0 || (game_of(stage) == 1 ? s_st[stage].boss < 0 : mm6_enemies_boss_type(stage) < 0) || R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss)) return;
     W(O_SPRBANK + 8, KIND_ALIAS(stage, s_st[stage].boss));
     if (mm6x_x9_stage(stage) == MM6X_X9_MM10 + 7) W(O_X + 8, 0xE0);   /* [MM10] Solar Man starts on the pillar at the right wall */
+    if (mm6x_x9_stage(stage) == MM6X_X9_MM10 + 14) W(O_X + 8, 0xD8);  /* [MM10] Punk comes through the ceiling there ($800FA828) */
+    mm6_en10x_intro_form(stage, -1);
     int room = room_of(stage, page_now());
     if (room >= 0) load_room(stage, room);
 }
@@ -2395,6 +2402,19 @@ static int on_sprites9(uint16_t addr)
     int stage = stage_now(), f = -1;
     if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
     mm6_en9x_draw(stage);
+    if (s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss) && R(O_ANIM_LEN + 8) == 2) {   /* [MM10] a picture of its own for MM6's falling boss (one held frame) */
+        const int pic = mm6_en9x_fall_pic(stage, R(O_Y + 8));
+        const uint16_t p = pic < 0 ? 0 : s_st[stage].fs_ptr[s_st[stage].fs_base[s_st[stage].boss] + pic];
+        if (p) { W(O_ANIM_HI + 8, p >> 8); W(O_ANIM_LO + 8, p); }
+    }
+    if (R(O_TYPE + 8) == 0x93 && s_st[stage].boss >= 0) {    /* [MM10] Ballade's other look in MM6's intro */
+        const StageSprites *b = &s_st[stage];
+        const int p = R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8), base = b->fs_base[b->boss];
+        int at = p == b->fall_ptr ? b->boss_f0 : p == b->pose_ptr ? b->boss_f0 + 1 : -1;
+        for (int a = 0; a < kind_of(stage, b->boss)->frames && at < 0; ++a) if (b->fs_ptr[base + a] == p) at = a;
+        const int to = at < 0 ? -1 : mm6_en10x_intro_form(stage, at);
+        if (to >= 0) set_frameset(8, stage, base + to);
+    }
     if (!mm6_en9x_boss_tiles(stage) || s_st[stage].boss < 0) return 0;
     const StageSprites *st = &s_st[stage];
     if ((R(O_TYPE + 8) == 0x93 || R(O_TYPE + 8) == k_types[st->boss]) && R(O_SPRBANK + 8) == BANK_ALIAS(stage)) {
@@ -2517,7 +2537,7 @@ static int on_hurt(uint16_t addr)
             if (c > 15) W(0x04, c);
             break;
         }
-    const int lv = mm6_end9_level();                          /* [E9] Endless Attack: MM9 adds its level ($8009A044) */
+    const int lv = mm6_end9_level() + mm6_end10_level();                          /* [E9] Endless Attack: MM9 adds its level ($8009A044) */
     if (lv && R(0x04)) W(0x04, R(0x04) + lv > 0x7F ? 0x7F : R(0x04) + lv);
     return 0;
 }

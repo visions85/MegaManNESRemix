@@ -79,10 +79,11 @@ static const struct { uint8_t st, page, to, vert, at, room; } k_gate10[] = {
     {9, 7, 8, 0, 9, 8}, {9, 8, 9, 0, 9, 8}, {9, 12, 13, 1, 1, 0}, {9, 28, 29, 0, 9, 0}, {9, 29, 30, 1, 6, 0},
     {10, 2, 3, 0, 9, 0}, {10, 9, 10, 0, 6, 0}, {10, 21, 22, 0, 9, 0}, {10, 29, 30, 0, 3, 0}, {10, 33, 34, 0, 9, 0}, {10, 34, 35, 1, 6, 0},
     {12, 13, 14, 1, 6, 0}, {12, 14, 15, 1, 6, 0},
+    {13, 28, 29, 1, 10, 0}, {13, 29, 30, 1, 2, 0},      /* the first special stage */
 };
 static void mini_tick(int k, int st)
 {
-    if (st != 4 && st != 5 && (st < 7 || st > 12 || st == 11)) return;
+    if (st != 4 && st != 5 && (st < 7 || st > 13 || st == 11)) return;
     if (!en_player_placed()) {                           /* a restart: MM10 loads its map again */
         mm6_crossover_unswitch_group(k, M10_SW_EXIT); mm6_crossover_unswitch_group(k, M10_SW_GOAL); mm6_crossover_unswitch_group(k, M9_SW_SHUT);
         if (st == 7 || st == 9) sram()[MINI_DONE] = 0;

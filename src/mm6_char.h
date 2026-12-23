@@ -15,6 +15,7 @@ int mm6_char_open(int who);               /* he may be chosen: bought in the sho
 void mm6_char_set(int who);               /* swaps the clears when it changes (between stages only) */
 uint64_t mm6_char_other_beaten(void);     /* the other characters' crossover bosses beaten (mm6_bosses mask) */
 uint8_t mm6_char_other_beaten9(void);     /* ...and MM9's, all versions */
+int mm6_char_other_special10(void);              /* [MM10] its special stages the others beat, bits 0-2 */
 void mm6_char_mm6_weapons(void);          /* stage entry (3B:BA3F): MM6's own weapons the other characters won */
 void mm6_char_save(uint8_t out[MM6_CHAR_SAVE]);
 void mm6_char_save10(uint8_t out[MM6_CHAR_BLOB10]);   /* the other character's */
@@ -22,5 +23,10 @@ void mm6_char_load10(const uint8_t *in);  /* after mm6_char_load; NULL: nothing 
 #define MM6_CHAR_SAVE3 (MM6_CHAR_BLOB + MM6_CHAR_BLOB10)   /* [BASS] save version 25: the second other character's clears */
 void mm6_char_save3(uint8_t out[MM6_CHAR_SAVE3]);
 void mm6_char_load3(const uint8_t *in);   /* after mm6_char_load; NULL: nothing */
+#define MM6_CHAR_SAVE_E10 6   /* [E10] save version 27: the other two's records in MM10's Endless Attack */
+void mm6_char_save_e10(uint8_t out[MM6_CHAR_SAVE_E10]);
+void mm6_char_load_e10(const uint8_t *in);   /* after mm6_char_load */
+void mm6_char_old_records(void);          /* after loading a save up to version 26: MM9's Endless record is Mega Man's */
+void mm6_char_frame(void);
 void mm6_char_load(const uint8_t *in);    /* NULL: Mega Man, Proto Man with nothing cleared (older saves, new game) */
 void mm6_char_register(void);

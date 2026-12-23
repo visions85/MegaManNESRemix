@@ -642,6 +642,24 @@ length = 8
 crc32 = 0x36C53FAD
 
 [[mod_function_hook]]
+id = "mm6.crossover.menu-open"
+addr = 0xC9EF
+length = 8
+crc32 = 0xE4D757E5
+
+[[mod_function_hook]]
+id = "mm6.crossover.menu-closed"
+addr = 0x95F8
+length = 8
+crc32 = 0x33C3E276
+
+[[mod_function_hook]]
+id = "mm6.crossover.menu-stage"
+addr = 0xBA3F
+length = 8
+crc32 = 0x3B5089BD
+
+[[mod_function_hook]]
 id = "mm6.wpn.palette"
 addr = 0xC9EF
 length = 8

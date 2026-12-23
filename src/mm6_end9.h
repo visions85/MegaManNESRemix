@@ -9,6 +9,7 @@ enum { MM6_END9_MAX = 99999 };
 uint32_t mm6_end9_best(void);
 void mm6_end9_set_best(uint32_t n);
 int32_t mm6_end9_last(void);
+void mm6_end9_forget_last(void);
 /* The select cell: the stage a new run starts in (its first segment, MM9's chooser), -1 if Endless is not there. */
 int mm6_end9_there(void);
 int mm6_end9_start(void);

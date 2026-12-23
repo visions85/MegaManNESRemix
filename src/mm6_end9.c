@@ -21,6 +21,7 @@
 #include "mm6_enemies.h"
 #include "mm6_hub.h"
 #include "mm6_proto.h"
+#include "mm6_char.h"
 #include "mm6_wily9h.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
@@ -34,10 +35,20 @@
 
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W_(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
+#ifndef END10
+#define END10 0                                          /* [E10] mm6_end10.c builds this file again with END10 1: MM10's (its header gives the differences) */
+#include "mm6_end10.h"
 #define FIRST MM6X_END9_FIRST
+#define TAG "end9"
+#define QA(n) getenv("MM6_END9_" n)
+#define END_OF mm6x9_end
+#define PAGE_OF MM6_HUB_PAGE
+#define RM_FIRST MM6X_MM9_FIRST
+#endif
 enum { SEGS = MM6X_END9_SEGS, ARENAS = MM6X_END9_STAGES - MM6X_END9_SEGS, RECENT = 8, MAX_LEVEL = 28, ROW = 16, NONE = 0xFF };
 
 /* the teleporter in each stage's last room (MM9's place in the room, px; MM6's rooms have a row more at the top) */
+#if !END10
 static const struct { uint8_t x, y; } k_gate[MM6X_END9_STAGES] = {
     {232,216}, {136,152}, {184,216}, {216,184}, {56,72}, {56,72}, {232,200}, {184,200}, {200,200}, {232,88}, {232,216}, {56,72},
     {216,200}, {56,88}, {200,104}, {216,200}, {216,88}, {216,120}, {136,72}, {120,120}, {232,216}, {232,88}, {216,168}, {40,216},
@@ -46,6 +57,14 @@ static const struct { uint8_t x, y; } k_gate[MM6X_END9_STAGES] = {
 
 /* the arenas' Robot Masters: MM9's boss ids 09 0A 05 07 06 04 0B 0C (scripts $80271F58), as our MM9 stages (0 Magma .. 7 Concrete) */
 static const uint8_t k_arena_rm[ARENAS] = {2, 7, 5, 6, 3, 0, 4, 1};
+#else
+static const struct { uint8_t x, y; } k_gate[MM6X_END10_STAGES] = {
+    {216,136}, {56,200}, {232,88}, {216,152}, {136,88}, {56,72}, {216,136}, {232,200}, {216,56}, {232,200}, {56,88}, {216,200}, {200,184}, {216,104},
+    {216,200}, {232,184}, {232,184}, {216,184}, {136,88}, {40,72}, {216,120}, {216,56}, {232,104}, {216,200}, {56,104}, {232,56}, {232,152}, {216,104},
+    {216,136}, {200,88}, {216,88}, {200,88}, {216,200}, {136,200}, {232,88}, {232,136}, {232,136}, {232,200}, {136,152}, {232,200}, {232,200}, {232,168}};
+/* MM10's: class 1 index 0 1 2 3 7 6 0B 8 (scripts $803104D8, $80310458) = Blade, Pump, Chill, Commando, Sheep, Strike, Nitro, Solar */
+static const uint8_t k_arena_rm[ARENAS] = {0, 1, 2, 3, 4, 5, 6, 7};
+#endif
 enum { F_NONE, F_WAIT, F_FIGHT, F_WON };                 /* an arena: before the room, he lands, the fight, won */
 
 static struct {
@@ -70,18 +89,19 @@ static struct {
 } S;
 #define SS_VERSION 1
 static int s_on, s_guest = -1;
-static int trace(void) { static int t = -1; if (t < 0) t = getenv("MM6_END9_TRACE") != NULL; return t; }
-#define TR(...) do { if (trace()) fprintf(stderr, "[end9] " __VA_ARGS__); } while (0)
+static int trace(void) { static int t = -1; if (t < 0) t = QA("TRACE") != NULL; return t; }
+#define TR(...) do { if (trace()) fprintf(stderr, "[" TAG "] " __VA_ARGS__); } while (0)
 static int cur(void) { return mm6_crossover_current(); }
-static int here(void) { const int k = cur(); return k >= 0 && mm6x_is_end9(k) ? k - FIRST : -1; }
+static int here(void) { const int k = cur(); return k >= 0 && k >= FIRST && k < FIRST + SEGS + ARENAS ? k - FIRST : -1; }
 
 uint32_t mm6_end9_best(void) { return S.best; }
 void mm6_end9_set_best(uint32_t n) { S.best = n > MM6_END9_MAX ? MM6_END9_MAX : n; }
 int32_t mm6_end9_last(void) { return S.last; }
+void mm6_end9_forget_last(void) { S.last = -1; }          /* another character */
 int mm6_end9_level(void)
 {
     static int qa = -1;
-    if (qa < 0) { const char *q = getenv("MM6_END9_LEVEL"); qa = q ? atoi(q) : 0; }
+    if (qa < 0) { const char *q = QA("LEVEL"); qa = q ? atoi(q) : 0; }
     return s_on && S.run && S.live && here() >= 0 ? (qa ? qa : S.level) : 0;
 }
 int mm6_end9_there(void) { return s_on && mm6_crossover_stage_ready(FIRST); }
@@ -114,7 +134,7 @@ static void begin_run(int first)
     S.best = best; S.last = last;
     S.last_seg = S.last_boss = NONE;
     memset(S.recent, 0xFF, sizeof S.recent);
-    const char *e = getenv("MM6_END9_SEED");
+    const char *e = QA("SEED");
     S.rnd = e ? (uint32_t)strtoul(e, NULL, 0) : (uint32_t)time(NULL) ^ (uint32_t)R(0x92) << 16;
     if (first < 0) first = choose();                     /* MM9's start ($800722E0): a segment */
     else if (first < SEGS) { S.last_seg = (uint8_t)first; S.seg_mask[first >> 3] |= (uint8_t)(1u << (first & 7)); S.segs = 1; }
@@ -137,7 +157,7 @@ static int arena(int e) { return e >= SEGS; }
 int mm6_end9_guest(void)
 {
     const int e = here();
-    return s_on && S.run && S.live && e >= 0 && arena(e) && S.fight >= F_FIGHT && R(0x51) == 0 && R(0x046F) == 1 ? MM6X_MM9_FIRST + k_arena_rm[e - SEGS] : -1;
+    return s_on && S.run && S.live && e >= 0 && arena(e) && S.fight >= F_FIGHT && R(0x51) == 0 && R(0x046F) == 1 ? RM_FIRST + k_arena_rm[e - SEGS] : -1;
 }
 int mm6_end9_guest_page(void) { const int g = mm6_end9_guest(); return g < 0 ? -1 : mm6_crossover_pages(g) - 1; }
 static void guest(void)                                  /* the stage slot's boss bytes and the enemies' banks: his */
@@ -157,6 +177,7 @@ static void fight(int e)
         if (R(0x046F) == 1) S.fight = F_WAIT;
         break;
     case F_WAIT:
+        if (trace() && !(R(0xF3) & 63)) TR("waits: 94 %02X 5C8 %02X 5B1 %02X 3A0 %02X 4B4 %02X\n", R(0x94), R(0x05C8), R(0x05B1), R(0x03A0), R(0x04B4));
         if (!player_free() || !grounded()) break;
         S.fight = F_FIGHT; S.body = 0;
         guest(); mm6_wily9h_intro(); W_(0xDC, 0x0C);
@@ -165,7 +186,7 @@ static void fight(int e)
     case F_FIGHT:
         if (R(0x0486) > 0xE8 && R(0x046F) == 1) { W_(0x0486, 0xE8); W_(0x9F, 0xE8); }   /* (the shutter) */
         if (t8 && t8 != 0x93) {
-            const char *q = getenv("MM6_END9_BOSS_HP");
+            const char *q = QA("BOSS_HP");
             if (!S.body && q) W_(0x03E5 + 8, atoi(q));
             S.body = 1;
         }
@@ -181,11 +202,18 @@ static void fight(int e)
 
 /* ---- the count on screen: MM9 shows it at the top right while a run is on; here in MM6's menu letters (PRG bank $11, as
  * mm6_shop.c), white with a black outline, over the picture (mm6_view.c's compositor; not in the NES's own picture) ---- */
-void mm6_view_overlay_end9(int on);                      /* mm6_view.c */
+#if !END10
+void mm6_view_overlay_end9(int on);
+#endif
+                    /* mm6_view.c */
 static int counting(void) { return s_on && S.run && S.live && here() >= 0 && R(0x03A0) >= 3 && !cyc_mod_isolated(); }
 int mm6_end9_paint(uint32_t *out, int width, int origin)
 {
+#if !END10
+    if (!counting()) return mm6_end10_paint(out, width, origin);   /* (one hook for both) */
+#else
     if (!counting()) return 0;
+#endif
     if (!out) return 1;
     char t[8]; const int n = snprintf(t, sizeof t, "%ld", (long)S.count);
     const uint32_t white = cyc_render_color_value(0x30), black = cyc_render_color_value(0x0F);
@@ -215,13 +243,13 @@ int mm6_end9_paint(uint32_t *out, int width, int origin)
 /* ---- the rooms --------------------------------------------------------------------------------- */
 static int room_of(int e, int page)
 {
-    const Mm9End *d = mm6x9_end(e);
+    const Mm9End *d = END_OF(e);
     if (!d) return -1;
     int x = d->x, y = d->y;
     for (int i = 0; i < page && d->way[i]; ++i) { x += d->way[i] == 'R' ? 1 : d->way[i] == 'L' ? -1 : 0; y += d->way[i] == 'D' ? 1 : d->way[i] == 'U' ? -1 : 0; }
     return y * 34 + x;
 }
-static int last_page(int e) { const Mm9End *d = mm6x9_end(e); return d ? (int)strlen(d->way) : 0; }
+static int last_page(int e) { const Mm9End *d = END_OF(e); return d ? (int)strlen(d->way) : 0; }
 static void enter_room(int e, int page)
 {
     if (S.room_at && S.room_stage == e && S.room_page == page) return;
@@ -253,26 +281,37 @@ static void end_run(const char *why)
     if (record) S.best = S.count;
     S.last = (int32_t)S.count;
     W_(0x00A9, S.lives);                                 /* the death took none */
-    fprintf(stderr, "[end9] run ends (%s): %u screens%s (best %u)\n", why, S.count, record ? ", a new record" : "", S.best);
+    fprintf(stderr, "[" TAG "] run ends (%s): %u screens%s (best %u)\n", why, S.count, record ? ", a new record" : "", S.best);
     S.run = S.live = S.warp = S.land = 0;
     mm6_save_write();
 }
 void mm6_end9_leave(void) { if (S.run) end_run("left"); }
+/* QA: _TOUR=n[.page]: with _WARP, not a run but every page of every stage from n on, one after another (a death goes on too). Its page, -1 none */
+static int tour(int step)
+{
+    static int at = -2;
+    if (at == -2) { const char *q = QA("TOUR"); at = q ? atoi(q) * 8 + (strchr(q, '.') ? atoi(strchr(q, '.') + 1) : 0) : -1; }
+    if (at >= 0 && step && (at & 7) == (int)strlen(END_OF(at >> 3)->way)) at = ((at >> 3) + 1) % (SEGS + ARENAS) * 8;
+    else if (at >= 0 && step) ++at;
+    if (at >= 0) S.next = (uint8_t)(at >> 3);
+    return at < 0 ? -1 : at & 7;
+}
 int mm6_end9_result(void)
 {
     const int e = here();
     if (!s_on || R(0x51) != 0 || e < 0 || !S.run) return 0;
     S.live = 0;
-    if (S.warp == 1) {                                   /* a teleporter: the next stage, at its start */
+    const int page = tour(1);
+    if (S.warp == 1 || page >= 0) {                      /* a teleporter: the next stage, at its start */
         S.warp = 2;
         mm6_crossover_choose(FIRST + S.next);
-        W_(0x0684, 0); W_(0x0685, 0); W_(0x0686, 0);
-        TR("teleporter: stage %d -> %d\n", e, S.next);
+        W_(0x0684, page > 0 ? page : 0); W_(0x0685, 0); W_(0x0686, 0);
+        TR("teleporter: stage %d -> %d page %d\n", e, S.next, page > 0 ? page : 0);
         return 0;
     }
     end_run(R(0xF0) == 1 ? "clear" : "death");          /* one life */
     W_(0x51, 0);
-    mm6_select_show_game(MM6_HUB_PAGE);
+    mm6_select_show_game(PAGE_OF);
     W_(0xF0, 0);
     W_(0x48, 0x50);                                      /* CA3D's faded-out level */
     go(0xCD41);                                          /* MM6's stage select */
@@ -292,17 +331,23 @@ static int player_free(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x0
 void mm6_end9_frame(void)
 {
     if (cyc_mod_isolated()) return;
-    mm6_view_overlay_end9(counting());
+#if !END10
+    mm6_char_frame();
+    mm6_view_overlay_end9(counting() || mm6_end10_paint(NULL, 0, 0));
+#endif
     if (!s_on) return;
     guest();
     const int e = here();
     if (e < 0 || !S.run || !S.live || R(0x51) != 0 || R(0xF0) != 0) return;
     if (S.land && R(0x03A0) == 0x03) {                   /* READY cut to its last frame, the beam 9 px above MM9's place (as mm6_wily9h.c: */
-        const Mm9End *d = mm6x9_end(e);                  /* a beam from the top would stop in the walls over the arenas' starts) */
+        const Mm9End *d = END_OF(e);                  /* a beam from the top would stop in the walls over the arenas' starts) */
         const uint8_t x = (uint8_t)(d->px % 256), y = (uint8_t)(d->py % 224 + ROW - 12 - 9);
         const unsigned c = (unsigned)R(0x0413) << 8 | R(0x042A);
         if (S.hp & 0x80) W_(0x03E5, S.hp & 0x7F);
-        if (R(0x046F) != 0) return;
+        if (R(0x046F) != 0) {                            /* (QA: _TOUR; no floor there: on to the next) */
+            if (tour(0) >= 0 && ++S.frames > 100) { W_(0x05C8, 0); W_(0x05B1, 0); W_(0x04B4, 0); W_(0x04CB, 0x60); W_(0x03A0, 4); }
+            return;
+        }
         if (R(0x0486) != x) { W_(0x0486, x); W_(0x9F, x); }
         if (c == 0x8DFD && R(0x05B1) > 1) W_(0x05B1, 1);
         else if (c != 0x8DFD && c != 0x8DE2 && R(0x04CB) <= 0x30 && R(0x04CB) < y) W_(0x04CB, y);
@@ -313,10 +358,10 @@ void mm6_end9_frame(void)
     enter_room(e, page);
     if (arena(e)) fight(e);
     static int qa = -1;
-    if (qa < 0) { const char *q = getenv("MM6_END9_WARP"); qa = q ? atoi(q) : 0; }
+    if (qa < 0) { const char *q = QA("WARP"); qa = q ? atoi(q) : 0; }
     if (S.frames < 0xFFFF) ++S.frames;
     static int qa_end = -1;
-    if (qa_end < 0) { const char *q = getenv("MM6_END9_STAGES"); qa_end = q ? atoi(q) : 0; }
+    if (qa_end < 0) { const char *q = QA("STAGES"); qa_end = q ? atoi(q) : 0; }
     if (qa > 0 && S.frames >= qa && qa_end > 0 && S.stages >= qa_end) { S.live = 0; W_(0xF0, 2); return; }   /* QA: a death */
     if (!(qa > 0 && S.frames >= qa)) {
         if (page != last_page(e) || !player_free()) return;
@@ -355,6 +400,6 @@ void mm6_end9_enable(int on)
 }
 void mm6_end9_register(void)
 {
-    nes_mod_register_savestate_hook("mm6.end9", ss_get, ss_set);
-    nes_mod_register_savestate_validator("mm6.end9", ss_valid);
+    nes_mod_register_savestate_hook("mm6." TAG, ss_get, ss_set);
+    nes_mod_register_savestate_validator("mm6." TAG, ss_valid);
 }

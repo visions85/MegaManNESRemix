@@ -732,6 +732,7 @@ void mm6x1_frame(int k)
     if (s < 0 || s >= NST || !s_have[s] || cyc_mod_isolated() || R(0x51) != 0) return;
     /* in play: a scroll object, or the player (MM6 types 3 / 4); not on the weapon-get screen */
     if ((R(0x03A0 + 0x16) != 0x80 && R(0x03A0) != 0x03 && R(0x03A0) != 0x04) || R(0x0698)) { s_rt.valid = 0; return; }
+    if (mm6_crossover_menu()) return;           /* the pause menu's colours are up */
     const M4Layout *L = &s_lay[s];
     int page = R(0x57);
     if (page >= L->pages) return;

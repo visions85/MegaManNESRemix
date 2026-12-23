@@ -52,12 +52,12 @@ int mm6_proto_source_hash(uint8_t out[32]) {
 #endif
 }
 int mm6_proto_enabled(void) {return s_on;}
-/* [PM] MM9's Hero / Superhero, its special stage and Endless Attack are Mega Man's (MM9 forces character 0) */
+/* [PM] MM9's Hero / Superhero, its special stage are Mega Man's (MM9 forces character 0; in its Endless Attack too: here everyone runs, the user's choice) */
 #define mega_only mm6_proto_mega_only
 int mega_only(void) {
     int k=mm6_crossover_current();
     if(k<0)return 0;
-    if(k==MM6X_SPEC9 || (k>=MM6X_END9_FIRST && k<MM6X_END9_FIRST+MM6X_END9_STAGES))return 1;
+    if(k==MM6X_SPEC9)return 1;
     return mm6x_is_mm9(k) && mm6_crossover_mm9_mode()!=0;
 }
 int mm6_proto_selected(void) {int character=mm6_coop_character();return s_on && (character>=0?character:mm6_char_proto() && !mega_only());}   /* [PM] */

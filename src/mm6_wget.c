@@ -58,7 +58,7 @@ static MM6Wget s_w;
 static int dbg(void) { static int v = -1; if (v < 0) v = getenv("MM6_WGET_DEBUG") ? atoi(getenv("MM6_WGET_DEBUG")) : 0; return v; }
 
 /* ---- the weapons: full names and colours -------------------------------------------------------------------- */
-static const char *const k_name[65] = {
+static const char *const k_name[68] = {
     "ATOMIC FIRE", "AIR SHOOTER", "LEAF SHIELD", "BUBBLE LEAD", "QUICK BOOMERANG", "TIME STOPPER", "METAL BLADE",
     "CRASH BOMBER",
     "NEEDLE CANNON", "MAGNET MISSILE", "GEMINI LASER", "HARD KNUCKLE", "TOP SPIN", "SEARCH SNAKE", "SPARK SHOCK",
@@ -72,7 +72,8 @@ static const char *const k_name[65] = {
     "CONCRETE SHOT", "MAGMA BAZOOKA", "HORNET CHASER", "BLACK HOLE BOMB", "TORNADO BLOW", "JEWEL SATELLITE",
     "LASER TRIDENT", "PLUG BALL",
     "TRIPLE BLADE", "WATER SHIELD", "CHILL SPIKE", "COMMANDO BOMB", "THUNDER WOOL", "REBOUND STRIKER", "WHEEL CUTTER",
-    "SOLAR BLAZE"};                                                /* [MM10] */
+    "SOLAR BLAZE",
+    "MIRROR BUSTER", "SCREW CRUSHER", "BALLADE CRACKER"};                                                /* [MM10] */
 /* MM6's own by $0699 1-8 (its sets $B0-$B7, colours 2 and 3: MM6_WEAPON_NOTES.md section 4), then its extras */
 static const char *const k_name6[8] = {"YAMATO SPEAR", "WIND STORM", "BLIZZARD ATTACK", "FLAME BLAST", "PLANT BARRIER",
                                        "KNIGHT CRUSHER", "SILVER TOMAHAWK", "CENTAUR FLASH"};
@@ -84,7 +85,7 @@ static const uint8_t k_xcol6[3][2] = {{0x20, 0x16}, {0x20, 0x16}, {0x2C, 0x11}};
 
 const char *mm6_wget_name(int k)
 {
-    if (k >= 1 && k <= 65) return k_name[k - 1];
+    if (k >= 1 && k <= 68) return k_name[k - 1];
     if (k > WGET_MM6 && k <= WGET_MM6 + 8) return k_name6[k - WGET_MM6 - 1];
     if (k >= X6_JET && k <= X6_BEAT) return k_xname6[k - X6_JET];
     return NULL;
@@ -99,7 +100,7 @@ static void colours(int k, uint8_t *light, uint8_t *dark)
     *light = 0x2C; *dark = 0x11;                                    /* Mega Man's own */
     if (k > WGET_MM6 && k <= WGET_MM6 + 8) { *light = k_col6[k - WGET_MM6 - 1][0]; *dark = k_col6[k - WGET_MM6 - 1][1]; }
     else if (k >= X6_JET && k <= X6_BEAT) { *light = k_xcol6[k - X6_JET][0]; *dark = k_xcol6[k - X6_JET][1]; }
-    else if (k >= 1 && k <= 65) (void)mm6_weapons_colours(k, light, dark);
+    else if (k >= 1 && k <= 68) (void)mm6_weapons_colours(k, light, dark);
 }
 
 /* ---- the pick ----------------------------------------------------------------------------------------------- */

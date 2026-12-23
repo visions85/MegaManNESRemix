@@ -196,7 +196,7 @@ int b1w_flash_on(void) { return en_stage_ram()[RAM_FLASH] != 0; }
 static void flash_frame(int k)
 {
     uint8_t *m = en_stage_ram();
-    if (!m[RAM_FLASH]) return;
+    if (!m[RAM_FLASH] || mm6_crossover_menu()) return;
     int on = --m[RAM_FLASH] > 0;
     for (int i = 0; i < 16; ++i) {
         uint8_t c = stage_pal(k, on ? 0x20 + i : i);

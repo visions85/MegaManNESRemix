@@ -9,3 +9,4 @@
 #include "mm6_e10_solar.h"
 #include "mm6_e10_mini.h"
 #include "mm6_e10_wily.h"
+#include "mm6_e10_special.h"

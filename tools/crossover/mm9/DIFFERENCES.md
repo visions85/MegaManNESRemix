@@ -249,5 +249,6 @@ Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_prot
 | His charge times and shot sizes are MM6's (MM9: buster full at $60, hit boxes 6×6 / 8×8 / 16×8) | choice |
 | He has MM6's Jet form from the start (the pause menu offers it; MM6 ties it to one of its Robot Masters). MM9 gives him his Proto Jet; MM6's Jet is the nearest, drawn with his head on MM6's Jet armour | choice |
 | With Proto Man chosen, the MM9 page has no version menu: its stages start in the normal version (Hero / Superhero are chosen as Mega Man) | choice |
-| Hero / Superhero, the special stage and Endless Attack play as Mega Man even when Proto Man is chosen, as MM9 (character 0 there); their records are one set, shared by both: the same | — |
+| Hero / Superhero and the special stage play as Mega Man even when Proto Man is chosen, as MM9 (character 0 there); their records are one set, shared by all: the same | — |
+| Endless Attack is open to Proto Man and Bass too, each with his own best count (user, 2026-12-23); MM9 plays it as Mega Man only | choice |
 | No story for him (MM9 skips its own story scenes after 1, 4, 5 and 8 bosses, which this port never had): MM4's Kalinka rescue (the stage ends when the Cossack Catcher's bar reaches 2) and its saucer escape, MM5's Wily reveal, MM6's Mr. X reveal. Castle maps and endings stay | choice |

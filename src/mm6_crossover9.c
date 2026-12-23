@@ -52,6 +52,7 @@
 #define ROOM_ROWS 14
 #define NPAL 16
 enum { SPECIAL = 12 };                                  /* MM6X_SPEC9 */
+enum { SPEC10 = MM6X_SPEC10_FIRST - MM6X_MM10_FIRST };   /* [MM10] its special stages: MM10 + 13 up */
 
 typedef struct { uint8_t x, y; } RoomAt;                /* a cell of the room grid */
 typedef struct {
@@ -207,6 +208,21 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
     [MM10 + 12] = {0xa5826021u, 19, -1, -1, {14, -1}, {7, 13}, {13, 10},
            {{2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {7, 2}, {7, 3}, {8, 3}, {9, 3}, {10, 3}, {11, 3}, {11, 4}, {11, 5}, {11, 6}, {11, 7}, {11, 8},
             {11, 9}, {11, 10}}, .cpx = {4, 0}},
+    /* The DLC's special stages. 1 (st0e): down all the way, by way of the rows 6, 14, 16, 19 and 21, through two shutters in the floor (pages 28, 29) into the
+     * boss's room. Spawns (DOL $80307C74): (384, 608) twice, (2688, 5072) */
+    [MM10 + 13] = {0xa4bd4e1fu, 31, -1, -1, {29, -1}, {7, 14, 22}, {11, 10},
+           {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {2, 6}, {3, 6}, {3, 7}, {3, 8}, {3, 9}, {3, 10}, {3, 11}, {3, 12}, {3, 13}, {3, 14}, {4, 14}, {5, 14},
+            {5, 15}, {5, 16}, {6, 16}, {6, 17}, {6, 18}, {6, 19}, {7, 19}, {7, 20}, {7, 21}, {8, 21}, {9, 21}, {10, 21}, {10, 22}, {10, 23}}},
+    /* 2 (st0f): right, down at x 3, right, up at x 8, right, up at x 11, right, down at x 15 and right to the boss doors.
+     * Spawns ($80309ADC): (304, 848), (2176, 1504), (4224, 1088) */
+    [MM10 + 14] = {0xd6cef8ffu, 28, 25, 9, {12, 26}, {6, 12, 18}, {12, 11, 13},
+           {{1, 3}, {2, 3}, {3, 3}, {3, 4}, {3, 5}, {3, 6}, {3, 7}, {4, 7}, {5, 7}, {6, 7}, {7, 7}, {8, 7}, {8, 6}, {8, 5}, {8, 4}, {9, 4}, {10, 4}, {11, 4},
+            {11, 3}, {11, 2}, {12, 2}, {13, 2}, {14, 2}, {15, 2}, {15, 3}, {15, 4}, {16, 4}, {17, 4}}, .col = 3},
+    /* 3 (st10): right, up at x 4, right, down at x 11 (page 14, (10, 3), is a side room with an E tank), right to the boss doors.
+     * Spawns ($80308AEC): (352, 832), (2944, 1056), (4480, 1296) */
+    [MM10 + 15] = {0x875bf640u, 25, 22, 9, {16, 23}, {5, 12, 17}, {12, 11, 12},
+           {{1, 3}, {2, 3}, {3, 3}, {4, 3}, {4, 2}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {8, 1}, {9, 1}, {10, 1}, {11, 1}, {11, 2}, {10, 3}, {11, 3},
+            {11, 4}, {11, 5}, {12, 5}, {13, 5}, {14, 5}, {15, 5}, {16, 5}, {17, 5}, {18, 5}}, .nlink = 1, .link = {{13, 15}}, .col = 6},
 };
 
 /* [E9] Endless Attack (st0d, MM9 stages 13-54 = crossover 89-130): MM9's segments (DOL $80268C20, 34) and boss arenas ($80268BC0, 8),
@@ -258,13 +274,13 @@ static const Mm9End k_end9[MM6X_END9_STAGES] = {
     {13,  8, "RR",    3392, 1936, 1},
 };
 const Mm9End *mm6x9_end(int e) { return e >= 0 && e < MM6X_END9_STAGES ? &k_end9[e] : NULL; }
-static void end9_routes(void)
+static void end_routes(int first, const Mm9End *table, uint32_t fnv)   /* MM9's, [E10] MM10's: 42 each */
 {
     for (int e = 0; e < MM6X_END9_STAGES; ++e) {
-        Route *r = &k_route[END9 + e];
-        const Mm9End *d = &k_end9[e];
+        Route *r = &k_route[first + e];
+        const Mm9End *d = &table[e];
         memset(r, 0, sizeof *r);
-        r->fnv = 0xa9e99be5u; r->door_page = r->door_row = -1; r->cp[0] = r->cp[1] = -1;
+        r->fnv = fnv; r->door_page = r->door_row = -1; r->cp[0] = r->cp[1] = -1;
         int x = d->x, y = d->y;
         r->at[0].x = (uint8_t)x; r->at[0].y = (uint8_t)y; r->pages = 1;
         for (const char *m = d->way; *m && r->pages < M4_MAX_PAGES; ++m) {
@@ -276,6 +292,57 @@ static void end9_routes(void)
         if (e >= MM6X_END9_SEGS) r->gates = 3;           /* an arena: the Robot Master's room (MM9's GATE_L_BOSS shutters) is one of its own */
     }
 }
+
+/* [E10] MM10's Endless Attack (st11): likewise its segments (DOL $802E9368) and boss arenas ($802E9308), teleporters TRANS_AUTO 01051800 */
+#define END10 (MM10 + SPEC10 + 3)
+#define IS_END10(s) ((s) >= END10 && (s) < END10 + MM6X_END10_STAGES)
+static const Mm9End k_end10[MM6X_END10_STAGES] = {
+    { 1,  5, "UUUUR",  384, 1312, 1},
+    { 1,  7, "RRRRD",  288, 1760, 1},
+    { 1,  9, "DRRRR",  288, 2192, 1},
+    { 1, 16, "UUUUR",  416, 3664, 1},
+    { 3,  5, "RUUUU",  816, 1280, 0},
+    { 3, 16, "RUUUU",  816, 3760, 1},
+    { 6,  1, "DDRRR", 1584,  384, 1},
+    { 6,  5, "RRRRR", 1584, 1312, 1},
+    { 6, 12, "RRRRR", 1600, 2800, 1},
+    { 6, 16, "UURRR", 1760, 3776, 0},
+    { 7,  7, "RRRRD", 1840, 1760, 1},
+    { 7,  9, "DRRRR", 1968, 2192, 0},
+    { 8,  1, "RRRDD", 2096,  416, 1},
+    { 8, 16, "RRRUU", 2096, 3696, 1},
+    {13,  1, "DDRRR", 3456,  320, 1},
+    {13, 12, "RRRRR", 3360, 2864, 1},
+    {13, 16, "UURRR", 3360, 3696, 1},
+    {15,  1, "RRRDD", 3888,  400, 1},
+    {15, 16, "RRRUU", 3888, 3680, 1},
+    {17, 10, "URRRD", 4560, 2432, 0},
+    {20,  1, "DDRRR", 5168,  400, 1},
+    {20, 12, "RRRRR", 5168, 2880, 1},
+    {20, 16, "UURRR", 5184, 3728, 1},
+    {22,  1, "RRRDD", 5680,  416, 1},
+    {22, 16, "RRRUU", 5680, 3776, 1},
+    {26, 10, "UUUUU", 6704, 2320, 1},
+    {27,  1, "DDRRR", 7120,  320, 0},
+    {27, 12, "RRRRR", 6960, 2880, 1},
+    {27, 16, "UURRR", 6944, 3776, 1},
+    {28, 10, "UUUUU", 7376, 2432, 0},
+    {29,  1, "RRRDD", 7472,  416, 1},
+    {29, 16, "RRRUU", 7472, 3776, 1},
+    {30,  5, "DDDDD", 7728, 1200, 1},
+    {32,  5, "DDDDD", 8256, 1216, 1},
+    {13,  5, "RR",    3360, 1200, 1},
+    {13,  7, "RR",    3360, 1696, 1},
+    {13,  9, "RR",    3360, 2144, 1},
+    {17,  7, "RR",    4384, 1664, 1},
+    {17,  5, "RR",    4480, 1264, 1},
+    {22,  5, "RR",    5664, 1312, 1},
+    {22,  7, "RR",    5664, 1760, 1},
+    {22,  9, "RR",    5664, 2176, 1},
+};
+const Mm9End *mm6x10_end(int e) { return e >= 0 && e < MM6X_END10_STAGES ? &k_end10[e] : NULL; }
+/* an arena stage: the shutters between its rooms are columns 15 | 0 */
+static int is_arena(int s) { return (s >= END9 + MM6X_END9_SEGS && s < END9 + MM6X_END9_STAGES) || (s >= END10 + MM6X_END10_SEGS && s < END10 + MM6X_END10_STAGES); }
 
 enum { ROOM_PX = ROOM_ROWS * 16 };
 static uint8_t *s_file[NST];
@@ -337,7 +404,7 @@ int mm6_crossover_set_mm9_dir(const char *dir)
     }
     if (any && mm6_en9x_endless_dir()) {                 /* [E9] Endless Attack: one file for all its stages */
         char path[1200];
-        end9_routes();
+        end_routes(END9, k_end9, 0xa9e99be5u);
         if (snprintf(path, sizeof path, "%s/st0d.bin", mm6_en9x_endless_dir()) < (int)sizeof path && load_stage(END9, path))
             for (int s = END9 + 1; s < END9 + MM6X_END9_STAGES; ++s) { s_file[s] = s_file[END9]; s_size[s] = s_size[END9]; }
     }
@@ -349,7 +416,7 @@ int mm6_crossover_set_mm10_dir(const char *dir)
     static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
     int any = 0;
     for (int s = MM10; s < NST; ++s) {
-        if (!k_route[s].pages) continue;
+        if (!k_route[s].pages || s >= MM10 + SPEC10) continue;
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
@@ -360,6 +427,17 @@ int mm6_crossover_set_mm10_dir(const char *dir)
         }
     }
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 10 stage files in %s\n", dir);
+    for (int i = 0; any && i < MM6X_SPEC10_STAGES; ++i) {   /* the DLC's special stages, each beside its placements */
+        char path[1200];
+        const char *at = mm6_en10x_special_dir(i);
+        if (at && snprintf(path, sizeof path, "%s/st%02x.bin", at, 14 + i) < (int)sizeof path) load_stage(MM10 + SPEC10 + i, path);
+    }
+    if (any && mm6_en10x_endless_dir()) {                /* [E10] */
+        char path[1200];
+        end_routes(END10, k_end10, 0x75ff2b67u);
+        if (snprintf(path, sizeof path, "%s/st11.bin", mm6_en10x_endless_dir()) < (int)sizeof path && load_stage(END10, path))
+            for (int s = END10 + 1; s < END10 + MM6X_END10_STAGES; ++s) { s_file[s] = s_file[END10]; s_size[s] = s_size[END10]; }
+    }
     return any;
 }
 int mm6_crossover_has_mm9(int s) { return s >= 0 && s < NST && s_file[s] != NULL; }
@@ -830,6 +908,7 @@ static void cyber_fill(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int s
 static int shutter10(int s, int p, int x, int y, unsigned b)
 {
     const int n = s - MM10, side = x == 0 || x == 15;
+    if (n >= SPEC10) return n == SPEC10 && p >= 28 && (y > 13 || y < 2) && b >= 0x10 && b <= 0x1B;   /* the special stages: the first one's two, in the floors of pages 28 and 29 */
     if (n >= 8 && (k_route[s].door_page < 0 || p < k_route[s].door_page))   /* Wily's castle: $10-$1F, $30-$3F, $50-$57 in a floor, on Wily 3 $50-$53, $C0-$C7, $E0-$E7 at a side too */
         return side ? (b >= 0x10 && b <= 0x1B) || (b >= 0x30 && b <= 0x3F) || (n == 10 && ((b >= 0xC0 && b <= 0xC7) || (b >= 0x50 && b <= 0x53) || (b >= 0xE0 && b <= 0xE7))) :
                (y > 13 || y < 2) && ((b >= 0x10 && b <= 0x1F) || (b >= 0x50 && b <= 0x57));
@@ -997,7 +1076,7 @@ static void build_vents(int s)
                 for (int cy = y0 >> 4; cy <= (y0 + (dir < 2 ? 23 : 31)) >> 4; ++cy)
                     for (int cx = x0 >> 4; cx <= (x0 + (dir < 2 ? 31 : 23)) >> 4; ++cx) vent_cell(s, cx, cy, c, x0, y0, &full);
             }
-    if (full) fprintf(stderr, "[crossover] MM10 stage 8: no room for all the flame vents' tiles\n");
+    if (full) fprintf(stderr, "[crossover] MM10 stage %d: no room for all the flame vents' tiles\n", s - MM10 + 1);
 }
 
 static void build_cycles(int s);
@@ -1030,6 +1109,8 @@ static int groups(int s, unsigned q, unsigned none, const uint8_t *pals, unsigne
     for (unsigned g = 1; g < ng; ++g) {
         int v = 15;
         while (v >= 8 && (in_pal[v] || (unsigned)v < npals || (s_taken9 >> (v - 8) & 1))) --v;
+        if (v < 8)                                       /* [E10] none: one of the file's that this stage does not show */
+            for (v = 15; v >= 8 && (in_pal[v] || (s_taken9 >> (v - 8) & 1)); ) --v;
         if (v < 8) return 0;
         id[g] = v; s_taken9 |= (uint8_t)(1u << (v - 8));
     }
@@ -1051,12 +1132,93 @@ static int groups(int s, unsigned q, unsigned none, const uint8_t *pals, unsigne
 #undef CANON
     return 1;
 }
+/* [MM10] Special stage 3's bomb blocks (BOMB_LAND 01051500 / 01, class 5 index $15, record $8030AB88; mm6_e10_special.h): 32 x 16 px, 60 of them.
+ * The map has a solid black block there ($001) and MM10 draws the object over it (set $6A: frames 0-3 one lying on others, 4-7 one on
+ * the ground, a step of the turning every 12 frames). Here they are the background's: blocks added to the stage's file in memory. */
+static uint8_t *s_bomb0, *s_bomb1;                       /* sections 0 and 1 with the blocks */
+static uint32_t s_bomb0n, s_bomb1n;
+static unsigned s_bombblk;                               /* the first of the blocks: variant * 2 + right half; 0 none */
+static uint8_t s_bombchr[4][BOMB10_TILES * 16];
+static int s_bombtile;
+static int bomb10_at(int s, int cx, int cy)              /* the block at a stage cell: variant * 2 + right half, -1 none */
+{
+    int x, y;
+    for (int v = 0; s == MM10 + SPEC10 + 2 && v < 2; ++v)
+        for (int i = 0; mm6_en9x_place(s, 0x41051500u + (unsigned)v, i, &x, &y); ++i)
+            if (cy == y >> 4 && (cx == (x >> 4) - 1 || cx == x >> 4)) return v * 2 + (cx == x >> 4);
+    return -1;
+}
+static void put16(uint8_t *p, unsigned v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+static void put32(uint8_t *p, uint32_t v) { put16(p, v >> 16); put16(p + 2, v & 0xFFFF); }
+static void bomb10_add(const uint8_t **s0, uint32_t *n0, const uint8_t **s1, uint32_t *n1)
+{
+    enum { NB = 4, NT = BOMB10_TILES };
+    static uint8_t c[16][32], pal[32];
+    const uint32_t blocks = be32(*s0), attrs = be32(*s0 + 4), rooms = be32(*s0 + 8), tiles = be16(*s1 + 4) * 8u;
+    free(s_bomb0); free(s_bomb1); s_bomb0 = s_bomb1 = NULL; s_bombblk = 0;
+    if (blocks > attrs || attrs > rooms || rooms > *n0 || 20 + tiles > *n1) return;
+    uint8_t *a = malloc(*n0 + NB * 10), *b = malloc(*n1 + NT * 32 + 32);
+    int ok = a && b;
+    if (ok) {
+        const unsigned nb = (attrs - blocks) / 8, nt = tiles / 32, np = (*n1 - 20 - tiles) / 32;
+        memcpy(a, *s0, attrs); memcpy(b, *s1, 20 + tiles);
+        for (unsigned v = 0; ok && v < 2; ++v) {
+            ok = mm6_en10x_bomb_picture(v ? 0 : 4, c, pal);
+            for (unsigned h = 0; h < 2; ++h)
+                for (unsigned q = 0; q < 4; ++q) {
+                    const unsigned t = (v * 2 + h) * 4 + q;
+                    uint8_t *to = b + 20 + tiles + t * 32;
+                    for (unsigned i = 0; i < 64; ++i) {
+                        const uint8_t p = c[(q >> 1) * 8 + i / 8][h * 16 + (q & 1) * 8 + i % 8];
+                        to[i / 2] = (uint8_t)(i & 1 ? to[i / 2] | p << 4 : p);
+                    }
+                    put16(a + attrs + (v * 2 + h) * 8 + q * 2, (nt + t) << 6 | np);
+                }
+        }
+        const uint32_t at = attrs + NB * 8, old = rooms - attrs, room = at + nb * 2 + NB * 2;
+        ok = ok && old >= nb * 2 && np < 8;
+        if (ok) {
+            memcpy(a + at, *s0 + attrs, nb * 2);
+            for (unsigned i = 0; i < NB; ++i) memcpy(a + at + (nb + i) * 2, *s0 + attrs + 2, 2);   /* solid as block 1 */
+            memcpy(a + room, *s0 + rooms, *n0 - rooms);
+            put32(a + 4, at); put32(a + 8, room);
+            put16(b + 4, (tiles + NT * 32) / 8);
+            memcpy(b + 20 + tiles + NT * 32, *s1 + 20 + tiles, np * 32); memcpy(b + 20 + tiles + NT * 32 + np * 32, pal, 32);
+            s_bomb0 = a; s_bomb1 = b; s_bomb0n = room + *n0 - rooms; s_bomb1n = 20 + tiles + NT * 32 + (np + 1) * 32; s_bombblk = nb;
+            *s0 = a; *n0 = s_bomb0n; *s1 = b; *n1 = s_bomb1n;
+        }
+    }
+    if (!ok) { free(a); free(b); fprintf(stderr, "[crossover] MM10 special stage 3: no bomb blocks\n"); }
+}
+/* their tiles get numbers of their own (they turn: the tiles are written anew), and the four steps' pictures */
+static int bomb10_tiles(int s, const uint8_t slot[NPAL][16], unsigned pal, int *n)
+{
+    static uint8_t c[16][32], raw[32];
+    int id[BOMB10_TILES];
+    s_bombtile = 0;
+    if (*n + BOMB10_TILES > 256) return 0;
+    for (int step = 0; step < 4; ++step)
+        for (int t = 0; t < BOMB10_TILES; ++t) {
+            if (!mm6_en10x_bomb_picture((unsigned)(t < 8 ? 7 - step : 3 - step), c, raw)) return 0;   /* (motions 1 and 2) */
+            uint8_t *to = s_bombchr[step] + t * 16;
+            for (int y = 0; y < 8; ++y) {
+                unsigned lo = 0, hi = 0;
+                for (int x = 0; x < 8; ++x) { const unsigned v = slot[pal][c[(t >> 1 & 1) * 8 + y][(t >> 2 & 1) * 16 + (t & 1) * 8 + x]]; lo = lo << 1 | (v & 1); hi = hi << 1 | v >> 1; }
+                to[y] = (uint8_t)lo; to[y + 8] = (uint8_t)hi;
+            }
+        }
+    for (int t = 0; t < BOMB10_TILES; ++t) { id[t] = *n + t; memcpy(s_chr[s] + id[t] * 16, s_bombchr[0] + t * 16, 16); }
+    s_bombtile = *n; *n += BOMB10_TILES;
+    return 1;
+}
+const uint8_t *mm6x10_bomb_tiles(int frame, int *first) { *first = s_bombtile; return s_bombtile ? s_bombchr[frame & 3] : NULL; }
 static int build_stage(int s)
 {
     const Route *r = &k_route[s];
     uint32_t n0, n1, n6;
     const uint8_t *s0 = section(s, 0, &n0), *s1 = section(s, 1, &n1), *s6 = section(s, 6, &n6);
     if (!s0 || !s1 || !s6 || n0 < 12 || n1 < 20 || n6 < 8 || !build_layout(s)) return nofit(s, __LINE__);
+    if (s == MM10 + SPEC10 + 2) bomb10_add(&s0, &n0, &s1, &n1);
     uint32_t blocks = be32(s0), attrs = be32(s0 + 4), rooms = be32(s0 + 8), tiles = be16(s1 + 4) * 8u, g0 = be32(s6);
     if (blocks > attrs || attrs > rooms || rooms > n0 || 20 + tiles > n1 || g0 + 4 > n6) return nofit(s, __LINE__);
     const uint32_t nblock = (attrs - blocks) / 8 < (rooms - attrs) / 2 ? (attrs - blocks) / 8 : (rooms - attrs) / 2;
@@ -1104,6 +1266,7 @@ static int build_stage(int s)
                 if (y == ROOM_ROWS && mm6x10_lift(s, p, &first10, NULL) >= 0 && p == first10) { floor10[p > 20][x] = b; b = 0x98u - (unsigned)(x & 7); }
                 if (s == MM10 + 10 && p == 35 && y == 12 && 0x318C >> x & 1) b = 0x261;   /* [MM10] the Block Devil's blocks in the floor (the map has the holes) */
                 if (hatch(s, p - 1, x, y + HATCH_Y + 1) && !y) b = hatch_open(s) + 3u + (unsigned)(x - HATCH_X);
+                { const int v = bomb10_at(s, r->at[p].x * 16 + x, gy * ROOM_ROWS + ry); if (v >= 0 && s_bombblk) b = s_bombblk + (unsigned)v; }
                 if (b >= nblock) return nofit(s, __LINE__);
                 Cell9 *c = &s_cell[s][p][y][x];
                 c->attr = (uint16_t)be16(s0 + attrs + b * 2);
@@ -1111,7 +1274,7 @@ static int build_stage(int s)
                 if (x == 0 && ((r->door_page >= 0 && p > r->door_page && y >= r->door_row && y < r->door_row + 4) || (p && shutter(s, p - 1, y)))) c->attr &= M9_WATER;
                 /* [E9] an arena's shutters (GATE_L_BOSS, columns 15 | 0 between its rooms): open in the rows both rooms are open
                  * beside them, columns 14 and 1 (mm6_end9.c keeps him in the fight) */
-                if (s >= END9 + MM6X_END9_SEGS && s < END9 + MM6X_END9_STAGES && ((x == 15 && p < 2) || (x == 0 && p > 0))) {
+                if (is_arena(s) && ((x == 15 && p < 2) || (x == 0 && p > 0))) {
                     const int lp = x ? p : p - 1;           /* the room left of the shutter */
                     const uint32_t lroom = grid[(unsigned)r->at[lp].y * stride + r->at[lp].x], rroom = grid[(unsigned)r->at[lp + 1].y * stride + r->at[lp + 1].x];
                     const uint32_t li = lroom < nroom ? be16(s0 + rooms + lroom * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + 14) * 2) : nblock;
@@ -1175,6 +1338,9 @@ static int build_stage(int s)
             add_alt(s, x + (int)(q & 1), y, 0, ice10_block(s) + 4 + q);
             s_alt[s_nalt - 1].y = 15; s_alt[s_nalt - 1].x = (uint8_t)q;
         }
+    for (int v = 0; s == MM10 + SPEC10 + 2 && s_bombblk && v < 2; ++v)   /* [MM10] ... a bomb block's hole */
+        for (int n = 0, x, y; mm6_en9x_place(s, 0x41051500u + (unsigned)v, n, &x, &y); ++n)
+            for (int q = 0; q < 2; ++q) add_alt(s, (x >> 4) - 1 + q, y >> 4, M10_SW_ICE, 0);
     for (int x = 0; s == MM10 + 10 && x < 16; ++x) if (0x318C >> x & 1) add_alt(s, 16 * 16 + x, 4 * ROOM_ROWS + 11, M10_SW_BLOCKS, 0);   /* [MM10] the Block Devil's */
     for (int q = 0; s == MM10 + 8 && q < 16; ++q) {      /* [MM10] Wily 1: the floor under the second Weapons Archive, gone ($80110628) */
         add_alt(s, 8 * 16 + 6 + q % 4, 9 * ROOM_ROWS + (q < 4 ? 12 : 13), M10_SW_ARCHIVE, 0);
@@ -1245,6 +1411,8 @@ static int build_stage(int s)
             for (int i = 0; i < 256; ++i)
                 if (pal9[p][i >> 4][i & 15] == q && (used9[p][i >> 4][i & 15] & ~none) >> 4) pal9[p][i >> 4][i & 15] = (uint8_t)(q + 8);
     }
+    int bombs = -1;
+    if (s == MM10 + SPEC10 + 2 && s_bombblk) { bombs = ntiles; if (!bomb10_tiles(s, slot, npals - 1, &ntiles)) return nofit(s, __LINE__); }
     for (int p = 0; p < r->pages; ++p)
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
@@ -1255,6 +1423,8 @@ static int build_stage(int s)
                     if (id < 0) return nofit(s, __LINE__);
                     s_cell[s][p][y][x].tile[q] = (uint8_t)id;
                 }
+                if (bombs >= 0 && block9[p][y][x] >= s_bombblk && block9[p][y][x] < s_bombblk + 4)
+                    for (int q = 0; q < 4; ++q) s_cell[s][p][y][x].tile[q] = (uint8_t)(bombs + (int)(block9[p][y][x] - s_bombblk) * 4 + q);
                 if (pal != 0xFF && y < 15) need[p] |= (uint16_t)(1u << pal);
             }
     uint8_t hpal[6];
@@ -1302,7 +1472,7 @@ static int build_stage(int s)
         }
     if (s == 0) { build_lava(s); ntiles = s_ntiles[s]; }
     if (s == 8) { build_flow(s); ntiles = s_ntiles[s]; }
-    if (s == MM10 + 7) { build_vents(s); ntiles = s_ntiles[s]; }
+    if (s == MM10 + 7 || IS_END10(s)) { build_vents(s); ntiles = s_ntiles[s]; }
     if (s == 9) s_free[s][25] |= 1;                      /* (the shark's first room: the corridor beside it is out of view then) */
     if (getenv("MM6X_LAYOUT")) {                        /* QA: the page / object plan */
         const M4Layout *L = &s_lay[s];
@@ -1537,6 +1707,7 @@ void mm6x9_frame(int k)
     if (s < 0 || !s_have[s] || cyc_mod_isolated() || R(0x51) != 0) return;
     /* in play: a scroll object, or the player (MM6 types 3 / 4); not on the weapon-get screen */
     if ((R(0x03A0 + 0x16) != 0x80 && R(0x03A0) != 0x03 && R(0x03A0) != 0x04) || R(0x0698)) return;
+    if (mm6_crossover_menu()) return;           /* the pause menu's colours are up */
     const M4Layout *L = &s_lay[s];
     int page = R(0x57), changed = 0;
     if (page >= L->pages) return;

@@ -6,6 +6,7 @@
     {M10(0x01021900u), T_HELI10, 16, 16, 0x39, "MM10 flying Met", 1, 2, 3, {0, 0, 0, 2 | OWN}, 0, 0, 0, 26},   /* (01021900-1: type_of) */
     {M10(0x01021500u), T_TIER10, 23, 22, 0x33, "MM10 two-tier robot", 3, 3, -11, {0, 0, 0, 3 | OWN}, 0xF0, 0, 0, 26},
     {M10(0x01020000u), T_JOE10, 20, 24, 0x02, "MM10 shield soldier", 6, 3, -10, {0, 0, 0, 3 | OWN}, 0x4040, 0, -1, 0},
+    {M10(0x01020001u), T_JOE10, 20, 24, 0x02, "MM10 shield soldier", 6, 3, -10, {0, 0, 0, 3 | OWN}, 0x4040, 0, -1, 0},   /* [E10] the one that leaps */
     {M10(0x01021601u), T_PUSH10, 24, 40, 0x35, "MM10 pusher", 6, 5, -20, {0, 0, 3 | OWN, 2 | OWN}, 0, 0, -1, 0},
     {M10(0x01050900u), T_COUNT10, 16, 24, 0x21, "MM10 countdown bomb", 0x7F, 4, -3, {0, 1, 0, 0}, 0, 0, -1, 0},   /* (01050900-F: type_of) */
     {M10(0x01050910u), T_COUNTS10, 24, 16, 0x21, "MM10 countdown bomb (on a wall)", 0x7F, 4, 0, {0, 1, 0, 0}, 0, 0, -1, 0},   /* (01050910-F) */
@@ -190,7 +191,15 @@ static void ai_tier10(Obj *o)
  * such he jumps ($480, + $40 a frame; frame 3) and waits 30; and when Mega Man jumps within 32 px of him, three times in a row at
  * most. Four shots on the shield, within 19 frames, knock it off (it falls behind him: $200, up $300) for good.
  * phase JX_*; timer; aux: bits 0-1 volleys, 2-3 jumps in a row, 4-6 shots on the shield, 7 it is gone; vx: frames left for them. */
-enum { JX_INIT, JX_WAIT, JX_SHOOT, JX_JUMP, JX_LOSE, JX_BULLET = 0x80, JX_SHIELD };
+enum { JX_INIT, JX_WAIT, JX_SHOOT, JX_JUMP, JX_LOSE, JX_STAND, JX_LEAP, JX_BULLET = 0x80, JX_SHIELD };
+/* [E10] 01020001 JUMP_MG_JOE (Endless Attack, one): starts in state 5 ($80039E00, $8003A6E8): stands facing Mega Man; within 48 px of him three leaps at
+ * his x, 24, 24 and 48 px high (state 6, $8003A7F8), not his height: one hop of 16 px. timer: 128 + the leap's speed / 4. */
+static void joe_leap10(Obj *o, int high)
+{
+    int root = 0; while ((root + 1) * (root + 1) <= 2 * 0x40 * high * 256) ++root;
+    const int dx = player_x() - px(o->x);
+    o->vy = -root; o->timer = 128 + (high > 16 && abs(dx) <= 48 ? dx * 256 / (2 * root / 0x40) / 4 : 0); o->phase = JX_LEAP;
+}
 static void ai_joe10(Obj *o)
 {
     if (o->phase == JX_BULLET) { shot_box(o, 2, 12, 5); en_hold(o, 6); o->x += o->right ? 0x300 : -0x300; return; }
@@ -201,8 +210,8 @@ static void ai_joe10(Obj *o)
         if (en_offscreen(o)) o->fate = 2;
         return;
     }
-    if (o->phase == JX_INIT) { settle(o); en_face_player(o); o->phase = JX_WAIT; o->timer = 40; o->aux = 0; o->vx = 0; }
-    const int bare = o->aux & 0x80 ? 1 : 0, up = !bare && (o->phase == JX_WAIT || o->phase == JX_JUMP);
+    if (o->phase == JX_INIT) { settle(o); en_face_player(o); o->phase = JX_WAIT; o->timer = 40; o->aux = 0; o->vx = 0; const int i = placed(o); if (i >= 0 && param(o, i) == 1) o->phase = JX_STAND; }
+    const int bare = o->aux & 0x80 ? 1 : 0, up = !bare && (o->phase == JX_WAIT || o->phase == JX_JUMP || o->phase == JX_STAND || o->phase == JX_LEAP);
     int volleys = o->aux & 3, jumps = o->aux >> 2 & 3, hits = o->aux >> 4 & 7;
     box(o, 1, 3, 20, 24);
     if (o->vx && !--o->vx) hits = 0;
@@ -238,9 +247,25 @@ static void ai_joe10(Obj *o)
         if (feet(o) >= 29 && o->vy < 0 && wall(o, px(o->x), feet(o) - 29)) { set_feet(o, ((feet(o) - 29) | 15) + 30); o->vy = 0; }
         if (o->vy > 0 && floor_at(o, px(o->x))) { o->phase = JX_WAIT; o->timer = 30; volleys = 0; o->vy = 0; }
         break;
+    case JX_STAND:                                       /* (jumps: the leaps left) */
+        en_hold(o, bare ? 8 : 0); en_face_player(o);
+        if (abs(x - px(o->x)) <= 48) { jumps = 2; joe_leap10(o, 24); }
+        else if (abs(player_feet() - feet(o)) > 1) { jumps = 0; joe_leap10(o, 16); }
+        break;
+    case JX_LEAP: {
+        en_hold(o, bare ? 9 : 3);
+        const int v = (o->timer - 128) * 4;
+        if (v && !wall(o, px(o->x) + (v > 0 ? 8 : -8), feet(o) - 14) && !wall(o, px(o->x) + (v > 0 ? 8 : -8), feet(o) - 28)) o->x += v;
+        o->y += o->vy; o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40;
+        if (feet(o) >= 29 && o->vy < 0 && wall(o, px(o->x), feet(o) - 29)) { set_feet(o, ((feet(o) - 29) | 15) + 30); o->vy = 0; }
+        if (o->vy > 0 && floor_at(o, px(o->x))) {
+            o->vy = 0; en_face_player(o);
+            if (jumps) joe_leap10(o, --jumps ? 24 : 48); else o->phase = JX_STAND;
+        }
+        break; }
     default:
         en_hold(o, 7);
-        if (!--o->timer) { o->phase = JX_WAIT; o->timer = 120; }
+        if (!--o->timer) { const int i = placed(o); o->phase = i >= 0 && param(o, i) == 1 ? JX_STAND : JX_WAIT; o->timer = 120; }
     }
     o->aux = (o->aux & 0x80) | hits << 4 | jumps << 2 | volleys;
 }

@@ -116,7 +116,7 @@ static void bulb_step(Obj *o);                            /* mm6_e10_mini.h: fou
 static void ai_boone10(Obj *o)
 {
     if (o->phase >= 0x80) { bulb_step(o); return; }
-    if (!o->phase) { const int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = param(o, i) & 3; o->phase = 1; }
+    if (!o->phase) { const int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = param(o, i) % 5; o->phase = 1; }
     const int t = (R(0xF3) - 64 * o->aux) & 255;
     W(O_INBOX + o->slot, 0);
     o->hidden = t >= 128;

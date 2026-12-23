@@ -89,6 +89,9 @@ void mm6_weapons_set_mm9(int mask);
  * Spike, 61 Commando Bomb, 62 Thunder Wool, 63 Rebound Striker, 64 Wheel Cutter, 65 Solar Blaze. The mask of its bosses whose
  * weapon is won (bit = stage slot; save file byte 116, mm6_save.c) */
 #define MM6_WEAPONS_MM10_FIRST 58
+/* [MM10] the DLC's (mm6_wpn10c.c), + special stage: 66 Mirror Buster (Enker), 67 Screw Crusher (Punk), 68 Ballade Cracker (Ballade).
+ * Owned by the stages' clears, any character's (mm6_bosses_special10, mm6_char_other_special10): nothing of their own in the save */
+#define MM6_WEAPONS_DLC10_FIRST 66
 int mm6_weapons_mm10(void);
 void mm6_weapons_set_mm10(int mask);
 /* MM1 item $42 touched (the Magnet Beam pickup object, mm6_enemies.c): owned

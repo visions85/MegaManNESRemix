@@ -77,7 +77,7 @@ static const Weak k_weak[MM6_WEAK_BOSSES] = {
 static int game_of(int k)
 {
     return k >= 1 && k <= 8 ? 2 : k >= 9 && k <= 16 ? 3 : k >= 23 && k <= 30 ? 4 : k >= 33 && k <= 40 ? 5 :
-           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k >= 58 && k <= 65 ? 10 : 0;
+           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k >= 58 && k <= 68 ? 10 : 0;
 }
 /* [MM9] Every boss of MM1-MM6 (Robot Masters and castles) is weak to one MM9 weapon too, with the row's themed `dmg`.
  * The pick follows the row's theme: an MM6 Wind Storm row takes Tornado Blow (54), a Plant Barrier row Jewel Satellite
@@ -173,12 +173,12 @@ int mm6_weak_hit(int stage, uint8_t v)
         return k == 51 && d == 2 && (v & 0x0F) >= 3 ? 4 : d;   /* Hornet Man: the charged bazooka 4 */
     }
     if (w == 0xE && is_mm10(stage) && game_of(mm6_weapons_selected()) == 10) {   /* MM10's own weapon: MM10's table ($802EAEA0), by stage slot and weapon - 58 */
-        static const uint8_t k_dmg10[8][8] = {
-            /*              Blade Shield Spike Bomb Wool Striker Wheel Blaze (Spike: its ice, Bomb: its blast, Wool: its lightning) */
-            /* Blade    */ {1, 1, 1, 5, 1, 1, 1, 1}, /* Pump     */ {1, 1, 1, 2, 5, 1, 1, 1},
-            /* Chill    */ {1, 1, 1, 1, 1, 1, 1, 3}, /* Commando */ {1, 1, 1, 1, 1, 1, 4, 1},
-            /* Sheep    */ {1, 1, 1, 1, 1, 3, 1, 1}, /* Strike   */ {4, 1, 1, 1, 1, 1, 2, 1},
-            /* Nitro    */ {1, 1, 5, 2, 2, 1, 1, 1}, /* Solar    */ {1, 6, 1, 1, 1, 1, 1, 1}};
+        static const uint8_t k_dmg10[8][11] = {   /* (the last three: the DLC's, 66-68) */
+            /*              Blade Shield Spike Bomb Wool Striker Wheel Blaze, Mirror Screw Cracker (Spike: its ice, Bomb: its blast, Wool: its lightning) */
+            /* Blade    */ {1, 1, 1, 5, 1, 1, 1, 1, 1, 1, 1}, /* Pump     */ {1, 1, 1, 2, 5, 1, 1, 1, 2, 2, 1},
+            /* Chill    */ {1, 1, 1, 1, 1, 1, 1, 3, 1, 2, 1}, /* Commando */ {1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1},
+            /* Sheep    */ {1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1}, /* Strike   */ {4, 1, 1, 1, 1, 1, 2, 1, 2, 1, 1},
+            /* Nitro    */ {1, 1, 5, 2, 2, 1, 1, 1, 1, 1, 1}, /* Solar    */ {1, 6, 1, 1, 1, 1, 1, 1, 4, 1, 1}};
         const int s10 = stage - MM10_FIRST, k = mm6_weapons_selected() - 58, p = v & 0x0F;
         if ((k == 2 && p < 3) || (k == 4 && p < 4)) return 1;      /* the flying spike, the cloud */
         if (k == 3 && p < 4) return s10 == 0 ? 2 : 1;              /* the bomb itself */

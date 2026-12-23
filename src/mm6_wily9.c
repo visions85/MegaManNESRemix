@@ -164,7 +164,7 @@ void mm6_wily9_frame(void)
 static int on_boss_show(uint16_t addr)
 {
     (void)addr;
-    return s_on && !cyc_mod_isolated() && (mm6x_is_wily9(cur()) || mm6x_is_spec9(cur()) || mm6x_is_end9(cur()) || mm6x_is_wily10(cur())) && R(0x51) == 0;   /* RTS */
+    return s_on && !cyc_mod_isolated() && (mm6x_is_wily9(cur()) || mm6x_is_spec9(cur()) || mm6x_is_end9(cur()) || mm6x_is_wily10(cur()) || mm6x_is_spec10(cur()) || mm6x_is_end10(cur())) && R(0x51) == 0;   /* RTS */
 }
 
 /* ---- savestate -------------------------------------------------------------------------------- */
