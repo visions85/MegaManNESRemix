@@ -52,7 +52,8 @@
  * "-2" / "-3" before ".progress". The title's CONTINUE (shown when any slot holds a save) and NEW GAME open
  * mm6_options.c's slot screen: each slot's bosses beaten (of 46) or EMPTY; CONTINUE starts on the newest
  * save and skips empty slots, NEW GAME on the first empty slot and asks before overwriting a used one.
- * Headless runs (QA routes) skip the screen and use slot MM6_SLOT (default 1); MM6_SLOT_SCREEN=1 shows it.
+ * [PSEL] After the slot MM10's PLAYER SELECT asks who plays (mm6_psel.c); BACK there: the slots again.
+ * Headless runs (QA routes) skip both and use slot MM6_SLOT (default 1); MM6_SLOT_SCREEN=1 shows them.
  * Older files still load: version 1 (one mask byte: MM2 bosses only),
  * version 2 (two mask bytes: MM2 + MM3), version 3 (three: + MM4) and
  * version 4 (four, no letters), version 5 (no W / M tanks), version 6 (no collected tanks),
@@ -79,6 +80,8 @@
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_save.h"
 #include "mm6_options.h"
+#include "mm6_bass.h"
+#include "mm6_psel.h"
 #include "mm6_bosses.h"
 #include "mm6_weapons.h"
 #include "mm6_menu_theme.h"
@@ -184,7 +187,8 @@ static const char *slot_path(int n)
 }
 static const char *path(void) { return slot_path(s_slot); }
 const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
-/* settings of the remix's own that hold for every slot ("weapon-sort 1"), beside the save */
+static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
+/* settings of the remix's own that hold for every slot ("weapon-sort 1", "players 3"), beside the save */
 static const char *settings_path(void)
 {
     static char out[1100];
@@ -202,6 +206,7 @@ void mm6_save_settings_load(void)
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "weapon-sort %d", &v) == 1) mm6_weapons_menu_view(v < 0 ? 0 : v);
+        else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
             for (int i = 0; i < 3; ++i) mm6_menu_theme.rgb[i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
@@ -216,6 +221,7 @@ void mm6_save_settings_store(void)
     if (!f) return;
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
+    if (s_players > 1) fprintf(f, "players %d\n", s_players);
     fclose(f);
 }
 static uint8_t sum(const uint8_t *b, int n)
@@ -269,6 +275,22 @@ static int slot_line(int n, char *out, size_t cap)
     for (int i = 0; i < 38; ++i) count += (int)(mask >> i & 1);
     snprintf(out, cap, "%d/46 BOSSES", count);
     return 1;
+}
+/* [PSEL] the characters PLAYER SELECT offers: Mega Man, and who was bought in the shop or has played in any slot (user,
+ * 2026-12-23); kept in the settings, so a slot begun anew takes nobody away. Without the shop (MM9's files) everyone. */
+static int players_open(void)
+{
+    uint8_t b[SAVE_BYTES];
+    int m = s_players | 1 << MM6_CHAR_MEGA;
+    for (int n = 1; n <= MM6_SAVE_SLOTS; ++n) {
+        if (!read_slot(n, b, NULL, NULL)) continue;
+        if (b[172] & MM6_SHOP_PROTO) m |= 1 << MM6_CHAR_PROTO;
+        if (b[172] & MM6_SHOP_BASS) m |= 1 << MM6_CHAR_BASS;
+        m |= mm6_char_played(b + 59, b + 115, b + 118, b + 176, s_file_version < 27);
+    }
+    if (m != 1 && m != s_players) { s_players = (uint8_t)m; mm6_save_settings_store(); }
+    if (!mm6_shop_ready()) m |= 1 << MM6_CHAR_PROTO | 1 << MM6_CHAR_BASS;
+    return mm6_bass_ready() ? m : m & ~(1 << MM6_CHAR_BASS);
 }
 #ifdef _WIN32
 #define slot_mtime(p) 0
@@ -433,6 +455,40 @@ void mm6_save_title_menu(int *rows, int *row)
 int mm6_title_sfx(uint8_t id);        /* mm6_title.c: another game's title plays its own menu sounds */
 int mm6_title_input_blocked(void);    /* mm6_title.c: another game's intro is playing */
 static void title_sfx(uint8_t id) { if (!mm6_title_sfx(id)) W(0x00DC, id); }
+static void start_game(void)
+{
+    W(0x05B1, s_slot_continue);                            /* CONTINUE: the password entry (3F:F2C2) */
+    W(0x0042, PAD_START);
+}
+/* the slot screen (mm6_options.c), the cursor on slot `at` (0: CONTINUE the latest save, NEW GAME the first empty slot) */
+static void show_slots(int at)
+{
+    char lines[MM6_SAVE_SLOTS][24];
+    unsigned used = 0;
+    long newest = -1;
+    int start = 0;
+    for (int n = 1; n <= MM6_SAVE_SLOTS; ++n) {
+        if (slot_line(n, lines[n - 1], sizeof lines[0])) {
+            used |= 1u << (n - 1);
+            long t = slot_mtime(slot_path(n));
+            if (s_slot_continue && t > newest) { newest = t; start = n; }
+        } else if (!s_slot_continue && !start) start = n;
+    }
+    const char *texts[MM6_SAVE_SLOTS] = {lines[0], lines[1], lines[2]};
+    W(0x0042, 0);
+    mm6_options_show_slots(s_slot_continue, texts, used, at ? at : start ? start : 1);
+}
+/* [PSEL] the slot is chosen: who plays? (mm6_psel.c; user, 2026-12-23: each time, for NEW GAME and CONTINUE) 0: not asked */
+static int show_players(void)
+{
+    uint8_t b[SAVE_BYTES];
+    if (!mm6_psel_wanted()) return 0;
+    const int mask = players_open(), who = s_slot_continue && read_slot(s_slot, b, NULL, NULL) ? b[59] : MM6_CHAR_MEGA;
+    if (mm6_psel_ready()) { mm6_psel_open(who, mask); return 1; }
+    if (!(mask & ~(1 << MM6_CHAR_MEGA))) return 0;         /* a list of one */
+    mm6_options_show_players(mask, who < MM6_CHARS && mask >> who & 1 ? who : MM6_CHAR_MEGA);
+    return mm6_options_open();
+}
 /* 3E:CEB9, every title frame after the input is read: the menu's own cursor, and the OPTIONS screen */
 static int on_title_input(uint16_t addr)
 {
@@ -446,11 +502,19 @@ static int on_title_input(uint16_t addr)
         mm6_options_title_frame(pressed);
         if (!mm6_options_open()) W(0x04CD, ROW_TOP + ROW_STEP * s_row);   /* back on the title */
         const int picked = mm6_options_slot_taken();
-        if (picked) {                                      /* the slot screen chose: MM6 starts the game */
+        const int player = mm6_options_player_taken();
+        if (picked) {                                      /* the slot screen chose: who plays, then MM6 starts the game */
             s_slot = picked;
-            W(0x05B1, s_slot_continue);                    /* CONTINUE: the password entry (3F:F2C2) */
-            W(0x0042, PAD_START);
-        }
+            if (!show_players()) start_game();
+        } else if (player > MM6_CHARS) show_slots(s_slot); /* [PSEL] BACK */
+        else if (player) { mm6_psel_pick(player - 1); start_game(); }
+        return 0;
+    }
+    if (mm6_psel_is_open()) {                              /* [PSEL] */
+        W(0x0042, 0);
+        const int done = mm6_psel_frame(pressed);
+        if (done > 0) start_game();
+        else if (done < 0) show_slots(s_slot);
         return 0;
     }
     const int rows = s_menu ? 3 : 2, options = rows - 1;
@@ -469,20 +533,7 @@ static int on_title_input(uint16_t addr)
             W(0x05B1, s_slot_continue);
             return 0;                                      /* MM6 starts it */
         }
-        char lines[MM6_SAVE_SLOTS][24];
-        unsigned used = 0;
-        long newest = -1;
-        int start = 0;
-        for (int n = 1; n <= MM6_SAVE_SLOTS; ++n) {
-            if (slot_line(n, lines[n - 1], sizeof lines[0])) {
-                used |= 1u << (n - 1);
-                long t = slot_mtime(slot_path(n));
-                if (s_slot_continue && t > newest) { newest = t; start = n; }   /* CONTINUE: the latest save */
-            } else if (!s_slot_continue && !start) start = n;                   /* NEW GAME: the first empty one */
-        }
-        const char *texts[MM6_SAVE_SLOTS] = {lines[0], lines[1], lines[2]};
-        W(0x0042, 0);
-        mm6_options_show_slots(s_slot_continue, texts, used, start ? start : 1);
+        show_slots(0);
         return 0;
     }
     if (pressed & (PAD_UP | PAD_DOWN)) {
@@ -699,6 +750,13 @@ static int on_select(uint16_t addr)
 {
     (void)addr;
     if (s_pending) { W(0x06A1, s_etanks); mm6_tanks_set_counts(s_wtanks, s_mtanks); s_pending = 0; }
+    const int who = mm6_psel_take();                       /* [PSEL] the save is loaded, or the new game's state is clear */
+    if (who >= 0) {
+        mm6_char_set(who);
+        const int open = mm6_shop_ready() ? players_open() : 0;
+        for (int c = 1; c < MM6_CHARS; ++c)                /* bought once is bought in every slot: the shop does not sell them again */
+            if (open >> c & 1) mm6_shop_give(c == MM6_CHAR_BASS ? MM6_SHOP_BASS : MM6_SHOP_PROTO);
+    }
     return 0;
 }
 

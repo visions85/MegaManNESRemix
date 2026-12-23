@@ -43,7 +43,7 @@ Two rows (used up / kept), scrolling right, six shown. New:
 | Step Booster (MM8) | 300 (user) | ladders twice as fast; all characters |
 | Tank Charger | 200 (user) | health picked up at full health fills a new E-tank: 28 units a tank, with MM6's pause and refill sound; stops at 9 tanks |
 | Blue Hair | 20 (ours) | no helmet, blue hair |
-| Proto Man, Bass | 300 each (ours) | must be bought before SELECT on the centre icon offers them; a save that already played one keeps him |
+| Proto Man, Bass | 300 each (ours) | must be bought before PLAYER SELECT offers them (`mm10/PLAYER_SELECT.md`), once for all save slots; a save that already played one keeps him |
 
 Save version 26 (173 bytes): what is owned, apart from what is on. Older saves load.
 

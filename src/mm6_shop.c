@@ -80,8 +80,8 @@ static const struct { uint16_t price; uint8_t icon; const char *name, *what[2]; 
     {20, 14, "BOOK OF HAIRSTYLES", {"A LOOK WITHOUT THE HELMET.", "WORN IN EVERY STAGE."}},
     {200, 0, "TANK CHARGER", {"HEALTH YOU DO NOT NEED", "FILLS A NEW ENERGY TANK."}},      /* the user's (2026-12-22), no game's */
     {20, 14, "BLUE HAIR", {"NO HELMET AND BLUE HAIR.", "WORN IN EVERY STAGE."}},
-    {300, 0, "PROTO MAN", {"PLAY AS HIM. PRESS SELECT ON", "THE FACE OF THE STAGE SELECT."}},
-    {300, 0, "BASS", {"PLAY AS HIM. PRESS SELECT ON", "THE FACE OF THE STAGE SELECT."}},
+    {300, 0, "PROTO MAN", {"PLAY AS HIM. PICK HIM WHEN", "YOU START OR CONTINUE."}},
+    {300, 0, "BASS", {"PLAY AS HIM. PICK HIM WHEN", "YOU START OR CONTINUE."}},
 };
 /* [BASS] MM10's shop with him: lists $80678FC8 (which), $80678FB8 (screws); icon: a motion of its set $7F, or -1 the one above */
 static const struct { uint8_t item; uint16_t price; int8_t icon; const char *name, *what[2]; } k_bass[] = {

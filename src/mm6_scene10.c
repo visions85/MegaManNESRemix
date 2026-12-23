@@ -13,6 +13,7 @@
 #include "mm6_scene10.h"
 #include "mm6_scene10_int.h"
 #include "mm6_music10.h"
+#include "mm6_psel.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
 #include "mm6_shop.h"
@@ -86,6 +87,7 @@ static void load_title(const char *dir)
 int mm6_scene10_load(const char *dir)
 {
     load_title(dir);
+    mm6_psel_load(dir);                                              /* [PSEL] */
     uint8_t *d[FILES] = {0};
     int ok = 1;
     for (int i = 0; ok && i < FILES; ++i) {                          /* exactly the files known: no other checks of them are needed */

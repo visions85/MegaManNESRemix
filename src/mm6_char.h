@@ -14,7 +14,7 @@ int mm6_char_any_end(int game);
 int mm6_char_who(void);                   /* MM6_CHAR_*: who plays */
 int mm6_char_proto(void);                 /* 1: Proto Man plays */
 int mm6_char_bass(void);                  /* 1: Bass plays */
-int mm6_char_open(int who);               /* he may be chosen: bought in the shop, or a save has him under way already */
+int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, int old_records);   /* [PSEL] a save's bytes: bit n = character n has played in it */
 void mm6_char_set(int who);               /* swaps the clears when it changes (between stages only) */
 uint64_t mm6_char_other_beaten(void);     /* the other characters' crossover bosses beaten (mm6_bosses mask) */
 uint8_t mm6_char_other_beaten9(void);     /* ...and MM9's, all versions */

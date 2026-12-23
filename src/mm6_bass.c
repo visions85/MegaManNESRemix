@@ -151,22 +151,6 @@ static uint32_t own_color(unsigned set, int c)
     const unsigned v = be16(f + at);
     return 0xFF000000u | (v >> 11) * 255 / 31 << 16 | (v >> 6 & 31) * 255 / 31 << 8 | (v >> 1 & 31) * 255 / 31;
 }
-/* the character select's portraits (sets $56, $57), the 32 x 32 px round the face */
-static uint32_t s_icon[2][32 * 32];
-static void icon_dot(void *ctx, int x, int y, int c)
-{
-    const int i = *(int *)ctx;
-    if (x >= 0 && x < 32 && y >= 0 && y < 32 && !s_icon[i][y * 32 + x]) s_icon[i][y * 32 + x] = own_color(MM6_EN9X_SET10 | (0x56u + (unsigned)i), c);
-}
-const uint32_t *mm6_bass_icon(int who)
-{
-    static int done[2];
-    static const int8_t at[2][2] = {{-18, -68}, {-24, -56}};
-    int i = who == MM6_CHAR_BASS;
-    if ((who != MM6_CHAR_PROTO && !i) || !mm6_bass_ready()) return NULL;
-    if (!done[i]) done[i] = plot(MM6_EN9X_SET10 | (0x56u + (unsigned)i), 0, -at[i][0], -at[i][1], 0, icon_dot, &i) > 0 ? 1 : -1;
-    return done[i] == 1 ? s_icon[i] : NULL;
-}
 enum { PORT = 160 };                                                /* the whole portrait: 127 x 165 px, cut to its size */
 static uint32_t s_port[PORT * 176], s_ported[PORT * 176];
 static void port_dot(void *ctx, int x, int y, int c)

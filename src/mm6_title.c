@@ -35,6 +35,7 @@
 #include "mm6_crossover.h"
 #include "mm6_music.h"
 #include "mm6_options.h"
+#include "mm6_psel.h"
 #include "mm6_scene4.h"
 #include "mm6_title2.h"
 #include "mm6_title13.h"
@@ -205,7 +206,7 @@ static int host_title_frame(void)
         if (dbg()) fprintf(stderr, "[title] frame %u: game %d's title runs\n", (unsigned)cyc_ring_frame, T.game);
     }
     cyc_mod_poke(0x05DF, 6); cyc_mod_poke(0x05F6, 0x40);      /* MM6's demo timer held */
-    if (mm6_options_open()) { host_pause(); return 1; }
+    if (mm6_options_open() || mm6_psel_is_open()) { host_pause(); mm6_psel_overlay(); return 1; }   /* [PSEL] (MM9's and MM10's pause turns it off) */
     const uint8_t pad = cyc_mod_peek(0x0042), held = cyc_mod_peek(0x0040);
     if (T.game == 4) mm6_scene4_title_frame(pad, held);
     if (T.game == 2) mm6_title2_frame(held);

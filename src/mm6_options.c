@@ -173,7 +173,7 @@ typedef struct {
     uint8_t chr[CHR_BYTES], nt[NT_BYTES], pal[PAL_BYTES];
     uint8_t spr_chr[SPR_BYTES], spr_pal[PAL_BYTES];
     /* the save slot screen (mm6_options_show_slots): row 1-3 the slots, 4 BACK */
-    uint8_t slots;                       /* 1 while the screen is the slot screen, not OPTIONS */
+    uint8_t slots;                       /* 1 while the screen is the slot screen, not OPTIONS; [PSEL] 2 the list of players */
     uint8_t slot_continue, slot_used;    /* opened by CONTINUE; bit n-1: slot n has a save */
     uint8_t confirm;                     /* NEW GAME on a used slot: A again overwrites it */
     uint8_t taken;                       /* the slot chosen, for mm6_options_slot_taken (0 none) */
@@ -550,18 +550,19 @@ static void show_glyphs(void)
 }
 
 enum { SLOT_ROW0 = 7, SLOT_STEP = 4, SLOT_LABEL = 6, SLOT_TEXT = 15, SLOT_BACK = 4 };
-static int slot_live(int row) { return row == SLOT_BACK || !S.slot_continue || (S.slot_used >> (row - 1) & 1); }
+static int slot_live(int row) { return row == SLOT_BACK || (S.slots < 2 && !S.slot_continue) || (S.slot_used >> (row - 1) & 1); }
 static void draw_slots(void)
 {
     uint8_t nt[NT_BYTES] = {0};
     char head[32];
     if (S.confirm) snprintf(head, sizeof head, "OVERWRITE SLOT %d? PRESS A", S.row);
-    else snprintf(head, sizeof head, "%s", S.slot_continue ? "CONTINUE" : "NEW GAME");
+    else snprintf(head, sizeof head, "%s", S.slots == 2 ? "PLAYER SELECT" : S.slot_continue ? "CONTINUE" : "NEW GAME");
     put_text(nt, HEAD_ROW + 1, (32 - (int)strlen(head)) / 2, head);
     set_palette_row(nt, HEAD_ROW + 1, 2);
     for (int n = 1; n <= SLOT_BACK; ++n) {
         int row = SLOT_ROW0 + SLOT_STEP * (n - 1);
         if (n == SLOT_BACK) put_text(nt, row, SLOT_LABEL, "BACK");
+        else if (S.slots == 2) put_text(nt, row, SLOT_LABEL, S.slot_text[n - 1]);
         else {
             char label[8];
             snprintf(label, sizeof label, "SLOT %d", n);
@@ -730,6 +731,19 @@ void mm6_options_show_slots(int from_continue, const char *const text[3], unsign
     set_palette();
     draw();
 }
+/* [PSEL] the players as a list (mm6_psel.c's screen needs MM10's files): bit n of mask: character n; row SLOT_BACK or B: back */
+static int s_player;                         /* what it chose: 1-3 the character + 1, SLOT_BACK, 0 nothing */
+void mm6_options_show_players(int mask, int who)
+{
+    static const char *const k_name[3] = {"MEGA MAN", "PROTO MAN", "BASS"}, *text[3];
+    for (int i = 0; i < 3; ++i) text[i] = mask >> i & 1 ? k_name[i] : "";
+    mm6_options_show_slots(1, text, (unsigned)mask, who + 1);
+    if (!S.open) return;
+    S.slots = 2;
+    s_player = 0;
+    draw();
+}
+int mm6_options_player_taken(void) { const int n = s_player; s_player = 0; return n; }
 int mm6_options_slot_taken(void)
 {
     int n = S.taken;
@@ -794,6 +808,7 @@ static void turn_page(int step)
 static void slot_frame(uint8_t pressed)
 {
     if (pressed & PAD_B || (pressed & (PAD_A | PAD_START) && S.row == SLOT_BACK)) {
+        if (S.slots == 2) s_player = SLOT_BACK;               /* [PSEL] */
         W(0x00DC, SFX_OK);
         close_screen();
         return;
@@ -814,10 +829,10 @@ static void slot_frame(uint8_t pressed)
             draw();
             return;
         }
-        int n = S.row;
+        int n = S.row, players = S.slots == 2;
         W(0x00DC, SFX_OK);
         close_screen();
-        S.taken = (uint8_t)n;
+        if (players) s_player = n; else S.taken = (uint8_t)n;
     }
 }
 void mm6_options_title_frame(uint8_t pressed)
@@ -968,7 +983,7 @@ static int ss_header(const uint8_t *in, int len)
     if (len == 2 + SS_BODY && in[0] == 1) return 2;
     if (len == 3 + SS_BODY && in[0] == 2 && in[2] < PAGE_CONTROLS) return 3;
     if (len == SS_V3 && in[0] == 3 && in[2] < PAGES && in[3] < 2) return 4;
-    if (((len == SS_V4 && in[0] == 4) || (len == SS_V5 && in[0] == 5 && in[SS_V4] <= 9 && in[SS_V4 + 2] < 3)) && in[2] < PAGES && in[3] < 2 && in[SS_V3] <= 1 && in[SS_V3 + 1] <= 1 && in[SS_V3 + 3] <= 1) return 5;
+    if (((len == SS_V4 && in[0] == 4) || (len == SS_V5 && in[0] == 5 && in[SS_V4] <= 9 && in[SS_V4 + 2] < 3)) && in[2] < PAGES && in[3] < 2 && in[SS_V3] <= 2 && in[SS_V3 + 1] <= 1 && in[SS_V3 + 3] <= 1) return 5;
     return 0;
 }
 static int ss_valid(const uint8_t *in, int len)
