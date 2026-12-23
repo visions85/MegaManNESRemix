@@ -34,6 +34,7 @@
  *   MM2 enemies and bosses; MM6 Robot Masters / fortress bosses take 1 (read
  *   overrides of their id-E table entries, installed with the crossover). */
 #include "mm6_weapons.h"
+#include "mm6_stats.h"
 #include "mm6_weak.h"
 #include "mm6_weapons_ai.h"
 #include "mm6_bosses.h"
@@ -735,6 +736,7 @@ static int on_fire(uint16_t addr)
     for (int s = 1; s <= 7; ++s)                                /* a slot he took (or killed) stays his */
         if ((hid >> s & 1) && !R(O_TYPE + s) && R(S_KIND + s - 1) && (f_mask >> s & 1)) W(O_TYPE + s, CARRIER);
     if (fired) {                                                /* 38:8615 + E55D */
+        mm6_stats_fired(k);
         wpn_can_shoot();
         W(0x97, 0x10); W(0x98, 0x18); W(0x9E, 0);
         if (R(0x96) < 0x80) player_frameset(R(0x96));

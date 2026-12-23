@@ -16,6 +16,7 @@
  * State: savestate record "mm6.end9"; the record in save version 21.
  * QA: MM6_END9_SEED=n the random numbers' start; MM6_END9_WARP=n take the teleporter n frames into each stage (MM6_END9_STAGES=m: die in the m-th); MM6_END9_BOSS_HP=n an arena's Robot Master's energy; MM6_END9_LEVEL=n the level; MM6_END9_TRACE=1. */
 #include "mm6_end9.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_enemies.h"
@@ -148,6 +149,7 @@ int mm6_end9_start(void)
 {
     if (!mm6_end9_there()) return -1;
     begin_run(-1);
+    mm6_stats_add(STAT_ENDLESS, 1);
     return FIRST + S.next;
 }
 

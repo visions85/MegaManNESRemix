@@ -11,6 +11,7 @@
  * - It goes when another weapon is selected.
  * State: Shot.phase (FORM, HELD, THROWN), Shot.timer = age. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 
 #define K 37
 enum { FORM = 0, HELD = 1, THROWN = 2 };
@@ -33,6 +34,7 @@ static int fire(int k)
     int x, y;
     wpn_player_pos(&x, &y);
     if (wpn_spawn(k, K_FORM, x, y, wpn_player_right(), 0xE2, wpn_hitbox(48, 48), 1, 1) < 0) return 0;
+    mm6_stats_use(k);
     return 0;
 }
 

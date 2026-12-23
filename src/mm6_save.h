@@ -10,6 +10,8 @@
 int mm6_save_set_path(const char *path);
 /* save slots: slot 1 is that file, slots 2 and 3 add "-2" / "-3" before ".progress" */
 #define MM6_SAVE_SLOTS 3
+const char *mm6_save_slot_path(int slot);   /* its file; NULL without one (a headless run). The stats are beside it */
+int mm6_save_newest(void);                  /* the slot saved last, 1 without a save */
 void mm6_save_register(void);
 void mm6_save_enable(int on);
 /* write the save now (no-op when saves are off or have no path) */

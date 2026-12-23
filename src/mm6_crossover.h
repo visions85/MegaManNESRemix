@@ -417,6 +417,7 @@ int mm6_crossover_set_dump(const char *path);
  * k - 32, 38-43 MM2 Wily 1-6) or stock Blizzard Man (-1). The select page calls this. */
 int mm6_crossover_choose(int k);
 int mm6_crossover_current(void);
+const char *mm6_crossover_stage_name(int k);   /* "wood", "wily3-1" (as --mm2-stage takes it) */
 int mm6_crossover_menu(void);               /* the pause menu's colours are loaded: the stages' own wait (mm6x*_frame) */
 /* 1 while MM6's stage slot holds an MM1 or MM2 crossover stage: those games show the left 8 px, MM3-MM6 clip them */
 int mm6_crossover_left_column(void);

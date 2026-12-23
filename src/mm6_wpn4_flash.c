@@ -14,6 +14,7 @@
  * frames, when another weapon is selected, or with the object (death, scene;
  * mm6_weapons.c clears W_FROZEN 2 without it). */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 
 enum { PELLET = 0, CTRL = 1 };            /* Shot.phase */
 #define STOP_FRAMES 300
@@ -30,6 +31,7 @@ static int fire(int k)
         if (s < 0) return 0;
         wpn_set_speed(s, right ? 0x433 : -0x433, 0);
         WSOUND(4, 0x21, 0x23);
+        mm6_stats_pellet();
         return 1;
     }
     if (!wpn4_can_pay(k, 4)) return 0;

@@ -1755,3 +1755,64 @@ id = "mm6.wpn.menu-forms"
 addr = 0x9397
 length = 8
 crc32 = 0x1A83C42A
+
+# [ST] game stats (mm6_stats.c): observers in bank $38, one where each thing counted happens
+[[mod_function_hook]]
+id = "mm6.stats.shot"
+addr = 0x8615
+length = 8
+crc32 = 0x1F940EA4
+
+[[mod_function_hook]]
+id = "mm6.stats.beat"
+addr = 0x85C3
+length = 8
+crc32 = 0x9335E618
+
+[[mod_function_hook]]
+id = "mm6.stats.hurt"
+addr = 0x8F89
+length = 8
+crc32 = 0xA5A84273
+
+[[mod_function_hook]]
+id = "mm6.stats.dying"
+addr = 0x8E67
+length = 8
+crc32 = 0x52C62C1D
+
+[[mod_function_hook]]
+id = "mm6.stats.pit"
+addr = 0x8F05
+length = 8
+crc32 = 0x534D09D3
+
+[[mod_function_hook]]
+id = "mm6.stats.spikes-floor"
+addr = 0x8A8D
+length = 8
+crc32 = 0xE3CB2CFB
+
+[[mod_function_hook]]
+id = "mm6.stats.spikes-side"
+addr = 0x8B03
+length = 8
+crc32 = 0xC37B2873
+
+[[mod_function_hook]]
+id = "mm6.stats.crush"
+addr = 0x8836
+length = 8
+crc32 = 0x26C4A80B
+
+[[mod_function_hook]]
+id = "mm6.stats.jump"
+addr = 0x80D7
+length = 8
+crc32 = 0x30F09231
+
+[[mod_function_hook]]
+id = "mm6.stats.slide"
+addr = 0x828A
+length = 8
+crc32 = 0x9868B198

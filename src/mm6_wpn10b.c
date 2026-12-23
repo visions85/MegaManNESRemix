@@ -21,6 +21,7 @@
  * shards' speeds are by eye; the arcs leave out the enemy that split the ball. The Copy Robot (wpn_foe) cannot use 59, 61, 62 and
  * 64: their pictures are drawn for Mega Man's side only, or they need his buttons. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
 #include "mm6_crossover.h"                            /* walls that bombs break */
@@ -124,6 +125,7 @@ static int shield_fire(int k)
         if (R(O_PHASE + s) || R(WS_AGE) < 72) return 0;
         W(O_PHASE + s, 1);
         PLAY(SE10_W_SHIELD_THROW, SE9_JEWEL, 0x23);
+        mm6_stats_same();
         return 1;
     }
     if (wpn_energy(k) < 0) return 0;

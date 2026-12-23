@@ -17,6 +17,7 @@
  * Differences: the boxes are MM6's nearest; a fractional cost is taken every second shot. The Copy Robot (wpn_foe) cannot use
  * 54 and 55: their pictures are drawn for Mega Man's side only. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"                                     /* [MM9] MM2 Crash Bomber walls */
 #include <math.h>
@@ -298,6 +299,7 @@ static int jewel_fire(int k)
         if (R(O_PHASE + s)) return 0;
         W(O_PHASE + s, 1); wpn_set_speed(s, wpn_player_right() ? 0x300 : -0x300, 0);
         PLAY(SE9_JEWEL, 0x23);
+        mm6_stats_same();
         return 1;
     }
     int x, y;
@@ -305,6 +307,7 @@ static int jewel_fire(int k)
     if (wpn_energy(k) < 3 || wpn_spawn(k, 0, x, y + 2, 0, 0xE2, wpn_hitbox(32, 32), 1, 7) < 0) return 0;
     wpn_use(k, 4);
     PLAY(SE9_JEWEL, 0x23);
+    mm6_stats_use(k);
     return 0;                                     /* no pose */
 }
 static void jewel_shot(Shot *o)

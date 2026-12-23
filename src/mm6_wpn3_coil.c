@@ -47,6 +47,7 @@
  *   3 units, Rush shows his sprung frame, stops being solid and beams out
  *   after 60 frames: one bounce per summon. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include "mm6_proto.h"
 #include "mm6_world.h"
@@ -186,8 +187,10 @@ int mm6_rush_fire(int k)
         else { W(P_VYSUB, v); v += 0x40; W(BOOST_LO, v); W(BOOST_HI, v >> 8); }
     }
     if (!(wpn_buttons_new() & 0x40) || wpn_energy(k) <= 0 || !wpn_can_shoot()) return 0;
-    if (find_rush() < 0) { summon(k); return 0; }                 /* no pose, no sound */
-    return buster();
+    if (find_rush() < 0) { if (summon(k)) mm6_stats_use(k); return 0; }   /* no pose, no sound */
+    if (!buster()) return 0;
+    mm6_stats_pellet();
+    return 1;
 }
 
 /* ---- the object (platform(), every frame) ---------------------------------- */

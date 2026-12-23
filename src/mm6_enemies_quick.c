@@ -1,6 +1,7 @@
 /* Mega Man 2 enemies: Quick Man's and Flash Man's stages (force beams, Changkey, blackout, Shotman, Crash Bomber wall).
  * Framework and helpers: mm6_enemies_ai.h. */
 #include "mm6_enemies_ai.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include <stdlib.h>
 #include "cyc_render.h"
@@ -19,7 +20,7 @@
 #define RNG R(0xDF)
 
 static int player_dead(void) { return (int8_t)R(O_HP + 0) < 0; }
-static void kill_player(void) { if (!player_dead()) W(O_HP + 0, 0x80); }   /* MM6 runs its death */
+static void kill_player(void) { if (!player_dead()) { W(O_HP + 0, 0x80); mm6_stats_beam(); } }   /* MM6 runs its death */
 
 /* Hidden gimmicks that act on the whole room: keep them inside the camera so
  * MM6's off-screen test does not delete them before they finish. */

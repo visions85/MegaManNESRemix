@@ -29,6 +29,7 @@
  * MM6_POST_DEBUG=1 traces.
  * State: the savestate record "mm6.post" (no NES RAM claimed); nametables / CHR are PPU state. */
 #include "mm6_post.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_scene9.h"
@@ -483,6 +484,7 @@ static int quit_begin(void)
 static int on_return(uint16_t addr)
 {
     if (addr == 0xCD49 && s_quit && !cyc_mod_isolated()) return quit_begin();
+    if (!cyc_mod_isolated()) mm6_stats_post();
     end(); s_pick = 0; s_dark = 0; s_mup = s_mrow = s_quit = 0;
     return 0;
 }

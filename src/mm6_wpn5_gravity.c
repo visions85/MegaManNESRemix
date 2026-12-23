@@ -10,6 +10,7 @@
  * consumed, no pose. State: Shot.timer (frames), Shot.aux = the BG colour
  * it replaced; W_MISC/+1 = targets hit. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 
 #define LIFE 6
@@ -23,6 +24,7 @@ static int fire(int k)
     wpn_use(k, 4);
     wpn_mask_clear(W_MISC);
     WSOUND(5, 0x44, 0x58);
+    mm6_stats_use(k);
     return 0;
 }
 

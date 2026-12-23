@@ -17,6 +17,7 @@
  * MM6_ENDN_STAGES=m die in the m-th; MM6_ENDN_BOSS_HP=n; MM6_ENDN_LEVEL=n; MM6_ENDN_HP=1 nothing hurts him; MM6_ENDN_AT=xxyy where he lands; MM6_ENDN_TRACE=1;
  * MM6_ENDN_GATE=1 he lands at each segment's end, on its teleporter, which does not work (to look at it). */
 #include "mm6_endnes.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include "mm6_char.h"
 #include "mm6_save.h"
@@ -146,6 +147,7 @@ static int choose(void)
 int mm6_endnes_start(int g)
 {
     if (!mm6_endnes_there(g)) return -2;
+    mm6_stats_add(STAT_ENDLESS, 1);
     S.run = (uint8_t)g; S.live = S.warp = S.land = S.hp = S.left = S.body = S.room_at = 0;
     S.level = S.bosses = S.segs = S.boss_mask = 0;
     S.last_seg = S.last_boss = NONE;

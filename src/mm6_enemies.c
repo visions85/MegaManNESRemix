@@ -63,6 +63,7 @@
 #include "mm6_weapons.h"
 #include "mm6_tanks.h"
 #include "mm6_shop.h"
+#include "mm6_stats.h"
 #include "mm6_weak.h"
 int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header pulls in the enemy data) */
 #include "mm6_boss2w.h"
@@ -1650,6 +1651,7 @@ int en_take_hits(Obj *o)
 {
     uint8_t v = R(O_INBOX + o->slot);
     int hp = o->hp, r = take_hits(o);
+    if (r == 2) mm6_stats_kill(o->slot);
     if (s_trace && v && (r || hp != o->hp))
         fprintf(stderr, "[enemies] hit %s ($%02X) shot $%02X hp %d -> %d%s\n", o->kd->name, o->kd->type, v, hp, o->hp, r == 2 ? " killed" : "");
     return r;

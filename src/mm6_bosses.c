@@ -11,6 +11,7 @@
  * 32-37) and show the boss's weapon
  * on the weapon-get screen. */
 #include "mm6_bosses.h"
+#include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include "mm6_weapons.h"
 #include "mm6_wget.h"
@@ -65,6 +66,7 @@ static int on_record(uint16_t addr)
 {
     (void)addr;
     int k = mm2_stage();
+    mm6_stats_add(STAT_BOSSES, 1);
     if (mm6_endnes_run()) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [EN] Endless: no bit, no weapon, straight to the teleport out */
     if (k < 0) return 0;
     if (mm6x_is_wily2(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* MM2 Wily: no Robot Master bit, no weapon: $80 = straight to the teleport out (38:9162) [B] */

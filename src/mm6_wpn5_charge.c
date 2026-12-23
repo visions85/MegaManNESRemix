@@ -11,6 +11,7 @@
  * State: W_TIMER = 0 not sliding, 1 kicking, 2 sliding without a kick;
  * W_CHARGE = kick frames; W_MISC/+1 = targets hit. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 
 #define K 38
 #define DY 1                                      /* MM5's kick frames sit 1 px higher than MM6's feet */
@@ -26,6 +27,7 @@ static void draw(void)
     if (!R(W_TIMER)) {
         if (wpn_energy(K) >= 0) {
             wpn_use(K, 1);
+            mm6_stats_use(K);
             W(W_TIMER, 1); W(W_CHARGE, 0);
             wpn_mask_clear(W_MISC);
             WSOUND(5, 0x23, 0x23);

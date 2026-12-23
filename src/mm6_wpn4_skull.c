@@ -11,6 +11,7 @@
  *   Drill Man's blast; wpn4_barrier_boss_shot).
  * - It goes when another weapon is selected. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 
 static int fire(int k)
 {
@@ -19,6 +20,7 @@ static int fire(int k)
     wpn_player_pos(&x, &y);
     if (wpn_spawn(k, 0, x, y, wpn_player_right(), 0xE2, wpn_hitbox(44, 44), 1, 3) < 0) return 0;
     wpn_use(k, 2);
+    mm6_stats_use(k);
     return 0;                                          /* no pose, no sound (MM4) */
 }
 

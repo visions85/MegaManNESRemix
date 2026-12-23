@@ -65,6 +65,7 @@
  * [MM10] Version 23 adds one after them (file byte 116): MM10's weapons won (mm6_weapons_mm10: bit 0 Triple Blade).
  * [MM10] Version 24 adds six after it (file bytes 117-122, mm6_wily10.c): its castle's stages cleared, flags, rematches won, then the other character's. */
 #include "mm6_post.h"
+#include "mm6_stats.h"
 #include "mm6_wget.h"
 #include "mm6_sellook.h"
 #include "mm6_end9.h"
@@ -181,6 +182,7 @@ static const char *slot_path(int n)
     return out;
 }
 static const char *path(void) { return slot_path(s_slot); }
+const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
 /* settings of the remix's own that hold for every slot ("weapon-sort 1"), beside the save */
 static const char *settings_path(void)
 {
@@ -272,6 +274,15 @@ static int slot_line(int n, char *out, size_t cap)
 #else
 static long slot_mtime(const char *p) { struct stat st; return p && !stat(p, &st) ? (long)st.st_mtime : 0; }
 #endif
+int mm6_save_newest(void)
+{
+    uint8_t b[SAVE_BYTES];
+    long newest = -1;
+    int slot = 1;
+    for (int n = 1; n <= MM6_SAVE_SLOTS; ++n)
+        if (read_slot(n, b, NULL, NULL) && slot_mtime(slot_path(n)) > newest) { newest = slot_mtime(slot_path(n)); slot = n; }
+    return slot;
+}
 static uint8_t flip8(uint8_t v) { uint8_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint8_t)((v >> i & 1) << (7 - i)); return r; }
 static void write_save(void)
 {
@@ -325,6 +336,7 @@ static void write_save(void)
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
     b[len - 1] = sum(b, (int)len - 1);
     if (!recomp_atomic_file_store(p, b, len)) fprintf(stderr, "[save] cannot write %s\n", p);
+    mm6_stats_saved(s_slot);                                                /* [ST] */
 }
 
 /* Write the save now (mm6_wily2.c: a Wily stage reached), when saves are on. */
@@ -425,6 +437,7 @@ static int on_title_input(uint16_t addr)
     (void)addr;
     if (mm6_title_input_blocked()) { W(0x0042, 0); return 0; }
     if (s_menu < 0) return 0;
+    mm6_stats_title();
     uint8_t pressed = R(0x0042);
     if (mm6_options_open()) {
         W(0x0042, 0);
@@ -522,6 +535,7 @@ static int on_password_entry(uint16_t addr)
     if (s_file_version < 27) mm6_char_old_records();
     mm6_endnes_load(b + 182);                                          /* [EN] version 28; older: 0 */
     mm6_crossover_set_mm9_mode(0);
+    mm6_stats_load(s_slot);                                            /* [ST] */
     s_pending = 1;
     return 1;                                                              /* RTS: start from the save */
 }
@@ -674,6 +688,7 @@ static int on_new_game(uint16_t addr)
         mm6_crossover_set_mm9_mode(0);                                      /* [MM9] */
         mm6_wily5_set_progress(0, 0, 0);                                    /* [S5] */
         mm6_char_load(NULL);                                                /* [PM] */
+        mm6_stats_new();                                                    /* [ST] */
     }
     return 0;
 }

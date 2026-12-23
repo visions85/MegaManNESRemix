@@ -45,6 +45,7 @@
  *
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
 #include "mm6_options.h"
+#include "mm6_stats.h"
 #include "mm6_net.h"
 #include "mm6_save.h"
 #include "mm6_weapons.h"
@@ -79,8 +80,12 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define THEME 102          /* Row.video: the pause menu's colour, MM6's or his (mm6_menu_theme.c) */
 #define THEME_RGB 103      /* .. its red, green, blue (fallback = which): 0-255 */
 #define IS_MENU(r) ((r)->video >= SORT && (r)->video <= THEME_RGB)
+#define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
+#define STATS_PAGE 111
+#define STATS_SLOT 112
+#define IS_STATS(r) ((r)->video >= STATS_VIEW && (r)->video <= STATS_SLOT)
 #define IS_CTRL(r) ((r)->video >= CTRL_PLAYER)
-enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGES };
+enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGES };
 #define COOP "mega-man-6-usa.coop"
 
 #define MAX_CHOICES 8
@@ -98,6 +103,7 @@ typedef struct {
 #define V PAGE_VIDEO, 
 #define C PAGE_CONTROLS, 
 #define M PAGE_MENU, 
+#define T PAGE_STATS, 
 #define BUTTON(label, action) {C label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 
 static const Row k_rows[] = {
@@ -132,17 +138,21 @@ static const Row k_rows[] = {
     {M "RED", 1, THEME_RGB, NULL, NULL, NULL, 0, 0, {0}, {0}},
     {M "GREEN", 1, THEME_RGB, NULL, NULL, NULL, 0, 1, {0}, {0}},
     {M "BLUE", 1, THEME_RGB, NULL, NULL, NULL, 0, 2, {0}, {0}},
+    {T "SHOW", 0, STATS_VIEW, NULL, NULL, NULL, STATS_VIEWS, 0, {0}, {"TOTALS", "DEATHS", "SHOTS", "WEAPON TIME", "STAGES"}},
+    {T "PAGE", 0, STATS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
+    {T "SAVE SLOT", 0, STATS_SLOT, NULL, NULL, NULL, MM6_SAVE_SLOTS, 0, {0}, {"1", "2", "3"}},
 };
 #undef G
 #undef V
 #undef C
 #undef M
+#undef T
 #undef BUTTON
 #define OPTION_ROWS ((int)(sizeof k_rows / sizeof k_rows[0]))
 #define SHADER_DIR "assets/shaders/"
 #define MAX_PAGE_ROWS 16
 
-static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >"};
+static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >"};
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET"};
@@ -183,6 +193,10 @@ static int s_hold, s_unsaved;       /* red, green, blue: frames Left / Right is 
 static void theme_store(void) { if (s_unsaved) mm6_save_settings_store(); s_unsaved = 0; }
 static int s_value[OPTION_ROWS];   /* each row's value index, read back from the mod runtime */
 static uint8_t s_tile[128];        /* character -> tile ($00 blank) */
+static int s_stats[3];              /* STATS: the view, its page, the slot - 1 */
+enum { STATS_ROW = 12, STATS_LINES = 16 };
+static int stats_pages(void) { const int n = mm6_stats_rows(s_stats[0]); return n > STATS_LINES ? (n + STATS_LINES - 1) / STATS_LINES : 1; }
+static void stats_open(void) { mm6_stats_open(S.game ? 0 : s_stats[2] + 1); }
 static int s_poke;                 /* load_font writes the glyphs (not when a savestate brings them) */
 
 /* ---- values -------------------------------------------------------------- */
@@ -203,14 +217,14 @@ static int row_index(int page, int row)
 static int feature_on(const Row *r)
 {
     if (IS_CTRL(r)) return cyc_mod_input_family() >= 0;
-    if (r->video == VIDEO_SHADER || IS_MENU(r)) return 1;
+    if (r->video == VIDEO_SHADER || IS_MENU(r) || IS_STATS(r)) return 1;
     if (r->video != MOD) return cyc_mod_video_get(r->video) >= 0;
     return nes_mod_feature_selected(r->pkg, r->feat) != 0;
 }
 static int present(const Row *r)
 {
     if (IS_CTRL(r)) return cyc_mod_input_family() >= 0;
-    if (IS_MENU(r)) return 1;
+    if (IS_MENU(r) || IS_STATS(r)) return 1;
     if (r->video == VIDEO_SHADER) { char path[8]; return cyc_mod_video_shader(path, sizeof path); }
     if (r->video != MOD) return cyc_mod_video_get(r->video) >= 0;
     return nes_mod_feature_present(r->pkg, r->feat) != 0;
@@ -226,6 +240,7 @@ static void read_values(void)
     for (int i = 0; i < OPTION_ROWS; ++i) {
         const Row *r = &k_rows[i];
         if (IS_CTRL(r)) { s_value[i] = r->video == CTRL_PLAYER ? S.player : 0; continue; }
+        if (IS_STATS(r)) { s_value[i] = s_stats[r->video - STATS_VIEW]; continue; }
         if (r->video == SORT) { s_value[i] = mm6_weapons_menu_view(-1); continue; }
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
         if (r->video == THEME_RGB) { s_value[i] = mm6_menu_theme.rgb[r->fallback]; continue; }
@@ -257,6 +272,8 @@ static int row_live(int i)
     const Row *r = &k_rows[i];
     if (S.game && r->video == MOD) return 0;
     if (r->video == THEME_RGB) return mm6_menu_theme.on;
+    if (r->video == STATS_PAGE) return stats_pages() > 1;
+    if (r->video == STATS_SLOT) return !S.game;                           /* (over the pause menu: the game being played) */
     if (r->video == CYC_MOD_VIDEO_WINDOW_SCALE) return present(r) && cyc_mod_video_get(CYC_MOD_VIDEO_FULLSCREEN) == 0;
     /* the crop acts on the native-width picture only (cyc_sdl.c crop_left) */
     if (r->video == CYC_MOD_VIDEO_CROP_LEFT)
@@ -265,7 +282,7 @@ static int row_live(int i)
 }
 
 /* ---- drawing ------------------------------------------------------------- */
-#define EXTRA_CHARS "-:/><+\\[];',.=`?"
+#define EXTRA_CHARS "-:/><+\\[];',.=`?%()"
 static const uint8_t k_extra[][8] = {
     {0x00, 0x00, 0x00, 0x7C, 0x7C, 0x00, 0x00, 0x00},   /* - */
     {0x00, 0x30, 0x30, 0x00, 0x30, 0x30, 0x00, 0x00},   /* : */
@@ -283,6 +300,9 @@ static const uint8_t k_extra[][8] = {
     {0x00, 0x00, 0x7C, 0x00, 0x7C, 0x00, 0x00, 0x00},   /* = */
     {0x30, 0x18, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00},   /* ` */
     {0x3C, 0x66, 0x06, 0x0C, 0x18, 0x00, 0x18, 0x00},   /* ? */
+    {0x00, 0x62, 0x64, 0x08, 0x10, 0x26, 0x46, 0x00},   /* % */
+    {0x0C, 0x18, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00},   /* ( */
+    {0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00},   /* ) */
 };
 static int glyph(char c, uint8_t g[8])
 {
@@ -592,15 +612,27 @@ static void draw(void)
         } else {
             const Row *r = &k_rows[i];
             put_text(nt, row, LABEL_COL + (r->sub ? 2 : 0), r->label);
-            if (r->video == THEME_RGB) {
-                char n3[8];
-                snprintf(n3, sizeof n3, "%d", s_value[i]);
+            if (r->video == THEME_RGB || r->video == STATS_PAGE) {
+                char n3[24];
+                if (r->video == STATS_PAGE) snprintf(n3, sizeof n3, "%d/%d", s_value[i] + 1, stats_pages());
+                else snprintf(n3, sizeof n3, "%d", s_value[i]);
                 put_text(nt, row, VALUE_COL, n3);
-            } else if (r->video != CTRL_RESET)
+            } else if (r->video == STATS_SLOT && S.game) put_text(nt, row, VALUE_COL, "THIS GAME");
+            else if (r->video != CTRL_RESET)
                 put_text(nt, row, r->video == CTRL_PLAYER ? KEY_COL : VALUE_COL, present(r) ? r->name[s_value[i]] : "--");
         }
         if (n == S.row) put_text(nt, row, LABEL_COL - 2, ">");
         set_palette_row(nt, row, n == S.row ? 1 : row_live(i) ? 0 : 3);
+    }
+    if (S.page == PAGE_STATS) {
+        const int rows = mm6_stats_rows(s_stats[0]);
+        for (int n = 0; n < STATS_LINES; ++n) {
+            char left[32], right[16];
+            mm6_stats_row(s_stats[0], s_stats[1] * STATS_LINES + n, left, right);
+            put_text(nt, STATS_ROW + n, 2, left);
+            put_text(nt, STATS_ROW + n, 30 - (int)strlen(right), right);
+        }
+        if (!rows) put_text(nt, STATS_ROW + 2, 9, "NOTHING YET");
     }
     cyc_mod_ciram_upload(0, nt, sizeof nt);
 }
@@ -638,6 +670,7 @@ void mm6_options_show(void)
     index_pages();
     S.open = 1; S.slots = 0; S.game = 0; S.page = PAGE_GAMEPLAY; S.row = 1; S.msg_timer = 0; S.pending_row = -1;
     S.capture = 0; S.reread = 0;
+    s_stats[1] = 0; s_stats[2] = mm6_save_newest() - 1; stats_open();
     read_values();
     load_font(1);
     set_palette();
@@ -654,6 +687,7 @@ void mm6_options_show_game(void)
     index_pages();
     for (int i = 0; i < 256; ++i) S.oam[i] = R(0x0200 + i);
     S.open = 1; S.slots = 0; S.game = 1; S.page = PAGE_MENU; S.msg_timer = 0; S.pending_row = -1; S.capture = 0; S.reread = 0;
+    s_stats[1] = 0; stats_open();
     S.held = 0xFF; S.sort = (uint8_t)mm6_weapons_menu_view(-1);
     S.row = 0; move(1);
     dark(); S.phase = 1;
@@ -847,6 +881,18 @@ void mm6_options_title_frame(uint8_t pressed)
         }
     }
     else if (i >= 0 && i < OPTION_ROWS && k_rows[i].video == THEME_RGB && row_live(i)) redraw |= theme_frame(&k_rows[i], pressed);
+    else if (i >= 0 && i < OPTION_ROWS && IS_STATS(&k_rows[i])) {
+        const Row *r = &k_rows[i];
+        const int w = r->video - STATS_VIEW, n = r->video == STATS_PAGE ? stats_pages() : r->count;
+        if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_A) && row_live(i)) {
+            s_stats[w] = (s_stats[w] + (pressed & PAD_LEFT ? n - 1 : 1)) % n;
+            if (r->video != STATS_PAGE) s_stats[1] = 0;
+            if (r->video == STATS_SLOT) stats_open();
+            read_values();
+            W(0x00DC, SFX_CURSOR);
+            redraw = 1;
+        }
+    }
     else if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_A) && i >= 0 && i < OPTION_ROWS && row_live(i)) {
         const Row *r = &k_rows[i];
         int v = s_value[i] >= r->count ? 0 : s_value[i];   /* from CUSTOM: the first preset either way */

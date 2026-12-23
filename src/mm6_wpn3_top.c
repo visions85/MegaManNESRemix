@@ -30,6 +30,7 @@
  * [3] spin frame counter, [4-6] recoil x (page, px, sub); W_CHARGE = slot hit
  * last frame | $80; W_TIMER = real facing ($40 = right). */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 #include "mm6_proto.h"
 
 enum { O_TYPE = 0x03A0, O_FLAGS = 0x03B7, O_XPAGE = 0x046F, O_X = 0x0486, O_XSUB = 0x049D, O_Y = 0x04CB,
@@ -102,6 +103,7 @@ static int fire(int k)
     if (R(M_ON) && (!air || gap > 2)) stop();
     if (!R(M_ON)) {
         if (!air || !(wpn_buttons_new() & 0x40) || wpn_energy(k) < 0) return 0;
+        mm6_stats_use(k);
         W(M_ON, 1); W(M_RECOIL, 0); W(M_CNT, 0); W(W_CHARGE, 0);
         W(W_TIMER, R(O_FLAGS) & 0x40);
         WSOUND(3, 0x2C, 0x23);

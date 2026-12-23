@@ -10,6 +10,7 @@
  *   straight through walls until MM6 deletes it off screen.
  * - No pose, no firing sound; MM2's orbit sound $31 every 8 frames. */
 #include "mm6_weapons_ai.h"
+#include "mm6_stats.h"
 
 enum { FORMING, HELD, THROWN };
 
@@ -18,6 +19,7 @@ static int fire(int k)
     if (!(wpn_buttons_new() & 0x40) || wpn_energy(k) < 2 || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
     int x, y;
     wpn_player_pos(&x, &y);
+    mm6_stats_use(k);
     for (int s = 4; s >= 1; --s) wpn_spawn(k, 0, x, y, 0, 0, wpn_hitbox(8, 8), s, s);  /* leaf s-1 in slot s */
     return 0;                                    /* MM2: no shooting pose, no firing sound */
 }

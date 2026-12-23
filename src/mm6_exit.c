@@ -35,6 +35,7 @@
  *
  * State: savestate record "mm6.exit" (no NES RAM claimed). */
 #include "mm6_exit.h"
+#include "mm6_stats.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_save.h"
@@ -263,6 +264,7 @@ static int on_fade_in(uint16_t addr)
     (void)addr;
     if (!s_on || cyc_mod_isolated() || M.leaving != 1) return 0;
     M.leaving = 2;
+    mm6_stats_add(STAT_EXITS, 1);
     M.stage = (uint8_t)code_now();
     mm6_wily2_leave();                                              /* no chain, refight or map pending */
     mm6_wily3_leave();                                              /* [S3] */
@@ -364,6 +366,7 @@ static int on_stage_begin(uint16_t addr)
     mm6_end10_stage_begin();                                        /* [E10] */
     mm6_end9_stage_begin();                                         /* [E9] */
     mm6_hub_stage_begin();                                          /* [HUB] the dark capsules */
+    mm6_stats_stage_begin();                                        /* [ST] */
     if (mm6_endnes_run()) return 0;                                 /* [EN] nothing reached, no energy put back */
     if (R(0x51) & 8) M.fort = R(0x51);
     if (R(0x51) == CAPS_STAGE) restore_caps();

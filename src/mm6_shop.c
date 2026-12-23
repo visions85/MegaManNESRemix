@@ -27,6 +27,7 @@
  * blink): put in at the frame end (after the picture, before the next OAM DMA), taken out when nothing needs them.
  * State: savestate record "mm6.shop"; progress in the save file (version 17). */
 #include "mm6_shop.h"
+#include "mm6_stats.h"
 #include "mm6_coop.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music.h"
@@ -271,7 +272,7 @@ static int s_want_set = -1, s_want_frame, s_want_small, s_want_pal, s_pass;   /*
 static int trace(void) { static int on = -1; if (on < 0) on = getenv("MM6_SHOP_TRACE") != NULL; return on; }   /* QA */
 #define TRACE(...) do { if (trace()) fprintf(stderr, "[shop] " __VA_ARGS__); } while (0)
 int mm6_shop_screws(void) { return S.own.screws; }
-void mm6_shop_add_screws(int n) { int v = S.own.screws + n; S.own.screws = (uint16_t)(v > SCREWS_MAX ? SCREWS_MAX : v); TRACE("screws %d\n", S.own.screws); }
+void mm6_shop_add_screws(int n) { mm6_stats_add(STAT_SCREWS, n); int v = S.own.screws + n; S.own.screws = (uint16_t)(v > SCREWS_MAX ? SCREWS_MAX : v); TRACE("screws %d\n", S.own.screws); }
 int mm6_shop_drop_roll(unsigned r)
 {
     static int force = -1;
