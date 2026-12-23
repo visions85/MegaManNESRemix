@@ -28,6 +28,7 @@
 #include "mm6_end9.h"
 #include "mm6_end10.h"
 #include "mm6_endnes.h"
+#include "mm6_endsup.h"
 #include "mm6_exit.h"
 #include "mm6_hub.h"
 #include "mm6_weapons.h"
@@ -126,6 +127,26 @@ void mm6_char_old_records(void)
 }
 void mm6_char_frame(void) { if (s_old_state) mm6_char_old_records(); }   /* (every record of the state is in by now) */
 int mm6_char_who(void) { return s_who; }
+int mm6_char_completed(int g)
+{
+    static const uint8_t at[6] = {0, 24, 12, 19, 22, 33};       /* the castle's byte in a blob, bit 7: cleared (MM9: any version) */
+    const int now = g == 1 ? mm6_wily1_cleared() : g == 2 ? mm6_wily2_cleared() : g == 3 ? mm6_wily3_cleared() : g == 4 ? mm6_wily4_cleared() : g == 5 ? mm6_wily5_cleared() :
+                    g == 6 ? mm6_endsup_mm6_completed() : g == 9 ? mm6_wily9_cleared() : g == 10 ? mm6_wily10_cleared() : 0;
+    if (now) return 1;
+    for (int i = 0; i < 2; ++i) {
+        const uint8_t *b = s_blob[other(i)];
+        if (g >= 1 && g <= 5 && b[at[g]] & 0x80) return 1;
+        if (g == 9 && (b[39] | b[42] | b[45]) & 0x80) return 1;
+        if (g == 10 && s_blob10[other(i)][1] & 0x80) return 1;
+    }
+    return 0;
+}
+int mm6_char_any_end(int g)
+{
+    if (g == 9 ? mm6_end9_best() : mm6_end10_best()) return 1;
+    for (int i = 0; i < 2; ++i) if (get24(g == 9 ? s_blob[other(i)] + 48 : s_rec10[other(i)])) return 1;
+    return 0;
+}
 int mm6_char_proto(void) { return s_who == MM6_CHAR_PROTO; }
 int mm6_char_bass(void) { return s_who == MM6_CHAR_BASS; }
 void mm6_char_set(int who)
@@ -140,7 +161,7 @@ void mm6_char_set(int who)
     live10[0] = mm6_wily10_beaten(); live10[1] = mm6_wily10_flags(); live10[2] = mm6_wily10_refights();   /* [MM10] */
     mm6_wily10_set_progress(s_blob10[who][0], s_blob10[who][1], s_blob10[who][2]);
     put24(s_rec10[s_who], mm6_end10_best()); mm6_end10_set_best(get24(s_rec10[who]));   /* [E10] */
-    mm6_end9_forget_last(); mm6_end10_forget_last(); mm6_endnes_forget_last();
+    mm6_end9_forget_last(); mm6_end10_forget_last(); mm6_endnes_forget_last(); mm6_endsup_forget_last();
     s_who = (uint8_t)who;
     mm6_weapons_set_mm9(mm6_weapons_mm9() | mm6_bosses_beaten9());   /* (shared: already a union; kept so) */
     fprintf(stderr, "[char] now %s\n", k_name[who]);

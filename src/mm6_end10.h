@@ -2,6 +2,7 @@
 #ifndef MM6_END10_H
 #define MM6_END10_H
 #include <stdint.h>
+#include "mm6_endnes.h"
 uint32_t mm6_end10_best(void);                            /* the save's, version 27: one record for all characters, as MM10's */
 void mm6_end10_set_best(uint32_t n);
 int32_t mm6_end10_last(void);
@@ -11,6 +12,9 @@ int mm6_end10_start(void);
 int mm6_end10_level(void);
 int mm6_end10_guest(void);
 int mm6_end10_guest_page(void);
+int mm6_end10_segs(void);
+int mm6_end10_ready(int e);
+int mm6_end10_take(const Mm6EndTake *t);
 int mm6_end10_result(void);
 void mm6_end10_stage_begin(void);
 void mm6_end10_leave(void);
