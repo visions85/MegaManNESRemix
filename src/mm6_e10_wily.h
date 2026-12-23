@@ -13,7 +13,7 @@
     case 8: cyber_tick(k); break;                        /* Wily 1: Sheep Man's vanishing blocks */
     case 9: if (!crab_tick10(k)) tick_chill(k); break;   /* Wily 2: its boss (mm6_c10_crab.h) or Chill Man's ice */
     case 10: tick_wily3(k); break;                       /* Wily 3: the lift */
-    case 12: capsule10_draw(k); break;                   /* Wily 5: the capsule and its copy (mm6_c10_capsule.h) */
+    case 12: low_gravity10(); capsule10_draw(k); break;                   /* Wily 5: the capsule and its copy (mm6_c10_capsule.h) */
 #endif
 #ifdef E10_CODE
 /* Wily 3's lift (class 5 index $11, $80305960: init $800EDCD0, run $800EDEE0, states $80305978; set $48), 96 x 32 px. It waits 240 frames
@@ -83,6 +83,14 @@ static int lift10_up(int s)
     if (mm6x10_lift(s, R(O_XPAGE), NULL, &last) < 0 || R(O_XPAGE) == last || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
     const int i = lift10_slot();
     return i >= 0 && !R(O_YPAGE + i) && abs(px(en_get_x(i)) - px(en_get_x(0))) <= 56 && R(O_Y + i) - R(O_Y) <= 64;
+}
+/* Wily 5, all of it: 40 % of gravity for Mega Man (the stage's own handler $8010A69C, $80074E40 with $28; $80072540 in the air, $8007265C falling):
+ * $19 a frame, not $40, with the same start and the same $700 at most. MM6 has added its $40 when this runs. */
+static void low_gravity10(void)
+{
+    const int v = (int16_t)(R(O_VX) << 8 | R(O_VXSUB));  /* (his y speed is there) */
+    if (!pl_alive() || R(0x94) != 7 || R(0x58) || v >= 0x700) return;
+    W(O_VX, (uint8_t)((v - 0x27) >> 8)); W(O_VXSUB, (uint8_t)(v - 0x27));
 }
 static void tick_wily3(int k)
 {

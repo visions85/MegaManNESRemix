@@ -257,6 +257,10 @@ Shutters stand open (`shutter10`), the floor doors under the two mini-bosses' an
 Not ported yet: PRESS 01051000-2, SENSOR_RIGHT 01022500-2 with PUSH_ZAKO 01021600 (Wily 2); SU-JI-HORIZONTAL 01020501, the teleporters' lamps
 01051700/1 (Wily 4); MALL 01020700 (Wily 5). The block for two players (COOP_BLOCK_WILY 02051205) is left out: MM10 removes it with one player.
 
+### Wily 5's low gravity
+The stage's own handler ($8010A69C) sets Mega Man's gravity to 40 % through $80074E40, on every page: $19 a frame, not $40, same start, same $700 at most
+(`low_gravity10`, `src/mm6_e10_wily.h`). A full jump is 128 px high, elsewhere 52. Not while he is knocked back.
+
 ### Wily 3's lift
 Class 5 index $11 (record $80305960, init $800EDCD0, run $800EDEE0, moving $800EE4D0, arrival $800EE738; set $48). It is not in the stage's placements;
 shafts are pages 3-9 and 22-29. It waits 240 frames, rises $100 a frame; standing more than 16 px beside its middle steers it (+4 against the way it goes,
