@@ -26,7 +26,7 @@ So MM10's stages are converted by MM9's code, `src/mm6_crossover9.c`, as its sta
 | Weapons | Triple Blade (weapon 58, `src/mm6_wpn10.c`, below): the select's MM10 column, its weapon-get screen, kept in save states and the save file (version 23, file byte 116). Weaknesses: MM10_WEAKNESS.md |
 | Music and sounds | in: MM10's own from the player's `rockman10.brsar` (`src/mm6_music10.c`; MM10_SOUND.md). Without it MM6's music and MM9's / MM6's sounds stand in |
 | Select page | page 10 in MM10's own look, all eight portraits, Blade Man's cell playable (`MM10_SELECT.md`) |
-| The other seven stages | terrain, enemies, gimmicks and Robot Masters are in (below, `ENEMIES_*.md`, `BOSS_*.md`); not yet: their mini-bosses, the masters' weapons. Beaten, they teleport Mega Man out and are not remembered as beaten (that comes with the weapon) |
+| The other seven stages | terrain, enemies, gimmicks, Robot Masters (below, `ENEMIES_*.md`, `BOSS_*.md`), mini-bosses (`MINIBOSSES.md`) and weapons are in |
 | The castle (st09-st0d) | terrain, room links, restarts, stage chain, save, teleporters, Wily 3's lift in; its own enemies (`ENEMIES_wily.md`), five bosses, map, story and ending (`CASTLE_*.md`) in; not yet: the two mini-bosses of Wily 2 and real gates (see "Wily's castle") |
 
 ## Stage files
@@ -202,7 +202,7 @@ Testing: `~/mm10-remix-test/w10/run.sh STAGE PAGE WEAPON OUT FRAMES EVERY`; `MM6
 
 Pump, Chill, Commando, Sheep, Strike, Nitro and Solar Man's routes are in `k_route9` (`src/mm6_crossover9.c`) with their spawns, doors,
 restarts, links where a way forks (Pump page 9, Commando page 5) and up to five parts of 256 blocks; more than 32 pages works (Pump 35,
-Commando 37). Belts, water and ice act; doors of rooms whose mini-boss is not ported stand open.
+Commando 37). Belts, water and ice act; the shutters of the mini-boss rooms work (MINIBOSSES.md).
 
 - **Checked:** every page (209) beside MM10's own map; all eight stages start from the select page; the walk from the last room through
   both doors into the boss's room in all seven.
@@ -210,7 +210,7 @@ Commando 37). Belts, water and ice act; doors of rooms whose mini-boss is not po
   them by look (for MM9 too).
 - **Strike Man's rocket balls** (WAVE_NEEDLE / WAVE_LAND, `ai_wave10`): in; the lifts carry Mega Man over the last room's wall.
 - `has_ai_in` (`src/mm6_enemies.c`) looked MM10's kinds up in MM2's table, so a kind whose number MM2 lacks was left out; fixed.
-- **Not yet:** mini-bosses.
+- **Mini-bosses** (Strike, Sheep, Solar): in, see MINIBOSSES.md.
 
 ## The other seven stages: enemies and gimmicks (2026-12-22)
 

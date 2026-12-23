@@ -7,4 +7,5 @@
 #include "mm6_e10_strike.h"
 #include "mm6_e10_nitro.h"
 #include "mm6_e10_solar.h"
+#include "mm6_e10_mini.h"
 #include "mm6_e10_wily.h"

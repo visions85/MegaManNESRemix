@@ -701,6 +701,35 @@ static void add_alt(int s, int cx, int cy, int group, unsigned block)   /* cx, c
             a->s = (uint8_t)s; a->page = (uint8_t)p; a->x = (uint8_t)(cx & 15); a->y = (uint8_t)(cy % ROOM_ROWS + 1); a->group = (uint8_t)group; a->block = (uint16_t)block;
         }
 }
+/* [MM10] one of a page's 16 rows (row 0 is the room above's last or the first again, 15 the last again) */
+static void add_alt_at(int s, int p, int x, int y, int group, unsigned block)
+{
+    if (s_nalt == (int)(sizeof s_alt / sizeof s_alt[0])) { fprintf(stderr, "[crossover] MM9 stage %d: too many changing cells\n", s + 1); return; }
+    Alt9 *a = &s_alt[s_nalt++];
+    memset(a, 0, sizeof *a);
+    a->s = (uint8_t)s; a->page = (uint8_t)p; a->x = (uint8_t)x; a->y = (uint8_t)y; a->group = (uint8_t)group; a->block = (uint16_t)block;
+}
+/* [MM10] The mini-boss rooms' cells that change (their shutters: shutter10). Beaten, the goalkeeper ($800B6D90) clears 4 x 2 cells of the first goal's
+ * floor, or the wall right of the second goal, 3 cells high; the light bulb ($800D4D3C) puts $194-$197 / $19C-$19F over its base.
+ * The goal's front ($800B5EEC): $154-$157 / $164-$167 close the gap in the crossbar, $15A, $15B / $16A, $16B lie on it. */
+static void mini_cells10(int s)
+{
+    if (s == MM10 + 5) {
+        for (int q = 0; q < 4; ++q) {
+            for (int y = 13; y < 16; ++y) add_alt_at(s, 5, 2 + q, y, M10_SW_EXIT, 0);
+            add_alt_at(s, 6, 2 + q, 0, M10_SW_EXIT, 0);
+            add_alt_at(s, 5, 6 + q, 4, M10_SW_GOAL, 0x157u - (unsigned)(q == 1 ? 2 : q == 2 ? 1 : q));
+            add_alt_at(s, 16, 6 + q, 4, M10_SW_GOAL, 0x167u - (unsigned)(q == 1 ? 2 : q == 2 ? 1 : q));
+        }
+        for (int q = 0; q < 2; ++q) { add_alt_at(s, 5, 7 + q, 3, M10_SW_GOAL, 0x15Au + (unsigned)q); add_alt_at(s, 16, 7 + q, 3, M10_SW_GOAL, 0x16Au + (unsigned)q); }
+        for (int y = 10; y < 13; ++y) { add_alt_at(s, 16, 14, y, M10_SW_EXIT, 0); add_alt_at(s, 16, 15, y, M10_SW_EXIT, 0); add_alt_at(s, 17, 0, y, M10_SW_EXIT, 0); }
+    }
+    for (int q = 0; s == MM10 + 4 && q < 4; ++q) {
+        add_alt_at(s, 12, 6 + q, 13, M10_SW_EXIT, 0x194u + (unsigned)q);
+        add_alt_at(s, 12, 6 + q, 14, M10_SW_EXIT, 0x19Cu + (unsigned)q); add_alt_at(s, 12, 6 + q, 15, M10_SW_EXIT, 0x19Cu + (unsigned)q);
+        add_alt_at(s, 13, 6 + q, 0, M10_SW_EXIT, 0x19Cu + (unsigned)q);
+    }
+}
 /* [MM10] Blade Man's stage: the four blocks for the Commando Bomb (objects 02050F00-3, tables $80303640 / $80303688): the map
  * has them broken; the block numbers of the whole ones are 4 (2 x 2 cells) or 2 (1 x 2) lower */
 static const uint8_t k_cblock10[9] = {0x54, 0x62, 0x66, 0x5C, 0xB2, 0xC2, 0x72, 0x76, 0x32};   /* (4: Solar Man's, 02050F04; 5 Wily 2's, 6 and 7 Wily 3's, 8 Wily 5's two) */
@@ -805,14 +834,14 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
                (y > 12 && ((n == 9 && ((b >= 0xB0 && b <= 0xB3) || (b >= 0xB8 && b <= 0xBB)))));   /* the way down from a mini-boss */
     if (k_route[s].door_page >= 0 && p >= k_route[s].door_page) return 0;
     if (n == 7 && side && (p == 8 || p == 9 || p == 10)) return b >= 0x30 && b <= 0x3B;
-    if (n == 4 && (p == 11 || p == 12)) return y > 13 ? b >= 0x30 && b <= 0x33 : y < 2 && b >= 0x34 && b <= 0x37;
-    if (n == 5 && (p == 4 || p == 5 || p == 15 || p == 16)) return y > 13 ? (b >= 0x30 && b <= 0x33) || (b >= 0x50 && b <= 0x53) : y < 2 && ((b >= 0x34 && b <= 0x37) || (b >= 0x54 && b <= 0x57));
+    if (n == 4 && (p == 11 || p == 12)) return y > 13 || !y ? b >= 0x30 && b <= 0x33 : y == 1 && b >= 0x34 && b <= 0x37;
+    if (n == 5 && (p == 4 || p == 5 || p == 15 || p == 16)) return y > 13 || !y ? (b >= 0x30 && b <= 0x33) || (b >= 0x50 && b <= 0x53) : y == 1 && ((b >= 0x34 && b <= 0x37) || (b >= 0x54 && b <= 0x57));
     return 0;
 }
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     const Alt9 *a = alt_at(s, page, x16, y16);
-    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->group == M10_SW_BELT ? (a->attr & 0x2000 ? 4 : 5) : a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE ? 3 : 1; }
+    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return a->group == M10_SW_BELT ? (a->attr & 0x2000 ? 4 : 5) : a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE || (a->group == M10_SW_GOAL && a->attr & 1) ? 3 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
     const Cell9 *c = &s_hatch[hatch_no(s)][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
@@ -1088,9 +1117,9 @@ static int build_stage(int s)
                     const uint32_t ri = rroom < nroom ? be16(s0 + rooms + rroom * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + 1) * 2) : nblock;
                     if (li < nblock && ri < nblock && !(be16(s0 + attrs + li * 2) & 1) && !(be16(s0 + attrs + ri * 2) & 1)) c->attr &= M9_WATER;
                 }
-                /* [MM10] a mini-boss's shutters (blocks $10-$1B at a side, $30-$3B on Solar Man's stage; $30-$37, $50-$53 in a floor): open but
-                 * for the boss doors, until the mini-boss is there to shut them */
-                if (s > MM10 && shutter10(s, p, x, y, b)) c->attr &= M9_WATER;
+                /* [MM10] a mini-boss's shutters (blocks $10-$1B at a side, $30-$3B on Solar Man's stage; $30-$37, $50-$53 in a floor): but for
+                 * the boss doors: switch cells, mm6_e10_mini.h opens them */
+                if (s > MM10 && shutter10(s, p, x, y, b)) { if (s < MM10 + 8) add_alt_at(s, p, x, y, M9_SW_SHUT, 0); else c->attr &= M9_WATER; }
                 block9[p][y][x] = b;
                 used9[p][y][x] = 0;
                 int pal = -1;
@@ -1163,6 +1192,7 @@ static int build_stage(int s)
     }
     for (const Mm10Cyber *c = mm6x10_cyber(s, 0); c; c = mm6x10_cyber(s, (int)(c - mm6x10_cyber(s, 0)) + 1))   /* [MM10] the blocks that vanish */
         for (int x = c->x0; x < c->x1; ++x) cyber_fill((const uint32_t (*)[16][16])block9, s, c->set, x, c->y, 0);
+    if (s > MM10) mini_cells10(s);
     for (int i = 0; i < s_nalt; ++i) {
         Alt9 *a = &s_alt[i];
         if (a->s != s) continue;

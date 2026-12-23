@@ -474,6 +474,8 @@ static int s_fmade;                                       /* 1 made, -1 not poss
 static uint8_t s_fslot[256], s_fdirty[32];
 static int s_fnslot, s_fslot_at = -1;                    /* the free tiles of stage * 256 + page */
 static int s_fpage = -1, s_fk, s_fx, s_fy, s_fg;          /* the fort being drawn: page (-1 none), crossover stage, floor centre, gate picture */
+static int s_fbulb;                                       /* 1: it is Sheep Man's light bulb (mm6_e10_mini.h: bulb_draw) */
+static void bulb_draw(int s, int page);
 static const uint8_t k_ftri[3][3] = {{FC_BROWN, FC_OLIVE, FC_GREY}, {FC_BROWN, FC_DARK, FC_GREEN}, {FC_MAGENTA, FC_BROWN, FC_OLIVE}};
 static const uint8_t k_fone[3] = {FC_BROWN, FC_OLIVE, FC_GREEN};   /* (one row only: while the next room scrolls in) */
 static int set_nes(unsigned set, int i, uint8_t *out)
@@ -511,15 +513,16 @@ static int fort_pictures(void)
     s_fmade = ok ? 1 : -1;
     return ok;
 }
-/* the tiles neither the page nor the next shows (nor switch cells there) */
+/* the tiles neither the page nor the next shows (nor switch cells there); the light bulb is gone when the next comes, and it draws the belts itself */
 static void fort_slots(int s, int page)
 {
     if (s_fslot_at == s * 256 + page) return;
     uint8_t used[256] = {1};
-    for (int p = page; p <= page + 1; ++p)
+    for (int p = page; p <= page + !s_fbulb; ++p)
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
                 uint8_t t[4], pal;
+                if (s_fbulb && y == 13 && ((x > 0 && x < 6) || (x > 9 && x < 15))) continue;
                 if (mm6x9_cell(s, p, x, y, t, &pal) >= 0) for (int q = 0; q < 4; ++q) used[t[q]] = 1;
                 if (mm6x9_alt(s, p, x, y, t, &pal) > 0) for (int q = 0; q < 4; ++q) used[t[q]] = 1;
             }
@@ -545,36 +548,30 @@ static long nes_d(uint8_t a, uint8_t b)
     for (int k = 0; k < 24; k += 8) { const long e = (long)(p >> k & 255) - (long)(q >> k & 255); d += e * e; }
     return d;
 }
-/* the body with gate picture g, its floor's centre at world x, y, into the BG rows `rows` (bits 1-3), a set of colours each */
-static void fort_bg(int stage, int page, int x, int y, int g, unsigned rows)
+/* a picture (w x h, its left top at world x, y; codes 1 .. nc - 1, 0 nothing) into the page's cells over what is there: each in the one of the
+ * nr BG rows rr[] with the colours c3[] nearest to its own (nes[]) */
+enum { BGP_N = 24 };
+typedef struct { const uint8_t *pic, *nes; int w, h, nc, solid; } BgPic;   /* solid: only black becomes black */
+static void bg_pic(int s, int page, int x, int y, const BgPic *b, int nr, const int rr[], const uint8_t (*c3)[3])
 {
-    const int s = mm6x_x9_stage(stage);
     const uint8_t *bg = mm6x9_chr(s), *pal = mm6x9_page_palette(s, page);
-    int nr = 0, rr[3];
-    const uint8_t *tri[3];
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
-    if (!chr || len < 0x2000 || !fort_pictures()) return;
-    for (int r = 1; r < 4; ++r) if (rows >> r & 1) rr[nr++] = r;
-    if (!nr) return;
-    uint8_t near[FC_N][3];                                /* the code's colour in each set: 0 black, 1-3 */
-    long err[FC_N][3];
-    for (int i = 0; i < nr; ++i) {
-        tri[i] = nr == 1 ? k_fone : k_ftri[i];
-        const uint8_t c3[3] = {s_fnes[tri[i][0]], s_fnes[tri[i][1]], s_fnes[tri[i][2]]};
-        put_colours(0x0361 + 4 * rr[i], c3);
-        for (int v = 1; v < FC_N; ++v) {
-            near[v][i] = 0; err[v][i] = nes_d(s_fnes[v], 0x0F);
-            for (int k = 0; k < 3; ++k) { const long d = nes_d(s_fnes[v], c3[k]); if (d < err[v][i]) { err[v][i] = d; near[v][i] = (uint8_t)(k + 1); } }
+    if (!chr || len < 0x2000) return;
+    uint8_t near[BGP_N][3];                               /* the code's colour in each set: 0 black, 1-3 */
+    long err[BGP_N][3];
+    for (int i = 0; i < nr; ++i)
+        for (int v = 1; v < b->nc; ++v) {
+            near[v][i] = 0; err[v][i] = b->solid && b->nes[v] != 0x0F ? 0x7FFFFFFF : nes_d(b->nes[v], 0x0F);
+            for (int k = 0; k < 3; ++k) { const long d = nes_d(b->nes[v], c3[i][k]); if (d < err[v][i]) { err[v][i] = d; near[v][i] = (uint8_t)(k + 1); } }
         }
-    }
     fort_slots(s, page);
     const int cam = R(0x57) << 8 | R(0x56);
     static uint8_t t[256][16];
     int used = 0;
-    #define FPIC(X, Y) ((X) - x + FB_W / 2 >= 0 && (X) - x + FB_W / 2 < FB_W && (Y) - y + FB_H >= 0 && (Y) - y + FB_H < FB_H ? s_fpic[g][(Y) - y + FB_H][(X) - x + FB_W / 2] : 0)
-    for (int cy = (y - FB_H) >> 4; cy <= (y - 1) >> 4; ++cy)
-        for (int cx = (x - FB_W / 2) >> 4; cx <= (x + FB_W / 2 - 1) >> 4; ++cx) {
+    #define FPIC(X, Y) ((X) - x >= 0 && (X) - x < b->w && (Y) - y >= 0 && (Y) - y < b->h ? b->pic[((Y) - y) * b->w + (X) - x] : 0)
+    for (int cy = y >> 4; cy <= (y + b->h - 1) >> 4; ++cy)
+        for (int cx = x >> 4; cx <= (x + b->w - 1) >> 4; ++cx) {
             uint8_t tile[4], p;
             if (cy < 0 || cx < 16 * page || cx >= 16 * (page + 1) || mm6x9_cell(s, page, cx & 15, cy, tile, &p) < 0) continue;
             long e[3] = {0, 0, 0};
@@ -585,10 +582,12 @@ static void fort_bg(int stage, int page, int x, int y, int g, unsigned rows)
                 any = 1;
                 for (int k = 0; k < nr; ++k) e[k] += err[v][k];
             }
-            if (!any) continue;
+            if (!any) {                                   /* (it may have been there a frame ago) */
+                if (b->solid && cy != 13) en_put_cell(cx * 16, cy * 16, tile, p);
+                continue;
+            }
             int k = 0;
             for (int j = 1; j < nr; ++j) if (e[j] < e[k]) k = j;
-            const uint8_t c3[3] = {s_fnes[tri[k][0]], s_fnes[tri[k][1]], s_fnes[tri[k][2]]};
             for (int q = 0; q < 4; ++q) {
                 uint8_t n[16] = {0}, blank = 0;
                 for (int yy = 0; yy < 8; ++yy)
@@ -596,9 +595,9 @@ static void fort_bg(int stage, int page, int x, int y, int g, unsigned rows)
                         const int v0 = FPIC(cx * 16 + (q & 1) * 8 + xx, cy * 16 + (q >> 1) * 8 + yy);
                         int v = v0 ? near[v0][k] : 0;
                         if (!v0) {                        /* the room's own picture there, in these colours */
-                            const uint8_t *b = bg + tile[q] * 16;
-                            const int c = (b[yy] >> (7 - xx) & 1) | (b[yy + 8] >> (7 - xx) & 1) << 1;
-                            v = c ? near_body(pal[p * 4 + c], c3) : 0;
+                            const uint8_t *r = bg + tile[q] * 16;
+                            const int c = (r[yy] >> (7 - xx) & 1) | (r[yy + 8] >> (7 - xx) & 1) << 1;
+                            v = c ? near_body(pal[p * 4 + c], c3[k]) : 0;
                         }
                         n[yy] |= (uint8_t)((v & 1) << (7 - xx)); n[yy + 8] |= (uint8_t)((v >> 1) << (7 - xx));
                         blank |= (uint8_t)v;
@@ -606,7 +605,7 @@ static void fort_bg(int stage, int page, int x, int y, int g, unsigned rows)
                 if (!blank) { tile[q] = 0; continue; }
                 int j = 0;
                 while (j < used && memcmp(t[j], n, 16)) ++j;
-                if (j >= s_fnslot) { tile[q] = 0; continue; }
+                if (j >= s_fnslot) { tile[q] = 0; continue; }   /* (none left) */
                 if (j == used) memcpy(t[used++], n, 16);
                 tile[q] = s_fslot[j];
             }
@@ -616,8 +615,24 @@ static void fort_bg(int stage, int page, int x, int y, int g, unsigned rows)
     for (int j = 0; j < used; ++j) {
         const unsigned at = s_fslot[j] * 16u;
         s_fdirty[s_fslot[j] >> 3] |= (uint8_t)(1u << (s_fslot[j] & 7));
-        if (memcmp(chr + at, t[j], 16)) for (unsigned b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(at + b), t[j][b]);
+        if (memcmp(chr + at, t[j], 16)) for (unsigned i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(at + i), t[j][i]);
     }
+}
+/* the body with gate picture g, its floor's centre at world x, y, into the BG rows `rows` (bits 1-3), a set of colours each */
+static void fort_bg(int stage, int page, int x, int y, int g, unsigned rows)
+{
+    int nr = 0, rr[3];
+    uint8_t c3[3][3];
+    if (!fort_pictures()) return;
+    for (int r = 1; r < 4; ++r) if (rows >> r & 1) rr[nr++] = r;
+    if (!nr) return;
+    for (int i = 0; i < nr; ++i) {
+        const uint8_t *tri = nr == 1 ? k_fone : k_ftri[i];
+        for (int k = 0; k < 3; ++k) c3[i][k] = s_fnes[tri[k]];
+        put_colours(0x0361 + 4 * rr[i], c3[i]);
+    }
+    const BgPic b = {s_fpic[g][0], s_fnes, FB_W, FB_H, FC_N, 0};
+    bg_pic(mm6x_x9_stage(stage), page, x - FB_W / 2, y - FB_H, &b, nr, rr, (const uint8_t (*)[3])c3);
 }
 /* once a frame in an MM10 stage (MM6 clears the objects when a room changes, so the body is drawn here): while the camera is
  * on the fort's room, in the rows the room does not use; while the next scrolls in, in the row neither does. The tiles go
@@ -628,6 +643,7 @@ static void fort_tick(int k)
     if (k != s_fk) { s_fpage = -1; memset(s_fdirty, 0, sizeof s_fdirty); return; }   /* (another stage: its own tiles) */
     const int s = mm6x_x9_stage(k), page = s_fpage;
     if (R(0x57) != page) { fort_restore(s); return; }
+    if (s_fbulb) { bulb_draw(s, page); return; }
     const int still = !R(0x56);
     unsigned rows = 0;
     for (int r = 1; r < 4; ++r) if (still ? !mm6x9_row_own(s, page, r) : mm6x9_row_free(s, page, r)) rows |= 1u << r;
@@ -798,7 +814,7 @@ static void ai_fort10(Obj *o)
         o->phase = FM_WAIT; o->timer = 30;
     }
     const int page = m[FS_PAGE], x0 = page * 256 + m[FS_X], f = m[FS_Y];
-    s_fpage = page; s_fk = o->stage; s_fx = x0; s_fy = f; s_fg = m[FS_GATE];   /* (drawn by fort_tick) */
+    s_fpage = page; s_fbulb = 0; s_fk = o->stage; s_fx = x0; s_fy = f; s_fg = m[FS_GATE];   /* (drawn by fort_tick) */
     if (m[FS_ON] == 1 && R(O_XPAGE) == page && R(O_X) > 0xE8) W(O_X, 0xE8);   /* (kept in the room) */
     if (o->phase < FM_DIE) {
         box(o, 1, 0, 24, 12);

@@ -1195,7 +1195,7 @@ static int convert_stage(int stage, Stage *out)
                          * one id per cell needs more ids and 32x32 blocks than MM6 has) */
                         int shared = -1;
                         uint8_t attr = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || (crash && !mm9) ? T_WALL : type) << 4);
-                        const int cyber = sk >= SW_CYBER;   /* [MM10] a set vanishes at once: one id per picture (and what is behind) */
+                        const int cyber = sk >= SW_CYBER || (mm9 && s9 >= MM6X_X9_MM10 && (sk == M9_SW_SHUT || sk == M10_SW_EXIT || sk == M10_SW_GOAL));   /* (and the mini-boss rooms' cells) */   /* [MM10] a set vanishes at once: one id per picture (and what is behind) */
                         uint8_t behind[5];
                         if (cyber && !mm6x9_alt(s9, page, x16, y16, behind, &behind[4])) return fail(stage, 9);
                         const int share = cyber || mm4 || (mm3x && sk == 2) || sk == SW_SHUT3;   /* [G2] MM5 Wily 1's bricks: one id per 16x16 cell, as MM5 (Wily 1 then uses all 256 32x32 blocks); [D3] shutters: one id per picture (only one is open at a time); [S3] Doc Gemini's many blocks: as MM4's (a 32 px band of a page) */
@@ -1213,7 +1213,7 @@ static int convert_stage(int stage, Stage *out)
                         if (shared >= 0) {
                             SwCell *c = &s_sw[stage][out->nsw++];
                             c->page = (uint8_t)page; c->x16 = (uint8_t)x16; c->y16 = (uint8_t)y16; c->id = (uint8_t)shared; c->group = (uint8_t)sk;
-                            c->alt_type = flood ? T_WALL : sk == M10_SW_BELT ? (uint8_t)(out->alt[4][shared] >> 4) : T_AIR;
+                            c->alt_type = flood ? T_WALL : cyber ? out->alt[4][shared] >> 4 : T_AIR;
                             id16[q] = (uint8_t)shared;
                             continue;
                         }

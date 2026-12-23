@@ -544,6 +544,9 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
     kd->frame = (uint16_t)(MM6_EN9X_FBASE + s_nf); kd->anim = (uint16_t)(MM6_EN9X_ABASE + s_na); kd->nanims = 1;
     unsigned frames = be16(d + be32(d) + 4) / 4;
     if (!frames || frames > 62) return 0;
+    if (k_type[t].type == T_BOONE10 && frames > 5) frames = 5;    /* [MM10] Sheep Man's stage is full ("too many frames"): only what their AIs show */
+    if (k_type[t].type == T_RUN10 && frames > 3) frames = 3;
+    if (k_type[t].type == T_BULB10 && frames > 17) frames = 17;
     static const uint8_t row1[4] = {1, 1, 1, 1};
     uint64_t unused = k_type[t].type == T_PLANT ? 0xFFFFC0000000ull : k_type[t].type == T_PLANTC ? 0xF0003FFFFFE7ull : 0;   /* (the other one's) */
     const int ty = k_type[t].type;
@@ -1005,6 +1008,7 @@ static int row_clashes(int s, const Kinds *near, int pages)
 static int wall(const Obj *o, int x, int y);
 static int touches_player(const Obj *o, int w, int h);
 static int child(const Obj *o, int x, int y, int right, int phase);
+static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int phase);
 static uint8_t *sram(void);
 static int pl_alive(void);
 static void no_input(int last);
@@ -1136,6 +1140,22 @@ static int build_(int s)
         o->screen = k_guard[i].page; o->x = 128; o->y = 120; o->type = k_guard[i].type;
         if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_master(s, t)) return 0; }
         kadd(&on[k_guard[i].page], t);
+    }
+    static const struct { uint8_t s, page, type, x, y; } mini[] = {   /* [MM10] its mini-bosses too (mm6_e10_mini.h) */
+#define E10_MINI
+#include "mm6_e10_all.h"
+#undef E10_MINI
+    };
+    for (unsigned i = 0; i < sizeof mini / sizeof mini[0]; ++i) {
+        int t = 0;
+        if (mini[i].s != s) continue;
+        if (g->nobj == MAXO) return 0;
+        while (k_type[t].type != mini[i].type) ++t;
+        Mm2Obj *o = &s_st[s].obj[g->nobj++];
+        o->screen = mini[i].page; o->x = mini[i].x; o->y = mini[i].y; o->type = mini[i].type;
+        if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
+        kadd(&on[mini[i].page], t);
+        for (int q = 0; mini[i].type == T_BULB10 && q < NTYPE; ++q) if (k_type[q].type == T_BOONE10 && kind_of[q] >= 0) kadd(&on[mini[i].page], q);   /* (its steps) */
     }
     if (!g->nobj && s < 13) return 0;                 /* [E9] an Endless arena or quiet segment may have none */
     for (int t = 0; t < NTYPE; ++t) {                    /* the Robot Master: MM6's intro puts him in the last room */
@@ -2366,7 +2386,7 @@ static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int pha
 #undef B10_CODE
 static void e10_tick(int k, int st)
 {
-    (void)k;
+    mini_tick(k, st);
     switch (st) {
 #define E10_TICK
 #include "mm6_e10_all.h"

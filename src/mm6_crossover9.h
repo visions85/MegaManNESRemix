@@ -39,6 +39,7 @@ enum { MM9_LAVA_ROW = 2 };
 typedef struct { int8_t page, x, y; uint8_t lava[4], self[4]; } Mm9Lava;
 const Mm9Lava *mm6x9_lava(int page, int x16, int y16);
 enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_PAINT = 6, M9_SW_WALL = 7, M9_SW_PIT = 8, M10_SW_ICE = 10 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
+enum { M10_SW_EXIT = 1, M10_SW_GOAL = 11 };              /* [MM10] what a mini-boss's defeat opens; the front of Strike Man's goals (mm6_e10_mini.h) */
 /* [MM10] Sheep Man's vanishing blocks: switch groups M10_SW_CYBER + set (above mm6_crossover.c's SW_CRASH walls); a set's trigger box
  * lies on cells x0 .. x1 - 1 of row y (stage cells); the tiles of the white blink, of a block or of a hazard */
 enum { M10_SW_CYBER = 0x40, M10_SW_BELT = 0x7F };        /* BELT: Wily 2's belts, turned round (mm6_e10_wily.h); shares ids as a set does */
