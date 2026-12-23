@@ -4,27 +4,27 @@ Upstream's Proto Man (mstan: `src/mm6_proto.c`, `mm6_view.c`, `mm6_coop.c`, cred
 plays every game's stages, with MM9's rules added. What differs from MM9 is in `DIFFERENCES.md` ("Proto Man").
 
 ## The user's rules
-- Whole crossover; chosen on the stage select: **Select on the centre icon** turns Mega Man ↔ Proto Man ↔ Bass, those bought
-  in the shop (user, 2026-12-22; 300 screws each, a save that already played one keeps him). Select on any
-  other cell still turns the page (as before); no swap inside a stage. (Until 2026-12-21 the shop was a third turn of the
-  centre; the user moved it: **START opens the shop from any page** (B too), A picks the stage. Without MM9's shop START
+- Whole crossover; chosen on **PLAYER SELECT** after the save slot, for NEW GAME and CONTINUE (user, 2026-12-23;
+  `../mm10/PLAYER_SELECT.md`), those bought in the shop in any slot (user, 2026-12-22; 300 screws each, a save that already played
+  one keeps him). Until then Select on the centre icon turned him. Select turns the page on every cell; no swap inside a stage.
+  (Until 2026-12-21 the shop was a turn of the centre too; the user moved it: **START opens the shop from any page** (B too), A picks the stage. Without MM9's shop START
   still picks the stage.)
 - **Own clears, shared weapons**: `src/mm6_char.c` keeps the other character's clears (blob of 51 bytes, save v22
   bytes 64-115); weapons, items, screws and tanks are one set. Hero / Superhero and the special stage's records
   are shared (Mega Man plays them). Both Endless Attacks are everyone's, a best count each (user, 2026-12-23).
-- Upstream's art; the select icons are original PixelLab art (`tools/crossover/icons/`, `src/mm6_icons.h`).
+- Upstream's art; the face by the lives without MM10's files is original PixelLab art (`tools/crossover/icons/`, `src/mm6_icons.h`).
 - MM9's rules: shield vs every game's shots, double knockback, 3/3/6 shot budget, faster full shot, whistle / charge /
   full-shot sounds from MM9's files; Proto Jet from the start; no story (reveals and rescues; castle maps and endings
   stay); MM9's Hero / Superhero and special stage as Mega Man.
 
-- Since 2026-12-22 SELECT goes on to Bass (`../mm10/BASS.md`); with MM10's files the select icon, the NOR box and the face by the lives are MM10's pictures.
+- With MM10's files the NOR box and the face by the lives are MM10's pictures.
 
 ## Where things are
 | What | Where |
 |---|---|
 | Who is chosen, the swap, per-character clears | `mm6_char.c` (`mm6_char_proto`, savestate `mm6.char`) |
 | No MM9 version menu while he is chosen (normal version) | `mm6_select.c` `on_input` |
-| Select icon cycle and painting (only while the select's centre tiles are on screen) | `mm6_select.c` (`swap_character`, `centre_on_screen`) |
+| His centre on the select pages | `mm6_select.c` (`standing`: MM1's page), `mm6_sellook9.c` (`face_of`: MM9's and MM10's) |
 | `mm6_proto_selected()`: Proto Man plays now (false in Hero / Superhero, special stage) | `mm6_proto.c` |
 | Shield: MM6 pellets reflect (upstream), other shots (spawned in play, hurt, box ≤ 8×8) vanish | `mm6_proto.c` `shield` / `foe_shot`, hook 38:8F72 |
 | Knockback ×2 | hook `mm6.proto.knockback` 38:8504 |

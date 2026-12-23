@@ -15,6 +15,7 @@
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
+#include "mm6_psel.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
 #include "mm6_shop.h"
@@ -61,7 +62,7 @@ static const struct { const char *name; uint32_t size, fnv; } k_file[F9_FILES] =
 /* the parts' order: screens, fonts, colour frames (the demo files'; the title and menu files have the menus' order) */
 static const uint8_t k_lay[F10_SLOTS][3] = {{0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4},
     {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {0, 1, 4}, {1, 0, 3}, {1, 0, 3},   /* [MM10] */
-    {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}};   /* [T10] */
+    {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 3}, {1, 0, 2}};   /* [T10] [PSEL] */
 static const uint8_t *s_file[F10_SLOTS];
 void mm6_s9_put_file(int slot, const uint8_t *file) { if (slot >= F9_FILES && slot < F10_SLOTS) s_file[slot] = file; }   /* [MM10] */
 static uint8_t *s_sel;                                               /* [SL] st_sel00.bin */
@@ -525,10 +526,11 @@ int mm6_scene9_skip_ending(int now)
 }
 int mm6_scene9_paint(uint32_t *out, int width, int origin)
 {
-    const int ten = mm6_scene10_active();                            /* [MM10] */
-    if (!ten && (!mm6_scene9_active() || !s_loaded)) return 0;
+    const int player = mm6_psel_is_open(), ten = mm6_scene10_active();   /* [PSEL] [MM10] */
+    if (!player && !ten && (!mm6_scene9_active() || !s_loaded)) return 0;
     if (!out) return 1;
-    if (ten) { (void)mm6_scene10_picture(); s_drawn = 0; }
+    if (player) { (void)mm6_psel_draw(); s_drawn = 0; }
+    else if (ten) { (void)mm6_scene10_picture(); s_drawn = 0; }
     else if (!s_drawn) {
         if (S.phase == PH_FIN || (S.frames < 3 && S.scene != MM6_SCENE9_TITLE)) mm6_s9_clear();
         else if (S.scene == MM6_SCENE9_TITLE) { if (S.story) mm6_y9_draw(&S.y); else mm6_t9_draw(&S.t); }
@@ -591,4 +593,5 @@ void mm6_scene9_register(void)
     mm6_scene10_register();                                          /* [MM10] */
     nes_mod_register_savestate_hook("mm6.scene9", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.scene9", ss_valid);
+    mm6_psel_register();                                             /* [PSEL] last: the overlay stays on for it */
 }

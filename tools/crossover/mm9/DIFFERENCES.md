@@ -237,7 +237,7 @@ Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_prot
 
 | Difference | Kind |
 |---|---|
-| He is chosen on the stage select: Select on the centre icon turns Mega Man → Proto Man → Bass → Mega Man, once bought in the shop. MM9 chooses him on the title's file menu. The icons are original pixel art made for this port | choice |
+| He is chosen on Mega Man 10's PLAYER SELECT after the save slot, for NEW GAME and CONTINUE, once bought in the shop in any slot (user, 2026-12-23). MM9 chooses him on the title's file menu. The select's centre is MM9's own: his face, the visor glinting on a move; with Bass, whom MM9 does not have, Mega Man's | choice |
 | He has his own clears (Robot Masters, castles, MM9's modes' records) but shares weapons, items and screws with Mega Man; MM9 keeps him in a save of his own | choice |
 | His sprite is upstream's, drawn over MM6's player by the view's compositor; poses MM6 has and upstream's sheet lacks (the Power and Jet adaptors' armour) stay MM6's own | limit |
 | The shield (only in the air, in front, as MM9) stops every game's shots: an object made during play that hurts and is at most 8×8 half-size. MM6's two pellets ($14, $1A) bounce back as upstream does; the others vanish. MM9 bounces them all | choice |

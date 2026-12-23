@@ -3,9 +3,9 @@
  * names, the bosses' portrait sprites (MM1's 62, Guts Man cut off where MM1's OAM ends), "MEGA MAN 1" in MM1's
  * letters on row 2 (MM1 has no title). A beaten boss's box is black inside, its portrait stays (as MM1); Guts Man
  * beaten: palette $BDDB. The centre (user, 2026-12-21): while it is closed, an MM1 box (pattern $BE1B, green) in
- * the Wily box's place, in place of MM1's SELECT STAGE / PRESS START, with MM1's own standing Mega Man painted in
- * it (mm6_select_paint, mm6_scene1_megaman: OAM is full, and he needs more colours than a BG palette holds), or
- * the Proto Man / shop icon when SELECT turns him; open (and cleared: MM1 has no picture for that): the Wily box
+ * the Wily box's place, in place of MM1's SELECT STAGE / PRESS START, with the character who plays standing in it like
+ * the bosses in theirs, no name under it (user, 2026-12-23): MM1's own Mega Man, Proto Man or Bass, painted
+ * (mm6_select_paint: OAM is full, and he needs more colours than a BG palette holds); open (and cleared: MM1 has no picture for that): the Wily box
  * and "Dr.WILY".
  *
  * The cursor is MM1's: no sprite, the chosen box's frame and name in BG palette 1 (attribute read-modify-writes,

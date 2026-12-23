@@ -23,7 +23,6 @@ typedef struct {
     int open;                   /* the centre leads somewhere (a castle, Break Man): all eight beaten */
     int cleared;                /* ...and that is cleared */
     int tier;                   /* MM3: mm6_wily3_tier (1 Doc Robots, 2 Break Man, 3 the castle); MM5: mm6_wily5_reached */
-    int icon;                   /* the centre shows the Proto Man / shop icon (painted over the picture, mm6_select_paint) */
     const char *name[9];        /* the remix's names per cell, first line ("" none; the second line is the look's: MAN ...) */
 } SelState;
 
@@ -39,7 +38,7 @@ typedef struct {
     uint8_t dirty;              /* the look changed nt: the host uploads it again */
     uint8_t font[128];          /* ASCII -> BG tile (0 = none): the remix's text in the game's letters */
     uint8_t blank;              /* the BG tile behind letters */
-    int icon_x, icon_y;         /* the 32x32 spot the Proto Man / shop icon is painted at (pixels) */
+    int icon_x, icon_y;         /* the 32x32 of the centre cell, where mm6_select_paint paints (pixels) */
 } SelPic;
 
 /* a look (mm6_sellookN.c). build: the picture for that state (0 = can't: the page keeps MM6's frame). sprites:
@@ -68,8 +67,12 @@ void mm6_sellook_snapshot(void);                /* the select is built: MM6's gr
 int mm6_sellook_choose(uint8_t press);          /* A / START on a playable cell: 1 = the look's effect plays first */
 int mm6_sellook_input(uint8_t *press);          /* each select frame first: 1 = the look owns this frame's input
                                                    (the effect plays: *press = 0; it ended: *press = the press back) */
-int mm6_sellook_icon_spot(int *x, int *y);      /* where the centre icon goes on the look (0: no look up) */
-int mm6_sellook_level(void);                    /* the fade level 0-4 the look shows (for painted icons) */
+int mm6_sellook_icon_spot(int *x, int *y);      /* where the centre cell is on the look (0: no look up) */
+int mm6_sellook_level(void);                    /* the fade level 0-4 the look shows (for the painted centre) */
+/* the centre painted over the look (its sprites and palettes are used up): px[y * 32 + x] = an NES colour, 0xFF none; 0: nothing to paint.
+ * MM1's page: who plays, standing (mm6_select.c). MM9's and MM10's: Proto Man's, Bass's and the helmetless Mega Man's own faces */
+int mm6_sellook9_face(uint8_t px[32 * 32]);
+int mm6_sellook10_face(uint8_t px[32 * 32]);
 uint8_t mm6_sellook_black(void);                /* the look's all-backdrop tile */
 uint8_t mm6_sellook_font(char c);               /* the look's letter (0: none / no look) */
 int mm6_sellook_mute(uint8_t id);
