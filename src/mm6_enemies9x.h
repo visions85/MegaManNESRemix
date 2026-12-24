@@ -44,6 +44,7 @@ const Mm2Anim *mm6_en9x_anim(unsigned i);
 const Mm2Tile *mm6_en9x_tile(unsigned i);        /* off = offset in mm6_en9x_chr() */
 const uint8_t *mm6_en9x_chr(void);               /* the sprite tiles, converted to NES 2bpp */
 int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y);   /* the Robot Master; 0 = none */
+int mm6_en9x_pose(int k, int step);   /* the entrance's picture at a step of his energy bar (28, 4 frames each); -1: not one of MM9's */
 int mm6_en9x_fall_pic(int k, int y);             /* [MM10] the Robot Master's picture while he falls into the intro, -1 k_master's (Punk: mm6_b10_punk.h) */
 int mm6_en9x_boss_tiles(int k);                  /* 1: the Robot Master of crossover stage k loads his own tiles (Concrete Man; the next two) */
 int mm6_en10x_intro_form(int k, int f);          /* [MM10] Ballade's two looks: f -1 his intro starts, else the frame to draw for f in it, -1 as it is */

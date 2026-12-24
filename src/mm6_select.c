@@ -747,6 +747,45 @@ static void nt_text(int row, int col0, int col1, int centre, const char *text)
  * only, the NES screen below keeps the fitted ones. A portrait is painted while exactly its fitted tiles are on the
  * screen, at the level of MM6's fade, read off the frame's white ($20 - level, as 3E:CA3D fades). */
 void mm6_view_overlay_select(int on);
+/* [TURN] A page turned by the player, or the version menu opened or closed over it. The cursor's code (on_input) runs while
+ * the picture is already being drawn, some 32 lines down: tiles and map written there showed one garbled frame, the new page's
+ * in the old one's colours. So the page is drawn as ever, then its picture memory is taken out again and kept here, and goes
+ * in at the next NMI (3E:C02E) with its sprites and colours. In between is a frame's end, where states are saved: a record of
+ * its own, empty but for that moment. */
+enum { TURN_CHR = 0x2000, TURN_NT = 0x800 };
+static struct {
+    uint8_t magic[4], on, was, menu;                    /* kept; the page still on screen, with the menu over it, */
+    uint8_t spot;  int16_t x, y;                        /* whether a look, and where its centre is */
+    uint8_t mem[TURN_CHR + TURN_NT];                    /* the other page's: the old one's while the new one is drawn */
+} s_turn;
+static int turn_swap(void)                              /* picture memory <-> the kept one */
+{
+    size_t len; const uint8_t *ci = cyc_ppu_ciram(&len);
+    static uint8_t nt[TURN_NT];
+    if (!ci || len < TURN_NT) return 0;
+    for (unsigned a = 0; a < TURN_CHR; ++a) {
+        const uint8_t v = cyc_render_chr((uint16_t)a);
+        if (v != s_turn.mem[a]) { cyc_mod_chr_poke((uint16_t)a, s_turn.mem[a]); s_turn.mem[a] = v; }
+    }
+    memcpy(nt, ci, TURN_NT);
+    cyc_mod_ciram_upload(0, s_turn.mem + TURN_CHR, TURN_NT);
+    memcpy(s_turn.mem + TURN_CHR, nt, TURN_NT);
+    return 1;
+}
+static int turn_begin(void)                             /* before the new page is drawn */
+{
+    size_t len; const uint8_t *ci = cyc_ppu_ciram(&len);
+    int x = 0, y = 0;
+    if (s_turn.on || !ci || len < TURN_NT) return 0;
+    for (unsigned a = 0; a < TURN_CHR; ++a) s_turn.mem[a] = cyc_render_chr((uint16_t)a);
+    memcpy(s_turn.mem + TURN_CHR, ci, TURN_NT);
+    s_turn.was = S.page; s_turn.menu = S.menu;
+    s_turn.spot = (uint8_t)mm6_sellook_icon_spot(&x, &y);
+    s_turn.x = (int16_t)x; s_turn.y = (int16_t)y;
+    return 1;
+}
+static int page_seen(void) { return s_turn.on ? s_turn.was : S.page; }   /* the page in the picture */
+static int menu_seen(void) { return s_turn.on ? s_turn.menu : S.menu; }
 static int portrait_on(int i)
 {
     const int cell = k_mm9_boss[i].cell;
@@ -822,8 +861,15 @@ static int standing(uint8_t px[32 * 32])
 }
 static int centre_px(uint8_t px[32 * 32])
 {
-    if (!mm6_sellook_up() || S.menu || mm6_shop_is_open()) return 0;
-    return S.page == PAGE_MM9 ? mm6_sellook9_face(px) : S.page == PAGE_MM10 ? mm6_sellook10_face(px) : S.page == 1 && face_shown(1) ? standing(px) : 0;
+    const int page = page_seen();
+    if (!(s_turn.on ? s_turn.spot : mm6_sellook_up()) || menu_seen() || mm6_shop_is_open()) return 0;
+    return page == PAGE_MM9 ? mm6_sellook9_face(px) : page == PAGE_MM10 ? mm6_sellook10_face(px) : page == 1 && face_shown(1) ? standing(px) : 0;
+}
+static int icon_spot(int *x, int *y)
+{
+    if (!s_turn.on) return mm6_sellook_icon_spot(x, y);
+    *x = s_turn.x; *y = s_turn.y;
+    return s_turn.spot;
 }
 typedef struct { uint32_t *out; int width, origin; } Paint;
 static void paint_dot(void *ctx, int x, int y, uint32_t c) { const Paint *p = ctx; if (p->origin + x >= 0 && p->origin + x < p->width) p->out[y * p->width + p->origin + x] = c; }
@@ -836,10 +882,10 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
         if (out) mm6_bass_shop(paint_dot, &p);
     }
     const int white = cyc_render_palette(1);
-    const int level = mm6_sellook_up() ? mm6_sellook_level() : white == 0x20 ? 4 : white == 0x10 ? 2 : white == 0x00 ? 1 : 0;   /* of 4 */
+    const int level = (s_turn.on ? s_turn.spot : mm6_sellook_up()) ? mm6_sellook_level() : white == 0x20 ? 4 : white == 0x10 ? 2 : white == 0x00 ? 1 : 0;   /* of 4 */
     uint8_t px[32 * 32];
     int lx, ly;
-    if (centre_px(px) && mm6_sellook_icon_spot(&lx, &ly)) {
+    if (centre_px(px) && icon_spot(&lx, &ly)) {
         const int dark = (4 - level) * 0x10;                     /* MM6's fade: $10 a step */
         any = 1;
         for (int i = 0; out && i < 32 * 32; ++i) {
@@ -848,7 +894,7 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
             out[y * width + x] = cyc_render_color_value(px[i] < dark ? 0x0F : (uint8_t)(px[i] - dark));
         }
     }
-    if (S.page == PAGE_END && end_open(4) && !S.menu && !mm6_shop_is_open() && centre_on_screen()) {   /* [ES] SUPER over the sign, in gold */
+    if (page_seen() == PAGE_END && end_open(4) && !menu_seen() && !mm6_shop_is_open() && centre_on_screen()) {   /* [ES] SUPER over the sign, in gold */
         static const uint8_t word[5][7] = {{15, 16, 16, 14, 1, 1, 30}, {17, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16}, {31, 16, 16, 30, 16, 16, 31}, {30, 17, 17, 30, 20, 18, 17}};
         any = 1;
         for (int y = 0; out && y < 32; ++y)
@@ -1307,10 +1353,17 @@ static int centre_open(int page)
            (page == 1 && mm6_wily1_unlocked()) || (page == 5 && mm6_wily5_unlocked()) || (page == PAGE_HUB && mm6_hub_unlocked()) ||
            (page == PAGE_MM9 && mm6_wily9_unlocked()) || (page == PAGE_MM10 && mm6_wily10_unlocked()) || (page == PAGE_END && end_open(4));
 }
-/* 3F:F13A: once per frame, before the cursor reads $42 (new presses). */
-static int on_input(uint16_t addr)
+static void turn_commit(void)
 {
-    (void)addr;
+    if (!s_turn.on) return;
+    turn_swap();
+    s_turn.on = 0;
+    mm6_view_overlay_select(centre_page(S.page));
+}
+/* 3F:F13A: once per frame, before the cursor reads $42 (new presses). */
+static int s_turning;                              /* (within one call of on_input) */
+static int select_input(void)
+{
     if (!S.page) S.page = (uint8_t)first_page();   /* (a state saved before the select first opened) */
     if (S.pending) { snapshot(); draw_page(S.page); S.pending = 0; }
     uint8_t press = cyc_mod_peek(0x42), col = cyc_mod_peek(0x04), row = cyc_mod_peek(0x05);
@@ -1328,6 +1381,7 @@ static int on_input(uint16_t addr)
     }
     int chosen = 0;
     if (S.menu) {                                  /* [MM9] the version menu */
+        if (press & 0xD0) s_turning = turn_begin();   /* [TURN] it closes */
         chosen = menu_frame(press);
         cyc_mod_poke(0x42, press &= (uint8_t)(chosen ? 0x90 : 0));
         step = 0;
@@ -1336,6 +1390,7 @@ static int on_input(uint16_t addr)
     if ((press & (handed || chosen ? 0x40 : 0x50)) && mm6_shop_ready()) { mm6_shop_show(); cyc_mod_poke(0x42, 0); return 0; }   /* [MM9] START (user 2026-12-21) or B: the shop, from any page; A picks the stage */
     if (step) {
         int was = S.page;
+        s_turning = turn_begin();                    /* [TURN] */
         S.page = (uint8_t)page_step(S.page, step);   /* [HUB] a 7th page once the room is built */
         mm6_music_select_page(was, S.page);          /* [SEL] */
         draw_page(S.page);
@@ -1343,6 +1398,7 @@ static int on_input(uint16_t addr)
     if ((press & 0x90) && !step && !chosen && S.page == PAGE_MM9 && mm6_char_who() && mm6_crossover_mm9_mode() && playable(S.page, row * 3 + col))
         mm6_crossover_set_mm9_mode(0);               /* [PM] Proto Man: no version menu, the normal version (MM9's modes are Mega Man's) */
     if ((press & 0x90) && !step && !chosen && !handed && S.page == PAGE_MM9 && mm6_crossover_mm9_modes() != 1 && !mm6_char_who() && playable(S.page, row * 3 + col)) {   /* [MM9] which version? */
+        s_turning = turn_begin();                    /* [TURN] */
         S.menu = 1; S.menu_at = (uint8_t)mm6_crossover_mm9_mode();
         menu_draw(row * 3 + col);
         cyc_mod_poke(0x42, 0); cyc_mod_poke(0xDC, 0x32);
@@ -1350,6 +1406,7 @@ static int on_input(uint16_t addr)
         return 0;
     }
     if ((press & 0x90) && !step && S.page == PAGE_HUB && row * 3 + col == FAKE_CELL && fake_there() && !fake_open()) {   /* [MM9] not yet */
+        s_turning = turn_begin();                    /* [TURN] */
         S.menu = 2;
         shut_draw();
         cyc_mod_poke(0x42, 0); cyc_mod_poke(0xDC, 0x32);
@@ -1374,6 +1431,32 @@ static int on_input(uint16_t addr)
     if (S.page == 4 && mm6_scene4_centre_sprites) mm6_scene4_centre_sprites();   /* [C4] */
     if (S.page == 5 && mm6_scene5_centre_sprites) mm6_scene5_centre_sprites();   /* [C5] MM5's centre picture */
     if (S.page == 1 && mm6_wily1_unlocked()) mm6_scene1_centre_sprites();         /* [S1] C1's */
+    return 0;
+}
+static int on_input(uint16_t addr)
+{
+    (void)addr;
+    s_turning = 0;
+    turn_commit();                                 /* (never two pages waiting) */
+    const int r = select_input();
+    if (s_turning && turn_swap()) {                /* [TURN] the old page stays in the picture */
+        s_turn.on = 1;
+        mm6_view_overlay_select(centre_page(s_turn.was) || centre_page(S.page));
+    }
+    return r;
+}
+/* [TURN] the frame's end: the look's sprites, and what it writes into its map, belong to the new page */
+void mm6_select_frame_end(void)
+{
+    const int kept = s_turn.on && turn_swap();
+    mm6_sellook_frame_end();
+    if (kept) turn_swap();
+}
+/* [TURN] 3E:C02E, the NMI about to send the new page's sprites and colours */
+static int on_nmi(uint16_t addr)
+{
+    (void)addr;
+    if (!cyc_mod_isolated()) turn_commit();
     return 0;
 }
 /* 3F:F18A: STA $51 with A = MM6 stage. MM2 bosses play in stage 0's slot. */
@@ -1447,6 +1530,7 @@ void mm6_select_show_game(int g) { if (page_there(g)) S.page = (uint8_t)g; }
 void mm6_select_power(void)
 {
     memset(&S, 0, sizeof S);   /* page 0: first_page() when the select opens */
+    s_turn.on = 0;
     mm6_view_overlay_select(0);
     centre_open_set(0);
     if (!s_fitted) {
@@ -1475,6 +1559,7 @@ void mm6_select_power(void)
     nes_mod_set_function_hook_enabled("mm6.select.input", on);
     nes_mod_set_function_hook_enabled("mm6.select.choose", on);
     nes_mod_set_function_hook_enabled("mm6.select.fade-wait", on);
+    nes_mod_set_function_hook_enabled("mm6.select.turn", on);
 }
 
 int mm6_select_json(char *out, unsigned long cap)
@@ -1509,12 +1594,32 @@ static int ss_set(const uint8_t *in, int len)
     return 1;
 }
 
+/* [TURN] the page kept, only between a turn and the next NMI (states from before it have no such record) */
+static int turn_get(uint8_t *out, int cap)
+{
+    if (!s_turn.on) return 0;
+    if (cap < (int)sizeof s_turn) return -1;
+    memcpy(s_turn.magic, "M6TN", 4); memcpy(out, &s_turn, sizeof s_turn);
+    return (int)sizeof s_turn;
+}
+static int turn_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof s_turn && !memcmp(in, "M6TN", 4)); }
+static int turn_set(const uint8_t *in, int len)
+{
+    if (!turn_valid(in, len)) return 0;
+    s_turn.on = 0;
+    if (len) { memcpy(&s_turn, in, sizeof s_turn); s_turn.on = 1; }
+    return 1;
+}
+
 void mm6_select_register(void)
 {
     nes_mod_register_function_entry_plugin("mm6.select.ready", 0xF100, on_ready);
     nes_mod_register_function_entry_plugin("mm6.select.input", 0xF13A, on_input);
     nes_mod_register_function_entry_plugin("mm6.select.choose", 0xF18A, on_choose);
     nes_mod_register_function_entry_plugin("mm6.select.fade-wait", 0xC5F6, on_fade_wait);
+    nes_mod_register_function_entry_plugin("mm6.select.turn", 0xC02E, on_nmi);
+    nes_mod_register_savestate_hook("mm6.select.turn", turn_get, turn_set);
+    nes_mod_register_savestate_validator("mm6.select.turn", turn_valid);
     nes_mod_register_savestate_hook("mm6.select", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.select", ss_valid);
     nes_mod_register_savestate_hook("mm6.select.centre", centre_get, centre_set);

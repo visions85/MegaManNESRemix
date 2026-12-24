@@ -18,6 +18,7 @@ more.
 | The continue screen plays one of the six NES games' songs, not MM9's | choice |
 | The screen that shows a new weapon is MM6's, as for the bosses of MM1-5: the weapon's name and colours, MM9's tune, and Mega Man firing it. Each game's own screen comes later, for all games together (user, 2026-12-20). MM9's: code 80098004, same picture file as the boss intro (`st_start.bin`) | choice |
 | Boss intro: the stars' speeds are our own, in MM9's range; it fades in the NES's few steps; Galaxy Man's extra colour effect on it is left out | choice |
+| A Robot Master's entrance pose runs while the energy bar fills (MM9: before it) and changes only every 4th frame, as MM6 steps it: each picture is within a few frames of MM9's time, but none is shorter than 4 frames (Fake Man's flicker is 2 in MM9, so he has fewer of its pictures). Until 2026-12-24 the poses ran at a quarter of the speed and never ended | limit |
 | Bushes, waterfalls, clouds and false floors are in front of Mega Man and the other sprites in whole 8 x 8 px parts: a part half in front goes to the side with the larger share | limit |
 | While a room change scrolls, nothing is in front of the sprites | limit |
 | Moving colours (water, lava, lights) stand still for the few frames in which MM6 sends graphics, as at a restart | limit |

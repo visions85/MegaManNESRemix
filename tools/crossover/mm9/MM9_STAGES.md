@@ -103,6 +103,9 @@ shots, or one level one close up), a run to the wall, and a leap over Mega Man w
 - Concrete on a wall or floor becomes a 16x16 block for 121 frames: solid, stops buster shots, broken by his run and landing.
 - The room's two border columns are solid for him and the concrete (`con_solid`): the closed door is not solid in the map.
 - MM6 runs the intro (`$93` in slot 8): `mm6_en9x_boss` gives it his drop and pose frames and the colours of sprite rows 2 and 3.
+  MM6 draws once in 4 frames while the bar fills (28 steps), so `mm6_en9x_pose` picks the picture for each step from MM9's ticks, called from
+  the wait in that loop (`on_wait`, 3E:C5F6, `src/mm6_enemies.c`; 2026-12-24). **Do not change the tables** (`k_master[].intro`, `k_con_intro`)
+  for this: they go into the cartridge's banks, and a savestate only loads with the same cartridge (`cyc_prg_hash`). MM10's hold steps already.
 - Sprite tiles: his 13 pictures do not fit together. The pass at 3F:E1E1 notes which one it draws and the NMI hook at 3E:C02E
   loads its tiles (up to 37) with the sprite DMA. Loading them from the main loop garbles him on busy frames. Each picture is cut
   into 8-line bands with as few sprites as possible; alone he stays within 8 a line but for 4 lines of one picture. With Mega Man

@@ -2408,6 +2408,24 @@ int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t p
     if (b < NMASTER) *probe_y = (uint8_t)k_master[b].probe;
     return want_rows(s, t, pal, have);
 }
+/* The entrance's picture (its number in the intro's table) at a step of the bar, which MM6 draws once in 4 frames; the tables
+ * hold MM9's ticks. Each picture gets a step at least, but Fake Man's flicker (2 ticks) skips some. (The tables themselves are in
+ * the cartridge's banks and must stay: a savestate only loads with the same cartridge. MM10's hold steps already.) */
+int mm6_en9x_pose(int k, int step)
+{
+    const int s = mm6x_x9_stage(k);
+    int b = 0, ticks = 0, end = 0;
+    if (!mm6x_is_mm9(k)) return -1;
+    while (b < NMASTER && (k_master[b].stage != s || !k_master[b].nintro)) ++b;
+    if (b == NMASTER && s != 7) return -1;
+    const int n = b < NMASTER ? k_master[b].nintro : CF_INTRO;
+    for (int i = 1; i < n; ++i) {
+        const int d = b < NMASTER ? k_master[b].intro[i].dur : k_con_intro[i].dur, to = ((ticks += d) + 2) / 4;
+        end = to > end ? to : b < NMASTER && k_master[b].type == T_FAKE && d == 2 ? end : end + 1;
+        if (step < end) return i;
+    }
+    return n - 1;
+}
 int mm6_en9x_boss_tiles(int k) { return mm6x_x9_stage(k) == 7; }
 /* The sprite pass: f = the frame of his kind it draws, -1 none. The tiles go in with those sprites, at their DMA in the
  * NMI (the pass itself can come after the picture has started, on a busy frame). */

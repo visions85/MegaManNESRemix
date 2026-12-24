@@ -12,6 +12,7 @@ int mm6_select_add_rom(const char *path, int game);
 int mm6_select_add_dir(const char *dir);
 void mm6_select_power(void);
 void mm6_select_register(void);
+void mm6_select_frame_end(void);   /* mm6_host.c: the looks' (mm6_sellook_frame_end), also while a turned page waits for the NMI */
 /* The next stage select opens on the MM2 page (after MM2's ending, mm6_ending2.c). */
 void mm6_select_show_mm2(void);
 /* The next stage select opens on game g's page (1-5, 6 = MM6, 9 = MM9; mm6_exit.c). */

@@ -1576,6 +1576,14 @@ addr = 0xC5F6
 length = 8
 crc32 = 0x2C0BE165
 
+# mm6_select.c [TURN]: 3E:C02E, the NMI about to send the sprites: a page the player turned goes into the
+# picture memory here, not while the picture is drawn.
+[[mod_function_hook]]
+id = "mm6.select.turn"
+addr = 0xC02E
+length = 8
+crc32 = 0x7B8E9CD9
+
 # MM6 water bubble / splash tiles on crossover stages (src/mm6_water.c)
 [[mod_function_hook]]
 id = "mm6.water.pass"

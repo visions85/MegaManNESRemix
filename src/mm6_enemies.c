@@ -2439,7 +2439,8 @@ static int on_dma9(uint16_t addr)
 }
 /* 3E:C5F6 (wait A frames) from MM6's bar fill (3F:EF3F `LDA #$04 / JSR C5F6`, 28 steps):
  * an MM1 Robot Master's bar fills in MM1's 56 frames (boss_hp_fill_tick 7:F39B, +1 every
- * 2nd frame), so 2 frames a step. */
+ * 2nd frame), so 2 frames a step. [MM9] The loop draws the sprites once a step, so the pose of a boss would run at a
+ * quarter of its speed: the next draw's picture is set here. */
 static uint16_t caller_of(const CycModRegs *r)
 {
     uint16_t lo = R(0x100 + (uint8_t)(r->s + 1)), hi = R(0x100 + (uint8_t)(r->s + 2));
@@ -2451,7 +2452,12 @@ static int on_wait(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     int stage = stage_now();
     CycModRegs r; cyc_mod_regs(&r);
-    if (!mm6x_is_game(stage, 1) || r.a != 4 || caller_of(&r) != 0xEF42) return 0;
+    if (r.a != 4 || caller_of(&r) != 0xEF42) return 0;
+    if (mm6x_is_mm9(stage) && s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && (R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8)) == s_st[stage].pose_ptr) {
+        const int at = mm6_en9x_pose(stage, (R(0x3ED) + 1) & 0xFF);
+        if (at > 0) { W(O_ANIM_PAIR + 8, 2 * at - 2); W(O_ANIM_TIMER + 8, 1); }   /* (the draw counts to 0 and takes the next pair) */
+    }
+    if (!mm6x_is_game(stage, 1)) return 0;
     r.a = 2;
     cyc_mod_set_regs(&r);
     return 0;

@@ -95,4 +95,11 @@ Also fixed on the way: the MM6-frame MM1 page (looks off) showed Guts Man's box 
 $BE3F, Guts Man's; Wily's is $BE63).
 
 Known: the left 8 pixels stay clipped by MM6's PPUMASK on every look (MM2 and MM4 draw there, MM1/MM3/MM5 hide it
-anyway); a page flip can show MM6's stock page for a frame or so (and ~4 frames after Proto Man's SELECT).
+anyway).
+
+Page turns and the version menu ([TURN] in `src/mm6_select.c`, 2026-12-24): `on_input` runs some 32 lines down the picture, and tiles
+and map written there show at once, while colours and sprites wait for the NMI. That was one garbled frame at every turn. Now the
+page is drawn as before, its tiles and map are taken out again, and the NMI hook (3E:C02E) puts them in with the rest. While a page
+waits (one frame's end) it is in the savestate record `mm6.select.turn`, and `mm6_select_paint` paints for the page still on screen
+(`page_seen`, `menu_seen`). The shop needs none of it: it goes black first. New code that redraws the select on a button press:
+call `turn_begin()` before it.
