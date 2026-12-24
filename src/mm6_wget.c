@@ -23,6 +23,7 @@
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_char.h"
+#include "mm6_coop.h"
 #include "mm6_scene9.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
@@ -206,8 +207,9 @@ static void fill_w(void)
     colours(S.weapon, &s_w.light, &s_w.dark);
     if (S.extra) colours(S.extra, &s_w.extra_light, &s_w.extra_dark);
     s_w.own_light = 0x10; s_w.own_dark = 0x16;
-    if (mm6_char_bass()) { s_w.own_light = 0x27; s_w.own_dark = 0x00; }  /* [BASS] orange and grey */
-    s_w.proto = mm6_char_who() != MM6_CHAR_MEGA;                                   /* his colours on the big picture until the flash */
+    const int who = mm6_coop_enabled() ? MM6_CHAR_MEGA : mm6_char_who();      /* co-op: Mega Man gets it, whoever the save is */
+    if (who == MM6_CHAR_BASS) { s_w.own_light = 0x27; s_w.own_dark = 0x00; }  /* [BASS] orange and grey */
+    s_w.proto = who != MM6_CHAR_MEGA;                                              /* his colours on the big picture until the flash */
 }
 static uint16_t caller(void)                                        /* the JSR's next instruction */
 {

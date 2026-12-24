@@ -81,7 +81,7 @@ static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
     if(b->weapon==0x38)return index==2?0xff7b00f7u:mm6_bass_color(index);   /* Treble Boost (weapon 17) */
     return b->weapon && (index==2 || index==3)?cyc_render_color_value(b->palette[index]):mm6_bass_color(index);
 }
-static uint32_t color(int index,const Mm6ProtoBody *b) {
+static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
     if(b->who==MM6_CHAR_BASS)return bass_color(index,b);
     if(b->who==MM6_BODY_HAIR)return cyc_render_color_value(index==MM6_HAIR_BLUE?(b->palette[1]==15?b->palette[3]==15?15:0x11:b->palette[1]):index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
     const CycProtoAtlas *atlas=mm6_proto_atlas();uint32_t c=atlas->colors[index-1];
@@ -98,6 +98,10 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {
     }
     if(b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)c=0xff000000u;
     return c;
+}
+static uint32_t color(int index,const Mm6ProtoBody *b) {                  /* the screen's fades dim him too */
+    const int shade=cyc_mod_peek(0x48);
+    return shade?mm6_menu_shaded(plain_color(index,b),0,shade):plain_color(index,b);
 }
 static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
     const uint8_t *pixels;int w,h,stride,ox,top;

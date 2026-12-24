@@ -2,6 +2,9 @@
 #include "mm6_net.h"
 #include "mm6_coop.h"
 #include "mm6_proto.h"
+#include "mm6_save.h"
+#include "mm6_sellook.h"
+#include "cyc_ring.h"
 #include "cyc_core.h"
 #include "cyc_video.h"
 #include "cyc_session.h"
@@ -11,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 static int s_sealed,s_applying,s_width=256;
 static unsigned s_cli;
 enum {CLI_COOP=1u<<0,CLI_VIEW=1u<<1,CLI_ROSTER=1u<<2,CLI_PROTO=1u<<3,
@@ -33,6 +37,12 @@ void mm6_net_note_option(const char *name){
     if(!strcmp(name,"--no-flicker"))s_cli|=CLI_FLICKER;
     if(!strcmp(name,"--slowdown-reduction"))s_cli|=CLI_LINES;
     if(!strcmp(name,"--mm6-coop-poke"))s_cli|=CLI_QA;
+}
+static uint32_t s_seed,s_file[256];static int s_files;
+uint32_t mm6_net_clock(void){return s_sealed?s_seed+cyc_ring_frame/60:(uint32_t)time(NULL);}
+void mm6_net_file(uint32_t hash){
+    for(int i=0;i<s_files;i++)if(s_file[i]==hash)return;
+    if(s_files<256)s_file[s_files++]=hash;
 }
 #ifdef NESRECOMP_NET
 #include "cyc_net.h"
@@ -81,7 +91,7 @@ static void preserve_offline(void){
 static int bit(int n){return n==0 || n==1;}
 static int settings_apply(const char *value){
     int v[13];const char *cursor=value;
-    if((s_cli&CLI_QA))return 0;
+    if((s_cli&CLI_QA) && !getenv("MM6_NET_QA"))return 0;                  /* (QA: both get the same pokes) */
     for(int i=0;i<13;i++){
         char *end;long n=strtol(cursor,&end,10);
         if(end==cursor || n<0 || n>262 || (i<12?*end!=':':*end))return 0;
@@ -109,7 +119,7 @@ static int settings_apply(const char *value){
     return cyc_extra_scanlines()==(unsigned)c.lines;
 }
 static void settings_restore(void){
-    s_sealed=0;
+    s_sealed=0;mm6_save_room_end();
     if(s_saved){
         s_applying=1;int restored=mm6_host_apply_settings(s_offline,0);mm6_host_view_set(s_offline_view);s_applying=0;
         s_cli=s_offline_cli;
@@ -131,10 +141,45 @@ static int width_apply(const char *value){char *end;long n=strtol(value,&end,10)
 static int timing_get(char *out,int cap){return snprintf(out,cap,"%d:%u",(int)cyc_region(),cyc_extra_scanlines());}
 static int timing_offer(char *out,int cap){return snprintf(out,cap,"%d:%d",(int)cyc_region(),offer().lines);}
 static int timing_apply(const char *value){int region;unsigned lines;char tail;if(sscanf(value,"%d:%u%c",&region,&lines,&tail)!=2 || region!=(int)cyc_region() || (lines!=0 && lines!=262))return 0;preserve_offline();return cyc_set_extra_scanlines(lines);}
+/* What the peers' computers may hold differently, in the boot record (nes_netplay.h): "MM6N", 1; the optional files
+ * accepted (Mega Man 9's and 10's: whole stages, enemies and screens) as their number and one hash with the cartridge's
+ * own, all of which must be the same; the seed of the random picks (whose title, the Endless modes' order); the host's
+ * progress (mm6_save.c), which both play on: the guest's own files are neither read nor written. */
+enum {GAME_DATA_HEAD=17};
+static void put32(uint8_t *p,uint32_t v){for(int i=0;i<4;i++)p[i]=(uint8_t)(v>>(8*i));}
+static uint32_t get32(const uint8_t *p){return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
+static void files(uint8_t out[8]){
+    mm6_sellook9_files();mm6_sellook10_files();                      /* (else read when their page is first shown) */
+    uint32_t h=mm6_host_cart_hash();
+    for(int i=0;i<s_files;i++){uint32_t v=s_file[i]^s_file[i]>>15;v*=0x2C1B3C6Du;v^=v>>12;v*=0x297A2D39u;h+=v^v>>15;}   /* (in any order) */
+    put32(out,(uint32_t)s_files);put32(out+4,h);
+}
+static int game_data_get(uint8_t *out,int cap){
+    if(cap<GAME_DATA_HEAD)return -1;
+    memcpy(out,"MM6N\1",5);files(out+5);put32(out+13,(uint32_t)time(NULL));
+    int n=mm6_save_room_get(out+GAME_DATA_HEAD,cap-GAME_DATA_HEAD);
+    return n<0?-1:GAME_DATA_HEAD+n;
+}
+static int game_data_set(const uint8_t *in,int len,char *why,int cap){
+    uint8_t mine[8];
+    if(len<GAME_DATA_HEAD || memcmp(in,"MM6N\1",5)){snprintf(why,(size_t)cap,"The other player has another version of the game.");return 0;}
+    files(mine);
+    if(memcmp(mine,in+5,8)){
+        snprintf(why,(size_t)cap,"%s Mega Man 9/10 files than the host's: both need the same.",
+            get32(mine)<get32(in+5)?"Fewer":get32(mine)>get32(in+5)?"More":"Other");
+        return 0;
+    }
+    s_seed=get32(in+13);
+    if(!mm6_save_room_set(in+GAME_DATA_HEAD,len-GAME_DATA_HEAD,nes_netplay_local_slot()==0)){snprintf(why,(size_t)cap,"The host's saves cannot be read.");return 0;}
+    mm6_host_power_again();                                          /* (the title picks its game from the seed) */
+    mm6_save_settings_load();                                        /* (the host's weapon order, after the reset) */
+    return 1;
+}
 /* The Proto Man sheet needs no key of its own: the engine's "mods" key covers
  * the package's content. */
 NES_MOD_CONSTRUCTOR(register_mm6_net){
     nes_runner_register_session_keys();
+    nes_netplay_set_game_data(game_data_get,game_data_set);
     nes_netplay_session_register("timing",timing_get,timing_apply,settings_restore);nes_netplay_session_set_offer("timing",timing_offer);
     nes_netplay_session_register("vw",width_get,width_apply,settings_restore);nes_netplay_session_set_offer("vw",width_offer);
     nes_netplay_session_register("mm6",settings_get,settings_apply,settings_restore);nes_netplay_session_set_offer("mm6",settings_offer);

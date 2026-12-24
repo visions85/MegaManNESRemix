@@ -181,4 +181,17 @@ typedef struct { uint8_t from, to, view;                 /* this side's columns,
 int mm6_weapons_menu_strip(Mm6MenuStrip *m);              /* 0 (and m as it was): not open */
 void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8]);   /* over column c; prev: the column before it shows too */
 int mm6_weapons_menu_open(void);          /* the pause menu is open */
+int mm6_weapons_menu_scene(void);         /* ... and gone for the screen where Rush joins him */
+int mm6_weapons_menu_slid(int y);         /* the menu, on its way out there: px to the left on line y (0: at its place, 256: gone) */
+/* co-op: each player has his own weapon (mm6_coop.c, mm6_host.c, mm6_hud.c) */
+int mm6_weapons_tiles(uint8_t *out);
+enum { MM6_WEAPONS_SHARED = 36 };                         /* weapons 33-68: one live energy byte */
+void mm6_weapons_shared(uint8_t *kept, int load);         /* 1 + MM6_WEAPONS_SHARED bytes: which one is live, the others' energies */
+int mm6_weapons_plat(int slot);                           /* a weapon's platform (Rush, Items, ...) */
+void mm6_weapons_solids(uint32_t mask);
+void mm6_weapons_hitting(int k);                          /* MM6's bosses look up the damage of weapon k */
+int mm6_weapons_flash_stopped(void);                      /* a Flash Stopper runs */
+int wpn_sel_k(void);
+int mm6_weapons_draws(void);
+void mm6_weapons_draw(void);
 #endif

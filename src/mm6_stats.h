@@ -26,6 +26,7 @@ void mm6_stats_beam(void);                /* Quick Man's force beam kills him no
 void mm6_stats_new(void);                 /* GAME START: from zero (the slot's file stays until its save is written) */
 void mm6_stats_load(int slot);            /* CONTINUE */
 void mm6_stats_saved(int slot);           /* the slot's save was written: the stats too */
+void mm6_stats_power(void);
 void mm6_stats_title(void);               /* the title is up */
 void mm6_stats_stage_begin(void);         /* 3E:CDC3 */
 void mm6_stats_post(void);                /* the screen after a game over: CONTINUE or RETRY STAGE chosen */

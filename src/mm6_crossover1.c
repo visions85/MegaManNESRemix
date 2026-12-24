@@ -50,6 +50,8 @@
  * guts_paint draws MM1's open-record metatile there). Fire's flame-pillar
  * records 0-14 stay empty (mm6x1_override): a frozen pillar is a platform
  * object. Guts Man's lifts ($2C) are class-5 objects over the pits. */
+#include "mm6_coop.h"
+#include "mm6_keep.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
 #include "cyc_mod.h"
@@ -667,36 +669,55 @@ static int climb_top(int s, int page, int x, int y)
     while (r > 0 && mm6x1_cell(s, page, x >> 4, r - 1, NULL, NULL) == 2) --r;
     return r * 16;
 }
-static void elec_room(int s, int page)
+/* co-op: the follower's place as left last frame (s_rt has the leader's) */
+static uint8_t s_wy2[2];
+NES_MOD_CONSTRUCTOR(keep_elec_climb) { MM6_KEEP("x1.elec-climb", s_wy2); }
+static void elec_climb(int s, int page, int w, uint8_t *wy, uint8_t *wysub)
 {
-    int bp = boss_page(s);
-    if (page != bp || R(0x046F) != bp || R(0xF9) != 0 || R(0x03A0) != 0x04) {
-        if (page != bp) { s_rt.walk = 0; mm6_crossover_unswitch_group(mm6x_mm1_k(s), SW_ELEC_FLOOR); }
-        return;
-    }
-    if (s_rt.walk < 255) ++s_rt.walk;
-    int w = s_rt.walk, y = R(0x04CB), ysub = R(0x04E2);
+    int y = R(0x04CB), ysub = R(0x04E2);
     /* the walk-in climb: only while MM6 holds him (his y as left last frame) on the ladder */
-    if (w < 255 && w > 1 && R(0x94) == 4 && y == s_rt.wy && ysub == s_rt.wysub) {
+    if (w < 255 && w > 1 && R(0x94) == 4 && y == *wy && ysub == *wysub) {
         int top = climb_top(s, page, R(0x0486), y), v = (y << 8 | ysub) - CLIMB;
         if (top >= 0) {
             if (((v >> 8) - 4) < top) { v = ((((v >> 8) & 0xF0) - 0x0C) << 8); W(0x94, 0); W(0xAD, 1); }
             W(0x04CB, v >> 8); W(0x04E2, v & 0xFF);
         }
     }
-    s_rt.wy = (uint8_t)R(0x04CB); s_rt.wysub = (uint8_t)R(0x04E2);
+    *wy = (uint8_t)R(0x04CB); *wysub = (uint8_t)R(0x04E2);
+}
+static int elec_in(int bp) { return R(0x046F) == bp && R(0x03A0) == 0x04; }
+static void elec_room(int s, int page)
+{
+    enum { LADDER_X = 0x88, FLOOR_Y = 0xB4 };                 /* the ladder's middle; standing on the floor */
+    int bp = boss_page(s);
+    if (page != bp || R(0x046F) != bp || R(0xF9) != 0 || R(0x03A0) != 0x04) {
+        if (page != bp) { s_rt.walk = 0; mm6_crossover_unswitch_group(mm6x_mm1_k(s), SW_ELEC_FLOOR); }
+        return;
+    }
+    if (s_rt.walk < 255) ++s_rt.walk;
+    int w = s_rt.walk;
+    const int n = m1(BK(s), 0x8F80u + fixed(0xD087u + (unsigned)s)), last = WALK_DOOR + DOOR_STEP * (n - 1);
+    MM6_EACH_PLAYER {
+        if (each_ == 1) elec_climb(s, page, w, &s_rt.wy, &s_rt.wysub);
+        else if (elec_in(bp)) {                               /* co-op: the follower climbs in too, MM6 does not hold him */
+            if (w <= last) mm6_coop_mute();
+            elec_climb(s, page, w, &s_wy2[0], &s_wy2[1]);
+        }
+    }
     if (w < WALK_DOOR) return;
     if (w == WALK_DOOR) mm6_music_mm1_sfx(0x24);
-    int n = m1(BK(s), 0x8F80u + fixed(0xD087u + (unsigned)s));
     for (int i = 0; i < n && WALK_DOOR + DOOR_STEP * i <= w; ++i) door3_entry(s, i, page);
     /* closed: a player still on the ladder under it (none in play: MM6 holds him on the floor
      * through the intro) is put on top before the cells turn solid, never inside them */
-    if (w < WALK_DOOR + DOOR_STEP * (n - 1)) return;
-    y = R(0x04CB);
-    int top = climb_top(s, page, R(0x0486), y + 0x0C);
-    if (top >= 0 && R(0x94) == 4 && y > top - 0x0C) {
-        W(0x04CB, top - 0x0C); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1);
-        s_rt.wy = (uint8_t)(top - 0x0C); s_rt.wysub = 0;
+    if (w < last) return;
+    MM6_EACH_PLAYER {
+        int y = R(0x04CB), top = climb_top(s, page, R(0x0486), y + 0x0C);
+        if (each_ == 2 && w == last && elec_in(bp) && y > FLOOR_Y) {   /* co-op: nor is the follower left under it */
+            W(0x0486, LADDER_X); W(0x04CB, FLOOR_Y); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1);
+        } else if (top >= 0 && R(0x94) == 4 && y > top - 0x0C && (each_ == 1 || elec_in(bp))) {
+            W(0x04CB, top - 0x0C); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1);
+            if (each_ == 1) { s_rt.wy = (uint8_t)(top - 0x0C); s_rt.wysub = 0; }
+        }
     }
     mm6_crossover_switch_group(mm6x_mm1_k(s), SW_ELEC_FLOOR);
 }

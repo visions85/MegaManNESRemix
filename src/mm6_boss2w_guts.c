@@ -21,6 +21,7 @@
  * the distance). Death: the 13-step palette fade of dragon_phase7_ai, then MM6's ending. */
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -279,4 +280,9 @@ AiFn b2w_guts_ai(uint8_t type)
     case TURRET: return ai_turret;
     default: return NULL;
     }
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss2w_guts)
+{
+    MM6_KEEP("b2w.guts.ran", s_ran);
 }

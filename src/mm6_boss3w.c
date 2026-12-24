@@ -9,6 +9,7 @@
  *     converter's T_WALL / T_SPIKE); the snaps use the low nibble of the probe's fixed coordinate;
  *   - entity gravity $00.55 a frame, terminal $F9.00, rest speed $FF.AB (reset_gravity). */
 #include "mm6_boss3w.h"
+#include "mm6_coop.h"
 #include "mm6_boss3d.h"
 #include "mm6_boss2w.h"
 #include "mm6_weapons.h"
@@ -269,6 +270,7 @@ static void b3w_beam_out(void)                                    /* as mm6_boss
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 int b3w_dying(Obj *o)
 {

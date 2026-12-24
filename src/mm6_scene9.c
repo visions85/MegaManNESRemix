@@ -10,6 +10,7 @@
  * its own colours, painted over the presented picture by mm6_view.c as the MM9 portraits are; MM6's screen below is off.
  * It follows from the state alone. State: savestate record "mm6.scene9". */
 #include "mm6_scene9.h"
+#include "mm6_net.h"
 #include "mm6_scene9_int.h"
 #include "mm6_scene10.h"                                              /* [MM10] its scenes use this host's hooks, picture and drawing */
 #include "mm6_crossover.h"
@@ -86,6 +87,7 @@ int mm6_scene9_load(const char *dir)
     }
     for (int i = 0; i < F9_FILES; ++i) {
         if (!ok) { free(d[i]); continue; }
+        mm6_net_file(k_file[i].fnv);
         free((void *)s_file[i]);
         s_file[i] = d[i];
     }
@@ -96,7 +98,7 @@ int mm6_scene9_load(const char *dir)
         uint8_t *b = f ? malloc(SEL_SIZE) : NULL;
         const int good = b && fread(b, 1, SEL_SIZE, f) == SEL_SIZE && fgetc(f) == EOF && fnv(b, SEL_SIZE) == 0x73370089u;
         if (f) fclose(f);
-        if (good) { free(s_sel); s_sel = b; s_sel_len = SEL_SIZE; }
+        if (good) { mm6_net_file(0x73370089u); free(s_sel); s_sel = b; s_sel_len = SEL_SIZE; }
         else { free(b); fprintf(stderr, "[scene9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: MM9's select page keeps MM6's frame\n", path); }
     }
     return s_loaded |= ok;

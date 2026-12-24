@@ -20,6 +20,7 @@
  * record "mm6.wname". */
 #include "mm6_wname.h"
 #include "mm6_proto.h"
+#include "mm6_coop.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_runtime.h"
@@ -38,7 +39,9 @@
  * their way, and mm6_weapons.c re-pokes a crossover weapon's tiles every
  * frame); next: a name waiting for hold to end */
 typedef struct { char name[MAX_CHARS + 1], next[MAX_CHARS + 1]; uint8_t timer, hold; } Name;
-static Name s;
+static Name s_name[2];                          /* (each player's in co-op; else the first) */
+#define s s_name[mm6_coop_seat()]
+static uint8_t *s_out;                          /* (within mm6_wname_guest: the glyphs go there) */
 
 static unsigned prg(unsigned bank, unsigned addr) { return mm6_controls_prg(bank, addr); }
 static int font_tile(char c)
@@ -56,6 +59,7 @@ static void put_glyph(int dst, int t)
         hi[y] = g[y];
         lo[y] = (uint8_t)(shadow & ~g[y]);
     }
+    if (s_out) { memcpy(s_out + 16 * dst, lo, 8); memcpy(s_out + 16 * dst + 8, hi, 8); return; }
     for (int y = 0; y < 8; ++y) {
         cyc_mod_chr_poke((uint16_t)(0x1000 + 16 * dst + y), lo[y]);
         cyc_mod_chr_poke((uint16_t)(0x1000 + 16 * dst + 8 + y), hi[y]);
@@ -110,21 +114,14 @@ void mm6_wname_show(const char *name)
     s.timer = NAME_FRAMES;
 }
 void mm6_wname_hide(void) { stop(); }
-
-static int on_draw(uint16_t addr)
+void mm6_wname_fired(int seat)
 {
-    (void)addr;
-    if (cyc_mod_isolated() || (!s.timer && !s.hold)) return 0;
-    uint8_t tile[MAX_CHARS];
-    if (s.hold) {
-        poke_name(tile);
-        if (--s.hold) return 0;
-        if (!s.next[0]) { give_back(); return 0; }
-        memcpy(s.name, s.next, sizeof s.name); s.next[0] = 0;
-        s.timer = NAME_FRAMES;
-    }
-    poke_name(tile);
-    if ((R(0x42) & 0x40) || !R(0x03A0) || !--s.timer) { s.timer = 0; s.hold = GAP; return 0; }   /* fired, gone, or done */
+    Name *n = &s_name[seat & 1];
+    if (n->timer) { n->timer = 0; n->hold = GAP; }
+}
+
+static void draw_name(const uint8_t tile[MAX_CHARS])
+{
     int n = (int)strlen(s.name);
     int px = ((R(0x046F) << 8) | R(0x0486)) - ((R(0x57) << 8) | R(0x56)), py = R(0x04CB);
     int x = px - 4 * n, y = py - 30;
@@ -138,31 +135,62 @@ static int on_draw(uint16_t addr)
         W(0x0200 + o, y); W(0x0201 + o, tile[i]); W(0x0202 + o, 0); W(0x0203 + o, x + 8 * i);
         W(0x8C, o + 4);
     }
+}
+static int on_draw(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated() || (!s.timer && !s.hold)) return 0;
+    uint8_t tile[MAX_CHARS];
+    if (s.hold) {
+        poke_name(tile);
+        if (--s.hold) return 0;
+        if (!s.next[0]) { give_back(); return 0; }
+        memcpy(s.name, s.next, sizeof s.name); s.next[0] = 0;
+        s.timer = NAME_FRAMES;
+    }
+    poke_name(tile);
+    if ((!mm6_coop_ready() && (R(0x42) & 0x40)) || !R(0x03A0) || !--s.timer) { s.timer = 0; s.hold = GAP; return 0; }   /* fired (co-op: mm6_coop.c says so), gone, or done */
+    draw_name(tile);
     return 0;
+}
+/* co-op (mm6_coop.c): the name of the player whose sprites are being made into a picture, his tiles in out ($1000-$17FF); no
+ * tiles are lent, so nothing waits. 1: his sprites from $8C on are the letters */
+int mm6_wname_guest(uint8_t *out)
+{
+    uint8_t tile[MAX_CHARS];
+    s.hold = 0;
+    if (!s.timer && s.next[0]) { memcpy(s.name, s.next, sizeof s.name); s.next[0] = 0; s.timer = NAME_FRAMES; }
+    if (!s.timer || !--s.timer) return 0;
+    s_out = out; poke_name(tile); s_out = NULL;
+    draw_name(tile);
+    return 1;
 }
 
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < (int)sizeof s) return -1;
-    memcpy(out, &s, sizeof s);
-    return sizeof s;
+    const int n = (int)sizeof(Name) * (mm6_coop_enabled() ? 2 : 1);
+    if (cap < n) return -1;
+    memcpy(out, s_name, (size_t)n);
+    return n;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len != (int)sizeof s) return 0;
-    Name t; memcpy(&t, in, sizeof t);
-    return t.timer <= NAME_FRAMES && !t.name[MAX_CHARS] && !t.next[MAX_CHARS] && t.hold <= GAP;
+    if (!in || (len != (int)sizeof(Name) && len != (int)sizeof s_name)) return 0;
+    Name t[2]; memset(t, 0, sizeof t); memcpy(t, in, (size_t)len);
+    for (int i = 0; i < 2; ++i) if (t[i].timer > NAME_FRAMES || t[i].name[MAX_CHARS] || t[i].next[MAX_CHARS] || t[i].hold > GAP) return 0;
+    return 1;
 }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
-    if (len) memcpy(&s, in, sizeof s); else memset(&s, 0, sizeof s);
+    memset(s_name, 0, sizeof s_name);
+    if (len) memcpy(s_name, in, (size_t)len);
     return 1;
 }
 void mm6_wname_enable(int on)
 {
-    if (!on) memset(&s, 0, sizeof s);
+    if (!on) memset(s_name, 0, sizeof s_name);
     nes_mod_set_function_hook_enabled("mm6.wname.draw", on);
 }
 NES_MOD_CONSTRUCTOR(register_mm6_wname)

@@ -9,6 +9,7 @@
  * across the room (4.90 up / 1.22 forward, then 7.46 / 1.60), then he turns
  * round. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 
 enum { BODY = 0x81, TORNADO = 0x94 };
 enum { INIT = 0, VOLLEY = 1, WAIT = 2, BLOW = 3, JUMP = 4 };
@@ -30,7 +31,7 @@ static void snap_floor(Obj *o)
 
 /* Push the player (slot 0) by dx (8.8) unless MM6 knocks him back; walls stop him (MM2
  * player_handle_conveyor: the wind adds to his own speed, tile collision still applies). */
-static void wind_push(const Obj *o, int dx)
+static void wind_push1(const Obj *o, int dx)
 {
     if (R(0x95)) return;                                      /* hurt knockback (MM2 state 2) */
     int x, y; en_player_pos(&x, &y);
@@ -44,6 +45,7 @@ static void wind_push(const Obj *o, int dx)
         return;
     }
 }
+static void wind_push(const Obj *o, int dx) { MM6_EACH_PLAYER wind_push1(o, dx); }
 
 /* airman_phase2_ai / airman_spawn_tornado_loop: pattern p, 6 tornadoes at his centre */
 static void volley(Obj *o)

@@ -12,6 +12,7 @@
  * object with phase CTRL) keeps MM2's 16-bit flip counter and pushes the
  * player 1 px/f while he stands on the belt row. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_wily2.h"
 #include <stdlib.h>
 
@@ -122,6 +123,19 @@ static void ai_metal(Obj *o)
     o->timer &= 0xFF;
 }
 
+static void belt(const Obj *o)                               /* it carries this player */
+{
+    int x, y; en_player_pos(&x, &y);
+    int room = px(o->x) & ~0xFF;
+    if (x < room || x > room + 255 || R(O_HP + 0) & 0x80) return;
+    if (mm6_wily2_guest() >= 0) return;                     /* MM2's Wily 5 refight: the arena has no belt */
+    if (y + PLAYER_FEET != BELT_Y || !en_solid(en_tile(o->stage, x, BELT_Y + 1))) return;
+    if ((int8_t)R(O_VY + 0) < 0) return;                     /* leaving the floor */
+    int dir = o->phase == CTRL_RIGHT ? 1 : -1;
+    if (en_solid(en_tile(o->stage, x + dir * 8, y))) return;
+    int32_t nx = en_get_x(0) + dir * 0x100;
+    W(O_XPAGE, (uint8_t)(nx >> 16)); W(O_X, (uint8_t)(nx >> 8));
+}
 /* The belt: MM2's metalman_palette_flash counter ($05A7/$05A9) and the
  * player's conveyor push (bank0E player_handle_conveyor: +-1.00 px/f while
  * he stands or walks on it; the boss belt starts moving left). */
@@ -137,16 +151,7 @@ static void ai_belt(Obj *o)
         o->phase = o->phase == CTRL_LEFT ? CTRL_RIGHT : CTRL_LEFT;
         W(0x0360, 0x30); W(0x46, 1); o->hp = 0x30;
     }
-    int x, y; en_player_pos(&x, &y);
-    int room = px(o->x) & ~0xFF;
-    if (x < room || x > room + 255 || R(O_HP + 0) & 0x80) return;
-    if (mm6_wily2_guest() >= 0) return;                     /* MM2's Wily 5 refight: the arena has no belt */
-    if (y + PLAYER_FEET != BELT_Y || !en_solid(en_tile(o->stage, x, BELT_Y + 1))) return;
-    if ((int8_t)R(O_VY + 0) < 0) return;                     /* leaving the floor */
-    int dir = o->phase == CTRL_RIGHT ? 1 : -1;
-    if (en_solid(en_tile(o->stage, x + dir * 8, y))) return;
-    int32_t nx = en_get_x(0) + dir * 0x100;
-    W(O_XPAGE, (uint8_t)(nx >> 16)); W(O_X, (uint8_t)(nx >> 8));
+    MM6_EACH_PLAYER belt(o);
 }
 
 /* $5C Metal Blade: straight line at the aimed speed, through walls; gone

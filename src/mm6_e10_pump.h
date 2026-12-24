@@ -274,7 +274,9 @@ static void ai_numet10(Obj *o)
         W(O_INBOX + o->slot, 0); o->cls = 0;
         if (!pl_alive() || R(0x94) == 3) { o->fate = 2; return; }   /* (3: he slides) */
         o->x = (int32_t)(x + o->vx) * 256; o->y = (int32_t)(y + HEAD + o->vy) * 256;
+        mm6_coop_bytes(sram() + SR_SLIP, SR_PPAGE - SR_SLIP + 1);
         sram()[SR_SLIP] = 2;
+        mm6_coop_bytes(sram() + SR_SLIP, SR_PPAGE - SR_SLIP + 1);
         return;
     }
     if (o->phase == NU_INIT) {
@@ -468,6 +470,7 @@ static void ai_arapop10(Obj *o)
     if (!pl_alive()) { if (in) o->phase = AR_FREE; return; }
     if (o->phase == AR_FREE && touches_player(o, 14, 14) && !arapop_holds()) { o->phase = AR_DRAW; o->timer = 0; }
     if (o->phase != AR_DRAW && o->phase != AR_HOLD) return;
+    mm6_coop_keep();
     int32_t nx = o->x, ny = o->y - 4 * 256;              /* (his feet 8 px below its middle) */
     if (o->phase == AR_DRAW) {
         nx = en_get_x(0) + (nx - en_get_x(0)) / 4; ny = en_get_y(0) + (ny - en_get_y(0)) / 4;
@@ -521,12 +524,10 @@ static void pump_slime_row(void)
 }
 /* once a frame in Pump Man's stage: the current (WIND_ADJUST 10050400, run $800A2BD4) carries Mega Man $80 a frame, a
  * waterfall (run $800A2810) adds $40 a frame to his fall, slime makes the floor ice */
-static void tick_pump(int k)
+static int pump_water(int k, int *wet)                   /* the slime, the current and the waterfall on this player; the current */
 {
     uint8_t *m = sram();
     int x, y; en_player_pos(&x, &y);
-    if (!pl_alive() || R(0x58) || R(O_YPAGE)) { m[SR_SPLASH] = m[SR_SLIP] = 0; return; }
-    pump_slime_row();
     const int state = R(0x94), air = state > 3 && state != 4, a = attr10(k, x, y + HEAD - 16);
     /* the slime, on his own steps only */
     const int32_t at = en_get_x(0), was = (int32_t)((uint32_t)m[SR_PPAGE] << 16 | (uint32_t)m[SR_PX] << 8 | m[SR_PXF]);
@@ -547,8 +548,24 @@ static void tick_pump(int k)
             if (vy > 0x700) vy = 0x700;
             W(O_VX, (uint8_t)(vy >> 8)); W(O_VXSUB, (uint8_t)vy);
         }
+        *wet = 1;
         if (!m[SR_SPLASH]) { const int s = en_spawn(k, T_WFALL10, x, y, 0); if (s >= 0) { W(O_PHASE + s, 1); m[SR_SPLASH] = 1; } }
-    } else m[SR_SPLASH] = 0;
+    }
+    return fl;
+}
+static void tick_pump(int k)
+{
+    uint8_t *m = sram();
+    int fl = 0, wet = 0;
+    if (!pl_alive() || R(0x58) || R(O_YPAGE)) { m[SR_SPLASH] = m[SR_SLIP] = 0; return; }
+    pump_slime_row();
+    MM6_EACH_PLAYER {
+        mm6_coop_bytes(m + SR_SLIP, SR_PPAGE - SR_SLIP + 1);
+        const int f = R(O_YPAGE) ? 0 : pump_water(k, &wet);
+        if (!fl) fl = f;
+        mm6_coop_bytes(m + SR_SLIP, SR_PPAGE - SR_SLIP + 1);
+    }
+    if (!wet) m[SR_SPLASH] = 0;
     /* bubbles: every 60-119 frames, from the side the water comes from or from below; at most 3 (MM10: 8) */
     if (!fl) return;
     if (m[SR_BUBBLE]) { --m[SR_BUBBLE]; return; }

@@ -28,8 +28,6 @@ static const uint8_t k_off[6] = {0x00, 0x01, 0x08, 0x09, 0x10, 0x11};
 
 static uint8_t s_oam[62 * 4], s_attr[64];     /* the portraits, the attributes unlit (from the last build) */
 static int s_n;                               /* sprites */
-static int s_last = -2;                       /* the cell lit last; when it moved */
-static uint32_t s_moved;
 
 static int build(SelPic *p, const SelState *s)
 {
@@ -53,7 +51,7 @@ static int build(SelPic *p, const SelState *s)
     memcpy(s_attr, p->nt + 0x3C0, sizeof s_attr);
     p->arrow_tile = 0xFE; p->arrow_attr = 0; p->arrow_fg = 1; p->arrow_shadow = 3;   /* white ($20), a black shadow */
     p->icon_x = 112; p->icon_y = 96;                 /* inside the centre box (cols 14-17, rows 12-15) */
-    s_last = -2;
+    mm6_selkeep.last = -2;
     return 1;
 }
 /* select_cursor_attr ($55): the box's frame and name in palette 1. MM1 blinks
@@ -74,9 +72,9 @@ static void attrs(SelPic *p, int cell)
 static int sprites(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, uint8_t *pal)
 {
     (void)s;
-    if (cell != s_last) { s_last = cell; s_moved = t; }   /* a move: lit on the next frame (frame_counter $FF) */
+    if (cell != mm6_selkeep.last) { mm6_selkeep.last = cell; mm6_selkeep.moved = t; }   /* a move: lit on the next frame (frame_counter $FF) */
     attrs(p, cell);
-    if ((t - s_moved) & 0x10) memcpy(pal + 5, pal + 1, 3);   /* the dark half: palette 1 as palette 0 */
+    if ((t - mm6_selkeep.moved) & 0x10) memcpy(pal + 5, pal + 1, 3);   /* the dark half: palette 1 as palette 0 */
     memcpy(oam, s_oam, 4u * (unsigned)s_n);
     return s_n;
 }

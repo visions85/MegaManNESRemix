@@ -19,6 +19,7 @@
  * QA: MM6_SELLOOK_OFF=1 (every page MM6's frame, as before), MM6_SELLOOK_DEBUG=1.
  * State: savestate record "mm6.sellook" (MM6's pattern memory as kept, the page shown, the effect's frame). */
 #include "mm6_sellook.h"
+#include "mm6_keep.h"
 #include "mm6_music.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
@@ -48,6 +49,7 @@ static struct {
     uint8_t chr6[0x2000];               /* MM6's select graphics */
 } L;
 static SelPic s_pic;
+SelKeep mm6_selkeep = {-1, 0, UINT32_MAX, 1, {0}};
 static int s_menu_top = -1, s_menu_bottom, s_menu_arrow = -1;   /* (mm6_select.c redraws it after a load) */                    /* the look's picture (a pure function of L.st and the ROMs) */
 static int s_on;
 static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_SELLOOK_DEBUG") != NULL; return d; }
@@ -325,8 +327,10 @@ static int ss_get(uint8_t *out, int cap)
 {
     if (cap < (int)sizeof L) return -1;
     memcpy(L.magic, "M6LK", 4);
-    memcpy(out, &L, sizeof L);
-    return (int)sizeof L;
+    static __typeof__(L) w;                            /* without st.name: they are addresses, other ones in every process, */
+    w = L; memset(w.st.name, 0, sizeof w.st.name);     /* and an online match compares the states (ss_set sets them again) */
+    memcpy(out, &w, sizeof w);
+    return (int)sizeof w;
 }
 static int ss_valid(const uint8_t *in, int len) { return !len || (len == (int)sizeof L && !memcmp(in, "M6LK", 4)); }
 static int ss_set(const uint8_t *in, int len)
@@ -336,7 +340,9 @@ static int ss_set(const uint8_t *in, int len)
     if (!len) return 1;
     memcpy(&L, in, sizeof L);
     for (int c = 0; c < 9; ++c) L.st.name[c] = L.names[c];
+    const SelKeep k = mm6_selkeep;                     /* (its record may have been loaded before this one) */
     if (L.up && !build(&L.st)) L.up = 0;               /* (the PPU holds the picture already) */
+    mm6_selkeep = k;
     return 1;
 }
 
@@ -347,6 +353,8 @@ void mm6_sellook_enable(int on)
 }
 void mm6_sellook_register(void)
 {
+    MM6_KEEP("sellook", mm6_selkeep);
+    MM6_KEEP("sellook.menu-top", s_menu_top); MM6_KEEP("sellook.menu-bottom", s_menu_bottom); MM6_KEEP("sellook.menu-arrow", s_menu_arrow);
     nes_mod_register_savestate_hook("mm6.sellook", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.sellook", ss_valid);
 }

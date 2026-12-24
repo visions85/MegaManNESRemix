@@ -27,6 +27,7 @@
  * blink): put in at the frame end (after the picture, before the next OAM DMA), taken out when nothing needs them.
  * State: savestate record "mm6.shop"; progress in the save file (version 17). */
 #include "mm6_shop.h"
+#include "mm6_net.h"
 #include "mm6_stats.h"
 #include "mm6_coop.h"
 #include "mm6_enemies9x.h"
@@ -41,6 +42,7 @@
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,6 +128,7 @@ int mm6_shop_load(const char *dir)
         fprintf(stderr, "[shop] %s is missing or not Mega Man 9 (USA, WiiWare)'s: no item shop\n", path);
         return 0;
     }
+    mm6_net_file(h);
     free(s_shp);
     s_shp = d;
     return 1;
@@ -342,7 +345,7 @@ static const char *const k_own_icon[2][16] = {
      "  32223         ", "  322233333     ", "  3222222223    ", "  32222222223   ", "  32222222223   ", "  33333333333   ", "  111  111111   ", "                "}};
 static const uint8_t k_spr_pal[4][4] = {{0x0F, 0x0F, 0x21, 0x37}, {0x0F, 0x0F, 0x21, 0x11}, {0x0F, 0x0F, 0x16, 0x37}, {0x0F, 0x0F, 0x16, 0x27}};
 static uint8_t s_chr_tile[128], s_icon[ITEMS][4][16], s_icon_row[ITEMS], s_slot, s_in_slot[2 * SHOWN];   /* s_slot: the shown icons' first tile; what each holds, 255 not known */
-static int s_slide, s_slide_t;                          /* scrolling: the way, frames left (not in a state: only the look) */
+static int s_slide, s_slide_t;                          /* scrolling: the way, frames left (MM6_KEEP below) */
 static uint8_t s_base[NT_BYTES];
 static int s_free_tile, s_built;                        /* BG tiles in use while open (rebuilt after a savestate) */
 
@@ -1217,4 +1220,11 @@ void mm6_shop_register(void)
     nes_mod_register_function_entry_plugin("mm6.shop.climb", 0x83D9, on_climb);
     nes_mod_register_savestate_hook("mm6.shop", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.shop", ss_valid);
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_shop)
+{
+    MM6_KEEP("shop.slide", s_slide);
+    MM6_KEEP("shop.slide-t", s_slide_t);
+    MM6_KEEP("shop.filled", s_filled);
 }

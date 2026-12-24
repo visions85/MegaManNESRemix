@@ -43,6 +43,7 @@
  *   are given back from his form gfxset afterwards).
  * State: the savestate record "mm6.jetski5" (s); the fake x lives inside one routine call only. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_layer4.h"
@@ -53,6 +54,7 @@
 #include "mm6_music.h"
 #include "mm6_set4.h"
 #include "mm6_weapons.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -272,12 +274,36 @@ static int on_cam(uint16_t a)
     if (s.run == section_of(R(0x57)) || s.run == section_of(R(0x57) + 1)) { s.b78 += 1; s.b79 += 2; }
     return 0;
 }
+int mm6_jetski5_scrolling(void) { return (here() && autoscroll_room()) || mm6_set4_scrolling(); }
 static int on_cam_end(uint16_t a)
 {
     (void)a;
     mm6_set4_cam_end();                                     /* [H4] */
     if (s_fake) { W(O_X, s_realx); W(0x9F, s_realx); s_fake = 0; }
+    /* 38:8F2A next keeps his x between the camera + $A8 and + $F4, the low byte only (MM6's camera stands at such a
+     * place only with $56 = 0): with a screen that scrolls by itself the edges cross pages, so the page comes along. */
+    if (!R(O_YPAGE) && mm6_jetski5_scrolling()) {
+        int d = pl_x() - CAM_X, lo = R(0xA8), x = -1;
+        if (d < lo && d > lo - 0x20) x = CAM_X + lo;
+        else if (d >= 0xF4 && d < 0x110) x = CAM_X + 0xF4;
+        if (x >= 0) { W(O_XPAGE, x >> 8); W(O_X, x); }
+    }
     return 0;
+}
+/* ---- the ways out to the sides (3E:D441 doors, 3E:D64F, 3E:D6AF) -----------------------------
+ * MM6 asks only for the player's x in his page, $F0 and up: with its own camera he is at the room's end then. With
+ * a screen that scrolls by itself he may be anywhere on it (at its left edge he crosses into the last page with the
+ * camera still on the way): only at the screen's right edge. To the left (x $10 and below in his page: again and
+ * again, carried along the left edge) never. */
+static int on_side(uint16_t a)
+{
+    if (cyc_mod_isolated() || !mm6_jetski5_scrolling() || (a != 0xD6AF && R(O_X) < 0xF0)) return 0;
+    if (a != 0xD6AF && (R(O_XPAGE) << 8 | R(O_X)) - CAM_X >= 0xF0) return 0;
+    CycModRegs r; cyc_mod_regs(&r);
+    r.p &= (uint8_t)~1;                                     /* carry clear: no exit (as 3E:D647) */
+    if (a != 0xD441) { W(0x72, 0); W(0x73, 0); r.a = 0; r.p = (uint8_t)((r.p & ~0x80) | 2); }
+    cyc_mod_set_regs(&r);
+    return 1;
 }
 /* ---- the bubble ride up (3E:D5CD / D60E, mm6.ski5.up-left / -right; D5D3 / D614 -end) ---------
  * MM5 scrolls up when the player is above y 8 on a platform (fixed $CD57), MM6 only while he climbs
@@ -383,6 +409,7 @@ int mm6_ski5_begin(void)                         /* $42's first frame: 1 = taken
     mm6_music_mm5_sfx(0xF1);                     /* MM5's on MM5's) */
     force_buster();
     s.mode = M_WALK; s.anim = 0;
+    mm6_coop_lead();                             /* co-op: one ski: he leads, his partner beams out for the ride */
     return 1;
 }
 void mm6_ski5_board(int x, int y)                /* the player touched the ski at (x, y) */
@@ -400,6 +427,7 @@ int mm6_ski5_pipe(int x, int y)                  /* the $05 trigger at (x, y): 1
      * Left at e.g. $F9, MM6's down transition draws the next page a page off the screen. */
     if (R(0x57) + 1 == (x >> 8) && R(0x56) >= 0xF0) { W(0x57, x >> 8); W(0x56, 0); W(0xF7, 0); }
     s.mode = M_PIPE; s.pipe_i = y == 0x90 ? 0 : 0x20; s.pipe_dir = 1;
+    mm6_coop_lead();
     return 1;
 }
 
@@ -443,13 +471,15 @@ void mm6_ski5_tick(void)
 {
     if (!here()) return;
     if (!en_player_placed() || R(O_TYPE) == 0 || (R(O_HP) & 0x80)) { if (s.mode || s.tiles) reset(); return; }
+    if (s.mode != M_OFF && mm6_coop_leading()) return;
     int ppage = R(O_XPAGE), sec = section_of(ppage);
     if (s.lift) bubble_up();
+    if (s.mode != M_OFF) mm6_coop_solo();
     if (s.mode == M_PIPE) { pipe(); return; }
     if (s.mode == M_OFF) { s.run = 0; s.wraps = 0; return; }
     ++s.anim;
     s.ysub = R(0x05B1);
-    uint8_t held = R(0x40), pressed = R(0x42);
+    uint8_t held = (uint8_t)mm6_coop_held(), pressed = R(0x42);
     if (s.mode == M_WALK || s.mode == M_RIDE || s.mode == M_OFFSKI) {
         /* auto-walk: Right; A when on the ground at x >= $A0 (walk, the jump-off), held while rising */
         uint8_t h = 0x01, p = 0;
@@ -463,6 +493,7 @@ void mm6_ski5_tick(void)
         if (jump) { h |= 0x80; p |= 0x80; }
         if (s.mode != M_RIDE && (int8_t)R(0x05C8) < 0) h |= 0x80;
         W(0x40, (held & 0x10) | h); W(0x42, (pressed & 0x10) | p);
+        mm6_coop_filter(0x10, h, p);
         if (s.mode == M_RIDE) {                           /* on the ski: no gravity */
             W(O_Y, s.ski_y); W(O_YSUB, 0); W(0x05C8, 0); W(0x05B1, 0);
             if (vscreen(ppage) >= 14) { s.mode = M_SKI; }
@@ -474,6 +505,7 @@ void mm6_ski5_tick(void)
     /* SKI (state 4) */
     s.held = held & 3;
     W(0x40, held & 0xF0); W(0x42, pressed & 0xF0);
+    mm6_coop_filter(0xF0, 0, 0);
     if (!(held & 0x80) && (int8_t)R(0x05C8) < 0) { W(0x05C8, 0); W(0x05B1, 0); }   /* 83DF: A released rising -> yvel 0 */
     W(O_FLAGS, R(O_FLAGS) | 0x40);                        /* always facing right */
     int auto_on = sec == 8 || sec == 10;
@@ -531,6 +563,8 @@ __attribute__((constructor)) static void ski5_register(void)
 {
     static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback cb; } k[] = {
         {"mm6.ski5.cam", 0x8C09, on_cam},       {"mm6.ski5.cam-end", 0x8EF7, on_cam_end},
+        {"mm6.ski5.room-door", 0xD441, on_side}, {"mm6.ski5.room-right", 0xD64F, on_side},
+        {"mm6.ski5.room-left", 0xD6AF, on_side},
         {"mm6.ski5.jump", 0x80EF, on_jump},     {"mm6.ski5.player", 0xE482, on_player},
         {"mm6.ski5.draw", 0xE1E1, on_draw},     {"mm6.ski5.obj", 0xE263, on_obj},
         {"mm6.ski5.obj-end", 0xE266, on_obj_end},
@@ -543,4 +577,12 @@ __attribute__((constructor)) static void ski5_register(void)
             fprintf(stderr, "[jetski5] hook %s not registered\n", k[i].id);
     nes_mod_register_savestate_hook("mm6.jetski5", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.jetski5", ss_valid);
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_jetski5)
+{
+    MM6_KEEP("ski5.fake", s_fake);
+    MM6_KEEP("ski5.real-x", s_realx);
+    MM6_KEEP("ski5.oam", s_p0);
+    MM6_KEEP("ski5.fake94", s_fake94);
 }

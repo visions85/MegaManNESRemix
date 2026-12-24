@@ -37,6 +37,7 @@
  * QA: MM6_WILY3_REFIGHT_HP=n sets each refight boss's hp to n when it appears (a route can win
  * with a few shots); MM6_WILY3_TRACE=1 traces. */
 #include "mm6_wily3h.h"
+#include "mm6_coop.h"
 #include "mm6_wily3.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies.h"
@@ -153,7 +154,7 @@ static int pod_touch(int px, int py)
 static void beam_out(int dest)
 {
     S.dest = (uint8_t)dest; S.beam = 1;
-    S.hp = (uint8_t)(0x80 | R(0x03E5));
+    S.hp = (uint8_t)(0x80 | mm6_coop_warp());
     W_(0x060D, 0); W_(0x0624, 0);
     W_(0x05DF, 0); W_(0x05F6, 0); W_(0x05B1, 0); W_(0x05C8, 0);
     W_(0x0413, 0x92); W_(0x042A, 0x3A);
@@ -296,6 +297,16 @@ static void body_type(void)
     mm6_crossover_guest_boss(g);
     s_guest = g;
 }
+static int touch_return(void)                                            /* this player in the return pod: 1 */
+{
+    int d = S.rm + 3;
+    if (S.arena == AR_WON && page_live(R(0x57)) && player_free() && pod_touch(warp_x(d), warp_y(d) & 0xF0)) {
+        S.arena = AR_LEAVE;
+        beam_out(d + 9);                                                 /* the return pod: dest $0C-$13 */
+        return 1;
+    }
+    return 0;
+}
 static void arena_frame(void)
 {
     int page = R(0x57), d = S.rm + 3;
@@ -318,10 +329,7 @@ static void arena_frame(void)
         } else if (!t8 && S.body) won();
         return;
     }
-    if (S.arena == AR_WON && page_live(page) && player_free() && pod_touch(warp_x(d), warp_y(d) & 0xF0)) {
-        S.arena = AR_LEAVE;
-        beam_out(d + 9);                                                 /* the return pod: dest $0C-$13 */
-    }
+    if (S.arena == AR_WON) mm6_coop_touch(touch_return);
 }
 
 /* ---- sprites (3F:E1E1, the sprite pass; $8C = the OAM index) ------------------------------- */
@@ -391,6 +399,20 @@ static int on_boss_show(uint16_t addr)
     return s_on && !cyc_mod_isolated() && cur() == MM6X_BREAK3 && R(0x51) == 0;   /* RTS */
 }
 
+static int touch(void)                                                   /* this player in a pod: 1 */
+{
+    Pod p[8];
+    int n = pods(R(0x57), p);
+    if (!page_live(R(0x046F)) || !player_free()) return 0;
+    for (int i = 0; i < n; ++i) {
+        if (p[i].dest == 1 || !pod_touch(p[i].x, p[i].y)) continue;    /* dest 1: teleporter_collision rejects it */
+        if (arena_of(p[i].dest) && !mm6_crossover_stage_ready(8 + p[i].dest - 3)) continue;
+        W_(0x0486, p[i].x);                                            /* snapped to the pod */
+        beam_out(p[i].dest);
+        return 1;
+    }
+    return 0;
+}
 void mm6_wily3h_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
@@ -421,14 +443,7 @@ void mm6_wily3h_frame(void)
     int n = pods(R(0x57), p);
     if (!n) return;
     pod_tiles();
-    if (!page_live(page) || !player_free()) return;
-    for (int i = 0; i < n; ++i) {
-        if (p[i].dest == 1 || !pod_touch(p[i].x, p[i].y)) continue;    /* dest 1: teleporter_collision rejects it */
-        if (arena_of(p[i].dest) && !mm6_crossover_stage_ready(8 + p[i].dest - 3)) continue;
-        W_(0x0486, p[i].x);                                            /* snapped to the pod */
-        beam_out(p[i].dest);
-        return;
-    }
+    mm6_coop_touch(touch);
 }
 
 /* ---- savestate ------------------------------------------------------------------------------ */
@@ -449,6 +464,23 @@ static int ss_set(const uint8_t *in, int len)
     if (s_on && len) body_type();                                       /* (the guest boss too: his intro may start on the next frame) */
     return 1;
 }
+/* What is in force is decided once a frame, for the next: the boss may fall (or the room change) later in that same frame. A state
+ * carries it as it is; ss_set's guess from the loaded frame is only for states from before this record. */
+static int force_get(uint8_t *out, int cap)
+{
+    if (cap < 2) return -1;
+    out[0] = (uint8_t)(s_guest + 2); out[1] = s_quiet != 0;
+    return 2;
+}
+static int force_valid(const uint8_t *in, int len) { return !len || (in && len == 2 && in[0] < MM6X_STAGES + 2 && in[1] <= 1); }
+static int force_set(const uint8_t *in, int len)
+{
+    if (!force_valid(in, len)) return 0;
+    if (!len) return 1;
+    s_guest = in[0] - 2;                                       /* (the slot's bytes: "mm6.crossover.slot", read last) */
+    intro_quiet(in[1]);
+    return 1;
+}
 static const char *const k_hooks[] = {"mm6.wily3h.sprites", "mm6.wily3h.boss-show"};
 void mm6_wily3h_enable(int on)
 {
@@ -465,4 +497,6 @@ void mm6_wily3h_register(void)
     nes_mod_register_function_entry_plugin("mm6.wily3h.boss-show", 0x80C5, on_boss_show);
     nes_mod_register_savestate_hook("mm6.wily3h", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.wily3h", ss_valid);
+    nes_mod_register_savestate_hook("mm6.wily3h.force", force_get, force_set);
+    nes_mod_register_savestate_validator("mm6.wily3h.force", force_valid);
 }

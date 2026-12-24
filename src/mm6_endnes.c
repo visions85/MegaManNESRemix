@@ -17,6 +17,8 @@
  * MM6_ENDN_STAGES=m die in the m-th; MM6_ENDN_BOSS_HP=n; MM6_ENDN_LEVEL=n; MM6_ENDN_HP=1 nothing hurts him; MM6_ENDN_AT=xxyy where he lands; MM6_ENDN_TRACE=1;
  * MM6_ENDN_GATE=1 he lands at each segment's end, on its teleporter, which does not work (to look at it). */
 #include "mm6_endnes.h"
+#include "mm6_net.h"
+#include "mm6_coop.h"
 #include "mm6_stats.h"
 #include "mm6_endsup.h"
 #include "mm6_crossover.h"
@@ -158,7 +160,7 @@ int mm6_endnes_start(int g)
     S.count = 0; S.frames = S.stages = 0;
     S.lives = R(0x00A9);
     const char *e = QA("SEED"), *first = QA("SEG");
-    S.rnd = e ? (uint32_t)strtoul(e, NULL, 0) : (uint32_t)time(NULL) ^ (uint32_t)R(0x92) << 16;
+    S.rnd = e ? (uint32_t)strtoul(e, NULL, 0) : mm6_net_clock() ^ (uint32_t)R(0x92) << 16;
     const int f = first ? atoi(first) : -1;
     if (f >= 0 && f < segs_of(g) + arenas_of(g)) { S.at = (uint8_t)f; if (!is_arena(f)) took(f); }
     else S.at = (uint8_t)choose();
@@ -330,6 +332,14 @@ static void enter_room(int page)
     if (!first && S.count < MAX_COUNT) ++S.count;
     TR("screen %d.%d: %u\n", S.at, page, (unsigned)S.count);
 }
+static int touch(void)                                   /* this player at the segment's teleporter: 1 */
+{
+    const Seg *g = seg(S.at);
+    if (R(0x04B4) || !player_alive()) return 0;
+    const int dx = R(0x0486) - g->gx, dy = R(0x04CB) - g->gy, page = R(0x046F);
+    const int past = page > g->last && page < 0x40;       /* (jumped over it: taken all the same) */
+    return past || (page == g->last && abs(dx) <= 10 && dy >= -28 && dy <= 8);
+}
 void mm6_endnes_frame(void)
 {
     if (!s_on || cyc_mod_isolated() || !S.run || !S.live || !here() || R(0xF0) != 0) return;
@@ -374,14 +384,11 @@ void mm6_endnes_frame(void)
     const int qa = qa_warp > 0 && S.frames >= qa_warp;
     if (qa && qa_end > 0 && S.stages >= qa_end) { S.live = 0; W_(0xF0, 2); return; }   /* QA: a death */
     if (!qa) {
-        if (ar || R(0x04B4) || at_gate()) return;
-        const int dx = R(0x0486) - g->gx, dy = R(0x04CB) - g->gy;
-        const int past = page > g->last && page < 0x40;   /* (jumped over it: taken all the same) */
-        if (!past && (page != g->last || abs(dx) > 10 || dy < -28 || dy > 8)) return;
+        if (ar || at_gate() || !mm6_coop_touch(touch)) return;
     }
     TR("teleporter of %d at page %d %02X,%02X (frame %u)\n", S.at, page, R(0x0486), R(0x04CB), S.frames);
     if (!mm6_endsup_run()) S.at = (uint8_t)choose();     /* ([ES] chooses in mm6_endnes_result) */
-    S.hp = (uint8_t)(0x80 | (QA("TOUR") ? 27 : R(0x03E5)));
+    S.hp = (uint8_t)(0x80 | (QA("TOUR") ? 27 : mm6_coop_warp()));
     S.live = 0; S.warp = 1;
     W_(0xF0, 2);
 }

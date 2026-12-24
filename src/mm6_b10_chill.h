@@ -54,7 +54,7 @@ static void ch_ice(Obj *o, int on)
 static void ch_free(Obj *o)
 {
     MTRACE("free, %d frames left\n", sram()[CH_HELD] - 1);
-    sram()[CH_HELD] = 0; ch_ice(o, 0); no_input(1); o->fate = 2;
+    sram()[CH_HELD] = 0; ch_ice(o, 0); held_input(1); o->fate = 2;
 }
 /* MM6's random numbers with the frame, both places and his hp mixed in (alone they gave every fight the same order) */
 static unsigned ch_rnd(const Obj *o)
@@ -100,11 +100,11 @@ static void ch_thrown(Obj *o)
     case CI_HOLD:
         harmless(o); o->hidden = 1; en_hold(o, 14);
         o->x = en_get_x(0); o->y = en_get_y(0);
-        if (!pl_alive()) { m[CH_HELD] = 0; ch_ice(o, 0); o->fate = 2; return; }
+        if (!pl_alive() || !mm6_coop_keep()) { m[CH_HELD] = 0; ch_ice(o, 0); o->fate = 2; return; }
         if (m[CH_HELD] > 1) --m[CH_HELD];
         if (abs(px(en_get_x(8)) - px(o->x)) < 7 + 8 && abs(px(en_get_y(8)) - px(o->y)) < 9 + HEAD) { MTRACE("he has him\n"); W(0xA2, 0); ch_free(o); return; }
         if (m[CH_HELD] <= 1) { ch_free(o); return; }
-        ch_ice(o, 1); no_input(0);
+        ch_ice(o, 1); held_input(0);
         return;
     case CI_FLOOR: case CI_WALL: {
         const int fl = o->phase == CI_FLOOR, w = fl ? 22 : 10, h = fl ? 10 : 24;

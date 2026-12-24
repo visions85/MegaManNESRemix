@@ -43,5 +43,6 @@ int mm6_controls_restore_palette(void);
 int mm6_controls_restore_graphics(void);
 int mm6_controls_read_graphics(uint8_t out[2048]);
 unsigned mm6_controls_prg(unsigned bank,unsigned address);
+int mm6_controls_cart(void);   /* the cartridge is there (not yet while the game powers on: mm6_controls_prg gives 255) */
 int mm6_controls_palette_colors(int seat,int id,uint8_t out[8]);
 int mm6_proto_sound(uint8_t id);   /* [PM] MM9 sound for MM6 request id: 1 = played, skip MM6's */

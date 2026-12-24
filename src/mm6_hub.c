@@ -28,6 +28,7 @@
  * MM6_HUB_WON=<hex mask> sets the won bits at the first hall load; MM6_HUB_GO=<rm> (0-37 crossover k, 38-45
  * MM6 $51 + 38, 46-54 MM9's and Fake Man, 55-65 MM10's; 99 = the exit) beams him into that capsule. */
 #include "mm6_hub.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_bosses.h"
@@ -504,6 +505,18 @@ static void beam_out(int s)
     W_(0x0413, 0x92); W_(0x042A, 0x3A);
     if (trace()) fprintf(stderr, "[hub] capsule %d touched at %02X:%02X,%02X\n", s, R(0x046F), R(0x0486), R(0x04CB));
 }
+static int touch(void)                                               /* this player in a capsule: 1 */
+{
+    if (!player_free()) return 0;
+    int page = R(0x046F), x = R(0x0486), y = R(0x04CB);
+    for (int s = 0; s < s_slots; ++s) {
+        if (slot_page(s) != page || abs(x - slot_x(s)) > 6 || abs(y - slot_stand(s)) > 2 || dark(s) || hidden(s)) continue;
+        W_(0x0486, slot_x(s));                                       /* snapped to the capsule */
+        beam_out(s);
+        return 1;
+    }
+    return 0;
+}
 void mm6_hub_frame(void)
 {
     if (!s_on || cyc_mod_isolated() || cur() != MM6X_HUB || R(0x51) != 0 || !S.live || R(0xF0) != 0) return;
@@ -519,22 +532,16 @@ void mm6_hub_frame(void)
     }
     /* $FB = 0: a scroll between floors runs. The camera ($56) is not asked: it stands between the floor's two
      * pages at most capsules */
-    if (S.slot != NONE || R(0xFB) == 0 || !player_free()) return;
+    if (S.slot != NONE || R(0xFB) == 0) return;
     static int go = -2;
     if (go == -2) { const char *e = getenv("MM6_HUB_GO"); go = e && *e ? atoi(e) : -1; }
-    if (go >= 0) {                                                   /* QA: straight into one capsule (99, without MM10 also s_nrm: the exit) */
+    if (go >= 0 && player_free()) {                                                   /* QA: straight into one capsule (99, without MM10 also s_nrm: the exit) */
         int s = go == 99 || (go == s_nrm && !s_mm10) ? EXIT_SLOT : -1;
         for (int i = 0; i < s_nrm && s < 0; ++i) if (order()[i] == go) s = i;
         go = -1;
         if (s >= 0 && !dark(s) && !hidden(s)) { beam_out(s); return; }
     }
-    int page = R(0x046F), x = R(0x0486), y = R(0x04CB);
-    for (int s = 0; s < s_slots; ++s) {
-        if (slot_page(s) != page || abs(x - slot_x(s)) > 6 || abs(y - slot_stand(s)) > 2 || dark(s) || hidden(s)) continue;
-        W_(0x0486, slot_x(s));                                       /* snapped to the capsule */
-        beam_out(s);
-        return;
-    }
+    mm6_coop_touch(touch);
 }
 
 /* ---- no boss intro screen for the hall (3C:80C5, far call from 3F:F1A8) ----------------------------- */

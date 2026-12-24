@@ -29,6 +29,7 @@
 #include "mm6_music.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -577,4 +578,9 @@ AiFn b2w_dragon_ai(uint8_t type)
     case BREATH: return ai_breath;
     default: return NULL;
     }
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss2w_dragon)
+{
+    MM6_KEEP("b2w.dragon.ran", s_ran);
 }

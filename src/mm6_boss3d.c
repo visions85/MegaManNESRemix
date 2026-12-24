@@ -20,6 +20,7 @@
  * after a room reload). QA: MM6_DOC3_HP=n gives a Doc n hp at the morph. MM3 shows no boss intro screen before a Doc stage (bank $18
  * robot_master_intro jumps to stage_loading_entry for stages >= $08): MM6's (3C:80C5) is skipped. */
 #include "mm6_boss3d.h"
+#include "mm6_coop.h"
 #include "mm6_enemies.h"
 #include "cyc_ring.h"
 #include "mm6_enemies3x.h"
@@ -191,7 +192,7 @@ void d3_freeze(int on)
     uint8_t *sr = d3_sr();
     if (on) {
         if (!sr[D3_SR_STARS]) { sr[D3_SR_STARS] = 1; sr[D3_SR_STAR_T] = 30; sr[D3_SR_STAR_N] = 0; }
-        if (parked() || (int8_t)R(O_HP) <= 0 || !R(O_TYPE)) return;
+        if (mm6_coop_ready() || parked() || (int8_t)R(O_HP) <= 0 || !R(O_TYPE)) return;
         sr[D3_SR_PARK_B] = R(O_BANK); sr[D3_SR_PARK_H] = R(O_CONT_HI); sr[D3_SR_PARK_L] = R(O_CONT_LO);
         W(O_BANK, 0x39); W(O_CONT_HI, 0x80); W(O_CONT_LO, 0x03);
         if (en_trace()) fprintf(stderr, "[boss3d] time stop: player parked\n");
@@ -203,7 +204,7 @@ void d3_freeze(int on)
     if (sr[D3_SR_STARS] && en_trace()) fprintf(stderr, "[boss3d] time stop over\n");
     sr[D3_SR_STARS] = 0; sr[D3_SR_PARK_B] = 0;
 }
-int d3_frozen(void) { return d3_sr()[D3_SR_STARS] && parked(); }
+int d3_frozen(void) { return d3_sr()[D3_SR_STARS] && (mm6_coop_ready() || parked()); }
 
 /* ---- CHR and SP3 ---------------------------------------------------------------------------- */
 static void show_chr(int ec, int ed)
@@ -425,7 +426,7 @@ void mm6_boss3d_frame(int k)
     mm6_boss3d_door_frame(k);                                     /* MM3's shutters (mm6_boss3d_door.c) */
     if (sr[D3_SR_ST] <= 2 && sr[D3_SR_WIND] && R(O_TYPE) && (int8_t)R(O_HP) > 0) {   /* Air: the prelude's platform push ($36-$38) */
         int d = sr[D3_SR_WSPD] << 4;
-        en_push_player(k, sr[D3_SR_WIND] & 1 ? d : -d);
+        MM6_EACH_PLAYER en_push_player(k, sr[D3_SR_WIND] & 1 ? d : -d);
     }
     if (sr[D3_SR_ST] <= 2 && sr[D3_SR_STARS]) {
         if (!parked() && sr[D3_SR_PARK_B]) d3_freeze(0);          /* hurt, dead, restarted: the freeze is over */

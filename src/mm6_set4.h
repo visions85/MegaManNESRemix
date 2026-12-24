@@ -8,5 +8,7 @@ void mm6_set4_register(void);
 void mm6_set4_frame(void);              /* once per frame (mm6_wily4h_frame) */
 void mm6_set4_sprites(uint16_t addr);   /* the object pass ended (3F:E27A / E283, mm6_crossover4.c on_split) */
 int mm6_set4_cam(void);                 /* 38:8C09 (MM6's camera follow, mm6_jetski5.c's hook): -1 not ours, else its return */
+int mm6_jetski5_scrolling(void);        /* the screen scrolls by itself: MM5 Wave Man ski, or Cossack 3 (mm6_jetski5.c) */
+int mm6_set4_scrolling(void);           /* Cossack 3 scrolls by itself here */
 void mm6_set4_cam_end(void);            /* 38:8EF7 */
 #endif

@@ -21,6 +21,7 @@
  * fade, gamma_b_pal_hi / lo_table), fixed $D7E9 / $D7F9 / $D809 / $D819 (explosion velocities by
  * slot); CHR from the MM3 ROM ($6C * $400). */
 #include "mm6_boss3w.h"
+#include "mm6_coop.h"
 #include "mm6_enemies.h"
 #include "mm6_boss2w.h"
 #include "mm6_layer4.h"
@@ -29,6 +30,7 @@
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"   /* trace only: the frame number */
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -60,6 +62,7 @@ static int spawn(Obj *o, int role, int sx, int y, int right)
 }
 static void pad(uint8_t held, uint8_t pressed)   /* (see mm6_boss3w_machine.c) */
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }
@@ -336,6 +339,7 @@ static void beam_out(void)                                        /* (see mm6_bo
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_BANK, 0x38); W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);   /* (bank: he was parked in $39) */
+    mm6_coop_lead();
 }
 /* player_auto_walk_2 (state $15): to x $68 a pixel a frame (his x kept in SR_PX, written over MM6's walk
  * at the frame's end), then his timer counts: at its wrap ($100 frames) and every $40 after (reset to
@@ -644,16 +648,8 @@ static void ai_part(Obj *o)
     if (y < 0) o->y = 0;
     en_anim_hold(o, t == T_PART74 ? 0x74 : 0x75, 0);
 }
-static void ai_floor(Obj *o)                                      /* gamma_f_collision_check */
+static void floor_player(Obj *o, int t, const uint8_t *m)          /* (co-op: each player) */
 {
-    uint8_t *m = sr();
-    int t = o->kd->type;
-    if (!(o->phase & 0x80)) { o->aux = px(o->x) & 0xFF; o->phase = 0x80; }
-    o->hidden = 1; o->cls = 0;
-    int base = o->aux, sx = base - m[SR_6A];
-    if (m[SR_ST] != ST_P2 || sx >= 0) { o->x = (int32_t)((px(o->x) & ~0xFF) + 0x80) << 8; return; }
-    sx += 0x100;
-    o->x = (int32_t)((px(o->x) & ~0xFF) + sx) << 8;
     if (R(O_TYPE) != 0x04 || (int8_t)R(O_HP) < 0) return;
     int hb = t == T_KILL1 ? 0x19 : 0x18, x, y;
     en_player_pos(&x, &y);
@@ -664,6 +660,18 @@ static void ai_floor(Obj *o)                                      /* gamma_f_col
         W(O_HP, 0x80);                                            /* player state $0E: MM6 runs its death */
         if (en_trace()) fprintf(stderr, "[gamma] kill zone $%02X\n", t);
     }
+}
+static void ai_floor(Obj *o)                                      /* gamma_f_collision_check */
+{
+    uint8_t *m = sr();
+    int t = o->kd->type;
+    if (!(o->phase & 0x80)) { o->aux = px(o->x) & 0xFF; o->phase = 0x80; }
+    o->hidden = 1; o->cls = 0;
+    int base = o->aux, sx = base - m[SR_6A];
+    if (m[SR_ST] != ST_P2 || sx >= 0) { o->x = (int32_t)((px(o->x) & ~0xFF) + 0x80) << 8; return; }
+    sx += 0x100;
+    o->x = (int32_t)((px(o->x) & ~0xFF) + sx) << 8;
+    MM6_EACH_PLAYER floor_player(o, t, m);
 }
 
 AiFn b3w_gamma_ai(uint8_t type)
@@ -680,4 +688,9 @@ int b3w_gamma_rt(int slot)
 {
     if (mm6_enemies_mm3_kind_type(slot) != T_GAMMA || (R(O_CLASS + slot) >> 4) != 1) return -1;
     return sr()[SR_ST] == ST_P1 ? 0xE8 : sr()[SR_ST] == ST_P2 ? 0xE9 : -1;
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss3w_gamma)
+{
+    MM6_KEEP("b3w.gamma.ran", s_ran);
 }

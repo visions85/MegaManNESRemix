@@ -76,7 +76,7 @@ static int co_fly(Obj *o)                                           /* a frame i
 static void co_quake(Obj *o, int rest)                              /* the frames after a heavy landing, timer from `rest` down */
 {
     uint8_t *m = sram();
-    if (o->timer > rest - 12 && !m[COM_STUN] && R(0xAD) && pl_alive()) { m[COM_STUN] = 70; m[COM_HP] = R(O_HP); no_input(0); MTRACE("commando: stun\n"); }
+    if (o->timer > rest - 12 && !m[COM_STUN] && floor_stun()) { m[COM_STUN] = 70; m[COM_HP] = R(O_HP); no_input(0); MTRACE("commando: stun\n"); }
     W(SHAKE_Y, o->timer > rest - 20 && (o->timer & 2) ? 2 : 0);
 }
 static void co_fire(Obj *o, int dx, int dy, int phase)
@@ -90,7 +90,7 @@ static void ai_commando10(Obj *o)
     uint8_t *m = sram();
     const int leap = m[COM_MOVE] == 1, dir = o->right ? 1 : -1;
     if (o->phase >> 4 != CO_INIT && m[COM_STUN]) {                   /* the stun ($8006A270): 69 frames, or until he is hit */
-        if (!pl_alive() || R(O_HP) < m[COM_HP]) m[COM_STUN] = 0;
+        if (!pl_alive() || (R(O_HP) < m[COM_HP] && !mm6_coop_ready())) m[COM_STUN] = 0;
         else no_input(--m[COM_STUN] == 0);
     }
     m[COM_SAFE] = R(0xA2);

@@ -18,6 +18,7 @@
  * from an object AI, after the NMI's joypad read); the frame hook keeps the layer and the jump.
  * State: en_stage_ram() bytes on Wily 4 (SC_*; mm6_boss5w_wm5.c's bytes it does not use while its tail runs). */
 #include "mm6_boss5w_w5b.h"
+#include "mm6_coop.h"
 #include "mm6_crossover5.h"
 #include "mm6_layer4.h"
 #include "mm6_music.h"
@@ -58,6 +59,7 @@ int w5b_scene_running(void) { return on_w4() && sr()[SC_ST] >= S_1C; }
 
 static void pad(uint8_t held, uint8_t pressed)                   /* as mm6_boss4w_capsule.c */
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }

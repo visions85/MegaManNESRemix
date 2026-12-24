@@ -152,19 +152,29 @@ static int on_done(uint16_t addr)
     return 0;
 }
 
+/* A pass a frame's end cuts in two (a slow frame) goes on after it: its place is state too. */
+typedef struct { int16_t on, pend, start, n; uint8_t ent[64]; } Pass;
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < 2 + (int)sizeof s) return -1;
-    out[0] = 'W'; out[1] = 1;
+    if (cap < 2 + (int)(sizeof s + sizeof(Pass))) return -1;
+    out[0] = 'W'; out[1] = 2;
     memcpy(out + 2, &s, sizeof s);
-    return 2 + (int)sizeof s;
+    Pass q = {0, -1, 0, 0, {0}};
+    if (s_pass) { q.on = 1; q.pend = (int16_t)s_pend; if (s_pend >= 0) q.start = (int16_t)s_start; q.n = (int16_t)s_n; memcpy(q.ent, s_ent, (size_t)s_n); }
+    memcpy(out + 2 + sizeof s, &q, sizeof q);
+    return 2 + (int)(sizeof s + sizeof q);
 }
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len != 2 + (int)sizeof s || in[0] != 'W' || in[1] != 1) return 0;
+    if (!in || len < 2 + (int)sizeof s || in[0] != 'W' || in[1] < 1 || in[1] > 2) return 0;
+    if (len != 2 + (int)(sizeof s + (in[1] == 2 ? sizeof(Pass) : 0))) return 0;
     const State *p = (const State *)(in + 2);
     for (unsigned t = 0; t < NTILE; ++t) if (p->map[t] && p->map[t] < FREE0) return 0;
+    if (in[1] == 2) {
+        Pass q; memcpy(&q, in + 2 + sizeof s, sizeof q);
+        if (q.n < 0 || q.n > 64 || q.pend < -1 || q.pend > 0x16 || q.start < 0 || q.start > 255) return 0;
+    }
     return 1;
 }
 static int ss_set(const uint8_t *in, int len)
@@ -173,6 +183,10 @@ static int ss_set(const uint8_t *in, int len)
     memset(&s, 0, sizeof s);
     if (len) memcpy(&s, in + 2, sizeof s);
     s_pass = 0; s_pend = -1; s_n = 0;
+    if (len && in[1] == 2) {
+        Pass q; memcpy(&q, in + 2 + sizeof s, sizeof q);
+        s_pass = q.on != 0; s_pend = q.pend; s_start = q.start; s_n = q.n; memcpy(s_ent, q.ent, sizeof s_ent);
+    }
     return 1;
 }
 

@@ -2,6 +2,7 @@
  * it (Telly, Fly Boy, Springer, Sniper Armor / Joe and their shot).
  * Framework and helpers: mm6_enemies_ai.h. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -99,7 +100,7 @@ static int body_free(int stage, int x, int y)
         if (en_solid(en_tile(stage, x - 7, y + dy)) || en_solid(en_tile(stage, x + 7, y + dy))) return 0;
     return 1;
 }
-static void block_eject(const Obj *o)
+static void block_eject1(const Obj *o)
 {
     if (!en_player_placed()) return;
     int x, y; en_player_pos(&x, &y);
@@ -114,6 +115,7 @@ static void block_eject(const Obj *o)
         return;
     }
 }
+static void block_eject(const Obj *o) { MM6_EACH_PLAYER block_eject1(o); }
 
 /* $53/$54/$55 appearing blocks: hidden D frames, then 125 shown (solid), 125 hidden. */
 static void appearing_block(Obj *o, int delay)

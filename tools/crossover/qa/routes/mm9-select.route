@@ -1,6 +1,6 @@
-# args: --frames 2800
-# The MM9 page of the stage select (needs --mm9-dir; MM6_SELECT_PAGE=6): SELECT from MM6's page, over Jewel Man
-# to Concrete Man: stage 83 at ~2400.
+# args: --frames 3400
+# The MM9 page of the stage select (needs --mm9-dir; MM6_SELECT_PAGE=6): RIGHT past the edge of MM6's page, then
+# up to Concrete Man (top left; the cursor comes in on the left), normal version: stage 83. START would open the shop, SELECT changes the character.
 300 START
 305 -
 600 START
@@ -9,11 +9,13 @@
 905 -
 1200 START
 1205 -
-1500 SELECT
+1500 RIGHT
 1505 -
-1550 UP
-1555 -
-1700 LEFT
+1570 RIGHT
+1575 -
+1700 UP
 1705 -
-1750 START
-1755 -
+1850 A
+1855 -
+1970 A
+1975 -

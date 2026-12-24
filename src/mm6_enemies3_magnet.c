@@ -7,6 +7,7 @@
  * bit5 deflects, low 5 bits the shape (MM3's weapon range table, read from the
  * ROM). Children are spawned as their parent's type with phase >= $80. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_enemies3x.h"
 #include "mm6_music.h"
 #include "mm6_weapons.h"
@@ -205,6 +206,7 @@ static int pm_id(const Obj *o, int id)
  * still held from the stun are not new presses. */
 static void stun_input(int release)
 {
+    if (!release && mm6_coop_lock()) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (release) return;
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
@@ -250,6 +252,7 @@ static void break_beam_out(void)
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
     if (en_trace()) fprintf(stderr, "[break3] Break Man gone: Mega Man beams out%s\n", air ? " (after landing)" : "");
 }
 /* [H3] Break Man: only the buster hurts (row $53); a special weapon's shot tinks */
@@ -384,6 +387,7 @@ static void mag_fly(Obj *o)
     uint8_t *ram = en_stage_ram();
     if (!o->phase) { o->phase = 1; en_face_player(o); o->vy = 0; }
     int mine = ram[4] == o->slot + 1;
+    if (mine) mm6_coop_keep();                                /* co-op: it has one of them */
     if (hb3(o, 0xC4, o->kd->contact) && en_take_hits(o) == 2) { if (mine) ram[4] = 0; return; }
     en_anim(o, 0x62, o->aux++ & 0xFF, 1);
     int32_t x0 = o->x;
@@ -417,11 +421,11 @@ static void magnet_force(Obj *o)
     o->right = o->kd->type == 0x3D;
     o->cls = 0;
     en_anim(o, 0x36, o->timer++ & 0xFF, 1);
-    int x, y; en_player_pos(&x, &y);
-    if (abs(y - px(o->y)) >= 0x1C || abs(x - px(o->x)) >= 0x68) return;
-    int left = x < px(o->x);
-    if (o->right ? left : !left) return;
-    move_player_x(o->stage, left ? 0x100 : -0x100);
+    MM6_EACH_PLAYER {
+        int x, y; en_player_pos(&x, &y);
+        int left = x < px(o->x);
+        if (abs(y - px(o->y)) < 0x1C && abs(x - px(o->x)) < 0x68 && !(o->right ? left : !left)) move_player_x(o->stage, left ? 0x100 : -0x100);
+    }
 }
 static void wall_magnet(Obj *o)
 {

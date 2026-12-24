@@ -23,8 +23,7 @@ enum {
     N_OAM = 57, T_BLANK = 0x01, T_BLACK = 0x00, FLASH = 32, CH_FLASH = 64, CH_STEP = 8,
 };
 static uint8_t b(unsigned a) { return m5_b(0x17, a); }
-static int s_cur_on = 1;                                 /* the cursor's blink phase at the choice (MM5's OAM stays) */
-static uint32_t s_flash_from = UINT32_MAX;               /* the frame L8AF1's flash starts (the page's fade-in done) */
+/* mm6_selkeep.lit: the cursor's blink phase at the choice (MM5's OAM stays); .from: the frame L8AF1's flash starts (the page's fade-in done) */
 
 static void blank_cell(SelPic *p, unsigned at)          /* a portrait's 4x4 interior, from its NT address */
 {
@@ -95,15 +94,15 @@ static int sprites(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *
     const int open = s->open;
     /* L8AF1 runs once the fade-in is over (MM6's here: level 4; at once when the page flips); a savestate loaded
      * on the page later: the flash is over */
-    if (t == 0) s_flash_from = UINT32_MAX;
-    if (s_flash_from == UINT32_MAX && mm6_sellook_level() >= 4) s_flash_from = t < 64 ? t : t - FLASH;
-    const uint32_t from = s_flash_from == UINT32_MAX ? t + 1 : s_flash_from;
+    if (t == 0) mm6_selkeep.from = UINT32_MAX;
+    if (mm6_selkeep.from == UINT32_MAX && mm6_sellook_level() >= 4) mm6_selkeep.from = t < 64 ? t : t - FLASH;
+    const uint32_t from = mm6_selkeep.from == UINT32_MAX ? t + 1 : mm6_selkeep.from;
     const int flash = open && t < from + FLASH;          /* (input is MM6's: it goes on) */
     const uint32_t tick = open ? (flash ? 0 : t - from - FLASH) : t;   /* $9D from the loop's start */
     if (open && !flash) face_patch(p);
-    s_cur_on = !(tick & 8);
+    mm6_selkeep.lit = !(tick & 8);
     if (flash && t >= from) pal[0] = pal[16] = (uint8_t)(pal[0] ^ (((t - from) >> 1) & 1 ? 0 : 0x3F));
-    return screen_sprites(s, cell, s_cur_on, open && !flash, oam);
+    return screen_sprites(s, cell, mm6_selkeep.lit, open && !flash, oam);
 }
 static void bg_chr(SelPic *p, uint8_t bank)              /* BG $00-$7F: MMC3 R0 (2 KB) */
 {
@@ -124,7 +123,7 @@ static int choose(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *o
     }
     if (t < CH_FLASH) {                                  /* 8 xors, 8 frames each: white first */
         if (open) face_patch(p);
-        *n = screen_sprites(s, cell, s_cur_on, open, oam);
+        *n = screen_sprites(s, cell, mm6_selkeep.lit, open, oam);
         if (!((t >> 3) & 1)) pal[0] = pal[16] = (uint8_t)(pal[0] ^ 0x3F);
         return 1;
     }

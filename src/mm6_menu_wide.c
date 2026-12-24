@@ -26,6 +26,7 @@ static int s_opened;
 static int on_screen(void)
 {
     if (mm6_coop_enabled()) return 0;
+    if (mm6_weapons_menu_scene()) return s_opened = 0;       /* (it slides out as the game's own) */
     const int open = mm6_weapons_menu_strip(&s_menu);
     if (open) {
         if (!s_opened) s_first = s_menu.from;

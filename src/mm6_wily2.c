@@ -64,6 +64,7 @@
  * which this module's CD84 hook chains to the castle map and Wily 6.
  */
 #include "mm6_wily2.h"
+#include "mm6_coop.h"
 #include "mm6_endnes.h"
 #include "mm6_crossover.h"
 #include "mm6_bosses.h"
@@ -460,6 +461,51 @@ static void beam_out(int hold)
     W_(0x0413, 0x92); W_(0x042A, 0x3A);                              /* slot 0's continuation (bank $38) */
 }
 
+/* this player in the return capsule / in one of the hub's (or at the gate): 1 */
+static int touch_return(void)
+{
+    int hp = R(0x03E5);
+    if (R(0x04B4) == 0 && hp && !(hp & 0x80) && R(0x0441) == 0x38 && R(0x03A0) == 0x04 &&
+        caps_touch(0x7D, S.lx, S.ly, R(0x0486), R(0x04CB))) {
+        S.arena = AR_LEAVE;
+        S.hp = (uint8_t)(0x80 | mm6_coop_warp());
+        beam_out((S.hub | 1 << S.refight) == 0xFF);              /* the 8th: wait_screen_fade first */
+        if ((S.hub | 1 << S.refight) != 0xFF) S.bt = 1;          /* its pose shortened (on_beam_pose) */                                          /* then CD84 loads the hub */
+        fprintf(stderr, "[wily2] return capsule touched at %02X,%02X\n", R(0x0486), R(0x04CB));
+        return 1;
+    }
+    return 0;
+}
+static int touch_hub(void)
+{
+    int gate;
+    if (!shown(&gate)) return 0;
+    const uint8_t *gx = gate_x(), *gy = gate_y();
+    int hp = R(0x03E5);
+    /* touches only in play: his code in bank $38 (READY and the beam-in run in $3B) */
+    if (!gx || R(0x04B4) != 0 || hp == 0 || (hp & 0x80) || R(0x0441) != 0x38) return 0;
+    int x = R(0x0486), y = R(0x04CB);
+    if (gate) {                                                      /* the Wily Machine gate $7E */
+        if (caps_touch(0x7E, GATE_X, GATE_Y, x, y)) {
+            S.rstate = RF_GATE;
+            S.hp = (uint8_t)(0x80 | mm6_coop_warp());                             /* kept into the Machine room */
+            beam_out(0);                                             /* wily_gate_enter_final: no wait */
+            fprintf(stderr, "[wily2] Wily Machine gate touched at %02X,%02X\n", x, y);
+            return 1;
+        }
+        return 0;
+    }
+    for (int i = 0; i < 8; ++i) {
+        if (S.hub >> i & 1) continue;
+        if (!caps_touch(0x7C, gx[i], gy[i], x, y) || !mm6_crossover_stage_ready(i)) continue;
+        S.refight = (uint8_t)i; S.rstate = RF_START;
+        S.hp = (uint8_t)(0x80 | mm6_coop_warp());                                 /* MM2 keeps his HP into the arena */
+        beam_out(1);                                                 /* then CD84 loads the arena */
+        fprintf(stderr, "[wily2] capsule %d touched at %02X,%02X\n", i, x, y);
+        return 1;
+    }
+    return 0;
+}
 void mm6_wily2_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
@@ -515,44 +561,14 @@ void mm6_wily2_frame(void)
         if (S.arena == AR_FIGHT && t8 && t8 != 0x93) { S.bpage = R(0x046F + 8); S.bx = R(0x0486 + 8); S.by = R(0x04CB + 8); }
         if (ret_shown()) {
             caps_light();
-            int hp = R(0x03E5);
-            if (R(0x04B4) == 0 && hp && !(hp & 0x80) && R(0x0441) == 0x38 && R(0x03A0) == 0x04 &&
-                caps_touch(0x7D, S.lx, S.ly, R(0x0486), R(0x04CB))) {
-                S.arena = AR_LEAVE;
-                S.hp = (uint8_t)(0x80 | hp);
-                beam_out((S.hub | 1 << S.refight) == 0xFF);              /* the 8th: wait_screen_fade first */
-                if ((S.hub | 1 << S.refight) != 0xFF) S.bt = 1;          /* its pose shortened (on_beam_pose) */                                          /* then CD84 loads the hub */
-                fprintf(stderr, "[wily2] return capsule touched at %02X,%02X\n", R(0x0486), R(0x04CB));
-            }
+            mm6_coop_touch(touch_return);
         }
         return;
     }
     int gate;
     if (!shown(&gate)) return;
     caps_light();
-    const uint8_t *gx = gate_x(), *gy = gate_y();
-    int hp = R(0x03E5);
-    /* touches only in play: his code in bank $38 (READY and the beam-in run in $3B) */
-    if (!gx || R(0x04B4) != 0 || hp == 0 || (hp & 0x80) || R(0x0441) != 0x38) return;
-    int x = R(0x0486), y = R(0x04CB);
-    if (gate) {                                                      /* the Wily Machine gate $7E */
-        if (caps_touch(0x7E, GATE_X, GATE_Y, x, y)) {
-            S.rstate = RF_GATE;
-            S.hp = (uint8_t)(0x80 | hp);                             /* kept into the Machine room */
-            beam_out(0);                                             /* wily_gate_enter_final: no wait */
-            fprintf(stderr, "[wily2] Wily Machine gate touched at %02X,%02X\n", x, y);
-        }
-        return;
-    }
-    for (int i = 0; i < 8; ++i) {
-        if (S.hub >> i & 1) continue;
-        if (!caps_touch(0x7C, gx[i], gy[i], x, y) || !mm6_crossover_stage_ready(i)) continue;
-        S.refight = (uint8_t)i; S.rstate = RF_START;
-        S.hp = (uint8_t)(0x80 | hp);                                 /* MM2 keeps his HP into the arena */
-        beam_out(1);                                                 /* then CD84 loads the arena */
-        fprintf(stderr, "[wily2] capsule %d touched at %02X,%02X\n", i, x, y);
-        return;
-    }
+    mm6_coop_touch(touch_hub);
 }
 
 /* ---- the refight arena: MM2's boss_wily_entrance and the win --------------------------- */
@@ -1048,6 +1064,23 @@ static int ss_set(const uint8_t *in, int len)
     }
     return 1;
 }
+/* What is in force is decided once a frame, for the next: the boss may fall (or the room change) later in that same frame. A state
+ * carries it as it is; ss_set's guess from the loaded frame is only for states from before this record. */
+static int force_get(uint8_t *out, int cap)
+{
+    if (cap < 3) return -1;
+    out[0] = (uint8_t)(s_guest + 2); out[1] = s_quiet != 0; out[2] = s_nwater != 0;
+    return 3;
+}
+static int force_valid(const uint8_t *in, int len) { return !len || (in && len == 3 && in[0] < MM6X_STAGES + 2 && in[1] <= 1 && in[2] <= 1); }
+static int force_set(const uint8_t *in, int len)
+{
+    if (!force_valid(in, len)) return 0;
+    if (!len) return 1;
+    s_guest = in[0] - 2;                                       /* (the slot's bytes: "mm6.crossover.slot", read last) */
+    intro_quiet(in[1]); water_tiles(in[2]);
+    return 1;
+}
 
 static const char *const k_hooks[] = {"mm6.wily2.result", "mm6.wily2.new-stage", "mm6.wily2.loaded", "mm6.wily2.sprites",
                                       "mm6.wily2.actor", "mm6.wily2.walkin", "mm6.wily2.intro", "mm6.wily2.fade-back", "mm6.wily2.exit-fade", "mm6.wily2.fade-in", "mm6.wily2.bar-fill",
@@ -1080,4 +1113,6 @@ void mm6_wily2_register(void)
     nes_mod_register_function_entry_plugin("mm6.wily2.bar-fill", 0xEF29, on_bar_fill);
     nes_mod_register_savestate_hook("mm6.wily2", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.wily2", ss_valid);
+    nes_mod_register_savestate_hook("mm6.wily2.force", force_get, force_set);
+    nes_mod_register_savestate_validator("mm6.wily2.force", force_valid);
 }

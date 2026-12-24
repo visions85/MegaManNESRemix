@@ -25,6 +25,7 @@
  * Stage RAM (Wily 5: all 16 bytes): see SR_*. Tables read at run time from bank $12 (ROM offsets
  * $24000 + addr - $A000): A_* below. */
 #include "mm6_boss3w.h"
+#include "mm6_coop.h"
 #include "mm6_enemies.h"
 #include "mm6_boss2w.h"
 #include "mm6_layer4.h"
@@ -32,6 +33,7 @@
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"   /* trace only: the frame number */
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -148,6 +150,7 @@ static void bg_black(void) { for (int i = 4; i < 16; ++i) W(0x0360 + i, 0x0F); W
  * 3F:E41C derived from them before the loop (direction $99 = $40 & $0F, jump press $9A = $42 & $80) */
 static void pad(uint8_t held, uint8_t pressed)
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }
@@ -295,6 +298,7 @@ static void beam_out(void)
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 /* player_auto_walk (state $14). MM3 moves him 1 px a frame (inc / dec ent_x_px): his x is kept in
  * SR_K and written over MM6's own walk at the frame's end (b3w_machine_frame); the pad gives the anims */
@@ -566,4 +570,9 @@ int b3w_machine_rt(int slot)
     int t = mm6_enemies_mm3_kind_type(slot);
     if ((R(O_CLASS + slot) >> 4) != 1) return -1;
     return t == T_CTRL ? 0xE3 : t == T_TARGET ? 0xE5 : -1;
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss3w_machine)
+{
+    MM6_KEEP("b3w.machine.ran", s_ran);
 }

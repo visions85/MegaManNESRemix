@@ -237,8 +237,8 @@ static void pu_ball(Obj *o)
         o->vy = 0;
         if (t >= 31) { m[PM_WALL] &= (uint8_t)~bit; m[PM_BACK] &= (uint8_t)~bit; o->aux = PB_REST; }
     }
-    int x, y; en_player_pos(&x, &y);                     /* MM9: attack box 40 x 28, 8 px to the right, power $FE */
-    if (pl_alive() && main == PU_FIGHT && abs(x - px(o->x) - 8) < 20 + 8 && abs(y - px(o->y)) < 14 + HEAD) W(O_HP, 0x80);
+    int x, y;                                            /* MM9: attack box 40 x 28, 8 px to the right, power $FE */
+    MM6_EACH_PLAYER if (en_player_pos(&x, &y), pl_alive() && main == PU_FIGHT && abs(x - px(o->x) - 8) < 20 + 8 && abs(y - px(o->y)) < 14 + HEAD) W(O_HP, 0x80);
 }
 
 static void pu_shot(Obj *o)
@@ -490,11 +490,14 @@ static void shark_tick(int s)
         const int p = ++m[SM_PART];
         m[SM_STATE] = SS_WAITS; m[SM_Y] = k_sk_home[p]; m[SM_YF] = 0; m[SM_A] = p == 2 ? 22 : 40; m[SM_B] = 22; m[SM_HIT] = m[SM_EYE] = 0;
     }
-    const int page = 26 - m[SM_PART], fights = m[SM_STATE] == SS_FIGHTS, x = px(en_get_x(0));
+    const int page = 26 - m[SM_PART], fights = m[SM_STATE] == SS_FIGHTS;
     const int lo = fights ? page * 256 + 16 : 0, hi = fights ? page * 256 + 240 : 25 * 256 + 240;
     W(0x71, fights ? 0 : cam >= 25 * 256 ? 2 : 3);       /* bits 0 / 1: the camera may go right / left */
     if (fights && cam != page * 256) { const int to = cam + (cam > page * 256 ? -1 : 1); W(0x56, to & 255); W(0x57, to >> 8); }
-    if (pl_alive() && (x < lo || x > hi)) { const int to = x < lo ? lo : hi; W(O_XPAGE, to >> 8); W(O_X, to & 255); W(O_XSUB, 0); }
+    MM6_EACH_PLAYER {
+        const int x = px(en_get_x(0)), to = x < lo ? lo : hi;
+        if (pl_alive() && (x < lo || x > hi)) { W(O_XPAGE, to >> 8); W(O_X, to & 255); W(O_XSUB, 0); }
+    }
     if (m[SM_HIT] & 15) --m[SM_HIT];
     if (m[SM_EYE] && m[SM_EYE] != 0xFF) --m[SM_EYE];
     sk_draw(s);
@@ -1239,7 +1242,9 @@ static int wm_down(Obj *o)                               /* it falls; 1: landed 
 static void wm_quake(int t, int stun)                    /* t: frames since it landed. Who stands is shaken for 16 */
 {
     if (t <= 8) W(SHAKE_Y, t < 8 && (t & 2) ? 2 : 0);
-    if (stun && t < 17 && pl_alive() && R(0x94) <= 2) no_input(t == 16);
+    int n = 0;
+    if (stun && t < 17) MM6_EACH_PLAYER if (pl_alive() && R(0x94) <= 2) { n = 1; mm6_coop_stun_add(); }
+    if (n) no_input(t == 16);
 }
 static void wm_walk(int v, int lo, int hi)
 {

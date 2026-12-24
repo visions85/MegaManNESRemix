@@ -631,6 +631,7 @@ static void ai_jet(Obj *o)
         int other = 0;
         for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) other |= s != o->slot && en_slot_kind(s) == T_JET && R(O_PHASE + s) == JE_CARRY && R(O_TIMER + s) > o->timer;
         if (!--o->timer || other || !pl_alive()) { o->phase = JE_LEAVE; o->vy = 0; return; }
+        mm6_coop_keep();
         o->vx += o->right ? 0x20 : -0x20;
         if (o->vx > 0x300) o->vx = 0x300;
         if (o->vx < -0x300) o->vx = -0x300;

@@ -26,6 +26,7 @@
  *
  * Sound: MM1's queue ($0580, drained last-first by its NMI) goes to the mod's MM1 driver
  * (mm6_music_mm1_scene). MM6 is asked for its silent track $1A when a scene starts. */
+#include "mm6_keep.h"
 #include "mm6_scene1.h"
 #include "mm6_scene1_int.h"
 #include "mm6_crossover.h"
@@ -1061,34 +1062,38 @@ int mm6_scene1_megaman(uint8_t px[32 * 32], uint32_t tick)
 /* QA: MM6_SCENE1=intro | saucer | ending plays that scene MM6_SCENE1_AT frames (default 2400) into the
  * run, from a crossover stage ($F0 = 4: MM6's castle-map screen, then the stage again / the select).
  * Called every frame_end. */
+static int s_qa_done;
+NES_MOD_CONSTRUCTOR(keep_scene1_qa) { MM6_KEEP("scene1.qa", s_qa_done); }
 void mm6_scene1_frame(uint32_t frame)
 {
     frame_end();
-    static int done;
     const char *e = getenv("MM6_SCENE1");
-    if (done || !e || !*e || !s_on || cyc_mod_isolated() || Q1.phase != M1_OFF) return;
+    if (s_qa_done || !e || !*e || !s_on || cyc_mod_isolated() || Q1.phase != M1_OFF) return;
     const char *at = getenv("MM6_SCENE1_AT");
     if (frame < (uint32_t)(at ? atoi(at) : 2400) || mm6_crossover_current() < 0 || R(0xF0) != 0) return;
     int sc = !strcmp(e, "intro") ? MM6_SCENE1_INTRO : !strcmp(e, "saucer") ? MM6_SCENE1_SAUCER :
              !strcmp(e, "ending") ? MM6_SCENE1_ENDING : 0;
-    done = 1;
+    s_qa_done = 1;
     if (sc && mm6_scene1_begin(sc, 0)) { W(0xF0, 4); fprintf(stderr, "[scene1] QA: scene %s at frame %u\n", e, frame); }
 }
 
 /* ---- savestate --------------------------------------------------------------------------------- */
+static uint8_t s_stage_frame, s_stage_seen;               /* on_stage_frame */
 static int ss_get(uint8_t *out, int cap)
 {
     uint32_t fp = SCRIPT_FINGERPRINT;
-    if (cap < (int)(sizeof Q1 + 4)) return -1;
+    if (cap < (int)(sizeof Q1 + 6)) return -1;
     memcpy(out, &fp, 4);
     memcpy(out + 4, &Q1, sizeof Q1);
-    return (int)(sizeof Q1 + 4);
+    out[4 + offsetof(M1, dirty_nt)] = out[4 + offsetof(M1, dirty_chr)] = 0;   /* (ss_set sets them: loading a state must not change it) */
+    out[4 + sizeof Q1] = s_stage_frame; out[5 + sizeof Q1] = s_stage_seen;
+    return (int)(sizeof Q1 + 6);
 }
 static int ss_valid(const uint8_t *in, int len)
 {
     uint32_t fp = SCRIPT_FINGERPRINT;
     if (!len) return 1;
-    return in && len == (int)(sizeof Q1 + 4) && !memcmp(in, &fp, 4) && in[4 + offsetof(M1, phase)] <= M1_SELECT;
+    return in && (len == (int)(sizeof Q1 + 6) || len == (int)(sizeof Q1 + 4)) && !memcmp(in, &fp, 4) && in[4 + offsetof(M1, phase)] <= M1_SELECT;
 }
 static int ss_set(const uint8_t *in, int len)
 {
@@ -1096,12 +1101,13 @@ static int ss_set(const uint8_t *in, int len)
     if (len) memcpy(&Q1, in + 4, sizeof Q1); else memset(&Q1, 0, sizeof Q1);
     Q1.dirty_nt = Q1.dirty_chr = 1;                      /* CIRAM / CHR RAM are restored with the machine */
     s_chr_lo = 0; s_chr_hi = 0x2000;
+    s_stage_frame = s_stage_seen = 0;
+    if (len == (int)(sizeof Q1 + 6)) { s_stage_frame = in[4 + sizeof Q1]; s_stage_seen = in[5 + sizeof Q1]; }   /* (older states: seen again a frame later) */
     return 1;
 }
 
-/* 3F:E41C from MM6's stage loop (return 3E:CD58): $F3 of the last stage frame. Not saved: only the
- * picture's left column depends on it, for at most the 2 frames after a load. */
-static uint8_t s_stage_frame, s_stage_seen;
+/* 3F:E41C from MM6's stage loop (return 3E:CD58): $F3 of the last stage frame. Saved: the picture's left
+ * column depends on it, and its PPUMASK write is one more cycle of the NMI (online play compares both). */
 static int on_stage_frame(uint16_t addr)
 {
     (void)addr;

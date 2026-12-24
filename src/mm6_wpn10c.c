@@ -10,6 +10,7 @@
  *    Down and a side (Down alone: ahead and down). On terrain, an enemy or a shield it bursts: power 3, 32 x 32, 16 frames, not for
  *    the enemy that the bomb itself hit. */
 #include "mm6_weapons_ai.h"
+#include "mm6_coop.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
 #include "mm6_crossover.h"                            /* walls that bombs break */
@@ -34,7 +35,7 @@ static int launch(int k, int power, int box, int vx, int vy, int last)
 }
 static int strike(int t, uint8_t shot)                 /* 0 = shielded (a deflecting object gets the hit too) */
 {
-    if (t >= 8 && (R(O_CLASS + t) >> 4) == 6) { W(O_INBOX + t, shot); return 0; }
+    if (t >= 8 && (R(O_CLASS + t) >> 4) == 6) { W(O_INBOX + t, shot); mm6_coop_hit(t); return 0; }
     return wpn_hit(t, shot);
 }
 static int off_screen(const Shot *o, int m) { const int y = wpx(o->y); return !wpn_on_screen_x(wpx(o->x), m) || y < -m || y >= 240 + m; }

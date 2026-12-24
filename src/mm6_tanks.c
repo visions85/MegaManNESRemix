@@ -208,7 +208,9 @@ int mm6_tanks_make_item(int s, int t, int kind, int x, int y)
 static int unit_of(int v) { if (v == 0x80) return -1; int n = (v + 1) & 0xFF; return n >= 0x1C ? -1 : n; }
 static int rd(int seat, int a) { return mm6_coop_read(seat, a); }
 static void wr(int seat, int a, int v) { mm6_coop_write(seat, a, v); }
-static int menu_ok(void) { return s_on && !mm6_coop_ready(); }
+static int menu_ok(void) { return s_on && !mm6_coop_independent(); }   /* co-op, shared view: the menu of who opened it */
+static int s_dry;
+static int all_weapons(void) { return mm6_weapons_refill_all(s_dry); }
 static uint8_t *count_of(int kind) { return kind == K_W ? &s_w : &s_m; }
 static int count(int seat, int kind) { return kind >= K_ITEM ? mm6_shop_item_count(kind - K_ITEM) : kind == K_E ? rd(seat, 0x06A1) : *count_of(kind); }
 
@@ -227,7 +229,8 @@ static int step(int kind, int seat, int target, int dry)
                 int n = unit_of(rd(seat, 0x0688 + i));
                 if (n >= 0) { any = 1; if (!dry) wr(seat, 0x0688 + i, n); }
             }
-        any |= mm6_weapons_refill_all(dry);
+        s_dry = dry;
+        any |= seat == mm6_coop_seat() || !mm6_coop_ready() ? all_weapons() : mm6_coop_other(all_weapons);
     }
     return any;
 }
@@ -357,8 +360,9 @@ static int on_menu_press(uint16_t addr)
     int pos = R(0x06A2) * 5 + R(0x06A3);
     if (pos > 9) pos = 0;
     W(0x42, 0);
-    if (!count(0, s_equip) || !step(s_equip, 0, pos, 1)) { W(0xDC, 0x38); return 0; }
-    start(s_equip, 0, 1, pos);
+    const int seat = mm6_coop_seat();
+    if (!count(seat, s_equip) || !step(s_equip, seat, pos, 1)) { W(0xDC, 0x38); return 0; }
+    start(s_equip, seat, 1, pos);
     draw_box();
     return 0;
 }

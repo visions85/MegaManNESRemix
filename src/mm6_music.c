@@ -64,6 +64,7 @@
 #include "cyc_ring.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -334,24 +335,25 @@ static int mm10_song_for(uint8_t id, int k)
     }
 }
 /* [MM9] MM9's shop has its own song; what played before comes back after it */
+static struct { int game, track; } s_before = {-1, 0};
+NES_MOD_CONSTRUCTOR(keep_before) { MM6_KEEP("music.before-shop", s_before); }
 void mm6_music_shop(int open)
 {
-    static int s_game = -1, s_track;                  /* (the shop is closed on a loaded state: select theme of MM6) */
     if (!s_on || !mm6_music9_ready() || cyc_mod_isolated()) return;
     if (open) {
-        s_game = S.track != 0xFF ? S.game : mm6_music9_song() == M9_STAGESELECT ? -2 : mm6_music10_song() == M10_STAGESELECT ? -3 : -1;
+        s_before.game = S.track != 0xFF ? S.game : mm6_music9_song() == M9_STAGESELECT ? -2 : mm6_music10_song() == M10_STAGESELECT ? -3 : -1;
         mm6_music10_stop();
-        s_track = S.track;
-        if (s_game >= 0) queue(k_drv[S.game].stop); else mm6_push(0x1A);
+        s_before.track = S.track;
+        if (s_before.game >= 0) queue(k_drv[S.game].stop); else mm6_push(0x1A);
         S.track = 0xFF;
         if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 song %02X\n", (unsigned)cyc_ring_frame, M9_SHOP);
         if (mm6_char_bass() && mm6_music10_ready()) mm6_music10_start(M10_SHOP_BASS);   /* [BASS] his own */
         else start9(M9_SHOP);
     } else if (mm6_music9_song() == M9_SHOP || mm6_music10_song() == M10_SHOP_BASS) {
         mm6_music9_stop(); mm6_music10_stop();
-        if (s_game == -2) start9(M9_STAGESELECT);
-        else if (s_game == -3) mm6_music10_start(M10_STAGESELECT);
-        else if (s_game >= 0) start_track(s_game, (uint8_t)s_track); else mm6_push(0x0F);
+        if (s_before.game == -2) start9(M9_STAGESELECT);
+        else if (s_before.game == -3) mm6_music10_start(M10_STAGESELECT);
+        else if (s_before.game >= 0) start_track(s_before.game, (uint8_t)s_before.track); else mm6_push(0x0F);
     }
 }
 /* [CONT] The screen after a boss or a game over (SAVE / RETRY STAGE, 3F:F2B4) requests MM6's password
@@ -1057,4 +1059,10 @@ void mm6_music_register(void)
     nes_mod_register_savestate_validator("mm6.musicfx", fx_valid);
     mm6_music9_register();
     mm6_music10_register();
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_music)
+{
+    MM6_KEEP("music.select-page", s_sel_open);
+    MM6_KEEP("music.big-shot", s_big_frame);
 }

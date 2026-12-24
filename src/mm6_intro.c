@@ -98,7 +98,7 @@ static const IntroText k_text[INTRO_STAGES] = {
 /* physical: MM2 boss k 112+2k, 113+2k (96-111 are stage TSA/map); MM3 boss j 246+2j, 247+2j;
  * MM4 boss j 363+2j, 364+2j (MM6X_MM4_INTRO); MM5 boss j 482+2j, 483+2j (MM6X_MM5_INTRO).
  * MM1 boss j 544+2j, 545+2j (MM6X_MM1_INTRO).
- * MM4, MM5 and MM1 boss j share the aliases $D0+2j/$D1+2j (s_alias_game). */
+ * MM4, MM5 and MM1 boss j share the aliases $D0+2j/$D1+2j (alias_game). */
 #define GAME(k) ((k) < 8 ? 0 : (k) < 16 ? 1 : (k) < 24 ? 2 : (k) < 32 ? 3 : 4)
 #define BANK_FIRST(k) ((k) < 8 ? 112u + 2u * (unsigned)(k) : (k) < 16 ? 246u + 2u * (unsigned)((k) - 8) \
                        : (k) < 24 ? MM6X_MM4_INTRO + 2u * (unsigned)((k) - 16) : (k) < 32 ? MM6X_MM5_INTRO + 2u * (unsigned)((k) - 24) \
@@ -117,8 +117,6 @@ static uint32_t s_tiles[INTRO_STAGES][MAX_TILES];/* offsets into s_src of each b
 static int s_ntiles[INTRO_STAGES];
 static int s_built[GAMES];             /* per game */
 static int s_window;                   /* the MM3 text window is redirected */
-static int s_alias_game;               /* game (2 MM4, 3 MM5, 4 MM1) whose pairs $D0-$DF point at; 0 none.
-                                        * Host policy like the stage TSA aliases: re-chosen with the stage. */
 
 static uint8_t font(char c)
 {
@@ -200,7 +198,7 @@ int mm6_intro_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom
 {
     s_src[0] = mm2_prg; s_src[1] = mm3_rom; s_src[2] = mm4_prg; s_src[3] = mm6_crossover_mm5();
     s_src[4] = mm6_crossover_mm1();                     /* MM1 PRG (k_intro_bosses 32-37), or NULL */
-    memset(s_built, 0, sizeof s_built); s_alias_game = 0;
+    memset(s_built, 0, sizeof s_built);
     uint8_t silhouette = img[0x3F * 0x2000u + 0x11FC], pose = img[0x3F * 0x2000u + 0x1204];   /* F1FC[0], F204[0] */
     for (unsigned k = 0; k < INTRO_STAGES; ++k)
         if (s_src[GAME(k)] && !build_bank(img, k, silhouette, pose)) { fprintf(stderr, "[intro] %s does not fit\n", k_intro_bosses[k].name); s_src[GAME(k)] = NULL; }
@@ -245,13 +243,12 @@ static int set_pair(unsigned k)
     return cyc_mod_set_prg_alias((uint8_t)BANK_ALIAS(k), BANK_FIRST(k)) &&
            cyc_mod_set_prg_alias((uint8_t)(BANK_ALIAS(k) + 1), BANK_FIRST(k) + 1);
 }
-/* $D0-$DF: MM4's (game 2), MM5's (game 3) or MM1's (game 4) bank pairs, only when that changes. */
+/* $D0-$DF: MM4's (game 2), MM5's (game 3) or MM1's (game 4) bank pairs (always: they are in the savestate, see mm6_crossover.c) */
 static int alias_game(int g)
 {
-    if (g == s_alias_game || !s_built[g]) return 1;
+    if (!s_built[g]) return 1;
     int ok = 1;
     for (unsigned k = first_of(g); k < first_of(g) + count_of(g) && ok; ++k) ok = set_pair(k);
-    if (ok) s_alias_game = g;
     return ok;
 }
 
@@ -260,7 +257,6 @@ int mm6_intro_aliases(void)
     int ok = s_built[0] || s_built[1] || s_built[2] || s_built[3] || s_built[4];
     for (unsigned k = 0; k < 16 && ok; ++k)
         if (s_built[GAME(k)]) ok = set_pair(k);
-    s_alias_game = 0;
     if (ok) ok = alias_game(s_built[2] ? 2 : s_built[3] ? 3 : 4);
     return ok;
 }
@@ -279,8 +275,9 @@ void mm6_intro_choose(int k)
     int on = k >= 8 && k < INTRO_STAGES && s_built[GAME(k)];
     if (on && k >= 16 && !alias_game(GAME(k))) fprintf(stderr, "[intro] bank aliases refused\n");
     if (!on && !s_window) return;
-    s_window = on && cyc_mod_set_prg_read_redirect(0x3D * 0x2000u + (TEXT_WINDOW - 0xA000u), on ? TEXT_LEN : 0,
-                                                    on ? BANK_FIRST(k) * 0x2000u + (TEXT3_AT - 0x8000u) : 0);
+    const int ok = cyc_mod_set_prg_read_redirect(0x3D * 0x2000u + (TEXT_WINDOW - 0xA000u), on ? TEXT_LEN : 0,   /* (length 0 takes it away: MM2's first block is under it) */
+                                                 on ? BANK_FIRST(k) * 0x2000u + (TEXT3_AT - 0x8000u) : 0);
+    s_window = on && ok;
 }
 
 /* 3C:8147: slot 0's sprite bank was just set ($0458 = $24); the silhouette comes next. */

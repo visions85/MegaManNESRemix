@@ -22,6 +22,7 @@
  *
  * Sound: MM4's queue ($DC-$E3) goes to the mod's MM4 driver (mm6_music_mm4_scene). MM6 is asked
  * for its silent track $1A when a scene starts. */
+#include "mm6_keep.h"
 #include "mm6_scene4.h"
 #include "mm6_scene1.h"
 #include "mm6_scene4_int.h"
@@ -1226,12 +1227,13 @@ int mm6_scene4_reveal_frame(int t)
  * (default 2400) into the run, from a crossover stage ($F0 = 4: MM6's castle-map screen, then the
  * stage again / the select). cmap1 = the first visit (storm) before Cossack 1; cmap:N = the return
  * before Cossack N+1 (N 1-3); wmap:N before Wily N+1 (3 = final approach). Called every frame_end. */
+static int s_qa_done;
+NES_MOD_CONSTRUCTOR(keep_scene4_qa) { MM6_KEEP("scene4.qa", s_qa_done); }
 void mm6_scene4_frame(uint32_t frame)
 {
     frame_end();
-    static int done;
     const char *e = getenv("MM6_SCENE4");
-    if (done || !e || !*e || !s_on || cyc_mod_isolated() || Q4.phase != M4_OFF) return;
+    if (s_qa_done || !e || !*e || !s_on || cyc_mod_isolated() || Q4.phase != M4_OFF) return;
     const char *at = getenv("MM6_SCENE4_AT");
     if (frame < (uint32_t)(at ? atoi(at) : 2400) || mm6_crossover_current() < 0 || R(0xF0) != 0) return;
     int sc = 0, arg = 0;
@@ -1240,7 +1242,7 @@ void mm6_scene4_frame(uint32_t frame)
     else if (!strcmp(e, "saucer")) sc = MM6_SCENE4_SAUCER;
     else if (!strncmp(e, "wmap:", 5)) { sc = MM6_SCENE4_WILY_MAP; arg = atoi(e + 5) & 3; }
     else if (!strcmp(e, "ending")) sc = MM6_SCENE4_ENDING;
-    done = 1;
+    s_qa_done = 1;
     if (sc && mm6_scene4_begin(sc, arg)) { W(0xF0, 4); fprintf(stderr, "[scene4] QA: scene %s at frame %u\n", e, frame); }
 }
 
@@ -1251,6 +1253,7 @@ static int ss_get(uint8_t *out, int cap)
     if (cap < (int)(sizeof Q4 + 4)) return -1;
     memcpy(out, &fp, 4);
     memcpy(out + 4, &Q4, sizeof Q4);
+    out[4 + offsetof(M4, dirty_nt)] = out[4 + offsetof(M4, dirty_chr)] = 0;   /* (ss_set sets them: loading a state must not change it) */
     return (int)(sizeof Q4 + 4);
 }
 static int ss_valid(const uint8_t *in, int len)

@@ -47,6 +47,7 @@
  * delay) / var2 (stomp flash); aux = frames since the anim started; volley:
  * vx = pattern cursor, vy = shots left; stomp: vx = the saved backdrop. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_weapons.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -85,7 +86,7 @@ static int player_frozen(void)
 }
 static void freeze_player(Obj *h)
 {
-    if (player_frozen() || (int8_t)R(O_HP + 0) <= 0) return;
+    if (mm6_coop_ready() || player_frozen() || (int8_t)R(O_HP + 0) <= 0) return;
     h->vx = (int16_t)(R(O_CONT_HI + 0) << 8 | R(O_CONT_LO + 0));
     h->vy = (int16_t)(R(O_BANK + 0) << 8);
     W(O_BANK + 0, IDLE_BANK); W(O_CONT_HI + 0, IDLE_HI); W(O_CONT_LO + 0, IDLE_LO);
@@ -126,6 +127,8 @@ static void stopper(Obj *h)
         if (hurt) { h->vx = h->vy = 0; h->fate = 2; return; }     /* hurt: quake_stun cleared */
         freeze_player(h);
     }
+    int co = mm6_coop_lock();                           /* co-op: neither has the pad, until one is hurt */
+    if (co) { if (co == 2 || !h->timer) h->fate = 2; else --h->timer; return; }
     if (!h->timer) { release_player(h); h->fate = 2; return; }
     --h->timer;
     /* MM4 counts the hurt invincibility ($3C, bank3C L_80CF) before the quake_stun

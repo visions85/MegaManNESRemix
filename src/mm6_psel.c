@@ -55,6 +55,7 @@ void mm6_psel_load(const char *dir)
         fprintf(stderr, "[psel] %s is missing or not Mega Man 10 (USA, WiiWare)'s: a plain list of the players\n", path);
         return;
     }
+    mm6_net_file(h);
     mm6_s9_put_file(F10_PLAYER, d);
     free(s_file);
     s_file = d;

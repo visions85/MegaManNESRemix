@@ -165,7 +165,7 @@ static void read_file(int slot, Stats *t)
 static void write_file(void)
 {
     const char *p = file_of(s_slot);
-    if (!p || !s_dirty) return;
+    if (!p || !s_dirty || mm6_net_locked()) return;   /* (an online match is not counted) */
     static char b[(STATS_N + DEATHS_N + WEAPONS + STAGE_N) * 80];
     size_t n = 0;
 #define LINE(...) n += (size_t)snprintf(b + n, sizeof b - n, __VA_ARGS__)
@@ -191,6 +191,7 @@ void mm6_stats_new(void) { memset(&s_now, 0, sizeof s_now); s_slot = 0; s_dirty 
 void mm6_stats_load(int slot) { read_file(slot, &s_now); s_slot = slot; s_dirty = 0; start(); }
 void mm6_stats_saved(int slot) { if (!s_on || !s_live) return; s_slot = slot; s_dirty = 1; write_file(); }
 void mm6_stats_title(void) { if (s_live) { write_file(); s_live = 0; s_play = 0; } }
+void mm6_stats_power(void) { mm6_stats_title(); s_over = 0; }               /* (a second start in one run: the game before is over) */
 void mm6_stats_stage_begin(void) { s_play = 1; s_over = 0; }
 void mm6_stats_post(void)
 {

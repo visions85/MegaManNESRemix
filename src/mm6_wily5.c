@@ -237,7 +237,7 @@ int mm6_wily5_result(void)
         go(0xCD41);
         return 1;
     }
-    int arg = 0, sc = (k == D4 || (k < D4 && nk > D4)) && !mm6_bass_guest() ? MM6_SCENE5_REVEAL : scene_for(nk, &arg);   /* [PM] Proto Man: no story, the map */
+    int arg = 0, sc = (k == D4 || (k < D4 && nk > D4)) && !mm6_bass_no_story() ? MM6_SCENE5_REVEAL : scene_for(nk, &arg);   /* [PM] Proto Man: no story, the map */
     fprintf(stderr, "[wily5] stage %d clear -> %s -> stage %d\n", k, sc == MM6_SCENE5_REVEAL ? "Wily reveal" : sc == MM6_SCENE5_DARK_MAP ? "Dark Man map" : "Wily map", nk);
     next_stage(nk, sc, arg);
     return 0;

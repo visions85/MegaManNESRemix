@@ -224,16 +224,22 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
     }
     const int blue = hair && mm6_shop_blue();
     if (blue && !blued) { blued = 1; plot(SET_MENU, 14, 12, 24, 1, box_dot, &pic[3]); }
-#define AT(x, y) out[(y) * width + origin + (x)]
+#define AT(x, y) out[(y) * width + origin + (x) - slid]
     if (origin < 0 || origin + 256 > width) return 1;
-    const uint32_t paper = AT(BX, BY);                                   /* the box's white, through the menu's fades */
+    int slid = mm6_weapons_menu_slid(BY);                                /* (into the adaptor's screen: it goes along) */
+    if (mm6_weapons_menu_scene()) { opened = 0; if (slid >= FX + 24) return 1; }
+    static uint32_t s_paper;
+    if (slid <= BX) s_paper = AT(BX, BY);
+    const uint32_t paper = s_paper;                                   /* the box's white, through the menu's fades */
     const unsigned lit = paper >> 8 & 255;
     int chosen = 0;
     for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x) {
+        if (BX + x < slid) continue;
         const uint32_t c = AT(BX + x, BY + y);
         if ((int)(c & 255) - (int)(c >> 16 & 255) > 60) chosen = 1;      /* MM6's Mega Man is blue there, else grey */
     }
     for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x) {
+        if (BX + x < slid) continue;
         const int c = pic[blue ? 3 : hair ? 2 : proto].px[y][x];
         uint32_t v = c ? menu_color(hair ? 2 : proto, c) : paper;
         const int own = c != 0;
@@ -242,6 +248,8 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
         AT(BX + x, BY + y) = v;
     }
     if (hair) return 1;                                                  /* (the face by the lives has no such picture) */
+    slid = mm6_weapons_menu_slid(FY);
+    if (slid > FX) return 1;
     const uint32_t back = AT(FX, FY);
     for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x) {
         const int c = face[proto].px[y][x];
@@ -273,6 +281,7 @@ int mm6_bass_face(int proto, uint32_t px[256])
 }
 int mm6_bass_treble(void) { return mm6_bass_selected(); }
 int mm6_bass_selected(void) { return mm6_char_bass() && !mm6_coop_enabled() && !mm6_proto_mega_only() && mm6_bass_ready(); }
+int mm6_bass_no_story(void) { return mm6_bass_guest() && !mm6_coop_enabled(); }
 int mm6_bass_guest(void) { return mm6_proto_selected() || mm6_bass_selected(); }
 
 /* ---- which picture ------------------------------------------------------------------------------ */

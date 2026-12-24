@@ -32,6 +32,7 @@
 #include "cyc_ring.h"
 #include "mod_function_hooks.h"
 #include "mm6_title_logo.h"
+#include "mm6_net.h"
 #include "mm6_crossover.h"
 #include "mm6_music.h"
 #include "mm6_remix.h"
@@ -49,6 +50,7 @@
 #include "mm6_crossover5.h"
 #include "mod_runtime.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <time.h>
 
 #define VI_ROW 12
@@ -147,7 +149,7 @@ static int pick_game(unsigned salt)
         static const int k_games[] = {1, 2, 3, 4, 5, 6, 9, 10};
         int n = 0, ok[8];
         for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) if (can_play(k_games[i])) ok[n++] = k_games[i];
-        g = n ? ok[((unsigned)time(NULL) + salt) % (unsigned)n] : 6;
+        g = n ? ok[((unsigned)mm6_net_clock() + salt) % (unsigned)n] : 6;
     }
     return can_play(g) ? g : 6;
 }
@@ -341,4 +343,9 @@ void mm6_title_register(void)
 {
     if (!nes_mod_register_function_entry_plugin("mm6.title.logo", 0xCEB3, on_title))
         fprintf(stderr, "[title] hook mm6.title.logo not registered\n");
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_title)
+{
+    MM6_KEEP("title.hooked", s_hooked);
 }

@@ -49,6 +49,7 @@
  *   en_stage_ram() (stage 71): 8 = flags (bit 0 the scene seen = MM5 $69 = 4), 9 = saved hp, 10 = player state
  *     ($11 / $12 / $13, 0), 11 = state $13's step / record index (bytes 0-7: the crusher). */
 #include "mm6_boss5w_d5b.h"
+#include "mm6_coop.h"
 #include "mm6_enemies5_shots.h"
 #include "mm6_music.h"
 #include "mm6_wily5.h"
@@ -104,6 +105,7 @@ static int player_lx(void) { int x, y; en_player_pos(&x, &y); return x - room_pa
 static int player_y(void) { int x, y; en_player_pos(&x, &y); return y & 0xFF; }
 static void pad(uint8_t held, uint8_t pressed)                     /* as mm6_boss4w_catcher.c */
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }
@@ -558,6 +560,7 @@ static void beam_out(void)                                         /* MM6's tele
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 static void aftermath(Obj *o)                                      /* state $14, 1B:$898B */
 {

@@ -709,6 +709,18 @@ length = 8
 crc32 = 0x33C3E276
 
 [[mod_function_hook]]
+id = "mm6.wpn.menu-scene"
+addr = 0x965F
+length = 8
+crc32 = 0xEDC23F7F
+
+[[mod_function_hook]]
+id = "mm6.wpn.menu-scene-in"
+addr = 0x96BE
+length = 8
+crc32 = 0xFA2B37D3
+
+[[mod_function_hook]]
 id = "mm6.wpn.scene"
 addr = 0x9AC4
 length = 8
@@ -731,6 +743,12 @@ id = "mm6.wpn.tough-hit"
 addr = 0xEAB3
 length = 8
 crc32 = 0x20300247
+
+[[mod_function_hook]]
+id = "mm6.wpn.fort-hit"
+addr = 0xEF62
+length = 8
+crc32 = 0x1B501063
 
 [[mod_function_hook]]
 id = "mm6.save.password-shown"
@@ -1369,6 +1387,24 @@ id = "mm6.train5.move"
 addr = 0x86CE
 length = 8
 crc32 = 0x772ED017
+
+[[mod_function_hook]]
+id = "mm6.ski5.room-door"
+addr = 0xD441
+length = 8
+crc32 = 0x094E942F
+
+[[mod_function_hook]]
+id = "mm6.ski5.room-right"
+addr = 0xD64F
+length = 8
+crc32 = 0xBE51AF65
+
+[[mod_function_hook]]
+id = "mm6.ski5.room-left"
+addr = 0xD6AF
+length = 8
+crc32 = 0xBF14C6FD
 
 [[mod_function_hook]]
 id = "mm6.ski5.cam"

@@ -54,6 +54,7 @@
  * EN1_ACT on the live objects of their type; the Robot Master's bar fills in MM1's 56
  * frames and its hits use dmg1 with MM1's invulnerability (30 / 63 frames). */
 #include "mm6_enemies.h"
+#include "mm6_coop.h"
 #include "mm6_enemies_data.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_crossover.h"
@@ -743,7 +744,6 @@ int mm6_enemies_wily_skipped(int k, int t)
     return mm6x_is_wily2(k) && t >= 0 && t < 256 ? s_wily[k - MM6X_WILY2_FIRST].skipped[t] : 0;
 }
 
-static int s_alias_game;
 /* [MM9] MM9's objects into img, for the mode chosen (mm6_en9x_set_mode); 0: a stage whose objects do not fit */
 int mm6_enemies_build9(uint8_t *img)
 {
@@ -767,7 +767,6 @@ int mm6_enemies_build9(uint8_t *img)
         s_have[k] = (uint8_t)(mm6_en9x_ready(k) && build_stage(img, (unsigned)k));
         ok &= s_have[k] || !mm6_crossover_has_mm9(MM6X_X9_MM10 + i);
     }
-    s_alias_game = 0;
     return ok;
 }
 int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom)
@@ -836,13 +835,11 @@ int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_r
 /* $C0-$CF: MM4's (game 4), MM5's (5) or MM1's (1) stage banks; host policy like the stage TSA aliases */
 static int game_aliases(int game)             /* game: an alias set (mm6x_alias_set: 4, 5, 1, 6 = MM2 Wily) */
 {
-    if (game == s_alias_game) return 1;
-    int ok = 1;
+    int ok = 1;                               /* (always: the aliases are in the savestate, see mm6_crossover.c) */
     for (int j = 0; j < mm6x_set_count(game) && ok; ++j) {
         unsigned k = (unsigned)mm6x_set_first(game) + (unsigned)j;
         for (unsigned b = 0; s_have[k] && ok && b < 2 * PAIRS(k); ++b) ok = cyc_mod_set_prg_alias((uint8_t)(BANK_ALIAS(k) + b), BANK_PHYS(k) + b);
     }
-    if (ok) s_alias_game = game;
     return ok;
 }
 int mm6_enemies_aliases(void)
@@ -852,7 +849,6 @@ int mm6_enemies_aliases(void)
         if (s_have[k] && !mm6x_alias_set((int)k))
             ok = cyc_mod_set_prg_alias((uint8_t)BANK_ALIAS(k), BANK_PHYS(k)) &&
                  cyc_mod_set_prg_alias((uint8_t)(BANK_ALIAS(k) + 1), BANK_PHYS(k) + 1);
-    s_alias_game = 0;
     if (ok) ok = game_aliases(s_mm4 ? 4 : s_mm5 ? 5 : 1);
     return ok;
 }
@@ -2338,7 +2334,7 @@ static int run_slot(int s)
          * object waits until the floor is closed, and the player gets no input meanwhile (MM1
          * runs the walk-in on demo input; slot 8 runs before the player reads the pad). */
         if (stage_now() == 36 && mm6x1_elec_floor_closed() == 0) {
-            W(0x40, 0); W(0x42, 0); W(0x99, 0);
+            if (!mm6_coop_lock()) { W(0x40, 0); W(0x42, 0); W(0x99, 0); }
             return 1;
         }
         return 0;

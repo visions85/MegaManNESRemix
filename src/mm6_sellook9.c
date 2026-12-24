@@ -32,6 +32,7 @@
 #define SL10 0                                      /* [MM10] mm6_sellook10.c builds this file again with SL10 1: MM10's page */
 #endif
 #include "mm6_sellook.h"
+#include "mm6_net.h"
 #include "mm6_scene9.h"
 #include "mm6_enemies9x.h"
 #include "mm6_shop.h"
@@ -98,6 +99,7 @@ static uint8_t *load(const char *name, uint32_t size, uint32_t fnv)
     uint32_t h = 2166136261u;
     for (uint32_t i = 0; ok && i < size; ++i) h = (h ^ d[i]) * 16777619u;
     if (!ok || h != fnv) { free(d); if (dbg()) fprintf(stderr, TAG " %s: missing or not MM10's\n", path); return NULL; }
+    mm6_net_file(h);
     return d;
 }
 static int files(void)
@@ -146,6 +148,11 @@ static int files(void)
     s_bgpal = s_tiles + s_ntiles * 32;
     return s_bgpal + 32 <= d + n;
 }
+#endif
+#if SL10
+void mm6_sellook10_files(void) { (void)files(); }
+#else
+void mm6_sellook9_files(void) { (void)files(); }
 #endif
 static int map_px(const uint8_t *map, int x, int y)          /* MM9's colour index 0-15 */
 {
@@ -525,9 +532,8 @@ static int fit(void)
 /* ---- the picture --------------------------------------------------------------------------------------------- */
 static int s_centre = -1;                                     /* the centre contents in the pattern memory now (-1: unknown) */
 static int s_map_shop;                                        /* map 0 (the shop box) is drawn */
-static int s_last_cell = -1;
 static struct { uint8_t on, motion, row; int tick; } s_face;     /* the centre's face now, painted (mm6_sellook9_face) */
-static uint32_t s_glint = UINT32_MAX;                          /* since when Proto Man's visor glints */
+/* mm6_selkeep.from: since when Proto Man's visor glints */
 static int contents(const SelState *s, int cell, uint32_t t);
 static int bg_index(int c) { return c == 1 ? 1 : c == 2 ? 2 : c == 4 ? 3 : 0; }   /* MM9's map colours in palette 0 */
 static void bar_text(uint8_t (*dot)[256], int centre, const char *s)   /* the bar's letters: white, font_pal.bin's, on its black band */
@@ -625,8 +631,8 @@ static int build(SelPic *p, const SelState *st)
     for (int i = 0; i < F.nchr; ++i) memcpy(p->chr + 0x1000 + (S_FIRST + i) * 16, F.chr[i], 16);
     const int cell = cyc_mod_peek(0x05) * 3 + cyc_mod_peek(0x04);   /* (MM6's cursor) */
     centre_chr(p->chr, contents(s, cell >= 0 && cell < 9 ? cell : 4, s->open ? ENTRY_FLASH : 0));
-    s_last_cell = -1;
-    s_face.on = 0; s_glint = UINT32_MAX;
+    mm6_selkeep.last = -1;
+    s_face.on = 0; mm6_selkeep.from = UINT32_MAX;
     s_centre = -1;                                             /* (sprites() writes it again: after a load the PPU may hold another) */
     /* colours */
     memcpy(p->pal, F.bg0, 4);
@@ -661,9 +667,9 @@ static int face_of(int k, uint32_t t)
     if (k > 8 || (who == MM6_CHAR_BASS && !SL10) || (who == MM6_CHAR_MEGA && !mm6_shop_hair())) return 0;
     s_face.row = FACE_ROW; s_face.tick = 0;
     if (who == MM6_CHAR_PROTO) {
-        const int glint = s_glint != UINT32_MAX && t >= s_glint && !mm6_shop_motion_over(SET, M_GLINT, (int)(t - s_glint));
+        const int glint = mm6_selkeep.from != UINT32_MAX && t >= mm6_selkeep.from && !mm6_shop_motion_over(SET, M_GLINT, (int)(t - mm6_selkeep.from));
         s_face.motion = glint ? M_GLINT : M_PROTO; s_face.row = PROTO_ROW;
-        if (glint) s_face.tick = (int)(t - s_glint);
+        if (glint) s_face.tick = (int)(t - mm6_selkeep.from);
     } else if (who == MM6_CHAR_BASS) { s_face.motion = (uint8_t)(M_BASS + way); s_face.row = BASS_ROW; }
     else s_face.motion = (uint8_t)(M_HAIR + way);
     return s_face.on = 1;
@@ -719,11 +725,10 @@ static int draw(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam
 static int sprites(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *oam, uint8_t *pal)
 {
     const SelState q = qa(st), *s = &q;
-    if (t && cell >= 0 && s_last_cell >= 0 && cell != s_last_cell) { if (!SL10 || !mm6_music10_sfx(SE10_CURSOR)) (void)mm6_music9_sfx(SE9_CURSOR); }   /* (id 0: the host's move_sfx can't say it) */
-    static uint32_t moved;                                    /* [MM10] its cursor shows again on a move (MM9's dots keep their count) */
-    if (cell != s_last_cell) { moved = t; if (s_last_cell >= 0) s_glint = t; }
-    s_last_cell = cell;
-    const int n = draw(p, s, cell, t, oam, ((SL10 ? t - moved : t) % (2 * BLINK)) < BLINK);
+    if (t && cell >= 0 && mm6_selkeep.last >= 0 && cell != mm6_selkeep.last) { if (!SL10 || !mm6_music10_sfx(SE10_CURSOR)) (void)mm6_music9_sfx(SE9_CURSOR); }   /* (id 0: the host's move_sfx can't say it) */
+    if (cell != mm6_selkeep.last) { mm6_selkeep.moved = t; if (mm6_selkeep.last >= 0) mm6_selkeep.from = t; }
+    mm6_selkeep.last = cell;
+    const int n = draw(p, s, cell, t, oam, ((SL10 ? t - mm6_selkeep.moved : t) % (2 * BLINK)) < BLINK);   /* [MM10] its cursor shows again on a move (MM9's dots keep their count) */
     if (s->open && t < ENTRY_FLASH && !(((ENTRY_FLASH - 1 - t) >> 3) & 1)) pal[0] = pal[16] = WHITE_FLASH;   /* all eight beaten: 4 white pulses */
     return n;
 }
@@ -731,7 +736,7 @@ static int choose(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *
 {
     const SelState q = qa(st), *s = &q;
     if (t == 0) mm6_music9_stop();                            /* MM9 stops the song on a choice */
-    s_last_cell = -1; s_glint = UINT32_MAX;
+    mm6_selkeep.last = -1; mm6_selkeep.from = UINT32_MAX;
     *n = draw(p, s, cell, ENTRY_FLASH + t, oam, 1);
     const int flash = cell != 4 && cell >= 0 && cell < 9 && !(s->beaten >> cell & 1);   /* a boss not beaten: 3 white pulses */
     const uint32_t end = (flash ? CHOOSE_FLASH : 0) + FADE;

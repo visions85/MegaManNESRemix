@@ -29,6 +29,7 @@
  * State: the savestate record "mm6.boss3d.door" (no NES RAM is free on these stages: the Doc's
  * 16 stage bytes are all used). Trace: MM6_SHUT_TRACE=1. */
 #include "mm6_boss3d.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover4.h"
 #include "mm6_enemies.h"
@@ -120,6 +121,28 @@ static int doc_busy(void)
 }
 static int player_ok(void) { return R(O_TYPE) && (int8_t)R(O_HP) > 0; }
 
+/* co-op with ROOM EXITS on BOTH: the shutter waits for the two of them, as MM6's own */
+static int both_here(int p)
+{
+    if (!mm6_coop_wait_both()) return 1;
+    for (int seat = 0; seat < 2; ++seat)
+        if (mm6_coop_live(seat) && (mm6_coop_read(seat, O_XPAGE) != p || mm6_coop_read(seat, O_X) < 0xD0)) return 0;
+    return 1;
+}
+static int at_shutter(void)                                /* this player opens it: 1 */
+{
+    Sh *S = &s_sh;
+    int k = mm6_crossover_current(), p = R(O_XPAGE), idx[8];
+    if (!player_ok() || R(O_X) < 0xE5 || R(0x57) != p || R(0xF9) != 0) return 0;
+    int y = pre_event(k, p);
+    if (y < 0 || !cells(k, p, idx, 8) || !both_here(p)) return 0;
+    if (p == aa(k, 0xAA30) + 2 && doc_busy()) return 0;    /* the first Doc's room: not while its Doc is there */
+    S->st = SH_OPEN; S->t = 0; S->page = (uint8_t)p; S->y = (uint8_t)y; S->closed = NONE;
+    SOUND(0x30);                                           /* MM6's shutter sound (MM3 $1D) */
+    draw_step(k, p, y, 0, 0);
+    if (trace()) fprintf(stderr, "[shutter] %u page %d x %02X: opening (MM3 event %02X)\n", (unsigned)cyc_ring_frame, p, R(O_X), y);
+    return 1;
+}
 void mm6_boss3d_door_frame(int k)
 {
     Sh *S = &s_sh;
@@ -134,14 +157,7 @@ void mm6_boss3d_door_frame(int k)
             if (!player_ok() || R(0x57) != S->closed || p != S->closed) S->closed = NONE;
             else for (int i = 0; i < 4; ++i) draw_step(k, S->closed, S->closed_y, i, 1);
         }
-        if (!player_ok() || R(O_X) < 0xE5 || R(0x57) != p || R(0xF9) != 0) break;
-        int y = pre_event(k, p);
-        if (y < 0 || !cells(k, p, idx, 8)) break;
-        if (p == aa(k, 0xAA30) + 2 && doc_busy()) break;   /* the first Doc's room: not while its Doc is there */
-        S->st = SH_OPEN; S->t = 0; S->page = (uint8_t)p; S->y = (uint8_t)y; S->closed = NONE;
-        SOUND(0x30);                                       /* MM6's shutter sound (MM3 $1D) */
-        draw_step(k, p, y, 0, 0);
-        if (trace()) fprintf(stderr, "[shutter] %u page %d x %02X: opening (MM3 event %02X)\n", (unsigned)cyc_ring_frame, p, R(O_X), y);
+        mm6_coop_touch(at_shutter);                        /* co-op: either player opens it, and goes through first */
         break;
     }
     case SH_OPEN:

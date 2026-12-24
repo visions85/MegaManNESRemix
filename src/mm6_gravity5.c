@@ -32,6 +32,7 @@
 #include "mm6_enemies_ai.h"
 #include "mm6_crossover.h"
 #include "mod_function_hooks.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -169,4 +170,11 @@ __attribute__((constructor)) static void grav5_register(void)
         if (!nes_mod_register_function_entry_plugin(k[i].id, k[i].addr, k[i].cb) ||
             !nes_mod_set_function_hook_enabled(k[i].id, 1))
             fprintf(stderr, "[gravity5] hook %s not registered\n", k[i].id);
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_gravity5)
+{
+    MM6_KEEP("gravity5.fake94", s_fake94);
+    MM6_KEEP("gravity5.pad", s_pad40);
+    MM6_KEEP("gravity5.y", s_y83);
 }

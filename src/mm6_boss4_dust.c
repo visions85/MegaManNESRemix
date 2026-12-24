@@ -39,6 +39,7 @@
  * phase = C_SHOT (| 1 = moving right) or C_SHARD | i.
  * Tables ($AE42, $AEB0) are read from the MM4 PRG (en_mm4()). */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -190,7 +191,7 @@ static void body(Obj *o)
         o->timer = (o->timer - 1) & 0xFF;
         if (!o->timer) end = 1;
         else if (R(0x95)) end = o->timer < 0xE0;        /* player state >= 4 (hurt): no pull */
-        else en_push_player(o->stage, o->right ? -0x100 : 0x100);   /* toward Dust, 1.00 px/f */
+        else MM6_EACH_PLAYER en_push_player(o->stage, o->right ? -0x100 : 0x100);   /* toward Dust, 1.00 px/f */
         if (end) {                                      /* $AE1F */
             o->phase |= VACUUMED;
             o->cls = 0x18;

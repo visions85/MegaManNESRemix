@@ -24,6 +24,7 @@
  * jump x speed (magnitude).
  * The fist: phase FIST | TURN | NEAR | DONE, timer its 12-frame delay. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -98,6 +99,7 @@ static int jump_speed(const Obj *o)
 static int player_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
 static void stun_input(int release)
 {
+    if (mm6_coop_stun(release)) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (release) return;
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
@@ -105,7 +107,7 @@ static void stun_input(int release)
 static void stun_start(Obj *o)
 {
     o->phase &= ~STUN;
-    if (player_alive()) o->phase |= STUN;
+    MM6_EACH_PLAYER if (player_alive()) { o->phase |= STUN; mm6_coop_stun_add(); }
 }
 static void stun_hold(const Obj *o)
 {

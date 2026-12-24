@@ -1592,6 +1592,17 @@ void mm6_crossover_lend_overrides(int lend)
 static int mm4_floor(int s, int page, int x16, int y16);
 static int mm1_floor(int s, int page, int x16, int y16);
 static int mm9_floor(int s, int page, int x16, int y16);
+static void beam_put(int k, uint8_t y, uint8_t x)      /* the teleport's floor test Y and start x as MM6 reads them */
+{
+    const struct { int i; uint8_t v; } set[2] = {{33, y}, {40, x}};
+    for (int n = 0; n < 2; ++n) {
+        const int i = set[n].i;
+        if (set[n].v == s_slot_val[k][i]) continue;
+        s_slot_val[k][i] = set[n].v;
+        cyc_mod_remove_prg_read_override(s_slot_off[i]);
+        cyc_mod_set_prg_read_override(s_slot_off[i], s_slot_stock[i], set[n].v);
+    }
+}
 /* MM3-MM5 / MM1: the teleport's floor test Y follows the page the player is on, since
  * checkpoints land on floors at other heights than the start. The page is the player's x page,
  * not the restart page $0684: on a stage reload MM6 may set $0684 to another page (a respawn on
@@ -1610,14 +1621,30 @@ static void mm4_beam(int k)
                 k >= 16 ? mm6x4_beam_y(mm6x_mm4_stage(k), page, mm4_floor) : mm3_beam_start_y(k, page);   /* [S4] castle: s 8-15 */
     { int hy = mm6_wily5h_beam_y(k); if (hy >= 0) y = (uint8_t)hy; }   /* [H5] a pad's landing (MM5 Wily 3, its refights) */
     const int sx = mm6x_is_x9(k) ? mm6x9_start_x(mm6x_x9_stage(k), page) : 0;   /* [MM10] restarts in another column */
-    const struct { int i; uint8_t v; } set[2] = {{33, y}, {40, sx ? (uint8_t)sx : s_slot_stock[40]}};
-    for (int n = 0; n < 2; ++n) {
-        const int i = set[n].i;
-        if (set[n].v == s_slot_val[k][i]) continue;
-        s_slot_val[k][i] = set[n].v;
-        cyc_mod_remove_prg_read_override(s_slot_off[i]);
-        cyc_mod_set_prg_read_override(s_slot_off[i], s_slot_stock[i], set[n].v);
-    }
+    beam_put(k, y, sx ? (uint8_t)sx : s_slot_stock[40]);
+}
+static int s_guest_boss = -1;     /* the stage whose boss bytes the slot has, -1 the current's own (mm6_crossover_guest_boss) */
+/* What the slot has besides its stage's own bytes is set at a frame's end and MM6 reads it in the next: a state carries it
+ * (the last record of the crossover's: the stage is chosen by then). A state from before this record: they are as they were
+ * until the first frame's end. */
+static int slot_ss_get(uint8_t *out, int cap)
+{
+    if (s_current < 0) return 0;
+    if (cap < 4) return -1;
+    out[0] = s_slot_val[s_current][33]; out[1] = s_slot_val[s_current][40]; out[2] = s_guest_boss < 0 ? 0xFF : (uint8_t)s_guest_boss;
+    out[3] = s_pal9e_on != 0;
+    return 4;
+}
+static int slot_ss_valid(const uint8_t *in, int len) { return !len || (in && len == 4 && (in[2] == 0xFF || in[2] < MM6X_STAGES) && in[3] <= 1); }
+static int slot_ss_set(const uint8_t *in, int len)
+{
+    if (!slot_ss_valid(in, len)) return 0;
+    if (!len || s_current < 0) return 1;
+    beam_put(s_current, in[0], in[1]);
+    mm6_crossover_guest_boss(in[2] == 0xFF ? -1 : in[2]);
+    if (!in[3]) end9_palette(-1);                               /* (lent to the select: mm6_crossover_free_palette) */
+    if (in[2] != 0xFF) mm6_enemies_choose(in[2]);               /* the enemies' banks too: mm6_crossover_choose() put the stage's own back */
+    return 1;
 }
 /* After the boss door MM6 walks the player right (3F:FA2E, no jumping) until x >= $40 and
  * only then starts the intro. A converted boss room whose floor steps up before $40 (Pharaoh
@@ -1637,11 +1664,10 @@ static uint8_t boss_walk_x(int k, int door_top, uint8_t stock)
 }
 static int s_mm4_cfg;             /* the MM4 config redirects are set */
 /* $B0-$BF: the TSA/map of MM4 (set 4), MM5 (5), MM1 (1) or MM2 Wily (6) stages j, by the
- * stage chosen (mm6_crossover.h). Host policy like the read overrides: set
- * again whenever a stage is chosen (savestate loads too). */
-static int s_tsa_game;
+ * stage chosen (mm6_crossover.h): set again whenever one is chosen. The aliases themselves are in the savestate, with
+ * the mapper, so never "they are this game's already": after a state is loaded (each step back online) that is not so. */
 /* [MM9] a split stage's part in the aliases now (0 the first); the part is a function of the camera's page ($57),
- * so it needs no savestate record: tsa_part sets it each frame, and both parts hold the pages at the split */
+ * so it needs no savestate record: tsa_part sets it each frame and after a load, and both parts hold the pages at the split */
 static int s_tsa_part;
 static void tsa_part(int k, const int *split)
 {
@@ -1652,13 +1678,12 @@ static void tsa_part(int k, const int *split)
 }
 static int tsa_game_aliases(int game)
 {
-    if (game == s_tsa_game) return 1;
     int ok = 1;
     for (int j = 0; j < mm6x_set_count(game) && ok; ++j) {
         int k = mm6x_set_first(game) + j;
         if (s_ready[k]) ok = cyc_mod_set_prg_alias(tsa_alias(k), tsa_bank(k)) && cyc_mod_set_prg_alias((uint8_t)(tsa_alias(k) + 1), tsa_bank(k) + 1);
     }
-    if (ok) { s_tsa_game = game; s_tsa_part = 0; }
+    if (ok) s_tsa_part = 0;
     return ok;
 }
 /* MM3 object lists: bank $3A has no room for 8 more, so each sits in an
@@ -1734,6 +1759,7 @@ int mm6_crossover_choose(int k)
     }
     if (mm6x_alias_set(k) && !tsa_game_aliases(mm6x_alias_set(k))) fprintf(stderr, "[crossover] stage TSA aliases refused\n");
     set_list_window(k); mm6_intro_choose(k); end9_palette(k);   /* [E9] */
+    s_guest_boss = -1;
     mm6_enemies_choose(k);                              /* [F] $C0-$CF: MM4's or MM5's enemy banks */
     s_current = k < 0 ? -1 : k;
     return 1;
@@ -1745,7 +1771,7 @@ int mm6_crossover_current(void) { return s_current; }
  * (95DF; 95F8 follows, before the fade-in). The converted stages' colour code runs every frame: in between it waits,
  * or the menu has the stage's colours. */
 static uint8_t s_menu_pal;
-int mm6_crossover_menu(void) { return s_menu_pal && !mm6_coop_independent(); }
+int mm6_crossover_menu(void) { return s_menu_pal; }
 static int on_menu_palette(uint16_t addr)
 {
     if (cyc_mod_isolated()) return 0;
@@ -1774,6 +1800,7 @@ void mm6_crossover_guest_boss(int g)
     static const uint8_t idx[] = {16, 17, 18, 20, 21, 22, 23};
     int k = g >= 0 && g < MM6X_STAGES && s_ready[g] ? g : s_current;
     if (s_installed < 0 || k < 0) return;
+    s_guest_boss = k == s_current ? -1 : k;
     for (unsigned i = 0; i < sizeof idx; ++i) {
         cyc_mod_remove_prg_read_override(s_slot_off[idx[i]]);
         cyc_mod_set_prg_read_override(s_slot_off[idx[i]], s_slot_stock[idx[i]], s_slot_val[k][idx[i]]);
@@ -1901,7 +1928,6 @@ static int install9(uint8_t *img, int m)
             if (boss >= 0) v[16] = (uint8_t)boss;
         }
     }
-    s_tsa_game = 0;
     return ok;
 }
 int mm6_crossover_mm9_modes(void) { return s_modes9; }
@@ -2250,7 +2276,6 @@ static int install_all(void)
     for (int k = 0; k < MM6X_STAGES && ok; ++k)        /* MM2 / MM3 Robot Masters: fixed aliases */
         if (s_ready[k] && !mm6x_alias_set(k))
             ok = cyc_mod_set_prg_alias(tsa_alias(k), tsa_bank(k)) && cyc_mod_set_prg_alias((uint8_t)(tsa_alias(k) + 1), tsa_bank(k) + 1);
-    s_tsa_game = 0;
     if (ok) ok = tsa_game_aliases(mm6_crossover_has_mm4() ? 4 : mm6_crossover_has_mm5() ? 5 : 1);
     if (ok && intro && !mm6_intro_aliases()) fprintf(stderr, "[intro] bank aliases refused\n");
     if (ok && enemies && !mm6_enemies_aliases()) fprintf(stderr, "[enemies] bank aliases refused\n");
@@ -2373,7 +2398,9 @@ static int ss_valid(const uint8_t *in, int len)
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len) || !mm6_crossover_set_mm9_mode(len ? in[1] : 0)) return 0;
-    return mm6_crossover_choose(!len || in[0] == 0xFF ? -1 : in[0]);
+    if (!mm6_crossover_choose(!len || in[0] == 0xFF ? -1 : in[0])) return 0;
+    if (s_current >= 0 && mm6x_is_x9(s_current)) tsa_part(s_current, mm6x9_layout(mm6x_x9_stage(s_current))->split);   /* (as at the end of the frame it was saved in) */
+    return 1;
 }
 /* 3F:E0A2, the teleport beam's floor test ($11 bit 0: floor under the feet). MM6's beam falls
  * until it finds a floor; a Wily page with no floor under x $80 (Wily 6's shaft) would let it
@@ -2457,4 +2484,6 @@ void mm6_crossover_register(void)
     mm6x1_register();
     mm6_set1_register();                                /* [H1] */
     nes_mod_register_savestate_validator("mm6.crossover", ss_valid);
+    nes_mod_register_savestate_hook("mm6.crossover.slot", slot_ss_get, slot_ss_set);   /* (after every module that has a guest boss) */
+    nes_mod_register_savestate_validator("mm6.crossover.slot", slot_ss_valid);
 }

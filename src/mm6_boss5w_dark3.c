@@ -37,6 +37,7 @@
  *     continuation, timer = frames left ($54), aux = the hurt check.
  *   en_stage_ram() bytes 8-11 = the 4 palette bytes, 12 = 1 while saved (stage 70 only). */
 #include "mm6_boss5w_d5b.h"
+#include "mm6_coop.h"
 #include "mm6_enemies5_shots.h"
 #include "cyc_ring.h"
 #include <stdio.h>
@@ -72,7 +73,7 @@ static int body_alive(void)
 static int player_parked(void) { return R(O_BANK) == IDLE_BANK && R(O_CONT_HI) == IDLE_HI && R(O_CONT_LO) == IDLE_LO; }
 static void park(Obj *h)
 {
-    if (player_parked() || (int8_t)R(O_HP) <= 0) return;
+    if (mm6_coop_ready() || player_parked() || (int8_t)R(O_HP) <= 0) return;
     h->vx = (int16_t)(R(O_CONT_HI) << 8 | R(O_CONT_LO));
     h->vy = (int16_t)(R(O_BANK) << 8);
     W(O_BANK, IDLE_BANK); W(O_CONT_HI, IDLE_HI); W(O_CONT_LO, IDLE_LO);
@@ -131,9 +132,11 @@ static void stopper(Obj *h)
         if (hurt) { stop_end(h, 0); return; }                         /* 1B:$82F1: hurt clears $54 */
         park(h);
     }
-    if (!h->timer) { stop_end(h, 1); return; }
+    int co = mm6_coop_lock();                                          /* co-op: neither has the pad, until one is hurt */
+    if (co == 2 || !h->timer) { stop_end(h, 1); return; }
     --h->timer;
     pal_white();
+    if (co) return;
     W(0x42, R(0x42) & ~0x10); W(0x43, R(0x43) & ~0x10);              /* F:$DE89: no pause */
     if (player_parked() && R(0xA2)) W(0xA2, R(0xA2) - 1);
     if (player_parked() && touches_attacker()) { h->aux = R(O_HP) + 1; unpark(h); }

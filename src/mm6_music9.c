@@ -21,6 +21,7 @@
 #define M10 0                                           /* [MM10] mm6_music10.c builds this file again with M10 1: MM10's archive */
 #endif
 #include "mm6_music9.h"
+#include "mm6_net.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -173,6 +174,7 @@ int mm6_music9_load(const char *dir)
         fprintf(stderr, TAG " %s is missing or not Mega Man %d (USA, WiiWare)'s: its stages play Mega Man 6's music and sounds\n", path, GAME_N);
         return 0;
     }
+    mm6_net_file(h);
     for (int i = 0; i < s_waves; ++i) free(s_wave[i].pcm);
     free(D);
     D = d;

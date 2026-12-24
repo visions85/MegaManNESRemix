@@ -63,7 +63,7 @@ reached from a 7th stage select page, BOSS REMATCH.
 - Regressions against main 5f260d9: stock 168/168, crossover 254/254.
 - Checked 2026-12-23: every cubicle's look on all floors of both new halls; all 66 capsules lead to their own boss; the eleven MM10 fights won and
   back in the hall; saved, loaded, kept apart per character; version 29 saves; the exit with 65 and 66 won; all five shafts climbed; a savestate in
-  a rematch replays the same. The halls without MM10 are pixel-identical to main 5f260d9. Not done: a run by hand, co-op. Tests: `~/rm10-test/`.
+  a rematch replays the same. The halls without MM10 are pixel-identical to main 5f260d9. Not done: a run by hand. Co-op: 2026-12-23, ../COOP.md. Tests: `~/rm10-test/`.
 
 ## Layout
 (The hall of MM1-6; the bigger ones only add floors.) Four floors, each two MM6 pages wide (floor f = pages 2f and 2f + 1, scroll objects: left page x $40

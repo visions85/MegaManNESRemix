@@ -11,6 +11,7 @@
  *
  * Host: as mm6_scene9.c, through that file's hook functions; its picture and drawing are used too. State: "mm6.scene10". */
 #include "mm6_scene10.h"
+#include "mm6_net.h"
 #include "mm6_scene10_int.h"
 #include "mm6_music10.h"
 #include "mm6_psel.h"
@@ -77,6 +78,7 @@ static void load_title(const char *dir)
     }
     for (int i = 0; i < TITLES; ++i) {
         if (!ok) { free(d[i]); continue; }
+        mm6_net_file(k_title[i].fnv);
         mm6_s9_put_file(k_title[i].slot, d[i]);
         free(s_title[i]);
         s_title[i] = d[i];
@@ -100,6 +102,7 @@ int mm6_scene10_load(const char *dir)
     }
     for (int i = 0; i < FILES; ++i) {
         if (!ok) { free(d[i]); continue; }
+        mm6_net_file(k_file[i].fnv);
         if (k_file[i].slot >= 0) mm6_s9_put_file(k_file[i].slot, d[i]);
         free(s_file[i]);
         s_file[i] = d[i];

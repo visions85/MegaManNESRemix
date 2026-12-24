@@ -24,6 +24,7 @@
  * controller sets them on its first frame; the scene reuses them after the capsule; nothing else on Wily 4 uses
  * the stage RAM). QA: MM6_B5W_TRACE=1; MM6_WM5_HP=n / MM6_CAPSULE_HP=n (the bar set to n when it is full). */
 #include "mm6_boss5w_w5b.h"
+#include "mm6_coop.h"
 #include "mm6_crossover5.h"
 #include "mm6_layer4.h"
 #include "mm6_music.h"
@@ -76,6 +77,7 @@ void w5b_beam_out(void)
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 
 /* ---- MM5 helpers -------------------------------------------------------------------------------- */
@@ -207,8 +209,8 @@ static void ai_suck(Obj *o)                                       /* $A6 (04:$A1
     W(O_INBOX + o->slot, 0);
     o->cls = 0;
     if (R(O_TYPE + 8) == 0) { o->fate = 2; return; }
-    int ppx, ppy; en_player_pos(&ppx, &ppy);
-    if (ppx < px(o->x) && R(0x95) == 0) {                         /* MM5 player state < 6 (not hurt / frozen) */
+    int ppx, ppy;
+    MM6_EACH_PLAYER if (en_player_pos(&ppx, &ppy), ppx < px(o->x) && R(0x95) == 0) {                         /* MM5 player state < 6 (not hurt / frozen) */
         int v = R(0x94) == 7 ? 0x24C : 0x0CC;                     /* $02.4C in the air (state 1), else $00.CC */
         en_push_player(o->stage, v);                              /* $39 = 1: toward the machine */
     }

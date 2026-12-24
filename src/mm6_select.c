@@ -124,6 +124,16 @@ static int first_page(void)
 /* 3F:F233 = $F22E + row 1 * 4 + col 1: the centre cell's stage ($FF: none; 3F:F17E). While the
  * MM2 page shows with the Wily Castle open it reads $00, so the press reaches 3F:F18A. */
 #define CENTRE_OFF (0x3Fu * 0x2000u + (0xF233u & 0x1FFFu))
+/* the centre's read override: in no state itself, and it counts towards the 64 there can be */
+static int s_centre;
+static void centre_open_set(int on)
+{
+    s_centre = on && cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00);
+    if (!on) cyc_mod_remove_prg_read_override(CENTRE_OFF);
+}
+static int centre_get(uint8_t *out, int cap) { if (!s_centre) return 0; if (cap < 1) return -1; out[0] = 1; return 1; }
+static int centre_valid(const uint8_t *in, int len) { return !len || (in && len == 1 && in[0] == 1); }
+static int centre_set(const uint8_t *in, int len) { if (!centre_valid(in, len)) return 0; centre_open_set(len); return 1; }
 
 static const uint32_t k_rgb[64] = {
     0x626262, 0x002E98, 0x0C11C2, 0x3B00C2, 0x650098, 0x7D004E, 0x7D0000, 0x651900,
@@ -1352,12 +1362,13 @@ static int on_input(uint16_t addr)
     if (S.page == 4 && !mm6_sellook_up() && mm6_wily4_reveal_step()) cyc_mod_poke(0x42, 0);   /* [S4] MM4's reveal plays: input ignored */
     if (S.page == 5 && !mm6_sellook_up() && mm6_wily5_flash_step()) cyc_mod_poke(0x42, 0);    /* [S5] MM5's centre flash plays (C5): input ignored */
     if (centre_open(S.page)) { /* [S1] [S5] [HUB] [MM9] */
-        if (!cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00)) {   /* [MM10] its stage just left still holds all 64 overrides: MM6 would refuse the centre */
+        centre_open_set(1);
+        if (!s_centre) {   /* [MM10] its stage just left still holds all 64 overrides: MM6 would refuse the centre */
             mm6_crossover_free_palette();
-            cyc_mod_set_prg_read_override(CENTRE_OFF, 0xFF, 0x00);
+            centre_open_set(1);
         }
     }
-    else cyc_mod_remove_prg_read_override(CENTRE_OFF);
+    else centre_open_set(0);
     inject_sprites();
     if (mm6_sellook_up()) return 0;                /* [SL] */
     if (S.page == 4 && mm6_scene4_centre_sprites) mm6_scene4_centre_sprites();   /* [C4] */
@@ -1370,7 +1381,7 @@ static int on_choose(uint16_t addr)
 {
     (void)addr;
     int cell = cyc_mod_peek(0x05) * 3 + cyc_mod_peek(0x04);
-    cyc_mod_remove_prg_read_override(CENTRE_OFF);
+    centre_open_set(0);
     if (S.page == PAGE_MM2 && cell == 4 && mm6_wily2_unlocked()) {
         int k = mm6_wily2_entry_stage();     /* the Wily stage reached (save) or Wily 1 */
         if (mm6_crossover_choose(k)) {       /* $51 = Wily map value: 3F:F193 runs MM6's castle map */
@@ -1437,7 +1448,7 @@ void mm6_select_power(void)
 {
     memset(&S, 0, sizeof S);   /* page 0: first_page() when the select opens */
     mm6_view_overlay_select(0);
-    cyc_mod_remove_prg_read_override(CENTRE_OFF);
+    centre_open_set(0);
     if (!s_fitted) {
         dist_init();
         for (int g = 1; g <= GAMES; ++g) fit_page(g);
@@ -1506,4 +1517,6 @@ void mm6_select_register(void)
     nes_mod_register_function_entry_plugin("mm6.select.fade-wait", 0xC5F6, on_fade_wait);
     nes_mod_register_savestate_hook("mm6.select", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.select", ss_valid);
+    nes_mod_register_savestate_hook("mm6.select.centre", centre_get, centre_set);
+    nes_mod_register_savestate_validator("mm6.select.centre", centre_valid);
 }

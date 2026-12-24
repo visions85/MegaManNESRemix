@@ -111,7 +111,7 @@ _Static_assert(offsetof(__typeof__(M), xw9) == SS_V2_SIZE, "xw9 is last");
 
 static int s_on;
 
-static int ok(void) { return s_on && !mm6_coop_ready() && !cyc_mod_isolated(); }
+static int ok(void) { return s_on && !mm6_coop_independent() && !cyc_mod_isolated(); }
 
 /* ---- drawing -------------------------------------------------------------------- */
 static uint8_t glyph(char c)          /* MM6's menu font (as mm6_weapons.c): digits 1.., letters $20.. */
@@ -369,6 +369,9 @@ static int on_stage_begin(uint16_t addr)
     mm6_end9_stage_begin();                                         /* [E9] */
     mm6_hub_stage_begin();                                          /* [HUB] the dark capsules */
     mm6_stats_stage_begin();                                        /* [ST] */
+    /* 3A:8250 sets the object cursors at the load, facing left ($70 = 2, as last scrolled) by the next page's first
+     * object: none on the last page (a teleporter into a boss room), and the whole stage's objects would come */
+    if (mm6_crossover_current() >= 0) W(0x70, 1);
     if (mm6_endnes_run()) return 0;                                 /* [EN] nothing reached, no energy put back */
     if (R(0x51) & 8) M.fort = R(0x51);
     if (R(0x51) == CAPS_STAGE) restore_caps();

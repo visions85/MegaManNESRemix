@@ -1,5 +1,6 @@
 /* Native CFCA meters, captured once for each seat and latched with DMA. */
 #include "mm6_hud.h"
+#include "mm6_weapons.h"
 #include "mm6_coop.h"
 #include "mm6_proto.h"
 #include "cyc_mod.h"
@@ -38,6 +39,7 @@ void mm6_hud_capture(void){
         ok=meter(next.meters[seat][0],mm6_coop_read(seat,0x3E5),16,1);
         int weapon=mm6_coop_read(seat,0x699),form=mm6_coop_read(seat,0x9B);
         if(weapon>0 && weapon<=9)ok=ok && meter(next.meters[seat][1],mm6_coop_read(seat,0x688+weapon),16,0);
+        else if(weapon>9)ok=ok && meter(next.meters[seat][1],(mm6_coop_read(seat,0x688+weapon)&128?0:mm6_coop_read(seat,0x688+weapon)),16,0);
         else if(form==1 || form==2)ok=ok && meter(next.meters[seat][1],mm6_coop_read(seat,form==1?0x9C:0xA5),form==1?32:40,0);
     }
     next.boss_on=R(0x642)!=0;
@@ -70,12 +72,13 @@ void mm6_hud_draw(uint32_t *out,int width,int height,int own){
     }
 }
 static int get(uint8_t *out,int cap){if(cap<sizeof B+sizeof F)return -1;memcpy(B.magic,"M6H1",4);memcpy(F.magic,"M6H1",4);memcpy(out,&B,sizeof B);memcpy(out+sizeof B,&F,sizeof F);return sizeof B+sizeof F;}
+/* (the colours are $0370's bytes as the game has them, any value: a stage's first can be above $3F; they are masked when drawn) */
 static int valid(const uint8_t *in,int len){
     if(!len)return !mm6_coop_enabled();if(!in || len!=sizeof B+sizeof F)return 0;
     for(int k=0;k<2;k++){
     Hud h;memcpy(&h,in+k*sizeof h,sizeof h);if(memcmp(h.magic,"M6H1",4) || h.valid>1 || h.boss_on>1)return 0;
-    for(int seat=0;seat<2;seat++){if(h.character[seat]>1)return 0;for(int i=0;i<8;i++)if(h.colors[seat][i]>63)return 0;for(int m=0;m<2;m++)for(int i=0;i<BAR;i++)if(h.meters[seat][m][i]>7)return 0;}
-    for(int i=0;i<4;i++)if(h.boss_colors[i]>63)return 0;for(int i=0;i<BAR;i++)if(h.boss[i]>15)return 0;}return 1;
+    for(int seat=0;seat<2;seat++){if(h.character[seat]>1)return 0;for(int m=0;m<2;m++)for(int i=0;i<BAR;i++)if(h.meters[seat][m][i]>7)return 0;}
+    for(int i=0;i<BAR;i++)if(h.boss[i]>15)return 0;}return 1;
 }
 static int set(const uint8_t *in,int len){if(!valid(in,len))return 0;if(len){memcpy(&B,in,sizeof B);memcpy(&F,in+sizeof B,sizeof F);}else mm6_hud_power();return 1;}
 void mm6_hud_register(void){nes_mod_register_savestate_hook("mm6.hud",get,set);nes_mod_register_savestate_validator("mm6.hud",valid);}

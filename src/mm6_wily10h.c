@@ -6,6 +6,7 @@
  * ($80093298), whose teleporter leads to the last fight. A death starts again on page 6 or 7; what is won is kept (save version 24).
  * QA: MM6_WILY10_MASK=hex rematches won, once; MM6_WILY10_REFIGHT_HP=n their energy; MM6_WILY10_TRACE=1. */
 #include "mm6_wily10.h"
+#include "mm6_coop.h"
 #include "mm6_wily9h.h"   /* mm6_wily9h_intro */
 #include "mm6_crossover.h"
 #include "mm6_enemies.h"
@@ -81,7 +82,7 @@ static void guest(void)                                  /* the stage slot's bos
 }
 static void warp(int page, int x, int feet)
 {
-    S.land = 1; S.lx = (uint8_t)x; S.ly = (uint8_t)(feet + ROW - 12 - 9); S.hp = (uint8_t)(0x80 | R(0x03E5));
+    S.land = 1; S.lx = (uint8_t)x; S.ly = (uint8_t)(feet + ROW - 12 - 9); S.hp = (uint8_t)(0x80 | mm6_coop_warp());
     mm6_wily10_warp(W4, page);
 }
 /* MM6's large life $39 where he was beaten: its slot, -1 none free */
@@ -146,6 +147,20 @@ static void rematch(void)
     default: break;
     }
 }
+static int touch(void)                                   /* this player at a teleporter: 1 */
+{
+    const int at = R(0x046F);
+    if (at < MM6_WILY10H_LAMP || at > MM6_WILY10H_OUT || at != R(0x57) || !player_free() || !grounded()) return 0;
+    for (int i = 0; i < NGATE; ++i) {
+        const int dx = R(0x0486) - k_gate[i].x, dy = R(0x04CB) + 12 - (k_gate[i].y + ROW);
+        if (k_gate[i].at != at || !open_(i) || abs(dx) > 1 || dy < -8 || dy > 24) continue;
+        S.gate = (uint8_t)i; S.st = i < 8 ? ST_LAND : ST_NONE;
+        TR("teleporter %d\n", i);
+        warp(k_gate[i].page, k_gate[i].tx, k_gate[i].ty);
+        return 1;
+    }
+    return 0;
+}
 void mm6_wily10h_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
@@ -162,16 +177,7 @@ void mm6_wily10h_frame(void)
     }
     if (S.land && R(0x03A0) == 0x04) { if (S.hp & 0x80) W_(0x03E5, S.hp & 0x7F); S.land = S.hp = 0; }
     if (S.gate < 8 && S.st) { rematch(); return; }
-    const int at = R(0x046F);
-    if (!S.live || at < MM6_WILY10H_LAMP || at > MM6_WILY10H_OUT || at != R(0x57) || R(0x56) || S.land || !player_free() || !grounded()) return;
-    for (int i = 0; i < NGATE; ++i) {
-        const int dx = R(0x0486) - k_gate[i].x, dy = R(0x04CB) + 12 - (k_gate[i].y + ROW);
-        if (k_gate[i].at != at || !open_(i) || abs(dx) > 1 || dy < -8 || dy > 24) continue;
-        S.gate = (uint8_t)i; S.st = i < 8 ? ST_LAND : ST_NONE;
-        TR("teleporter %d\n", i);
-        warp(k_gate[i].page, k_gate[i].tx, k_gate[i].ty);
-        return;
-    }
+    if (S.live && R(0x56) == 0 && !S.land) mm6_coop_touch(touch);
 }
 
 static int ss_get(uint8_t *out, int cap)

@@ -1,6 +1,7 @@
 /* Mega Man 2 enemies: Quick Man's and Flash Man's stages (force beams, Changkey, blackout, Shotman, Crash Bomber wall).
  * Framework and helpers: mm6_enemies_ai.h. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include <stdlib.h>
@@ -81,7 +82,7 @@ static void ai_beam_spawner(Obj *o)
     int page = px(o->x) >> 8, idx = page - 3;
     if (!m || idx < 0 || idx > 15 || !m[LASER_COUNT + idx]) { o->fate = 2; return; }
     int t = o->timer, first = m[LASER_SRC + idx], count = m[LASER_COUNT + idx];
-    int pxp, pyp; en_player_pos(&pxp, &pyp);
+    int pxp, pyp; en_player_pos(&pxp, &pyp); (void)pyp;
     int same_page = (pxp >> 8) == page;
     /* not mid-transition: in a vertical one the camera x stays put while the
      * player already belongs to the next page, whose rows are being drawn */
@@ -106,9 +107,9 @@ static void ai_beam_spawner(Obj *o)
         if (settled && nt != 0x400) cyc_mod_ciram_upload(off, row + c0, cnt);
         if (settled && nt != 0) cyc_mod_ciram_upload(0x400 + off, row + c0, cnt);
         /* kill check (MM2 compares pixel bytes only; single-screen rooms) */
-        if (same_page && !R(0xA2) && abs(y - pyp) < 16) {
-            int x = pxp & 255;
-            if (right ? x <= head : x > head) kill_player();
+        MM6_EACH_PLAYER {
+            int kx, ky; en_player_pos(&kx, &ky);
+            if (kx >> 8 == page && !R(0xA2) && abs(y - ky) < 16 && (right ? (kx & 255) <= head : (kx & 255) > head)) kill_player();
         }
     }
     if (t < 250) o->timer = t + 1;

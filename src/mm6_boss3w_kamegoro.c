@@ -40,6 +40,7 @@
  * Spark Shock freezes a turtle as MM3 (mm6_boss3w_spark_freezes). The death is the base's MM3 boss
  * death (b3w_boss_death: pieces, then MM3's victory wait). */
 #include "mm6_boss3w.h"
+#include "mm6_coop.h"
 #include "mm6_music.h"
 #include "mm6_enemies3x.h"
 #include "cyc_ring.h"
@@ -322,9 +323,11 @@ static void current(Obj *o)                                       /* kamegoro_ro
         if (px(o->y) < 0x48) gone = 1;
     } else if (b3w_move_x(o, d == 0, 0x200, d == 0 ? 0x08 : 0x09)) gone = 1;
     if (gone) { o->fate = 2; return; }
+    MM6_EACH_PLAYER {
     int x, y; en_player_pos(&x, &y);
     int dx = x - px(o->x), dy = y - px(o->y);
     if (d != 2 && (dx < 0 ? -dx : dx) < 0x18 && (dy < 0 ? -dy : dy) < 0x14) en_push_player(o->stage, d == 0 ? 0x200 : -0x200);
+    }
     o->right = d == 0;
     b3w_anim_show(o, d == 2 ? 0x5C : 0x5D, o->timer);
     o->timer = (o->timer + 1) & 0xFF;

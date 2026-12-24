@@ -43,11 +43,13 @@
  *
  * State: Obj fields, en_stage_ram() bytes SR_* (Wily 5 uses no other). */
 #include "mm6_boss2w.h"
+#include "mm6_coop.h"
 #include "mm6_music.h"
 #include "mm6_weapons.h"
 #include "mm6_bass.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -448,20 +450,25 @@ static void ai_machine(Obj *o)
                 m[SR_SHOW] = SHOW_NONE;
                 o->aux = D_FALL; o->timer = 0x3E;
                 b2w_lock_input(0);                            /* (the lock's own park ends: parked for good) */
+                MM6_EACH_PLAYER {
                 park_player();
                 /* MM6's own jump anim, as his code sets it at a jump (anim pointer $B6D9, 2 frames
                  * long, frame 0; the timer runs down from $FF): MM2's falling pose */
                 W(O_ANIM_HI, 0xB6); W(O_ANIM_LO, 0xD9); W(O_ANIM_LEN, 0x02); W(O_ANIM_PAIR, 0); W(O_ANIM_TIMER, 0xFF);
+                }
                 if (en_trace()) fprintf(stderr, "[machine] black: Mega Man falls\n");
             }
         } else if (o->aux == D_FALL) {
-            park_player();
-            int y = R(O_Y);
-            if (y < 0xE0) W(O_Y, y + 2);
-            else { W(O_FLAGS, R(O_FLAGS) | 1); o->aux = D_GONE; --o->timer; }   /* (MM2 counts this frame) */
+            int gone = 1;
+            MM6_EACH_PLAYER {
+                park_player();
+                int y = R(O_Y);
+                if (y < 0xE0) { W(O_Y, y + 2); gone = 0; }
+                else W(O_FLAGS, R(O_FLAGS) | 1);
+            }
+            if (gone) { o->aux = D_GONE; --o->timer; }   /* (MM2 counts this frame) */
         } else {
-            park_player();
-            W(O_FLAGS, R(O_FLAGS) | 1);
+            MM6_EACH_PLAYER { park_player(); W(O_FLAGS, R(O_FLAGS) | 1); }
             if (--o->timer <= 0) {
                 W(0x0642, 0);
                 W(0xF0, 1);                                   /* stage clear, no teleport: CD84 chains */
@@ -538,4 +545,9 @@ AiFn b2w_machine_ai(uint8_t type)
     case SHOT: return ai_shot;
     default: return NULL;
     }
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss2w_machine)
+{
+    MM6_KEEP("b2w.machine.ran", s_ran);
 }

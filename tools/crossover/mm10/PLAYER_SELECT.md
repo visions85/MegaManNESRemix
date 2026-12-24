@@ -58,4 +58,4 @@ The screen beside MM10 captures; every row, wrap, OK, BACK; over each game's tit
 CONTINUE and NEW GAME with saves where the others are bought, only played, or nobody is; without MM10's and without both games' files;
 savestates in it and in its black end; every select page with each character; pages 1-5, 9 and 10 with every
 boss beaten (an open castle keeps its own centre, whoever plays; page 10 has none open there); as Mega Man pages 1-6, 9 and 10 are the same frame for
-frame as e689012 (cursor, choosing a stage). Not checked: co-op and net games (skipped by the code), a window. Tests: `~/psel-test/`.
+frame as e689012 (cursor, choosing a stage). Not checked: a window. Co-op and net games skip it. Tests: `~/psel-test/`.

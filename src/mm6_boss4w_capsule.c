@@ -29,6 +29,7 @@
  * State: Obj fields, and en_stage_ram() bytes 0-12 on Wily 4 while the capsule lives (SR_*; nothing else on
  * Wily 4 uses the stage RAM). The scene's palette is mm6_crossover4.c's runtime palette. */
 #include "mm6_boss4w.h"
+#include "mm6_coop.h"
 #include "mm6_boss2w.h"
 #include "mm6_layer4.h"
 #include "mm6_music.h"
@@ -60,6 +61,7 @@ static int idle(void) { return R(O_BANK) == 0x38 && R(O_CONT_HI) == 0x80 && R(O_
 static int player_x(void) { int x, y; en_player_pos(&x, &y); return x; }
 static void pad(uint8_t held, uint8_t pressed)                   /* as mm6_boss3w_machine.c */
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }
@@ -69,6 +71,7 @@ static void beam_out(void)                                        /* MM6's telep
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 static int others(int self, int also)                             /* any object in the enemy slots but these */
 {

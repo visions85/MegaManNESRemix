@@ -38,6 +38,7 @@
  * Children (any other slot): role in HP at spawn (1 fast, 2 aimed: the
  * framework's first frame of the boss kind clears phase / timer / speeds),
  * phase bit 7 once set up. */
+#include "mm6_weapons.h"
 #include "mm6_enemies_ai.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -55,8 +56,7 @@ static int dx_player(const Obj *o) { int x, y; en_player_pos(&x, &y); return abs
  * boss kind while the stop runs (mm6_weapons_ai.h W_FROZEN = 2), except on a frame
  * with a hit pending, when the body runs only to take it (the pellets, shot byte $E1,
  * do MM4's buster damage in en_boss_hits). */
-#define W_FROZEN 0x06C7
-static int flash_stopped(void) { return R(W_FROZEN) == 2; }
+static int flash_stopped(void) { return mm6_weapons_flash_stopped(); }
 
 /* ---- children --------------------------------------------------------------- */
 static void child(Obj *o)

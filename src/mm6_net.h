@@ -2,6 +2,12 @@
 #include <stdint.h>
 typedef struct {int coop,independent,roster,proto,mode,start,weapons,wide,flicker,lines,wait;} Mm6Settings;
 int mm6_net_locked(void);
+/* seconds of the clock, for a random pick; online the same on every peer, whenever it plays the frame again */
+uint32_t mm6_net_clock(void);
+/* an optional file was accepted (its FNV-1a, or another number of its own): online both peers must have the same ones */
+void mm6_net_file(uint32_t hash);
+void mm6_host_power_again(void);
+uint32_t mm6_host_cart_hash(void);
 int mm6_net_view_allowed(int mode);
 int mm6_net_simulation_width(int local_width);
 void mm6_net_note_option(const char *name);

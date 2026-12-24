@@ -16,6 +16,7 @@
  * boss's own picture. MM10's picture is 224 lines
  * high: 16 lines lower here, so that the stripes' rows are whole attribute rows. */
 #include "mm6_intro10.h"
+#include "mm6_net.h"
 #include "mm6_enemies9x.h"
 #include "mm6_select.h"
 #include "mm6_shop.h"
@@ -52,6 +53,7 @@ int mm6_intro10_load(const char *dir)
         fprintf(stderr, "[intro10] %s is missing or not Mega Man 10 (USA, WiiWare)'s: MM6's boss screen\n", path);
         return 0;
     }
+    mm6_net_file(h);
     free(s_file);                                            /* (the file is known: its offsets need no check) */
     s_file = d;
     const uint8_t *tiles = d + (be32(d + 4) >> 1), *maps = d + (be32(d + 8) >> 1);

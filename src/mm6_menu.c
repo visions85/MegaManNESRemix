@@ -2,7 +2,10 @@
  * same native construction/cursor routines in a disposable machine scope. */
 #include "mm6_menu.h"
 #include "mm6_coop.h"
+#include "mm6_weapons.h"
 #include "mm6_proto.h"
+#include "mm6_bass.h"
+#include "mm6_options.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
@@ -10,6 +13,7 @@
 #include "mod_savestate.h"
 #include <stdio.h>
 #include <string.h>
+#include <stddef.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
 typedef struct {uint8_t page,column,row,form,weapon,hp;} Choice;
@@ -59,9 +63,9 @@ static int boundary(uint16_t a){
     return 0;
 }
 typedef struct {const char *id;int enabled;} Hook;
-static Hook s_hooks[256];
+static Hook s_hooks[1024];
 static int scope_hooks(int on){
-    int n=nes_mod_function_hook_count();if(n>256)return 0;
+    int n=nes_mod_function_hook_count();if(n>(int)(sizeof s_hooks/sizeof *s_hooks))return 0;
     for(int i=0;i<n;i++){
         if(on){nes_mod_function_hook_at(i,&s_hooks[i].id,NULL,&s_hooks[i].enabled,NULL);
             nes_mod_set_function_hook_enabled(s_hooks[i].id,!strncmp(s_hooks[i].id,"mm6.menu.",9));}
@@ -133,7 +137,7 @@ static int build(int seat,uint8_t input,int healing,int finish){
         project_choice(next);P(0x47,0);s_operation=1;ok=call(0x9366) && flush();next=read_choice();
         if(ok && next.page==0 && M.preview_valid[seat] && M.preview_form[seat]==next.form)
             for(int field=0;field<30;field++)P(0x3A6+field*23,M.preview[seat][field]);
-        cyc_mod_regs(&r);if(ok)ok=cyc_mod_call(0xE1DD,&r) && pixels(seat);
+        cyc_mod_regs(&r);if(ok)ok=cyc_mod_call(0xE1DD,&r) && ((commit && M.ready[seat]) || pixels(seat));   /* (committed: his body and tiles are the stage's again; the last picture stays) */
         if(ok){
             M.preview_valid[seat]=(uint8_t)(next.page==0);M.preview_form[seat]=next.form;
             if(M.preview_valid[seat])for(int field=0;field<30;field++)M.preview[seat][field]=R(0x3A6+field*23);
@@ -172,7 +176,7 @@ void mm6_menu_frame(void){
     int healing=M.heal && ++M.heal_clock>=4;if(healing)M.heal_clock=0;
     build(other,M.pending[other],healing,0);M.pending[other]=0;
 }
-static uint32_t portrait_color(uint32_t c,int gray,int shade){
+uint32_t mm6_menu_shaded(uint32_t c,int gray,int shade){
     if(gray){
         int r=(c>>16)&255,g=(c>>8)&255,b=c&255,hi=r>g?r:g;if(b>hi)hi=b;
         int index=hi>220?0x20:hi>64?0x10:hi?0:0x0F;
@@ -185,23 +189,25 @@ static uint32_t portrait_color(uint32_t c,int gray,int shade){
 }
 static void portrait(uint32_t *out,int width,int origin,int span,int seat){
     const CycProtoAtlas *atlas=mm6_proto_atlas();
-    if(!atlas || !mm6_coop_character_for(seat))return;
+    if(!atlas || !mm6_coop_character_for(seat) || mm6_options_open())return;
     const CycProtoPose *pose=&atlas->poses[CYC_PROTO_IDLE0];
     int shade=M.closing?R(0x48):0;
-    for(int form=0;form<3;form++){
+    const int slid=seat==M.owner?mm6_weapons_menu_slid(44):0;             /* the adaptor's screen comes in: the boxes go out with the menu */
+    if(slid>=128)return;
+    for(int form=mm6_bass_menu_paint(NULL,0,0)?1:0;form<3;form++){       /* (Mega Man's box: MM10's own picture, mm6_bass.c) */
         if(form && !(R(form==1?0x695:0x694)&1))continue;
         int gray=M.choice[seat].page!=0 || M.choice[seat].form!=form;
-        uint32_t colors[6];for(int c=0;c<6;c++)colors[c]=portrait_color(atlas->colors[c],gray,shade);
+        uint32_t colors[6];for(int c=0;c<6;c++)colors[c]=mm6_menu_shaded(atlas->colors[c],gray,shade);
         /* Native header anchors are forty pixels apart. Normal gets the
          * credited idle pose; adapters retain their native bodies and gear. */
         int first=form?4:0,last=form?20:pose->width,top=form?8:0,bottom=form?22:pose->height;
         int clear_left=form?32+40*form:28,clear_right=form?48+40*form:56,clear_bottom=form?46:56;
-        for(int y=32;y<clear_bottom;y++)for(int x=clear_left;x<clear_right;x++)
-            for(int dx=origin+x*span/256;dx<origin+(x+1)*span/256;dx++)if(dx>=0 && dx<width)out[y*width+dx]=0xFF000000u;
+        for(int y=32;y<clear_bottom;y++)for(int x=clear_left;x<clear_right;x++)if(x>=slid)
+            for(int dx=origin+(x-slid)*span/256;dx<origin+(x-slid+1)*span/256;dx++)if(dx>=0 && dx<width)out[y*width+dx]=0xFF000000u;
         for(int y=top;y<bottom;y++)for(int x=first;x<last;x++){
             int c=pose->pixels[y*32+x];if(!c)continue;
-            int px=40+40*form+x-pose->origin_x,py=44+pose->top_y+y;
-            if(py<32 || py>=56 || !(cyc_render_line_mask(py)&8))continue;
+            int px=40+40*form+x-pose->origin_x-slid,py=44+pose->top_y+y;
+            if(px<0 || py<32 || py>=56 || !(cyc_render_line_mask(py)&8))continue;
             for(int dx=origin+px*span/256;dx<origin+(px+1)*span/256;dx++)if(dx>=0 && dx<width)out[py*width+dx]=colors[c-1];
         }
     }
@@ -231,18 +237,30 @@ int mm6_menu_draw(uint32_t *out,int width,int height,const uint32_t *native){
     cyc_render_set_native_origin(0);return 1;
 }
 static int get(uint8_t *out,int cap){if(cap<sizeof M)return -1;memcpy(M.magic,"M6N2",4);memcpy(out,&M,sizeof M);return sizeof M;}
+typedef struct {uint8_t head[offsetof(Menu,base)],base[2][MM6_PERSONAL_OLD],rest[sizeof(Menu)-offsetof(Menu,choice)];} OldMenu;   /* (mm6_coop.c) */
+static int unpack(Menu *n,const uint8_t *in,int len){
+    if(len==sizeof *n){memcpy(n,in,sizeof *n);return 1;}
+    if(len!=sizeof(OldMenu))return 0;
+    static OldMenu o;memcpy(&o,in,sizeof o);memset(n,0,sizeof *n);memcpy(n,o.head,sizeof o.head);
+    for(int seat=0;seat<2;seat++)memcpy(n->base[seat],o.base[seat],sizeof o.base[seat]);
+    memcpy((uint8_t*)n+offsetof(Menu,choice),o.rest,sizeof o.rest);return 1;
+}
 static int valid(const uint8_t *in,int len){
-    if(!len)return !mm6_coop_enabled();if(!in || len!=sizeof M)return 0;Menu n;memcpy(&n,in,len);
+    if(!len)return !mm6_coop_enabled();Menu n;if(!in || !unpack(&n,in,len))return 0;
     if(memcmp(n.magic,"M6N2",4) || n.active>1 || n.owner>1 || n.closing>1 || n.heal>1 || n.heal_clock>4)return 0;
     for(int seat=0;seat<2;seat++){
-        if(n.ready[seat]>1 || n.usable[seat]>1 || n.choice[seat].page>2 || n.choice[seat].column>1 || n.choice[seat].row>4 || n.choice[seat].form>2 || n.choice[seat].weapon>9)return 0;
+        if(n.ready[seat]>1 || n.usable[seat]>1 || n.choice[seat].page>2 || n.choice[seat].column>1 || n.choice[seat].row>4 || n.choice[seat].form>2)return 0;   /* (the weapon: any, a crossover one is $28 and up) */
         if(n.preview_valid[seat]>1 || n.preview_form[seat]>2)return 0;
         for(int i=0;i<32;i++)if(n.palette[seat][i]>63)return 0;
         for(int i=0;i<256*240;i++)if(n.image[seat][i]>31)return 0;
     }
     return 1;
 }
-static int set(const uint8_t *in,int len){if(!valid(in,len))return 0;if(len)memcpy(&M,in,len);else mm6_menu_power();return 1;}
+static int set(const uint8_t *in,int len){
+    if(!valid(in,len))return 0;if(len)unpack(&M,in,len);else mm6_menu_power();
+    if(len==sizeof(OldMenu))for(int seat=0;seat<2;seat++)mm6_coop_widen(M.base[seat]);
+    return 1;
+}
 void mm6_menu_register(void){
     static const struct{const char *name;uint16_t address;} sites[]={
         {"open",0x9366},{"close",0x958E},{"form-loop",0x9391},{"weapon-loop",0x9465},{"tank-loop",0x950F},

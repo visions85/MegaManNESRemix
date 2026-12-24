@@ -815,7 +815,7 @@ static void ai_fort10(Obj *o)
     }
     const int page = m[FS_PAGE], x0 = page * 256 + m[FS_X], f = m[FS_Y];
     s_fpage = page; s_fbulb = 0; s_fk = o->stage; s_fx = x0; s_fy = f; s_fg = m[FS_GATE];   /* (drawn by fort_tick) */
-    if (m[FS_ON] == 1 && R(O_XPAGE) == page && R(O_X) > 0xE8) W(O_X, 0xE8);   /* (kept in the room) */
+    if (m[FS_ON] == 1) MM6_EACH_PLAYER if (R(O_XPAGE) == page && R(O_X) > 0xE8) W(O_X, 0xE8);   /* (kept in the room) */
     if (o->phase < FM_DIE) {
         box(o, 1, 0, 24, 12);
         if (en_take_hits(o) == 2) {

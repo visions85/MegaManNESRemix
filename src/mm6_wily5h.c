@@ -44,6 +44,7 @@
  * numbering 0-9); MM6_WILY5H_ORB=1: once the orb has landed he is put on it; MM6_WILY5H_MASK=hex sets the
  * refight mask at the first Wily 3 load. */
 #include "mm6_wily5h.h"
+#include "mm6_coop.h"
 #include "mm6_wily5.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -216,7 +217,7 @@ static int touch(int wx, int y, int shape)        /* F:$EF87 */
 static void beam_out(void)                        /* MM6's teleport out where he stands (38:923A) */
 {
     S.beam = 1;
-    S.hp = (uint8_t)(0x80 | R(0x03E5));
+    S.hp = (uint8_t)(0x80 | mm6_coop_warp());
     W_(0x060D, 0); W_(0x0624, 0);
     W_(0x05DF, 0); W_(0x05F6, 0); W_(0x05B1, 0); W_(0x05C8, 0);
     W_(0x0413, 0x92); W_(0x042A, 0x3A);
@@ -383,6 +384,20 @@ int mm6_wily5h_probe(void)
 
 /* ---- the arena --------------------------------------------------------------------------------- */
 static int floor_at(int k, int wx, int y) { int t = mm6_crossover_mm2_tile(k, wx, y); return t == 1 || t == 5; }
+static int touch_orb(void)                                         /* this player takes it: 1 */
+{
+    int wx = S.opage << 8 | S.ox;
+    static int auto_orb = -1;
+    if (auto_orb < 0) { const char *e = getenv("MM6_WILY5H_ORB"); auto_orb = e && *e == '1'; }
+    if (!player_free()) return 0;
+    if (auto_orb && !touch(wx, S.oy, 0)) { W_(0x046F, S.opage); W_(0x0486, S.ox); }
+    if (!touch(wx, S.oy, 0)) return 0;
+    mm6_wily5_set_refights((uint8_t)(mask() | bit_of(S.screen)));   /* $6B |= $F2B2[screen & 7] */
+    mm6_save_write();
+    S.st = ST_FILL; S.fill = 10; S.ftick = 0;                      /* (03:$A4C4: $0468 = $0A) */
+    fprintf(stderr, "[wily5h] refight screen %X won: mask %02X\n", S.screen, mask());
+    return 1;
+}
 static void orb_frame(int k)
 {
     int wx = S.opage << 8 | S.ox;
@@ -402,15 +417,7 @@ static void orb_frame(int k)
             TR("orb landed at %02X:%02X,%02X\n", S.opage, S.ox, S.oy);
         } else { S.oy = (uint8_t)ny; S.oysub = (uint8_t)y; }
     }
-    static int auto_orb = -1;
-    if (auto_orb < 0) { const char *e = getenv("MM6_WILY5H_ORB"); auto_orb = e && *e == '1'; }
-    if (!S.olanded || !player_free()) return;
-    if (auto_orb && !touch(wx, S.oy, 0)) { W_(0x046F, S.opage); W_(0x0486, S.ox); }
-    if (!touch(wx, S.oy, 0)) return;
-    mm6_wily5_set_refights((uint8_t)(mask() | bit_of(S.screen)));   /* $6B |= $F2B2[screen & 7] */
-    mm6_save_write();
-    S.st = ST_FILL; S.fill = 10; S.ftick = 0;                      /* (03:$A4C4: $0468 = $0A) */
-    fprintf(stderr, "[wily5h] refight screen %X won: mask %02X\n", S.screen, mask());
+    if (S.olanded) mm6_coop_touch(touch_orb);
 }
 static void arena_frame(int k)
 {
@@ -455,6 +462,26 @@ static int qa_pad(void)
     }
     return S.qa < n ? list[S.qa] : -1;
 }
+static int touch_pad(void)                                         /* this player on a pad: 1 */
+{
+    if (S.land || !player_free() || R(0x56) != 0) return 0;
+    int want = qa_pad();
+    for (int i = 0; i < npads(); ++i) {
+        if (mm6_wily5_page_of(W3, pad_scr(i)) != R(0x046F) || !pad_open(i)) continue;
+        int wx = R(0x046F) << 8 | pad_x(i);
+        if (want == i) { W_(0x0486, pad_x(i)); W_(0x04CB, pad_y(i) | 4); }
+        int code = pad_code(i);
+        if (!touch(wx, pad_y(i), code >= 0 ? m5(0x1B, 0x9B62u + (unsigned)code) : 6)) continue;
+        if (want == i) S.qa++;
+        W_(0x0486, pad_x(i)); W_(0x04CB, pad_y(i) | 4);            /* snapped to the pad (03:$A43C) */
+        S.tpad = (uint8_t)i;
+        mm6_music_mm5_sfx(0xF1);                                   /* [G2] 03:$A450: MM5's driver: stop all */
+        beam_out();
+        TR("pad %d touched at %02X:%02X,%02X -> screen %d\n", i, R(0x046F), R(0x0486), R(0x04CB), dst(i, 0));
+        return 1;
+    }
+    return 0;
+}
 void mm6_wily5h_frame(void)
 {
     if (!s_on || cyc_mod_isolated() || R(0x51) != 0 || !S.live) return;
@@ -479,22 +506,7 @@ void mm6_wily5h_frame(void)
     if (k != W3) { arena_frame(k); return; }
     int page = R(0x57), hub = mm6_wily5_hub_page();
     if (page == hub) hub_draw(page);
-    if (S.land || !player_free() || R(0x56) != 0) return;
-    int want = qa_pad();
-    for (int i = 0; i < npads(); ++i) {
-        if (mm6_wily5_page_of(W3, pad_scr(i)) != R(0x046F) || !pad_open(i)) continue;
-        int wx = R(0x046F) << 8 | pad_x(i);
-        if (want == i) { W_(0x0486, pad_x(i)); W_(0x04CB, pad_y(i) | 4); }
-        int code = pad_code(i);
-        if (!touch(wx, pad_y(i), code >= 0 ? m5(0x1B, 0x9B62u + (unsigned)code) : 6)) continue;
-        if (want == i) S.qa++;
-        W_(0x0486, pad_x(i)); W_(0x04CB, pad_y(i) | 4);            /* snapped to the pad (03:$A43C) */
-        S.tpad = (uint8_t)i;
-        mm6_music_mm5_sfx(0xF1);                                   /* [G2] 03:$A450: MM5's driver: stop all */
-        beam_out();
-        TR("pad %d touched at %02X:%02X,%02X -> screen %d\n", i, R(0x046F), R(0x0486), R(0x04CB), dst(i, 0));
-        return;
-    }
+    mm6_coop_touch(touch_pad);
 }
 
 /* ---- the object pass ended (3F:E27A): pads' lights, the orb ------------------------------------- */

@@ -29,6 +29,7 @@
  * State: en_stage_ram() bytes 0-7 (refight rooms / hub are not boss rooms: B1a's base leaves 0-11 to us there;
  *   the Robot Master AIs use 10-13 as on their own stages), object fields. No C statics. */
 #include "mm6_set1.h"
+#include "mm6_coop.h"
 #include "mm6_boss1_kit.h"
 #include "mm6_boss1w.h"
 #include "mm6_enemies1x.h"
@@ -256,6 +257,7 @@ static void warp(Obj *o)
     o->fate = 2;
     s[R_WARP] = WARP_OUT; s[R_WPAGE] = (uint8_t)((px(o->x) >> 8) + 1); s[R_CNT] = 0;
     W(0x060D, 0); W(0x0624, 0); W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
+    mm6_coop_lead();                                  /* co-op: he leads (the beam-up is watched at the frame's end) */
     b1w_lock_input(0);                                /* (the orbs' lock may still park him: ended first) */
     W(0x0441, 0x38); W(0x0413, 0x92); W(0x042A, 0x3A);   /* MM6's teleport out (38:923A) */
     if (b1w_tracing()) fprintf(stderr, "[b1w-refight] %u warp to page %d\n", FN, s[R_WPAGE]);

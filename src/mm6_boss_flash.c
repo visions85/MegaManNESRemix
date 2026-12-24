@@ -17,6 +17,7 @@
  * continuation lives in the body's speed bytes (he does not move then). The
  * overlay is a second object of the body kind (slot != 8). */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include <stdlib.h>
 
 enum { BODY = 0x85, SHOT = 0xA4 };
@@ -50,7 +51,7 @@ static int player_frozen(void)
 }
 static void freeze_player(Obj *o)
 {
-    if (player_frozen() || (int8_t)R(O_HP + 0) <= 0) return;
+    if (mm6_coop_ready() || player_frozen() || (int8_t)R(O_HP + 0) <= 0) return;
     o->vx = (int16_t)(R(O_CONT_HI + 0) << 8 | R(O_CONT_LO + 0));
     o->vy = (int16_t)(R(O_BANK + 0) << 8);
     W(O_BANK + 0, IDLE_BANK); W(O_CONT_HI + 0, IDLE_HI); W(O_CONT_LO + 0, IDLE_LO);
@@ -115,6 +116,8 @@ static int touches_player(const Obj *o)
 static void hold_player(Obj *o)
 {
     if (o->timer == 0xFF) return;
+    int co = mm6_coop_lock();                                 /* co-op: neither has the pad, until one is hurt */
+    if (co) { if (co == 2) o->timer = 0xFF; return; }
     if (o->timer) {
         int hurt = (int8_t)R(O_HP + 0) < o->timer - 1 || (int8_t)R(O_HP + 0) <= 0;
         o->timer = hurt ? 0xFF : 0;

@@ -1,6 +1,7 @@
 /* MM2 Wily fortress bosses: the kinds built from the MM2 PRG, and what the boss files share
  * (mm6_boss2w.h). */
 #include "mm6_boss2w.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_layer4.h"
 #include "mm6_music.h"
@@ -211,6 +212,7 @@ void b2w_lock_input(int on)
     int k = mm6_crossover_current();
     if (s_lock.on && s_lock.stage != (uint8_t)k) memset(&s_lock, 0, sizeof s_lock);
     if (!on) { if (s_lock.on) lock_end(1); return; }
+    if (mm6_coop_lock()) return;                              /* co-op: both, and nobody is parked */
     if (!s_lock.on) { memset(&s_lock, 0, sizeof s_lock); s_lock.on = 1; s_lock.stage = (uint8_t)k; }
     s_lock.ttl = LOCK_TTL;
     if (s_lock.parked) {

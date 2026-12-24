@@ -21,6 +21,7 @@
  * Missiles (any slot but 8): phase M_FLY / M_DIVE / M_HIT (passed in hp at the
  * spawn), aux = frames into its anim; speeds are constants (4 px/f). */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -87,7 +88,7 @@ static void anim_tick(Obj *o)                           /* the renderer's tick, 
 static int player_dx(const Obj *o) { int x, y; en_player_pos(&x, &y); return abs(x - px(o->x)); }
 
 /* MM3's player push ($36-$38): the player moves dx unless a wall is there */
-static void push_player(int stage, int dx)
+static void push_player1(int stage, int dx)
 {
     if (R(O_TYPE) == 0) return;
     int x, y; en_player_pos(&x, &y);
@@ -98,6 +99,7 @@ static void push_player(int stage, int dx)
     int32_t v = en_get_x(0) + dx;
     W(O_XPAGE, (uint8_t)(v >> 16)); W(O_X, (uint8_t)(v >> 8)); W(O_XSUB, (uint8_t)v);
 }
+static void push_player(int stage, int dx) { MM6_EACH_PLAYER push_player1(stage, dx); }
 
 /* ---- Magnet Missile ($C4) ------------------------------------------------- */
 static void missile(Obj *o)

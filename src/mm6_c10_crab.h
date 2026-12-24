@@ -359,7 +359,7 @@ static void crab_fight10(Obj *o)                          /* what goes on all th
                 MTRACE("eyes %d for %d\n", m[CR_LEAN], 4 * m[CR_T0 + i]);
             }
     }
-    if (pl_alive() && R(0x94) != 7 && player_feet() >= CRAB_FLOOR - 1) en_push_player(o->stage, 0x80);   /* the floor runs */
+    MM6_EACH_PLAYER if (pl_alive() && R(0x94) != 7 && player_feet() >= CRAB_FLOOR - 1) en_push_player(o->stage, 0x80);   /* the floor runs */
 }
 static void ai_crab10(Obj *o)
 {
@@ -390,7 +390,7 @@ static void ai_crab10(Obj *o)
         return;
     }
     if (o->hp > 0x7F) o->hp -= 0x100;                    /* (the bar's byte: $FF empty) */
-    if (pl_alive() && player_x() > px(crab_x10()) - 53) { const int to = px(crab_x10()) - 53; W(O_XPAGE, to >> 8); W(O_X, to & 255); W(O_XSUB, 0); }
+    MM6_EACH_PLAYER if (pl_alive() && player_x() > px(crab_x10()) - 53) { const int to = px(crab_x10()) - 53; W(O_XPAGE, to >> 8); W(O_X, to & 255); W(O_XSUB, 0); }
     for (int i = 0; i < 2; ++i) if (m[CR_HIT] >> 4 * i & 3) m[CR_HIT] -= (uint8_t)(1 << 4 * i);
     if (m[CR_FOAM] && m[CR_FOAM] < 54 && R(0xF3) & 1) ++m[CR_FOAM];
     if (o->phase >= CRB_WAIT && o->phase < CRB_DOWN) {

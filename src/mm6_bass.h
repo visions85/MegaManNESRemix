@@ -8,6 +8,7 @@ void mm6_bass_power(void);
 void mm6_bass_end(void);                       /* host frame end */
 int mm6_bass_ready(void);                      /* MM10's files are there */
 int mm6_bass_selected(void);                   /* he plays now (Mega Man in Hero / Superhero, the special stage, Endless) */
+int mm6_bass_no_story(void);                   /* ... and no Mega Man with him (co-op always has one): the stories are left out */
 int mm6_bass_guest(void);                      /* Proto Man or Bass plays: no story scenes, the overlay draws him */
 void mm6_bass_body(Mm6ProtoBody *b);
 const uint8_t *mm6_bass_picture(int frame);    /* MM6_BASS_W squared, 0 clear, else MM10's colour 1-15; facing left */

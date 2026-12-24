@@ -4,6 +4,7 @@
  * file owns: $54 (also Star), $5D (also Charge). The stage's other shared types live in
  * their owners' files ($20 / $66 gravity, $3D / $64 wave, $2B / $2E / $68 stone). */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_enemies5_shots.h"
 #include "mm6_layer4.h"
 #include <stddef.h>
@@ -249,7 +250,7 @@ static void lift_a(Obj *o)
     if (v < 0) v += 240 << 8;
     if (o->phase == 4 && (r[LA_Y] << 8 | r[LA_SUB]) - o->vy < 0) v = 0;
     r[LA_Y] = (uint8_t)(v >> 8); r[LA_SUB] = (uint8_t)v;
-    if (x - page > 0xE8) {                                /* MM5 $55: no right exit while it runs */
+    MM6_EACH_PLAYER if ((R(O_XPAGE) << 8 | R(O_X)) - page > 0xE8) {   /* MM5 $55: no right exit while it runs */
         W(O_X, 0xE8); W(O_XSUB, 0);
     }
     if (o->phase == 4 && v == 0) { o->phase = 5; return; }

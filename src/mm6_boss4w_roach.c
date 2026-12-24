@@ -32,6 +32,7 @@
  * nothing else uses the stage RAM in this room). MM4 sprite anims are emulated (sub-type, phase,
  * var3 as the renderer fixed $DCB7 steps them) so the AI sees MM4's anim moments. */
 #include "mm6_boss4w.h"
+#include "mm6_coop.h"
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include "cyc_ring.h"
@@ -121,6 +122,7 @@ static int player_x(void) { int x, y; en_player_pos(&x, &y); return x; }
 static int player_y(void) { int x, y; en_player_pos(&x, &y); return y; }
 static void pad(uint8_t held, uint8_t pressed)                   /* as mm6_boss3w_machine.c */
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }
@@ -229,6 +231,7 @@ static void beam_out(void)                                        /* MM6's telep
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 /* L_B9AF: a new walk: length, direction, speed */
 static void new_walk(Obj *o, int c)
@@ -320,7 +323,7 @@ static void body(Obj *o)
         TRACE("[roach] frame %u walk-in\n", (unsigned)cyc_ring_frame);
         /* fall through */
     case P_WALKIN:                                                /* $B842: the gate */
-        if (m[SR_FL] & FL_WALK) { pad(0x01, 0); break; }
+        if (m[SR_FL] & FL_WALK) { pad(!mm6_coop_ready() || pxp < 0x40, 0); break; }   /* (there first: he waits for the other) */
         if (pxp != 0x40) break;
         o->phase = P_FILL;                                        /* (entity_tick runs on: MM4's first notch came 8
                                                                    * frames after the spawn, 6 after the gate) */
@@ -596,10 +599,18 @@ void b4w_roach_frame(int k)
     if (!(m[SR_FL] & 0x80) || !(m[SR_FL] & FL_WALK)) return;
     int page = m[SR_PAGE];
     if (en_slot_kind(8) != T_R1) { m[SR_FL] &= (uint8_t)~FL_WALK; return; }
-    if (player_x() - page * 256 > 0x40) {
+    int come = 1;                                                 /* co-op: the other player is there too; the floor behind falls */
+    MM6_EACH_PLAYER {
+        if (each_ == 1) continue;
+        const int d = 0x38 + page * 256 - player_x();
+        if (abs(d) > 1) { come = 0; mm6_coop_pad(d > 0 ? 0x01 : 0x02, 0); }
+        else { W(O_XPAGE, page); W(O_X, 0x38); W(O_XSUB, 0); mm6_coop_pad(0, 0); }
+    }
+    if (player_x() - page * 256 > (mm6_coop_ready() ? 0x3F : 0x40)) {
         W(O_XPAGE, page); W(O_X, 0x40); W(O_XSUB, 0);
-        m[SR_FL] &= (uint8_t)~FL_WALK;
         pad(0, 0);
+        if (!come) return;
+        m[SR_FL] &= (uint8_t)~FL_WALK;
         TRACE("[roach] frame %u walk-in done (x $40)\n", (unsigned)cyc_ring_frame);
     }
 }

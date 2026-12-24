@@ -27,8 +27,8 @@ In stages converted from MM1, MM4, MM5, MM9 and MM10 the menu had the stage's co
 it and wrote over MM6's menu palette. Now it waits while the menu is up (`mm6_crossover_menu()`, set by the load of palette set $21 at 38:92A7, cleared at
 38:95F8; savestate record "mm6.crossover.menu"). So those stages' colour cycles, and MM1's appearing blocks, stand still during the pause.
 
-Known, older: in split co-op the second player's menu is not drawn. `scope_hooks` in `src/mm6_menu.c` gives up above 256 hooks and there are 283 (280 in main
-940a520). Raising the limit alone draws garbage in his half.
+In split co-op the second player's menu is drawn too since 2026-12-23 (`scope_hooks` in `src/mm6_menu.c` gave up above 256 hooks). It lists MM6's own
+weapons; the crossover weapons change with L/R there (COOP.md).
 
 ## Widescreen (`src/mm6_menu_wide.c`)
 Picture only: the game still runs its two columns. The 256-pixel picture is stretched at blank columns, the weapon box refilled with

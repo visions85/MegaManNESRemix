@@ -20,6 +20,8 @@
  * placement; MM6 draws every sprite 1 px low, so that is left out. MM9's sounds ($38 / $39) are not here yet.
  * State: phase (below), timer = the dip, aux = the light's tick, vy; all in the object's RAM. */
 #include "cyc_core.h"
+#include "mm6_coop.h"
+#include "mm6_net.h"
 #include "mod_function_hooks.h"
 #include "mm6_enemies9x.h"
 #include "mm6_bass.h"
@@ -38,6 +40,7 @@
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
 #include "mm6_tanks.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -259,6 +262,7 @@ static int load_file(int i, const char *path)
     if (f) fclose(f);
     for (uint32_t b = 0; ok && b < n; ++b) h = (h ^ d[b]) * 16777619u;
     if (!ok || h != (g10 ? k_file10[i].fnv : k_file[i].fnv)) { free(d); return 0; }
+    mm6_net_file(h);
     uint8_t **to = g10 ? &s_file10[i] : &s_file[i];
     free(*to);
     *to = d;
@@ -1079,6 +1083,8 @@ static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int pha
 static uint8_t *sram(void);
 static int pl_alive(void);
 static void no_input(int last);
+static void held_input(int last);
+static int floor_stun(void);
 static uint32_t isqrt(uint32_t);
 static void box(Obj *o, int cls, int damage, int w, int h);
 /* MM9's effect, or MM6's without MM9's sound file */
@@ -1380,17 +1386,17 @@ static int build_(int s)
 /* The sprites are about to be sent: each of ours gets its tile (see build). A tile stays in CHR-RAM until another needs
  * the place; what the sprites being sent show is never replaced. What is there is compared, not remembered: MM6's menu
  * and a loaded state change it. */
+static struct { uint32_t now, used[96]; uint16_t have[96]; } s_dma;   /* (in every save state: which place a tile gets) */
 void mm6_en9x_dma(int k, int room)
 {
-    static uint16_t have[96];                            /* the number whose tile should be there, 0 none */
-    static uint32_t used[96], now;
+    uint16_t *const have = s_dma.have;                   /* the number whose tile should be there, 0 none */
+    uint32_t *const used = s_dma.used, now = ++s_dma.now;
     const int s = mm6x_x9_stage(k);
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
     if (s < 0 || !s_st[s].ok || !chr || len < 0x2000) return;
     const uint8_t *keep = room >= 0 && room < s_st[s].def.nrooms ? s_st[s].keep[room] : NULL;
     uint8_t busy[96];
-    ++now;
     for (int i = 0; i < 96; ++i) busy[i] = keep && (keep[i >> 3] >> (i & 7) & 1);
     for (int pass = 0; pass < 3; ++pass)                 /* sprites that have their tile (sent before), tiles that are there, new ones */
         for (int a = 0x0200; a < 0x0300; a += 4) {
@@ -2033,8 +2039,9 @@ static void ai_elephant(Obj *o)
     }
     W(0x71, 0);                                          /* the camera stays (bits 0 / 1: may scroll right / left) */
     if (set_colours(kt, 3, tongue)) put_colours(0x0379, tongue);
-    int x, y; en_player_pos(&x, &y); (void)y;
-    if (x > cam + 236) { W(O_XPAGE, page); W(O_X, 236); W(O_XSUB, 0); }
+    int x, y;
+    MM6_EACH_PLAYER if (en_player_pos(&x, &y), x > cam + 236) { W(O_XPAGE, page); W(O_X, 236); W(O_XSUB, 0); }
+    en_player_pos(&x, &y); (void)y;
     o->right = 0;
     if (o->phase <= EL_SPLASH) {
         W(O_INBOX + o->slot, 0); o->cls = 0; o->hidden = 0;
@@ -2094,7 +2101,7 @@ static void ai_elephant(Obj *o)
         break;
     case EL_I1:
         f = 4 + (R(0xF3) >> 2 & 1);
-        if (x < cam + ELE_X - 60) en_push_player(o->stage, 0x100);
+        MM6_EACH_PLAYER if (en_player_pos(&x, &y), x < cam + ELE_X - 60) en_push_player(o->stage, 0x100);
         if (bx < 0 || cam + ELE_X - bx <= 76) { o->phase = EL_I2; o->timer = 31; }
         break;
     default: if (!--o->timer) { o->phase = EL_A0; o->timer = 9; } break;
@@ -2125,11 +2132,19 @@ enum { CM_INIT, CM_SHOOT, CM_RUN, CM_JUMP, C_AIR = 0x80, C_HARDEN, C_WET, C_BLOC
 static int con_alive(void) { return en_slot_kind(8) == T_CONC && R(O_BANK + 8) == 0x39; }
 static int pl_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
 /* no input reaches Mega Man (slot 0 runs last); last: the first free frame, buttons still held are not new presses */
-static void no_input(int last)
+static void held_input(int last)                             /* (he himself is held, or carried) */
 {
+    if (!last) mm6_coop_mute();
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (last) return;
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
+}
+static void no_input(int last) { if (!mm6_coop_stun(last)) held_input(last); }   /* a quake: those who stood */
+static int floor_stun(void)
+{
+    int n = 0;
+    MM6_EACH_PLAYER if (R(0xAD) && pl_alive()) { n = 1; mm6_coop_stun_add(); }
+    return n;
 }
 /* his room is one page: its two border columns are walls for him and the concrete, the closed door in the left one too */
 static int con_solid(Obj *o, int x, int y) { return (x & 0xFF) < 16 || (x & 0xFF) >= 240 || wall(o, x, y); }
@@ -2149,7 +2164,7 @@ static void con_free(void)
     uint8_t *m = sram();
     if (!m[SC_HELD]) return;
     CTRACE("free, presses left %d\n", m[SC_HELD]);
-    m[SC_HELD] = 0; grey(0); no_input(1);
+    m[SC_HELD] = 0; grey(0); held_input(1);
 }
 static uint32_t isqrt(uint32_t v) { uint32_t r = 0; while ((r + 1) * (r + 1) <= v) ++r; return r; }
 /* up to height h (8.8) under gravity $40: the speed; *t = the frames to the top (8.8) */
@@ -2200,7 +2215,7 @@ static void ai_con_body(Obj *o)
     uint8_t *m = sram();
     int x, y; en_player_pos(&x, &y); (void)y;
     if (m[SC_STUN]) {                                        /* the stun: until it is over or he is hit */
-        if (!pl_alive() || R(O_HP) < m[SC_HP] || m[SC_HELD]) m[SC_STUN] = 0;
+        if (!pl_alive() || (R(O_HP) < m[SC_HP] && !mm6_coop_ready()) || m[SC_HELD]) m[SC_STUN] = 0;
         else no_input(--m[SC_STUN] == 0);
         if (!m[SC_STUN]) CTRACE("stun over\n");
     }
@@ -2292,7 +2307,7 @@ static void ai_con_body(Obj *o)
         /* fallthrough */
     case CM_JUMP << 4 | 5:
         big = 1; en_hold(o, o->timer > 45 ? 6 : o->timer > 42 ? 5 : o->timer > 39 ? 7 : 5);
-        if (o->timer >= 32 && !m[SC_STUN] && !m[SC_HELD] && R(0xAD) && pl_alive()) { m[SC_STUN] = 70; m[SC_HP] = R(O_HP); no_input(0); CTRACE("stun\n"); }
+        if (o->timer >= 32 && !m[SC_STUN] && !m[SC_HELD] && floor_stun()) { m[SC_STUN] = 70; m[SC_HP] = R(O_HP); no_input(0); CTRACE("stun\n"); }
         W(SHAKE_Y, o->timer >= 32 && (o->timer & 2) ? 2 : 0);
         if (o->timer) { --o->timer; break; }
         en_face_player(o); o->timer = 8; o->phase++;
@@ -2350,12 +2365,12 @@ static void ai_con_shot(Obj *o)
     case C_HOLD:
         o->cls = 0; o->hidden = 1; en_hold(o, 16);
         o->x = en_get_x(0); o->y = en_get_y(0);
-        if (!pl_alive()) { m[SC_HELD] = 0; grey(0); o->fate = 2; break; }
+        if (!pl_alive() || !mm6_coop_keep()) { m[SC_HELD] = 0; grey(0); o->fate = 2; break; }
         /* (not $42: no_input clears $40, so a button kept down would be new every frame) */
         for (int b = R(0x40) & ~o->aux & 0xCF; b && m[SC_HELD]; b &= b - 1) --m[SC_HELD];
         o->aux = R(0x40);
         if (!m[SC_HELD] || con_smashed(o)) { if (!m[SC_HELD]) m[SC_HELD] = 1; con_free(); SOUND(0x35); o->fate = 5; break; }
-        grey(1); no_input(0);
+        grey(1); held_input(0);
         break;
     case C_HARDEN:
         o->cls = 0; en_hold(o, o->timer > 1 ? 15 : 16);
@@ -2562,4 +2577,15 @@ AiFn mm6_ai9(uint8_t type)
     case T_CBLOCK10: return ai_cblock10;
     default: return NULL;
     }
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_enemies9x)
+{
+    MM6_KEEP("en9.tiles", s_dma);
+    MM6_KEEP("en9.up94", s_up94);                                        /* mm6_gimmicks9x.h */
+    MM6_KEEP("en9.fort.tiles", s_fslot); MM6_KEEP("en9.fort.ntiles", s_fnslot); MM6_KEEP("en9.fort.tiles-of", s_fslot_at);   /* mm6_blade10x.h */
+    MM6_KEEP("en9.fort.dirty", s_fdirty); MM6_KEEP("en9.fort.page", s_fpage); MM6_KEEP("en9.fort.stage", s_fk);
+    MM6_KEEP("en9.fort.x", s_fx); MM6_KEEP("en9.fort.y", s_fy); MM6_KEEP("en9.fort.gate", s_fg); MM6_KEEP("en9.fort.bulb", s_fbulb);
+    MM6_KEEP("en9.bulb.want", s_bwant);                                  /* mm6_e10_mini.h */
+    MM6_KEEP("en9.nitro.where", s_nwhere); MM6_KEEP("en9.nitro.wait", s_nwait);   /* mm6_e10_nitro.h */
 }

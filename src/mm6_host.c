@@ -37,6 +37,7 @@
 #include "mm6_music.h"
 #include "mm6_options.h"
 #include "mm6_psel.h"
+#include "mm6_keep.h"
 static void audio_mix(void *ctx,int16_t *s,size_t n){(void)ctx;mm6_music_mix(s,n);}
 #include <stddef.h>
 #include <stdio.h>
@@ -77,6 +78,7 @@ static unsigned prg(unsigned bank,unsigned address) {
     return at<s_size?s_cart[at]:255;
 }
 unsigned mm6_controls_prg(unsigned bank,unsigned address){return prg(bank,address);}
+int mm6_controls_cart(void){return s_cart!=NULL;}
 static int graphics(unsigned id,int commit,uint8_t *decoded) {
     /* C95C: count in 16-byte units, destination in 16-byte units, a 9-bit
      * source offset in 16-byte units, and the physical source PRG bank. */
@@ -111,16 +113,18 @@ int mm6_controls_restore_graphics(void) {
     /* Retail 95CC..95F5 reloads this same base/form and weapon packet.
      * The two native personal pools share one physical CHR-RAM window. */
     unsigned form=R(0x9B),weapon=R(0x699);
-    if(!s_cart || form>2 || weapon>9)return 0;
+    if(!s_cart || form>2)return 0;
+    int cross=weapon>9;if(cross)weapon=0;                 /* a crossover weapon: its own tiles over the buster's */
     unsigned base=prg(0x38,0x96C7+form),extra=prg(0x3F,0xF708+weapon);
     if(!graphics(base,0,NULL) || (weapon && !graphics(extra,0,NULL)))return 0;
-    return graphics(base,1,NULL) && (!weapon || graphics(extra,1,NULL));
+    return graphics(base,1,NULL) && (!weapon || graphics(extra,1,NULL)) && (!cross || mm6_weapons_tiles(NULL));
 }
 int mm6_controls_read_graphics(uint8_t out[2048]) {
     unsigned form=R(0x9B),weapon=R(0x699);
-    if(!s_cart || !out || form>2 || weapon>9)return 0;
+    if(!s_cart || !out || form>2)return 0;
+    int cross=weapon>9;if(cross)weapon=0;
     unsigned base=prg(0x38,0x96C7+form),extra=prg(0x3F,0xF708+weapon);
-    return graphics(base,0,out) && (!weapon || graphics(extra,0,out));
+    return graphics(base,0,out) && (!weapon || graphics(extra,0,out)) && (!cross || mm6_weapons_tiles(out));
 }
 int mm6_controls_palette_colors(int seat,int id,uint8_t out[8]){
     uint8_t colors[32];for(int i=0;i<32;i++)colors[i]=R(0x360+i);
@@ -244,10 +248,11 @@ static void input(void *ctx,uint8_t buttons[2]) {
     for(int i=0;i<2;i++){
         Controls *p=&s_players[i];
         unsigned game=i && !mm6_coop_enabled()?0:nes_input_game_buttons(i+1);
-        if(!i && mm6_options_game_input(&buttons[0])){mm6_weapons_menu_pane(3);buttons[0]|=0x20;}   /* the OPTIONS over the pause menu */
+        const int menu=i==mm6_coop_seat() && !(mm6_coop_enabled() && !mm6_coop_ready());           /* co-op: the pause menu is its opener's */
+        if(menu && mm6_options_game_input(&buttons[i])){mm6_weapons_menu_pane(3);buttons[i]|=0x20;}   /* the OPTIONS over the pause menu */
         unsigned held=game&(CYC_GAME_L|CYC_GAME_R),fresh=held&~p->previous,x=game&CYC_GAME_X,y=game&CYC_GAME_Y;
         unsigned slide=y && !(p->previous&CYC_GAME_Y);
-        if(!i && mm6_weapons_menu_open() && !mm6_options_open() && !mm6_coop_enabled()){    /* the pause menu: L1 / L2 the items, R1 the weapons */
+        if(menu && mm6_weapons_menu_open() && !mm6_options_open()){    /* the pause menu: L1 / L2 the items, R1 the weapons */
             const int to=(fresh&CYC_GAME_L) || ((game&CYC_GAME_Z) && !p->tank_held)?1:fresh&CYC_GAME_R?2:0;
             if(to){mm6_weapons_menu_pane(to);buttons[i]|=0x20;}      /* NES Select, which its loops look at */
         }
@@ -292,7 +297,17 @@ static void require_all_games(void) {
 }
 void mm6_title_power(void);   /* mm6_title.c: the title's game for this power-on */
 static void power(void *ctx) {
-    (void)ctx;require_all_games();memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_wide_power();free(s_cart);s_cart=NULL;
+    static int again;
+    (void)ctx;require_all_games();
+    /* a second start in one run (an online match, or the launcher after one): nothing of the game before stays, as from a
+     * state without the modules' records; online both computers must begin alike */
+    for(int i=0;again && i<nes_mod_savestate_hook_count();i++){
+        NESModSavestateValidate ok=nes_mod_savestate_hook_validate_at(i);NESModSavestateSet set=nes_mod_savestate_hook_find_set(nes_mod_savestate_hook_id_at(i));
+        if(set && (!ok || ok(NULL,0)))set(NULL,0);
+    }
+    if(again)mm6_stats_power();
+    again=1;
+    memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
     mm6_crossover_power();
     mm6_select_power();
     mm6_psel_power();
@@ -304,14 +319,16 @@ static void power(void *ctx) {
     }
     if(!cyc_set_extra_scanlines(s_lines))fprintf(stderr,"[Mods] MM6 extra CPU budget is unavailable for this cartridge\n");
 }
+void mm6_host_power_again(void){power(NULL);}
+uint32_t mm6_host_cart_hash(void){uint32_t h=2166136261u;for(size_t i=0;i<s_size;i++)h=(h^s_cart[i])*16777619u;return h;}
 static void state_loaded(void *ctx){(void)ctx;cyc_set_extra_scanlines(s_lines);}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
-    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();if(!safe())S.pending=0;mm6_proto_end();mm6_bass_end();mm6_coop_end();mm6_charge_end();mm6_menu_frame();mm6_crossover_frame(cyc_ring_frame);mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_sellook_frame_end();mm6_stats_frame();
+    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();if(!safe())S.pending=0;mm6_proto_end();mm6_bass_end();mm6_coop_end();mm6_charge_end();mm6_menu_frame();mm6_crossover_frame(cyc_ring_frame);mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_sellook_frame_end();mm6_stats_frame();mm6_save_room_frame();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
-    if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
-        cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
+    if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"boss\":%d,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
+        cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x642)?R(0x3ed):-1,R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
 }
 static bool option(void *ctx,const char *name,const char *value) {
     (void)ctx;
@@ -545,4 +562,9 @@ const CycHostExtras *cyc_host_extras(void) {
 #endif
     };
     return &extras;
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_host)
+{
+    MM6_KEEP("host.buster-weapon", s_buster_weapon);
 }

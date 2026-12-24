@@ -23,6 +23,7 @@
 #include "mm6_wily1.h"
 #include "cyc_ring.h"
 #include "cyc_core.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -435,4 +436,9 @@ void mm6_boss1w_frame(int k)
     if (b1w_mode(k) == 6) b1w_devil_frame(k);                     /* [B1a] */
     b1w_refight_frame(k);                                         /* [B1c] */
     if (b1w_mode(k) == 9) b1w_machine_frame(k);                   /* [B1c] */
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss1w)
+{
+    MM6_KEEP("b1w.moved", s_moved_frame);
 }

@@ -37,6 +37,7 @@
  * becomes a $2F at clock $20 instead (DEC type), so the push goes on at once after a death past
  * screen $2F. */
 #include "mm6_set1.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
 #include "mm6_music.h"
@@ -136,12 +137,12 @@ static int push_tick(Obj *o)
     W(O_INBOX + o->slot, 0);
     if (boss_room_reached(o)) {          /* MM1: the room change into $2F clears it, after his first move there */
         if (!movable()) { keep(o); return 1; }
-        if (o->aux & AUX_ARMED) en_push_player(o->stage, PUSH);
+        if (o->aux & AUX_ARMED) MM6_EACH_PLAYER en_push_player(o->stage, PUSH);
         o->fate = 2;
         if (en_trace()) fprintf(stderr, "[set1] breaker gone (boss room)\n");
         return 0;
     }
-    if ((o->aux & AUX_ARMED) && movable()) { en_push_player(o->stage, PUSH); S.pend = 1; }
+    if ((o->aux & AUX_ARMED) && movable()) { MM6_EACH_PLAYER en_push_player(o->stage, PUSH); S.pend = 1; }
     o->aux &= ~AUX_ARMED;
     if (o->timer >= 0x10) o->aux |= AUX_ARMED;
     keep(o);

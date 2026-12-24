@@ -4,6 +4,7 @@
  * their state machines differ (MM3_ENDGAME_BOSSES.md 2.9); the time stop parks the player as
  * mm6_boss_flash.c does (d3_freeze). MM3 y speeds are + = up: negated here. */
 #include "mm6_boss3d.h"
+#include "mm6_coop.h"
 #include <stdlib.h>
 
 #define NES_B 0x40                                   /* MM6 new presses ($42): B */
@@ -44,7 +45,7 @@ void d3_flash(Obj *o, int touched)
     (void)touched;
     uint8_t *m = sr();
     int st = st_of(o);
-    if (d3_frozen() && freeze_touched(o)) d3_freeze(0);   /* a hit ends the time stop (MM3 state $06) */
+    if (d3_frozen() && (mm6_coop_ready() ? mm6_coop_lock() == 2 : freeze_touched(o))) d3_freeze(0);   /* a hit ends the time stop (MM3 state $06) */
     if (st == 0) { st = 1; set_st(o, 1); o->timer = 0x60; m[D3_SR_V1] = 8; }
     if (!(st & 2)) {                                  /* walk */
         int landed = b3w_gravity_move(o, 0x1E) == 1;

@@ -595,7 +595,7 @@ static void ai_arcshot10(Obj *o)
 }
 
 /* ---- the machine ---- */
-static void ar_keep_him(int page)                        /* in the room, until the machine is broken */
+static void ar_keep_him1(int page)                        /* in the room, until the machine is broken */
 {
     if (!pl_alive()) return;
     const int x = R(O_X), y = R(O_Y);
@@ -609,6 +609,7 @@ static void ar_keep_him(int page)                        /* in the room, until t
         W(O_XPAGE, page); W(O_X, left ? 24 : 232); W(O_XSUB, 0);
     }
 }
+static void ar_keep_him(int page) { MM6_EACH_PLAYER ar_keep_him1(page); }
 static int ar_sum(void)
 {
     int n = 0;

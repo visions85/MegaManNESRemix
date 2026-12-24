@@ -43,11 +43,13 @@ static void aim(int dx, int dy, int sp, int *vx, int *vy)
     *vy = dy >= 0 ? my : -my;
 }
 
-static void clamp_x(Obj *o)                                   /* MM2: on-screen x 8..248 */
+/* MM2: on-screen x 8..248, and the room's side walls (the closed doors too, which are no solid tiles here: he sank
+ * into the doorway beside Mega Man and stood on its sill for good) */
+static void clamp_x(Obj *o)
 {
     int room = px(o->x) & ~0xFF, x = px(o->x) - room;
-    if (x < 8) o->x = (int32_t)(room + 8) << 8;
-    if (x > 248) o->x = (int32_t)(room + 248) << 8;
+    if (x < 16 + HX) o->x = (int32_t)(room + 16 + HX) << 8;
+    if (x > 239 - HX) o->x = (int32_t)(room + 239 - HX) << 8;
 }
 
 static void ai_bubble(Obj *o)

@@ -44,6 +44,7 @@
  * clock); R_QUAKE (the player's freeze, as mm6_boss4_bright.c's: vx/vy = his saved continuation,
  * timer = frames left, aux = the hurt check). */
 #include "mm6_boss4w.h"
+#include "mm6_coop.h"
 #include "mm6_boss2w.h"
 #include "mm6_enemies4x.h"
 #include "cyc_mod.h"
@@ -176,7 +177,7 @@ static int player_grounded(void)                                 /* (as mm6_boss
 }
 static void freeze_player(Obj *h)
 {
-    if (player_frozen() || (int8_t)R(O_HP) <= 0) return;
+    if (mm6_coop_ready() || player_frozen() || (int8_t)R(O_HP) <= 0) return;
     h->vx = (int16_t)(R(O_CONT_HI) << 8 | R(O_CONT_LO));
     h->vy = (int16_t)(R(O_BANK) << 8);
     W(O_BANK, IDLE_BANK); W(O_CONT_HI, IDLE_HI); W(O_CONT_LO, IDLE_LO);
@@ -216,6 +217,8 @@ static void quake_helper(Obj *h)
         if (hurt) { h->vx = h->vy = 0; h->fate = 2; return; }       /* hurt: quake_stun cleared */
         freeze_player(h);
     }
+    int co = mm6_coop_lock();                                       /* co-op: neither has the pad, until one is hurt */
+    if (co) { if (co == 2 || !h->timer) h->fate = 2; else --h->timer; return; }
     if (!h->timer) { release_player(h); h->fate = 2; return; }
     --h->timer;
     if (player_frozen() && R(0xA2)) W(0xA2, R(0xA2) - 1);

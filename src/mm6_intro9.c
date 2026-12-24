@@ -14,6 +14,7 @@
  * sprites in that loop (3F:E1E1) is ours: the whole picture follows from the tick. MM9's picture is 224 lines high: 8 lines
  * lower here. State: savestate record "mm6.intro9" (the tick). */
 #include "mm6_intro9.h"
+#include "mm6_net.h"
 #include "mm6_intro10.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
@@ -22,6 +23,7 @@
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,6 +68,9 @@ int mm6_intro9_load(const char *dir)
         fprintf(stderr, "[intro9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: MM6's boss screen\n", path);
         return 0;
     }
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
+    mm6_net_file(h);
     free(s_file);
     s_file = d;
     return 1;
@@ -221,6 +226,8 @@ static void boss(int t)
 }
 
 /* ---- [MM10] ---------------------------------------------------------------------------------------- */
+static unsigned s_was;                                       /* the set shown last frame: his colours come and go with him */
+NES_MOD_CONSTRUCTOR(keep_was) { MM6_KEEP("intro9.was", s_was); }
 static void frame10(int k, int t)
 {
     static uint8_t dot[240][256], chr[0x1000];
@@ -243,7 +250,6 @@ static void frame10(int k, int t)
         if (v == 0x0F) black |= 1u << i;
     }
     sprites(on ? set : NO_SET, frame, x, y, flip, black, t & 1 ? 128 : 0, t);     /* (the tiles are there at once, the sprites a frame later: two places in turn) */
-    static unsigned s_was;                                   /* (his colours come and go with him) */
     if (dirty || set != s_was) W(PAL_DIRTY, 1);
     s_was = set;
 }

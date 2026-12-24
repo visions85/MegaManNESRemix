@@ -81,6 +81,7 @@
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_save.h"
+#include "mm6_net.h"
 #include "mm6_options.h"
 #include "mm6_bass.h"
 #include "mm6_psel.h"
@@ -101,6 +102,7 @@
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "recomp_persistence/atomic_file.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -188,6 +190,14 @@ static const char *slot_path(int n)
     return out;
 }
 static const char *path(void) { return slot_path(s_slot); }
+/* [NET] An online match plays on the host's saves: the three slots' files as they were at its start, and what the match
+ * writes into them (savestate record "mm6.save.room": a frame played again must find them as they were). The guest's
+ * own files are neither read nor written; the host's own get a slot once it has stood for ROOM_SETTLE frames, so that a
+ * save from a frame that is then undone never reaches the disk. */
+enum { ROOM_SETTLE = 90 };
+static struct { uint8_t on, newest; uint16_t len[MM6_SAVE_SLOTS]; uint8_t slot[MM6_SAVE_SLOTS][FILE_MAX]; } s_room;
+static struct { int host; struct { uint32_t at; uint16_t len, disk_len; uint8_t now[FILE_MAX], disk[FILE_MAX]; } f[MM6_SAVE_SLOTS]; } s_room_disk;   /* (this computer's own) */
+int mm6_save_guest(void) { return s_room.on && !s_room_disk.host; }
 const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
 static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
 /* settings of the remix's own that hold for every slot ("weapon-sort 1", "players 3"), beside the save */
@@ -199,6 +209,7 @@ static const char *settings_path(void)
     snprintf(out, sizeof out, "%s.settings", p);
     return out;
 }
+static int s_room_sort = -1;                            /* [NET] online: the host's weapon order, whatever this computer's settings say */
 static int s_intro_seen;                               /* [INTRO] the remix's intro has played on this install */
 void mm6_save_settings_load(void)
 {
@@ -206,11 +217,12 @@ void mm6_save_settings_load(void)
     FILE *f = p ? fopen(p, "r") : NULL;
     char line[80];
     int v, c[3];
+    if (s_room_sort >= 0) mm6_weapons_menu_view(s_room_sort);
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "weapon-sort %d", &v) == 1) mm6_weapons_menu_view(v < 0 ? 0 : v);
+        if (sscanf(line, "weapon-sort %d", &v) == 1) { if (s_room_sort < 0) mm6_weapons_menu_view(v < 0 ? 0 : v); }
         else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
-        else if (sscanf(line, "intro-seen %d", &v) == 1) s_intro_seen = v != 0;
+        else if (sscanf(line, "intro-seen %d", &v) == 1) { if (s_room_sort < 0) s_intro_seen = v != 0; }
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
             for (int i = 0; i < 3; ++i) mm6_menu_theme.rgb[i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
@@ -220,7 +232,7 @@ void mm6_save_settings_load(void)
 }
 void mm6_save_settings_store(void)
 {
-    const char *p = settings_path();
+    const char *p = mm6_save_guest() ? NULL : settings_path();
     FILE *f = p ? fopen(p, "w") : NULL;
     if (!f) return;
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
@@ -237,6 +249,7 @@ int mm6_save_intro_seen(void)
     FILE *f = p ? fopen(p, "r") : NULL;
     char line[80];
     int v, seen = 0;
+    if (s_room.on) { if (f) fclose(f); return s_intro_seen; }
     if (!f) return 0;
     while (fgets(line, sizeof line, f)) if (sscanf(line, "intro-seen %d", &v) == 1) seen = v != 0;
     fclose(f);
@@ -257,13 +270,16 @@ static uint8_t sum(const uint8_t *b, int n)
 /* the save's SAVE_BYTES bytes into out (older versions: the missing ones 0); its collected tanks into got (if not NULL, MM6_TANKS_GOT_MAX keys), count in *ngot */
 static int read_slot(int slot, uint8_t out[SAVE_BYTES], uint16_t *got, int *ngot)
 {
-    const char *p = slot_path(slot);
-    if (!p) return 0;
-    FILE *f = fopen(p, "rb");
-    if (!f) return 0;
     uint8_t b[FILE_MAX + 1];
-    size_t n = fread(b, 1, sizeof b, f);
-    fclose(f);
+    size_t n = 0;
+    if (s_room.on) memcpy(b, s_room.slot[slot - 1], n = s_room.len[slot - 1]);
+    else {
+        const char *p = slot_path(slot);
+        FILE *f = p ? fopen(p, "rb") : NULL;
+        if (!f) return 0;
+        n = fread(b, 1, sizeof b, f);
+        fclose(f);
+    }
     if (n < 5 || memcmp(b, "MM6X", 4) || b[4] < 1 || b[4] > VERSION) return 0;
     int count = 0, at = got_at(b[4]);
     if (b[4] > 6) {
@@ -323,6 +339,7 @@ static long slot_mtime(const char *p) { struct stat st; return p && !stat(p, &st
 #endif
 int mm6_save_newest(void)
 {
+    if (s_room.on) return s_room.newest;
     uint8_t b[SAVE_BYTES];
     long newest = -1;
     int slot = 1;
@@ -333,8 +350,8 @@ int mm6_save_newest(void)
 static uint8_t flip8(uint8_t v) { uint8_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint8_t)((v >> i & 1) << (7 - i)); return r; }
 static void write_save(void)
 {
-    const char *p = path();
-    if (!p) return;
+    const char *p = s_room.on ? NULL : path();
+    if (!p && !s_room.on) return;
     uint8_t b[FILE_MAX];
     uint16_t got[MM6_TANKS_GOT_MAX];
     int count = mm6_tanks_collected(got, MM6_TANKS_GOT_MAX);
@@ -384,8 +401,113 @@ static void write_save(void)
     b[at] = (uint8_t)count;
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
     b[len - 1] = sum(b, (int)len - 1);
-    if (!recomp_atomic_file_store(p, b, len)) fprintf(stderr, "[save] cannot write %s\n", p);
+    if (s_room.on) {
+        const int i = s_slot - 1;
+        memset(s_room.slot[i], 0, FILE_MAX);
+        memcpy(s_room.slot[i], b, len); s_room.len[i] = (uint16_t)len;
+        s_room.newest = (uint8_t)s_slot;
+    } else if (!recomp_atomic_file_store(p, b, len)) fprintf(stderr, "[save] cannot write %s\n", p);
     mm6_stats_saved(s_slot);                                                /* [ST] */
+}
+
+/* [NET] the host's: "weapon order", whether the remix's intro was seen, the slot saved last, then each slot's length (16 bits, low first) and file */
+int mm6_save_room_get(uint8_t *out, int cap)
+{
+    int n = 3;
+    if (cap < 3 + MM6_SAVE_SLOTS * (2 + FILE_MAX)) return -1;
+    out[0] = (uint8_t)mm6_weapons_menu_view(-1); out[1] = (uint8_t)(mm6_save_intro_seen() != 0); out[2] = (uint8_t)mm6_save_newest();
+    for (int i = 1; i <= MM6_SAVE_SLOTS; ++i) {
+        uint8_t b[SAVE_BYTES];
+        size_t len = 0;
+        FILE *f = read_slot(i, b, NULL, NULL) ? fopen(slot_path(i), "rb") : NULL;
+        if (f) { len = fread(out + n + 2, 1, FILE_MAX, f); fclose(f); }
+        out[n] = (uint8_t)len; out[n + 1] = (uint8_t)(len >> 8);
+        n += 2 + (int)len;
+    }
+    return n;
+}
+int mm6_save_room_set(const uint8_t *in, int len, int host)
+{
+    int at = 3;
+    mm6_save_room_end();
+    if (len < 3 || in[2] < 1 || in[2] > MM6_SAVE_SLOTS) return 0;
+    memset(&s_room, 0, sizeof s_room); memset(&s_room_disk, 0, sizeof s_room_disk);
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) {
+        const int n = at + 2 <= len ? in[at] | in[at + 1] << 8 : -1;
+        if (n < 0 || n > FILE_MAX || at + 2 + n > len) return 0;
+        s_room.len[i] = (uint16_t)n;
+        if (n) memcpy(s_room.slot[i], in + at + 2, (size_t)n);
+        s_room_disk.f[i].len = s_room_disk.f[i].disk_len = (uint16_t)n;
+        memcpy(s_room_disk.f[i].now, s_room.slot[i], FILE_MAX); memcpy(s_room_disk.f[i].disk, s_room.slot[i], FILE_MAX);
+        at += 2 + n;
+    }
+    s_room_sort = in[0];
+    s_intro_seen = in[1] != 0;
+    s_room.newest = in[2]; s_room.on = 1; s_room_disk.host = host;
+    return at == len;
+}
+static void room_store(int i)
+{
+    if (s_room_disk.f[i].len == s_room_disk.f[i].disk_len && !memcmp(s_room_disk.f[i].now, s_room_disk.f[i].disk, FILE_MAX)) return;
+    const char *p = slot_path(i + 1);
+    s_room_disk.f[i].disk_len = s_room_disk.f[i].len; memcpy(s_room_disk.f[i].disk, s_room_disk.f[i].now, FILE_MAX);
+    if (p && s_room_disk.f[i].len && !recomp_atomic_file_store(p, s_room_disk.f[i].now, s_room_disk.f[i].len)) fprintf(stderr, "[save] cannot write %s\n", p);
+}
+void mm6_save_room_frame(void)
+{
+    if (!s_room.on || !s_room_disk.host || cyc_mod_isolated()) return;
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) {
+        if (s_room_disk.f[i].len != s_room.len[i] || memcmp(s_room_disk.f[i].now, s_room.slot[i], FILE_MAX)) {
+            s_room_disk.f[i].len = s_room.len[i]; memcpy(s_room_disk.f[i].now, s_room.slot[i], FILE_MAX);
+            s_room_disk.f[i].at = (uint32_t)cyc_ring_frame;
+        } else if ((uint32_t)cyc_ring_frame - s_room_disk.f[i].at >= ROOM_SETTLE) room_store(i);
+    }
+}
+void mm6_save_room_end(void)
+{
+    if (!s_room.on) return;
+    for (int i = 0; s_room_disk.host && i < MM6_SAVE_SLOTS; ++i) room_store(i);
+    memset(&s_room, 0, sizeof s_room);
+    s_intro_seen = 0; s_room_sort = -1;
+    mm6_weapons_menu_view(0);
+    mm6_save_settings_load();
+}
+static int room_get(uint8_t *out, int cap)
+{
+    if (!s_room.on) return 0;
+    int n = 2 + (int)sizeof s_room.len;
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) n += s_room.len[i];
+    if (cap < n) return -1;
+    out[0] = 1; out[1] = s_room.newest;
+    uint8_t *p = out + 2;
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) { *p++ = (uint8_t)s_room.len[i]; *p++ = (uint8_t)(s_room.len[i] >> 8); }
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) { memcpy(p, s_room.slot[i], s_room.len[i]); p += s_room.len[i]; }
+    return n;
+}
+static int room_valid(const uint8_t *in, int len)
+{
+    if (!len) return 1;
+    if (!in || len < 2 + 2 * MM6_SAVE_SLOTS || in[0] != 1 || in[1] < 1 || in[1] > MM6_SAVE_SLOTS) return 0;
+    int n = 2 + 2 * MM6_SAVE_SLOTS;
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) {
+        const int l = in[2 + 2 * i] | in[3 + 2 * i] << 8;
+        if (l > FILE_MAX) return 0;
+        n += l;
+    }
+    return n == len;
+}
+static int room_set(const uint8_t *in, int len)
+{
+    if (!room_valid(in, len)) return 0;
+    if (!s_room.on || !len) return 1;                      /* (a state of a match, loaded without one: this computer's own saves) */
+    s_room.newest = in[1];
+    const uint8_t *p = in + 2 + 2 * MM6_SAVE_SLOTS;
+    for (int i = 0; i < MM6_SAVE_SLOTS; ++i) {
+        s_room.len[i] = (uint16_t)(in[2 + 2 * i] | in[3 + 2 * i] << 8);
+        memset(s_room.slot[i], 0, FILE_MAX);
+        memcpy(s_room.slot[i], p, s_room.len[i]); p += s_room.len[i];
+    }
+    return 1;
 }
 
 /* Write the save now (mm6_wily2.c: a Wily stage reached), when saves are on. */
@@ -495,7 +617,7 @@ static void show_slots(int at)
     for (int n = 1; n <= MM6_SAVE_SLOTS; ++n) {
         if (slot_line(n, lines[n - 1], sizeof lines[0])) {
             used |= 1u << (n - 1);
-            long t = slot_mtime(slot_path(n));
+            long t = s_room.on ? n == s_room.newest : slot_mtime(slot_path(n));
             if (s_slot_continue && t > newest) { newest = t; start = n; }
         } else if (!s_slot_continue && !start) start = n;
     }
@@ -544,6 +666,7 @@ static int on_title_input(uint16_t addr)
     }
     const int rows = s_menu ? 3 : 2, options = rows - 1;
     if (pressed & (PAD_START | PAD_A)) {
+        if (s_row == options && mm6_net_locked()) { W(0x0042, 0); return 0; }   /* (not online: mm6_options.c) */
         title_sfx(0x33);
         if (s_row == options) {
             W(0x0042, 0);
@@ -551,7 +674,7 @@ static int on_title_input(uint16_t addr)
             return 0;
         }
         s_slot_continue = s_menu && s_row == 0;
-        if (!base_path() || (cyc_mod_headless() && !getenv("MM6_SLOT_SCREEN"))) {
+        if ((!s_room.on && !base_path()) || (cyc_mod_headless() && !getenv("MM6_SLOT_SCREEN"))) {
             /* no save file, or a headless run (QA routes): no slot screen; slot MM6_SLOT (default 1) */
             const char *e = getenv("MM6_SLOT");
             s_slot = e && atoi(e) >= 1 && atoi(e) <= MM6_SAVE_SLOTS ? atoi(e) : 1;
@@ -838,4 +961,12 @@ void mm6_save_register(void)
     nes_mod_register_function_entry_plugin("mm6.save.menu-text", 0xC6D7, on_menu_text);
     nes_mod_register_savestate_hook("mm6.save", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.save", ss_valid);
+    nes_mod_register_savestate_hook("mm6.save.room", room_get, room_set);
+    nes_mod_register_savestate_validator("mm6.save.room", room_valid);
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_save)
+{
+    MM6_KEEP("save.menu-armed", s_pw_armed);
+    MM6_KEEP("save.menu-frame", s_pw_frame);
 }

@@ -166,8 +166,8 @@ static int on_result(uint16_t addr)
     }
     if (!mm6_crossover_stage_ready(k + 1)) return 0;
     if (k == C4) {
-        fprintf(stderr, "[wily4] Cossack 4 clear -> %s -> Wily 1\n", mm6_bass_guest() ? "Wily map" : "saucer");
-        next_stage(W1, mm6_bass_guest() ? MM6_SCENE4_WILY_MAP : MM6_SCENE4_SAUCER, 0);   /* [PM] Proto Man: no story, the map */
+        fprintf(stderr, "[wily4] Cossack 4 clear -> %s -> Wily 1\n", mm6_bass_no_story() ? "Wily map" : "saucer");
+        next_stage(W1, mm6_bass_no_story() ? MM6_SCENE4_WILY_MAP : MM6_SCENE4_SAUCER, 0);   /* [PM] Proto Man: no story, the map */
         return 0;
     }
     int nk = k + 1, arg = mm6x_is_cossack4(nk) ? nk - C1 : nk - W1;

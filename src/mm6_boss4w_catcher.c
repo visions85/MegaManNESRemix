@@ -30,6 +30,7 @@
  * the $92 kind (O_PHASE role R_*; aux = MM4 sub-type, timer = anim var3, hp = anim phase, vx / vy as
  * noted per role). The text box is drawn into the layer nametable (CIRAM: machine state). */
 #include "mm6_boss4w.h"
+#include "mm6_coop.h"
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include "mm6_layer4.h"
@@ -87,6 +88,7 @@ static uint8_t hb4(int shape)
 }
 static void pad(uint8_t held, uint8_t pressed)                   /* as mm6_boss3w_machine.c */
 {
+    mm6_coop_script();
     W(0x40, held); W(0x42, pressed); W(0x41, 0); W(0x43, 0);
     W(0x99, held & 0x0F); W(0x9A, pressed & 0x80); W(0x9E, 0);
 }
@@ -228,6 +230,7 @@ static int player_parked(void) { return R(O_BANK) == IDLE_BANK && R(O_CONT_HI) =
 static void park(void)
 {
     int s = find_role(R_CLAW);
+    mm6_coop_keep();
     if (s < 0 || player_parked()) return;
     int cont = R(O_CONT_HI) << 8 | R(O_CONT_LO);
     W(O_VXSUB + s, cont & 0xFF); W(O_VX + s, cont >> 8); W(O_VYSUB + s, 0); W(O_VY + s, R(O_BANK));
@@ -245,6 +248,7 @@ static void unpark(void)
  * (4 down), which state $0C leaves alone while the claw is shut: kept in his (parked) O_VY / O_VYSUB, + = down */
 static void pin_player(const Obj *o)
 {
+    mm6_coop_keep();
     W(O_XPAGE, page_of(o)); W(O_X, loc_x(o));
     W(O_YPAGE, 0); W(O_Y, (loc_y(o) + 0x28) & 0xFF);
     W(O_VXSUB, 0); W(O_VX, 0); W(O_VYSUB, 0); W(O_VY, 4);
@@ -263,6 +267,7 @@ static int player_free(void) { return sr()[SR_PST] == PS_FREE && sr()[SR_GRAB] =
  * state $06 with 6 damage = a one-frame contact object of damage 6 at him (MM6's own hurt and knockback). */
 static void grab_fall(Obj *o)
 {
+    mm6_coop_keep();
     uint8_t *m = sr();
     int32_t y24 = (int32_t)(R(O_Y) << 8 | R(O_YSUB)) + (int32_t)((int8_t)R(O_VY) << 8 | R(O_VYSUB));
     int x, y; player_pos(&x, &y);
@@ -349,7 +354,7 @@ static void talk(Obj *o)                                          /* state $0E (
         if (!(c & 0x80)) { text_put(m[SR_COL], c); m[SR_CUR]++; return; }
         if (c == 0xFD) { m[SR_COL] = 0x84; m[SR_CUR]++; continue; }
         if (c == 0xFE) {
-            if (!(R(0x42) & 0xC0)) { text_put(0xAF, (m[SR_TICK] & 8) ? 0x2F : 0x00); return; }
+            if (!((R(0x42) | mm6_coop_pressed()) & 0xC0)) { text_put(0xAF, (m[SR_TICK] & 8) ? 0x2F : 0x00); return; }
             for (unsigned i = 0; i < 24; ++i) { text_put(0x44 + i, 0); text_put(0x84 + i, 0); }
             text_put(0xAF, 0);
             m[SR_CUR]++; m[SR_COL] = 0x44;
@@ -447,7 +452,7 @@ static void hp_floor_end(Obj *o)                                  /* L_B94C */
     if (o->hp != 1 || !player_free() || (m[SR_FL] & FL_OVER)) return;
     W(0x0642, 0);
     m[SR_FL] |= FL_OVER;
-    if (mm6_bass_guest()) {                                   /* [PM] Proto Man: no rescue scene (no story, as MM9 for
+    if (mm6_bass_no_story()) {                                /* [PM] Proto Man: no rescue scene (no story, as MM9 for
                                                                    * him); the stage ends as at its last message ($8A5B) */
         m[SR_PST] = PS_OUT; m[SR_4F8] = 0;
         b2w_lock_input(0);

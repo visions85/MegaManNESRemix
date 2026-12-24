@@ -51,6 +51,7 @@
 #include "mm6_enemies4x.h"
 #include "cyc_mod.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -78,6 +79,7 @@ static int autoscroll_on(void)
     if (first == last) return 0;
     return page > first || R(0x56) != 0;
 }
+int mm6_set4_scrolling(void) { return autoscroll_on(); }
 int mm6_set4_cam(void)
 {
     s_fake = 0;
@@ -302,4 +304,10 @@ AiFn mm6_set4_ai(uint8_t t);
 AiFn mm6_set4_ai(uint8_t t)
 {
     return t == 0xC3 ? beams : t == 0x5D ? floater : NULL;      /* MM4 ids only the castle places (looked up at install too) */
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_set4)
+{
+    MM6_KEEP("set4.fake", s_fake);
+    MM6_KEEP("set4.real-x", s_realx);
 }

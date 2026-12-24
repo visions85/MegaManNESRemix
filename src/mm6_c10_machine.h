@@ -348,6 +348,7 @@ static void mw_bulb(Obj *o)
     if (!pl_alive() || abs(mx - px(o->x)) > 30 || abs(my + 4 - px(o->y)) > 20) { mw_bulb_open(o); return; }
     o->x += (mx * 256 - o->x) / 4; o->y += ((my + 4) * 256 - o->y) / 4;
     if (R(0x95)) return;                                 /* (hurt: he is knocked away) */
+    mm6_coop_keep();
     W(O_X, o->vx); W(O_XSUB, 0); W(O_Y, o->vy); W(O_YSUB, 0); W(0x05C8, 0); W(0x05B1, 0);
     W(0x40, R(0x40) & 0x70); W(0x42, R(0x42) & 0x70);    /* he can shoot, and no more */
 }

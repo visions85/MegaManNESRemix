@@ -22,6 +22,7 @@
  * controller resets them on its first frame; nothing else on Wily 3 uses the stage RAM). MM4's position of the
  * controller (y sub / px / screen, x px / sub) lives there, as its y is above the screen during the descent. */
 #include "mm6_boss4w.h"
+#include "mm6_coop.h"
 #include "mm6_boss2w.h"
 #include "mm6_layer4.h"
 #include "mm6_music.h"
@@ -252,6 +253,7 @@ static void beam_out(void)                                        /* MM6's telep
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 static void place(Obj *o, int visible)                           /* the MM6 object at MM4's position */
 {

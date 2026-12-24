@@ -11,6 +11,12 @@ int mm6_save_set_path(const char *path);
 /* save slots: slot 1 is that file, slots 2 and 3 add "-2" / "-3" before ".progress" */
 #define MM6_SAVE_SLOTS 3
 const char *mm6_save_slot_path(int slot);   /* its file; NULL without one (a headless run). The stats are beside it */
+/* online: the host's saves, which both play on (mm6_net.c sends them before the first frame) */
+int mm6_save_room_get(unsigned char *out, int cap);          /* the host: its length, -1 no room */
+int mm6_save_room_set(const unsigned char *in, int len, int host);   /* every peer; 0: not readable */
+void mm6_save_room_end(void);
+void mm6_save_room_frame(void);
+int mm6_save_guest(void);                                    /* this player is a guest: nothing of the game goes into files */
 int mm6_save_newest(void);                  /* the slot saved last, 1 without a save */
 void mm6_save_register(void);
 void mm6_save_enable(int on);

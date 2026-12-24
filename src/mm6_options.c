@@ -667,6 +667,7 @@ static int copy_title(void)
 }
 void mm6_options_show(void)
 {
+    if (mm6_net_locked()) return;                /* (it shows this computer's own settings and statistics, in the picture both play on) */
     if (!copy_title()) return;
     index_pages();
     S.open = 1; S.slots = 0; S.game = 0; S.page = PAGE_GAMEPLAY; S.row = 1; S.msg_timer = 0; S.pending_row = -1;
@@ -684,7 +685,7 @@ static void dark(void)
 }
 void mm6_options_show_game(void)
 {
-    if (S.open || !copy_title()) return;
+    if (S.open || mm6_net_locked() || !copy_title()) return;
     index_pages();
     for (int i = 0; i < 256; ++i) S.oam[i] = R(0x0200 + i);
     S.open = 1; S.slots = 0; S.game = 1; S.page = PAGE_MENU; S.msg_timer = 0; S.pending_row = -1; S.capture = 0; S.reread = 0;

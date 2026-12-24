@@ -100,12 +100,13 @@ static int lift10_up(int s)
 }
 /* Wily 5, all of it: 40 % of gravity for Mega Man (the stage's own handler $8010A69C, $80074E40 with $28; $80072540 in the air, $8007265C falling):
  * $19 a frame, not $40, with the same start and the same $700 at most. MM6 has added its $40 when this runs. */
-static void low_gravity10(void)
+static void low_gravity_1(void)
 {
     const int v = (int16_t)(R(O_VX) << 8 | R(O_VXSUB));  /* (his y speed is there) */
     if (!pl_alive() || R(0x94) != 7 || R(0x58) || v >= 0x700) return;
     W(O_VX, (uint8_t)((v - 0x27) >> 8)); W(O_VXSUB, (uint8_t)(v - 0x27));
 }
+static void low_gravity10(void) { MM6_EACH_PLAYER low_gravity_1(); }
 static void block_tick10(int k);                         /* mm6_c10_block.h */
 static void tick_wily3(int k)
 {

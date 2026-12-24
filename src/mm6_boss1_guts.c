@@ -32,6 +32,7 @@
  * stuns a grounded player (MM1 player state 2: 48 frames without control, a 0.E0 hop at its
  * start, drifting 0.125 px/f along his facing). */
 #include "mm6_boss1_shots.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"   /* [B1c] mm6x_mm1_stage */
 
 static const uint8_t k_anims[] = {0x25, 0x2D, 0x2E, 0x30};
@@ -69,6 +70,7 @@ static int player_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80)
  * first free frame: buttons still held are not new presses */
 static void stun_input(int release)
 {
+    if (mm6_coop_stun(release)) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (release) return;
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
@@ -87,14 +89,16 @@ static void quake(Obj *o)
         o->timer = sh - 1;
         int k = (sh & 1) ? (sh >> 1) & 3 : 4;
         shake(k);
-        if (!stun && R(0xAD)) {                               /* a grounded player: state 2 */
-            stun = 48;
+        int hit = 0;
+        if (!stun) MM6_EACH_PLAYER if (R(0xAD)) {             /* a grounded player: state 2 */
+            hit = 1; mm6_coop_stun_add();
             W(0x05C8, 0xFF); W(0x05B1, 0x20); W(0x94, 7); W(0xAD, 0);   /* yvel 0.E0 up */
         }
+        if (hit) stun = 48;
     } else shake(4);
     if (stun) {
         stun_input(--stun == 0);
-        en_push_player(o->stage, (R(O_FLAGS) & 0x40) ? 0x20 : -0x20);
+        MM6_EACH_PLAYER if (mm6_coop_stunned()) en_push_player(o->stage, (R(O_FLAGS) & 0x40) ? 0x20 : -0x20);
     }
     o->aux = stun;
     if (!o->timer && !stun) { shake(4); o->fate = 2; }

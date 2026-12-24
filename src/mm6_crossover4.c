@@ -470,8 +470,8 @@ static void put_row(int row, const uint8_t *c3, int with0, uint8_t c0)
 /* E1 (enemy AIs): Bright's lights-out and Escaroo's BG palette rows.
  * mm6x4_bg_dim: the stage tick asks, every frame, for the BG palette shown minus
  * `amount` (MM4 L_E429: below $00 -> $0F); mm6x4_frame applies it after its own
- * palette work and its "fresh" check accepts the dimmed palette. Transient: no
- * savestate (the tick re-asks every frame from en_stage_ram). */
+ * palette work and its "fresh" check accepts the dimmed palette. In the savestate
+ * record: a frame can end between the ask and mm6x4_frame. */
 static uint8_t s_dim_req, s_dim_last;
 static uint8_t dim_col(uint8_t c, int a) { int v = (c & 0x3F) - a; return v < 0 ? 0x0F : (uint8_t)v; }
 void mm6x4_bg_dim(int k, int amount) { (void)k; s_dim_req = (uint8_t)amount; }
@@ -720,15 +720,18 @@ static int on_split(uint16_t addr)
 /* ---- savestate ------------------------------------------------------------ */
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < (int)sizeof s_rt) return -1;
+    if (cap < (int)sizeof s_rt + 2) return -1;
     memcpy(out, &s_rt, sizeof s_rt);
-    return (int)sizeof s_rt;
+    out[sizeof s_rt] = s_dim_req; out[sizeof s_rt + 1] = s_dim_last;
+    return (int)sizeof s_rt + 2;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof s_rt); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == (int)sizeof s_rt + 2 || len == (int)sizeof s_rt)); }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     if (len) memcpy(&s_rt, in, sizeof s_rt); else memset(&s_rt, 0, sizeof s_rt);
+    s_dim_req = s_dim_last = 0;
+    if (len == (int)sizeof s_rt + 2) { s_dim_req = in[sizeof s_rt]; s_dim_last = in[sizeof s_rt + 1]; }   /* (older states: without) */
     return 1;
 }
 void mm6x4_register(void)

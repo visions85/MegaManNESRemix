@@ -21,6 +21,7 @@
  * shards' speeds are by eye; the arcs leave out the enemy that split the ball. The Copy Robot (wpn_foe) cannot use 59, 61, 62 and
  * 64: their pictures are drawn for Mega Man's side only, or they need his buttons. */
 #include "mm6_weapons_ai.h"
+#include "mm6_coop.h"
 #include "mm6_stats.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
@@ -55,7 +56,7 @@ static int launch(int k, int power, int box, int vx, int vy, int last)
 static int can_fire(int k) { return pressed() && wpn_energy(k) >= 0 && wpn_can_shoot(); }
 static int strike(int t, uint8_t shot)                 /* (as mm6_wpn9.c: a deflecting object gets the hit too; 0 = shielded) */
 {
-    if (t >= 8 && (R(O_CLASS + t) >> 4) == 6) { W(O_INBOX + t, shot); return 0; }
+    if (t >= 8 && (R(O_CLASS + t) >> 4) == 6) { W(O_INBOX + t, shot); mm6_coop_hit(t); return 0; }
     return wpn_hit(t, shot);
 }
 static int killed(int t) { return t >= 8 && (!R(O_TYPE + t) || !R(O_CLASS + t) || R(O_TYPE + t) == 0x17); }

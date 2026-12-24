@@ -9,6 +9,7 @@
  * The Robot Master comes as in his own stage: MM6's intro object $93 in slot 8, his colours, sprites and AI as a guest.
  * QA: MM6_WILY9_MASK=hex rematches won, once; MM6_WILY9_REFIGHT_HP=n their energy; MM6_WILY9_TRACE=1. */
 #include "mm6_wily9h.h"
+#include "mm6_coop.h"
 #include "mm6_wily9.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies.h"
@@ -80,7 +81,7 @@ static void guest(void)                                  /* the stage slot's bos
 }
 static void warp(int page, int x, int feet)
 {
-    S.land = 1; S.lx = (uint8_t)x; S.ly = (uint8_t)(feet + ROW - 12 - 9); S.hp = (uint8_t)(0x80 | R(0x03E5));
+    S.land = 1; S.lx = (uint8_t)x; S.ly = (uint8_t)(feet + ROW - 12 - 9); S.hp = (uint8_t)(0x80 | mm6_coop_warp());
     mm6_wily9_warp(W4, page);
 }
 /* MM6's intro object $93 in slot 8 (3F:FA70), made in an isolated call (mm6_wily4h.c) */
@@ -171,6 +172,19 @@ static void rematch(void)
     default: break;
     }
 }
+static int touch(void)                                   /* this player at a teleporter: 1 */
+{
+    if (!at_hub() || !player_free() || !grounded()) return 0;
+    for (int i = 0; i < NGATE; ++i) {
+        const int dx = R(0x0486) - k_gate[i].x, dy = R(0x04CB) + 12 - (k_gate[i].y + ROW);
+        if (!open_(i) || abs(dx) > 1 || dy < -8 || dy > 24) continue;   /* (the ninth's place is a cell above its platform) */
+        S.gate = (uint8_t)i; S.st = i < 8 ? ST_LAND : ST_NONE;
+        TR("teleporter %d\n", i);
+        warp(k_gate[i].page, k_gate[i].tx, k_gate[i].ty);
+        return 1;
+    }
+    return 0;
+}
 void mm6_wily9h_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
@@ -187,15 +201,7 @@ void mm6_wily9h_frame(void)
     }
     if (S.land && R(0x03A0) == 0x04) { if (S.hp & 0x80) W_(0x03E5, S.hp & 0x7F); S.land = S.hp = 0; }
     if (S.gate < 8 && S.st) { rematch(); return; }
-    if (!at_hub() || R(0x56) || S.land || !player_free() || !grounded()) return;
-    for (int i = 0; i < NGATE; ++i) {
-        const int dx = R(0x0486) - k_gate[i].x, dy = R(0x04CB) + 12 - (k_gate[i].y + ROW);
-        if (!open_(i) || abs(dx) > 1 || dy < -8 || dy > 24) continue;   /* (the ninth's place is a cell above its platform) */
-        S.gate = (uint8_t)i; S.st = i < 8 ? ST_LAND : ST_NONE;
-        TR("teleporter %d\n", i);
-        warp(k_gate[i].page, k_gate[i].tx, k_gate[i].ty);
-        return;
-    }
+    if (R(0x56) == 0 && !S.land) mm6_coop_touch(touch);
 }
 
 static int ss_get(uint8_t *out, int cap)

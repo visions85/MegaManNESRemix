@@ -106,19 +106,18 @@ static int cursor(int n, uint8_t *oam, int cell)            /* stage_select_draw
     }
     return n;
 }
-static int s_shown;                                          /* the cursor's phase when chosen (MM2 stops redrawing it) */
 static int sprites(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, uint8_t *pal)
 {
     (void)p; (void)pal;
     int n = bosses(0, oam, s);                               /* overlays first, the cursor after (OAM $02E0) */
-    s_shown = !(t & 8);
-    return s_shown ? cursor(n, oam, cell) : n;
+    mm6_selkeep.lit = !(t & 8);                              /* (kept when chosen: MM2 stops redrawing it) */
+    return mm6_selkeep.lit ? cursor(n, oam, cell) : n;
 }
 static int choose(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, int *n, uint8_t *pal)
 {
     (void)p;
     *n = bosses(0, oam, s);
-    if (s_shown) *n = cursor(*n, oam, cell);
+    if (mm6_selkeep.lit) *n = cursor(*n, oam, cell);
     if (cell == 4) return 0;                                 /* Wily's castle: MM2 leaves at once */
     if (t == 0) mm6_music_mm2(0x3A);                         /* (the teleport sound, MM2's confirm) */
     if (t >= BLINK) return 0;

@@ -296,11 +296,11 @@ static void ai_flow(Obj *o)
         return;
     }
     const int a = left ? from - x1 : from + x0, e = left ? from - x0 : from + x1;
-    int hx, hy; en_player_pos(&hx, &hy);
+    int hx, hy;
     if (!o->timer) {
         int shot = mm6_wpn_shot_in(50, a, top, e, top + 32);
         if (shot >= 0) { mm6_wpn_shot_end(shot); SFX9(SE9_CONGEAL, 0x3B); o->timer = 181; }
-        else if (pl_alive() && hx + 8 > a + 4 && hx - 8 < e - 4 && hy + HEAD > top + 4 && hy - HEAD < top + 28) W(O_HP, 0x80);   /* MM6 runs his death */
+        else MM6_EACH_PLAYER if (en_player_pos(&hx, &hy), pl_alive() && hx + 8 > a + 4 && hx - 8 < e - 4 && hy + HEAD > top + 4 && hy - HEAD < top + 28) W(O_HP, 0x80);   /* MM6 runs his death */
     } else if (mm6_wpn_shot_in(56, a, top, e, top + 32) >= 0) {
         SFX9(SE9_EXPLOSION, 0x35);
         draw_flow(o, top, page, page, left, 0, 0);

@@ -18,6 +18,7 @@
  * - toad_rain (fixed $CFA1): in sections 1, 2, 3, 7, 8 every sprite is drawn
  *   behind the BG (weather_split_y 1): flags bit $20 on every object. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_crossover4.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -401,6 +402,7 @@ static void draw_block(const Obj *o, int b, int dead)
 }
 static void freeze_player(void)
 {
+    if (mm6_coop_lock()) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
 }
@@ -550,12 +552,8 @@ static void rain(const M4Layout *l, int page)
     }
     m[M_RAIN] = (uint8_t)on;
 }
-void mm6_tick4_toad(void)
+static void current(const M4Layout *l, int page)                               /* the storm or the water on this player */
 {
-    const M4Layout *l = mm6x4_layout(1);
-    int page = R(0x57);
-    if (!l || page < 0 || page >= l->pages) return;
-    rain(l, page);
     if (R(O_TYPE + 0) != 0x04) return;                                         /* Mega Man in control (3 = READY) */
     int x, y; en_player_pos(&x, &y);
     if (l->screen[page] < 8) { en_push_player(TOAD_STAGE, -0x80); return; }
@@ -567,4 +565,12 @@ void mm6_tick4_toad(void)
         if (v > 0x700) v = 0x700;
         W(P_VY, (uint8_t)(v >> 8)); W(P_VYSUB, (uint8_t)v);
     }
+}
+void mm6_tick4_toad(void)
+{
+    const M4Layout *l = mm6x4_layout(1);
+    int page = R(0x57);
+    if (!l || page < 0 || page >= l->pages) return;
+    rain(l, page);
+    MM6_EACH_PLAYER current(l, page);
 }

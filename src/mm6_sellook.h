@@ -55,6 +55,17 @@ typedef struct {
 } SelLook;
 extern const SelLook mm6_sellook1, mm6_sellook2, mm6_sellook3, mm6_sellook4, mm6_sellook5, mm6_sellook9, mm6_sellook10;   /* [MM10] page 10 */
 
+/* what a look remembers from frame to frame (one look at a time; its build starts it): in every save state, but not L's */
+typedef struct {
+    int32_t last;                   /* the cell lit last */
+    uint32_t moved, from;           /* since when; when its flash or glint started */
+    uint8_t lit, pad[3];            /* the cursor's blink phase */
+} SelKeep;
+extern SelKeep mm6_selkeep;
+
+void mm6_sellook9_files(void);       /* reads its files now (online both players must have the same: mm6_net.c) */
+void mm6_sellook10_files(void);
+
 /* helpers for the looks */
 void mm6_sellook_text(SelPic *p, int row, int col, const char *s);            /* letters from p->font, at col */
 void mm6_sellook_text_centred(SelPic *p, int row, int centre, const char *s);  /* centred on column `centre` */

@@ -35,6 +35,7 @@
  * tiles $FE / $FF. The list's $B3 / $B8 objects are deleted by their AI (mm6_wily4h_ai).
  * QA: MM6_WILY4_REFIGHT_HP=n sets each refight boss's hp when it appears; MM6_WILY4_TRACE=1. */
 #include "mm6_wily4h.h"
+#include "mm6_coop.h"
 #include "mm6_set4.h"
 #include "mm6_wily4.h"
 #include "mm6_crossover.h"
@@ -209,7 +210,7 @@ static void beam_out(int page, int x, int y, int sect, int boss)
 {
     S.tpage = (uint8_t)page; S.tx = (uint8_t)x; S.ty = (uint8_t)y; S.tsect = (uint8_t)sect; S.trm = (uint8_t)boss;
     S.beam = 1;
-    S.hp = (uint8_t)(0x80 | R(0x03E5));
+    S.hp = (uint8_t)(0x80 | mm6_coop_warp());
     W_(0x060D, 0); W_(0x0624, 0);
     W_(0x05DF, 0); W_(0x05F6, 0); W_(0x05B1, 0); W_(0x05C8, 0);
     W_(0x0413, 0x92); W_(0x042A, 0x3A);                               /* MM6's teleport out (38:923A) */
@@ -472,6 +473,27 @@ static void list_obj(Obj *o) { o->fate = 2; }
 AiFn mm6_wily4h_ai(uint8_t t);
 AiFn mm6_wily4h_ai(uint8_t t) { return t == 0xB3 || t == 0xB8 ? list_obj : NULL; }
 
+static int touch(void)                                                /* this player on a pad: 1 */
+{
+    if (!page_live(R(0x046F)) || !player_free() || !grounded() || S.land) return 0;
+    int page = R(0x57);
+    Pad p[10];
+    int n = pads(page, p);
+    for (int i = 0; i < n; ++i) {
+        if (!pad_touch(p[i].x, p[i].y)) continue;
+        int sect = p[i].ab < 0 && S.arena == AR_WON && page == S.apage ? S.asect : section_of(page);
+        int ab = p[i].ab >= 0 ? p[i].ab : S.pad == NONE ? 0 : S.pad;
+        int tp, tx, ty, ns, boss;
+        if (!target(sect, ab, &tp, &tx, &ty, &ns, &boss)) continue;
+        if (boss != NONE && !mm6_crossover_stage_ready(16 + boss)) continue;
+        if (p[i].ab >= 0) S.pad = (uint8_t)p[i].ab;
+        if (S.arena == AR_WON) S.arena = AR_LEAVE;
+        W_(0x0486, p[i].x); W_(0x04CB, p[i].y);                          /* snapped to the pad */
+        beam_out(tp, tx, ty, ns, boss);
+        return 1;
+    }
+    return 0;
+}
 void mm6_wily4h_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
@@ -499,22 +521,7 @@ void mm6_wily4h_frame(void)
     if (screen_of(page) == HUB && mask() == 0xFF) hub_exit(page);
     if (S.arena == AR_WON && S.wait) S.wait--;
     if (S.rm < 8 && S.arena != AR_NONE) arena_frame(page);
-    if (!page_live(R(0x046F)) || !player_free() || !grounded() || S.land) return;
-    Pad p[10];
-    int n = pads(page, p);
-    for (int i = 0; i < n; ++i) {
-        if (!pad_touch(p[i].x, p[i].y)) continue;
-        int sect = p[i].ab < 0 && S.arena == AR_WON && page == S.apage ? S.asect : section_of(page);
-        int ab = p[i].ab >= 0 ? p[i].ab : S.pad == NONE ? 0 : S.pad;
-        int tp, tx, ty, ns, boss;
-        if (!target(sect, ab, &tp, &tx, &ty, &ns, &boss)) continue;
-        if (boss != NONE && !mm6_crossover_stage_ready(16 + boss)) continue;
-        if (p[i].ab >= 0) S.pad = (uint8_t)p[i].ab;
-        if (S.arena == AR_WON) S.arena = AR_LEAVE;
-        W_(0x0486, p[i].x); W_(0x04CB, p[i].y);                          /* snapped to the pad */
-        beam_out(tp, tx, ty, ns, boss);
-        return;
-    }
+    mm6_coop_touch(touch);
 }
 
 /* ---- savestate ------------------------------------------------------------------------------ */
@@ -535,6 +542,23 @@ static int ss_set(const uint8_t *in, int len)
     if (s_on && len) body_type();                                       /* (the guest boss too: his intro may start on the next frame) */
     return 1;
 }
+/* What is in force is decided once a frame, for the next: the boss may fall (or the room change) later in that same frame. A state
+ * carries it as it is; ss_set's guess from the loaded frame is only for states from before this record. */
+static int force_get(uint8_t *out, int cap)
+{
+    if (cap < 2) return -1;
+    out[0] = (uint8_t)(s_guest + 2); out[1] = s_quiet != 0;
+    return 2;
+}
+static int force_valid(const uint8_t *in, int len) { return !len || (in && len == 2 && in[0] < MM6X_STAGES + 2 && in[1] <= 1); }
+static int force_set(const uint8_t *in, int len)
+{
+    if (!force_valid(in, len)) return 0;
+    if (!len) return 1;
+    s_guest = in[0] - 2;                                       /* (the slot's bytes: "mm6.crossover.slot", read last) */
+    intro_quiet(in[1]);
+    return 1;
+}
 void mm6_wily4h_enable(int on)
 {
     s_on = on;
@@ -546,5 +570,7 @@ void mm6_wily4h_register(void)
 {
     nes_mod_register_savestate_hook("mm6.wily4h", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.wily4h", ss_valid);
+    nes_mod_register_savestate_hook("mm6.wily4h.force", force_get, force_set);
+    nes_mod_register_savestate_validator("mm6.wily4h.force", force_valid);
     mm6_set4_register();
 }

@@ -28,6 +28,7 @@
  * the rows of the page the camera is on, and leaves a row the page does not use as it is: the page left behind is
  * still in view while a room change scrolls. */
 #include "mm6_crossover9.h"
+#include "mm6_net.h"
 #include "mm6_music10.h"   /* [MM10] */
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
@@ -41,6 +42,7 @@
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -378,6 +380,7 @@ static int load_stage(int s, const char *path)
     int ok = d && !fseek(f, 0, SEEK_SET) && fread(d, 1, (size_t)n, f) == (size_t)n && fnv(d, (size_t)n) == k_route[s].fnv;
     fclose(f);
     if (!ok) { free(d); fprintf(stderr, "[crossover] %s is not Mega Man %d (USA, WiiWare)'s stage file\n", path, s >= MM10 ? 10 : 9); return 0; }
+    mm6_net_file(k_route[s].fnv);
     free(s_file[s]);
     s_file[s] = d; s_size[s] = (uint32_t)n;
     return 1;
@@ -1723,4 +1726,10 @@ void mm6x9_frame(int k)
     /* checkpoints: MM6 restarts at $0684 (0 = the stage start) */
     for (int cp = 0; cp < 2; ++cp)
         if (page == L->cp_trigger[cp] && R(0x0684) < L->cp_start[cp]) { W(0x0684, L->cp_start[cp]); W(0x0685, 0); W(0x0686, 0); }
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_crossover9)
+{
+    MM6_KEEP("x9.lent-page", s_lent_page);
+    MM6_KEEP("x9.lent-rows", s_lent);
 }

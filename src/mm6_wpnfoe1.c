@@ -27,6 +27,7 @@
 #include "mm6_boss1w.h"
 #include "mm6_enemies1x.h"
 #include "cyc_ring.h"
+#include "mm6_keep.h"
 
 /* phase tags: $D1-$D6 = PH | FRAMED? | kind, the beam pieces $A0-$BF = BPH | BFRAMED? | the record's flags (b1_proj's
  * bits, read from the record once at the spawn); FRAMED = run by mm6_wpnfoe1_frame. (Not the copy's $80-$9F pellet,
@@ -388,4 +389,9 @@ int mm6_wpnfoe1_anims(uint8_t *ids, int cap)
     for (int i = 0; i < n; ++i)                                   /* (the zigzag's next anims, until closed) */
         if (ids[i] >= A_BEAM0 && ids[i] < A_BEAM0 + 8) n = add_id(ids, n, cap, en1_rd(5, 0x9B04u + (unsigned)(ids[i] - A_BEAM0)));
     return n;
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_wpnfoe1)
+{
+    MM6_KEEP("foe1.frame-slot", s_frame_slot);
 }

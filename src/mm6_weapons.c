@@ -33,6 +33,7 @@
  * - Damage: shot byte $E0 | n; mm6_enemies.c asks mm6_weapons_mm2_damage for
  *   MM2 enemies and bosses; MM6 Robot Masters / fortress bosses take 1 (read
  *   overrides of their id-E table entries, installed with the crossover). */
+#include "cyc_render.h"
 #include "mm6_weapons.h"
 #include "mm6_stats.h"
 #include "mm6_weak.h"
@@ -54,6 +55,7 @@
 #include "mm6_wily3.h"
 #include "cyc_core.h"
 #include "mod_function_hooks.h"
+#include "mm6_keep.h"
 #include "mod_savestate.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -85,6 +87,7 @@ enum {
 static void poke_tiles(int k);
 static int buster_tiles(void);
 static int mm1_busy(void);
+static uint8_t s_scene;                                  /* the adaptor's screen: 1 from the menu's slide on until it closes */
 static uint8_t s_page, s_saved[9], s_cols[20], s_ncols, s_view, s_swapped, s_pick, s_nat[10], s_oam_y[65];
 /* speeds in free RAM; the kind (+1) and aux in MM6's slot fields $05B1 / $03E5,
  * which the carrier's mover 38:9AF7 and 8FDF never use for the shot itself
@@ -98,7 +101,7 @@ static const uint8_t *s_mm2, *s_mm3, *s_mm4, *s_mm5, *s_mm1;
  * weapon 32 + s5_cur, 0 none), the others' energies, Beat letter plates picked
  * up (bit j = letter j), $0699 kept while a scene reloads gfx (was RAM $06C6,
  * now W5_LIVE), and MM1's Magnet Beam picked up (s1_magnet) */
-#define SHARED_N 36                             /* (33-68) */
+#define SHARED_N MM6_WEAPONS_SHARED /* 36 */                             /* (33-68) */
 static uint8_t s5_cur, s5_en[SHARED_N], s5_letters, s_stash, s1_magnet, s9_won, s10_won;   /* s9_won: [MM9] bosses whose weapon is won, bit = stage slot (mm6_weapons_mm9); s10_won: [MM10]'s (mm6_weapons_mm10) */
 /* MM1 Ice Slasher (savestate): frames each enemy slot 8-$15 stays frozen, and
  * the object type it was frozen as (a new object in the slot is not frozen) */
@@ -182,7 +185,9 @@ static const WpnDef *def_of(int k)
 static int sel(void) { return s_on ? k_of(R(0x0699)) : 0; }
 static int s_tbl_k;
 static void boss_tables(int on);
-int mm6_weapons_selected(void) { return sel(); }
+static void boss_tables_of(int k);
+static void qa_equip(void);
+int mm6_weapons_selected(void) { const int k = mm6_coop_hitter(); return k >= 0 && s_on ? k : sel(); }   /* (co-op: who hit the object that asks) */
 int wpn_sel_k(void) { return sel(); }
 int wpn_cam_x(void) { return R(0x57) << 8 | R(0x56); }
 
@@ -396,6 +401,7 @@ int wpn_frozen(void) { return R(W_FROZEN) != 0; }
  * MM3 Spark Shock: a shock of its second sprite kind ($9D) holds the slot
  * in its Shot.aux frozen (no AI, no hits) while it lives. */
 static int is_plat(int s);
+static void solid_from_above(int s, int on);
 /* an object MM6's shots can hit (class not 0 / 5 / 7 / D), not a platform */
 static int hittable(int t)
 {
@@ -430,6 +436,7 @@ static int rain_freezes(int t)
     m |= bit;
     W(W4_RAIN_HIT, m); W(W4_RAIN_HIT + 1, m >> 8);
     W(O_INBOX + t, 0xE2);
+    mm6_coop_hit(t);
     return 0;
 }
 /* MM1 Ice Slasher: the per-object freeze (05:$A2B1: ent_timer = $FF, the
@@ -453,10 +460,8 @@ static void frz_tick(void)
     for (int i = 0; i < FRZ_N; ++i)
         if (s1_frz[i] && frozen1(8 + i)) --s1_frz[i];
 }
-int mm6_weapons_freezes(int slot)
+static int freezes(int slot)
 {
-    if (!s_on || slot < 8 || slot > 0x15) return 0;
-    if (frozen1(slot)) return 1;
     if (s_mm3 && k_wpn[14].nkinds > 1)
         for (int s = 1; s <= 7; ++s)
             if (is_ours(s) && R(S_KIND + s - 1) - 1 == kind_index(15, 1) && R(S_AUX + s - 1) == slot) return 1;
@@ -467,6 +472,14 @@ int mm6_weapons_freezes(int slot)
     if (f == 2) return !R(O_INBOX + slot) && flash_freezable(slot);   /* hits still land (MM4: damage while frozen) */
     return 0;
 }
+int mm6_weapons_freezes(int slot)
+{
+    if (!s_on || slot < 8 || slot > 0x15) return 0;
+    if (frozen1(slot)) return 1;
+    return mm6_coop_any(freezes, slot);
+}
+static int flash_stop(int unused) { (void)unused; return R(W_FROZEN) == 2; }
+int mm6_weapons_flash_stopped(void) { return s_on && mm6_coop_any(flash_stop, 0); }
 
 /* ---- MM4 helpers ------------------------------------------------------------ */
 /* [B1b] a foe call's only target is Mega Man, as "slot 0": wpn_target / wpn_target_box return 0 when the box
@@ -504,6 +517,7 @@ int wpn_hit(int t, uint8_t shot)
     int c = R(O_CLASS + t) >> 4;
     if (c == 2 || c == 3 || c == 6 || c == 8) { if (!mm6_music_stage_sound(0x27)) SOUND(0x27); return 0; }   /* shields: MM4's tink */
     W(O_INBOX + t, shot);
+    mm6_coop_hit(t);
     return 1;
 }
 int wpn_find(int k, int kind, int phase)
@@ -646,6 +660,7 @@ int wpn_plat_spawn(int k, int x, int y, int right)
         W(O_VXSUB + s, 1); W(0x03FC + s, 0xFF); W(0x03E5 + s, k); W(O_HITBOX + s, 0x4A);
         W(O_FLAGS + s, right ? 0x40 : 0);
         W(O_XPAGE + s, x >> 8); W(O_X + s, x); W(O_Y + s, y); W(O_YPAGE + s, y < 0 ? 0xFF : 0);
+        mm6_coop_plat_made(s);
         return s;
     }
     return -1;
@@ -665,7 +680,8 @@ void wpn_plat_frame(int s, int k, int kind, int anim)
     set_frameset(s, ki, fs);
     W(O_FLAGS + s, (R(O_FLAGS + s) & ~1) | (s_fs_empty[bank_of(ki)][fs] ? 1 : 0));   /* MM2's blank frames */
 }
-void wpn_plat_solid(int s, int on)
+void wpn_plat_solid(int s, int on) { mm6_coop_solid(s, on); solid_from_above(s, on); }
+static void solid_from_above(int s, int on)
 {
     int h = R(O_HITBOX + s);
     int rest = 11 + (h < 0x69 ? s_hbh[h] : 4);                  /* 38:8F96: player half-height 12 + h - 1 */
@@ -723,7 +739,12 @@ static int on_fire(uint16_t addr)
 {
     (void)addr;
     if (mm6_controls_buster_fire()) return 0;                   /* the X buster: MM6's own runs, weapon kept (mm6_host.c) */
+    if (mm6_coop_ready()) qa_equip();
     int k = sel();
+    if (mm6_coop_ready()) {                                     /* (each player's turn) */
+        if (k != s_tbl_k) boss_tables_of(k);
+        if (R(W_FROZEN) == 2 && !wpn_count(23, -1)) W(W_FROZEN, 0);
+    }
     if (!k) {                                                   /* [B1b] MM6's own fire code sees no foe shot */
         for (int s = 1; s <= 7; ++s) if (foe_slot(s)) wpn_kill(s);
         return 0;
@@ -808,7 +829,7 @@ static int on_object(uint16_t addr)
     if (is_plat(s)) {                                           /* Rush, MM2 items */
         int k = R(0x03E5 + s);
         const WpnDef *d = k >= 1 && k <= WPN_COUNT ? def_of(k) : NULL;
-        if (d && d->platform) d->platform(s); else wpn_plat_kill(s);
+        if (d && d->platform) mm6_coop_plat(s, d->platform); else wpn_plat_kill(s);
         return 1;
     }
     if (s >= 8 && s <= 0x15) return mm6_weapons_freezes(s);    /* Time Stopper */
@@ -937,10 +958,12 @@ static void tile_bytes(int k, uint32_t off, int raw, uint8_t out[16])
     if (k_wpn[k - 1].game != 1 || raw) { memcpy(out, src, 16); return; }
     for (int r = 0; r < 8; ++r) { out[r] = src[8 + r]; out[8 + r] = (uint8_t)(src[r] ^ src[8 + r]); }
 }
+static uint8_t *s_tiles_out;                     /* (within one call: poke_tiles writes there, not to CHR-RAM) */
 static void poke_tile(int k, uint32_t off, int raw, uint16_t addr)
 {
     uint8_t t[16];
     tile_bytes(k, off, raw, t);
+    if (s_tiles_out) { memcpy(s_tiles_out + addr - 0x1000, t, 16); return; }
     for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(addr + b), t[b]);
 }
 void wpn_tile_copy(int k, int t, int dst, int on)
@@ -956,15 +979,16 @@ void wpn_tile_copy(int k, int t, int dst, int on)
  * $71-$7F, which poke_tiles overwrites. From mm6_weapons_buster_shot() until
  * no MM6 shot is left in slots 1-7 (and X is let go), the buster's own tiles
  * are put there instead (a crossover shot out meanwhile draws with them). */
-static uint8_t s_buster_tiles;
-void mm6_weapons_buster_shot(void) { if (s_on) s_buster_tiles = 1; }
+static uint8_t s_buster_tiles[2];               /* (each player's) */
+NES_MOD_CONSTRUCTOR(keep_weapons_buster) { MM6_KEEP("weapons.buster-tiles", s_buster_tiles); }
+void mm6_weapons_buster_shot(void) { if (s_on) s_buster_tiles[mm6_coop_seat()] = 1; }
 static int buster_tiles(void)
 {
-    if (!s_buster_tiles) return 0;
+    if (!s_buster_tiles[mm6_coop_seat()]) return 0;
     int out = mm6_controls_buster_held();
     for (int s = 1; s <= 7 && !out; ++s) if (R(O_TYPE + s) && R(O_TYPE + s) != CARRIER) out = 1;
     uint8_t chr[2048];
-    if (!out || !mm6_controls_buster_tiles(chr)) { s_buster_tiles = 0; return 0; }
+    if (!out || !mm6_controls_buster_tiles(chr)) { s_buster_tiles[mm6_coop_seat()] = 0; return 0; }
     for (int b = 0x710; b < 0x800; ++b) cyc_mod_chr_poke((uint16_t)(0x1000 + b), chr[b]);
     return 1;
 }
@@ -979,9 +1003,35 @@ static void poke_tiles(int k)
         for (int t = 0; t < st->n; ++t) poke_tile(k, k_wpn_tset[st->first + t], st->raw, (uint16_t)(0x1710 + 16 * t));
         return;
     }
-    for (int t = 0; t < w->ntiles; ++t)
+    for (int t = 0; t < w->ntiles; ++t) {
+        if (s_tiles_out) { memcpy(s_tiles_out + 0x710 + 16 * t, src_of(k) + w->tile[t], 16); continue; }
         for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1710 + 16 * t + b), src_of(k)[w->tile[t] + b]);
+    }
 }
+/* co-op (mm6_host.c): the tiles of the weapon in use, to CHR-RAM or into out ($1000-$17FF) */
+int mm6_weapons_tiles(uint8_t *out)
+{
+    const int k = sel();
+    if (!k || !src_of(k)) return 1;
+    if (s_buster_tiles[mm6_coop_seat()] && out) return 1;       /* (his X buster's shots are out: its own) */
+    s_tiles_out = out;
+    poke_tiles(k);
+    s_tiles_out = NULL;
+    return 1;
+}
+void mm6_weapons_shared(uint8_t *kept, int load)                /* s5_cur and s5_en: each player has his own */
+{
+    if (load) { s5_cur = kept[0] <= SHARED_N ? kept[0] : 0; memcpy(s5_en, kept + 1, SHARED_N); return; }
+    kept[0] = s5_cur; memcpy(kept + 1, s5_en, SHARED_N);
+}
+int mm6_weapons_plat(int slot) { return s_on && is_plat(slot); }
+void mm6_weapons_solids(uint32_t mask)                          /* before a player moves: solid for him when he is over it */
+{
+    for (int s = 8; s <= 0x15; ++s) if ((mask >> s & 1) && is_plat(s)) solid_from_above(s, 1);
+}
+void mm6_weapons_hitting(int k) { if (s_on && k != s_tbl_k) boss_tables_of(k); }
+int mm6_weapons_draws(void) { const WpnDef *d = s_on && sel() ? def_of(sel()) : NULL; return d && d->draw; }
+void mm6_weapons_draw(void) { if (mm6_weapons_draws()) def_of(sel())->draw(); }
 void wpn_draw_frame(int k, int kind, int anim, int x, int y, int right)
 {
     if (k < 1 || k > WPN_COUNT || !src_of(k) || kind < 0 || kind >= k_wpn[k - 1].nkinds) return;
@@ -995,17 +1045,21 @@ void wpn_draw_frame(int k, int kind, int anim, int x, int y, int right)
         wpn_oam(sx + dx, y + sp->y, sp->tile, sp->attr ^ (right ? 0x40 : 0));
     }
 }
-static int on_frame(uint16_t addr)
+/* QA: MM6_WPN_EQUIP=k (1-68) keeps weapon k equipped while the player is in play (routes
+ * cannot press L / R; owned weapons only: pair it with MM6_WPN_BEATEN); co-op: MM6_WPN_EQUIP2 is player 2's */
+static void qa_equip(void)
 {
-    (void)addr;
-    /* QA: MM6_WPN_EQUIP=k (1-68) keeps weapon k equipped while the player is in play (routes
-     * cannot press L / R; owned weapons only: pair it with MM6_WPN_BEATEN) */
-    const char *eq = s_on ? getenv("MM6_WPN_EQUIP") : NULL;
+    const char *eq = getenv(mm6_coop_seat() ? "MM6_WPN_EQUIP2" : "MM6_WPN_EQUIP");
     if (eq) {
         int qk = atoi(eq);
         if (qk >= 1 && qk <= WPN_COUNT && sel() != qk && R(0x03A0) == 0x04 && !R(W_GET) && en_get(qk) != 0x80)   /* (the weapon-get demo shows its own) */
             mm6_weapons_equip(is_shared(qk) ? 0xA0 + qk - 33 : val_of(qk), 1);   /* VIRT5 (below) */
     }
+}
+static int on_frame(uint16_t addr)
+{
+    (void)addr;
+    if (s_on) qa_equip();
     if (s_on && getenv("MM6_WPN_FULL") && R(0x03A0) == 0x04)    /* QA: owned weapons kept full (routes that fire all fight) */
         for (int qk = 1; qk <= WPN_COUNT; ++qk) if (src_of(qk) && (!is_shared(qk) || qk >= 50) && en_get(qk) != 0x80) en_set(qk, 0x1B);
     int k = sel();
@@ -1061,7 +1115,7 @@ static int on_stage_entry(uint16_t addr)
     for (int k = 1; k <= WPN_COUNT && !keep; ++k) en_set(k, owned_by(beaten, k) ? 0x1B : 0x80);
     if (!keep) mm6_char_mm6_weapons();                           /* [PM] MM6's own weapons the other character won (MM6's refill follows) */
     W(W_FROZEN, 0); s_stash = 0; W(W_GET, 0); W(W4_RAIN_HIT, 0); W(W4_RAIN_HIT + 1, 0); W(W4_RAIN_SHOW, 0);
-    s_page = 0; s_pending = 0; s_ncols = 0; s_swapped = 0; s_pick = 0;
+    s_page = 0; s_pending = 0; s_ncols = 0; s_swapped = 0; s_pick = 0; s_scene = 0;
     memset(s1_frz, 0, sizeof s1_frz);
     f_mask = f_owner = f_proxy = f_new = f_held = 0; memset(f_bank, 0, sizeof f_bank);   /* [B1b] */
     return keep;                                                 /* keep: RTS, MM6's own refill skipped too */
@@ -1088,7 +1142,7 @@ static int on_get_demo(uint16_t addr)
 
 void mm6_weapons_grant(int k)
 {
-    if (s_on && k >= 1 && k <= WPN_COUNT && src_of(k)) en_set(k, 0x1B);
+    if (s_on && k >= 1 && k <= WPN_COUNT && src_of(k)) { en_set(k, 0x1B); mm6_coop_grant(ea(k), is_shared(k) ? k - 32 : 0); }
 }
 
 /* ---- the weapon menu: one strip of columns, scrolled left / right ---------- */
@@ -1354,6 +1408,7 @@ static void draw_labels(void)
 /* MM6's BEAT letter plates (objects type $50 in slots 1-4, drawn over cell 9 while Beat is not owned) are hidden while the
  * cells are not MM6's own: $03B7 bit 0 for MM6's next redraw, and their OAM entries, which are kept to put them back.
  * s_oam_y[0] = the slots hidden here, then the 16 entries. show 2: the menu closes, the objects back but not on the picture */
+NES_MOD_CONSTRUCTOR(keep_weapons_plates) { MM6_KEEP("weapons.plates", s_oam_y); }   /* (from the open to the close: hidden ones are found again after a state is loaded) */
 static int letter(const uint8_t *q) { return q[1] >= 0x23 && q[1] <= 0x2D && q[0] >= 0x8C && q[0] < 0xA0 && q[3] >= 0x90; }   /* $23-$2C one he has, $2D an empty plate */
 static void plates(int show)
 {
@@ -1507,7 +1562,8 @@ static int legacy_flush(void)
 static uint8_t s_still;                                  /* it is on the items side, and the cursor has not moved */
 static uint8_t s_pane;                                   /* the SELECT press is L (1) or R (2) */
 static uint8_t s_was;                                    /* the entry in use when the menu opened */
-static int menu_ok(void) { return s_on && !mm6_coop_ready(); }
+/* co-op: the shared view's menu is the opener's, whose weapons are the live ones; the split views' second pane (mm6_menu.c) knows MM6's own only */
+static int menu_ok(void) { return s_on && !mm6_coop_independent(); }
 /* the weapon a cell of MM6's menu shows (its tank code): 0 = none is there */
 int mm6_weapons_cell(int i) { const int e = cell_entry(i); return e && e != NONE && e < SHOP(0); }
 int mm6_weapons_menu_view(int set) { if (set >= 0) s_mode = (uint8_t)(set < V_COUNT ? set : 0); return s_mode; }
@@ -1515,7 +1571,7 @@ int mm6_weapons_menu_view(int set) { if (set >= 0) s_mode = (uint8_t)(set < V_CO
 int mm6_weapons_menu_strip(Mm6MenuStrip *m)
 {
     static const uint8_t grey[4] = {0x0F, 0x20, 0x10, 0x00};
-    if (!s_ncols || s_page) return 0;
+    if (!s_ncols || s_page || s_scene) return 0;
     const int side = s_view < s_main;
     memset(m, 0, sizeof *m);
     m->from = side ? 0 : s_main; m->to = side ? s_main : s_ncols; m->view = s_view; m->mode = s_mode; m->main = s_main;
@@ -1547,9 +1603,49 @@ void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8]
     label(m->id[c], m->first[c], m->last[c], m->mode, prev ? m->id[c - 1] : -1, prev ? m->first[c - 1] : 0, t);
 }
 int mm6_weapons_menu_open(void) { return s_ncols != 0; }
+/* Rush's adaptor put on (38:965F): the menu slides out to the left, the "MEGA MAN VI" screen (the other nametable) in after
+ * it, and Rush joins him there; START ends it (958E). That screen has MM6's whole tile set (11:9000, gfxset $88), of which
+ * the remix's letters, icons and texts have taken some for the menu: at the start of the slide it gets the ones it shows
+ * back, and the menu loses the cells drawn with those; at the end (96BE) it gets all of them, for the words to come. */
+int mm6_weapons_menu_scene(void) { return s_scene; }
+/* how far the menu has slid out of the picture's line y, px; 256 = all of it */
+int mm6_weapons_menu_slid(int y)
+{
+    if (!s_scene) return 0;
+    const int x = cyc_render_line_scroll_x(y) & 511;
+    return x > 256 ? 256 : x;
+}
+static void scene_tiles(int all)
+{
+    enum { NT = 0x3C0, CLEAR = 0x00, BORDER = 0x10 };
+    size_t len = 0, clen = 0;
+    const uint8_t *chr = cyc_chr_ram(&len), *ci = cyc_ppu_ciram(&clen);
+    uint8_t shown[256] = {0};
+    if (!chr || len < 0x1000 || !ci || clen < 0x800) return;
+    for (int i = 0; i < NT; ++i) shown[ci[0x400 + i]] = 1;
+    for (int t = 0; t < 256; ++t) {
+        uint8_t own[16];
+        for (int b = 0; b < 16; ++b) own[b] = (uint8_t)mm6_controls_prg(0x11, 0x9000u + 16u * (unsigned)t + (unsigned)b);
+        if ((!all && !shown[t]) || !memcmp(chr + t * 16, own, 16)) continue;
+        for (int i = 0; i < NT && !all; ++i) {
+            if (ci[i] != t) continue;
+            const uint8_t none = i >= 27 * 32 ? BORDER : CLEAR;   /* (the lines under the boxes) */
+            cyc_mod_ciram_upload((size_t)i, &none, 1);
+        }
+        for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(t * 16 + b), own[b]);
+    }
+}
+static int on_menu_scene(uint16_t addr)
+{
+    if (cyc_mod_isolated()) return 0;
+    if (addr == 0x965F) s_scene = 1;
+    scene_tiles(addr != 0x965F);
+    return 0;
+}
 static int on_menu_open(uint16_t addr)
 {
     (void)addr;
+    if (!cyc_mod_isolated()) s_scene = 0;
     if (!menu_ok()) return 0;
     W(W_FROZEN, 0); W(W_COUNTER, 0);
     for (int s = 8; s <= 0x15; ++s) if (is_rush_plat(s)) wpn_plat_kill(s);   /* (924D removed him already) */
@@ -1725,7 +1821,7 @@ static int on_menu_move(uint16_t addr)
 static int on_menu_close(uint16_t addr)
 {
     (void)addr;
-    if (!menu_ok()) return 0;
+    if (!menu_ok() && !s_ncols) return 0;                     /* (a view chosen while it was open: closed as it was opened) */
     W(W_COUNTER, 0);
     int lk = legacy_flush();
     if (!s_ncols) return 0;
@@ -1741,6 +1837,7 @@ static int on_menu_close(uint16_t addr)
 static int on_menu_closed(uint16_t addr)
 {
     (void)addr;
+    if (!cyc_mod_isolated()) s_scene = 0;                      /* (faded out by now) */
     int k = s_pending;
     if (!s_on || !k) return 0;
     s_pending = 0;
@@ -1771,7 +1868,7 @@ static const uint32_t k_enemy_tbl[9] = {0x3E998, 0x3EA14, 0x3EA8C, 0x3EB04, 0x3E
 static const uint32_t k_boss_tbl[9] = {0x2E942, 0x2E950, 0x2E95E, 0x2E96C, 0x2E97A, 0x2E988, 0, 0x2E9A4, 0x2E996};
 int mm6_weapons_mm2_damage(int mm2_type, int boss, uint8_t shot)
 {
-    int k = sel();
+    int k = mm6_weapons_selected();
     if (!k || k > 8 || !s_mm2 || (shot >> 4) != 0xE) return -1;
     if (k == 6) return 0;                                       /* Time Stopper: no shots */
     if (boss >= 0) {
@@ -1804,7 +1901,7 @@ int wpn3_damage(int k, int mm3_type)
 }
 int mm6_weapons_mm3_damage(int mm3_type, uint8_t shot)
 {
-    int k = sel();
+    int k = mm6_weapons_selected();
     if (k < 9 || k > 19 || (shot >> 4) != 0xE) return -1;
     return wpn3_damage(k, mm3_type);
 }
@@ -1812,7 +1909,7 @@ int mm6_weapons_mm3_damage(int mm3_type, uint8_t shot)
 int mm6_weapons_mm3_index(void)
 {
     static const int8_t k_idx[11] = {2, 4, 1, 3, 5, 6, 7, 8, 0, 0, 0};
-    int k = sel();
+    int k = mm6_weapons_selected();
     return k >= 9 && k <= 19 ? k_idx[k - 9] : -1;
 }
 
@@ -1820,7 +1917,7 @@ int mm6_weapons_mm3_index(void)
 static const uint8_t k_mm4_id[10] = {0xC, 0x4, 0x9, 0xB, 0x8, 0xA, 0x7, 0xD, 0x5, 0x6};   /* weapons 23-32 */
 int mm6_weapons_mm4_index(void)
 {
-    int k = sel();
+    int k = mm6_weapons_selected();
     return k >= 23 && k <= 32 ? k_mm4_id[k - 23] : -1;
 }
 int mm6_weapons_mm4_damage(int mm4_type, uint8_t shot)
@@ -1837,7 +1934,7 @@ int mm6_weapons_mm4_damage(int mm4_type, uint8_t shot)
 static const int8_t k_mm5_id[10] = {7, 1, 6, 2, 9, 8, 4, 3, 5, 0xC};   /* weapons 33-42 */
 int mm6_weapons_mm5_index(void)
 {
-    int k = sel();
+    int k = mm6_weapons_selected();
     return is5(k) ? k_mm5_id[k - 33] : -1;
 }
 int wpn5_tbl(int id, int t)
@@ -1857,9 +1954,10 @@ int mm6_weapons_mm5_damage(int mm5_type, uint8_t shot)
     int v = wpn5_tbl(id, mm5_type);
     return v < 0 ? 0 : v;
 }
+static int gravity_held(int unused) { (void)unused; return sel() == 33 && wpn_count(33, -1) > 0; }
 int mm6_weapons_mm5_gravity_kill(int slot)
 {
-    return slot >= 8 && slot <= 0x15 && sel() == 33 && wpn_count(33, -1) > 0;
+    return slot >= 8 && slot <= 0x15 && mm6_coop_any(gravity_held, 0);
 }
 int mm6_weapons_mm1_magnet(void) { return s1_magnet; }
 void mm6_weapons_mm1_set_magnet(int on) { s1_magnet = on ? 1 : 0; }
@@ -1885,7 +1983,7 @@ int mm6_weapons_mm1_tbl(int id, int mm1_type)
 int mm6_weapons_mm1_index(void)
 {
     static const int8_t k_id[7] = {1, 6, 2, 3, 4, 5, 7};   /* weapons 43-49 */
-    int k = sel();
+    int k = mm6_weapons_selected();
     return k >= MM6_WEAPONS_MM1_FIRST && k <= 49 ? k_id[k - MM6_WEAPONS_MM1_FIRST] : -1;
 }
 int mm6_weapons_mm1_damage(int mm1_type, uint8_t shot)
@@ -2120,7 +2218,7 @@ static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     reset5();
-    s_ncols = s_view = s_swapped = s_pick = 0; memset(s_nat, 0, sizeof s_nat); memset(s_oam_y, 0, sizeof s_oam_y);
+    s_ncols = s_view = s_swapped = s_pick = 0; memset(s_nat, 0, sizeof s_nat);
     if (!len) { s_page = s_pending = 0; memset(s_saved, 0, 9); return 1; }
     s_page = in[0]; s_pending = in[1]; memcpy(s_saved, in + 2, 9);
     if (len >= 24) { s_stash = in[11]; s5_cur = in[12]; memcpy(s5_en, in + 13, 10); s5_letters = in[23]; }
@@ -2136,22 +2234,23 @@ static int ss_set(const uint8_t *in, int len)
     if (len >= SS_LEN112) memcpy(s5_en + 26, in + SS_LEN105, (size_t)(len - SS_LEN105));
     s_main = 0;                                                /* a state from before the views: its strip, by game */
     for (int c = 0; c < s_ncols; ++c) { s_colid[c] = s_cols[c]; memcpy(s_strip[c], k_strip[s_cols[c]], 5); }
+    mm6_coop_loaded();                                         /* ("mm6.coop" is read before this one) */
     return 1;
 }
 /* the views: which one; while the menu is open its strip */
 static int strip_get(uint8_t *out, int cap)
 {
-    if (!s_mode && !s_ncols) return 0;
+    if (!s_mode && !s_ncols && !s_scene) return 0;
     const int len = 5 + 6 * s_ncols;
     if (cap < len) return -1;
-    out[0] = (uint8_t)(s_mode | s_still << 4 | s_pane << 5); out[1] = s_ncols; out[2] = s_view; out[3] = s_main; out[4] = s_was;
+    out[0] = (uint8_t)(s_mode | s_still << 4 | s_pane << 5 | s_scene << 7); out[1] = s_ncols; out[2] = s_view; out[3] = s_main; out[4] = s_was;
     for (int c = 0; c < s_ncols; ++c) { out[5 + 6 * c] = s_colid[c]; memcpy(out + 6 + 6 * c, s_strip[c], 5); }
     return len;
 }
 static int strip_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len < 5 || (in[0] & 15) >= V_COUNT || in[0] > 0x72 || in[1] > COLS_MAX || len != 5 + 6 * in[1] || in[3] > in[1] || (in[1] && in[2] + 1 >= in[1])) return 0;
+    if (!in || len < 5 || (in[0] & 15) >= V_COUNT || (in[0] & 0x7F) > 0x72 || in[1] > COLS_MAX || len != 5 + 6 * in[1] || in[3] > in[1] || (in[1] && in[2] + 1 >= in[1])) return 0;
     for (int i = 5; i < len; ++i) {
         const int v = in[i];
         if ((i - 5) % 6 == 0 ? v >= NCOLS && v != COL_SHOP && v != COL_SHOP + 1 && v != 255 : v > WPN_COUNT && v != NONE && !(v >= NAT(0) && v <= NAT(9)) && !(v >= SHOP(0) && v < SHOP(MM6_ITEMS_N))) return 0;
@@ -2161,7 +2260,7 @@ static int strip_valid(const uint8_t *in, int len)
 static int strip_set(const uint8_t *in, int len)              /* (registered after "mm6.weapons": read after it) */
 {
     if (!strip_valid(in, len)) return 0;
-    s_mode = len ? in[0] & 15 : 0; s_still = len ? in[0] >> 4 & 1 : 0; s_pane = len ? in[0] >> 5 : 0;
+    s_mode = len ? in[0] & 15 : 0; s_still = len ? in[0] >> 4 & 1 : 0; s_pane = len ? in[0] >> 5 & 3 : 0; s_scene = len ? in[0] >> 7 : 0;
     if (!len || !in[1]) return 1;
     s_ncols = in[1]; s_view = in[2]; s_main = in[3]; s_was = in[4];
     for (int c = 0; c < s_ncols; ++c) { s_colid[c] = in[5 + 6 * c]; memcpy(s_strip[c], in + 6 + 6 * c, 5); }
@@ -2170,32 +2269,54 @@ static int strip_set(const uint8_t *in, int len)              /* (registered aft
 
 /* ---- enable / register ----------------------------------------------------- */
 static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.palette", "mm6.wpn.frame",
-    "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed",
+    "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
     "mm6.wpn.scene", "mm6.wpn.scene-end", "mm6.wpn.get-demo",
-    "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.draw", "mm6.wpn.sprites"};
+    "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.fort-hit", "mm6.wpn.draw", "mm6.wpn.sprites"};
 /* MM6's own bosses read damage by weapon id from tables with no sane id-E
  * entry: Robot Masters 31:9A45 + 16 * boss ($FF = 15) and the fortress
- * bosses 3F:EFE0 + 8 * id (past the end). The entry replaces the hit's inbox
+ * bosses 3F:EFE0 + 8 * id. The Robot Masters' entry replaces the hit's inbox
  * byte, whose low nibble is the damage (31:99F2): crossover weapons do 1, a
  * Robot Master's weakness-chart pick its themed damage (mm6_weak.c), set from
- * the selected weapon (s_tbl_k: the weapon the entries are set for). */
-static int s_tbl_k = -1;
-static void boss_tables(int on)
+ * the selected weapon (s_tbl_k: the weapon the entries are set for).
+ * The fortress table's would be past its end, F050-F057: those bytes are Beat's
+ * hover offsets (38:9F10) and the stage select's banks (3F:F0DC), so they stay as
+ * they are, and the hit says id 1, whose damage MM6 takes from the hit (on_fort_hit). */
+static int on_fort_hit(uint16_t addr)                          /* 3F:EF62, X = 8: LDA $056C,X, a fortress boss's inbox */
 {
-    int k = on ? sel() : -1;
-    for (int i = 0; i < 16; ++i) {
-        unsigned bank = i < 8 ? 0x31 : 0x3F, addr = i < 8 ? 0x9A45 + 16 * i + 0xE : 0xEFE0 + 0xE * 8 + (i - 8);
-        uint32_t off = bank * 0x2000u + (addr & 0x1FFFu);
+    (void)addr;
+    if (!cyc_mod_isolated() && R(0x51) >= 8 && R(0x056C + 8) >> 4 == 0xE) W(0x056C + 8, 0x11);
+    return 0;
+}
+static int s_tbl_k = -1;
+static void boss_tables(int on) { boss_tables_of(on ? sel() : -1); }
+static void boss_tables_of(int k)
+{
+    const int on = k >= 0;
+    if (on && !mm6_controls_cart()) { s_tbl_k = -2; return; }   /* power-on: MM6's bytes are not there to compare yet; on_frame() sets them */
+    for (int i = 0; i < 8; ++i) {
+        const unsigned addr = 0x9A45 + 16 * i + 0xE;
+        const uint32_t off = 0x31 * 0x2000u + (addr & 0x1FFFu);
         cyc_mod_remove_prg_read_override(off);
-        if (on) cyc_mod_set_prg_read_override(off, (uint8_t)mm6_controls_prg(bank, addr), i < 8 ? mm6_weak_mm6_entry(i, k) : 0xE1);
+        if (on) cyc_mod_set_prg_read_override(off, (uint8_t)mm6_controls_prg(0x31, addr), mm6_weak_mm6_entry(i, k));
     }
     s_tbl_k = k;
+}
+/* whose damage the tables have, exactly: the entries are in no state themselves */
+static int tables_get(uint8_t *out, int cap) { if (cap < 1) return -1; out[0] = (uint8_t)(s_tbl_k + 2); return 1; }
+static int tables_valid(const uint8_t *in, int len) { return !len || (in && len == 1 && in[0] <= WPN_COUNT + 2); }
+static int tables_set(const uint8_t *in, int len)
+{
+    if (!tables_valid(in, len)) return 0;
+    const int k = len ? in[0] - 2 : -1;                         /* (an older state: on_frame() sets them) */
+    if (k != s_tbl_k) boss_tables_of(k);
+    if (k == -2) s_tbl_k = k;
+    return 1;
 }
 void mm6_weapons_enable(int on)
 {
     f_mask = f_owner = f_proxy = f_new = f_held = 0; memset(f_bank, 0, sizeof f_bank);   /* [B1b] */
     s_on = on && s_built;
-    s_page = s_pending = 0; s_ncols = s_swapped = s_pick = 0;
+    s_page = s_pending = 0; s_ncols = s_swapped = s_pick = 0; s_scene = 0;
     reset5();
     boss_tables(s_on);
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], s_on);
@@ -2212,9 +2333,12 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-forms", 0x9397, on_menu_forms);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-close", 0x958E, on_menu_close);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-closed", 0x95F8, on_menu_closed);
+    nes_mod_register_function_entry_plugin("mm6.wpn.menu-scene", 0x965F, on_menu_scene);
+    nes_mod_register_function_entry_plugin("mm6.wpn.menu-scene-in", 0x96BE, on_menu_scene);
     nes_mod_register_function_entry_plugin("mm6.wpn.get-demo", 0xBE42, on_get_demo);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-block", 0x924D, on_menu_block);
     nes_mod_register_function_entry_plugin("mm6.wpn.tough-hit", 0xEAB3, on_tough_hit);
+    nes_mod_register_function_entry_plugin("mm6.wpn.fort-hit", 0xEF62, on_fort_hit);
     nes_mod_register_function_entry_plugin("mm6.wpn.draw", 0xE1DD, on_draw);
     nes_mod_register_function_entry_plugin("mm6.wpn.sprites", 0xE1E1, on_draw);
     nes_mod_register_function_entry_plugin("mm6.wpn.scene", 0x9AC4, on_scene);
@@ -2223,6 +2347,8 @@ void mm6_weapons_register(void)
     nes_mod_register_savestate_validator("mm6.weapons", ss_valid);
     nes_mod_register_savestate_hook("mm6.menu-strip", strip_get, strip_set);
     nes_mod_register_savestate_validator("mm6.menu-strip", strip_valid);
+    nes_mod_register_savestate_hook("mm6.weapons.tables", tables_get, tables_set);
+    nes_mod_register_savestate_validator("mm6.weapons.tables", tables_valid);
     nes_mod_register_savestate_hook("mm6.wpnfoe", foe_ss_get, foe_ss_set);   /* [B1b] */
     nes_mod_register_savestate_validator("mm6.wpnfoe", foe_ss_valid);
 }

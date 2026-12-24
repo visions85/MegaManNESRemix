@@ -12,6 +12,7 @@
  * QA: MM6_ENDN_GAME=7 any stage picked starts it; MM6_ENDS_OPEN=1 every Endless is open; MM6_ENDS_SEED=n; MM6_ENDS_FIRST=g.e the first segment (past
  * the segments: the arenas); MM6_ENDS_BOSSES=1 arenas only; MM6_ENDS_TRACE=1. The modules' own (MM6_ENDN_*, MM6_END9_*, MM6_END10_*) work too. */
 #include "mm6_endsup.h"
+#include "mm6_net.h"
 #include "mm6_endnes.h"
 #include "mm6_stats.h"
 #include "mm6_end9.h"
@@ -149,7 +150,7 @@ int mm6_endsup_start(void)
     S.count = 0; S.stages = 0;
     S.lives = R(0x00A9);
     const char *q = QA("SEED"), *first = QA("FIRST");
-    S.rnd = q ? (uint32_t)strtoul(q, NULL, 0) : (uint32_t)time(NULL) ^ (uint32_t)R(0x92) << 16;
+    S.rnd = q ? (uint32_t)strtoul(q, NULL, 0) : mm6_net_clock() ^ (uint32_t)R(0x92) << 16;
     TR("a run starts (seed %08X, %d games)\n", (unsigned)S.rnd, mm6_endsup_total());
     choose();
     if (first && strchr(first, '.')) {

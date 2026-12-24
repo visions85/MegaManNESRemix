@@ -12,6 +12,7 @@
  *     $0468 = 255 counted down (0A:$A2A4), then once player state is 0: state $18 with $0468 = 255
  *     (1B:$8AE4: lands, music $11, counts it down), castle bit, state $10 (teleport out). */
 #include "mm6_boss5w.h"
+#include "mm6_coop.h"
 #include "mm6_boss4w.h"
 #include "mm6_boss2w.h"
 #include "mm6_weapons.h"
@@ -302,6 +303,7 @@ static void beam_out(void)                                        /* MM6's telep
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 void b5w_boss_death(Obj *o)
 {

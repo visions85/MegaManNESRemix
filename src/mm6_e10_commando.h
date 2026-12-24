@@ -522,7 +522,7 @@ static void tick_commando(int k)
     uint8_t *m = sram();
     const int dir = storm10();
     if (!en_player_placed()) mm6_crossover_unswitch_group(k, M9_SW_PIT);   /* a restart: MM10 loads its map again */
-    if (dir && pl_alive() && !R(0x58)) en_push_player(k, dir * 0x100);
+    if (dir && pl_alive() && !R(0x58)) MM6_EACH_PLAYER en_push_player(k, dir * 0x100);
     if (m[CM_TINT]) {
         int change = 0;
         const int hue = 7;

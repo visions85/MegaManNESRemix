@@ -18,8 +18,8 @@ This is a free fan project that runs as its own program on your computer. It con
 - **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
 - **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.
   Play every Endless to unlock **Super Endless**, which mixes all the games.
-- **Two players**, on one screen, in split screen or online. This comes from the Mega Man 6 project the remix grew from, and hasn't been
-  tested much in the other games' stages.
+- **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save, and you
+  both need the same Mega Man 9 and 10 files, or none.
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
 

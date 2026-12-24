@@ -39,6 +39,7 @@
  *
  * State: en_stage_ram() bytes 5-11 (savestates; cleared while the player is not placed). */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_proto.h"
@@ -94,6 +95,7 @@ void mm6_train5_start(int x, int y)
     int vy = (int16_t)(R(0x05C8) << 8 | R(0x05B1));      /* MM6's y speed, + = down */
     if (vy < -0x700) vy = -0x700;
     r[TR_PHASE] = TR_FALL; r[TR_TIMER] = 0; r[TR_YS] = 0;
+    mm6_coop_lead();                                     /* co-op: he leads; his partner comes with the scroll */
     r[TR_VY] = (uint8_t)(vy >> 8); r[TR_VYS] = (uint8_t)vy;
     r[TR_FACE] = (R(O_FLAGS) >> 6) & 1;
     r[TR_PAGE] = R(0x57);
@@ -104,6 +106,7 @@ void mm6_train5_start(int x, int y)
 static void hold_input(void)
 {
     W(0x40, 0); W(0x42, 0);                               /* player 1: held, new */
+    mm6_coop_mute();
 }
 static void put_y(int y) { W(O_YPAGE, 0); W(O_Y, y); W(O_YSUB, 0); }
 
@@ -124,6 +127,7 @@ void mm6_train5_tick(void)
     if (!en_mm5()) return;
     if (!en_player_placed()) { r[TR_PHASE] = TR_OFF; return; }
     if (r[TR_PHASE] == TR_OFF) { keep_palette(); return; }
+    if (mm6_coop_leading()) return;
     if (R(O_HP) & 0x80) {                                 /* killed (a shot during the fall): MM6's death */
         if (R(0x57) != r[TR_PAGE]) mm6x5_bg_set(CHARGE, drop_pal(), 0xF0);   /* already below */
         r[TR_PHASE] = TR_OFF;

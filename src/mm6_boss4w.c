@@ -12,11 +12,13 @@
  *   - victory handler $29 (bank $35 $A8EE) and player state $0B (bank $3C $87A7: fortress stages
  *     teleport out once the $0148 = $FF wait ends and he stands). */
 #include "mm6_boss4w.h"
+#include "mm6_coop.h"
 #include "mm6_boss2w.h"
 #include "mm6_weapons.h"
 #include "mm6_weak.h"
 #include "mm6_music.h"
 #include "cyc_ring.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -245,6 +247,7 @@ static void beam_out(void)                                        /* MM6's telep
     W(0x060D, 0); W(0x0624, 0);
     W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     W(O_CONT_HI, 0x92); W(O_CONT_LO, air ? 0x08 : 0x3A);
+    mm6_coop_lead();
 }
 int b4w_dying(Obj *o)
 {
@@ -309,4 +312,9 @@ void mm6_boss4w_frame(int k)
     if (k == MM6X_MM4X_FIRST + 5) b4w_tako_frame(k);              /* [W4a] */
     if (k == MM6X_MM4X_FIRST + 2) b4w_roach_frame(k);             /* [K4b] */
     if (k == MM6X_MM4X_FIRST + 3) b4w_catcher_frame(k);           /* [K4b] */
+}
+/* (in every save state: mm6_keep.h) */
+NES_MOD_CONSTRUCTOR(keep_mm6_boss4w)
+{
+    MM6_KEEP("b4w.moved", s_moved_frame);
 }

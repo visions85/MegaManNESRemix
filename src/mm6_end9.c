@@ -16,6 +16,9 @@
  * State: savestate record "mm6.end9"; the record in save version 21.
  * QA: MM6_END9_SEED=n the random numbers' start; MM6_END9_WARP=n take the teleporter n frames into each stage (MM6_END9_STAGES=m: die in the m-th); MM6_END9_BOSS_HP=n an arena's Robot Master's energy; MM6_END9_LEVEL=n the level; MM6_END9_TRACE=1. */
 #include "mm6_end9.h"
+#include "mm6_net.h"
+#include "mm6_keep.h"
+#include "mm6_coop.h"
 #include "mm6_stats.h"
 #include "mm6_endsup.h"
 #include "mm6_crossover.h"
@@ -92,6 +95,7 @@ static struct {
 } S;
 #define SS_VERSION 1
 static int s_on, s_guest = -1;
+NES_MOD_CONSTRUCTOR(keep_guest) { MM6_KEEP(TAG ".guest", s_guest); }   /* (what the slot has: "mm6.crossover.slot" puts it back) */
 static int trace(void) { static int t = -1; if (t < 0) t = QA("TRACE") != NULL; return t; }
 #define TR(...) do { if (trace()) fprintf(stderr, "[" TAG "] " __VA_ARGS__); } while (0)
 static int cur(void) { return mm6_crossover_current(); }
@@ -138,7 +142,7 @@ static void begin_run(int first)
     S.last_seg = S.last_boss = NONE;
     memset(S.recent, 0xFF, sizeof S.recent);
     const char *e = QA("SEED");
-    S.rnd = e ? (uint32_t)strtoul(e, NULL, 0) : (uint32_t)time(NULL) ^ (uint32_t)R(0x92) << 16;
+    S.rnd = e ? (uint32_t)strtoul(e, NULL, 0) : mm6_net_clock() ^ (uint32_t)R(0x92) << 16;
     if (first < 0) first = choose();                     /* MM9's start ($800722E0): a segment */
     else if (first < SEGS) { S.last_seg = (uint8_t)first; S.seg_mask[first >> 3] |= (uint8_t)(1u << (first & 7)); S.segs = 1; }
     S.run = 1; S.next = (uint8_t)first;
@@ -296,12 +300,15 @@ static void end_run(const char *why)
 }
 void mm6_end9_leave(void) { if (S.run) end_run("left"); }
 /* QA: _TOUR=n[.page]: with _WARP, not a run but every page of every stage from n on, one after another (a death goes on too). Its page, -1 none */
+static int s_tour = -2;
+NES_MOD_CONSTRUCTOR(keep_tour) { MM6_KEEP(TAG ".tour", s_tour); }   /* (a test online steps back too) */
 static int tour(int step)
 {
-    static int at = -2;
+    int at = s_tour;
     if (at == -2) { const char *q = QA("TOUR"); at = q ? atoi(q) * 8 + (strchr(q, '.') ? atoi(strchr(q, '.') + 1) : 0) : -1; }
     if (at >= 0 && step && (at & 7) == (int)strlen(END_OF(at >> 3)->way)) at = ((at >> 3) + 1) % (SEGS + ARENAS) * 8;
     else if (at >= 0 && step) ++at;
+    s_tour = at;
     if (at >= 0) S.next = (uint8_t)(at >> 3);
     return at < 0 ? -1 : at & 7;
 }
@@ -361,6 +368,13 @@ void mm6_end9_stage_begin(void)
     TR("stage %d loads (count %u, level %u, boss %u/8, segment %u/5)\n", e, S.count, S.level, S.bosses, S.segs);
 }
 static int player_free(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x04 && R(0x04B4) == 0 && hp && !(hp & 0x80); }
+static int touch(void)                                   /* this player at the teleporter: 1 */
+{
+    const int e = here();
+    if (R(0x046F) != last_page(e) || !player_free()) return 0;
+    const int dx = R(0x0486) - k_gate[e].x, dy = R(0x04CB) + 12 - (k_gate[e].y + ROW);
+    return abs(dx) <= 10 && dy >= -24 && dy <= 16;
+}
 void mm6_end9_frame(void)
 {
     if (cyc_mod_isolated()) return;
@@ -398,12 +412,10 @@ void mm6_end9_frame(void)
     if (qa_end < 0) { const char *q = QA("STAGES"); qa_end = q ? atoi(q) : 0; }
     if (qa > 0 && S.frames >= qa && qa_end > 0 && S.stages >= qa_end) { S.live = 0; W_(0xF0, 2); return; }   /* QA: a death */
     if (!(qa > 0 && S.frames >= qa)) {
-        if (page != last_page(e) || !player_free()) return;
-        const int dx = R(0x0486) - k_gate[e].x, dy = R(0x04CB) + 12 - (k_gate[e].y + ROW);
-        if (abs(dx) > 10 || dy < -24 || dy > 16) return;
+        if (!mm6_coop_touch(touch)) return;
     }
     if (!mm6_endsup_run()) S.next = (uint8_t)choose();   /* ([ES] chooses in mm6_end9_result) */
-    S.hp = (uint8_t)(0x80 | R(0x03E5));
+    S.hp = (uint8_t)(0x80 | mm6_coop_warp());
     S.live = 0; S.warp = 1;
     W_(0xF0, 2);                                         /* MM6's death exit: CD4C loads at page $0684, no life lost */
     TR("stage %d: teleporter at %d,%d -> %d\n", e, R(0x0486), R(0x04CB), S.next);

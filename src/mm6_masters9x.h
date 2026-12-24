@@ -349,7 +349,7 @@ static void ga_bomb(Obj *o)
     }
     shot_box(o, 4, 24, 24);
     en_hold(o, 18 + t / 4 % 12);
-    if (abs(d) > 14 && pl_alive()) en_push_player(o->stage, d > 0 ? -0x140 : 0x140);
+    MM6_EACH_PLAYER if (d = player_x() - px(o->x), abs(d) > 14 && pl_alive()) en_push_player(o->stage, d > 0 ? -0x140 : 0x140);
     if (t >= 241) o->fate = 2;
 }
 static int ga_saucer(void) { return 2 + (R(0xF3) / 5 & 1); }
@@ -1118,7 +1118,7 @@ static void ai_stone(Obj *o)
     case ST_REST:
         en_hold(o, 2);
         W(SHAKE_Y, t < 24 && (t & 2) ? 2 : 0);
-        if (t <= 24 && pl_alive()) { if (t == 1) o->aux = R(0xAD) != 0; if (o->aux) no_input(t == 24); }
+        if (t <= 24 && pl_alive()) { if (t == 1) o->aux = floor_stun(); if (o->aux) no_input(t == 24); }
         if (t < 61) break;
         o->right = player_x() >= px(o->x); o->phase = ST_ROLL; o->timer = 0;
         break;

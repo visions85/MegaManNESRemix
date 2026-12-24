@@ -55,6 +55,7 @@ static void ai_warp(Obj *o)
         m[WR_XS] = (uint8_t)(vx >> 8); m[WR_XF] = (uint8_t)vx; m[WR_YS] = (uint8_t)(vy >> 8); m[WR_YF] = (uint8_t)vy;
         W(O_XPAGE, (uint8_t)(o->x >> 16)); W(O_X, (uint8_t)(o->x >> 8)); W(O_XSUB, 0);
         W(O_YPAGE, 0); W(O_Y, px(o->y) - HEAD); W(O_YSUB, 0);
+        mm6_coop_lead();                                 /* co-op: he leads (the flight is moved at the frame's end) */
         o->timer = 0;
         return;
     }
@@ -103,7 +104,7 @@ static void bubble_lift(int k);
  * Stage RAM: his two speeds, his x after the last frame, the shots there were, 1 = floating. */
 enum { FA_ON = 0, FA_VX, FA_VXF, FA_VY, FA_VYF, FA_PAGE, FA_X, FA_XF, FA_SHOTS };
 static int float_page(int s, int p) { return s == 10 && ((p >= 3 && p <= 6) || (p >= 15 && p <= 18)); }
-static void float_area(int s)
+static void float_area1(int s)
 {
     uint8_t *m = sram();
     const int st = R(0x94);
@@ -129,6 +130,7 @@ static void float_area(int s)
     m[FA_VX] = (uint8_t)(vx >> 8); m[FA_VXF] = (uint8_t)vx; m[FA_VY] = (uint8_t)(vy >> 8); m[FA_VYF] = (uint8_t)vy;
     m[FA_PAGE] = R(O_XPAGE); m[FA_X] = R(O_X); m[FA_XF] = R(O_XSUB);
 }
+static void float_area(int s) { MM6_EACH_PLAYER (mm6_coop_bytes(sram(), FA_SHOTS + 1), float_area1(s), mm6_coop_bytes(sram(), FA_SHOTS + 1)); }   /* his speeds are his own */
 static void shark_tick(int s);
 static void fort_tick(int k);                            /* [MM10] mm6_blade10x.h */
 static void e10_tick(int k, int st);                     /* [MM10] stage st (1 Pump .. 7 Solar), once a frame: E10_TICK in mm6_e10_*.h */
@@ -184,8 +186,8 @@ void mm6_en9x_tick(int k)
     const int s = mm6x_x9_stage(k);
     if (s == 4 || s == SPECIAL) shutters(k);
     for (int i = FIRST_SLOT; (s == 0 || s == SPECIAL) && i <= LAST_SLOT; ++i)  /* the dragon's room: MM9's gate does not react while it lives */
-        if (en_slot_kind(i) == T_DRAGON && R(O_XPAGE) == R(0x57) && R(O_X) > 0xE8) W(O_X, 0xE8);
-    if (s == 3 && pl_alive() && !R(0xAD) && R(0x94) > 2 && R(0x94) != 4 && !R(O_YPAGE)) {
+        if (en_slot_kind(i) == T_DRAGON) MM6_EACH_PLAYER if (R(O_XPAGE) == R(0x57) && R(O_X) > 0xE8) W(O_X, 0xE8);
+    if (s == 3) MM6_EACH_PLAYER if (pl_alive() && !R(0xAD) && R(0x94) > 2 && R(0x94) != 4 && !R(O_YPAGE)) {
         /* Tornado Man's wind (zone map 802775F8, handlers 800A0C4C / 800A0DA0 / 800A0E8C): $80 to the left in the upper rooms and to
          * the right in the lower ones, and only while Mega Man is in the air (his states on the ground leave it out) */
         int p = R(O_XPAGE);
@@ -199,7 +201,7 @@ void mm6_en9x_tick(int k)
     if (s >= MM6X_X9_MM10) { fort_tick(k); e10_tick(k, s - MM6X_X9_MM10); }
     if (s != 2 || !s_st[s].ok) return;
     uint8_t *m = sram();
-    if (!m[WR_TIME]) return;
+    if (!m[WR_TIME] || mm6_coop_leading()) return;
     if (!pl_alive()) { m[WR_TIME] = 0; return; }
     int32_t x = en_get_x(0) + (int16_t)(m[WR_XS] << 8 | m[WR_XF]), y = en_get_y(0) + (int16_t)(m[WR_YS] << 8 | m[WR_YF]);
     int vy = 0;
@@ -211,7 +213,7 @@ void mm6_en9x_tick(int k)
     W(O_YPAGE, (uint8_t)(y >> 16)); W(O_Y, (uint8_t)(y >> 8)); W(O_YSUB, (uint8_t)y);
     /* his y speed is $05C8.$05B1; a rise whose fraction is not $xC is not cut short when A is not held (38:8456) */
     W(O_VX, (uint8_t)(vy >> 8)); W(O_VXSUB, (uint8_t)vy);
-    no_input(!m[WR_TIME]);
+    held_input(!m[WR_TIME]);
 }
 /* Swings (Jewel Man): a platform (78 x 14) on a pendulum of 78 px from a hub under the ceiling; weight to one side
  * pushes it off at $120, it is pulled back by 8 a frame, loses 1/256 a frame and stays within $1C0; with Mega Man

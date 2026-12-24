@@ -12,6 +12,7 @@
  * (bank3D.asm $A33B-$A5CE): the machine is MM4 screen $1A drawn on the split layer
  * (mm6_layer4.h; MM6_OBJECT_NOTES.md section 10). */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover4.h"
 #include "mm6_layer4.h"
@@ -599,6 +600,7 @@ enum { PL_RAM_SEG = 12, PL_RAM_LINE = 14 };
 void mm6x4_bg_row(int k, int row, const uint8_t c[3]);
 static void freeze_player(void)
 {
+    if (mm6_coop_lock()) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
 }

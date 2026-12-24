@@ -23,6 +23,7 @@
  *
  * Sound: MM5's queue ($DC-$E3) goes to the mod's MM5 driver (mm6_music_mm5_scene). MM6 is asked for
  * its silent track $1A when a scene starts. */
+#include "mm6_keep.h"
 #include "mm6_scene5.h"
 #include "mm6_scene5_int.h"
 #include "mm6_scene1.h"
@@ -1564,12 +1565,13 @@ int mm6_scene5_flash_frame(int t)
  * 2400) into the run, from a crossover stage ($F0 = 4: MM6's castle-map screen, then the stage again
  * / the select). dmap:N = the Dark Man map before Dark Man N+1; wmap:N before Wily N+1. Called every
  * frame_end. */
+static int s_qa_done;
+NES_MOD_CONSTRUCTOR(keep_scene5_qa) { MM6_KEEP("scene5.qa", s_qa_done); }
 void mm6_scene5_frame(uint32_t frame)
 {
     frame_end();
-    static int done;
     const char *e = getenv("MM6_SCENE5");
-    if (done || !e || !*e || !s_on || cyc_mod_isolated() || Q5.phase != M5_OFF) return;
+    if (s_qa_done || !e || !*e || !s_on || cyc_mod_isolated() || Q5.phase != M5_OFF) return;
     const char *at = getenv("MM6_SCENE5_AT");
     if (frame < (uint32_t)(at ? atoi(at) : 2400) || mm6_crossover_current() < 0 || R(0xF0) != 0) return;
     int sc = 0, arg = 0;
@@ -1577,7 +1579,7 @@ void mm6_scene5_frame(uint32_t frame)
     else if (!strcmp(e, "reveal")) sc = MM6_SCENE5_REVEAL;
     else if (!strncmp(e, "wmap:", 5)) { sc = MM6_SCENE5_WILY_MAP; arg = atoi(e + 5) & 3; }
     else if (!strcmp(e, "ending")) sc = MM6_SCENE5_ENDING;
-    done = 1;
+    s_qa_done = 1;
     if (sc && mm6_scene5_begin(sc, arg)) { W(0xF0, 4); fprintf(stderr, "[scene5] QA: scene %s at frame %u\n", e, frame); }
 }
 
@@ -1588,6 +1590,7 @@ static int ss_get(uint8_t *out, int cap)
     if (cap < (int)(sizeof Q5 + 4)) return -1;
     memcpy(out, &fp, 4);
     memcpy(out + 4, &Q5, sizeof Q5);
+    out[4 + offsetof(M5, dirty_nt)] = out[4 + offsetof(M5, dirty_chr)] = 0;   /* (ss_set sets them: loading a state must not change it) */
     return (int)(sizeof Q5 + 4);
 }
 static int ss_valid(const uint8_t *in, int len)
