@@ -41,8 +41,32 @@ reached from a 7th stage select page, BOSS REMATCH.
   old meaning, so old saves keep their wins in either hall), 46-47 in the mask's sixth byte, 48-54 in the flags byte
   (bits 1-7).
 
+## MM10's Robot Masters (user, 2026-12-23)
+- With MM10's stages installed its eight (rm 55-62, stages 131-138) and Enker, Punk and Ballade (rm 63-65, stages 144-146) are in the hall too:
+
+| installed | floors | Robot Masters | order |
+|---|---|---|---|
+| MM1-6 | 4 | 46 | `k_order` |
+| + MM9 | 5 | 55 | `k_order9` |
+| + MM10 | 5 | 57 | `k_order10` |
+| + both | 6 | 66 | `k_order910` |
+
+  The first two halls are exactly as before. The new orders are made the same way: a fixed shuffle, no two row neighbours from the same game.
+- My choices, after the user's rules for MM9: the room opens only when MM10's eight are beaten too (`mm6_weapons_mm10`, as its select page), so a
+  save that had it open must beat them first; Enker, Punk and Ballade are **guests** like Fake Man: not needed, and each one's cubicle is drawn
+  empty until he is beaten in his special stage (by the character playing: those clears are per character).
+- Four guests can be hidden in any mix: one metatile table per mask, 16 of $500 bytes in banks 677-679 (`MM6X_HUB_HID`), one read redirect.
+- Switch ids: 67 capsules, so only the glass's two left cells go dark in the halls with MM10's; they hold the light, the right ones keep a thin line.
+- Rematches run in the normal version. Enker's restart page (29) is MM10's own: his room is below, through the shutter on the left.
+- Save version 30, six bytes: the won bits of rm 55-65 (2), then the other two characters' (`mm6_char.c`). Savestate records `mm6.hub` (version 2)
+  and `mm6.char` are longer; older ones are still read.
+- Regressions against main 5f260d9: stock 168/168, crossover 254/254.
+- Checked 2026-12-23: every cubicle's look on all floors of both new halls; all 66 capsules lead to their own boss; the eleven MM10 fights won and
+  back in the hall; saved, loaded, kept apart per character; version 29 saves; the exit with 65 and 66 won; all five shafts climbed; a savestate in
+  a rematch replays the same. The halls without MM10 are pixel-identical to main 5f260d9. Not done: a run by hand, co-op. Tests: `~/rm10-test/`.
+
 ## Layout
-Four floors, each two MM6 pages wide (floor f = pages 2f and 2f + 1, scroll objects: left page x $40
+(The hall of MM1-6; the bigger ones only add floors.) Four floors, each two MM6 pages wide (floor f = pages 2f and 2f + 1, scroll objects: left page x $40
 flags 1, right page x $C0 flags 2). Per floor (global columns 0-31, rows 0-15):
 - row 0 ceiling; rows 1-3 upper cubicles, row 4 their floor; rows 5-7 the corridor, row 8 its floor;
   rows 9-11 lower cubicles, row 12 their floor; rows 13-15 ground.
@@ -73,13 +97,13 @@ with no two neighbours of a row from the same game. Slots are numbered floor by 
 - EXIT STAGE from the hall or a rematch returns to the BOSS REMATCH page.
 
 ## Save and state
-- Progress file version 15: file bytes 33-39 = won mask (46 bits) + flags (bit 0 cleared).
-- Savestate record `mm6.hub` (version 1): won mask, flags, the rematch running, landing, teleport.
+- Progress file version 15: file bytes 33-39 = won mask (46 bits) + flags (bit 0 cleared). Version 30: bytes 251-256, MM10's.
+- Savestate record `mm6.hub`: won mask, flags, the rematch running, landing, teleport.
 
 ## QA
-- `MM6_HUB_OPEN=1` opens the room; `MM6_HUB_WON=<hex>` sets the won bits at the first hall load (bits as in the save);
-  `MM6_HUB_GO=<rm>` beams into that Robot Master's capsule (46 = the exit, 55 with MM9); `MM6_HUB_FAKE=1` counts Fake
-  Man as beaten; `MM6_HUB_TRACE=1` traces.
+- `MM6_HUB_OPEN=1` opens the room; `MM6_HUB_WON=<hex>` sets the won bits at the first hall load (bits as in the save, from 46 on the rm);
+  `MM6_HUB_GO=<rm>` beams into that Robot Master's capsule (99 = the exit); `MM6_HUB_FAKE=1` counts Fake
+  Man, Enker, Punk and Ballade as beaten, `=m<hex>` those of the mask (bit 0 Fake Man); `MM6_HUB_TRACE=1` traces.
 - `--mm2-stage hub` starts the room from MM6's Blizzard cell.
 - Routes: `qa/routes/hub-rematch.route` (capsule -> Snake Man -> win -> dark capsule),
   `qa/routes/hub-select.route` (select page 7 -> hall). They are not `x-*` routes: the crossover

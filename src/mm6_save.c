@@ -64,7 +64,9 @@
  * [PM] Version 22 adds 52 bytes after them (file bytes 64-115, mm6_char.c): bit 0 Proto Man plays, then the other character's clears.
  * [E10] Version 27 adds nine before the collected tanks (file bytes 178-186): MM10's Endless Attack record, then the other two characters'. From it on MM9's (61-63) is the character's too.
  * [MM10] Version 23 adds one after them (file byte 116): MM10's weapons won (mm6_weapons_mm10: bit 0 Triple Blade).
- * [MM10] Version 24 adds six after it (file bytes 117-122, mm6_wily10.c): its castle's stages cleared, flags, rematches won, then the other character's. */
+ * [MM10] Version 24 adds six after it (file bytes 117-122, mm6_wily10.c): its castle's stages cleared, flags, rematches won, then the other character's.
+ * [MM10] Version 30 adds six after Super Endless's (file bytes 251-256, mm6_hub.c): the rematches won against MM10's Robot Masters
+ * (bits 0-7) and Enker, Punk and Ballade (8-10), then the other two characters'. */
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_wget.h"
@@ -116,15 +118,15 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-enum { SAVE_BYTES = 246, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 29 };
+enum { SAVE_BYTES = 252, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 30 };
 /* the collected-tank count's file byte (versions 7-21) */
-static int got_at(int v) { return v > 28 ? 251 : v > 27 ? 241 : v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
+static int got_at(int v) { return v > 29 ? 257 : v > 28 ? 251 : v > 27 ? 241 : v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
 /* file size of version v (1-11): the mask has v bytes (1-4), version 5 adds the letters, 6 the W / M tanks,
  * 7 the collected tanks (got = their count), 8 the MM1 byte, 9 the Wily byte, 10 the hub and fortress bytes,
- * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1), 21 [E9] the Endless Attack record (3), 22 [PM] the character and the other one's clears (52), 23 [MM10] its weapons (1), 24 [MM10] its castle (6), 29 [ES] Super Endless and MM6 completed (10) */
+ * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1), 21 [E9] the Endless Attack record (3), 22 [PM] the character and the other one's clears (52), 23 [MM10] its weapons (1), 24 [MM10] its castle (6), 29 [ES] Super Endless and MM6 completed (10), 30 [MM10] MM10's in the rematch room (6) */
 static size_t file_bytes(int v, int got)
 {
-    return (size_t)(4 + 1 + 6 + (v > 28 ? 240 : v > 27 ? 230 : v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
+    return (size_t)(4 + 1 + 6 + (v > 29 ? 246 : v > 28 ? 240 : v > 27 ? 230 : v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
 }
 static char s_path[1024];
 static int s_explicit, s_on;
@@ -377,6 +379,7 @@ static void write_save(void)
     { const uint32_t n = mm6_end10_best(); b[178] = (uint8_t)n; b[179] = (uint8_t)(n >> 8); b[180] = (uint8_t)(n >> 16); mm6_char_save_e10(b + 181); }   /* [E10] version 27 */
     mm6_endnes_save(b + 187);                                               /* [EN] version 28: MM1-6's Endless */
     mm6_endsup_save(b + 241);                                               /* [ES] version 29: Super Endless, MM6 completed */
+    mm6_hub_save10(b + 251); mm6_char_save_hub10(b + 253);                  /* [MM10] version 30: its bosses in the rematch room */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
     for (int i = 0; i < count; ++i) { b[at + 1 + 2 * i] = (uint8_t)got[i]; b[at + 2 + 2 * i] = (uint8_t)(got[i] >> 8); }
@@ -610,6 +613,7 @@ static int on_password_entry(uint16_t addr)
     if (s_file_version < 27) mm6_char_old_records();
     mm6_endnes_load(b + 182);                                          /* [EN] version 28; older: 0 */
     mm6_endsup_load(b + 236);                                          /* [ES] version 29; older: 0 */
+    mm6_hub_load10(b + 246); mm6_char_load_hub10(b + 248);             /* [MM10] version 30; older: 0 */
     mm6_crossover_set_mm9_mode(0);
     mm6_stats_load(s_slot);                                            /* [ST] */
     s_pending = 1;
@@ -759,7 +763,7 @@ static int on_new_game(uint16_t addr)
         mm6_wily3_set_progress(0); mm6_wily3_set_refights(0);               /* [S3] */
         mm6_wily4_set(0, 0, 0);                                             /* [S4] */
         mm6_wily1_set_progress(0);                                          /* [S1] */
-        { static const uint8_t none[7]; mm6_hub_load(none); }               /* [HUB] */
+        { static const uint8_t none[7]; mm6_hub_load(none); mm6_hub_load10(none); }               /* [HUB] */
         { static const uint8_t none[MM6_SHOP_SAVE]; mm6_shop_restore(none);}   /* [MM9] */
         mm6_crossover_set_mm9_mode(0);                                      /* [MM9] */
         mm6_wily5_set_progress(0, 0, 0);                                    /* [S5] */

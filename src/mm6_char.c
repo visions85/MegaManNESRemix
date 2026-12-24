@@ -52,6 +52,7 @@
 static uint8_t s_who;
 static uint8_t s_blob[MM6_CHARS][MM6_CHAR_BLOB], s_blob10[MM6_CHARS][MM6_CHAR_BLOB10];   /* (the playing one's: not used) */
 static uint8_t s_rec10[MM6_CHARS][3];                                                    /* [E10] MM10's Endless records, likewise */
+static uint8_t s_hub10[MM6_CHARS][MM6_HUB_SAVE10];                                       /* [MM10] MM10's in the rematch room, likewise */
 static uint8_t s_old_state;                                                              /* a state from before the records were each his own */
 static int other(int n) { return n ? (s_who == 2 ? 1 : 2) : s_who == 0; }                /* the first / second of the others */
 
@@ -173,6 +174,7 @@ void mm6_char_set(int who)
     apply(next);
     live10[0] = mm6_wily10_beaten(); live10[1] = mm6_wily10_flags(); live10[2] = mm6_wily10_refights();   /* [MM10] */
     mm6_wily10_set_progress(s_blob10[who][0], s_blob10[who][1], s_blob10[who][2]);
+    mm6_hub_save10(s_hub10[s_who]); mm6_hub_load10(s_hub10[who]);     /* [MM10] */
     put24(s_rec10[s_who], mm6_end10_best()); mm6_end10_set_best(get24(s_rec10[who]));   /* [E10] */
     mm6_end9_forget_last(); mm6_end10_forget_last(); mm6_endnes_forget_last(); mm6_endsup_forget_last();
     s_who = (uint8_t)who;
@@ -221,6 +223,7 @@ void mm6_char_load(const uint8_t *in)
     memset(s_blob, 0, sizeof s_blob);
     memset(s_blob10, 0, sizeof s_blob10);
     memset(s_rec10, 0, sizeof s_rec10);
+    memset(s_hub10, 0, sizeof s_hub10);
     s_old_state = 0;
     s_who = in ? in[0] < MM6_CHARS ? in[0] : 0 : qa_who();
     if (in) memcpy(s_blob[other(0)], in + 1, MM6_CHAR_BLOB);
@@ -244,9 +247,12 @@ void mm6_char_load3(const uint8_t *in)
 
 void mm6_char_save_e10(uint8_t out[MM6_CHAR_SAVE_E10]) { memcpy(out, s_rec10[other(0)], 3); memcpy(out + 3, s_rec10[other(1)], 3); }
 void mm6_char_load_e10(const uint8_t *in) { memcpy(s_rec10[other(0)], in, 3); memcpy(s_rec10[other(1)], in + 3, 3); }
+void mm6_char_save_hub10(uint8_t out[MM6_CHAR_SAVE_HUB10]) { for (int i = 0; i < 2; ++i) memcpy(out + 2 * i, s_hub10[other(i)], 2); }
+void mm6_char_load_hub10(const uint8_t *in) { for (int i = 0; i < 2; ++i) memcpy(s_hub10[other(i)], in + 2 * i, 2); }
 
-/* (states from before MM10's castle: MM6_CHAR_SAVE; from before Bass: SS_OLD; from before the Endless records were each his own: SS_3) */
-enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_3 = SS_OLD + MM6_CHAR_SAVE3, SS_LEN = SS_3 + MM6_CHAR_SAVE_E10 };
+/* (states from before MM10's castle: MM6_CHAR_SAVE; from before Bass: SS_OLD; from before the Endless records were each his own: SS_3;
+ * from before MM10's were in the rematch room: SS_4) */
+enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_3 = SS_OLD + MM6_CHAR_SAVE3, SS_4 = SS_3 + MM6_CHAR_SAVE_E10, SS_LEN = SS_4 + MM6_CHAR_SAVE_HUB10 };
 static int ss_get(uint8_t *out, int cap)
 {
     if (cap < SS_LEN) return -1;
@@ -254,11 +260,12 @@ static int ss_get(uint8_t *out, int cap)
     mm6_char_save10(out + MM6_CHAR_SAVE);
     mm6_char_save3(out + SS_OLD);
     mm6_char_save_e10(out + SS_3);
+    mm6_char_save_hub10(out + SS_4);
     return SS_LEN;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || ((len == SS_3 || len == SS_LEN) && in[0] < MM6_CHARS)));
+    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || ((len == SS_3 || len == SS_4 || len == SS_LEN) && in[0] < MM6_CHARS)));
 }
 static int ss_set(const uint8_t *in, int len)
 {
@@ -266,8 +273,9 @@ static int ss_set(const uint8_t *in, int len)
     mm6_char_load(len ? in : NULL);
     if (len >= SS_OLD) mm6_char_load10(in + MM6_CHAR_SAVE);
     if (len >= SS_3) mm6_char_load3(in + SS_OLD);
-    if (len == SS_LEN) mm6_char_load_e10(in + SS_3);
-    s_old_state = len && len < SS_LEN;
+    if (len >= SS_4) mm6_char_load_e10(in + SS_3);
+    if (len == SS_LEN) mm6_char_load_hub10(in + SS_4);
+    s_old_state = len && len < SS_4;
     return 1;
 }
 void mm6_char_register(void)

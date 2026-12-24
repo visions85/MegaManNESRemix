@@ -29,6 +29,9 @@ void mm6_char_load3(const uint8_t *in);   /* after mm6_char_load; NULL: nothing 
 #define MM6_CHAR_SAVE_E10 6   /* [E10] save version 27: the other two's records in MM10's Endless Attack */
 void mm6_char_save_e10(uint8_t out[MM6_CHAR_SAVE_E10]);
 void mm6_char_load_e10(const uint8_t *in);   /* after mm6_char_load */
+#define MM6_CHAR_SAVE_HUB10 4 /* [MM10] save version 30: the other two's rematches won against MM10's (mm6_hub_save10) */
+void mm6_char_save_hub10(uint8_t out[MM6_CHAR_SAVE_HUB10]);
+void mm6_char_load_hub10(const uint8_t *in);   /* after mm6_char_load */
 void mm6_char_old_records(void);          /* after loading a save up to version 26: MM9's Endless record is Mega Man's */
 void mm6_char_frame(void);
 void mm6_char_load(const uint8_t *in);    /* NULL: Mega Man, Proto Man with nothing cleared (older saves, new game) */

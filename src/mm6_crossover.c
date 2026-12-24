@@ -1370,15 +1370,15 @@ static int convert_stage(int stage, Stage *out)
 /* [HUB] The rematch room (mm6_hub.c): its cells as they are, the capsules' glass as switch cells (one id
  * each, alternate = the dark glass, the same type); scroll objects per floor (left page x $40 flags 1,
  * back kind 3 above the ground floor; right page x $C0 flags 2, exit kind 2 below the top); no enemies.
- * [MM9] The cells of Fake Man's cubicle get ids of their own too; s_hub_hid is the metatile table (planes
- * $000-$4FF) with them drawn as an empty cubicle, installed at HUB_HID and read in place of the hall's own
- * while he is not beaten (mm6_crossover_hub_hide). */
-#define HUB_HID (MM6X_HUB_LISTS * 0x2000u + 0x1000u)
-static uint8_t s_hub_hid[0x500];
+ * [MM9] The cells of a guest's cubicle (Fake Man; [MM10] Enker, Punk, Ballade) get ids of their own too; s_hub_hid[m] is the
+ * metatile table (planes $000-$4FF) with those of the guests in mask m drawn as empty cubicles, installed at HUB_HID(m) and read
+ * in place of the hall's own while they are not beaten (mm6_crossover_hub_hide). */
+#define HUB_HID(m) (MM6X_HUB_HID * 0x2000u + 0x500u * (unsigned)(m))
+static uint8_t s_hub_hid[1 << MM6_HUB_GUESTS][0x500];
 static int s_hub_hid_n;
 static int convert_hub(int stage, Stage *out)
 {
-    struct { uint8_t id, t[4], pal; int type; } hid[64];
+    struct { uint8_t id, guest, t[4], pal; int type; } hid[64];
     int nhid = 0;
     const int pages = mm6_hub_pages();
     if (pages <= 0) return fail(stage, 1);
@@ -1403,8 +1403,9 @@ static int convert_hub(int stage, Stage *out)
                     if (sw) {
                         int id = out->sw_low - 1;
                         if (id <= out->n16 || id < 0x28 || out->nsw >= MAX_SW) return fail(stage, 9);
-                        if (sw & 2) {                                   /* [MM9] Fake Man's cubicle */
+                        if (sw & 2) {                                   /* [MM9] a guest's cubicle */
                             if (nhid == 64) return fail(stage, 9);
+                            hid[nhid].guest = (uint8_t)(sw >> 2 & 3);
                             hid[nhid].id = (uint8_t)id; memcpy(hid[nhid].t, ht, 4); hid[nhid].pal = hpal; hid[nhid].type = htype;
                             ++nhid;
                         }
@@ -1441,11 +1442,15 @@ static int convert_hub(int stage, Stage *out)
                 }
                 out->map[row * 0x100 + ((page * 8) & 0xFF) + col] = (uint8_t)id;
             }
-    memcpy(s_hub_hid, out->tsa, sizeof s_hub_hid);                   /* [MM9] */
-    for (int i = 0; i < nhid; ++i) {
-        for (int t = 0; t < 4; ++t) s_hub_hid[0x100 * t + hid[i].id] = hid[i].t[t];
-        s_hub_hid[0x400 + hid[i].id] = (uint8_t)(hid[i].pal | hid[i].type << 4);
+    for (int m = 0; m < 1 << MM6_HUB_GUESTS; ++m) {                  /* [MM9] */
+        memcpy(s_hub_hid[m], out->tsa, sizeof s_hub_hid[m]);
+        for (int i = 0; i < nhid; ++i) {
+            if (!(m >> hid[i].guest & 1)) continue;
+            for (int t = 0; t < 4; ++t) s_hub_hid[m][0x100 * t + hid[i].id] = hid[i].t[t];
+            s_hub_hid[m][0x400 + hid[i].id] = (uint8_t)(hid[i].pal | hid[i].type << 4);
+        }
     }
+    if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] hub: %d pages, %d ids, %d switch ids (%d guests' cells), %d blocks\n", pages, out->n16, out->nsw, nhid, out->n32);
     s_hub_hid_n = nhid;
     /* scroll objects */
     uint8_t pg[64], xs[64];
@@ -1489,11 +1494,11 @@ int mm6_crossover_boss_corridor(int k)
     int page = s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
     return k >= 32 && k < 38 ? mm6x1_restart_page(mm6x_mm1_stage(k), page) : page;   /* MM1: a floor to land on */
 }
-/* [MM9] the hall's Fake Man cubicle drawn empty (1) or as it is (0) */
-void mm6_crossover_hub_hide(int on)
+/* [MM9] the hall's cubicles of the guests in the mask drawn empty (0: all as they are) */
+void mm6_crossover_hub_hide(int mask)
 {
     if (s_installed < 0 || !s_ready[MM6X_HUB] || !s_hub_hid_n) return;
-    cyc_mod_set_prg_read_redirect(MM6X_HUB_TSA * 0x2000u, on ? (uint32_t)sizeof s_hub_hid : 0, on ? HUB_HID : 0);
+    cyc_mod_set_prg_read_redirect(MM6X_HUB_TSA * 0x2000u, mask ? (uint32_t)sizeof s_hub_hid[0] : 0, mask ? HUB_HID(mask) : 0);
 }
 /* [HUB] the $0340 id of stage k's switch cell (page, x16, y16), or -1 */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16)
@@ -1972,7 +1977,7 @@ static int install_all(void)
             chr_byte = (uint8_t)CHR_PAGE;
         } else if (mm6x_is_hub(k)) {                    /* [HUB] the rematch room: 4 KB in MM6X_HUB_CHR, read through CHR_PAGE */
             memcpy(img + MM6X_HUB_CHR * 0x2000u, g->chr, 0x1000);
-            if (s_hub_hid_n) memcpy(img + HUB_HID, s_hub_hid, sizeof s_hub_hid);   /* [MM9] Fake Man's empty cubicle */
+            if (s_hub_hid_n) memcpy(img + HUB_HID(0), s_hub_hid, sizeof s_hub_hid);   /* [MM9] the guests' empty cubicles */
             chr_byte = (uint8_t)CHR_PAGE;
         } else if (mm6x_is_mm3x(k)) {                   /* [S3] MM3 endgame stage: 4 KB in MM6X_MM3X_CHR, read through CHR_PAGE */
             unsigned w = (unsigned)(k - MM6X_MM3X_FIRST);

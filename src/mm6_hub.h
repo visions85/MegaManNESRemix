@@ -13,6 +13,15 @@
 #define MM6_HUB_SLOTS9 56
 #define MM6_HUB_FLOORS9 5
 #define MM6_HUB_FAKE 54
+/* [MM10] with MM10's stages installed: 55-62 its Robot Masters (stage MM6X_MM10_FIRST + rm - 55), 63-65 Enker, Punk and Ballade
+ * (MM6X_SPEC10_FIRST + rm - 63). Five floors without MM9's (57 Robot Masters), six with them (66) */
+#define MM6_HUB_MM10 55
+#define MM6_HUB_SPEC10 63
+#define MM6_HUB_RMS10 57
+#define MM6_HUB_RMS_MAX 66
+#define MM6_HUB_SLOTS_MAX 67
+#define MM6_HUB_FLOORS_MAX 6
+#define MM6_HUB_GUESTS 4        /* those whose capsule comes once they are beaten in their special stage: Fake Man, MM10's three */
 #define MM6_HUB_PAGE 7          /* its stage select page */
 #define MM6_HUB_BEAM_Y 102      /* slot byte 33: the beam's first floor test (the corridor, row 8) */
 
@@ -21,7 +30,7 @@ int mm6_hub_build(const uint8_t *img, size_t size);   /* the cart image (stock b
 int mm6_hub_pages(void);
 /* cell (x16, y16) of page `page`: tiles TL TR BL BR, palette, MM6 type (0 air, 1 solid, 3 ladder top,
  * 4 ladder); returns bit 0 for a capsule's glass (a switch cell: alt = its dark tiles, the same type), bit 1 for a
- * cell of Fake Man's cubicle (its own id; hid = what it shows while he is not beaten, *hpal, *htype) */
+ * cell of a guest's cubicle (its own id; hid = what it shows while he is not beaten, *hpal, *htype), bits 2-3 which guest */
 int mm6_hub_cell(int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal, int *type, uint8_t alt[4],
                  uint8_t hid[4], uint8_t *hpal, int *htype);
 const uint8_t *mm6_hub_chr(void);
@@ -43,6 +52,9 @@ void mm6_hub_stage_begin(void); /* 3E:CDC3 (from mm6_exit.c) */
  * 46-47 MM9's first two) + flags (bit 0: cleared; bits 1-7: MM9 Robot Masters 48-54) */
 void mm6_hub_save(uint8_t out[7]);
 void mm6_hub_load(const uint8_t in[7]);
+#define MM6_HUB_SAVE10 2        /* [MM10] save version 30: the won bits of Robot Masters 55-65 */
+void mm6_hub_save10(uint8_t out[MM6_HUB_SAVE10]);
+void mm6_hub_load10(const uint8_t in[MM6_HUB_SAVE10]);
 void mm6_hub_frame(void);
 void mm6_hub_enable(int on);
 void mm6_hub_register(void);

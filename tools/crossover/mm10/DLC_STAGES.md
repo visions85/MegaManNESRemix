@@ -13,6 +13,7 @@ Branch `crossover/mm10-dlc` (from main 940a520). Bosses: `BOSS_enker.md`, `BOSS_
 - Select page 11, "MM10 SPECIAL" (after MM10's, before the rematch room): Enker, Punk, Ballade on the top row. (Endless Attack moved to the ENDLESS page, `../NES_ENDLESS.md`.)
 - Clears are per character (byte 47 of `mm6_char.c`'s blob, bits 1-3; bit 0 is Fake Man, one for all). `mm6_char_other_special10` tells the weapons what the others won.
 - Bomb blocks (stage 3, 60 of them): `src/mm6_e10_special.h`. A shot sets one off; 12 frames of a 40 x 40 blast take 4; the hole stays until a death or a new start.
+- Once beaten here, each has a capsule in the boss rematch room (`../hub/BOSSROOM_DESIGN.md`).
 - QA: `MM6_SPEC10_CLEAR=n` wins after n frames.
 
 ## Endless Attack (st11)

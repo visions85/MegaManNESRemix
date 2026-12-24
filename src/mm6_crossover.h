@@ -7,7 +7,7 @@
 /* The expanded cartridge: MM6's 512 KB stock PRG plus 4.5 MB appended = 5 MB
  * (640 8 KB banks). Physical bank layout of the appended region: */
 #define MM6X_STOCK_BANKS 64u
-#define MM6X_TOTAL_BANKS 850u   /* [S4] was 640: banks 640-676 the MM4 castle (below), 677-679 free; [S1] 680-698 the MM1 castle, 699 free;
+#define MM6X_TOTAL_BANKS 850u   /* [S4] was 640: banks 640-676 the MM4 castle (below), 677-679 the rematch room's (MM6X_HUB_HID); [S1] 680-698 the MM1 castle, 699 free;
                                    [HUB] 700-703 the boss rematch room; [S5] 704-740 the MM5 castle, 741-743 free; [MM9] 744-806, its castle 807-849 */
 #define MM6X_MM2_FIRST   64u   /* MM2 (USA) PRG, 32 banks: MM2 16 KB bank n = 64+2n, 65+2n */
 #define MM6X_MM2_BANKS   32u
@@ -128,6 +128,7 @@
 #define MM6X_HUB_TSA     700u
 #define MM6X_HUB_LISTS   702u
 #define MM6X_HUB_CHR     703u
+#define MM6X_HUB_HID     677u   /* 677-679: its metatile planes ($500) with the cubicles of guests not beaten drawn empty, one per mask (0-15) */
 /* [S5] Mega Man 5's endgame (crossover stages 68-75; tools/crossover/mm5/WILY5_DESIGN.md): 68-71 Dark Man 1-4 (MM5
  * stages $08-$0B), 72-75 Wily 1-4 ($0C-$0F), read from the MM5 PRG / CHR-ROM at 381-444 like the Robot Master stages
  * (mm6_crossover5.c, indexed by the MM5 stage s = mm6x_mm5_stage(k), 0-15). Each stage reads its rooms, layouts and
@@ -444,7 +445,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y);
 int mm6_crossover_switch_at(int k, int x, int y, int group);
 int mm6_crossover_boss_corridor(int k);   /* [HUB] the page before stage k's boss room */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16);   /* [HUB] a switch cell's $0340 id, or -1 */
-void mm6_crossover_hub_hide(int on);   /* [MM9] the rematch room's Fake Man cubicle drawn empty (1) or as it is */
+void mm6_crossover_hub_hide(int mask);   /* [MM9] the rematch room: guest g's cubicle drawn empty (bit g) or as it is */
 void mm6_crossover_switch_set(int k, int x, int y, int group, int on);   /* [MM10] the cell's bit alone */
 void mm6_crossover_switch(int k, int cell);
 void mm6_crossover_switch_group(int k, int group);
