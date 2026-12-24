@@ -31,6 +31,8 @@ void mm6_stats_title(void);               /* the title is up */
 void mm6_stats_stage_begin(void);         /* 3E:CDC3 */
 void mm6_stats_post(void);                /* the screen after a game over: CONTINUE or RETRY STAGE chosen */
 void mm6_stats_frame(void);
+/* the stage chosen last, by its name (a bug report: mm6_host.c) */
+void mm6_stats_where(char *out, unsigned long cap);
 void mm6_stats_enable(int on);
 void mm6_stats_register(void);
 

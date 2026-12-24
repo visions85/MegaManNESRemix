@@ -1,6 +1,7 @@
 /* Native MM6 equipment, palette and CHR-RAM descriptors remain authoritative. */
 #include "mm6_post.h"
 #include "mm6_stats.h"
+#include "mm6_char.h"
 #include "mm6_wget.h"
 #include "mm6_sellook.h"
 #include "mm6_proto.h"
@@ -488,6 +489,17 @@ static void tcp_state(int id,const char *line){
 }
 static void tcp_crossover(int id,const char *line){(void)line;char f[768];int n=mm6_crossover_json(f,sizeof f);
     f[n++]=',';mm6_select_json(f+n,sizeof f-(unsigned long)n);cyc_tcp_ok(id,f);}
+/* A bug report (cyc_bug_report.h): where the player is. */
+static void report_info(void *ctx,FILE *f){
+    (void)ctx;static const char *const who[MM6_CHARS]={"Mega Man","Proto Man","Bass"};
+    char stage[64],json[2048];const int c=mm6_char_who();
+    mm6_stats_where(stage,sizeof stage);
+    fprintf(f,"Stage (the last one chosen): %s, screen %u, player x %u y %u, state %u\n",stage,cyc_mod_peek(0x46F),cyc_mod_peek(0x486),cyc_mod_peek(0x4CB),cyc_mod_peek(0x94));
+    fprintf(f,"Character: %s, energy %u of 28, crossover weapon %d (0: buster or MM6's own)\n",c>=0&&c<MM6_CHARS?who[c]:"?",cyc_mod_peek(0x3E5)>28?0u:cyc_mod_peek(0x3E5),mm6_weapons_selected());
+    mm6_crossover_json(json,sizeof json);fprintf(f,"Crossover: %s\n",json);
+    mm6_select_json(json,sizeof json);fprintf(f,"Select: %s\n",json);
+    if(mm6_coop_enabled()){mm6_coop_json(json,sizeof json);fprintf(f,"Co-op: view %d, %s\n",mm6_coop_view_mode(),json);}
+}
 static void tcp(void *ctx){(void)ctx;cyc_tcp_register("mm6_state","MM6 co-op state and local view selection",tcp_state);
     cyc_tcp_register("mm6_crossover","Expanded cartridge size and Mega Man 2 data presence",tcp_crossover);}
 #ifdef CYC_WITH_RECOMP_UI
@@ -552,7 +564,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
         {"--mm6-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"}};
-    static const CycHostExtras extras={.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,
+    static const CycHostExtras extras={.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,

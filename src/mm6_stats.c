@@ -123,6 +123,8 @@ static int stage_now(void)
     return mm6x_is_end9(k) ? ST_ENDLESS + 9 : mm6x_is_end10(k) ? ST_ENDLESS + 10 : k;
 }
 
+void mm6_stats_where(char *out, unsigned long cap) { stage_name(stage_now(), out, cap); }
+
 /* ---- the file --------------------------------------------------------------- */
 static const char *const k_stat[STATS_N] = {
     "frames", "stages-cleared", "bosses-beaten", "enemies-destroyed", "game-overs", "continues", "stages-quit", "endless-runs",
