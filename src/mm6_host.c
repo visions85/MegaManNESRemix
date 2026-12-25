@@ -280,19 +280,25 @@ static void input(void *ctx,uint8_t buttons[2]) {
     }
     mm6_menu_input(buttons);mm6_coop_input(buttons);
 }
-/* Mega Man NES Remix needs all six games: MM6 is the base cartridge (checked by the engine), MM1-MM5
- * come from --mm-rom-dir DIR or --mmN-rom FILE (matched by checksum). Without any one of them the game
- * does not start: the error goes to stderr and, in a window, to a message box. */
+/* Mega Man NES Remix needs all eight games: MM6 is the base cartridge (checked by the engine), MM1-MM5
+ * come from --mm-rom-dir DIR or --mmN-rom FILE (matched by checksum), MM9 and MM10 from --mm9-dir and --mm10-dir
+ * with their downloads (user, 2026-12-25). Without any one of them the game does not start: the error goes to
+ * stderr and, in a window, to a message box. Headless runs (the QA routes of MM1-MM6) go without MM9 and MM10. */
 static void require_all_games(void) {
     static int checked;
     if(checked++)return;
     static const char *const names[5]={"Mega Man (USA)","Mega Man 2 (USA)","Mega Man 3 (USA)","Mega Man 4 (USA) (Rev 1 or Rev 0)","Mega Man 5 (USA)"};
     const int have[5]={mm6_crossover_has_mm1(),mm6_crossover_has_mm2(),mm6_crossover_has_mm3(),mm6_crossover_has_mm4(),mm6_crossover_has_mm5()};
-    char text[1024];int n=snprintf(text,sizeof text,"Mega Man NES Remix needs all six Mega Man games (USA).\n\nMissing:\n");
-    int missing=0;
+    char text[1536];int n=snprintf(text,sizeof text,"Mega Man NES Remix needs Mega Man 1 to 6, 9 and 10 (all USA versions), with the downloads (DLC) of 9 and 10.\n\nMissing:\n");
+    int missing=0,wii=0;
     for(int i=0;i<5;i++)if(!have[i]){missing++;n+=snprintf(text+n,sizeof text-(size_t)n,"  %s\n",names[i]);}
-    if(!missing)return;
-    snprintf(text+n,sizeof text-(size_t)n,"\nPut the .nes files in one folder with Mega Man 6 and start the game with --mm-rom-dir FOLDER.");
+    for(int g=9;g<=10 && !cyc_mod_headless();g++){
+        const int has=mm6_crossover_has_wii(g);
+        if(has<=0){wii++;n+=snprintf(text+n,sizeof text-(size_t)n,"  Mega Man %d (USA, WiiWare)%s\n",g,has==-2?": some of its downloads (DLC)":has?": files are missing from its folder, or are another version's":"");}
+    }
+    if(!missing && !wii)return;
+    if(missing)n+=snprintf(text+n,sizeof text-(size_t)n,"\nPut the .nes files in one folder with Mega Man 6 and start the game with --mm-rom-dir FOLDER.\n");
+    if(wii)snprintf(text+n,sizeof text-(size_t)n,"\nUnpack your own copies of Mega Man 9 and 10 and start the game with --mm9-dir FOLDER --mm10-dir FOLDER.\nKeep each game's downloads in a folder named dlc beside its game folder.\n");
     fprintf(stderr,"[remix] %s\n",text);
     if(!cyc_mod_headless())cyc_sdl_error_box("Mega Man NES Remix: games missing",text);
     exit(1);
@@ -362,8 +368,8 @@ static bool option(void *ctx,const char *name,const char *value) {
     if(!strcmp(name,"--mm3-rom")){mm6_select_add_rom(value,3);return mm6_crossover_set_mm3_rom(value);}
     if(!strcmp(name,"--mm4-rom")){mm6_select_add_rom(value,4);return mm6_crossover_set_mm4_rom(value);}
     if(!strcmp(name,"--mm5-rom")){mm6_select_add_rom(value,5);return mm6_crossover_set_mm5_rom(value);}
-    if(!strcmp(name,"--mm9-dir"))return mm6_crossover_set_mm9_dir(value);
-    if(!strcmp(name,"--mm10-dir"))return mm6_crossover_set_mm10_dir(value);   /* [MM10] */
+    if(!strcmp(name,"--mm9-dir"))return mm6_crossover_set_mm9_dir(value) || !cyc_mod_headless();   /* (in a window require_all_games says what is wrong) */
+    if(!strcmp(name,"--mm10-dir"))return mm6_crossover_set_mm10_dir(value) || !cyc_mod_headless();   /* [MM10] */
     if(!strcmp(name,"--mm-rom-dir"))return mm6_select_add_dir(value);
     if(!strcmp(name,"--progress-file"))return mm6_save_set_path(value);
     if(!strcmp(name,"--mm2-stage"))return mm6_crossover_set_stage(value);
@@ -554,8 +560,8 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--mm3-rom",true,"FILE: Mega Man 3 (USA) for the crossover banks"},
         {"--mm4-rom",true,"FILE: Mega Man 4 (USA) (Rev 1 or Rev 0) for the crossover banks"},
         {"--mm5-rom",true,"FILE: Mega Man 5 (USA) for the crossover banks and the stage select"},
-        {"--mm9-dir",true,"DIR: unpacked Mega Man 9 (USA, WiiWare) stage files (stNN.bin) for the MM9 stages (optional)"},
-        {"--mm10-dir",true,"DIR: unpacked Mega Man 10 (USA, WiiWare) stage files (stNN.bin) for the MM10 stages (optional)"},
+        {"--mm9-dir",true,"DIR: unpacked Mega Man 9 (USA, WiiWare) files (the folder with stNN.bin, or the one above it); needed to play"},
+        {"--mm10-dir",true,"DIR: unpacked Mega Man 10 (USA, WiiWare) files, as --mm9-dir; needed to play"},
         {"--mm-rom-dir",true,"DIR: find Mega Man 1-5 (USA) ROMs in DIR by checksum"},
         {"--progress-file",true,"FILE: crossover progress save (headless runs save only with this)"},
         {"--mm2-dump",true,"FILE: QA, write the patched PRG (holds ROM data; keep local)"},

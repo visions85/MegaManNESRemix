@@ -39,7 +39,7 @@ The route helper is adapted from MegaMan2NESRecomp under the included license an
 
 Both players play on the host's save: its three slots and the pause menu's order are sent before the first frame, what the match wins is written to the host's file, and the guest's own files are neither read nor written. Online matches are not counted in the statistics, and OPTIONS stays closed.
 
-Both computers need the same Mega Man 9 and Mega Man 10 files, or both none. If they differ, the match does not start and the guest is told why. The six NES ROMs must match as well.
+Both computers need the same Mega Man 9 and Mega Man 10 files. All of them are required to play, downloads included, so they normally do; if they differ, the match does not start and the guest is told why. The six NES ROMs must match as well.
 
 How it works and how to test it: `tools/crossover/COOP.md`.
 

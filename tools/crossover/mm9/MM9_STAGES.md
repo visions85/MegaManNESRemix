@@ -5,7 +5,7 @@ repository: `src/mm6_crossover9.c` holds offsets, a file checksum and the route 
 
 Run: `--mm9-dir DIR --mm2-stage concrete` (or magma, hornet, galaxy, tornado, jewel, splash, plug). Route: `tools/crossover/qa/routes/mm9-concrete.route`
 (pad only, start to the boss room). DIR holds `st01.bin` - `st08.bin`, `shp.bin` (the shop), `rockman9.brsar` (music and sounds; without it MM6's play), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), `demo03.bin`, `demo04.bin`, `demo05.bin`, `dm04_txt_en.bin`, `m_demo01_en.bin`, `font_pal.bin` (castle map and ending; without one of them neither comes), or is a folder above `02_0000000d/` or
-`game/02_0000000d/`. The option is optional: without it nothing else changes.
+`game/02_0000000d/`. Needed to play since 2026-12-25; headless runs go without it, and then nothing else changes.
 
 What is not the same as in Mega Man 9 is listed in [DIFFERENCES.md](DIFFERENCES.md): change it with every change that adds, removes or
 finds a difference.
@@ -242,7 +242,7 @@ and warps ignore him: poke $0486 / $04CB / $04B4 (x, y, y page) to solid floor f
 ## Hero and Superhero Mode (DLC)
 
 `wsc_hrd.bin` / `wsc_exp.bin` have the form of `wsc_nrm.bin`, with other placements and no new kind of object; nothing else in MM9 asks for the mode
-(game state + $227D, only read by the file loader 800E9D0C and the select page's label 800D6780). Both files are optional: beside the others, or in a
+(game state + $227D, only read by the file loader 800E9D0C and the select page's label 800D6780). Both files are needed to play since 2026-12-25 (all downloads are; headless runs go without): beside the others, or in a
 `dlc` folder next to the game's (`dlc/02_00000002/wsc_hrd.bin`, `dlc/03_00000003/wsc_exp.bin`).
 
 - **Banks**: each mode has a copy of all MM9 banks (106, `MM6X_MM9_BANKS`) after the others; `mm6x9_bank0` in the bank macros of `mm6_crossover.h` is the
@@ -258,7 +258,7 @@ and warps ignore him: poke $0486 / $04CB / $04B4 (x, y, y page) to solid floor f
 ## Special stage: Fake Man (DLC)
 
 Stage 12 of MM9 (`SPECIAL`), crossover stage 88 (`MM6X_SPEC9`). Files: `st0e.bin` (29 pages), `wsc_sp0.bin` (placements), `o182.bin` and `f182.bin` (Fake Man, set $182), beside
-the game's or in `dlc/05_00000005`. All optional and checked by hash; without them the cartridge ends before this stage's banks and the select page has no Fake Man.
+the game's or in `dlc/05_00000005`. All needed to play, and checked by hash; in a headless run without them the cartridge ends before this stage's banks and the select page has no Fake Man.
 
 - **Rooms**: `k_route[12]` in `src/mm6_crossover9.c`. Pages 13-14 have shutters like the boss corridor's; page 12 has the flower's hatch (as Hornet Man's page 10).
   Four mini-bosses; pages 14, 16 and 18 stay shut until theirs is beaten.
@@ -275,7 +275,7 @@ the game's or in `dlc/05_00000005`. All optional and checked by hash; without th
 ## Endless Attack (DLC)
 
 Stage 13 of MM9's files (`END9` in `src/mm6_crossover9.c`), crossover stages 89-130 (`MM6X_END9_FIRST`; `endless0` .. `endless33` and `endless-b0` .. `endless-b7` for
-`--mm2-stage`). Files: `st0d.bin` (the whole map, 34 x 19 rooms) and `wsc_ato.bin` (placements, part 13) in `dlc/04_00000004` or beside the game's; optional, checked by hash.
+`--mm2-stage`). Files: `st0d.bin` (the whole map, 34 x 19 rooms) and `wsc_ato.bin` (placements, part 13) in `dlc/04_00000004` or beside the game's; needed to play, checked by hash.
 Flow: `src/mm6_end9.c`.
 
 - **Map to stages**: MM9's map is one stage; here each segment (`k_end9[0-33]`: MM9's start, way through the grid, start place, table $80268C20) and each arena

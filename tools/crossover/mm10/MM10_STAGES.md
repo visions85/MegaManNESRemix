@@ -4,7 +4,7 @@ Source: the player's own Mega Man 10 (WiiWare, USA), decrypted and unpacked. No 
 `src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
 
 Run: `--mm10-dir DIR --mm2-stage blade`. DIR holds `st01.bin` - `st08.bin`, or is a folder above `02_0000000d/` or
-`game/02_0000000d/`. The option is optional: without it nothing else changes (MM9's stages give the same pictures with and without it).
+`game/02_0000000d/`. Needed to play since 2026-12-25; headless runs go without it, and then nothing else changes (MM9's stages give the same pictures with and without it).
 
 ## How it is built
 

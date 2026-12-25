@@ -39,7 +39,8 @@ bosses included (their own table in `mm6_weak.c`, indexed by MM2 boss_id 8-13). 
 from the MM2 page's centre cell once its eight bosses are beaten (design: `tools/crossover/mm2/WILY_DESIGN.md`,
 research `MM2_WILY.md`, flow `tools/crossover/FORTRESS_FLOW.md`). Every game now has its endgame the same way: MM1
 (`mm1/WILY1_DESIGN.md`), MM3 (`mm3/WILY3_DESIGN.md`), MM4 (`mm4/WILY4_DESIGN.md`), MM5 (`mm5/WILY5_DESIGN.md`),
-each with its castle map scenes and its own ending. Mega Man 9 and 10 are optional sources (see "Mega Man 9" and
+each with its castle map scenes and its own ending. Mega Man 9 and 10 are required to play since 2026-12-25 (user; `require_all_games` in
+`src/mm6_host.c`), their downloads (DLC) too; headless runs, the QA routes of MM1-MM6, still go without them (see "Mega Man 9" and
 `tools/crossover/mm10/MM10_STAGES.md`, `DLC_STAGES.md`).
 
 ## State of the tree (2026-12-24)
@@ -73,7 +74,7 @@ the player select; each game's weapon-get and select screens; MM8's Power Shield
 stage sounds (`STAGE_SOUNDS.md`); STATS (`STATS.md`); the remix's own intro; two players (`COOP.md`).
 
 ## Mega Man 9
-Optional seventh source: `--mm9-dir DIR` (the player's own decrypted WiiWare files; never commit or send them).
+Seventh source, required to play (not in headless runs): `--mm9-dir DIR` (the player's own decrypted WiiWare files; never commit or send them).
 All in `main`: the eight Robot Master stages with their enemies, bosses and weapons (50-57), MM9's music and sounds,
 the item shop and screws, MM9's boss intro, Wily 1-4 with every castle boss, the castle map and the ending, Hero and
 Superhero versions (DLC), Fake Man's special stage (stage 88, DLC) and Endless Attack (stages 89-130, DLC; cell on the
@@ -119,7 +120,7 @@ weapon-get screen (user, 2026-12-21). No MM9 code or data goes in the repo.
 cd /home/david/code/mega-mega-man/MegaManNESRemix
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DNESRECOMP_ROM=/mnt/games/MiSTer/games/NES/1 US - G-Q/Mega Man 6 (USA).nes"
 ninja -C build
-build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US - G-Q"
+build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US - G-Q" --mm9-dir ../mm9-files --mm10-dir ../mm10-files
 ```
 - `MM6_POS_LOG=1` prints the player every frame on a crossover stage (`[pos] frame xpage:x ypage:y hp ..
   pose .. flip .. pages N`, N = the stage's MM6 page count): the way to build and check routes (see

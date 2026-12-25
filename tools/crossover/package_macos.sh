@@ -16,9 +16,10 @@
 # launch, so the app can be moved). ROMs: MM6_ROM_DIR, else the folder remembered in
 # Application Support (rom-dir), else Application Support/ROMs, else ~/mm-roms; if none has
 # "Mega Man 6 (USA).nes" the app asks for the folder once and remembers it.
-# Mega Man 9 and 10 are optional: the player's own unpacked WiiWare files (game/02_0000000d/stNN.bin, the DLC
-# in dlc/ beside game/), in a folder "mm9-files" / "mm10-files" in Application Support, beside the ROMs or in
-# the home folder (or MM6_MM9_DIR / MM6_MM10_DIR). Without them the app has Mega Man 1-6.
+# Mega Man 9 and 10 are required too: the player's own unpacked WiiWare files (game/02_0000000d/stNN.bin, all the
+# DLC in dlc/ beside game/): MM6_MM9_DIR / MM6_MM10_DIR, else the folder remembered in Application Support (mm9-dir,
+# mm10-dir), else a folder "mm9-files" / "mm10-files" in Application Support, beside the ROMs or in the home folder;
+# else the app asks for the folder once and remembers it.
 # Bottles are built for the macOS they were installed on: the minimum macOS written into
 # Info.plist is the highest one any bundled library asks for.
 set -euo pipefail
@@ -140,16 +141,30 @@ if [ -z "$ROMS" ]; then
     printf '%s\n' "$ROMS" > "$SUPPORT/rom-dir"
 fi
 
-# Mega Man 9 and 10, if the player has them: a folder holding game/02_0000000d/st01.bin (or its inside).
+# Mega Man 9 and 10: a folder holding game/02_0000000d/st01.bin (or its inside).
+wii_dir() {   # the folder to give the game, or nothing
+    if [ -z "$1" ]; then return 1
+    elif [ -f "$1/game/02_0000000d/st01.bin" ]; then printf '%s\n' "$1/game"
+    elif [ -f "$1/02_0000000d/st01.bin" ] || [ -f "$1/st01.bin" ]; then printf '%s\n' "$1"
+    else return 1; fi
+}
 for n in 10 9; do
     eval "given=\$MM6_MM${n}_DIR"
-    for d in "$given" "$SUPPORT/mm$n-files" "$ROMS/mm$n-files" "$HOME/mm$n-files"; do
-        [ -n "$d" ] || continue
-        if [ -f "$d/game/02_0000000d/st01.bin" ]; then d="$d/game"
-        elif [ ! -f "$d/02_0000000d/st01.bin" ] && [ ! -f "$d/st01.bin" ]; then continue; fi
-        set -- "--mm$n-dir" "$d" "$@"
-        break
+    found=""
+    for d in "$given" "$(cat "$SUPPORT/mm$n-dir" 2>/dev/null)" "$SUPPORT/mm$n-files" "$ROMS/mm$n-files" "$HOME/mm$n-files"; do
+        found="$(wii_dir "$d")" && break
     done
+    if [ -z "$found" ]; then
+        d="$(osascript -e "POSIX path of (choose folder with prompt \"Choose the folder with your unpacked Mega Man $n (USA, WiiWare) files: game, and dlc with its downloads. Both are required.\")" 2>/dev/null)"
+        d="${d%/}"
+        [ -n "$d" ] || exit 0
+        if ! found="$(wii_dir "$d")"; then
+            alert "The Mega Man $n files were not found in $d. Choose the folder that holds game/02_0000000d."
+            exit 1
+        fi
+        printf '%s\n' "$found" > "$SUPPORT/mm$n-dir"
+    fi
+    set -- "--mm$n-dir" "$found" "$@"
 done
 
 # The engine's base folder: writable files here, read-only data linked from the bundle.
@@ -162,15 +177,11 @@ cd "$SUPPORT" || exit 1
 "$DIR/MegaManNESRemix" "$ROMS/$MM6" --mm-rom-dir "$ROMS" --config "$SUPPORT/config.ini" \
     --mods-root "$SUPPORT/mods" "$@" >"$SUPPORT/last-run.log" 2>&1
 STATUS=$?
-# The game refuses to start without all six games ([remix] in the log; it showed which are missing):
-# forget the folder, so the next launch asks for one again.
-[ "$STATUS" -eq 1 ] && grep -q '^\[remix\]' "$SUPPORT/last-run.log" && rm -f "$SUPPORT/rom-dir"
-# Files of another version of Mega Man 9 / 10 stop the game before it starts: say so.
-if [ "$STATUS" -eq 2 ]; then
-    for n in 9 10; do
-        grep -q "^\[crossover\] no usable Mega Man $n stage files" "$SUPPORT/last-run.log" &&
-            alert "The Mega Man $n files could not be used (they must be from the USA WiiWare version). Move the mm$n-files folder away to play without them."
-    done
+# The game refuses to start without all its games ([remix] in the log, then a line for each one missing; it showed them):
+# forget that folder, so the next launch asks for one again.
+if [ "$STATUS" -eq 1 ] && grep -q '^\[remix\]' "$SUPPORT/last-run.log"; then
+    grep -q '^  Mega Man.* (USA)' "$SUPPORT/last-run.log" && rm -f "$SUPPORT/rom-dir"
+    for n in 9 10; do grep -q "^  Mega Man $n (USA, WiiWare)" "$SUPPORT/last-run.log" && rm -f "$SUPPORT/mm$n-dir"; done
 fi
 exit "$STATUS"
 EOF
@@ -234,9 +245,10 @@ if [ "$DMG" = 1 ]; then
 $NAME (macOS $MINOS or later, $(uname -m))
 
 Drag the app to Applications. The first launch asks for the folder that holds your
-Mega Man 1-6 (USA) .nes ROMs (all six are required).
-Mega Man 9 and 10 are optional: put your own unpacked WiiWare files in folders named
-mm9-files and mm10-files (each with game/ and dlc/ inside) in your home folder.
+Mega Man 1-6 (USA) .nes ROMs (all six are required), then for your own unpacked Mega Man 9
+and Mega Man 10 (USA, WiiWare) files, which are required too. Put those in folders named
+mm9-files and mm10-files (each with game/ and dlc/ inside: the downloads are required
+too) in your home folder and it finds them by itself.
 No game data is included.
 
 The app is not notarized: the first time, right-click it and choose Open (or allow it in

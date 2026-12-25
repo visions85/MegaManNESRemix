@@ -1,7 +1,7 @@
 # Mega Man NES Remix
 
-**The classic Mega Man games in one.** Pick a Robot Master from any of the six NES games, take his weapon, and use it everywhere else.
-Bring your own Mega Man 9 and 10 files, and those games join in too.
+**The classic Mega Man games in one.** Pick a Robot Master from any of the six NES games, or from Mega Man 9 and 10, take his weapon,
+and use it everywhere else.
 
 <p align="center"><img src="docs/images/title.png" width="384" alt="The Mega Man NES Remix title screen"></p>
 
@@ -9,27 +9,20 @@ This is a free fan project that runs as its own program on your computer. It con
 
 ## What's in it
 
-- **Mega Man 1 to 6, all together.** Every Robot Master stage and every castle, including the Doc Robots, Dr. Cossack and Dark Man,
-  with their own enemies, bosses, music and sounds.
-- **One big set of weapons.** Every weapon you win works in every game. Every Robot Master has a weakness in each of the six games, so
+- **Mega Man 1 to 6, 9 and 10, all together.** Every Robot Master stage and every castle, including the Doc Robots, Dr. Cossack and
+  Dark Man, with their own enemies, bosses, music and sounds. The special stages and harder versions once sold as downloads for 9 and
+  10 are in too.
+- **One big set of weapons.** Every weapon you win works in every game. Every Robot Master has weaknesses from all over the series, so
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
-- **Proto Man.** Play the whole game as him, with his shield and his own buster.
+- **Proto Man and Bass.** Play the whole game as either of them, once you have bought them in the shop.
+- **The shop.** The screws you collect buy tanks, helpers and upgrades, as in Mega Man 9.
 - **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
 - **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.
   Play every Endless to unlock **Super Endless**, which mixes all the games.
-- **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save, and you
-  both need the same Mega Man 9 and 10 files, or none.
+- **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
-
-### With your own Mega Man 9 and 10 files
-
-These are optional. Adding them gives you:
-
-- All of their stages, castles, bosses and weapons, and their downloadable extras: more special stages, and Endless Attack.
-- The shop, where the screws you collect buy tanks, helpers and upgrades (Mega Man 9).
-- Bass, playable in the whole game (Mega Man 10). When the shop is there, Bass and Proto Man are unlocked in it.
 
 ## Pictures
 
@@ -50,7 +43,8 @@ These are optional. Adding them gives you:
   been tested there.
 - Your own copies of **all six NES games**, USA versions, as `.nes` files in one folder. The game won't start if one is missing. For
   Mega Man 4, both USA versions work.
-- Optional: your own unpacked files from the USA WiiWare versions of Mega Man 9 and 10.
+- Your own unpacked files from the USA WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their
+  downloadable extras (DLC). The game won't start without them. Keep each game's extras in a folder named `dlc` beside its own `game` folder.
 
 Please don't ask for game files here. None are included, and none can be shared.
 
@@ -80,13 +74,13 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNESRECOMP_ROM="/path/t
 ninja -C build
 ```
 
-**4. Play.** Give it your Mega Man 6 file and the folder with all six games:
+**4. Play.** Give it your Mega Man 6 file, the folder with all six NES games, and your Mega Man 9 and 10 folders:
 
 ```bash
-build/MegaManNESRemix "/path/to/Mega Man 6 (USA).nes" --mm-rom-dir "/path/to/your/games"
+build/MegaManNESRemix "/path/to/Mega Man 6 (USA).nes" --mm-rom-dir "/path/to/your/games" --mm9-dir "/path/to/mm9" --mm10-dir "/path/to/mm10"
 ```
 
-If you have Mega Man 9 or 10, add `--mm9-dir "/path/to/mm9"` or `--mm10-dir "/path/to/mm10"`.
+If anything is missing, the game tells you what.
 
 **On a Mac** you can also turn your build into a normal app in your Applications folder:
 

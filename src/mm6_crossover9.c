@@ -385,21 +385,34 @@ static int load_stage(int s, const char *path)
     s_file[s] = d; s_size[s] = (uint32_t)n;
     return 1;
 }
+static uint8_t s_whole9, s_whole10, s_given9, s_given10;   /* every file of the game itself was good; a folder was named */
+/* [REQ] mm6_host.c: Mega Man 9 / 10 is all there with its downloads (MM9: Hero and Superhero, the special stage, Endless Attack; MM10:
+ * its three special stages, Endless Attack): 1; 0 no folder was named, -1 the folder does not have the whole game, -2 not every download */
+int mm6_crossover_has_wii(int game)
+{
+    if (!(game == 9 ? s_whole9 : s_whole10)) return -(game == 9 ? s_given9 : s_given10);
+    int dlc = game == 9 ? mm6_en9x_modes() == 7 && s_file[SPECIAL] && s_file[END9] : s_file[END10] != NULL;
+    for (int i = 0; game == 10 && i < MM6X_SPEC10_STAGES; ++i) dlc &= s_file[MM10 + SPEC10 + i] != NULL;
+    return dlc ? 1 : -2;
+}
 int mm6_crossover_set_mm9_dir(const char *dir)
 {
     static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
-    int any = 0;
+    int any = 0, all = 1, parts = 0;
+    s_given9 = 1;
     for (int s = 0; s < NST; ++s) {
         if (!k_route[s].pages || s >= SPECIAL) continue;
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) { mm6_shop_load(path); mm6_intro9_load(path); mm6_scene9_load(path); mm6_music9_load(path); }
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) parts = !!mm6_shop_load(path) & !!mm6_intro9_load(path) & !!mm6_scene9_load(path) & !!mm6_music9_load(path);
                 any = 1;
                 break;
             }
         }
+        all &= s_file[s] != NULL;
     }
+    s_whole9 |= all && parts;
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 9 stage files in %s\n", dir);
     else if (mm6_en9x_special_dir()) {                   /* the DLC's special stage, beside its objects */
         char path[1200];
@@ -417,18 +430,21 @@ int mm6_crossover_set_mm9_dir(const char *dir)
 int mm6_crossover_set_mm10_dir(const char *dir)
 {
     static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
-    int any = 0;
+    int any = 0, all = 1, parts = 0;
+    s_given10 = 1;
     for (int s = MM10; s < NST; ++s) {
         if (!k_route[s].pages || s >= MM10 + SPEC10) continue;
         for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
             char path[1024];
             if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) { mm6_music10_load(path); mm6_intro10_load(path); mm6_scene10_load(path); }   /* its objects, its sounds, its boss screen, its castle map and ending */
+                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) parts = !!mm6_music10_load(path) & !!mm6_intro10_load(path) & !!mm6_scene10_load(path);   /* its objects, its sounds, its boss screen, its castle map and ending */
                 any = 1;
                 break;
             }
         }
+        all &= s_file[s] != NULL;
     }
+    s_whole10 |= all && parts;
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 10 stage files in %s\n", dir);
     for (int i = 0; any && i < MM6X_SPEC10_STAGES; ++i) {   /* the DLC's special stages, each beside its placements */
         char path[1200];
