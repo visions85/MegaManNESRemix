@@ -1,5 +1,6 @@
 /* Each personal coroutine runs on the real clock; shared actors run once. */
 #include "mm6_coop.h"
+#include "mm6_water.h"
 #include "mm6_set4.h"
 #include "mm6_proto.h"
 #include "mm6_charge.h"
@@ -72,7 +73,10 @@ int mm6_coop_live(int seat){return s_on && C.initialized && seat>=0 && seat<2 &&
 int mm6_coop_wait_both(void){return s_wait_both;}
 void mm6_coop_wait_set(int both){s_wait_both=both!=0;}
 int mm6_coop_teleport(int seat){return s_on && seat>=0 && seat<2?(C.arriving&(1u<<seat)?-C.teleport[seat]:C.teleport[seat]):0;}
-int mm6_coop_scene_locked(void){return C.source_pending || C.scene || R(0x47) || R(0x58) || R(0x59) || R(0x60) || R(0x642);}
+/* The same for the picture only: $60 is a column of blocks waiting for its upload, for one frame every 8 px of scroll. The
+ * views went back to the leader's camera for that frame, and the other player's half jerked. */
+int mm6_coop_scene_drawn(void){return C.source_pending || C.scene || R(0x47) || R(0x58) || R(0x59) || R(0x642);}
+int mm6_coop_scene_locked(void){return mm6_coop_scene_drawn() || R(0x60);}
 void mm6_coop_view_set(int mode){
     if(mode<0 || mode>3)return;
     s_view=mode;mm6_view_coop(s_on);mm6_wide_views_changed();
@@ -82,7 +86,7 @@ void mm6_coop_view_set(int mode){
 int mm6_coop_view_rects(int left[2]){
     if(!s_on || !C.initialized)return 0;
     int camera=(R(0x57)<<8)|R(0x56),lo,hi;
-    int free_camera=!mm6_coop_scene_locked() && mm6_world_bounds(&lo,&hi);
+    int free_camera=!mm6_coop_scene_drawn() && mm6_world_bounds(&lo,&hi);
     for(int seat=0;seat<2;seat++){
         int who=C.dead[seat] || ((C.withdrawn&(1u<<seat)) && !C.teleport[seat])?C.anchor:seat;left[seat]=camera;
         if(free_camera){
@@ -937,16 +941,18 @@ void mm6_coop_input(uint8_t buttons[2]){
 void mm6_coop_end(void){if(s_on && C.initialized){if(C.target_active)target_capture(&C.player[C.owner]);else capture(&C.player[C.owner]);follow_room();}}
 static int animation_stop(uint16_t address){(void)address;return s_animating && cyc_mod_isolated();}
 /* the sprites in the OAM buffer, as the guest's slot owner drew them */
+static uint64_t s_behind_build,s_behind;   /* the guest's: mm6_view_behind */
 static void parts(int slot,int end,int camera,const uint8_t *patterns){
     for(int offset=0;offset<end && C.build.count<PART_CAP;offset+=4){
         int top=R(0x200+offset)+1;if(top>=240)continue;
+        const int rule=mm6x_sprite_rule(slot,R(0x203+offset),top);if(rule==MM6X_SPRITE_HIDDEN)continue;
         Part *p=&C.build.parts[C.build.count++];p->x=(int16_t)(camera+R(0x203+offset));p->y=(int16_t)top;
-        p->owner=(uint8_t)slot;p->attr=R(0x202+offset);int tile=R(0x201+offset);
+        p->owner=(uint8_t)slot;p->attr=R(0x202+offset);if(rule==MM6X_SPRITE_BEHIND)p->attr|=32;int tile=R(0x201+offset);const uint8_t *own=mm6_water_tile(slot,tile);
         for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
         for(int y=0;y<8;y++){
             int row=(p->attr&128)?7-y:y,address=0x1000+tile*16+row;
-            int low=address<0x1800?patterns[address-0x1000]:cyc_render_chr((uint16_t)address);
-            int high=address<0x1800?patterns[address+8-0x1000]:cyc_render_chr((uint16_t)(address+8));
+            int low=own?own[row]:address<0x1800?patterns[address-0x1000]:cyc_render_chr((uint16_t)address);
+            int high=own?own[row+8]:address<0x1800?patterns[address+8-0x1000]:cyc_render_chr((uint16_t)(address+8));
             for(int x=0;x<8;x++){int bit=(p->attr&64)?x:7-x;p->pixels[y*8+x]=(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
         }
     }
@@ -979,8 +985,10 @@ void mm6_coop_build(void){
         if(!ok || (R(0x3B7+slot)&1) || R(0x4B4+slot) || relative<4 || relative>255)continue;
         for(int offset=0;offset<256;offset+=4)P(0x200+offset,240);
         P(0x8C,0);P(0x00,R(0x486+slot)-R(0xF7));regs.x=(uint8_t)slot;
+        const uint8_t flags=R(0x3B7);if(!slot && mm6x_player_upside())P(0x3B7,flags|128);
         ok=cyc_mod_call(0xE2A9,&regs);int end=R(0x8C);if(!end)end=256;
-        if(!slot){mm6_proto_body(&C.build.body);C.build.body.x=(int16_t)(relative+camera-C.build.camera);shown=1;}
+        if(!slot)P(0x3B7,flags);
+        if(!slot){mm6_proto_body(&C.build.body);s_behind_build=mm6_view_behind(&C.build.body);C.build.body.x=(int16_t)(relative+camera-C.build.camera);shown=1;}
         if(ok)parts(slot,end,camera,patterns);
     }
     if(ok && mm6_weapons_draws()){                        /* what a crossover weapon draws by itself */
@@ -995,13 +1003,13 @@ void mm6_coop_build(void){
     cyc_mod_allow_isolated_hooks(false);cyc_mod_isolate_end();C.owner=(uint8_t)previous;
     mm6_weapons_shared(shared,1);
 }
-void mm6_coop_latch(void){C.frame=C.build;}
+void mm6_coop_latch(void){C.frame=C.build;s_behind=s_behind_build;}
 int mm6_coop_has_frame(void){return s_on && C.frame.valid;}
 void mm6_coop_draw(uint32_t *out,int width,int origin,const uint8_t *opaque,uint8_t *claimed){
     if(!mm6_coop_has_frame())return;int body=0;
     for(int i=0;i<C.frame.count;i++){
         const Part *p=&C.frame.parts[i];
-        if(!p->owner && C.frame.body.active==1){if(!body){mm6_view_draw_character(out,width,origin,&C.frame.body);body=1;}continue;}
+        if(!p->owner && C.frame.body.active==1){if(!body){mm6_view_draw_character(out,width,origin,&C.frame.body,s_behind);body=1;}continue;}
         if(!p->owner && C.frame.body.active==2 && !body){mm6_view_draw_adapter_head(out,width,origin,&C.frame.body);body=1;}
         for(int y=0;y<8;y++)for(int x=0;x<8;x++){
             int value=p->pixels[y*8+x],px=p->x-C.frame.camera+origin+x,py=p->y+y;

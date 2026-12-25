@@ -423,6 +423,11 @@ int mm6_crossover_menu(void);               /* the pause menu's colours are load
 /* 1 while MM6's stage slot holds an MM1 or MM2 crossover stage: those games show the left 8 px, MM3-MM6 clip them */
 int mm6_crossover_left_column(void);
 void mm6x2_air_sprites(void);   /* the object pass ended: the player behind Air Man's clouds */
+/* what a stage does to an object's sprite after MM6's sprite pass (mm6_crossover4.c): 0 or one of these */
+enum { MM6X_SPRITE_BEHIND = 1, MM6X_SPRITE_HIDDEN = 2 };
+int mm6x_sprite_rule(int slot, int x, int y);
+int mm6x_player_upside(void);   /* MM5's reversed gravity: the player is drawn upside down (mm6_gravity5.c) */
+int mm6x2_air_behind(int x, int y);   /* that rule for one sprite (its left column and top line on the screen) */
 int mm6_crossover_tsa_bank(int k);       /* [H2] physical TSA bank of stage k (the map is the next) */
 void mm6_crossover_guest_boss(int g);   /* [H2] the stage slot's boss bytes as stage g's (-1: the current's) */
 /* MM6 pages of crossover stage k (0 when not converted); the MM2 PRG (256 KB) or NULL. */

@@ -136,6 +136,7 @@ int b4w_tracing(void);
 /* ---- K4a's bosses ---- */
 AiFn b4w_mothraya_ai(uint8_t type);            /* [K4a] $87 Mothraya (+ $88 spike, $89 plate, children as $87) */
 void b4w_mothraya_frame(int k);
+int b4w_mothraya_sprite(int slot, int x, int y);   /* mm6x_sprite_rule's */
 AiFn b4w_square_ai(uint8_t type);              /* [K4a] $95 Square Machine (+ $96 lifts, $99 solids, shots as $95) */
 void b4w_square_frame(int k);
 /* ---- other workers: add your lookups below (one line each, your tag) ---- */

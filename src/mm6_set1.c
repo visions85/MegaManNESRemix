@@ -239,32 +239,29 @@ static void arrival(int k)
     en_push_player(k, PUSH);
     if (en_trace()) fprintf(stderr, "[set1] boss room: pushed to MM1's x\n");
 }
+int mm6_set1_behind(int x, int y)
+{
+    int k = mm6_crossover_current(), st = mm6x_mm1_stage(k), sx = x + 4, sy = y + 4;
+    if ((st != 3 && st != 7) || sy >= 240) return 0;
+    const M4Layout *L = mm6x1_layout(st);
+    if (!L) return 0;
+    int cam = R(0x57) << 8 | R(0x56), in = 0, bd = 33 * 33;
+    for (int s = 0; s < 0x17; ++s) {
+        if (!R(0x03A0 + s) || (R(0x03B7 + s) & 1)) continue;
+        int page = R(0x046F + s), oy = R(0x04CB + s), ox = (page << 8 | R(0x0486 + s)) - cam;
+        if (x >= 0 && x <= 255 && (ox < -32 || ox > 287)) continue;
+        int dx = sx - ox, dy = sy - oy, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; in = page < L->pages && in_zone(st, (uint8_t)L->screen[page], oy); }
+    }
+    return in;
+}
 void mm6_set1_sprites(void)
 {
     int k = mm6_crossover_current(), st = mm6x_mm1_stage(k);
     if (st == 8 && !cyc_mod_isolated()) arrival(k);
     if (st != 3 && st != 7) return;
-    const M4Layout *L = mm6x1_layout(st);
-    if (!L) return;
-    int cam = R(0x57) << 8 | R(0x56), n = 0, zx[0x17], zy[0x17], zin[0x17], any = 0;
-    for (int s = 0; s < 0x17; ++s) {
-        if (!R(0x03A0 + s) || (R(0x03B7 + s) & 1)) continue;
-        int page = R(0x046F + s), y = R(0x04CB + s), x = (page << 8 | R(0x0486 + s)) - cam;
-        if (x < -32 || x > 287) continue;
-        zx[n] = x; zy[n] = y;
-        zin[n] = page < L->pages && in_zone(st, (uint8_t)L->screen[page], y);
-        any |= zin[n++];
-    }
-    if (!any) return;
-    for (int i = R(0x06F1) & 0xFC; i < 256; i += 4) {
-        int sy = R(0x0200 + i) + 1 + 4, sx = R(0x0203 + i) + 4, best = -1, bd = 33 * 33;
-        if (sy >= 240) continue;
-        for (int j = 0; j < n; ++j) {
-            int dx = sx - zx[j], dy = sy - zy[j], d = dx * dx + dy * dy;
-            if (d < bd) { bd = d; best = j; }
-        }
-        if (best >= 0 && zin[best]) W(0x0202 + i, R(0x0202 + i) | 0x20);
-    }
+    for (int i = R(0x06F1) & 0xFC; i < 256; i += 4)
+        if (mm6_set1_behind(R(0x0203 + i), R(0x0200 + i) + 1)) W(0x0202 + i, R(0x0202 + i) | 0x20);
 }
 
 /* MM1 $C8B0 pickup_full_refill: HP and the 7 weapon energies to 28 at once, then sound $1A. Here every owned

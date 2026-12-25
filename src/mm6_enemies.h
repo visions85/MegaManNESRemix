@@ -20,6 +20,7 @@ int mm6_enemies_build9(uint8_t *img);            /* [MM9] MM9's stages again, fo
 int mm6_enemies_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom);
 int mm6_enemies_aliases(void);
 void mm6_enemies_register(void);
+int mm6_enemies_part_out(void);   /* at 3F:E387: the mirrored sprite just stored is past the screen's top or bottom, and is taken back */
 void mm6_enemies_enable(int on);
 /* Top Y of the stage's MM2 boss shutters ($60 in Heat Man's stage, else $40). */
 int mm6_enemies_door_top(int stage);

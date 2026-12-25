@@ -149,6 +149,12 @@ length = 8
 crc32 = 0x7B8E9CD9
 
 [[mod_function_hook]]
+id = "mm6.view.tiles"
+addr = 0xC0A9
+length = 8
+crc32 = 0xEC9A4D36
+
+[[mod_function_hook]]
 id = "mm6.view.animation"
 addr = 0xE522
 length = 8

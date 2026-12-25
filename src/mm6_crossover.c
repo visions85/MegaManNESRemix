@@ -364,38 +364,37 @@ static int air_cloud_at(int k, int pages, int wx, int wy)   /* 1 cloud, 0 air, -
     default: return 0;
     }
 }
-void mm6x2_air_sprites(void)
+int mm6x2_air_behind(int x, int y)
 {
     int k = s_current;
-    if (!s_mm2 || mm6x_mm2_stage(k) != 1 || cyc_mod_isolated() || cyc_mod_peek(0x51) != 0) return;
+    if (!s_mm2 || mm6x_mm2_stage(k) != 1 || cyc_mod_peek(0x51) != 0 || y >= 240) return 0;
     int pages = s_pages[k];
     int cam = cyc_mod_peek(0x57) << 8 | cyc_mod_peek(0x56);
     /* boxes (screen x, y: left, right, top, bottom) of the sprites to hide: the player's, Rush's */
-    int box[1 + 14][4], nb = 0;
+    int in = 0;
     if (cyc_mod_peek(0x03A0)) {
         int cx = (cyc_mod_peek(0x046F) << 8 | cyc_mod_peek(0x0486)) - cam, cy = cyc_mod_peek(0x04CB);
-        box[nb][0] = cx - 16; box[nb][1] = cx + 16; box[nb][2] = cy - 20; box[nb][3] = cy + 20; ++nb;
+        in = x + 4 >= cx - 16 && x + 4 <= cx + 16 && y + 4 >= cy - 20 && y + 4 <= cy + 20;
     }
-    for (int s = 8; s <= 0x15; ++s)
+    for (int s = 8; s <= 0x15 && !in; ++s)
         if (cyc_mod_peek(0x03A0 + s) && mm6_weapons_is_rush(s)) {
             int rx = (cyc_mod_peek(0x046F + s) << 8 | cyc_mod_peek(0x0486 + s)) - cam, ry = cyc_mod_peek(0x04CB + s);
-            box[nb][0] = rx - 20; box[nb][1] = rx + 20; box[nb][2] = ry - 24; box[nb][3] = ry + 16; ++nb;
+            in = x + 4 >= rx - 20 && x + 4 <= rx + 20 && y + 4 >= ry - 24 && y + 4 <= ry + 16;
         }
-    if (!nb) return;
-    for (int i = cyc_mod_peek(0x06F1) & 0xFC; i < 256; i += 4) {
-        int y = cyc_mod_peek(0x0200 + i) + 1, x = cyc_mod_peek(0x0203 + i), in = 0;
-        if (y >= 240) continue;
-        for (int b = 0; b < nb && !in; ++b)
-            in = x + 4 >= box[b][0] && x + 4 <= box[b][1] && y + 4 >= box[b][2] && y + 4 <= box[b][3];
-        if (!in) continue;
-        int cloud = 0, solid = 0;
-        for (int dy = 0; dy <= 7; dy += 7)
-            for (int dx = 0; dx <= 7; dx += 7) {
-                int c = air_cloud_at(k, pages, cam + x + dx, y + dy);
-                if (c > 0) cloud = 1; else if (c < 0) solid = 1;
-            }
-        if (cloud && !solid) cyc_mod_poke(0x0202 + i, (uint8_t)(cyc_mod_peek(0x0202 + i) | 0x20));
-    }
+    if (!in) return 0;
+    int cloud = 0, solid = 0;
+    for (int dy = 0; dy <= 7; dy += 7)
+        for (int dx = 0; dx <= 7; dx += 7) {
+            int c = air_cloud_at(k, pages, cam + x + dx, y + dy);
+            if (c > 0) cloud = 1; else if (c < 0) solid = 1;
+        }
+    return cloud && !solid;
+}
+void mm6x2_air_sprites(void)
+{
+    if (!s_mm2 || mm6x_mm2_stage(s_current) != 1 || cyc_mod_isolated() || cyc_mod_peek(0x51) != 0) return;
+    for (int i = cyc_mod_peek(0x06F1) & 0xFC; i < 256; i += 4)
+        if (mm6x2_air_behind(cyc_mod_peek(0x0203 + i), cyc_mod_peek(0x0200 + i) + 1)) cyc_mod_poke(0x0202 + i, (uint8_t)(cyc_mod_peek(0x0202 + i) | 0x20));
 }
 
 /* 16x16 collision of MM2 world cell (page, x16, y16); -1 outside the page. */

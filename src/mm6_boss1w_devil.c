@@ -50,7 +50,9 @@ static void set_drawn(int j, int on)
 }
 static int wide(int j) { return rd7(0xE989u + 4u * (unsigned)j) == 0xFF; }
 static void tiles4(unsigned at, uint8_t t[4]) { for (int i = 0; i < 4; ++i) t[i] = rd7(at + (unsigned)i); }
-/* the picture of slot j: drawn (its chunk) or not (blank; slots 2 / 21's wide cell: the BG rows $EA61 / $EA65) */
+/* the picture of slot j: drawn (its chunk) or not (blank; slot 2's wide cell: the wall's BG row $EA61). MM1's boss door
+ * stands behind slot 21's wide cell, so its tiles $18 / $19 are in that chunk and in its BG row $EA65; the room has no door here:
+ * they stay blank. */
 static void draw_slot(int j)
 {
     uint8_t t[4];
@@ -63,11 +65,12 @@ static void draw_slot(int j)
     unsigned ea = (unsigned)rd7(0xE98Bu + 4u * (unsigned)j) << 8 | rd7(0xE98Cu + 4u * (unsigned)j);
     int ti = rd7(0xE98Au + 4u * (unsigned)j);
     if (drawn(j)) {
-        tiles4(0xEA21u + (unsigned)ti, t); b1w_nt_cell(ea, t);
+        tiles4(0xEA21u + (unsigned)ti, t); if (j == 21) t[0] = t[2] = 0;
+        b1w_nt_cell(ea, t);
         tiles4(0xEA21u + (unsigned)(ti | 4), t); b1w_nt_cell(a, t);
         return;
     }
-    if (j == 2 || j == 21) { tiles4(0xEA21u + (j == 2 ? 0x40u : 0x44u), t); b1w_nt_cell(ea, t); }
+    if (j == 2) { tiles4(0xEA61u, t); b1w_nt_cell(ea, t); }
     else b1w_nt_cell(ea, NULL);
     b1w_nt_cell(a, NULL);
 }

@@ -311,7 +311,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
     b->who = MM6_CHAR_BASS;
     b->active = (uint8_t)(R(0x3A0) == 4 && R(0x3E5) < 28);
     b->x = (uint8_t)(R(0x486) - R(0xF7)); b->y = (uint8_t)(R(0x4CB) - R(0xF9));
-    b->right = (uint8_t)right(); b->flipped = (R(0x3B7) & 128) != 0; b->behind = (R(0x3B7) & 32) != 0;
+    b->right = (uint8_t)right(); b->flipped = (R(0x3B7) & 128) != 0 || mm6x_player_upside(); b->behind = (R(0x3B7) & 32) != 0;
     b->weapon = R(0x699);
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = motion();
@@ -474,7 +474,7 @@ int mm6_hair_body(Mm6ProtoBody *b)
     b->who = MM6_BODY_HAIR;
     b->active = (uint8_t)(R(0x3A0) == 4 && R(0x3E5) < 28);
     b->x = (uint8_t)(R(0x486) - R(0xF7)); b->y = (uint8_t)(R(0x4CB) - R(0xF9));
-    b->right = (uint8_t)right(); b->flipped = (R(0x3B7) & 128) != 0; b->behind = (R(0x3B7) & 32) != 0;
+    b->right = (uint8_t)right(); b->flipped = (R(0x3B7) & 128) != 0 || mm6x_player_upside(); b->behind = (R(0x3B7) & 32) != 0;
     b->weapon = R(0x699);
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = hair_motion();

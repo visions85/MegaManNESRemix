@@ -261,12 +261,13 @@ keep:
     N.valid = 1; N.air = (uint8_t)air;
     N.page = (uint8_t)(X >> 16); N.x = (uint8_t)(X >> 8); N.sub = (uint8_t)X;
 }
+static int snow_behind(int y) { return y - 1 > 0x90 && cur() == C1 && R(0x51) == 0 && snow_line(); }
 static void snow_split(void)
 {
-    if (cur() != C1 || R(0x51) != 0 || !snow_line()) return;
     for (int i = R(0x06F1) & 0xFC; i < 256; i += 4)
-        if (R(0x0200 + i) > 0x90) W(0x0202 + i, R(0x0202 + i) | 0x20);
+        if (snow_behind(R(0x0200 + i) + 1)) W(0x0202 + i, R(0x0202 + i) | 0x20);
 }
+int mm6_set4_behind(int x, int y) { return snow_behind(y) || mm6_wily4h_behind(x, y); }
 
 void mm6_set4_frame(void)
 {

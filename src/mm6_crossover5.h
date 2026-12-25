@@ -34,6 +34,7 @@ uint8_t mm6x5_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
 
 void mm6x5_frame(int k);                   /* per frame while crossover stage k (24-31, [S5] 68-75) is chosen */
 void mm6x5_sprites(void);                  /* the object pass ended (mm6_crossover4.c on_split): foreground cells */
+int mm6x5_behind(int x, int y);            /* that rule for one sprite (its left column and top line on the screen) */
 void mm6x5_register(void);
 void mm6x5_bg_row(int k, int row, const uint8_t c[3]);
 int mm6x5_bg_chr(int k, int r0, int r1, int chr_prog);   /* [W5b] boss code's BG CHR banks / CHR-anim program (< 0 keep) */

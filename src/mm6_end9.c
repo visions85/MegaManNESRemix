@@ -228,7 +228,7 @@ int mm6_end9_paint(uint32_t *out, int width, int origin)
     if (!out) return 1;
     char t[8]; const int len = snprintf(t, sizeof t, "%ld", (long)n);
     const uint32_t white = cyc_render_color_value(0x30), black = cyc_render_color_value(0x0F);
-    const int x0 = origin + 256 - 16 - 8 * len, y0 = 16;
+    const int x0 = width - 16 - 8 * len, y0 = 16;       /* at the picture's right edge, as the meters (mm6_hud_edge): it stands still */
     for (int i = 0; i < len; ++i) {
         const unsigned tile = 0x01 + (unsigned)(t[i] - '0');
         for (int y = 0; y < 8; ++y) {                    /* a black outline all round, so it reads on any wall */

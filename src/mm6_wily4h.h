@@ -20,6 +20,7 @@ void mm6_wily4h_leave(void);          /* EXIT STAGE: nothing pending (the mask i
 /* the object pass ended (3F:E27A, mm6_crossover4.c on_split): the pads' lights and MM4's
  * behind-BG zones (3C: L_8B38) */
 void mm6_wily4h_sprites(void);
+int mm6_wily4h_behind(int x, int y);
 /* converter (mm6_crossover.c mm4_switch_kind): 1 = cell (x16, y16) of Wily 3's page `page` is one of
  * the hub's bridge cells (fixed $D696: solid once all eight refights are won) */
 int mm6_wily4h_bridge_cell(int page, int x16, int y16);

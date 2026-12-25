@@ -7,11 +7,13 @@
 #include "mm6_char.h"
 #include "cyc_ring.h"
 #include "mm6_coop.h"
+#include "mm6_enemies.h"
 #include "mm6_sprites.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
 #include "mm6_hud.h"
 #include "mm6_menu.h"
+#include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
@@ -29,6 +31,11 @@ typedef struct {
 } ViewFrame;
 static ViewFrame s_build,s_frame;
 static int s_enabled,s_coop,s_no_flicker,s_wide,s_adapter_drawn,s_panel_drawing,s_capture_policy=-1;
+static uint8_t s_put[64][5];        /* the sprite each place got from its owner, and 1 */
+static uint64_t s_behind_build,s_behind;   /* the drawn character's: mm6_view_behind */
+static uint8_t s_chr[0x2000];static int s_chr_ready,s_sent;
+static int s_meters_first;           /* this pass draws the meters before the objects */
+static int s_kept,s_kept_shown;     /* (for the audit: the console shows an older frame's sprites) */
 static uint32_t s_bg[256*240];
 static uint8_t s_opaque[864*240],s_claimed[864*240],s_allowed[64][240];
 static uint32_t s_panel[2][256*240];
@@ -37,7 +44,7 @@ static void panels_build(void){
     int left[2],lo,hi;
     if(!mm6_coop_view_rects(left) || cyc_mod_peek(0x51)>=16)return;
     s_build.panels=1;s_build.camera=(uint16_t)((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56));
-    s_build.native_scene=(uint8_t)(mm6_coop_scene_locked() || !mm6_world_bounds(&lo,&hi));
+    s_build.native_scene=(uint8_t)(mm6_coop_scene_drawn() || !mm6_world_bounds(&lo,&hi));
     for(int seat=0;seat<2;seat++){
         s_build.left[seat]=left[seat];if(s_build.native_scene)continue;
         for(int y=0;y<30;y++)for(int x=0;x<33;x++){
@@ -49,7 +56,7 @@ static void panels_build(void){
 }
 static int begin(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
-    memset(&s_build,0,sizeof s_build);memset(s_build.owners,255,sizeof s_build.owners);s_build.owner=255;
+    memset(&s_build,0,sizeof s_build);memset(s_build.owners,255,sizeof s_build.owners);s_build.owner=255;memset(s_put,0,sizeof s_put);s_behind_build=0;s_kept=0;s_meters_first=!(cyc_mod_peek(0xF3)&1);
     mm6_coop_build();mm6_bass_build();
     panels_build();
     if(mm6_proto_swapping()){mm6_proto_body(&s_build.body);s_build.valid=1;}
@@ -61,15 +68,80 @@ static int actor(uint16_t address) {
     if(!r.x){mm6_proto_body(&s_build.body);s_build.valid=1;}
     return 0;
 }
+static void put(int slot){
+    s_build.owners[slot]=s_build.owner;s_put[slot][4]=1;
+    for(int k=0;k<4;k++)s_put[slot][k]=cyc_mod_peek((uint16_t)(0x200+slot*4+k));
+}
 static int part(uint16_t address) {
-    (void)address;if(cyc_mod_isolated()){mm6_sprites_part();return 0;}
-    CycModRegs r;cyc_mod_regs(&r);s_build.owners[((r.x+252)&255)/4]=s_build.owner;
+    if(address==0xe387 && mm6_enemies_part_out())return 0;   /* its sprite is taken back: the place is the next one's */
+    if(cyc_mod_isolated()){mm6_sprites_part();return 0;}
+    CycModRegs r;cyc_mod_regs(&r);put(((r.x+252)&255)/4);
     return 0;
 }
-static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_frame=s_build;mm6_bass_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();}return 0;}
+/* The mod changes the OAM after MM6's pass as well: a place that has another sprite by now (a boss's flames, over an object's
+ * that had no room) is not its owner's. */
+static void taken(void){
+    for(int i=0;i<64;i++){
+        const int at=0x200+i*4;
+        if(s_put[i][4] && s_build.owners[i]<=22 && cyc_mod_peek((uint16_t)at)<239 && (cyc_mod_peek((uint16_t)at)!=s_put[i][0] || cyc_mod_peek((uint16_t)(at+3))!=s_put[i][3]))s_build.owners[i]=255;
+    }
+}
+/* The tiles this frame's picture starts with: after the NMI's uploads, before the game's next step, which already writes the
+ * next frame's (a blinking item). 3E:C0A9: the NMI's end. A slow frame's NMI comes there too, in the middle of that step and
+ * without new sprites: the last ones stay, and so do their tiles. */
+static int tiles(uint16_t address){
+    (void)address;if(cyc_mod_isolated() || (s_chr_ready && !s_sent))return 0;
+    s_sent=0;for(int i=0;i<0x2000;i++)s_chr[i]=cyc_render_chr((uint16_t)i);
+    s_chr_ready=1;return 0;
+}
+uint8_t mm6_view_chr(int address){return s_chr_ready?s_chr[address&0x1FFF]:cyc_render_chr((uint16_t)address);}
+uint64_t mm6_view_behind(const Mm6ProtoBody *b){
+    uint64_t cells=0;
+    for(int i=0;i<64;i++)if(mm6x_sprite_rule(0,b->x-32+(i&7)*8,b->y-32+(i>>3)*8)==MM6X_SPRITE_BEHIND)cells|=(uint64_t)1<<i;
+    return cells;
+}
+/* The meters' sprites. MM6 writes them after the objects in every second frame (odd $F3): with no room left it leaves them out, or
+ * goes on at the OAM's start, over an object's. So such a place is nobody's, and the pictures made from the list, which have
+ * room, show the pieces that are missing as the frame before had them. (Not in savestates: whole again two frames later.) */
+typedef struct {int count;uint8_t piece[32][4];} Meters;
+static Meters s_meters,s_missing;
+static void meters_latch(void){
+    Meters now={0};const int room=cyc_mod_peek(0x2FC)==0xF0;   /* the last place still as 3F:E26D left it: all pieces had one */
+    for(int i=0;i<64;i++){
+        uint8_t o[4];for(int k=0;k<4;k++)o[k]=cyc_mod_peek((uint16_t)(0x200+i*4+k));
+        if(o[0]>=239)continue;
+        if(mm6_hud_edge(o,512)<0)continue;
+        s_build.owners[i]=255;if(now.count<32)memcpy(now.piece[now.count++],o,4);
+    }
+    s_missing.count=0;
+    if(!s_kept && (s_meters_first || room)){s_meters=now;return;}
+    for(int i=0;i<s_meters.count;i++){
+        int there=0;for(int k=0;k<now.count;k++)there|=now.piece[k][0]==s_meters.piece[i][0] && now.piece[k][3]==s_meters.piece[i][3];
+        if(!there)memcpy(s_missing.piece[s_missing.count++],s_meters.piece[i],4);
+    }
+}
+static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();}return 0;}
 static int hud(uint16_t address){(void)address;if(!cyc_mod_isolated())mm6_hud_capture();return 0;}
 static int complete(uint16_t address){
-    (void)address;if(!cyc_mod_isolated() && mm6_sprites_capture()){mm6_proto_body(&s_build.body);s_build.valid=1;}return 0;
+    if(cyc_mod_isolated())return 0;
+    if(mm6_sprites_capture()){mm6_proto_body(&s_build.body);s_build.valid=1;}
+    if(s_build.valid)s_behind_build=mm6_view_behind(&s_build.body);
+    /* MM6 writes a sprite before it knows that it is past the screen's side, and the next takes its place: the last one's stays
+     * there, at the other side. It is its object's (which the list has where it is). */
+    const int left=cyc_mod_peek(0x8C)/4;
+    if(address==0xe27a && s_build.owner<=22 && s_build.owners[left]==255 && cyc_mod_peek((uint16_t)(0x200+left*4))<239)put(left);
+    /* MM6 takes a first object that draws nothing for a full OAM (E269) and ends the pass: the last frame's sprites stay, all
+     * of them, and so do their owners (else they were drawn again beside the list, as nobody's). */
+    if(address==0xe283){
+        int written=0;for(int i=0;i<64;i++)written|=s_build.owners[i]!=255;
+        if(!written){
+            memcpy(s_build.owners,s_frame.owners,sizeof s_build.owners);s_kept=1;
+            const uint8_t *sent=cyc_render_oam();int tried=0;for(int k=0;k<4;k++)tried|=sent[k]!=cyc_mod_peek((uint16_t)(0x200+k));
+            if(s_build.owner<=22 && tried)put(0);              /* (but for the first, where that object's was tried: see above) */
+            if(!s_build.valid){s_build.body=s_frame.body;s_build.valid=s_frame.valid;s_behind_build=s_behind;}
+        }
+    }
+    return 0;
 }
 static int animation(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
@@ -103,7 +175,7 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {                  /* the
     const int shade=cyc_mod_peek(0x48);
     return shade?mm6_menu_shaded(plain_color(index,b),0,shade):plain_color(index,b);
 }
-static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
+static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,uint64_t behind) {
     const uint8_t *pixels;int w,h,stride,ox,top;
     if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR){pixels=b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
     else{
@@ -117,14 +189,15 @@ static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b) {
         if(origin+px<0 || origin+px>=W || py<0 || py>=240 || !(cyc_render_line_mask(py)&16) ||
             (!s_panel_drawing && origin+px<8 && !(cyc_render_line_mask(py)&4)))continue;
         int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
-        if(!s_opaque[at] || !(b->behind || (!cyc_mod_peek(0x58) && mm6x9_front(((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56))+px-4,py-4))))out[at]=color(index,b);
+        const int cell=((px-b->x+32)>>3)|((py-b->y+32)>>3)*8,in=px>=b->x-32 && px<b->x+32 && py>=b->y-32 && py<b->y+32;
+        if(!s_opaque[at] || !(b->behind || (in && (behind>>cell&1)) || (!cyc_mod_peek(0x58) && mm6x9_front(mm6_sprites_camera((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56))+px-4,py-4))))out[at]=color(index,b);
     }
 }
 void mm6_view_dot(uint32_t *out,int W,int origin,int x,int y,uint32_t c){   /* [BASS] */
     if(origin+x<0 || origin+x>=W || y<0 || y>=240 || !(cyc_render_line_mask(y)&16))return;
     int at=y*W+origin+x;if(s_claimed[at])return;s_claimed[at]=1;out[at]=c;
 }
-void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *b){body(out,width,origin,b);}
+void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *b,uint64_t behind){body(out,width,origin,b,b==&s_frame.body?s_behind:behind);}
 int mm6_view_adapter_head_mask(const Mm6ProtoBody *b,int x,int y) {
     if(b->active!=2)return 0;
     int dx=x-b->x,dy=b->flipped?b->y-y:y-b->y-1;
@@ -147,18 +220,19 @@ void mm6_view_draw_adapter_head(uint32_t *out,int W,int origin,const Mm6ProtoBod
         if(!b->behind || !s_opaque[at])out[at]=color(index,b);
     }
 }
-static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
-    const uint8_t *o=oam+slot*4;
-    int edge=s_frame.owners[slot]==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* [WIDE] the meters: at the picture's edges */
-    int adapter=s_frame.owners[slot]==0 && s_frame.body.active==2;
+/* slot -1: a meter's piece that is not in the OAM */
+static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) {
+    const int owner=slot<0?255:s_frame.owners[slot];
+    int edge=owner==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* [WIDE] the meters: at the picture's edges */
+    int adapter=owner==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
     int top=o[0]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
     for(int y=0;y<height;y++) {
-            int py=top+y;if(py>=240 || (!s_no_flicker && !s_allowed[slot][py]) || !(cyc_render_line_mask(py)&16))continue;
+            int py=top+y;if(py>=240 || (!s_no_flicker && slot>=0 && !s_allowed[slot][py]) || !(cyc_render_line_mask(py)&16))continue;
         int row=(o[2]&128)?height-y-1:y;
         uint16_t a=height==16?(uint16_t)((o[1]&1)*4096+((o[1]&254)+row/8)*16+row%8):
             (uint16_t)(cyc_render_line_sprite_table(py)+o[1]*16+row);
-        int lo=cyc_render_chr(a),hi=cyc_render_chr(a+8);
+        int lo=mm6_view_chr(a),hi=mm6_view_chr(a+8);
         for(int x=0;x<8;x++) {
             int px=o[3]+x,at_x=left+x,bit=(o[2]&64)?x:7-x,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
             if(!v || at_x>=W || (!s_panel_drawing && at_x<8 && !(cyc_render_line_mask(py)&4)))continue;
@@ -166,7 +240,7 @@ static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
             int at=py*W+at_x;if(s_claimed[at])continue;s_claimed[at]=1;
             if(!(o[2]&32) || !s_opaque[at]){
                 int palette=o[2]&3;
-                if(s_coop && s_frame.valid && s_frame.owners[slot]<8 && palette<2){
+                if(s_coop && s_frame.valid && owner<8 && palette<2){
                     int c=(int)s_frame.body.palette[palette*4+v]-(int)cyc_mod_peek(0x48);
                     out[at]=cyc_render_color_value(c<0?15:c&63);
                 }else out[at]=cyc_render_color(16+palette*4+v);
@@ -174,6 +248,7 @@ static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
         }
     }
 }
+static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam){sprite_at(out,W,origin,slot,oam+slot*4);}
 static void panel_scene(uint32_t *out,int seat){
     int left=s_frame.left[seat],phase=left&7;
     memset(s_opaque,0,256*240);memset(s_claimed,0,256*240);s_panel_drawing=1;
@@ -217,7 +292,12 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
  * when the view leaves this frame to it). */
 static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
+    /* the drawn character's colours: the PPU's, sent with the sprites (his body was taken before the game's last change). For the
+     * picture only: the frame is in the savestates. */
+    const Mm6ProtoBody taken=s_frame.body;
+    if(!s_coop && !cyc_mod_peek(0x48))for(int i=0;i<8;i++)s_frame.body.palette[i]=cyc_render_palette(16+i);
     int r=render_view(out,W,H,native_x0,native,ctx);
+    s_frame.body=taken;
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
     int count=(s_overlay&8) && H==240 && mm6_end9_paint(NULL,0,0);
@@ -297,24 +377,40 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         if(s_frame.owners[slot]==0 && slot<first)first=slot;
     }
     if((s_no_flicker || s_wide) && mm6_sprites_ready()){
+        mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
         uint8_t hud_lines[240]={0};int hud_parts=0;
+        int last=-1;                                          /* the objects' last place: what is after it is behind them */
+        for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]!=255 && oam[slot*4]<239)last=slot;
+        uint8_t late[64]={0};
         for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]==255){
-            if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
+            late[slot]=last>=0 && slot>last && oam[slot*4]<239 && mm6_hud_edge(oam+slot*4,512)<0;
+            if(!late[slot] && !mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
             int top=oam[slot*4]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
             if(top<240){hud_parts++;for(int y=top;y<top+height && y<240;y++)hud_lines[y]++;}
         }
+        for(int i=0;i<s_missing.count;i++){
+            const uint8_t *o=s_missing.piece[i];
+            if(!mm6_hud_native_part(o))sprite_at(out,W,origin,-1,o);
+            hud_parts++;for(int y=o[0]+1;y<o[0]+9 && y<240;y++)hud_lines[y]++;
+        }
         mm6_sprites_draw(out,W,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,hud_lines,hud_parts);
+        for(int slot=0;slot<64;slot++)if(late[slot] && !mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }else for(int slot=0;slot<64;slot++) {
-        if(replace && s_frame.owners[slot]==0){if(slot==first)body(out,W,origin,&s_frame.body);}
+        if(replace && s_frame.owners[slot]==0){if(slot==first)body(out,W,origin,&s_frame.body,s_behind);}
         else if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }
-    if(first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body);
+    if(first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body,s_behind);
     mm6_bass_draw(out,W,origin);
     mm6_coop_draw(out,W,origin,s_opaque,s_claimed);
     mm6_hud_draw(out,W,H,-1);
+    if(W==256 && !replace && !adapter){
+        int full=0;for(int y=0;y<H;y++)full|=counts[y]>8;
+        if(!full)mm6_sprites_audit_picture(out,native,oam);
+    }
     cyc_render_set_native_origin(origin);return 1;
 }
 void mm6_view_power(void) {
+    s_meters.count=s_missing.count=0;s_chr_ready=0;memset(s_put,0,sizeof s_put);s_behind=s_behind_build=0;
     mm6_sprites_power();
     mm6_hud_power();
     memset(&s_build,0,sizeof s_build);memset(&s_frame,0,sizeof s_frame);
@@ -325,8 +421,8 @@ void mm6_view_power(void) {
 /* [EN] the Endless overlay draws its teleporter behind the sprites: it needs the background alone too */
 static void capture(int active){int want=active || (s_overlay&8);if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
 static void refresh(void) {
-    int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);
-    static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","animation","animation-update","complete","complete-full","hud"};
+    int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);s_chr_ready&=active;
+    static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","tiles","animation","animation-update","complete","complete-full","hud"};
     for(int i=0;i<sizeof ids/sizeof *ids;i++){char id[48];snprintf(id,sizeof id,"mm6.view.%s",ids[i]);nes_mod_set_function_hook_enabled(id,active);}
     cyc_render_set_compositor(active || s_overlay?render:NULL,NULL);cyc_render_set_stock_compositing(active || s_overlay);
     capture(active);
@@ -373,7 +469,7 @@ static int valid(const uint8_t *in,int len) {
     }
     return 1;
 }
-static int set(const uint8_t *in,int len) {if(!valid(in,len))return 0;if(len){memcpy(&s_build,in,sizeof s_build);memcpy(&s_frame,in+sizeof s_build,sizeof s_frame);}else mm6_view_power();return 1;}
+static int set(const uint8_t *in,int len) {if(!valid(in,len))return 0;s_meters.count=s_missing.count=0;s_chr_ready=0;memset(s_put,0,sizeof s_put);s_behind=s_behind_build=0;if(len){memcpy(&s_build,in,sizeof s_build);memcpy(&s_frame,in+sizeof s_build,sizeof s_frame);}else mm6_view_power();return 1;}
 void mm6_view_register(void) {
     mm6_sprites_register();
     mm6_hud_register();
@@ -385,6 +481,7 @@ void mm6_view_register(void) {
     nes_mod_register_function_entry_plugin("mm6.view.part2",0xe3c6,part);
     nes_mod_register_function_entry_plugin("mm6.view.part3",0xe40e,part);
     nes_mod_register_function_entry_plugin("mm6.view.dma",0xc02e,dma);
+    nes_mod_register_function_entry_plugin("mm6.view.tiles",0xc0a9,tiles);
     nes_mod_register_function_entry_plugin("mm6.view.animation",0xe522,animation);
     nes_mod_register_function_entry_plugin("mm6.view.animation-update",0xe55d,animation);
     nes_mod_register_function_entry_plugin("mm6.view.complete",0xe27a,complete);

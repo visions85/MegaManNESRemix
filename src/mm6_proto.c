@@ -237,7 +237,7 @@ static void body_of(Mm6ProtoBody *b) {
     memset(b,0,sizeof *b);
     b->active=(uint8_t)((mm6_proto_selected() || S.teleport) && R(0x3a0)==4 && R(0x3e5)<28);
     b->x=(uint8_t)(R(0x486)-R(0xf7));b->y=(uint8_t)(R(0x4cb)-R(0xf9));
-    b->right=(R(0x3b7)&64)!=0;b->flipped=(R(0x3b7)&128)!=0;b->behind=(R(0x3b7)&32)!=0;
+    b->right=(R(0x3b7)&64)!=0;b->flipped=(R(0x3b7)&128)!=0 || mm6x_player_upside();b->behind=(R(0x3b7)&32)!=0;
     b->weapon=R(0x699);b->charge=R(0x9e);b->form=R(0x9b)<=2?R(0x9b):0;
     for(int i=0;i<8;i++)b->palette[i]=R(0x370+i);
     int beam=mm6_coop_teleport(mm6_coop_seat());

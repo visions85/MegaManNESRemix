@@ -44,6 +44,7 @@
 #include "mm6_set4.h"
 #include "mm6_set1.h"   /* [H1] */
 #include "mm6_wily4h.h"
+#include "mm6_boss4w.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "mod_savestate.h"
@@ -715,6 +716,24 @@ static int on_split(uint16_t addr)
     for (int i = R(0x06F1) & 0xFC; i < 256; i += 4)
         if (R(0x0200 + i) > y) W(0x0202 + i, R(0x0202 + i) | 0x20);
     return 0;
+}
+
+/* What on_split and the bosses' frame ends do to an object's sprite after MM6's pass, for one sprite: the wide view and the
+ * no-flicker picture are made from a list of their own (mm6_sprites.c), which they do not see. x, y: its left column and top
+ * line on the screen (x may be past its sides). */
+int mm6x_sprite_rule(int slot, int x, int y)
+{
+    int k = mm6_crossover_current(), line;
+    if (k < 0 || R(0x51) != 0) return 0;
+    if (mm6x_is_mm4x(k)) {
+        int spike = k == MM6X_MM4X_FIRST ? b4w_mothraya_sprite(slot, x, y) : 0;
+        return spike ? spike : mm6_set4_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
+    }
+    if (mm6x_is_mm1(k)) return mm6_set1_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
+    if (mm6x_is_mm5x(k) || (k >= 24 && k < 32)) return mm6x5_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
+    if (k >= 32) return 0;
+    if (mm6x_mm2_stage(k) == 1) return mm6x2_air_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
+    return (line = split_y()) && y - 1 > line ? MM6X_SPRITE_BEHIND : 0;
 }
 
 /* ---- savestate ------------------------------------------------------------ */

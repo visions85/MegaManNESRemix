@@ -13,7 +13,7 @@
  * frame's OAM reaches the screen up to two frames later), MM6's graphic is poked
  * there and the entries are retargeted. An id goes back to its previous contents
  * GAP frames after its last use, unless something else (a room's tile upload)
- * wrote it meanwhile. State: savestate record "mm6.water". */
+ * wrote it meanwhile; one that is written over all the time is given up for another. State: savestate record "mm6.water". */
 #include "mm6_water.h"
 #include "mm6_crossover.h"
 #include "mm6_proto.h"
@@ -25,9 +25,9 @@
 
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
-enum { T_BUBBLE = 0x40, T_SPLASH = 0x72, TILE0 = 0xB0, NTILE = 16, GFX_BANK = 4, GAP = 3, FREE0 = 0xA0 };
+enum { T_BUBBLE = 0x40, T_SPLASH = 0x72, TILE0 = 0xB0, NTILE = 16, GFX_BANK = 4, GAP = 3, FREE0 = 0xA0, AVOID = 0x80, LOST = 4 };
 
-/* held[id]: frames left before id goes back (0 = not ours); orig: its contents then;
+/* held[id]: frames left before id goes back (0 = not ours; more than GAP + 1: written over in the last ones; AVOID + n: another's, not to be tried for n frames); orig: its contents then;
  * map[t]: the id water tile TILE0 + t has (0 = none) */
 typedef struct {
     uint8_t held[256 - FREE0], orig[256 - FREE0][16], map[NTILE];
@@ -66,9 +66,17 @@ static void release(unsigned id)
     s.held[k] = 0;
     for (unsigned t = 0; t < NTILE; ++t) if (s.map[t] == id) s.map[t] = 0;
 }
+/* A boss that writes the whole sprite page every frame (mm6_boss3d.c) leaves the ids in use here alone; src: the id's own tile,
+ * put there when it goes back. */
+int mm6_water_keeps(int id, const uint8_t *src)
+{
+    if (id < FREE0 || id > 0xFF || !s.held[id - FREE0] || s.held[id - FREE0] >= AVOID) return 0;
+    memcpy(s.orig[id - FREE0], src, 16);
+    return 1;
+}
 static void release_all(void)
 {
-    for (unsigned id = FREE0; id < 256; ++id) if (s.held[id - FREE0]) release(id);
+    for (unsigned id = FREE0; id < 256; ++id) if (s.held[id - FREE0] && s.held[id - FREE0] < AVOID) release(id); else s.held[id - FREE0] = 0;
     memset(s.used1, 0, sizeof s.used1); memset(s.used2, 0, sizeof s.used2);
 }
 
@@ -86,6 +94,19 @@ static void finish(void)
     for (int i = 0; i < s_n; ++i) { mine[s_ent[i] >> 2] = 1; need[R(0x0201 + s_ent[i]) - TILE0] = 1; }
     for (int i = 0; i < 64; ++i)
         if (!mine[i] && R(0x0200 + 4 * i) < 0xF0) { unsigned t = R(0x0201 + 4 * i); used[t >> 3] |= (uint8_t)(1u << (t & 7)); }
+    uint8_t lost[NTILE] = {0};
+    for (unsigned t = 0; t < NTILE; ++t) {                /* an id written over in LOST frames in a row while it was ours: its tile's
+                                                           * owner writes it all the time, shown or not (a boss's, mm6_enemies.c),
+                                                           * so another one */
+        unsigned id = s.map[t];
+        if (!need[t] || !id || !s.held[id - FREE0] || s.held[id - FREE0] >= AVOID) continue;
+        const uint8_t *c = chr_at(id);
+        uint8_t g[16]; mm6_tile(t, g);
+        if (!c || !memcmp(c, g, 16)) continue;
+        lost[t] = (uint8_t)(s.held[id - FREE0] > GAP + 1 ? s.held[id - FREE0] - GAP : 1);
+        if (lost[t] < LOST) continue;
+        s.held[id - FREE0] = 0xFF; s.map[t] = 0; lost[t] = 0;
+    }
     #define BUSY(id) (((used[(id) >> 3] | s.used1[(id) >> 3] | s.used2[(id) >> 3]) >> ((id) & 7)) & 1)
     uint8_t taken[256 - FREE0] = {0};
     for (unsigned t = 0; t < NTILE; ++t)                  /* keep an id that is still free */
@@ -104,12 +125,14 @@ static void finish(void)
         const uint8_t *c = chr_at(id);
         uint8_t g[16]; mm6_tile(t, g);
         if (c && memcmp(c, g, 16)) { memcpy(s.orig[k], c, 16); poke(id, g); }   /* (a room upload since: its tile is the one to give back) */
-        s.held[k] = GAP + 1;
+        s.held[k] = (uint8_t)(GAP + 1 + lost[t]);
     }
     for (unsigned id = FREE0; id < 256; ++id) {           /* ids no water sprite used this frame */
         unsigned k = id - FREE0, in_use = 0;
         for (unsigned t = 0; t < NTILE; ++t) in_use |= need[t] && s.map[t] == id;
+        if (s.held[k] >= AVOID) { if (--s.held[k] < AVOID) s.held[k] = 0; continue; }
         if (!s.held[k] || in_use) continue;
+        if (s.held[k] > GAP + 1) s.held[k] = GAP + 1;
         if (!--s.held[k]) release(id);                    /* (kept meanwhile: its sprites may still be on their way) */
     }
     for (int i = 0; i < s_n; ++i) {
@@ -118,6 +141,18 @@ static void finish(void)
         else W(0x0200 + s_ent[i], 0xF8);                  /* no free id: hidden rather than wrong */
     }
     memcpy(s.used2, s.used1, sizeof used); memcpy(s.used1, used, sizeof used);
+}
+
+/* The lists of sprites the wide view and the second player's picture are made from (mm6_sprites.c, mm6_coop.c) come from
+ * passes of their own, which still say TILE0 + t: the 16 bytes of a bubble's or splash's tile; NULL: another sprite. */
+const uint8_t *mm6_water_tile(int slot, int tile)
+{
+    static uint8_t g[16];
+    if (!s_on || (tile & 0xF0) != TILE0 || slot < 0 || slot >= 0x17 || !on_stage()) return NULL;
+    unsigned t = R(0x03A0 + slot);
+    if (t != T_BUBBLE && t != T_SPLASH) return NULL;
+    mm6_tile((unsigned)tile - TILE0, g);
+    return g;
 }
 
 /* 3F:E1E1: MM6's sprite pass starts */
@@ -146,7 +181,7 @@ static int on_done(uint16_t addr)
 {
     if (!s_pass || cyc_mod_isolated()) return 0;
     int end = R(0x8C);
-    close_obj(addr == 0xE283 && !end ? 256 : end);
+    close_obj(addr == 0xE283 && !end && s_start ? 256 : end);   /* (from 0 to 0: a first object that drew nothing, not a full OAM) */
     s_pass = 0;
     finish();
     return 0;

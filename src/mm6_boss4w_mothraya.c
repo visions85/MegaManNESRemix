@@ -491,6 +491,17 @@ void b4w_mothraya_frame(int k)
     }
 }
 
+/* the same for the list of sprites the wide view and the no-flicker picture are made from (mm6x_sprite_rule): the sprite of
+ * slot's object at x, y (its left column and top line) */
+int b4w_mothraya_sprite(int slot, int x, int y)
+{
+    if (slot != slot_of(T_SPIKE) || (R(O_FLAGS + slot) & 1) || R(O_XPAGE + slot) != R(0x57) || R(0x56)) return 0;
+    for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i)
+        if (R(O_TYPE + i) && en_slot_kind(i) == T_CORE && R(O_PHASE + i) < R_ORB)
+            return x == R(O_X + slot) - 4 && y - 1 < R(O_Y + slot) + 40 && y - 1 <= R(O_Y + i) + 3 ? MM6X_SPRITE_HIDDEN : MM6X_SPRITE_BEHIND;
+    return 0;
+}
+
 /* the extra MM4 anims of the core's kind (mm6_boss4x_stub.c mm6_boss4x_anims): the orb, the shards, the
  * slam's explosion; [K4a] Square Machine's are listed in mm6_boss4w_square.c */
 int b4w_square_anims(int type, uint8_t *types, uint8_t *subs, int cap);

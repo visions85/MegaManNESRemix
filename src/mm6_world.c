@@ -3,6 +3,7 @@
 #include "mm6_proto.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
+#include "mm6_sprites.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "cyc_ring.h"
@@ -230,6 +231,14 @@ static int pulled(int left,int width,int camera,int side){
     const int edge=at<0?camera+8:camera+256-width;   /* (left: nothing is drawn in the 8 px the console hides) */
     return left+(edge-left)*(at<0?-at:at)/STEPS;
 }
+/* The camera the console's picture was made with. The game has moved on since, and at a room's end, where the view stands still,
+ * the picture in it shook by the difference (1 px walking, 4 through a door). It is the one its sprites were made with, but
+ * where the game is slow and splits the picture, the scroll alone goes on: the lines tell. */
+static int pictured(int camera,int span){
+    const int made=mm6_sprites_camera(camera);int now=0,then=0;if(made==camera)return camera;
+    for(int y=0;y<240;y++){const int x=line_x(y,camera,span);now+=x==camera;then+=x==made;}
+    return now>then?camera:made;
+}
 /* The boss doors. Between two rooms the game has two columns of blocks for a door: it opens the one at the first room's right
  * edge, scrolls, and shuts another at the next room's left edge. On a TV one is seen at a time, here both. So there is one door:
  * the first until it has opened, then the second. It stands where the stage's data has it (rows: MM6's routine moves four
@@ -329,20 +338,22 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
      * 4:3 picture on those frames made the screen jump sideways every few frames). */
     int lo,hi,camera,left;if(!out || !native || !opaque || !origin || width<=256 || !geometry(width,2,&camera,&left,&lo,&hi))return 0;
     const uint8_t *native_opaque=cyc_frame_bg_opaque();const int span=ring(),narrow=hi-lo<width,still=narrow && camera==lo && hi-lo==256;
+    const int cam=pictured(camera,span);
+    if(!narrow){left=cam-(width-256)/2;if(left<lo)left=lo;if(left+width>hi)left=hi-width;}
     int floor=240,drawn=0;const int side=mm6_en9x_boss_side(&floor,&drawn);   /* (a boss that fills one side of the console's picture) */
     const int from_l=still && floor==240 && side_drawn(lo,0)?0:-1,from_r=still && floor==240 && side_drawn(hi-16,240)?240:-1;
     int far_l=lo,far_r=hi;
     if(from_l<0 && from_r<0){
-        int first,last,on,past=camera-(hi-256);
-        if(narrow){joined(width,lo,hi,&far_l,&far_r);left=view(width,camera,lo,hi);}
-        if(past>0 && past<256 && hi<8192 && room_of(hi>>8,&first,&last,&on) && first==hi>>8){
+        int first,last,on,past=cam-(hi-256);
+        if(narrow){joined(width,lo,hi,&far_l,&far_r);left=view(width,cam,lo,hi);}
+        if(past>0 && past<=256 && hi<8192 && room_of(hi>>8,&first,&last,&on) && first==hi>>8){
             /* through a door: the view glides from this room's to the next one's */
             int from=narrow?view(width,hi-256,lo,hi):hi-width,to=view(width,hi,hi,(last+1)*256);left=from+(to-from)*past/256;
             if(!narrow)joined(width,hi-256,hi,&first,&far_r);
         }
     }
-    left=pulled(left,width,camera,side);
-    *origin=camera-left;
+    left=pulled(left,width,cam,side);
+    *origin=cam-left;
     if(!still)seen(camera);
     doors(camera,left,left+width,lo,hi);
     const int kept=still && (far_l<lo || far_r>hi) && boss_tiles(left>far_l?left:far_l,left+width<far_r?left+width:far_r,lo,hi);
@@ -353,7 +364,7 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
     for(int y=0;y<240;y++){
         int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;Mm6WorldTile none;line_tile(-1,0,&none);
-        const int at_x=narrow && actual-camera>=-16 && actual-camera<=16?actual:camera;   /* (the picture is a step behind a moving camera) */
+        const int at_x=narrow && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
         uint32_t edge[2][16],own[16];uint8_t solid[2][16],own_solid[16];
         if(narrow){const int l=y<floor?from_l:0,g=y<floor?from_r:240;
             side_line(y,rest?y:sy,far_l,l,edge[0],solid[0]);side_line(y,rest?y:sy,far_r-16,g,edge[1],solid[1]);side_line(y,rest?y:sy,lo,l,own,own_solid);

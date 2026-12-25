@@ -24,6 +24,7 @@ int mm6_coop_view_mode(void);
 void mm6_coop_view_set(int mode);
 int mm6_coop_view_rects(int left[2]);
 int mm6_coop_scene_locked(void);
+int mm6_coop_scene_drawn(void);
 /* The crossover stages' bosses, gimmicks and teleporters were written for one Mega Man: they read and write slot 0. In
  * co-op an object sees the player nearest to it, and what runs at the frame's end sees the leader. These cover the rest;
  * without co-op each does nothing (and says so), so the old way goes on.

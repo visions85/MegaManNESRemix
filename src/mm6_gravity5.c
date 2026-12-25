@@ -136,12 +136,14 @@ static int on_up(uint16_t a)
 }
 static int on_up_end(uint16_t a) { (void)a; unfake(); return 0; }
 
+/* (also for the pictures made from passes of their own: mm6_sprites.c, mm6_coop.c, the drawn characters) */
+int mm6x_player_upside(void) { return mm6_crossover_current() >= 24 && mm6_crossover_current() < 32 && en5_flipped(); }
 static int on_draw(uint16_t a)
 {
     (void)a;
-    if (cyc_mod_isolated() || mm6_crossover_current() < 24 || mm6_crossover_current() >= 32) return 0;
+    if (cyc_mod_isolated() || !mm6x_player_upside()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
-    if (r.x == 0 && en5_flipped()) W(O_FLAGS, R(O_FLAGS) | 0x80);
+    if (r.x == 0) W(O_FLAGS, R(O_FLAGS) | 0x80);
     return 0;
 }
 static int on_draw_end(uint16_t a)

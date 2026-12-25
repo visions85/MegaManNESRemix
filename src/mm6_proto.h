@@ -29,7 +29,9 @@ void mm6_view_register(void);
 void mm6_view_coop(int enabled);
 void mm6_view_no_flicker(int enabled);
 void mm6_view_wide(int enabled,const char *aspect);
-void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *body);
+uint8_t mm6_view_chr(int address);                         /* a pattern byte as this frame's picture started with it */
+uint64_t mm6_view_behind(const Mm6ProtoBody *body);        /* where the stage puts him behind the scenery: 8 x 8 cells from x-32, y-32 */
+void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBody *body,uint64_t behind);
 void mm6_view_draw_adapter_head(uint32_t *out,int width,int origin,const Mm6ProtoBody *body);
 int mm6_view_adapter_head_mask(const Mm6ProtoBody *body,int x,int y);
 int mm6_view_panel_painting(void);

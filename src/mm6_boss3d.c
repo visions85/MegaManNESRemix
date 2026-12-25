@@ -25,6 +25,7 @@
 #include "cyc_ring.h"
 #include "mm6_enemies3x.h"
 #include "mm6_music.h"
+#include "mm6_water.h"
 #include "cyc_core.h"
 #include "mod_function_hooks.h"
 #include <stdio.h>
@@ -216,7 +217,7 @@ static void show_chr(int ec, int ed)
     for (int t = 0xA0; t <= 0xFF; ++t) {
         const uint8_t *src = m + 0x40000u + (unsigned)(t < 0xC0 ? ec : ed) * 0x400u + (unsigned)(t & 0x3F) * 16u;
         unsigned at = 0x1000u + (unsigned)t * 16u;
-        if (memcmp(chr + at, src, 16))
+        if (memcmp(chr + at, src, 16) && !mm6_water_keeps(t, src))
             for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(at + b), src[b]);
     }
 }

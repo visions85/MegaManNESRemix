@@ -4,14 +4,24 @@
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_enemies9x.h"
+#include "mm6_water.h"
+#include "mm6_coop.h"
+#include "mm6_hud.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_savestate.h"
+#include "cyc_ring.h"
+#include <stdio.h>
 #include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
 enum { PART_CAP=4096 };
-typedef struct {int16_t x;uint8_t y,owner,attr,colors[4],pixels[64];} Part;
+/* pixels: the tile as it was at the pass. The NMI that sends the sprites sends new tiles and colours with them, so a live part takes
+ * the tile as that NMI left it (mm6_view_chr) and the colour from the PPU, as the console does; the copy is for tiles only this
+ * list has (own). colors[0] (never drawn): LIVE, or as an older savestate has it. */
+enum { LIVE=64 };
+typedef struct {int16_t x;uint8_t y,owner,attr,colors[4],pixels[64],tile;} Part;
+_Static_assert(sizeof(Part)==74,"the savestates' layout");
 typedef struct {char magic[4];uint16_t count;uint8_t valid,world;uint16_t camera;Part parts[PART_CAP];} Frame;
 static Frame B,F;
 static int s_active,s_capture,s_owner,s_failed,s_body,s_world_x;
@@ -25,9 +35,14 @@ void mm6_sprites_part(void){
         else{
             Part *p=&B.parts[B.count++];p->x=(int16_t)(R(0x203+offset)+(B.world?s_world_x-128:0));p->y=(uint8_t)top;p->owner=(uint8_t)s_owner;p->attr=R(0x202+offset);
             if(!R(0x58) && mm6x9_front(B.world?p->x:B.camera+p->x,top))p->attr|=32;   /* [MM9] */
+            const int rule=mm6x_sprite_rule(s_owner,p->x-(B.world?B.camera:0),top);
+            if(rule==MM6X_SPRITE_HIDDEN){B.count--;goto drawn;}
+            if(rule==MM6X_SPRITE_BEHIND)p->attr|=32;
             for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
             int tile=R(0x201+offset),table=cyc_render_line_sprite_table(top);
             const uint8_t *own=mm6_en9x_vtile(mm6_crossover_current(),p->attr,tile);   /* [MM9] */
+            if(!own)own=mm6_water_tile(s_owner,tile);
+            p->tile=(uint8_t)tile;if(!own)p->colors[0]=LIVE;
             for(int y=0;y<8;y++){
                 int row=(p->attr&128)?7-y:y,address=table+tile*16+row;
                 int low=own?own[row]:cyc_render_chr((uint16_t)address),high=own?own[row+8]:cyc_render_chr((uint16_t)(address+8));
@@ -36,6 +51,7 @@ void mm6_sprites_part(void){
             if(!s_owner)s_body=1;
         }
     }
+drawn:
     /* Reuse the scratch OAM page as a ring. Only the pure capture call skips
      * the emitter's full-page return; original animation and hardware stay intact. */
     if(!r.x && !s_failed){r.p&=(uint8_t)~2;cyc_mod_set_regs(&r);}
@@ -52,6 +68,10 @@ int mm6_sprites_capture(void){
         s_world_x=(R(0x46F+slot)<<8)|R(0x486+slot);
         int relative=B.world?128:(R(0x486+slot)-R(0xF7))&255;if(relative<4)continue;
         if(B.world)P(0xF7,s_world_x-128);
+        if(!slot && mm6x_player_upside())P(0x3B7,R(0x3B7)|128);
+        /* An object's new anim starts at pair -2 (mm6_enemies.c): MM6's pass steps it to 0 just before it draws the object. With a
+         * full OAM that pass ends before the last objects: they are drawn here all the same, so with their first picture. */
+        if(R(0x510+slot)==0xFE)P(0x510+slot,0);
         CycModRegs r;cyc_mod_regs(&r);r.y=R(0x458+slot);ok=cyc_mod_call(0xCBC0,&r);
         for(int i=0;i<256;i+=4)P(0x200+i,240);
         P(0x8C,0);P(0x00,relative);r.x=(uint8_t)slot;s_owner=slot;
@@ -62,6 +82,23 @@ int mm6_sprites_capture(void){
 }
 void mm6_sprites_latch(void){F=B;}
 int mm6_sprites_ready(void){return s_active && F.valid;}
+/* The camera the picture on the screen was made with: the NMI sends the scroll and these sprites together, and the game has
+ * gone on since (now: its camera by the time the picture is drawn, a step further while it moves). */
+int mm6_sprites_camera(int now){int d=F.camera-now;return mm6_sprites_ready() && d>=-16 && d<=16?F.camera:now;}
+/* the part's 64 pixels and its colour v as the console would show them now; second: two players' colours do not fit the PPU's palette */
+static const uint8_t *pixels(const Part *p,uint8_t now[64]){
+    if(p->colors[0]!=LIVE)return p->pixels;
+    const int table=cyc_render_line_sprite_table(p->y);
+    for(int y=0;y<8;y++){
+        const int a=table+p->tile*16+((p->attr&128)?7-y:y),low=mm6_view_chr(a),high=mm6_view_chr(a+8);
+        for(int x=0;x<8;x++){const int bit=(p->attr&64)?x:7-x;now[y*8+x]=(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
+    }
+    return now;
+}
+static uint32_t color(const Part *p,int v){
+    if(!mm6_coop_enabled() || p->owner>=8 || (p->attr&3)>1)return cyc_render_color(16+(p->attr&3)*4+v);
+    const int c=(int)p->colors[v]-(int)R(0x48);return cyc_render_color_value(c<0?15:c&63);
+}
 void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *body,int replace,const uint8_t *opaque,uint8_t *claimed,int limited,const uint8_t *hud_lines,int hud_parts){
     if(!mm6_sprites_ready())return;int drawn=0,emitted=hud_parts;uint16_t lines[240]={0};
     if(hud_lines)for(int y=0;y<240;y++)lines[y]=hud_lines[y];
@@ -72,16 +109,80 @@ void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *bod
         uint8_t allowed[8]={0};int visible=0;
         for(int y=0;y<8 && p->y+y<240;y++){allowed[y]=(uint8_t)(!limited || lines[p->y+y]++<8);visible|=allowed[y];}
         if(!visible)continue;
-        if(replace && !p->owner){if(!drawn){mm6_view_draw_character(out,width,origin,body);drawn=1;}continue;}
+        if(replace && !p->owner){if(!drawn){mm6_view_draw_character(out,width,origin,body,0);drawn=1;}continue;}
         if(!p->owner && body->active==2 && !drawn){mm6_view_draw_adapter_head(out,width,origin,body);drawn=1;}
+        uint8_t now[64];const uint8_t *shown=pixels(p,now);
         for(int y=0;y<8;y++)for(int x=0;x<8;x++){
-            int v=p->pixels[y*8+x],px=left+x,py=p->y+y;if(!allowed[y])continue;
+            int v=shown[y*8+x],px=left+x,py=p->y+y;if(!allowed[y])continue;
             if(!v || px<0 || px>=width || py>=240 || !(cyc_render_line_mask(py)&16) || (!mm6_view_panel_painting() && px<8 && !(cyc_render_line_mask(py)&4)))continue;
             if(!p->owner && mm6_view_adapter_head_mask(body,px-origin,py))continue;
             int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
-            if(!(p->attr&32) || !opaque[at]){int c=(int)p->colors[v]-(int)R(0x48);out[at]=cyc_render_color_value(c<0?15:c&63);}
+            if(!(p->attr&32) || !opaque[at])out[at]=color(p,v);
         }
     }
+}
+/* --sprite-audit: this list is made by a pass of its own, so whatever changes the console's sprites after MM6's pass (tiles, colours,
+ * hidden or added ones) can miss it. Each sprite of an object that the console shows is looked for here, as it shows it. Rows: a frame
+ * (object = its sprites), or one sprite that differs: absent (not in the list), picture, colour, behind (priority), extra (the
+ * list's alone, with room left in the OAM), twice (the list's and also drawn from the OAM), or the finished picture (same / pixels). */
+static FILE *s_audit;static int s_full;
+int mm6_sprites_audit_file(const char *path){
+    if(s_audit)fclose(s_audit);s_audit=fopen(path,"w");
+    if(s_audit)fputs("frame,stage,kind,object,type,tile,x,y\n",s_audit);return s_audit!=NULL;
+}
+static void differs(const char *kind,int owner,int tile,int x,int y){
+    fprintf(s_audit,"%u,%d,%s,%d,%02X,%02X,%d,%d\n",cyc_ring_frame,mm6_crossover_current(),kind,owner,R(0x3A0+owner),tile&255,x,y);
+}
+void mm6_sprites_audit(const uint8_t *owners,const uint8_t *oam,int replace,int kept){
+    if(!s_audit || !mm6_sprites_ready())return;
+    static uint8_t found[PART_CAP];memset(found,0,sizeof found);int shown=0,room=0;
+    for(int slot=0;slot<64;slot++){
+        const uint8_t *o=oam+slot*4;int top=o[0]+1,owner=owners[slot],best=0,at=-1;
+        if(top>=240){room+=owner>22;continue;}
+        if(owner==255 && mm6_hud_edge(o,512)<0){       /* drawn beside the list: one of the list's sprites as well? */
+            for(int i=0;i<F.count;i++){const Part *p=&F.parts[i];if(p->y==top && p->tile==o[1] && !((p->x-(F.world?F.camera:0)-o[3])&255)){differs("twice",p->owner,o[1],o[3],top);break;}}
+        }
+        if(owner>22 || (replace && !owner) || kept)continue;
+        uint8_t picture[64];shown++;
+        for(int y=0;y<8;y++){
+            int a=cyc_render_line_sprite_table(top)+o[1]*16+((o[2]&128)?7-y:y),low=mm6_view_chr(a),high=mm6_view_chr(a+8);
+            for(int x=0;x<8;x++){int bit=(o[2]&64)?x:7-x;picture[y*8+x]=(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
+        }
+        for(int i=0;i<F.count && best<4;i++){
+            const Part *p=&F.parts[i];if(found[i] || p->owner!=owner || p->y!=top || ((p->x-(F.world?F.camera:0)-o[3])&(F.world?255:-1)))continue;
+            int same=1;uint8_t now[64];
+            if(!memcmp(pixels(p,now),picture,64)){
+                same=3;
+                for(int k=0;k<64;k++)if(picture[k] && color(p,picture[k])!=cyc_render_color(16+(o[2]&3)*4+picture[k]))same=2;
+                if(same==3 && (!((p->attr^o[2])&32) || p->x-(F.world?F.camera:0)!=o[3]))same=4;   /* (a wrapped one: in front of or behind another place) */
+            }
+            if(same>best){best=same;at=i;}
+        }
+        if(at>=0)found[at]=1;
+        static const char *const kinds[]={"absent","picture","colour","behind"};
+        if(best<4)differs(kinds[best],owner,o[1],o[3],top);
+    }
+    for(int i=0;i<F.count && room && !kept;i++){
+        const Part *p=&F.parts[i];int x=p->x-(F.world?F.camera:0),empty=1;
+        uint8_t now[64];const uint8_t *shows=pixels(p,now);for(int k=0;k<64;k++)empty&=!shows[k];
+        if(!found[i] && !empty && x>=16 && x<232 && (p->owner || !replace))differs("extra",p->owner,0,x,p->y);
+    }
+    s_full=!room || kept;fprintf(s_audit,"%u,%d,frame,%d,,,,\n",cyc_ring_frame,mm6_crossover_current(),shown);
+}
+/* the 4:3 picture against the console's own, when that has all its sprites: object = pixels that differ, x,y the first. Not
+ * under the meters: the console draws them over an object and under it by turns, this picture over it. Nor where the mod wrote a
+ * tile (a boss's next pose) while the console drew the old one's sprites. */
+void mm6_sprites_audit_picture(const uint32_t *out,const uint32_t *native,const uint8_t *oam){
+    if(!s_audit || !mm6_sprites_ready() || s_full)return;
+    static uint8_t meters[256*240];memset(meters,0,sizeof meters);
+    for(int i=0;i<64;i++)if(mm6_hud_edge(oam+i*4,512)>=0)for(int y=1;y<9;y++)memset(meters+(oam[i*4]+y)*256+oam[i*4+3],1,8);
+    for(int i=0;i<64;i++){
+        const int top=oam[i*4]+1;if(top>=240)continue;
+        const int a=cyc_render_line_sprite_table(top)+oam[i*4+1]*16;int changed=0;for(int b=0;b<16;b++)changed|=mm6_view_chr(a+b)!=cyc_render_chr((uint16_t)(a+b));
+        if(changed)for(int y=0;y<8 && top+y<240;y++)for(int x=oam[i*4+3];x<oam[i*4+3]+8 && x<256;x++)meters[(top+y)*256+x]=1;
+    }
+    int n=0,first=0;for(int i=0;i<256*240;i++)if(((out[i]^native[i])&0xffffff) && !meters[i]){if(!n)first=i;n++;}
+    fprintf(s_audit,"%u,%d,%s,%d,,,%d,%d\n",cyc_ring_frame,mm6_crossover_current(),n?"pixels":"same",n,first&255,first>>8);
 }
 static int get(uint8_t *out,int cap){
     if(cap<sizeof B+sizeof F)return -1;memcpy(B.magic,"M6S2",4);memcpy(F.magic,"M6S2",4);
@@ -92,7 +193,7 @@ static int valid(const uint8_t *in,int len){
     static Frame frames[2];memcpy(frames,in,sizeof frames);
     for(int i=0;i<2;i++){
         const Frame *f=&frames[i];if(memcmp(f->magic,"M6S2",4) || f->count>PART_CAP || f->valid>1 || f->world>1)return 0;
-        for(int j=0;j<f->count;j++){const Part *p=&f->parts[j];if(p->owner>22 || p->y>=240)return 0;for(int k=0;k<4;k++)if(p->colors[k]>63)return 0;for(int k=0;k<64;k++)if(p->pixels[k]>3)return 0;}
+        for(int j=0;j<f->count;j++){const Part *p=&f->parts[j];if(p->owner>22 || p->y>=240)return 0;if(p->colors[0]>LIVE)return 0;for(int k=1;k<4;k++)if(p->colors[k]>63)return 0;for(int k=0;k<64;k++)if(p->pixels[k]>3)return 0;}
     }
     return 1;
 }

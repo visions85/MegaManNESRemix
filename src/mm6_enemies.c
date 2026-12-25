@@ -2587,6 +2587,7 @@ int en_oneway(Obj *o)
     o->cls = CLS_ONEWAY;
     return on;
 }
+static int s_hflip_clip;               /* on_hflip_part is on */
 
 void mm6_enemies_enable(int on)
 {
@@ -2599,6 +2600,7 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.reset", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.wait1", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.hflip-clip", on);
+    s_hflip_clip = on;
     int boss9 = 0;
     for (int i = 0; i < MM6X_MM9_STAGES; ++i) boss9 |= s_have[MM6X_MM9_FIRST + i] && s_st[MM6X_MM9_FIRST + i].boss >= 0;
     for (int i = 0; i < MM6X_MM10_STAGES; ++i) boss9 |= s_have[MM6X_MM10_FIRST + i] && s_st[MM6X_MM10_FIRST + i].boss >= 0;   /* [MM10] */
@@ -2611,14 +2613,21 @@ void mm6_enemies_enable(int on)
  * Press chain of a right-facing press near the top showed at the bottom). The other
  * three paths clip. Here a sprite whose y = $01 + dy left 0-255 is taken back: hidden,
  * the OAM pointer stepped back and Z cleared, as if the path had skipped it. */
-static int on_hflip_part(uint16_t addr)
+int mm6_enemies_part_out(void)
 {
-    (void)addr;
+    if (!s_hflip_clip) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
     uint16_t dyp = (uint16_t)((cyc_mod_peek(0x0E) | cyc_mod_peek(0x0F) << 8) + (uint8_t)(r.y - 1));
     int y = cyc_mod_peek(0x01) + (int8_t)cyc_mod_peek(dyp);
-    if (y >= 0 && y <= 0xFF) return 0;
+    return y < 0 || y > 0xFF;
+}
+static int on_hflip_part(uint16_t addr)
+{
+    (void)addr;
+    if (!mm6_enemies_part_out()) return 0;
+    CycModRegs r;
+    cyc_mod_regs(&r);
     r.x = (uint8_t)(r.x - 4);
     cyc_mod_poke((uint16_t)(0x0200 + r.x), 0xF8);
     r.p &= (uint8_t)~0x02;                                   /* BEQ (OAM full) not taken */

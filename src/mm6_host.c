@@ -7,6 +7,7 @@
 #include "mm6_proto.h"
 #include "mm6_bass.h"
 #include "mm6_world.h"
+#include "mm6_sprites.h"
 #include "mm6_wide.h"
 #include "mm6_coop.h"
 #include "mm6_charge.h"
@@ -369,6 +370,7 @@ static bool option(void *ctx,const char *name,const char *value) {
     if(!strcmp(name,"--mm2-dump"))return mm6_crossover_set_dump(value);
     if(!strcmp(name,"--mm2-checkpoint"))return mm6_crossover_set_checkpoint(value);
     if(!strcmp(name,"--world-audit"))return mm6_world_audit_file(value)!=0;
+    if(!strcmp(name,"--sprite-audit"))return mm6_sprites_audit_file(value)!=0;
     if(!strcmp(name,"--wide")){
         if(strcmp(value,"on") && strcmp(value,"off"))return false;
         s_wide=!strcmp(value,"on");mm6_view_wide(s_wide,s_aspect);return true;
@@ -560,6 +562,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--mm2-checkpoint",true,"FRAME:PAGE: QA, respawn page after the next death"},
         {"--mm2-stage",true,"NAME: test a crossover stage in the Blizzard Man slot (MM2 heat..crash, MM3 needle..shadow, MM4 bright..skull, MM5 gravity..crystal, MM1 cut ice bomb fire elec guts, MM2 Wily wily1..wily6, MM9 concrete)"},
         {"--world-audit",true,"FILE: native horizontal terrain conformance for QA"},
+        {"--sprite-audit",true,"FILE: the wide / no-flicker sprites against the console's for QA"},
         {"--wide",true,"on|off: development authored horizontal terrain"},
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},

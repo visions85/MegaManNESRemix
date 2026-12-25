@@ -757,16 +757,18 @@ void mm6x5_frame(int k)
 /* The object pass ended (3F:E27A / E283, from mm6_crossover4.c's hook): while
  * the player overlaps a foreground cell, his sprites (those around his
  * position, from the pass's first index $06F1) go behind the BG. */
-void mm6x5_sprites(void)
+int mm6x5_behind(int x, int y)
 {
     int k = mm6_crossover_current();
-    if (mm6x_mm5_stage(k) < 0 || !s_rt.valid || !s_rt.behind || s_rt.stage != mm6x_mm5_stage(k) || cyc_mod_isolated() || R(0x51) != 0) return;
+    if (mm6x_mm5_stage(k) < 0 || !s_rt.valid || !s_rt.behind || s_rt.stage != mm6x_mm5_stage(k) || R(0x51) != 0 || y >= 240) return 0;
     int cx = (R(0x046F) << 8 | R(0x0486)) - (R(0x57) << 8 | R(0x56)), cy = R(0x04CB);
-    for (int i = R(0x06F1) & 0xFC; i < 256; i += 4) {
-        int y = R(0x0200 + i) + 1, x = R(0x0203 + i);
-        if (y >= 240) continue;
-        if (x + 4 >= cx - 16 && x + 4 <= cx + 16 && y + 4 >= cy - 20 && y + 4 <= cy + 20) W(0x0202 + i, R(0x0202 + i) | 0x20);
-    }
+    return x + 4 >= cx - 16 && x + 4 <= cx + 16 && y + 4 >= cy - 20 && y + 4 <= cy + 20;
+}
+void mm6x5_sprites(void)
+{
+    if (!s_rt.behind || cyc_mod_isolated()) return;
+    for (int i = R(0x06F1) & 0xFC; i < 256; i += 4)
+        if (mm6x5_behind(R(0x0203 + i), R(0x0200 + i) + 1)) W(0x0202 + i, R(0x0202 + i) | 0x20);
 }
 
 /* ---- savestate ------------------------------------------------------------ */

@@ -439,14 +439,11 @@ static void light_tiles(void)
         for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + id * 16 + i), m[offs[t] + (unsigned)i]);
     }
 }
-void mm6_wily4h_sprites(void)
+/* L_8B38: the player near a zone point is behind the BG */
+static int behind_zone(void)
 {
-    if (!s_on || cyc_mod_isolated() || cur() != W3 || !S.live || R(0x51) != 0 || R(0xF0) != 0) return;
-    int page = R(0x57);
-    if (R(0x56) != 0) return;
-    int first = R(0x06F1) & 0xFC, sc = screen_of(page);
-    /* L_8B38: behind the BG near a zone point */
-    int behind = 0;
+    if (!s_on || cur() != W3 || !S.live || R(0x51) != 0 || R(0xF0) != 0 || R(0x56) != 0) return 0;
+    int page = R(0x57), sc = screen_of(page), behind = 0;
     if (R(0x046F) == page && R(0x03A0)) {
         for (unsigned i = 0; i < 11 && !behind; ++i) {
             if (i == 10 && mask() != 0xFF) break;
@@ -454,17 +451,27 @@ void mm6_wily4h_sprites(void)
             behind = abs(R(0x0486) - at(0x3C, 0x8C33 + i)) < 0x18 && abs(R(0x04CB) - at(0x3C, 0x8C3E + i)) < 0x10;
         }
     }
-    if (behind) {
-        int cx = R(0x0486), cy = R(0x04CB);
-        for (int i = first; i < R(0x8C) && i < 256; i += 4) {
-            int y = R(0x0200 + i) + 1, x = R(0x0203 + i);
-            if (x + 4 >= cx - 16 && x + 4 <= cx + 16 && y + 4 >= cy - 24 && y + 4 <= cy + 20) W_(0x0202 + i, R(0x0202 + i) | 0x20);
-        }
-    }
+    return behind;
+}
+static int behind_box(int x, int y)
+{
+    int cx = R(0x0486), cy = R(0x04CB);
+    return x + 4 >= cx - 16 && x + 4 <= cx + 16 && y + 4 >= cy - 24 && y + 4 <= cy + 20;
+}
+int mm6_wily4h_behind(int x, int y) { return behind_box(x, y) && behind_zone(); }
+void mm6_wily4h_sprites(void)
+{
+    if (!s_on || cyc_mod_isolated() || cur() != W3 || !S.live || R(0x51) != 0 || R(0xF0) != 0) return;
+    int page = R(0x57);
+    if (R(0x56) != 0) return;
+    if (behind_zone())
+        for (int i = R(0x06F1) & 0xFC; i < R(0x8C) && i < 256; i += 4)
+            if (behind_box(R(0x0203 + i), R(0x0200 + i) + 1)) W_(0x0202 + i, R(0x0202 + i) | 0x20);
     if (S.beam) return;
     Pad p[10];
     int n = pads(page, p), st = (S.tick / 9) & 1, dx, dy, t, a;
     if (!n || !light(st, &dx, &dy, &t, &a)) return;
+    light_tiles();                                                       /* (only with a pad: elsewhere the ids are the room's, e.g. a boss's) */
     for (int i = 0; i < n; ++i) oam(p[i].x + dx, p[i].y + dy, st ? LIGHT1 : LIGHT0, a);
 }
 
@@ -517,7 +524,6 @@ void mm6_wily4h_frame(void)
     }
     if (S.beam) return;
     int page = R(0x57);
-    light_tiles();
     if (screen_of(page) == HUB && mask() == 0xFF) hub_exit(page);
     if (S.arena == AR_WON && S.wait) S.wait--;
     if (S.rm < 8 && S.arena != AR_NONE) arena_frame(page);
