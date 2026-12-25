@@ -1,7 +1,8 @@
 # [INTRO] The remix's own intro (built 2026-12-23)
 
 Plays before the NES REMIX title in place of MM6's "IN THE YEAR 20XX AD" tournament story. `src/mm6_remix.c`, hosted by
-`src/mm6_title.c`. About 52 s with MM9 and MM10 (62 Robot Masters), 49 s with the six NES games (46).
+`src/mm6_title.c`. About 54 s with MM9, MM10 and its downloads (65 Robot Masters), 52 s without the
+downloads (62), 49 s with the six NES games (46).
 
 ## When it plays (user, 2026-12-23: "play it on the first boot, make it random after that")
 
@@ -17,9 +18,9 @@ Plays before the NES REMIX title in place of MM6's "IN THE YEAR 20XX AD" tournam
 |---|---|---|
 | A | 0 | Stars. "TIME AND TIME AGAIN, DR. WILY BUILT A ROBOT ARMY." / "AND TIME AND TIME AGAIN, MEGA MAN TOOK IT APART.": the saucers of MM1, MM3, MM4 and MM5 flee, smoking, each with its own game's explosion |
 | B | 822 | Dr. Wily in MM4's saucer: "EIGHT ROBOTS AT A TIME... / WHY IS IT ALWAYS EIGHT? / THIS TIME... / ...I SWITCH THEM ALL ON!" |
-| C | 1446 | A dark hall, one row a game: shapes, then eyes, then each of the music's eight hits lights a row with its game's beam-in |
-| D | 1825 | Roll call, one bar (88 ticks) a game: names, their own intro poses, a line on who they were |
-| E | D + 88 a game | Everyone before MM3's skull castle, Wily above. "62 ROBOT MASTERS. ONE ARMY." (counted, not written) |
+| C | 1446 | A dark hall, one row a game: shapes, then eyes, then each of the music's eight hits lights a row with its game's beam-in (Enker, Punk and Ballade, in front, come with MM10's) |
+| D | 1825 | Roll call, one bar (88 ticks) a card, a card a game: names, their own intro poses, a line on who they were. A ninth card for MM10's special stages: "THE MEGA MAN KILLERS" (user, 2026-12-25) |
+| E | D + 88 a card | Everyone before MM3's skull castle, Wily above. "65 ROBOT MASTERS. ONE ARMY." (counted, not written) |
 | F | E + 352 | MM2's rooftop: "AND ONE BLUE ROBOT." He beams up, white, and the title: the moon is already where MM6's title has it |
 
 The words are plain strings in `mm6_remix.c` (`line(...)`, `k_say`, `k_game`). Letters: A-Z 0-9 . - ? ! ' : , and 32 a line.
@@ -56,6 +57,9 @@ idle replay, SAVE AND QUIT; savestates in C and E (74 pictures identical after a
 (envelope correlation 0.97-0.98 over the roll call); without the variable, and for the titles of MM1, 2, 4, 5, 9 and 10,
 pictures and sound identical to the build before. In the real windowed program (virtual display): first launch, six later
 launches (games 9 1 2 4 5 9), an existing settings file kept, START skipping. Not checked: a pad.
+
+The ninth card (2026-12-25): 4:3, 16:9 and 32:9; without the downloads, and with the six NES games alone, every ninth picture from the hall to the
+title identical to the build before; the theme plays on at full level past the longer intro's end.
 
 ## Fixed on the way
 

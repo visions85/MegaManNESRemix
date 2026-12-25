@@ -8,7 +8,8 @@
  *   E  the whole army before MM3's skull castle
  *   F  MM2's rooftop, Mega Man, and MM6's title moon where the title has it; he beams up, white, the NES REMIX title
  *
- * MM9's and MM10's masters join in where their files are. Everything on screen is a function of the tick t alone,
+ * MM9's and MM10's masters join in where their files are, and with MM10's downloads its special stages' three bosses, on a card of
+ * their own. Everything on screen is a function of the tick t alone,
  * painted straight into the compositor's picture (the whole width: stars and rows go on past MM6's 256 pixels), with
  * the players' own ROMs' graphics (mm6_intro.c, mm6_scene3.c, mm6_title2.c, mm6_scene9.c, mm6_remix_data.h) in NES
  * colours; fades step NES colour rows. MM6's title waits underneath.
@@ -49,8 +50,9 @@ static struct { uint8_t version, on, prev, pad; uint16_t t, idle; } S;   /* prev
 enum { SS_VERSION = 1, IDLE = 1330 };                                    /* (MM6 plays its own intro again after about as long) */
 
 /* ---- the cast -------------------------------------------------------------------------------------------------- */
-typedef struct { uint8_t game, count, dark, mid, light; const char *title, *line; const char *name[8]; } Game;
-static const Game k_game[8] = {
+enum { CARDS = 9, MOST = 11, THREE = 8 };                               /* THREE: MM10's masters 8-10, Enker, Punk and Ballade */
+typedef struct { uint8_t game, count, dark, mid, light; const char *title, *line; const char *name[8]; uint8_t from; } Game;   /* from: his first master */
+static const Game k_game[CARDS] = {
     {1, 6, 0x01, 0x11, 0x21, "MEGA MAN", "LIGHT'S FIRST SIX", {"CUT", "ICE", "BOMB", "FIRE", "ELEC", "GUTS"}},
     {2, 8, 0x0C, 0x1C, 0x2C, "MEGA MAN 2", "WILY'S OWN EIGHT", {"HEAT", "AIR", "WOOD", "BUBBLE", "QUICK", "FLASH", "METAL", "CRASH"}},
     {3, 8, 0x05, 0x15, 0x25, "MEGA MAN 3", "THE EIGHT FROM THE MINES", {"NEEDLE", "MAGNET", "GEMINI", "HARD", "TOP", "SNAKE", "SPARK", "SHADOW"}},
@@ -58,24 +60,31 @@ static const Game k_game[8] = {
     {5, 8, 0x04, 0x14, 0x24, "MEGA MAN 5", "THE EIGHT WHO FRAMED PROTO MAN", {"GRAVITY", "WAVE", "STONE", "GYRO", "STAR", "CHARGE", "NAPALM", "CRYSTAL"}},
     {6, 8, 0x06, 0x16, 0x26, "MEGA MAN 6", "MR. X'S TOURNAMENT EIGHT", {"BLIZZARD", "WIND", "PLANT", "FLAME", "YAMATO", "TOMAHAWK", "KNIGHT", "CENTAUR"}},
     {9, 8, 0x0A, 0x1A, 0x2A, "MEGA MAN 9", "THE SCRAPYARD EIGHT", {"MAGMA", "HORNET", "GALAXY", "TORNADO", "JEWEL", "SPLASH", "PLUG", "CONCRETE"}},
-    {10, 8, 0x03, 0x13, 0x23, "MEGA MAN 10", "THE ROBOENZA EIGHT", {"BLADE", "PUMP", "CHILL", "COMMANDO", "SHEEP", "STRIKE", "NITRO", "SOLAR"}}};
+    {10, 8, 0x03, 0x13, 0x23, "MEGA MAN 10", "THE ROBOENZA EIGHT", {"BLADE", "PUMP", "CHILL", "COMMANDO", "SHEEP", "STRIKE", "NITRO", "SOLAR"}},
+    {10, 3, 0x0B, 0x1B, 0x2B, "MEGA MAN 10", "THE MEGA MAN KILLERS", {"ENKER", "PUNK", "BALLADE"}, THREE}};
 static const uint8_t k_nine[8][2] = {{0x37, 1}, {0x4A, 7}, {0x3F, 12}, {0x3B, 6}, {0x44, 1}, {0x3A, 8}, {0x3D, 4}, {0x40, 6}};   /* MM9's sets and poses (mm6_intro9.c) */
+static const uint8_t k_three[3][2] = {{0x63, 5}, {0x61, 5}, {0x64, 4}};   /* theirs, as they come in (mm6_b10_enker.h, _punk.h, _ballade.h) */
 
 static int first_of(int game) { return mm6x_game_first(game); }
-static unsigned set_of(int game, int i) { return game == 9 ? k_nine[i][0] : MM6_EN9X_SET10 | (0x4Cu + (unsigned)i); }
-/* the games there, in order; returns the count (6-8) */
-static int cast(const Game *out[8])
+static unsigned set_of(int game, int i) { return game == 9 ? k_nine[i][0] : MM6_EN9X_SET10 | (i >= THREE ? k_three[i - THREE][0] : 0x4Cu + (unsigned)i); }
+static int pose_of(int game, int i) { return game == 9 ? k_nine[i][1] : i >= THREE ? k_three[i - THREE][1] : 3; }
+/* the cards there, in order; returns the count (6-9) */
+static int cast(const Game *out[CARDS])
 {
     int n = 0;
-    for (int g = 0; g < 8; ++g) {
+    for (int g = 0; g < CARDS; ++g) {
+        const int from = k_game[g].from;
         uint32_t len;
-        if (k_game[g].game > 6 && (!mm6_en9x_part(0, set_of(k_game[g].game, 0), &len) || !mm6_en9x_part(1, set_of(k_game[g].game, 0), &len))) continue;
+        if (k_game[g].game > 6 && (!mm6_en9x_part(0, set_of(k_game[g].game, from), &len) || !mm6_en9x_part(1, set_of(k_game[g].game, from), &len))) continue;
+        int there = 1;
+        for (int i = 0; from && i < k_game[g].count; ++i) there &= mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + i) != 0;
+        if (!there) continue;
         out[n++] = &k_game[g];
     }
     return n;
 }
-static int games(void) { const Game *g[8]; return cast(g); }
-static int t_e(void) { return T_D + BAR * games(); }
+static int cards(void) { const Game *g[CARDS]; return cast(g); }
+static int t_e(void) { return T_D + BAR * cards(); }
 static int t_f(void) { return t_e() + BAR * E_BARS; }
 static int t_end(void) { return t_f() + F_LEN; }
 
@@ -193,8 +202,8 @@ static int pose_parts(int game, int i, int tick, Mm6PosePart out[64], uint8_t pa
 /* the line under a master's feet, and his middle, from his pose's origin: measured once (the ROMs do not change) */
 static const int8_t *foot(int game, int i)
 {
-    static int8_t s_foot[11][8][2];
-    static uint8_t s_known[11][8];
+    static int8_t s_foot[11][MOST][2];
+    static uint8_t s_known[11][MOST];
     int8_t *f = s_foot[game][i];
     if (s_known[game][i]) return f;
     s_x0 = 999; s_x1 = -999; s_y1 = -999;
@@ -210,7 +219,7 @@ static const int8_t *foot(int game, int i)
             const uint8_t *q = rom_of(6) + p->tile - 16;
             for (int b = 0; b < 64; ++b) if ((q[b >> 3] | q[8 + (b >> 3)]) >> (7 - (b & 7)) & 1) measure(0, p->y + (p->flags & 0x80 ? 7 - (b >> 3) : b >> 3), 0);
         }
-    } else mm6_s9_sprite_dots(set_of(game, i), game == 9 ? k_nine[i][1] : 3, 0, measure);
+    } else mm6_s9_sprite_dots(set_of(game, i), pose_of(game, i), 0, measure);
     if (s_y1 == -999) return f;
     f[0] = (int8_t)((s_x0 + s_x1 + 1) / 2);
     f[1] = (int8_t)(s_y1 + 1);
@@ -228,7 +237,7 @@ static void master(int game, int i, int tick, int x, int y)
         uint8_t pal[4][4];
         for (int n = pose_parts(game, i, tick, p, pal) - 1; n >= 0; --n) tile(p[n].tile, x + p[n].x, y + p[n].y, p[n].flags, pal[p[n].flags & 3], 0);
     } else if (game == 6) figure(R6_BLIZZARD + i, tick, x, y, 0);
-    else { s_dx = x; s_dy = y; mm6_s9_sprite_dots(set_of(game, i), game == 9 ? k_nine[i][1] : 3, tick, dot); }
+    else { s_dx = x; s_dy = y; mm6_s9_sprite_dots(set_of(game, i), pose_of(game, i), tick, dot); }
 }
 
 /* ---- odds and ends */
@@ -312,21 +321,22 @@ static void scene_b(int u)
 }
 
 /* ---- C: the hall ----------------------------------------------------------------------------------------------------- */
+static int hit_of(const Game *g, int r) { return r - (g->from != 0); }   /* the hit that lights row r: the three come with their game's eight */
 static void scene_c(int t)
 {
-    const Game *g[8];
-    const int n = cast(g), v = t - T_C, dy = n > 6 ? 23 : 29, back = 232 - dy * (n - 1), rise = (int)(56 * (1 - ease(v, 200)));
+    const Game *g[CARDS];
+    const int n = cast(g), v = t - T_C, dy = n > 8 ? 20 : n > 6 ? 23 : 29, back = 232 - dy * (n - 1), rise = (int)(56 * (1 - ease(v, 200)));
     int s = (OW - 24) / 8, all = 0;
     if (s > 46) s = 46;
     LV = v < 24 ? 4 - v / 6 : t >= T_D - 12 ? -((t - T_D + 12) / 3 + 1) : 0;
-    for (int h = n; h < 8; ++h) if (t - SONG >= k_hit[h] && t - SONG < k_hit[h] + 5) all = 1;         /* (hits without a game: everyone) */
+    for (int h = hit_of(g[n - 1], n - 1) + 1; h < 8; ++h) if (t - SONG >= k_hit[h] && t - SONG < k_hit[h] + 5) all = 1;         /* (hits without a game: everyone) */
     fill(0x0F);
     for (int x = -13 * 32; x < 21 * 32; x += 32) {                   /* the hall: ribs and lamps */
         rect(x + 15, 0, x + 17, 240, 0x0C);
         rect(x + 13, 26, x + 19, 30, t - SONG >= k_hit[0] ? 0x21 : 0x0C);
     }
     for (int r = 0; r < n; ++r) {
-        const int hit = t - SONG - k_hit[r], y = back + r * dy + rise;
+        const int hit = t - SONG - k_hit[hit_of(g[r], r)], y = back + r * dy + rise;
         const int lit = hit >= 0;
         SOLID = !lit ? 0x0F : hit < 5 || all ? 0x30 : -1;             /* a shape, a flash, himself */
         for (int pass = 0; pass < 2; ++pass)                         /* the edge (a rim of light round a shape), then the row */
@@ -335,10 +345,10 @@ static void scene_c(int t)
                 if (!pass) {
                     const int keep = SOLID;
                     SOLID = lit ? 0x0F : r & 1 ? 0x0C : 0x01;
-                    master(g[r]->game, i, tick, x - 1, y); master(g[r]->game, i, tick, x + 1, y); master(g[r]->game, i, tick, x, y - 1);
+                    master(g[r]->game, g[r]->from + i, tick, x - 1, y); master(g[r]->game, g[r]->from + i, tick, x + 1, y); master(g[r]->game, g[r]->from + i, tick, x, y - 1);
                     SOLID = keep;
                 } else {
-                    master(g[r]->game, i, tick, x, y);
+                    master(g[r]->game, g[r]->from + i, tick, x, y);
                     const unsigned at = 30 + mix((unsigned)(r * 8 + i + 77)) % 150;
                     if (!lit && v >= (int)at) {                      /* they wake up: eyes in the dark */
                         const uint8_t c = v < (int)at + 4 ? 0x30 : (v + (int)at) % 97 < 4 ? 0x0F : 0x28;
@@ -353,7 +363,7 @@ static void scene_c(int t)
 /* ---- D: the roll call -------------------------------------------------------------------------------------------------- */
 static void scene_d(int n, int b)
 {
-    const Game *all[8], *g = (cast(all), all[n]);
+    const Game *all[CARDS], *g = (cast(all), all[n]);
     const int way = n & 1 ? -1 : 1;
     LV = b < 6 ? -(4 - b * 2 / 3) : 0;
     fill(g->dark);
@@ -366,14 +376,14 @@ static void scene_d(int n, int b)
     }
     rect(left(), 0, right(), 34, 0x0F); rect(left(), 34, right(), 36, g->light);
     rect(left(), 204, right(), 206, g->light); rect(left(), 206, right(), 240, 0x0F);
-    const int per = g->count / 2, room = (OW - 256) / 6, gap = (per == 4 ? 62 : 76) + (room > 30 ? 30 : room);
+    const int ranks = g->count > 4 ? 2 : 1, per = g->count / ranks, room = (OW - 256) / 6, gap = (per == 4 ? 62 : 76) + (room > 30 ? 30 : room);
     for (int i = 0; i < g->count; ++i) {
         const int rank = i / per, dir = rank ? -way : way;
         const int in = (int)((right() - 128 + 140) * (1 - ease(b - 1, 16))), out = b > BAR - 9 ? (b - BAR + 9) * (b - BAR + 9) * 4 : 0;
-        const int x = 128 + (int)((i % per - (per - 1) / 2.0) * gap) - dir * in + dir * out, y = rank ? 182 : 104;
-        for (int e = 0; e < 4; ++e) { SOLID = 0x0F; master(g->game, i, b - 12, x + (e == 0) - (e == 1), y + (e == 2) - (e == 3)); }
+        const int x = 128 + (int)((i % per - (per - 1) / 2.0) * gap) - dir * in + dir * out, y = ranks == 1 ? 143 : rank ? 182 : 104;
+        for (int e = 0; e < 4; ++e) { SOLID = 0x0F; master(g->game, g->from + i, b - 12, x + (e == 0) - (e == 1), y + (e == 2) - (e == 3)); }
         SOLID = -1;
-        master(g->game, i, b - 12, x, y);
+        master(g->game, g->from + i, b - 12, x, y);
         letters(g->name[i], 9, x - 4 * (int)strlen(g->name[i]), y + 6, 0x30, 1);
     }
     centred(g->title, 16, g->light, 0);
@@ -393,7 +403,7 @@ static void scene_e(int b)
 {
     static uint8_t chr[0x2000], nt[0x400], pal[32], oam[40];
     static int known;
-    const Game *g[8];
+    const Game *g[CARDS];
     const int n = cast(g);
     const int len = BAR * E_BARS, fade = b < 8 ? -(4 - b / 2) : b > len - 13 ? 4 - (len - 1 - b) / 3 : 0;
     LV = fade;
@@ -405,8 +415,11 @@ static void scene_e(int b)
     if (b >= 100) figure(RF_WILY4, 0, 40 - (int)((40 - left() + 40) * (1 - ease(b - 100, 50))), 96 + wave(b, 80, 4), 0);
     /* everyone, row behind row, hopping on the theme's beat; the front row comes first */
     int who = 0, total = 0;
-    struct { uint8_t game, i; } all[64];
-    for (int i = 0; i < 8; ++i) for (int k = 0; k < n; ++k) if (i < g[k]->count) { all[total].game = g[k]->game; all[total++].i = (uint8_t)i; }
+    struct { uint8_t game, i; } all[CARDS * 8];
+    for (int i = 0; i < 8; ++i) for (int k = 0; k < n; ++k) {
+        const int j = g[k]->from ? i - (8 - g[k]->count) : i;        /* (the three: in the front rows) */
+        if (j >= 0 && j < g[k]->count) { all[total].game = g[k]->game; all[total++].i = (uint8_t)(g[k]->from + j); }
+    }
     const int rows = 4, per = (total + rows - 1) / rows;
     for (int r = 0; r < rows; ++r) {
         const int count = r < rows - 1 ? per : total - who;
@@ -506,9 +519,9 @@ static void sounds(int t)
     }
     if (u == AWAY) (void)mm6_music_fx(4, 0x41);
     if (t >= T_C && t < T_D) {
-        const Game *g[8];
+        const Game *g[CARDS];
         const int n = cast(g);
-        for (int i = 0; i < n; ++i) if (t == SONG + k_hit[i]) beam_in(g[i]->game);
+        for (int i = 0; i < n; ++i) if (!g[i]->from && t == SONG + k_hit[i]) beam_in(g[i]->game);
     }
     if (t == t_f() + F_UP) (void)mm6_music_fx(2, 0x3A);
     if (t == t_end()) mm6_sound(0x19);                               /* MM6's title song (it ends MM3's) */
