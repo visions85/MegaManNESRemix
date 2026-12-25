@@ -34,6 +34,7 @@ more.
 | MM9's weapons do the same damage to every ordinary enemy (their own power, 1 to 4); whether some enemies take more or less in MM9 was not looked into | choice |
 | The shop sells up to 9 M-tanks (MM9: 1), as every tank holds 9 here, and W-tanks too (30 screws, up to 9; its icon is the energy tank's with a W); the items stand in two rows (user, 2026-12-21) | choice |
 | The shop also sells the Power Shield, Step Booster (both MM8), Tank Charger, Blue Hair, Proto Man and Bass, and scrolls right (user, 2026-12-22; `../PAUSE_MENU.md`) | choice |
+| In widescreen, enemies come in at the edge of the wide picture; bosses, mid-bosses, lifts and other stage machinery wait for the 4:3 edge as before (`mm6_en9x_side` in `src/mm6_gimmicks9x.h`). MM9's picture is 4:3; in 4:3 nothing changes | choice |
 
 Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21; Wily 2 page 20 (30 cells).
 

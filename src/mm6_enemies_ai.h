@@ -350,6 +350,7 @@ void en_put_cell(int x, int y, const uint8_t tiles[4], int pal);
 void en_push_player(int stage, int dx);
 void en4_placers_on(int stage);
 int en_offscreen(const Obj *o);
+void en_sides(int *l, int *r);                /* [WIDE] px of the room shown left / right of the camera's 256 */
 void en_reload_room(void);            /* [MM9] */
 int en_show_burst(Obj *o);             /* [MM9] */
 int en_trace(void);                    /* MM6_ENEMY_TRACE=1 is set */

@@ -55,6 +55,7 @@
  * frames and its hits use dmg1 with MM1's invulnerability (30 / 63 frames). */
 #include "mm6_enemies.h"
 #include "mm6_coop.h"
+#include "mm6_wide.h"
 #include "mm6_enemies_data.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_crossover.h"
@@ -1262,7 +1263,8 @@ static void store(Obj *o)
      * object MM3 / MM4 / MM5 keep alive off the screen (en_offscreen's 72 / 48 px margins,
      * e.g. MM3's Pickelman Bull) drew wrapped onto the other side, where shots can't reach it.
      * An anchor off the camera's 256 px is hidden instead (its part still on the screen is lost). */
-    int sx = px(o->x) - CAM_X, off = sx < 0 || sx > 255;
+    int sx = px(o->x) - CAM_X, l, r, off;
+    en_sides(&l, &r); off = sx < -l || sx > 255 + r;           /* [WIDE] the wide picture draws by world x: no wrapping there */
     W(O_FLAGS + s, (R(O_FLAGS + s) & keep) | (o->right ? 0x40 : 0) | (o->up ? 0x80 : 0) | (o->hidden || o->flash || empty || off ? 1 : 0));
 }
 
@@ -1612,6 +1614,33 @@ void en_gravity3(Obj *o) { o->vy += 0x55; if (o->vy > 0x700) o->vy = 0x700; }
 
 int en_trace(void) { return s_trace; }
 
+/* [WIDE] px of the room shown left / right of the camera's 256 (0 in 4:3) */
+void en_sides(int *l, int *r) { mm6_wide_sides(l, r); }
+/* [WIDE] The kinds that may come into play in a wide picture's sides, before the camera's 256 px reach them, as MM6's own do
+ * (mm6_wide.c): what walks, flies, shoots or carries. Not here, so on the original game's cue: what is unseen (spawners,
+ * triggers, lights, palettes, solid blocks), the timed blocks and beams, mid-bosses, bosses and their pieces, and the
+ * castles' kinds without a name. */
+static int side_kind(const Mm2Kind *kd)
+{
+    static const uint8_t k1[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x12, 0x13, 0x15, 0x16, 0x17, 0x1C, 0x21, 0x22, 0x23, 0x31},
+        k2[] = {0x00, 0x0A, 0x0C, 0x12, 0x13, 0x16, 0x17, 0x1D, 0x29, 0x2D, 0x30, 0x31, 0x34, 0x36, 0x3E, 0x46, 0x4B, 0x4C, 0x4E, 0x4F, 0x50, 0x57, 0x72, 0x73},
+        k3[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0F, 0x12, 0x13, 0x18, 0x1A, 0x1B, 0x1D, 0x1F, 0x20, 0x21, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x31, 0x36, 0x37, 0x38, 0x3B, 0x56, 0x5C, 0x60, 0x61, 0x62, 0x64, 0x65},
+        k4[] = {0x10, 0x12, 0x16, 0x18, 0x1A, 0x1C, 0x1F, 0x2F, 0x33, 0x35, 0x37, 0x3D, 0x3E, 0x42, 0x46, 0x48, 0x4E, 0x50, 0x56, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x64, 0x65, 0x69, 0x6D, 0x70, 0x8E, 0x91, 0x9A, 0x9C, 0xA1, 0xA7, 0xB0, 0xB6, 0xB7, 0xC9},
+        k5[] = {0x10, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1B, 0x1D, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x2A, 0x2B, 0x2E, 0x31, 0x33, 0x36, 0x3A, 0x3B, 0x3D, 0x3E, 0x50, 0x53, 0x54, 0x56, 0x59, 0x5D, 0x5F, 0x60, 0x63, 0x64, 0x66, 0x67, 0x68, 0x9C, 0xB6, 0xBD};
+    static const struct { const uint8_t *k; unsigned n; } k_side[6] = {{0}, {k1, sizeof k1}, {k2, sizeof k2}, {k3, sizeof k3}, {k4, sizeof k4}, {k5, sizeof k5}};
+    if (kd->game == 9) return mm6_en9x_side(kd->type);
+    for (unsigned i = 0; kd->game < 6 && i < k_side[kd->game].n; ++i) if (k_side[kd->game].k[i] == kd->type) return 1;
+    return 0;
+}
+/* an entry of the running stage's list: -1 not a crossover kind, 1 may come in at the sides now, 0 not (its kind; the sprite
+ * tiles in place are another room's; an arena shows a room of its own) */
+int mm6_enemies_side(int type, int page)
+{
+    const int stage = stage_now(), local = type >= 0 && type < 256 ? s_local_of_type[type] : -1;
+    if (stage < 0 || local < 0 || local >= s_st[stage].nkinds) return -1;
+    return local != s_st[stage].boss && page_now() == R(0x57) && s_room >= 0 && room_of(stage, page) == s_room && side_kind(kind_of(stage, local));
+}
+
 /* as 3F:E485: off the camera's 256 px or above/below the screen */
 int en_offscreen(const Obj *o)
 {
@@ -1622,11 +1651,12 @@ int en_offscreen(const Obj *o)
     if (o->kd->game == 3 && o->kd->type >= 0x68 && o->kd->type <= 0x6F && R(O_BANK + o->slot) == 0x39) return 0;
     /* [H3] MM3 Wily 3's pushers ($8B-$8D, world coordinates) wrap inside their screen: kept */
     if (o->kd->game == 3 && o->kd->type >= 0x8B && o->kd->type <= 0x8D && (px(o->x) >> 8) == R(0x57)) return 0;
-    int y = px(o->y), sx = px(o->x) - CAM_X;
+    int y = px(o->y), sx = px(o->x) - CAM_X, l = 0, r = 0;
+    if (R(O_INDEX + o->slot) == 0xFF || side_kind(o->kd)) en_sides(&l, &r);   /* [WIDE] (children: shots and pieces) */
     /* MM1 (motion_tick): gone when its x screen is not the camera's (the vertical exits are
      * en1_motion's); the Guts lifts ($2C) stay for the whole room (mm6_gimmick1.c) */
     /* [H1] and Wily 3's pushers ($2F / $30, mm6_set1.c: MM1 never culls them; they keep to the camera) */
-    if (o->kd->game == 1) return o->kd->type != 0x2C && o->kd->type != 0x2F && o->kd->type != 0x30 && (sx < 0 || sx > 255);
+    if (o->kd->game == 1) return o->kd->type != 0x2C && o->kd->type != 0x2F && o->kd->type != 0x30 && (sx < -l || sx > 255 + r);
     /* MM3 kinds whose spawn flags (bank $00 $A000 + type) have bit3 may be up to 72 px off screen;
      * MM4 (fixed $DB72): spawn flags bit3 48 px, types $20-$23 (Ring's bridges) 2 screens */
     int m = o->kd->game == 3 && s_mm3 && (s_mm3[o->kd->type] & 0x08) ? 72 : 0;
@@ -1637,7 +1667,7 @@ int en_offscreen(const Obj *o)
         m = (o->kd->sflags & 0x08) ? 48 : 0;
     }
     if (o->kd->game == 9) { int g = mm6_en9x_margin(o->kd->type); if (g >= 0) m = g; }
-    return y < 0 || y >= 0xF8 || sx < 4 - m || sx > 255 + m;
+    return y < 0 || y >= 0xF8 || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
 }
 
 static int take_hits(Obj *o);
@@ -2247,8 +2277,9 @@ static void small_explosion(int s, int stage, int local)
         if (o.fs >= 0) set_frameset(s, stage, o.fs);
         if (o.fs >= 0 && s_st[stage].fs_empty[o.fs]) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
     }
-    int sx = px(o.x) - CAM_X;
-    if (t >= len && R(O_PHASE + s) == 1 && game_of(stage) == 1 && !R(O_YPAGE + s) && sx >= 0 && sx <= 255) {
+    int sx = px(o.x) - CAM_X, l, r;
+    en_sides(&l, &r);
+    if (t >= len && R(O_PHASE + s) == 1 && game_of(stage) == 1 && !R(O_YPAGE + s) && sx >= -l && sx <= 255 + r) {
         /* MM1's death drop (05:$BEE9, r = rng mod 100): < 12 none, 12-64 a bonus pearl (none
          * here), 65-79 small weapon, 80-94 small life, 95-96 large weapon, 97-98 large life,
          * 99 1-UP: the slot becomes that MM6 item as MM6's spawner (3A:81F0) and type $17's
@@ -2272,7 +2303,7 @@ static void small_explosion(int s, int stage, int local)
             return;
         }
     }
-    if (t >= len || R(O_YPAGE + s) || sx < 4 || sx > 255) {
+    if (t >= len || R(O_YPAGE + s) || sx < 4 - l || sx > 255 + r) {
         memset(&o, 0, sizeof o); o.slot = s; o.fate = 2; store(&o);
     }
 }
@@ -2380,6 +2411,7 @@ static int run_slot(int s)
         else if (o.cls >> 4 == 6) o.cls = 0;
     }
     if (!o.fate && en_offscreen(&o)) o.fate = 2;
+    if (o.fate == 2) mm6_wide_left(id);
     if ((s_keep_hp[stage] >> local & 1) && id < 128 && o.fate)   /* MM2: a secondary entity leaving keeps its hp */
         s_list_hp[id] = o.fate == 2 && o.hp >= 0 ? (uint8_t)(o.hp + 1) : 0;
     if (s_trace && (fresh || o.fate))

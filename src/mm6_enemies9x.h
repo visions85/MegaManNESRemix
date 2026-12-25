@@ -54,6 +54,7 @@ const uint8_t *mm6_en9x_vtile(int k, int attr, int tile);   /* the 16 bytes of a
 void mm6_en9x_boss_dma(void);                    /* the sprite DMA: that frame's tiles into CHR-RAM */
 int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y);   /* MM9 stage s (0-7): where the n-th object with this id is (stage px); 0 = no more */
 int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
+int mm6_en9x_side(uint8_t type);
 int mm6_en9x_margin(uint8_t type);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
 void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
 void mm6_en9x_draw(int k);                       /* the sprite pass: Mega Man is not drawn in that flight */

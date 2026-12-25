@@ -442,13 +442,14 @@ static void scene_f(int b)
     const uint8_t *ci = cyc_ppu_ciram(&len), *c6 = cyc_chr_ram(&clen);
     static const uint8_t moon[4] = {0x0F, 0x3C, 0x21, 0x11};
     if (ci && c6 && len >= 0x400 && clen >= 0x1000)                  /* the title's moon, where the title will show it */
-        for (int r = 15; r < 27; ++r) for (int c = 20; c < 32; ++c) if (ci[r * 32 + c]) tile(c6 + ci[r * 32 + c] * 16, c * 8, r * 8, 0, moon, 1);
+        for (int r = 15; r < 27; ++r) for (int c = 19; c < 32; ++c) if (ci[r * 32 + c]) tile(c6 + ci[r * 32 + c] * 16, c * 8, r * 8, 0, moon, 1);
     if (known) {
+        const uint8_t *bg = chr + 0x1000;                            /* MM2's title: the backdrop's tiles in the second table, the sprites' in the first */
         for (int r = 14; r < 30; ++r) for (int c = 20; c < 32; ++c) {
             const int q = nt[r * 32 + c], a = nt[0x3C0 + r / 4 * 8 + c / 4] >> ((r & 2) * 2 + (c & 2)) & 3;
             const uint8_t p[4] = {0x0F, pal[a * 4 + 1], pal[a * 4 + 2], pal[a * 4 + 3]};
-            if (q) tile(chr + q * 16, 248 - c * 8, r * 8, 0x40, p, 1);
-            if (c >= 28) for (int x = -8 * (c - 27); x > left() - 8; x -= 32) tile(chr + nt[r * 32 + (r < 20 ? 31 : c)] * 16, x, r * 8, 0x40, p, 1);   /* the roof goes on (without its vent) */
+            if (q) tile(bg + q * 16, 248 - c * 8, r * 8, 0x40, p, 1);
+            if (c >= 28) for (int x = -8 * (c - 27); x > left() - 8; x -= 32) tile(bg + nt[r * 32 + (r < 20 ? 31 : c)] * 16, x, r * 8, 0x40, p, 1);   /* the roof goes on (without its vent) */
         }
         for (int f = RF_PILLAR2; f <= RF_WINDOW2; ++f) figure(f, 0, 256, 0, 1);
         uint8_t o[64][4];

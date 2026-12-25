@@ -6,6 +6,7 @@ int mm6_world_actor(int index,Mm6WorldActor *out);
 int mm6_world_tile(int x,int y,Mm6WorldTile *out);
 int mm6_world_bounds(int *left,int *right);
 int mm6_world_geometry(int width,int *camera,int *left,int *lo,int *hi);
+void mm6_world_sides(int width,int *l,int *r);
 int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin);
 int mm6_world_audit_file(const char *path);
 void mm6_world_audit(const uint32_t *background);

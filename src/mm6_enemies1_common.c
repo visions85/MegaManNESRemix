@@ -65,7 +65,7 @@ int en1x_face(Obj *o)
     return abs(d) & 0xFF;
 }
 /* motion_tick's screen check (05:$BE49 / the framework's en_offscreen): 1 when it went */
-static int gone1(const Obj *o) { int sx = px(o->x) - CAM_X; return o->fate == 2 || sx < 0 || sx > 255; }
+static int gone1(const Obj *o) { int sx = px(o->x) - CAM_X, l, r; en_sides(&l, &r); return o->fate == 2 || sx < -l || sx > 255 + r; }
 
 /* MM1's explosion $1B with flags $02 (it hurts: contact F:$FE89[$1B]), as the Bombombomb's
  * apex burst (05:$AFB5, anim_frame 1) and breaker_explode (05:$B88A: the fragments $26 and

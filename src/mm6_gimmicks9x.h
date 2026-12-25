@@ -846,5 +846,18 @@ void mm6_en9x_draw(int k)
             }
     if (mm6x_x9_stage(k) == 2 && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }
+/* [WIDE] may come into play in a wide picture's sides (side_kind, mm6_enemies.c): the enemies and platforms */
+int mm6_en9x_side(uint8_t type)
+{
+    switch (type) {
+    case T_CONC: case T_MAGMA: case T_HORNET: case T_GALAXY: case T_TORNADO: case T_JEWEL: case T_SPLASH: case T_PLUG: case T_FAKE: case T_BLADE10:
+    case T_ELE: case T_ELE_B: case T_DRAGON: case T_STONE: case T_SHARK: case T_TWIN: case T_GATE: case T_WILY: case T_PUSHER: case T_WARP:
+    case T_BUWN0: case T_BUWN1: case T_BUWN2: case T_BUWN3: case T_LAVA: case T_FLOW: case T_BEAM:
+    case T_FORT10: case T_WFALL10: case T_STORM10L: case T_STORM10R: case T_STAND10: case T_STAND10L: case T_BOONE10: case T_BULB10: case T_GOAL10:
+    case T_CAR10: case T_FIRE10: case T_ARC10: case T_CRAB10: case T_BLOCK10: case T_MACHINE10: case T_CAPSULE10: case T_ENKER10: case T_PUNK10:
+    case T_PUCRUSH10: case T_LIFT10: case T_LAMP10: case T_COUNT10: case T_COUNTS10: case T_SENSOR10: case T_PRESS10: return 0;
+    }
+    return type < T_ITEM;
+}
 /* how far outside the picture (px) a kind is kept */
 int mm6_en9x_margin(uint8_t type) { return pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }

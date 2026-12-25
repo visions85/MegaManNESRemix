@@ -4,6 +4,7 @@
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "cyc_ring.h"
+#include "cyc_core.h"
 #include <stdio.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 static FILE *s_audit;
@@ -56,6 +57,10 @@ static int geometry(int width,int draw_pending_ok,int *camera,int *left,int *lo,
     return 1;
 }
 int mm6_world_geometry(int width,int *camera,int *left,int *lo,int *hi){return geometry(width,0,camera,left,lo,hi);}
+void mm6_world_sides(int width,int *l,int *r){                 /* px of the room shown left / right of the console's 256 */
+    int camera,left,lo,hi;*l=*r=0;if(!geometry(width,1,&camera,&left,&lo,&hi))return;
+    int a=left>lo?left:lo,b=left+width<hi?left+width:hi;if(a<camera)*l=camera-a;if(b>camera+256)*r=b-camera-256;
+}
 int mm6_world_tile(int x,int y,Mm6WorldTile *out){
     int stage=R(0x51),art=R(0x6E),map=R(0x6F),base=R(0x52)|(R(0x53)<<8);
     if(!out || stage>=16 || x<0 || x>=8192 || y<0 || y>255 || base<0xA000 || base+0x7FF>=0xC000)return 0;
@@ -71,23 +76,70 @@ int mm6_world_tile(int x,int y,Mm6WorldTile *out){
     out->tile=(uint8_t)mm6_controls_prg(art,tile_base*256+R(0x62)+meta);
     out->palette=(uint8_t)(flags&3);out->metatile=(uint8_t)meta;out->flags=(uint8_t)flags;return 1;
 }
+/* A line's X in the stage: its scroll, taken to the camera's page. The nametables hold two pages side by side, or (MM6's
+ * stages: horizontal mirroring) one that the room scrolls round in, which gives no more than the X inside a page: then the
+ * nearest one to the camera (taking it for two pages, every other page's margins came from the page before). */
+int en_nt_wraps(const uint8_t *ci);                            /* mm6_enemies.c */
+static int ring(void){
+    size_t len=0;const uint8_t *ci=cyc_ppu_ciram(&len);
+    return !ci || len<0x800 || en_nt_wraps(ci)?256:512;
+}
+/* the cell the nametables have at a place of the console's picture (under its left-eight mask) */
+static void shown(int y,int nx,Mm6WorldTile *t){
+    int x=cyc_render_line_scroll_x(y)+nx,v=cyc_render_line_scroll_y(y),sy=v%240,nt=0x2000|(((x>>8)&1)<<10)|(((v/240)&1)<<11);x&=255;
+    t->tile=cyc_render_nametable((uint16_t)(nt+(sy/8)*32+x/8));
+    t->palette=(uint8_t)((cyc_render_nametable((uint16_t)(nt+0x3C0+(sy/32)*8+x/32))>>(((sy&16)?4:0)+((x&16)?2:0)))&3);
+}
+/* 1: the cell shows nothing but the stage at wx or the page beside it (other = wx +- 256), so the stage's data may take its
+ * place; 0: something drawn over the stage */
+static int late(int y,int nx,int wx,int other){
+    Mm6WorldTile s,a,b;int sy=cyc_render_line_scroll_y(y)%240;shown(y,nx,&s);
+    if(!mm6_world_tile(wx,sy,&a))return 0;
+    if(!mm6_world_tile(other,sy,&b))b=a;
+    return (s.tile==a.tile || s.tile==b.tile) && (s.palette==a.palette || s.palette==b.palette);
+}
+/* 1: the stage has this tile somewhere in its 8 px column at wx (a wall the game has scrolled up or down) */
+static int in_column(int wx,const Mm6WorldTile *s){
+    Mm6WorldTile t;for(int sy=0;sy<240;sy+=8)if(mm6_world_tile(wx,sy,&t) && t.tile==s->tile && t.palette==s->palette)return 1;
+    return 0;
+}
+static int line_x(int y,int camera,int span){return camera+((cyc_render_line_scroll_x(y)-camera+span/2)&(span-1))-span/2;}
 int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
     /* Drawing ignores $60: a column the NMI has yet to upload is pending after every 8 px of
      * scroll, and the margins come from the stage data, not the nametable (falling back to the
      * 4:3 picture on those frames made the screen jump sideways every few frames). */
     int lo,hi,camera,left;if(!out || !native || !opaque || !origin || width<=256 || !geometry(width,1,&camera,&left,&lo,&hi))return 0;
-    *origin=camera-left;const uint8_t *native_opaque=cyc_frame_bg_opaque();
+    *origin=camera-left;const uint8_t *native_opaque=cyc_frame_bg_opaque();const int span=ring();
+    int cell_x=-1,cell_y=-1,cell_ok=0;Mm6WorldTile cell={0};   /* the last cell looked for in its column */
     for(int y=0;y<240;y++){
-        int delta=(cyc_render_line_scroll_x(y)-(camera&511)+256)&511,actual=camera+delta-256;
+        int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;
         for(int x=0;x<width;x++){
             int nx=x-*origin,at=y*width+x;
-            /* The console's left-eight mask belongs at the picture edge;
-             * retaining it inside a wider world would create a black seam. */
-            int internal_clip=nx>=0 && nx<8 && *origin>0 && !(cyc_render_line_mask(y)&2);
-            if(nx>=0 && nx<256 && !internal_clip){out[at]=native[y*256+nx];opaque[at]=native_opaque[y*256+nx];continue;}
+            /* The console's left-eight mask hides its own picture's edge: in a
+             * wider world it would be a black seam, and at a room's start a black
+             * strip down the side. In a room of one screen (once it has scrolled in) it
+             * stays over what is not the stage's: a boss drawn in the background comes
+             * round there. */
+            int internal_clip=nx>=0 && nx<8 && !(cyc_render_line_mask(y)&2),one=hi-lo<=256 && camera==lo;
             int wx=actual+nx,value=0;Mm6WorldTile t;uint32_t color=0xFF000000u;
-            if(wx>=lo && wx<hi && mm6_world_tile(wx,sy,&t)){
+            /* The 16 px cells cut by the console picture's left and right edge share one nametable column, and a new one
+             * comes a few frames late: one of the two shows the other's tiles or colours (behind a TV's border then, a
+             * line inside the wide picture). */
+            int shared=(nx>=0 && nx<16 && camera>lo && late(y,nx,wx,wx+256)) || (nx<256 && nx>=240 && camera+256<hi && late(y,nx,wx,wx-256));
+            /* (a line that scrolls by itself, as a boss drawn in the background: nothing of it outside the room) */
+            int known=(nx<0 || nx>=256 || internal_clip || shared) && camera+nx>=lo && camera+nx<hi && wx>=lo && wx<hi && mm6_world_tile(wx,sy,&t);
+            /* the strip has scrolled past the room's end (a door, just before the next room is the current one) */
+            if(internal_clip && !known && (camera+nx>=hi || wx>=hi)){shown(y,nx,&t);known=1;}
+            if(internal_clip && one && known){
+                Mm6WorldTile s;shown(y,nx,&s);
+                if(s.tile!=t.tile || s.palette!=t.palette){
+                    if((wx>>3)!=cell_x || (sy>>3)!=cell_y || s.tile!=cell.tile || s.palette!=cell.palette){cell_x=wx>>3;cell_y=sy>>3;cell=s;cell_ok=in_column(wx,&s);}
+                    if(cell_ok)t=s;else known=internal_clip=0;
+                }
+            }
+            if(nx>=0 && nx<256 && !internal_clip && !known){out[at]=native[y*256+nx];opaque[at]=native_opaque[y*256+nx];continue;}
+            if(known){
                 if(cyc_render_line_mask(y)&8){
                     int a=cyc_render_line_bg_table(y)+t.tile*16+(sy&7),bit=7-(wx&7);
                     value=((cyc_render_chr(a)>>bit)&1)|(((cyc_render_chr(a+8)>>bit)&1)<<1);
@@ -105,9 +157,9 @@ int mm6_world_audit_file(const char *path){
 }
 void mm6_world_audit(const uint32_t *background){
     if(!s_audit || !background || R(0x3A0)!=4 || (R(0x3B7)&2) || R(0x51)>=16 || R(0x58) || R(0x59))return;
-    int camera=(R(0x57)<<8)|R(0x56),compared=0,mismatch=0,edges=0;
+    int camera=(R(0x57)<<8)|R(0x56),compared=0,mismatch=0,edges=0;const int span=ring();
     for(int y=0;y<240;y++){
-        int delta=(cyc_render_line_scroll_x(y)-(camera&511)+256)&511,actual=camera+delta-256;
+        int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;
         for(int x=0;x<256;x++){
             int wx=actual+x;Mm6WorldTile t;if(!mm6_world_tile(wx,sy,&t))continue;

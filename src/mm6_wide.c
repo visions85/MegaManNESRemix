@@ -1,6 +1,7 @@
 /* Extend ordinary native actors; the stage director remains on its native camera. */
 #include "mm6_wide.h"
 #include "mm6_world.h"
+#include "mm6_enemies.h"
 #include "mm6_proto.h"
 #include "mm6_coop.h"
 #include "mm6_net.h"
@@ -22,18 +23,26 @@ int mm6_wide_active(void){
     int independent=mm6_coop_independent(),camera,left,lo,hi,width=independent?256:mm6_net_simulation_width(cyc_video_width());
     return (independent || (s_on && width>256)) && R(0x3A0)==4 && !(R(0x3B7)&2) && mm6_world_geometry(width,&camera,&left,&lo,&hi);
 }
+void mm6_wide_sides(int *l,int *r){
+    *l=*r=0;if(!s_on || mm6_coop_independent() || R(0x3A0)!=4 || (R(0x3B7)&2))return;
+    int width=mm6_net_simulation_width(cyc_video_width());if(width>256)mm6_world_sides(width,l,r);
+}
+/* An enemy that took itself away (not killed): from here the original director brings it back, as it does in the 256 px. */
+void mm6_wide_left(int id){if(id>=0 && id<128 && S.seen[id]==1)S.seen[id]=2;}
+static int room_for_side(void){int n=0;for(int slot=8;slot<=21;slot++)n+=!R(0x3A0+slot);return n>=5;}   /* (their shots need slots too) */
 static int spawn(uint16_t address){
     (void)address;int independent=mm6_coop_independent(),camera,left,lo,hi,width=independent?256:mm6_net_simulation_width(cyc_video_width());
     if(!mm6_wide_active() || cyc_mod_isolated() || (independent && mm6_coop_scene_locked()) || !mm6_world_geometry(width,&camera,&left,&lo,&hi))return 0;
     for(int id=0;id<128;id++){
         Mm6WorldActor a;if(!mm6_world_actor(id,&a))break;
-        if(a.kind>=128 || a.y>=248)continue;
+        const int other=mm6_enemies_side(a.kind,a.x>>8);          /* the other games' kinds: -1 not one, 0 waits for the camera, 1 may come in at the sides */
+        if((other<0?a.kind>=128:!other || independent) || a.y>=248)continue;
         int visible=independent?in_views(a.x,24):(a.x>=left+4 && a.x<left+width);
         if(a.x<lo || a.x>=hi || !visible){S.seen[id]=0;continue;}
         int bit=mm6_controls_prg(0x3E,0xDFB1+(id&7));if(R(0x650+(id>>3))&bit)continue;
         int exists=0;for(int slot=8;slot<=21;slot++)if(R(0x3FC+slot)==id)exists=1;
         if(exists){S.seen[id]=1;continue;}
-        if(S.seen[id] || (a.x>=camera+4 && a.x<camera+256))continue;
+        if(S.seen[id] || (a.x>=camera+4 && a.x<camera+256) || (other>0 && !room_for_side()))continue;
         if(!cyc_mod_isolate_begin()){S.failed++;break;}
         CycModRegs r;cyc_mod_regs(&r);r.y=0x3A;int ok=cyc_mod_call(0xCBC0,&r);
         r.y=(uint8_t)id;if(ok)ok=cyc_mod_call(0x81A7,&r);
@@ -51,9 +60,9 @@ static int authored(uint16_t address){
     CycModRegs r;cyc_mod_regs(&r);Mm6WorldActor a;
     /* Native directional cursors may subsequently reach a killed margin
      * actor. Retain that authored identity until it leaves the whole view. */
-    if(r.y>=128 || !mm6_world_actor(r.y,&a) || a.kind>=128)return 0;
+    if(r.y>=128 || !mm6_world_actor(r.y,&a) || (a.kind>=128 && !S.seen[r.y]))return 0;
     if(mm6_coop_independent() && !mm6_coop_scene_locked() && !in_views(a.x,24)){S.seen[r.y]=0;return 1;}
-    return S.seen[r.y]!=0;
+    return S.seen[r.y]==1;
 }
 static int reset(uint16_t address){
     (void)address;if(!cyc_mod_isolated())memset(S.seen,0,sizeof S.seen);return 0;
@@ -96,7 +105,7 @@ static int get(uint8_t *out,int cap){if(cap<sizeof S)return -1;memcpy(S.magic,"M
 static int valid(const uint8_t *in,int len){
     if(!len)return !(s_on || mm6_coop_independent());
     if(!in || len!=sizeof S || memcmp(in,"M6X2",4) || in[4]!=s_on)return 0;
-    for(int i=0;i<128;i++)if(in[5+i]>1)return 0;return 1;
+    for(int i=0;i<128;i++)if(in[5+i]>2)return 0;return 1;
 }
 static int set(const uint8_t *in,int len){if(!valid(in,len))return 0;if(len)memcpy(&S,in,sizeof S);else mm6_wide_power();return 1;}
 int mm6_wide_json(char *out,size_t cap){return snprintf(out,cap,"\"wide\":{\"on\":%d,\"spawns\":%llu,\"full\":%llu,\"failed\":%llu}",s_on,(unsigned long long)S.spawns,(unsigned long long)S.full,(unsigned long long)S.failed);}

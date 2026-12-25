@@ -70,8 +70,9 @@ static void ai_pepe(Obj *o)
             }
             return;
         }
-        int m = en1_motion(o, 0, 0, 0), sx = px(o->x) - CAM_X;
-        if ((m & EN1_GONE) || sx < 0 || sx > 255) {           /* despawned: husk_short_wait */
+        int m = en1_motion(o, 0, 0, 0), sx = px(o->x) - CAM_X, l, r;
+        en_sides(&l, &r);
+        if ((m & EN1_GONE) || sx < -l || sx > 255 + r) {           /* despawned: husk_short_wait */
             if (en1_activated(o)) { o->fate = 2; return; }
             o->fate = 0;
             pepe_enter(o);

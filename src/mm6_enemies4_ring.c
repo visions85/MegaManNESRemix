@@ -179,8 +179,9 @@ static void bridge(Obj *o)
     o->cls = 0x50;                                        /* solid platform */
     o->hitbox = (uint8_t)en_hitbox(16, 16);
     en_anim(o, o->phase == BR_RESTORE && sub != 0x2A ? 0x4B : sub, R(0xF3), 1);
-    int sx = px(o->x) - CAM_X;
-    o->x += step * (sx < 0 || sx > 255 ? 0x400 : spd);    /* rushes off camera */
+    int sx = px(o->x) - CAM_X, l, r;
+    en_sides(&l, &r);
+    o->x += step * (sx < -l || sx > 255 + r ? 0x400 : spd);    /* rushes off camera */
     int target = page * 256 + c[7] + step * 16 * (o->aux + 1), x = px(o->x);
     if (step > 0 ? x < target : x > target) return;
     if (o->aux >= n) {
