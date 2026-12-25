@@ -98,6 +98,7 @@ static void shown(int y,int nx,Mm6WorldTile *t){
     t->tile=cyc_render_nametable((uint16_t)(nt+(sy/8)*32+x/8));
     t->palette=(uint8_t)((cyc_render_nametable((uint16_t)(nt+0x3C0+(sy/32)*8+x/32))>>(((sy&16)?4:0)+((x&16)?2:0)))&3);
 }
+static int stage_key(void){int k=mm6_crossover_stage_art(NULL,NULL);return k<0?-1-R(0x51):k;}
 /* 1: the cell shows nothing but the stage at wx or the page beside it (other = wx +- 256), so the stage's data may take its
  * place; 0: something drawn over the stage */
 static int late(int y,int nx,int wx,int other){
@@ -191,7 +192,6 @@ static int view(int width,int camera,int lo,int hi){
  * left, right: the columns in the picture. */
 static uint8_t s_tiles[0x1000],s_colors[16];
 static int s_seen_at=-1,s_seen_stage;
-static int stage_key(void){int k=mm6_crossover_stage_art(NULL,NULL);return k<0?-1-R(0x51):k;}
 static void seen(int camera){
     const int table=cyc_render_line_bg_table(120);s_seen_at=camera;s_seen_stage=stage_key();
     for(int i=0;i<0x1000;i++)s_tiles[i]=cyc_render_chr((uint16_t)(table+i));
@@ -230,6 +230,99 @@ static int pulled(int left,int width,int camera,int side){
     const int edge=at<0?camera+8:camera+256-width;   /* (left: nothing is drawn in the 8 px the console hides) */
     return left+(edge-left)*(at<0?-at:at)/STEPS;
 }
+/* The boss doors. Between two rooms the game has two columns of blocks for a door: it opens the one at the first room's right
+ * edge, scrolls, and shuts another at the next room's left edge. On a TV one is seen at a time, here both. So there is one door:
+ * the first until it has opened, then the second. It stands where the stage's data has it (rows: MM6's routine moves four
+ * blocks from one height in a stage, but MM5's doors are three high and Spark Man's second one is a block higher), in an
+ * open doorway the scenery beside it goes on (the game leaves a hole), and it stays when a boss clears it away. */
+/* x: the first column; open, shut: blocks of the first / second; way: the column that goes on through the open first one */
+typedef struct { int x,rows,count,open,shut,way; } Mm6Door;
+static Mm6Door s_doors[4],s_passed[4];                          /* in the picture; those he went through (count 0: none) */
+static int s_doors_n;
+static int door_art(const Mm6WorldTile *t){                     /* the shut door's block (MM6's table: the last of the alternate ones) */
+    const int art=R(0x6E);if(t->palette!=(mm6_controls_prg(art,0x9FFF)&3))return 0;
+    for(int i=0;i<4;i++)if(t->tile==mm6_controls_prg(art,0x9BFF+i*256))return 1;
+    return 0;
+}
+static int door_rows(int x,int *count){                         /* the longest run of door blocks in a column */
+    int best=0,rows=0,n=0;*count=0;
+    for(int r=0;r<=15;r++){
+        Mm6WorldTile t;int is=r<15;
+        for(int i=0;is && i<4;i++)is=mm6_world_tile(x+(i&1)*8,r*16+(i>>1)*8,&t) && t.tile==mm6_controls_prg(R(0x6E),0x9BFF+i*256) && door_art(&t);
+        if(is){rows|=1<<r;n++;continue;}
+        if(n>*count){best=rows;*count=n;}
+        rows=n=0;
+    }
+    return best;
+}
+static void doors(int camera,int from,int to,int lo,int hi){
+    static int stage,was;static unsigned rest;int first,last,on;s_doors_n=0;
+    if(stage!=stage_key()){stage=stage_key();for(int i=0;i<4;i++)s_passed[i].count=0;}
+    if(camera!=was){was=camera;rest=cyc_ring_frame;}
+    for(int i=0;i<4;i++)if(s_passed[i].x>=camera+256)s_passed[i].count=0;                 /* (ahead again: from an earlier place) */
+    for(int page=from<256?1:(from-16)>>8;page*256<to+16 && page<32 && s_doors_n<4;page++){
+        Mm6Door d={.x=page*256-16},*p=NULL;
+        if(page<1 || !room_of(page-1,&first,&last,&on) || on<=0 || last!=page-1)continue;
+        d.rows=door_rows(d.x,&d.count);if(d.count<2 || d.count>5)continue;
+        int alike=0;                                           /* (the room before it, where that has a pattern: not a door's frame) */
+        for(int y=0;y<240;y+=8)if(d.rows>>(y>>4)&1){Mm6WorldTile a,b;alike+=mm6_world_tile(d.x-16,y,&a) && mm6_world_tile(d.x-48,y,&b) && a.tile==b.tile && a.palette==b.palette;}
+        d.way=alike>=d.count?-16:16;
+        for(int i=0;i<4;i++)if(s_passed[i].count && s_passed[i].x==d.x)p=s_passed+i;
+        if(camera==hi-256 && d.x==hi-16){
+            for(int y=4;y<240;y+=16){
+                Mm6WorldTile a,s;shown(y,240,&s);
+                d.open+=mm6_world_tile(d.x,cyc_render_line_scroll_y(y)%240,&a) && !blank(y,&a) && blank(y,&s);
+            }
+            if(p)p->count=0;
+            if(d.open){
+                p=s_passed;for(int i=1;i<4;i++)if(!s_passed[i].count || (p->count && s_passed[i].x<p->x))p=s_passed+i;
+                *p=d;p->shut=0;
+            }
+        }else if(p){
+            d.open=d.count;
+            if(camera==lo && d.x+16==lo && cyc_ring_frame-rest<90){
+                int n=0;Mm6WorldTile a,s;
+                for(int y=4;y<240;y+=16){
+                    if(!mm6_world_tile(lo+8,cyc_render_line_scroll_y(y)%240,&a))continue;
+                    shown(y,8,&s);if(!door_art(&s))continue;
+                    if(!door_art(&a))n++;
+                    else{n=1+(int)(cyc_ring_frame-rest)/8;break;}                          /* (MM9, MM10: always there; the game's pace) */
+                }
+                if(n>p->shut)p->shut=n;
+            }
+            d.shut=p->shut;
+        }
+        if(d.open>d.count)d.open=d.count;
+        if(d.shut>d.count)d.shut=d.count;
+        s_doors[s_doors_n++]=d;
+    }
+}
+/* What stands at a place of a doorway: 1, or 0: not in one. */
+static int door_tile(int x,int y,Mm6WorldTile *t){
+    for(int i=0;i<s_doors_n;i++){
+        const Mm6Door *d=s_doors+i;const int r=y>>4,second=x>=d->x+16;int above=0;
+        if(x<d->x || x>=d->x+32 || !(d->rows>>r&1))continue;
+        for(int k=0;k<r;k++)above+=d->rows>>k&1;
+        if(second?above<d->shut:above<d->count-d->open)return mm6_world_tile(second?x-16:x,y,t);
+        if(second && mm6_world_tile(x,y,t) && !door_art(t))return 1;
+        if(second)return (mm6_world_tile(x+16,y,t) && !door_art(t)) || (mm6_world_tile(x-32,y,t) && !door_art(t));
+        return (mm6_world_tile(x+d->way,y,t) && !door_art(t)) || (mm6_world_tile(x-d->way,y,t) && !door_art(t));
+    }
+    return 0;
+}
+/* The same in the console's own picture: only over a door's blocks, a hole, or the stage (a boss drawn there stays). */
+static int door_shown(int nx,int y,int x,int sy,Mm6WorldTile *t){
+    for(int i=0;i<s_doors_n;i++){
+        const Mm6Door *d=s_doors+i;const int r=sy>>4;Mm6WorldTile s,a;
+        if(x<d->x || x>=d->x+32 || !((d->rows|d->rows<<1|d->rows>>1)>>r&1) || !mm6_world_tile(x,sy,&a))continue;
+        shown(y,nx,&s);
+        const int same=s.tile==a.tile && s.palette==a.palette,hole=blank(y,&s);
+        if(d->rows>>r&1)return (same || hole || door_art(&s)) && door_tile(x,sy,t);
+        if(same || (!door_art(&s) && (!hole || blank(y,&a))))return 0;
+        *t=a;return 1;                                        /* (the game's door is a block higher or lower) */
+    }
+    return 0;
+}
 int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
     /* Drawing ignores $60: a column the NMI has yet to upload is pending after every 8 px of
      * scroll, and the margins come from the stage data, not the nametable (falling back to the
@@ -251,6 +344,7 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
     left=pulled(left,width,camera,side);
     *origin=camera-left;
     if(!still)seen(camera);
+    doors(camera,left,left+width,lo,hi);
     const int kept=still && (far_l<lo || far_r>hi) && boss_tiles(left>far_l?left:far_l,left+width<far_r?left+width:far_r,lo,hi);
     /* Beside a room at rest the scenery stands still, whatever a boss drawn in the background does with the scroll. */
     static int was;static unsigned moved;if(camera!=was){was=camera;moved=cyc_ring_frame;}
@@ -271,7 +365,7 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
             }
             if(rest && (nx<0 || nx>=256)){
                 const int wx=camera+nx;Mm6WorldTile t;int value=0;uint32_t color=0xFF000000u;
-                if(line_tile(wx,y,&t)){
+                if(door_tile(wx,y,&t) || line_tile(wx,y,&t)){
                     const int a=t.tile*16+(y&7),b=cyc_render_line_bg_table(y)+a,bit=7-(wx&7);
                     if(kept)value=((s_tiles[a]>>bit)&1)|(((s_tiles[a+8]>>bit)&1)<<1);
                     else if(cyc_render_line_mask(y)&8)value=((cyc_render_chr((uint16_t)b)>>bit)&1)|(((cyc_render_chr((uint16_t)(b+8))>>bit)&1)<<1);
@@ -286,17 +380,18 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
              * round there. */
             int internal_clip=nx>=0 && nx<8 && !(cyc_render_line_mask(y)&2),one=hi-lo<=256 && camera==lo;
             int wx=actual+nx,value=0;Mm6WorldTile t;uint32_t color=0xFF000000u;
-            if(nx>=0 && nx<8 && one && narrow && actual!=camera){out[at]=own[nx];opaque[at]=own_solid[nx];continue;}   /* (a boss's own scroll comes round) */
+            const int door=nx>=0 && nx<256 && s_doors_n && (actual==camera || (!rest && actual-camera>=-16 && actual-camera<=16)) && door_shown(nx,y,wx,sy,&t);
+            if(nx>=0 && nx<8 && one && narrow && actual!=camera && !door){out[at]=own[nx];opaque[at]=own_solid[nx];continue;}   /* (a boss's own scroll comes round) */
             /* The 16 px cells cut by the console picture's left and right edge share one nametable column, and a new one
              * comes a few frames late: one of the two shows the other's tiles or colours (behind a TV's border then, a
              * line inside the wide picture). */
             int shared=(nx>=0 && nx<16 && camera>lo && late(y,nx,wx,wx+256)) || (nx<256 && nx>=240 && camera+256<hi && late(y,nx,wx,wx-256));
             /* (a line that scrolls by itself, as a boss drawn in the background: nothing of it outside the room) */
-            int known=(nx<0 || nx>=256 || internal_clip || shared) && at_x+nx>=far_l && at_x+nx<far_r && wx>=far_l && wx<far_r && line_tile(wx,sy,&t);
+            int known=door || ((nx<0 || nx>=256 || internal_clip || shared) && at_x+nx>=far_l && at_x+nx<far_r && wx>=far_l && wx<far_r && ((nx<0 || nx>=256 || !one) && door_tile(wx,sy,&t)?1:line_tile(wx,sy,&t)));
             /* the strip has scrolled past the room's end (a door, just before the next room is the current one), or the room is
              * past the stage's map (page 32) */
             if(internal_clip && !known && (at_x+nx>=far_r || wx>=far_r || wx>=8192)){shown(y,nx,&t);known=1;}
-            if(internal_clip && one && known){
+            if(internal_clip && one && known && !door){
                 Mm6WorldTile s;shown(y,nx,&s);
                 if(s.tile!=t.tile || s.palette!=t.palette){
                     if((wx>>3)!=cell_x || (sy>>3)!=cell_y || s.tile!=cell.tile || s.palette!=cell.palette){cell_x=wx>>3;cell_y=sy>>3;cell=s;cell_ok=in_column(wx,&s) || (drawn && !blank(y,&s));}
