@@ -149,6 +149,7 @@ void mm6_view_draw_adapter_head(uint32_t *out,int W,int origin,const Mm6ProtoBod
 }
 static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
     const uint8_t *o=oam+slot*4;
+    int edge=s_frame.owners[slot]==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* [WIDE] the meters: at the picture's edges */
     int adapter=s_frame.owners[slot]==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
     int top=o[0]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
@@ -159,10 +160,10 @@ static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam) {
             (uint16_t)(cyc_render_line_sprite_table(py)+o[1]*16+row);
         int lo=cyc_render_chr(a),hi=cyc_render_chr(a+8);
         for(int x=0;x<8;x++) {
-            int px=o[3]+x,bit=(o[2]&64)?x:7-x,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
-            if(!v || origin+px>=W || (!s_panel_drawing && origin+px<8 && !(cyc_render_line_mask(py)&4)))continue;
+            int px=o[3]+x,at_x=left+x,bit=(o[2]&64)?x:7-x,v=((lo>>bit)&1)|(((hi>>bit)&1)<<1);
+            if(!v || at_x>=W || (!s_panel_drawing && at_x<8 && !(cyc_render_line_mask(py)&4)))continue;
             if(adapter && mm6_view_adapter_head_mask(&s_frame.body,px,py))continue;
-            int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
+            int at=py*W+at_x;if(s_claimed[at])continue;s_claimed[at]=1;
             if(!(o[2]&32) || !s_opaque[at]){
                 int palette=o[2]&3;
                 if(s_coop && s_frame.valid && s_frame.owners[slot]<8 && palette<2){
@@ -246,10 +247,33 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
+/* [WIDE] No player on the screen (he is gone, or not back yet): the console's own picture, with its meters taken out of it and
+ * put at the edges, where they are in play. Only when the whole life meter (7 pieces) is there; 0: the picture stays as it is. */
+static int native_meters(uint32_t *out,int W,int H,int origin,const uint32_t *native){
+    if(!s_wide || !native || W<=256 || W>864 || H!=240)return 0;
+    const uint8_t *oam=cyc_render_oam();uint8_t meter[64]={0},counts[240]={0};int life=0;
+    for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]==255 && mm6_hud_edge(oam+slot*4,W)>=0){meter[slot]=1;life+=oam[slot*4+3]==0x18;}
+    if(life!=7 || !cyc_render_background(s_bg))return 0;
+    const uint8_t *opaque=cyc_frame_bg_opaque();
+    for(int i=0;i<W*H;i++)out[i]=0xff000000u;
+    memset(s_opaque,0,(size_t)W*H);memset(s_claimed,1,(size_t)W*H);memset(s_allowed,0,sizeof s_allowed);
+    for(int y=0;y<H;y++){memcpy(out+y*W+origin,native+y*256,256*sizeof *out);memcpy(s_opaque+y*W+origin,opaque+y*256,256);}
+    for(int slot=0;slot<64;slot++){
+        int top=oam[slot*4]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
+        for(int y=top;y<top+height && y<240;y++)s_allowed[slot][y]=counts[y]++<8;
+        if(meter[slot])for(int y=top;y<top+8;y++)for(int x=oam[slot*4+3];x<oam[slot*4+3]+8;x++){   /* what is behind it */
+            int at=y*W+origin+x;out[at]=s_bg[y*256+x];s_claimed[at]=0;
+        }
+    }
+    for(int slot=0;slot<64;slot++)if(!meter[slot])sprite(out,W,origin,slot,oam);   /* (only where a meter was) */
+    memset(s_claimed,0,(size_t)W*H);
+    for(int slot=0;slot<64;slot++)if(meter[slot])sprite(out,W,origin,slot,oam);
+    cyc_render_set_native_origin(origin);return 1;
+}
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
-    (void)ctx;(void)native_x0;(void)native;
+    (void)ctx;
     if(mm6_menu_draw(out,W,H,native))return 1;
-    if(cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2))return 0;
+    if(cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2))return native_meters(out,W,H,native_x0,native);
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return 1;
     int replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=s_enabled && s_frame.valid && s_frame.body.active==2;

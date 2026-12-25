@@ -43,7 +43,7 @@ void mm6_sprites_part(void){
 int mm6_sprites_capture(void){
     memset(&B,0,sizeof B);
     if(!s_active || cyc_mod_isolated() || R(0x3A0)!=4 || (R(0x3B7)&2))return 0;
-    B.world=(uint8_t)mm6_wide_active();B.camera=(uint16_t)((R(0x57)<<8)|R(0x56));
+    B.world=(uint8_t)mm6_wide_drawn();B.camera=(uint16_t)((R(0x57)<<8)|R(0x56));
     if(!cyc_mod_isolate_begin())return 0;
     s_capture=1;s_failed=s_body=0;cyc_mod_allow_isolated_hooks(true);int ok=1;
     for(int order=22;order>=0 && ok && !s_failed;order--){

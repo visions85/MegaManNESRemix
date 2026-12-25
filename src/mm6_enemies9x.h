@@ -16,6 +16,7 @@ const char *mm6_en10x_dir(void);                 /* [MM10] the folder they were 
 #define MM6_EN9X_SET10 0x10000u                  /* [MM10] mm6_en9x_part(fnt, MM6_EN9X_SET10 | set): MM10's set */
 int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set ([MM10] its: | MM6_EN9X_SET10) */
+int mm6_en9x_boss_side(int *floor, int *drawn);              /* a boss at one side of the console's picture, cut there: -1 left, 1 right (0: none); *floor: the line from which the floor goes on to the picture's edges, if it is only in the nametables; *drawn: a boss drawn in the background is in the 8 px the console hides, too */
 int mm6_en9x_mirror(int slot);               /* [MM10] the Mirror Buster: 1 throws the object in that enemy slot back, 0 does not, -1 no word on it */
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
 int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */

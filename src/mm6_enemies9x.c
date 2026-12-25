@@ -2607,3 +2607,12 @@ NES_MOD_CONSTRUCTOR(keep_mm6_enemies9x)
     MM6_KEEP("en9.bulb.want", s_bwant);                                  /* mm6_e10_mini.h */
     MM6_KEEP("en9.nitro.where", s_nwhere); MM6_KEEP("en9.nitro.wait", s_nwait);   /* mm6_e10_nitro.h */
 }
+int mm6_en9x_boss_side(int *floor, int *drawn)
+{
+    const int kind = en_slot_kind(8);
+    *drawn = kind == T_TWIN || kind == T_CAPSULE10 || kind == T_CRAB10 || kind == T_SHARK || kind == T_MACHINE10;
+    if (crab_phase10() >= 0) { *floor = CRAB_FLOOR; return 1; }
+    if (sk_phase() >= 0) { const int part = sram()[SM_PART]; return part == 3 ? 1 : part ? -1 : 0; }   /* the shark: its tail and body are cut at the left, its head at the right */
+    if (mw_phase() >= 0) return 1;                       /* MM10's Wily machine comes in at the right and reaches the edge */
+    return 0;
+}

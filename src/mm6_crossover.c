@@ -1811,6 +1811,20 @@ const uint8_t *mm6_crossover_mm2_prg(void) { return s_mm2; }
 int mm6_crossover_mm2_current(void) { return s_current < 8 ? s_current : -1; }
 int mm6_crossover_installed(void) { return s_installed >= 0; }
 int mm6_crossover_stage_ready(int k) { return s_installed >= 0 && k >= 0 && k < MM6X_STAGES && s_ready[k]; }
+int mm6_crossover_stage_art(uint8_t *tiles, uint8_t *colors)
+{
+    static int have = -1; static uint8_t t[0x1000], c[16];
+    const int k = s_current;
+    if (!mm6_crossover_stage_ready(k)) return have = -1;
+    if (have != k) {
+        const int page = cyc_mod_prg_bank_read(0x37, (uint16_t)(0x8003 + (k < 24 ? 0xE0u + (unsigned)k : 0xF0u + (unsigned)mm6x_set_index(k)) * 4)) & 0x7F;
+        for (unsigned i = 0; i < 0x1000; ++i) t[i] = (uint8_t)cyc_mod_prg_bank_read((uint8_t)(page >> 1), (uint16_t)(0x8000 + (page & 1) * 0x1000 + i));
+        for (unsigned i = 0; i < 16; ++i) c[i] = (uint8_t)(cyc_mod_prg_bank_read(0x37, (uint16_t)(0x8401 + 32u * (unsigned)pal_slot(k) + i)) & 0x3F);
+        have = k;
+    }
+    if (tiles) { memcpy(tiles, t, sizeof t); memcpy(colors, c, sizeof c); }
+    return k;
+}
 int mm6_crossover_qa_stage(void) { return mm6_crossover_stage_ready(s_stage) ? s_stage : -1; }
 
 /* The bytes of scroll config g: [flags][frame routine hi, lo: none or a door]

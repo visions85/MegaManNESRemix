@@ -5,4 +5,5 @@ void mm6_hud_power(void);
 void mm6_hud_capture(void);
 void mm6_hud_latch(void);
 int mm6_hud_native_part(const uint8_t *part);
+int mm6_hud_edge(const uint8_t *part,int width);   /* [WIDE] the picture's x for a piece of the game's own meters, -1: not one */
 void mm6_hud_draw(uint32_t *out,int width,int height,int own);

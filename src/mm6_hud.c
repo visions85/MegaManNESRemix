@@ -52,6 +52,12 @@ int mm6_hud_native_part(const uint8_t *p){
     return mm6_coop_ready() && F.valid && p && p[0]>=24 && p[0]<=72 &&
         (p[3]==16 || p[3]==24 || p[3]==40) && ((p[1]>=0x81 && p[1]<=0x84) || p[1]==0x9F);
 }
+/* [WIDE] MM6 3E:CF4A's meters in a picture wider than the console's: the life and then the weapon at the left edge, the boss at
+ * the right one, 16 px in. CFCA stacks 8 px pieces up from y $48; x $10 weapon, $18 life, $28 boss. */
+int mm6_hud_edge(const uint8_t *p,int width){
+    if(!p || width<=256 || p[0]<0x18 || p[0]>0x48 || (p[0]&7) || !((p[1]>=0x81 && p[1]<=0x84) || p[1]==0x9F))return -1;
+    return p[3]==0x18?16:p[3]==0x10?24:p[3]==0x28?width-24:-1;
+}
 void mm6_hud_draw(uint32_t *out,int width,int height,int own){
     if(!mm6_coop_ready() || !F.valid || !out)return;
     for(int seat=0;seat<2;seat++){

@@ -45,7 +45,7 @@ How it works and how to test it: `tools/crossover/COOP.md`.
 
 ## Adaptive widescreen
 
-`--wide on --aspect fit` extends horizontal terrain from the native layout, block, metatile and palette tables. Authored director records bound connected horizontal rooms; vertical and unrecognized scene layouts retain the native view. The original viewport remains intact, with its clipped left edge filled when that edge moves inside the wider picture.
+`--wide on --aspect fit` extends horizontal terrain from the native layout, block, metatile and palette tables. Authored director records bound connected horizontal rooms; vertical and unrecognized scene layouts retain the native view. The original viewport remains intact, with its clipped left edge filled when that edge moves inside the wider picture. The energy meters stand at the edges of the wide picture: life, then weapon, on the left, the boss on the right. In a room narrower than the picture, such as a boss room, the picture shows the rooms that a door or an open side joins to it (from the stage data), and repeats the outermost column of blocks where there is none; this is drawing only.
 
 ```text
 MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --wide on --aspect fit --no-flicker on

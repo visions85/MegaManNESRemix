@@ -433,6 +433,8 @@ const uint8_t *mm6_crossover_mm2_prg(void);
 int mm6_crossover_mm2_current(void);
 int mm6_crossover_installed(void);
 int mm6_crossover_stage_ready(int k);
+/* The background tiles (4 KB) and colours (16) the stage being played starts with; its number, -1 = a stage of MM6's own. */
+int mm6_crossover_stage_art(uint8_t *tiles, uint8_t *colors);
 /* --mm2-stage (QA), or -1: the stage Blizzard Man's cell starts on. */
 int mm6_crossover_qa_stage(void);
 /* Collision at world pixel (x, y) of crossover stage k (0 air, 1 solid, 3 ladder
