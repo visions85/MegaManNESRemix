@@ -12,7 +12,7 @@ Code: `src/mm6_e10_pump.h`. Addresses are MM10's (DOL). Our HP is half of MM10's
 | 01050100 / 10050101 | ARAPOP, bubble machine (up / sideways) | $10, bubble $F | $802F0E20 for both (class 05 table $802EFB00) | harmless; blows a bubble (HP 12) that rises at $C0, drifts $100 with the current and carries Mega Man (he can shoot, not move). It pops at a wall, 16 px from spikes, or by a shot that hits it away from him | up: seen, with a ride and a pop. Sideways: seen blowing, not ridden |
 | 01041C00-03 | BUBLE | - | $80313BE0 | picture only, pushes nothing: small bubbles across or up at $100, one every 60-119 frames | seen |
 | 10050300 | WATER_FALL | $0 | $802F3438 ($800A2810) | in a waterfall (cell bit $200) +$40 gravity in the air, a splash, a sound | seen: the jump is about half as high |
-| 10050400 | WIND_ADJUST | - | $802F3450 ($800A2BD4) | the current: $80 a frame, side by the cell's low nibble (6 / 7) | seen, page 12 |
+| 10050400 | WIND_ADJUST | - | $802F3450 ($800A2BD4) | the current: $80 a frame, side by the cell's low nibble (6 / 7); not while the next room scrolls in (`en_room_scroll`) | seen, page 12 |
 
 ## Differences
 

@@ -213,8 +213,12 @@ mini-bosses in `src/mm6_masters9x.h`. The three headers are parts of `src/mm6_en
 
 - **Wind** (Tornado): $80 a frame, left on pages 16-20, right on 21-25, and only while Mega Man is in the air: his grounded states
   leave it out. Zone map $802775F8: an 8-byte header, then a u16 per screen, 32 to a row; the top nibble is the handler (zones 5, 8
-  and 9 blow).
+  and 9 blow). Never while the next room scrolls in (`en_room_scroll`, `src/mm6_enemies.c`: up or down `$58`, sideways a task inside
+  3E:D71C / 3E:D75B): MM6 then moves Mega Man by an exact way, and a push leaves him beside the camera's page, which never finds him
+  again. Anything new that pushes him by `en_push_player` where rooms change asks it too (Pump Man's current, Commando Man's sandstorm,
+  Toad Man's rain do).
 - **Warp holes** (Galaxy): the id's fourth byte pairs them (n ^ 1). They use stage bytes 8-13 (`WR_*`), so Galaxy Man may not.
+  They leave a man below the picture alone (y >= $F0): MM6 has already taken his life there.
 - **Stage bytes** are 16 per stage and shared by the moving parts, the mini-boss and the boss. Check `WR_*`, `LF_*`, `MS_*`, `STC_*` first.
 - **Limits**: 128 kinds in all (the masks are 128 bit, `Kinds`), 30 kinds and about 14 KB of sprite layouts per stage. A full bank
   leaves the stage without enemies and prints "sprite bank full"; Hornet Man's is the tightest. Frames that are never shown are left empty.

@@ -554,7 +554,7 @@ static void rain(const M4Layout *l, int page)
 }
 static void current(const M4Layout *l, int page)                               /* the storm or the water on this player */
 {
-    if (R(O_TYPE + 0) != 0x04) return;                                         /* Mega Man in control (3 = READY) */
+    if (R(O_TYPE + 0) != 0x04 || en_room_scroll()) return;                     /* Mega Man in control (3 = READY) */
     int x, y; en_player_pos(&x, &y);
     if (l->screen[page] < 8) { en_push_player(TOAD_STAGE, -0x80); return; }
     int c = en4_coll(TOAD_STAGE, x, y + 8);

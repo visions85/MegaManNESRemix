@@ -1595,6 +1595,27 @@ void en_put_cell(int x, int y, const uint8_t tiles[4], int pal)
 }
 /* MM4's player pushes (Toad's wind and currents, as MM2 player_handle_conveyor):
  * x by dx (8.8, + = right) as far as walls let him; not while MM6 knocks him back */
+/* MM6 is bringing the next room in: up or down ($58), or sideways (3E:D71C right, 3E:D75B left). It then moves Mega Man itself, by an
+ * exact way (sideways $42 a frame for 128 frames): wind and water must not, or he ends beside the camera's page, which then never finds
+ * him again (Tornado Man's rain, Pump Man's current; found 2026-12-24) */
+int en_room_scroll(void)
+{
+    if (R(0x58)) return 1;
+    /* MM6 runs up to four tasks ($21+n = its state, 0 none; $29+n = its stack pointer while it waits, 3E:C5F6), each with a stack of
+     * its own below 3E:C5C3's $3F, $5F, $7F, $9F: a return address in the sideways scroll in one of them */
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    for (int n = 0; n < 4; ++n) {
+        const int top = 0x3F + 0x20 * n;
+        int sp = R(0x33) == n ? r.s : R(0x29 + n);
+        if (!R(0x21 + n) || sp > top || sp < top - 0x3F) continue;
+        while (++sp < top) {
+            const unsigned at = R(0x100 + sp) | (unsigned)R(0x101 + sp) << 8;
+            if ((at > 0xD71C && at < 0xD75A) || (at > 0xD75B && at < 0xD7AE)) return 1;
+        }
+    }
+    return 0;
+}
 void en_push_player(int stage, int dx)
 {
     if (!dx || R(0x95)) return;

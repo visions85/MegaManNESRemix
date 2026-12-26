@@ -1330,6 +1330,19 @@ static void snapshot(void)
     S.saved = 1;
     mm6_sellook_snapshot();                        /* [SL] MM6's select graphics, for when a look leaves */
 }
+/* With MM6's eight beaten its select flashes and then writes Mr. X's icon into the centre (list $45: ids $48-$4B, $58.., $68.., $78..,
+ * attributes $23DB / $23DC), whichever page shows; on another game's page those ids are letters. 1: it has just done so. The cells are kept
+ * for MM6's page (the copy was made before), the caller puts its own picture back. */
+int mm6_select_icon(void)
+{
+    size_t len; const uint8_t *ci = cyc_ppu_ciram(&len);
+    if (!S.saved || S.page == PAGE_MM6 || !ci || len < 0x400) return 0;
+    for (int t = 0; t < 16; ++t)
+        if (ci[(12 + t / 4) * 32 + 14 + t % 4] != 0x48 + (t / 4) * 16 + t % 4) return 0;
+    for (int r = 12; r < 16; ++r) memcpy(S.nametable + r * 32 + 14, ci + r * 32 + 14, 4);
+    memcpy(S.nametable + 0x3DB, ci + 0x3DB, 2);
+    return 1;
+}
 /* 3E:C5F6 (wait A frames). CA89's first step waits 4 frames at fade level $50
  * (black), which flushes MM6's queue (nametable, palette); its second step
  * starts with $48 = $40, still black: the page goes in here, so the fade-in

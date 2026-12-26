@@ -45,7 +45,8 @@ static void ai_warp(Obj *o)
     if (m[WR_TIME]) { en_hold(o, 3 + o->timer / 3 % 3); o->timer = (o->timer + 1) % 9; return; }   /* (white while he flies) */
     o->timer = (o->timer + 1) & 15;
     en_hold(o, o->timer >> 3);
-    if (!pl_alive() || !touches_player(o, 20, 8)) return;
+    /* below the picture MM6 has already taken his life (38:8EFC, y >= $F0): he would fly, land and die there (found 2026-12-24) */
+    if (!pl_alive() || R(O_YPAGE) || R(O_Y) >= 0xF0 || !touches_player(o, 20, 8)) return;
     for (int i = 0; i < s_st[s].def.nobj; ++i) {
         const Mm2Obj *b = &s_st[s].obj[i];
         if (b->type != T_WARP || s_st[s].par[i] != (param(o, o->aux) ^ 1)) continue;
@@ -187,7 +188,7 @@ void mm6_en9x_tick(int k)
     if (s == 4 || s == SPECIAL) shutters(k);
     for (int i = FIRST_SLOT; (s == 0 || s == SPECIAL) && i <= LAST_SLOT; ++i)  /* the dragon's room: MM9's gate does not react while it lives */
         if (en_slot_kind(i) == T_DRAGON) MM6_EACH_PLAYER if (R(O_XPAGE) == R(0x57) && R(O_X) > 0xE8) W(O_X, 0xE8);
-    if (s == 3) MM6_EACH_PLAYER if (pl_alive() && !R(0xAD) && R(0x94) > 2 && R(0x94) != 4 && !R(O_YPAGE)) {
+    if (s == 3 && !en_room_scroll()) MM6_EACH_PLAYER if (pl_alive() && !R(0xAD) && R(0x94) > 2 && R(0x94) != 4 && !R(O_YPAGE)) {
         /* Tornado Man's wind (zone map 802775F8, handlers 800A0C4C / 800A0DA0 / 800A0E8C): $80 to the left in the upper rooms and to
          * the right in the lower ones, and only while Mega Man is in the air (his states on the ground leave it out) */
         int p = R(O_XPAGE);

@@ -19,6 +19,7 @@
  * QA: MM6_SELLOOK_OFF=1 (every page MM6's frame, as before), MM6_SELLOOK_DEBUG=1.
  * State: savestate record "mm6.sellook" (MM6's pattern memory as kept, the page shown, the effect's frame). */
 #include "mm6_sellook.h"
+#include "mm6_select.h"
 #include "mm6_keep.h"
 #include "mm6_music.h"
 #include "mm6_music9.h"
@@ -268,6 +269,7 @@ void mm6_sellook_frame_end(void)
     if (!mm6_sellook_up() || cyc_mod_isolated() || mm6_shop_is_open()) return;
     const SelLook *lk = look_of(L.up);
     if (!lk) return;
+    if (mm6_select_icon()) s_pic.dirty = 1;               /* MM6 put Mr. X's icon into this page's centre */
     uint8_t oam[256], pal[32];
     memset(oam, 0xF8, sizeof oam);
     memcpy(pal, s_pic.pal, sizeof pal);

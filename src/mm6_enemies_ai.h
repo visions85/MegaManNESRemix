@@ -348,6 +348,7 @@ int en4_coll(int stage, int x, int y);
 int en4_metatile(int stage, int screen, int x16, int y16, uint8_t tiles[4], uint8_t *pal);
 void en_put_cell(int x, int y, const uint8_t tiles[4], int pal);
 void en_push_player(int stage, int dx);
+int en_room_scroll(void);                       /* MM6 is scrolling the next room in: nothing else may move him */
 void en4_placers_on(int stage);
 int en_offscreen(const Obj *o);
 void en_sides(int *l, int *r);                /* [WIDE] px of the room shown left / right of the camera's 256 */

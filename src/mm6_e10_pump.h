@@ -557,7 +557,7 @@ static void tick_pump(int k)
 {
     uint8_t *m = sram();
     int fl = 0, wet = 0;
-    if (!pl_alive() || R(0x58) || R(O_YPAGE)) { m[SR_SPLASH] = m[SR_SLIP] = 0; return; }
+    if (!pl_alive() || en_room_scroll() || R(O_YPAGE)) { m[SR_SPLASH] = m[SR_SLIP] = 0; return; }
     pump_slime_row();
     MM6_EACH_PLAYER {
         mm6_coop_bytes(m + SR_SLIP, SR_PPAGE - SR_SLIP + 1);

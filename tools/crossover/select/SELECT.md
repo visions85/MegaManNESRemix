@@ -103,3 +103,7 @@ page is drawn as before, its tiles and map are taken out again, and the NMI hook
 waits (one frame's end) it is in the savestate record `mm6.select.turn`, and `mm6_select_paint` paints for the page still on screen
 (`page_seen`, `menu_seen`). The shop needs none of it: it goes black first. New code that redraws the select on a button press:
 call `turn_begin()` before it.
+
+MM6's eight beaten (`mm6_select_icon`, 2026-12-25): MM6's select flashes and then writes Mr. X's icon into the centre of whichever page
+shows; on another game's page those tile ids are letters. The look's frame notices the 16 ids, keeps them for MM6's own page and paints
+its own picture again.
