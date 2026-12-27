@@ -183,17 +183,17 @@ static void palettes(void)
 #define NO_SET 0xFFFFFFFFu
 static void sprites(unsigned set, int frame, int x0, int y0, int flip, unsigned skip, int first, int t)      /* set NO_SET: none; skip: colours left out, a bit each; first: tile */
 {
-    uint8_t oam[64][4];
+    uint8_t oam[MM6_SCREEN_PIECES][4], sent[256];
     int n = 0, free_tile = first;
     if (set != NO_SET) {
-        Mm6Spr9 sp[64];
+        Mm6Spr9 sp[MM6_SCREEN_PIECES];
         uint32_t size;
-        const int count = mm6_shop_frame_sprites(set, frame, sp, 64);
+        const int count = mm6_shop_frame_sprites(set, frame, sp, MM6_SCREEN_PIECES);
         const uint8_t *f = mm6_en9x_part(1, set, &size);
         for (int i = 0; f && i < count; ++i) {
             uint32_t src = 20 + (uint32_t)sp[i].tile * 32;
             if (src + 32 > size) continue;
-            for (int r = 0; r < 4 && n < 64 && free_tile < 256; ++r) {
+            for (int r = 0; r < 4 && n < MM6_SCREEN_PIECES && free_tile < 256; ++r) {
                 uint8_t b[16] = {0};
                 int any = 0;
                 for (int y = 0; y < 8; ++y)
@@ -210,8 +210,9 @@ static void sprites(unsigned set, int frame, int x0, int y0, int flip, unsigned 
             }
         }
     }
-    for (int i = 0; i < 64; ++i)                             /* another first one each frame: more than 8 in a line take turns */
-        for (int q = 0; q < 4; ++q) W(OAM + 4 * i + q, i < n ? oam[(i + t * 7) % n][q] : 0xF8);
+    for (int i = 0; i < 64; ++i)                             /* another first one each frame: more than 8 in a line, or 64 in all, take turns */
+        for (int q = 0; q < 4; ++q) W(OAM + 4 * i + q, sent[4 * i + q] = i < n ? oam[(i + t * 7) % n][q] : 0xF8);
+    mm6_view_screen(sent, oam, n);
 }
 static void boss(int t)
 {

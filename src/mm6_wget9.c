@@ -145,17 +145,17 @@ static void palettes(int t, uint8_t pal[32])
     memcpy(pal + 16, spr, 16);
 }
 /* his pieces at frame `frame` of set `set` as NES sprites: a sprite per palette row (MM9 colour >> 2) a piece uses */
-static int sprites(unsigned set, int frame, int y, uint8_t oam[64][4])
+static int sprites(unsigned set, int frame, int y, uint8_t oam[MM6_SCREEN_PIECES][4])
 {
-    Mm6Spr9 sp[64];
+    Mm6Spr9 sp[MM6_SCREEN_PIECES];
     uint32_t bytes;
     const uint8_t *pal, *tiles = set_tiles(set, &bytes, &pal);
-    int count = tiles ? mm6_shop_frame_sprites(set, frame, sp, 64) : 0, n = 0;
+    int count = tiles ? mm6_shop_frame_sprites(set, frame, sp, MM6_SCREEN_PIECES) : 0, n = 0;
     for (int i = 0; i < count; ++i) {
         const uint32_t src = (uint32_t)sp[i].tile * 32;
         if (src + 32 > bytes) continue;
         const int fx = !(sp[i].flip & 0x40), ox = -sp[i].x - 8;      /* facing right: MM9's flip flag */
-        for (int r = 0; r < 4 && n < 64; ++r) {
+        for (int r = 0; r < 4 && n < MM6_SCREEN_PIECES; ++r) {
             uint8_t b[16] = {0};
             int any = 0;
             for (int v = 0; v < 8; ++v)
@@ -178,7 +178,7 @@ static int sprites(unsigned set, int frame, int y, uint8_t oam[64][4])
 }
 static void mega(int t)
 {
-    uint8_t oam[64][4];
+    uint8_t oam[MM6_SCREEN_PIECES][4], sent[256];
     int y, tick, n;
     const int st = beam(t, &y, &tick);
     if (st == 0) n = sprites(SET_FX, mm6_shop_motion_frame(SET_FX, 6, tick), y, oam);
@@ -195,8 +195,9 @@ static void mega(int t)
         else { motion = 0x14; mt = tick - T_STAND; }
         n = sprites(mega, mm6_shop_motion_frame(mega, motion, mt), y, oam);
     }
-    for (int i = 0; i < 64; ++i)                                     /* another first one each frame: more than 8 in a line take turns */
-        for (int q = 0; q < 4; ++q) W(OAM + 4 * i + q, i < n ? oam[(i + t * 7) % n][q] : 0xF8);
+    for (int i = 0; i < 64; ++i)                                     /* another first one each frame: more than 8 in a line, or 64 in all, take turns */
+        for (int q = 0; q < 4; ++q) W(OAM + 4 * i + q, sent[4 * i + q] = i < n ? oam[(i + t * 7) % n][q] : 0xF8);
+    mm6_view_screen(sent, oam, n);
 }
 
 /* ---- one frame into MM6's shadows ---------------------------------------------------------------------------- */

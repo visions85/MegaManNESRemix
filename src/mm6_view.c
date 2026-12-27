@@ -25,6 +25,7 @@
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
+#include "mm6_intro9.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "cyc_video.h"
@@ -233,9 +234,9 @@ void mm6_view_draw_adapter_head(uint32_t *out,int W,int origin,const Mm6ProtoBod
         if(!b->behind || !s_opaque[at])out[at]=color(index,b);
     }
 }
-/* slot -1: a meter's piece that is not in the OAM */
+/* slot -1: a meter's piece that is not in the OAM; -2: a screen's own (screen_pieces) */
 static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) {
-    const int owner=slot<0?255:s_frame.owners[slot];
+    const int owner=slot==-2?256:slot<0?255:s_frame.owners[slot];
     int edge=owner==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* [WIDE] the meters: at the picture's edges */
     int adapter=owner==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
@@ -398,9 +399,33 @@ static uint64_t ready_word(const uint8_t *oam,int W,int *origin){
     }
     return 0;
 }
+/* A screen without a player whose figure has more than eight pieces in a line (MM9's and MM10's boss intros, MM9's weapon-get
+ * screen): the console gets them in another order every frame, so that all are seen in turn. Here are both, the console's list
+ * and the pieces from front to back, of the last two frames (what is written now is sent in the next): the picture has all of
+ * them while the console's list is one of these. Nothing else knows of it, and it is in no savestate. */
+static struct {uint8_t sent[256],piece[MM6_SCREEN_PIECES][4];int count;} s_screen[2];
+void mm6_view_screen(const uint8_t *sent,const uint8_t (*piece)[4],int count){
+    s_screen[1]=s_screen[0];
+    for(int i=0;i<256;i++)s_screen[0].sent[i]=(i&3)==2?sent[i]&0xE3:sent[i];   /* (the PPU has no bits 2-4 there) */
+    s_screen[0].count=count<MM6_SCREEN_PIECES?count:MM6_SCREEN_PIECES;
+    memcpy(s_screen[0].piece,piece,(size_t)s_screen[0].count*4);
+}
+static int screen_pieces(uint32_t *out,int W,int H,int origin){
+    int i=0;
+    if(!s_no_flicker || W<256 || W>864 || H!=240)return 0;
+    while(i<2 && (!s_screen[i].count || memcmp(s_screen[i].sent,cyc_render_oam(),256)))i++;
+    if(i==2 || !cyc_render_background(s_bg))return 0;
+    const uint8_t *opaque=cyc_frame_bg_opaque();
+    for(int k=0;k<W*H;k++)out[k]=0xff000000u;
+    memset(s_opaque,0,(size_t)W*H);memset(s_claimed,0,(size_t)W*H);
+    for(int y=0;y<H;y++){memcpy(out+y*W+origin,s_bg+y*256,256*sizeof *out);memcpy(s_opaque+y*W+origin,opaque+y*256,256);}
+    for(int k=0;k<s_screen[i].count;k++)sprite_at(out,W,origin,-2,s_screen[i].piece[k]);
+    cyc_render_set_native_origin(origin);return 1;
+}
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
     (void)ctx;
     if(mm6_menu_draw(out,W,H,native)){s_whole=mm6_coop_independent();return 1;}
+    if(screen_pieces(out,W,H,native_x0))return 1;
     /* no player: a stage all the same, before he comes in and after he is gone (its sprites are the console's then), or a screen */
     const int away=cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2);
     if(away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);

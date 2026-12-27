@@ -50,6 +50,7 @@
 #include "mm6_bass.h"
 #include "mm6_exit.h"
 #include "mm6_items.h"
+#include "mm6_shop.h"
 #include "mm6_options.h"
 #include "mm6_tanks.h"
 #include "mm6_world.h"
@@ -1485,6 +1486,22 @@ static void draw_hint(void)
     }
     put(ROW, COL, t, N);
 }
+/* over the lives: the screws he has (issue 14), as the shop counts them */
+static void draw_screws(void)
+{
+    enum { ROW = 22, COL = 23, TILE = 0x90, AT = 0x3C0 + ROW / 4 * 8 + COL / 4 };
+    static const uint8_t icon[4] = {TILE, TILE + 1, TILE + 2, TILE + 3};
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    char n[8];
+    if (!mm6_shop_ready() || !ci || len < 0x400) return;
+    const uint8_t at[2] = {(uint8_t)((ci[AT] & ~0xC0) | 0x40), (uint8_t)((ci[AT + 1] & ~0x30) | 0x10)};   /* (columns 22-25, inside the box, in palette 1) */
+    mm6_shop_screw_icon(TILE);
+    put(ROW, COL, icon, 2); put(ROW + 1, COL, icon + 2, 2);
+    cyc_mod_ciram_upload(AT, at, 2);
+    snprintf(n, sizeof n, "%03d", mm6_shop_screws());
+    text(ROW + 1, COL + 3, n, 3);
+}
 /* row 9 (blank inside the weapon box): the game, the letters or the kind of each shown column; row 20: where Left / Right lead */
 static void draw_labels(void)
 {
@@ -1500,6 +1517,7 @@ static void draw_labels(void)
     text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8);
     text(20, 14, side ? "     WEAPONS >" : "", 14);
     draw_hint();
+    draw_screws();
 }
 /* MM6's BEAT letter plates (objects type $50 in slots 1-4, drawn over cell 9 while Beat is not owned) are hidden while the
  * cells are not MM6's own: $03B7 bit 0 for MM6's next redraw, and their OAM entries, which are kept to put them back.
