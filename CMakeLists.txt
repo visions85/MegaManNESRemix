@@ -65,6 +65,8 @@ if(NOT NESRECOMP_SHADER_PRESET_DIR)
         string(REPLACE "@DEFINES@" "${defines}" text "${mm6_crt_template}")
         file(CONFIGURE OUTPUT "${mm6_shader_dir}/${name}.glsl" CONTENT "${text}" @ONLY)
     endforeach()
+    # In the cache first: the engine's own set(... CACHE) would otherwise drop this value in a new build folder.
+    set(NESRECOMP_SHADER_PRESET_DIR "" CACHE PATH "Shared GLSL presets to stage under assets/shaders")
     set(NESRECOMP_SHADER_PRESET_DIR "${mm6_shader_dir}")
 endif()
 nesrecomp_add_cycle_game(MegaManNESRemix ROM "${NESRECOMP_ROM}"
