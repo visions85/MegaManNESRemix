@@ -174,8 +174,10 @@ static const uint8_t *set_tiles(unsigned set, uint32_t *bytes, const uint8_t **p
     return f + h;
 }
 const uint8_t *mm6_s9_sprite_colors;                                 /* [MM10] */
+static int s_no_sprites;                                             /* [WIDE] mm6_scene9_plain (not state) */
 void mm6_s9_sprite(unsigned set, int motion, int tick, int x, int y, int flip, unsigned colors)
 {
+    if (s_no_sprites) return;
     Mm6Spr9 sp[512];                                                 /* ([MM10] its staff roll's band has more than 128) */
     uint32_t bytes, other;
     const int frame = mm6_shop_motion_frame(set, motion, tick);
@@ -547,6 +549,28 @@ int mm6_scene9_skip_ending(int now)
     if (now) S.phase = PH_FIN;
     return 1;
 }
+/* the scene's own picture, drawn from its state alone (mm6_scene9_paint) */
+static void scene_draw(void)
+{
+    if (S.phase == PH_FIN || (S.frames < 3 && S.scene != MM6_SCENE9_TITLE)) mm6_s9_clear();
+    else if (S.scene == MM6_SCENE9_TITLE) { if (S.story) mm6_y9_draw(&S.y); else mm6_t9_draw(&S.t); }
+    else if (S.scene == MM6_SCENE9_POST) post_draw();
+    else if (S.scene == MM6_SCENE9_MAP) map_draw(&S.m);
+    else mm6_e9_draw(&S.e);
+}
+/* [WIDE] MM9's and MM10's stories, titles and endings without their figures, 256 x 240 (what goes on beside them); 0: none on screen */
+int mm6_scene9_plain(uint32_t *to)
+{
+    const int ten = mm6_scene10_active();
+    if (mm6_psel_is_open() || (!ten && (!mm6_scene9_active() || !s_loaded || post_on()))) return 0;
+    s_no_sprites = 1;
+    if (ten) (void)mm6_scene10_picture(); else scene_draw();
+    s_no_sprites = 0;
+    s_drawn = 0;
+    for (int i = 0; i < 256 * 240; ++i) to[i] = 0xFF000000u;
+    memcpy(to + P9_TOP * 256, s_pix, sizeof s_pix);
+    return 1;
+}
 int mm6_scene9_paint(uint32_t *out, int width, int origin)
 {
     const int player = mm6_psel_is_open(), ten = mm6_scene10_active();   /* [PSEL] [MM10] */
@@ -555,11 +579,7 @@ int mm6_scene9_paint(uint32_t *out, int width, int origin)
     if (player) { (void)mm6_psel_draw(); s_drawn = 0; }
     else if (ten) { (void)mm6_scene10_picture(); s_drawn = 0; }
     else if (!s_drawn) {
-        if (S.phase == PH_FIN || (S.frames < 3 && S.scene != MM6_SCENE9_TITLE)) mm6_s9_clear();
-        else if (S.scene == MM6_SCENE9_TITLE) { if (S.story) mm6_y9_draw(&S.y); else mm6_t9_draw(&S.t); }
-        else if (S.scene == MM6_SCENE9_POST) post_draw();
-        else if (S.scene == MM6_SCENE9_MAP) map_draw(&S.m);
-        else mm6_e9_draw(&S.e);
+        scene_draw();
         s_drawn = 1;
     }
     for (int i = 0; i < width * 240; ++i) out[i] = 0xFF000000u;

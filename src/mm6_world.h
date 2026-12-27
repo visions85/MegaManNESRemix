@@ -9,5 +9,6 @@ int mm6_world_geometry(int width,int *camera,int *left,int *lo,int *hi);
 int mm6_world_drawn(int width);
 void mm6_world_sides(int width,int *l,int *r);
 int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin);
+int mm6_world_here(void);                                       /* the nametables show the stage at the camera (no scene, no page) */
 int mm6_world_audit_file(const char *path);
 void mm6_world_audit(const uint32_t *background);
