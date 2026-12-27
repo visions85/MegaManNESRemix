@@ -71,8 +71,6 @@ A boss is fought in the middle of the wide picture. A boss room (`arena`: a Robo
 
 No screen is 256 pixels wide with black bars: titles, stories, the select, the shop, a boss's introduction, the weapon screens, game over and the endings go on to the edges too (`src/mm6_sides.c`). Only their background does, never a figure or words. A line that scrolls goes on from the nametables; a page repeats the pattern at its edge; a scene goes on from its other edge where the two fit, or else mirrored. Figures cut by the edge of a picture on black (MM9's and MM10's stories) fade out in 24 pixels. The machine of a boss's introduction ends at the edges, so it stands whole in the dark between rows of its own columns.
 
-The way from one room into the next takes half the time it did in Mega Man 6, 64 frames (60 up or down) instead of 128 (120): `src/mm6_scroll.c` has the game's own loops move 4 pixels a frame. This is play, not drawing: it holds in 4:3 too, both players of a match need the same version, and an input route recorded before it runs ahead after the first change of rooms.
-
 ```text
 MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --wide on --aspect fit --no-flicker on
 ```
