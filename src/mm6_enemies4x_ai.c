@@ -351,7 +351,7 @@ static const uint8_t k_ed_sub[4] = {0x58, 0x59, 0x58, 0x6D};
 static void become_mm6_item(Obj *o, int t)                       /* as mm6_enemies4_ring.c */
 {
     size_t n = 0;
-    uint8_t *p = cyc_mod_prg_data_rw(&n);
+    const uint8_t *p = cyc_mod_prg_data(&n);
     if (!p || n < 0x7E000) { o->fate = 2; return; }
     int s = o->slot;
     W(O_TYPE + s, t);

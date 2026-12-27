@@ -189,7 +189,7 @@ int mm6_tanks_on_screen(void) { return s_on && (alive(K_W) >= 0 || alive(K_M) >=
 int mm6_tanks_make_item(int s, int t, int kind, int x, int y)
 {
     size_t n = 0;
-    uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     if (!prg || n < 0x7E000) return 0;
     for (int i = 8; s < 0 && i <= 0x15; ++i) if (!R(O_TYPE + i)) s = i;
     if (s < 0) return 0;

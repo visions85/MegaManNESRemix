@@ -251,7 +251,7 @@ static void make_intro(void)
 static void drop_health(void)
 {
     size_t n = 0;
-    const uint8_t *img = cyc_mod_prg_data_rw(&n);
+    const uint8_t *img = cyc_mod_prg_data(&n);
     const unsigned t = 0x39;
     if (!img || n < 0x74600u) return;
     int s = -1;

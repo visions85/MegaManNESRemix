@@ -379,7 +379,7 @@ static void become_item(Obj *o)
     static const uint8_t thr[6] = {5, 15, 25, 35, 65, 100};
     static const uint8_t item[6] = {0x1D, 0x37, 0x49, 0x38, 0x39, 0x4A};
     size_t n = 0;
-    uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     if (!prg || n < 0x7E000) { o->fate = 2; return; }
     int r = (R(0xF3) * 7 + o->slot * 13 + R(0x56)) % 100, i = 0;
     while (r >= thr[i]) ++i;
@@ -406,7 +406,7 @@ static void surprise_box(Obj *o)
     W(O_INBOX + o->slot, 0);
     if (!v || v == 0x20 || v == 0x30 || v == 0x40) return;
     int idx = R(O_INDEX + o->slot);
-    uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     if (idx != 0xFF && prg && n > 0x7DFB9) W(0x0650 + (idx >> 3), R(0x0650 + (idx >> 3)) | prg[0x7DFB1 + (idx & 7)]);
     if (!en_anim_frames(o, 0x71)) { become_item(o); return; }
     o->phase = 1; o->timer = 0; o->cls = 0;
