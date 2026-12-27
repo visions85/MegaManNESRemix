@@ -589,13 +589,13 @@ static int on_title(uint16_t addr)
     /* OPTIONS two rows under them; CONTINUE two above */
     for (int k = 0; k <= save; ++k) {
         const uint8_t *const words = k ? cont : opts;
-        const size_t n = k ? sizeof cont : sizeof opts, near = k ? at1 : at2, row = k ? at1 - 64 : at2 + 64;
+        const size_t n = k ? sizeof cont : sizeof opts, beside = k ? at1 : at2, row = k ? at1 - 64 : at2 + 64;
         int blank = row + n <= 0x3C0;
         for (size_t c = 0; blank && c < n; ++c) blank = ci[row + c] == 0;
         if (!blank) { fprintf(stderr, "[save] title: no room for a row of the menu\n"); continue; }
         cyc_mod_ciram_upload(row, words, n);
-        /* its attribute quadrants (under OPTIONS shared with the Earth's palette) take the near row's palette */
-        const int r2 = (int)(near / 32), r3 = (int)(row / 32), c0 = (int)(near % 32);
+        /* its attribute quadrants (under OPTIONS shared with the Earth's palette) take the palette of the row beside */
+        const int r2 = (int)(beside / 32), r3 = (int)(row / 32), c0 = (int)(beside % 32);
         for (int c = c0; c < c0 + (int)n && c < 32; c += 2) {
             size_t src = 0x3C0 + (size_t)(r2 / 4) * 8 + (size_t)c / 4, dst = 0x3C0 + (size_t)(r3 / 4) * 8 + (size_t)c / 4;
             int ss = ((r2 % 4) / 2) * 4 + ((c % 4) / 2) * 2, ds = ((r3 % 4) / 2) * 4 + ((c % 4) / 2) * 2;
