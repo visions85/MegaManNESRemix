@@ -242,7 +242,7 @@ static void ladder_top(int k) { MM6_EACH_PLAYER ladder_top_1(k); }
  * found 2026-12-26). Only there: everywhere else his own speed is enough. (Segment 20's pits need Rush in MM9 too) */
 static void reach_1(int k, int e)
 {
-    if (!pl_alive() || R(0x94) != 7 || R(0x95) || R(0x58) || R(O_YPAGE)) return;
+    if (!pl_alive() || R(0x94) != 7 || mm6_controls_hurt() || R(0x58) || R(O_YPAGE)) return;
     const int pad = R(0x40) & 3, t = en_tile(k, R(O_XPAGE) << 8 | R(O_X), R(O_Y));   /* (1 right, 2 left) */
     const int more = e >= 0 ? 0x14 : 0x40;               /* (the shaft: the wall over it holds him at x 88, and with $160 he is still .4 px short) */
     if (pad == 1 || pad == 2) en_push_player(k, pad == 1 ? more : -more);
