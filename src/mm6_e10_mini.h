@@ -621,7 +621,7 @@ static void bulb_belts(Obj *o, int x0)
 {
     int x, y; en_player_pos(&x, &y);
     x -= x0;
-    const int side = x > 16 && x < 96 ? 0 : x > 160 && x < 240 ? 1 : -1, on = side >= 0 && pl_alive() && !R(0x95) && abs(y + HEAD - 208) <= 3;
+    const int side = x > 16 && x < 96 ? 0 : x > 160 && x < 240 ? 1 : -1, on = side >= 0 && pl_alive() && !mm6_controls_hurt() && abs(y + HEAD - 208) <= 3;
     const int st = R(0x94), dir = R(O_FLAGS) & 0x40 ? 1 : -1, walk = on && (st == 1 || st == 2);
     harmless(o); o->hidden = 1; en_hold(o, 0);
     int n = o->hp & 15, was = o->aux >> 6 & 1, len = 6;

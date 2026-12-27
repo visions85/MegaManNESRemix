@@ -19,6 +19,7 @@ echo "Put your unpacked Mega Man 10 files here, the game and its DLC, in any fol
 
 L="$T/licenses"; cp "$ROOT/LICENSE" "$L/MegaManNESRemix-LICENSE.txt"; cp "$ROOT/PERMISSIONS.md" "$L/"; cp "$ROOT/nesrecomp/LICENSE" "$L/NESRecomp-LICENSE.txt"
 cp "$ROOT/recomp-ui/LICENSE" "$L/recomp-ui-LICENSE.txt"; cp "$ROOT/recomp-ui/src/third_party/imgui/LICENSE.txt" "$L/ImGui-LICENSE.txt"
+cp "$BUILD/_deps/libjuice-src/LICENSE" "$L/libjuice-LICENSE.txt"   # the direct links of online play; its source: https://github.com/paullouisageneau/libjuice
 for d in "$ROOT"/nesrecomp/lib/*/ "$ROOT"/nesrecomp/external/shared-cores/*/; do [ -f "$d/LICENSE" ] && cp "$d/LICENSE" "$L/$(basename "$d")-LICENSE.txt"; done
 
 if [ "$KIND" = linux ]; then

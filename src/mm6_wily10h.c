@@ -89,7 +89,7 @@ static void warp(int page, int x, int feet)
 static int drop_life(void)
 {
     size_t n = 0;
-    const uint8_t *img = cyc_mod_prg_data_rw(&n);
+    const uint8_t *img = cyc_mod_prg_data(&n);
     const unsigned t = 0x39;
     int s = 0x15;
     while (s >= 1 && R(0x03A0 + s)) --s;

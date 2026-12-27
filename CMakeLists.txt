@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(MegaManNESRemix C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
-set(NESRECOMP_GAME_VERSION "0.98" CACHE STRING "Game release version")
+set(NESRECOMP_GAME_VERSION "0.98.1" CACHE STRING "Game release version")
 set(NESRECOMP_ROOT "${CMAKE_SOURCE_DIR}/nesrecomp" CACHE PATH "NESRecomp checkout")
 set(NESRECOMP_ROM "" CACHE FILEPATH "Original Mega Man 6 USA ROM")
 if(NOT EXISTS "${NESRECOMP_ROM}")
@@ -22,6 +22,10 @@ if(NOT profile_result EQUAL 0)
     message(FATAL_ERROR "Mega Man 6 ROM profile validation failed")
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/rom_profile.py" "${NESRECOMP_ROM}")
+# Online play links the two players directly over ICE (libjuice, fetched and
+# built in). Without it a lobby fills up but its match can never start.
+# FORCE: a build folder from before 0.98.1 remembers OFF.
+set(NESRECOMP_NET_ICE ON CACHE BOOL "Direct links between online players" FORCE)
 include("${NESRECOMP_ROOT}/runner/cyc/project.cmake")
 # Bundled CRT shaders: variants of shaders/crt.glsl.in, staged as assets/shaders/<name>.glsl
 # (the launcher's Shader list). -DNESRECOMP_SHADER_PRESET_DIR=... still replaces them.

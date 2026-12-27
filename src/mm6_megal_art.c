@@ -37,7 +37,7 @@ static const uint8_t *glyph(char c)
 {
     static const char k_mark[] = ".- ?!  ':,";            /* from $25 */
     size_t n = 0;
-    const uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     int t = 0;
     if (c >= '0' && c <= '9') t = 0x01 + c - '0';
     else if (c >= 'A' && c <= 'Z') t = 0x0B + c - 'A';

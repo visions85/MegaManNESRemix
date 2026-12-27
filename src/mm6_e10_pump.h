@@ -532,7 +532,7 @@ static int pump_water(int k, int *wet)                   /* the slime, the curre
     /* the slime, on his own steps only */
     const int32_t at = en_get_x(0), was = (int32_t)((uint32_t)m[SR_PPAGE] << 16 | (uint32_t)m[SR_PX] << 8 | m[SR_PXF]);
     int step = (int)(at - was), v = (int16_t)(m[SR_VX] << 8 | m[SR_VXF]);
-    if (m[SR_SLIP] && --m[SR_SLIP] && state < 3 && !R(0x95) && abs(step) < 0x400) {
+    if (m[SR_SLIP] && --m[SR_SLIP] && state < 3 && !mm6_controls_hurt() && abs(step) < 0x400) {
         v += step > v + 5 ? 5 : step < v - 5 ? -5 : step - v;
         en_push_player(k, v - step);
         if (v != step && en_get_x(0) == at) v = step;    /* a wall */

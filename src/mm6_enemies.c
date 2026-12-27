@@ -58,6 +58,7 @@
 #include "mm6_wide.h"
 #include "mm6_enemies_data.h"
 #include "mm6_enemies_ai.h"
+#include "mm6_proto.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover4.h"
 #include "mm6_crossover5.h"
@@ -1618,7 +1619,7 @@ int en_room_scroll(void)
 }
 void en_push_player(int stage, int dx)
 {
-    if (!dx || R(0x95)) return;
+    if (!dx || mm6_controls_hurt()) return;
     int x, y; en_player_pos(&x, &y);
     int dir = dx > 0 ? 1 : -1;
     for (int step = dx; step * dir > 0; step -= dir * 0x100) {
@@ -2154,7 +2155,7 @@ static void plate5(Obj *o)
     en_anim(o, o->aux, R(0xF3), 1);
     o->cls = 0;
     int x, y; en_player_pos(&x, &y);
-    if (abs(x - px(o->x)) < 16 && abs(y - px(o->y)) < 20 && R(0x95) == 0) {   /* MM5 shape $00: [16, 20] */
+    if (abs(x - px(o->x)) < 16 && abs(y - px(o->y)) < 20 && !mm6_controls_hurt()) {   /* MM5 shape $00: [16, 20] */
         mm6_weapons_mm5_letter(i);                         /* (its sound too: MM5 $24) */
         o->fate = 2;
     }
@@ -2204,7 +2205,7 @@ static void magnet1(Obj *o)
     o->cls = 0;
     W(O_INBOX + o->slot, 0);
     int x, y; en_player_pos(&x, &y);
-    if (abs(x - px(o->x)) <= o->kd->hit_w / 2 + 7 && abs(y - px(o->y)) <= o->kd->hit_h / 2 + 11 && R(0x95) == 0) {
+    if (abs(x - px(o->x)) <= o->kd->hit_w / 2 + 7 && abs(y - px(o->y)) <= o->kd->hit_h / 2 + 11 && !mm6_controls_hurt()) {
         mm6_weapons_mm1_magnet_pickup();
         o->fate = 2;
     }

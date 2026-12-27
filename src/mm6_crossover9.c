@@ -27,6 +27,7 @@
  * that no page, and no two pages that can be on screen together, need two palettes in one row; mm6x9_frame loads
  * the rows of the page the camera is on, and leaves a row the page does not use as it is: the page left behind is
  * still in view while a room change scrolls. */
+#include "mm6_proto.h"
 #include "mm6_versions.h"
 #include "mm6_crossover9.h"
 #include "mm6_net.h"

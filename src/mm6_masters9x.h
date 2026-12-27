@@ -524,7 +524,7 @@ static void ai_tornado(Obj *o)
             child(o, page_x(o) + first + 32 * best, 234, 0, 0x80); sound9(0x52);   /* ($F8 hides: 10 px below MM9's picture is out of ours) */
         }
         if (s < 105) {                                       /* his fall: $13 a frame, not $40 (his vertical speed: $05C8 / $05B1) */
-            if (!R(0xAD) && !R(0x95) && R(0x94) > 2 && R(0x94) != 5 && R(0x05B1) && pl_alive()) {   /* ($2D as $30 or $20: mm6_wpn9.c says why) */
+            if (!R(0xAD) && !mm6_controls_hurt() && R(0x94) > 2 && R(0x94) != 5 && R(0x05B1) && pl_alive()) {   /* ($2D as $30 or $20: mm6_wpn9.c says why) */
                 int v = (int)(int8_t)R(0x05C8) * 256 + R(0x05B1) - (s % 16 % 5 == 4 ? 0x20 : 0x30);
                 W(0x05C8, v >> 8); W(0x05B1, v);
             }

@@ -131,7 +131,7 @@ static const uint8_t *glyph(char c)
 {
     static const char k_mark[] = ".- ?!  ':,";                       /* from $25 */
     size_t n = 0;
-    const uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     int t = 0;
     if (c >= '0' && c <= '9') t = 0x01 + c - '0';
     else if (c >= 'A' && c <= 'Z') t = 0x0B + c - 'A';
@@ -165,7 +165,7 @@ static const uint8_t *rom_of(int game)
 {
     size_t n = 0;
     return game == 1 ? mm6_crossover_mm1() : game == 2 ? mm6_crossover_mm2() : game == 3 ? mm6_crossover_mm3() : game == 4 ? mm6_crossover_mm4() :
-           game == 5 ? mm6_crossover_mm5() : cyc_mod_prg_data_rw(&n);
+           game == 5 ? mm6_crossover_mm5() : cyc_mod_prg_data(&n);
 }
 /* a figure of mm6_remix_data.h, `tick` frames into its pose */
 static void figure(int f, int tick, int x, int y, int flip)

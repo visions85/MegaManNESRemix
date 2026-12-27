@@ -230,7 +230,7 @@ enum { ED_WALK = 1, ED_OPEN, ED_WAIT, ED_FLY, ED_LEAVE, ED_ITEM = 0x80 };
 static void become_mm6_item(Obj *o, int t)
 {
     size_t n = 0;
-    uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     if (!prg || n < 0x7E000) { o->fate = 2; return; }
     int s = o->slot;
     W(O_TYPE + s, t);
