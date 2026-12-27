@@ -167,7 +167,8 @@ static void shot(Obj *o)
     en_anim(o, A_SHOT, o->aux, 1);
     o->aux = (o->aux + 1) & 0xFF;
     en_move_free(o);
-    if (px(o->y) < -16 || px(o->y) > 0xF8) o->fate = 2;
+    int sx = px(o->x) - CAM_X;                          /* fixed $DB72: gone off the screen (else they fly on for ever, page after page) */
+    if (px(o->y) < -16 || px(o->y) > 0xF8 || sx < 0 || sx > 255) o->fate = 2;
 }
 
 /* ---- body ------------------------------------------------------------------ */

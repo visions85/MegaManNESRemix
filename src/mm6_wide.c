@@ -96,12 +96,23 @@ static int emitter(uint16_t address){
      * the next iteration reloads X and the original caller restores its own X. */
     r.x=R(0x8C)?R(0x8C):1;cyc_mod_set_regs(&r);return 1;
 }
+/* Do two objects touch (3F:F726, Mega Man or his shot at $00/$01, the other in slot Y)? With the other one to the right MM6 takes
+ * only the low byte of the distance, so one exactly a console screen (256 px) away counts as touching. On the console nothing is
+ * that far off; in a wide picture, or with two views, an enemy there hurt him. */
+static int far_apart(uint16_t address){
+    (void)address;CycModRegs r;cyc_mod_regs(&r);if(r.y>22)return 0;
+    int dx=((R(0x46F+r.y)<<8)|R(0x486+r.y))-((R(0x01)<<8)|R(0x00));
+    int dy=((R(0x4B4+r.y)<<8)|R(0x4CB+r.y))-((R(0x03)<<8)|R(0x02)),a=R(0x08),b=R(0x0A);   /* a, b: their boxes */
+    if(dx<256 || (dx&255)>=(int)(mm6_controls_prg(0x3F,0xF7DC+a)+mm6_controls_prg(0x3F,0xF7DC+b)))return 0;
+    if((dy<0?-dy:dy&255)>=(int)(mm6_controls_prg(0x3F,0xF845+a)+mm6_controls_prg(0x3F,0xF845+b)))return 0;   /* no touch: MM6's own way, its time kept */
+    P(0x11,0);r.a=r.x;cyc_mod_set_regs(&r);return 1;
+}
 void mm6_wide_power(void){memset(&S,0,sizeof S);}
 void mm6_wide_views_changed(void){
     int active=s_on || mm6_coop_independent();
     nes_mod_set_function_hook_enabled("mm6.wide.spawn",active);nes_mod_set_function_hook_enabled("mm6.wide.cull",active);
     nes_mod_set_function_hook_enabled("mm6.wide.emitter",active);nes_mod_set_function_hook_enabled("mm6.wide.authored",active);
-    nes_mod_set_function_hook_enabled("mm6.wide.reset",active);
+    nes_mod_set_function_hook_enabled("mm6.wide.reset",active);nes_mod_set_function_hook_enabled("mm6.wide.touch",active);
 }
 void mm6_wide_set(int enabled){
     if(s_on!=(enabled!=0))memset(S.seen,0,sizeof S.seen);
@@ -119,5 +130,6 @@ void mm6_wide_register(void){
     nes_mod_register_function_entry_plugin("mm6.wide.spawn",0x8120,spawn);nes_mod_register_function_entry_plugin("mm6.wide.cull",0xE4A5,cull);
     nes_mod_register_function_entry_plugin("mm6.wide.emitter",0xE2A9,emitter);
     nes_mod_register_function_entry_plugin("mm6.wide.authored",0x81A7,authored);nes_mod_register_function_entry_plugin("mm6.wide.reset",0x8032,reset);
+    nes_mod_register_function_entry_plugin("mm6.wide.touch",0xF726,far_apart);
     nes_mod_register_savestate_hook("mm6.wide",get,set);nes_mod_register_savestate_validator("mm6.wide",valid);
 }
