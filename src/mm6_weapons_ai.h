@@ -233,6 +233,7 @@ int wpn_target_box(int x, int y, int hw, int hh, int from, int any);
 int wpn1_guts_block(int x, int y, int *bx, int *by);
 void wpn1_guts_take(int bx, int by);
 int wpn1_quarters(int k, int kind, int bx, int by, int right, uint8_t shot);
+int wpn1_guts_punch(int s);                   /* Power Mega Man's punch, slot s: 1 = it broke a block and is its explosion now */
 int wpn1_guts_stage(void);                    /* 1 in Guts Man's stage (MM1 draws the blocks with palette 3 there) */
 /* off the camera's screen (MM1's shots die there: reaction 1 / 4) */
 static inline int wpn1_off(const Shot *o) { int x = wpx(o->x) - wpn_cam_x(), y = wpx(o->y); return x < 0 || x > 255 || y < 0 || y >= 0xF0; }

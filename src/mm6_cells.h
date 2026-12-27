@@ -11,6 +11,7 @@ int mm6_cells_solid(int x, int y);                             /* ice or a box (
 enum { MM6_BOX_TALL = 0x100 };
 int mm6_cells_box(int x, int y, int *bx, int *by);
 void mm6_cells_box_take(int bx, int by);
+void mm6_cells_turn(int s, int t, int x, int y);               /* slot s (a shot) becomes MM6's object t there (3A:81F0) */
 /* its picture as sprites: 4 pieces of 16 x 16 (square: 2 x 2, tall: one under the other), 4 tiles each (left top, right top, left,
  * right). chr: n <= MM6_BOX_TILES tiles; tile[]: which of them, attr[]: flips and palette. pal: a sprite palette, -1 = the
  * nearest to the box's own colours. */

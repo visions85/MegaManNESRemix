@@ -2242,6 +2242,11 @@ The user's list; Flame Man's oil and Magma Man's lava were left out by choice.
 - **Boxes** (terrain $0B, and the tall $1B in Mr. X 1): Super Arm lifts and throws them. The picture is made from the box's own tiles for the
   sprites, in the sprite palette nearest to its colours, so some change colour in the hand. A box with 16 different tiles has two alike
   made one (the weapon has 15). While a box is out the menu and L / R stay shut, as MM1 has it for a Guts block.
+- **MM1's Guts blocks** break under Power Mega Man's punch too (asked for after 0.98.2; all 46: Cut, Elec and Guts Man, Wily 1, 3 and 4).
+  MM6's rules for its boxes: only the fully charged punch (shot byte $14), where its middle is, each frame it is out (hook
+  `mm6.wpn.punch` at 38:8D4F, `wpn1_guts_punch` in `src/mm6_wpn1_arm.c`); it becomes the explosion $7A, with MM1's sound $17. The block is
+  gone until the stage is entered again, as when Super Arm lifts it. The Magnet Beam in Elec Man's stage can so be reached without
+  Super Arm, as with the Thunder Beam.
 - **Fire Man's pillars** freeze for Concrete Shot, Chill Spike and Blizzard Attack too (`cold_weapon` in `src/mm6_gimmick1.c`).
 - QA: `MM6_CRASH_TRACE=1` (walls), `MM6_CELL_TRACE=1` (ice, boxes).
 

@@ -910,6 +910,9 @@ static int on_object(uint16_t addr)
     }
     return shot_run(s);
 }
+/* 38:8D4F: Power Mega Man's punch looks for one of MM6's boxes, each frame it is out; MM1's Guts blocks go the same way */
+static int on_punch(uint16_t addr) { (void)addr; return !cyc_mod_isolated() && wpn1_guts_punch(R(0x8F)); }
+
 /* [B1b] after a foe shot's shot(): no MM6 hit test (it never hits enemies); a live shot byte touching Mega
  * Man hurts him (the foe's proxy, MM1's in-fight contact damage); off the screen it goes as 9AF7 / E485
  * would delete it (screen x < 4 or > 255, y off the screen) unless the shot asked for nohit */
@@ -2381,7 +2384,7 @@ static int strip_set(const uint8_t *in, int len)              /* (registered aft
 }
 
 /* ---- enable / register ----------------------------------------------------- */
-static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.palette", "mm6.wpn.frame",
+static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.punch", "mm6.wpn.palette", "mm6.wpn.frame",
     "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
     "mm6.wpn.scene", "mm6.wpn.scene-end", "mm6.wpn.get-demo",
     "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.fort-hit", "mm6.wpn.draw", "mm6.wpn.sprites"};
@@ -2438,6 +2441,7 @@ void mm6_weapons_register(void)
 {
     nes_mod_register_function_entry_plugin("mm6.wpn.fire", 0x856A, on_fire);
     nes_mod_register_function_entry_plugin("mm6.wpn.shot", 0xE482, on_object);
+    nes_mod_register_function_entry_plugin("mm6.wpn.punch", 0x8D4F, on_punch);
     nes_mod_register_function_entry_plugin("mm6.wpn.palette", 0xC9EF, on_palette);
     nes_mod_register_function_entry_plugin("mm6.wpn.frame", 0xE41C, on_frame);
     nes_mod_register_function_entry_plugin("mm6.wpn.stage-entry", 0xBA3F, on_stage_entry);

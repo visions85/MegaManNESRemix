@@ -56,6 +56,17 @@ void wpn1_guts_take(int bx, int by)
     int rec = mm1_stage() < 0 ? -1 : mm6x1_guts_block_at(bx, by);
     if (rec >= 0) mm6x1_guts_block_lift(rec);
 }
+/* Power Mega Man's punch breaks them as it breaks MM6's boxes (user, 2026-12-27; issue 8), by MM6's own rules (38:8D4F, 3F:E14F):
+ * the fully charged one only (shot byte $14), where its middle is, and it becomes the explosion $7A in the block's middle. */
+int wpn1_guts_punch(int s)
+{
+    int bx, by;
+    if (s < 1 || s > 7 || R(0x0583 + s) != 0x14 || !wpn1_guts_block(R(0x046F + s) << 8 | R(0x0486 + s), R(0x04CB + s), &bx, &by)) return 0;
+    wpn1_guts_take(bx, by);
+    WSOUND(1, 0x17, 0x36);
+    mm6_cells_turn(s, 0x7A, bx + 16, by + 16);
+    return 1;
+}
 /* MM1 fixed-bank byte (bank 7, $C000-$FFFF) */
 static int fixed1(unsigned a)
 {

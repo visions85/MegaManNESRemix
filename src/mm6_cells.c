@@ -67,19 +67,27 @@ static void change(int x, int sy)                              /* the cell at st
     W(at, (R(at) & ~(3 << sh)) | t.palette << sh);
 }
 
-/* object t where the shot was, as MM6's 3A:81F0 makes it (the shot itself becomes it there) */
+/* slot s is object t from now on, at x, y: MM6's 3A:81F0 */
+void mm6_cells_turn(int s, int t, int x, int y)
+{
+    W(0x03A0 + s, t);
+    W(0x042A + s, mm6_controls_prg(0x3A, 0x82C9u + (unsigned)t)); W(0x0413 + s, mm6_controls_prg(0x3A, 0x83C9u + (unsigned)t));
+    W(0x0441 + s, mm6_controls_prg(0x3A, 0x84C9u + (unsigned)t)); W(0x0458 + s, mm6_controls_prg(0x3A, 0x85C9u + (unsigned)(t >> 4)));
+    W(0x03B7 + s, 1);
+    static const uint16_t clr[] = {0x05DF, 0x05F6, 0x060D, 0x0624, 0x0583, 0x056C, 0x04B4};
+    for (unsigned c = 0; c < sizeof clr / sizeof clr[0]; ++c) W(clr[c] + s, 0);
+    W(0x046F + s, x >> 8); W(0x0486 + s, x); W(0x04CB + s, y);
+}
+/* object t where the shot was (the shot itself becomes it in MM6) */
 static void object(int t, int x, int y)
 {
     int s = 0x15;
     while (s >= 8 && R(0x03A0 + s)) --s;
     if (s < 8) return;
-    W(0x03A0 + s, t);
-    W(0x042A + s, mm6_controls_prg(0x3A, 0x82C9u + (unsigned)t)); W(0x0413 + s, mm6_controls_prg(0x3A, 0x83C9u + (unsigned)t));
-    W(0x0441 + s, mm6_controls_prg(0x3A, 0x84C9u + (unsigned)t)); W(0x0458 + s, mm6_controls_prg(0x3A, 0x85C9u + (unsigned)(t >> 4)));
-    W(0x03B7 + s, 1); W(0x03FC + s, 0xFF); W(0x03E5 + s, 0xFF);
-    static const uint16_t clr[] = {0x05DF, 0x05F6, 0x060D, 0x0624, 0x0583, 0x056C, 0x04B4, 0x05B1, 0x05C8, 0x049D, 0x04E2};
+    mm6_cells_turn(s, t, x, y);
+    W(0x03FC + s, 0xFF); W(0x03E5 + s, 0xFF);
+    static const uint16_t clr[] = {0x05B1, 0x05C8, 0x049D, 0x04E2};
     for (unsigned c = 0; c < sizeof clr / sizeof clr[0]; ++c) W(clr[c] + s, 0);
-    W(0x046F + s, x >> 8); W(0x0486 + s, x); W(0x04CB + s, y);
 }
 
 /* ---- ice ------------------------------------------------------------------- */
