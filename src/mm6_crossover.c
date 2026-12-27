@@ -289,8 +289,9 @@ static uint8_t *mm6_at(uint8_t *prg, unsigned bank8, unsigned addr)
  * $DAFF[stage] of 3E:DB0F; row 2 turns 9 into $17 and D into $19, whose
  * landing handlers (38:8A50 / 8A5D) add -0.5 / +0.5 px/f to the player's x
  * movement ($069A/$069B), are solid from every side and stand like a wall.
- * Metal Man's stage selects row 2 and MM2's 1.00 px/f (slot bytes below);
- * its belts are T_CONV_L / T_CONV_R. */
+ * Every stage with belts (T_CONV_L / T_CONV_R) selects row 2 (has_belts), Metal
+ * Man's and MM10's at 1.00 px/f (slot bytes below). In row 0 a 9 is MM6's
+ * foreground: solid, but he is drawn behind the BG, and nothing moves him. */
 enum { T_AIR = 0, T_WALL = 1, T_LTOP = 3, T_LADDER = 4, T_ICE = 5, T_WATER = 8, T_CONV_L = 9, T_CONV_R = 13, T_SPIKE = 15 };
 #define METAL 6                       /* crossover stage with conveyors */
 /* by MM2's full stage number (current_stage: 8-13 = Wily 1-6, whose rows differ from the
@@ -586,6 +587,15 @@ static int sw_find(int k, int page, int x16, int y16)
 }
 /* MM6's bit order (3E:DB94 / 3E:DAC2, mask table 3E:DFB1 = 01 02 .. 80): bit (id & 7) */
 static int sw_on(uint8_t id) { return (cyc_mod_peek((uint16_t)(0x0340 + (id >> 3))) >> (id & 7)) & 1; }
+/* Stage k's map has belts: [MM5] Napalm, Dark Man 2, Wily 1, 2; [MM10] Solar, Wily 2, Enker, Ballade, Endless Attack. (Not Metal Man's: METAL) */
+static int has_belts(int k)
+{
+    for (int c = 0; c < s_pages[k] * 240; ++c) {
+        const int t = cell_type(k, c / 240, c & 15, c % 240 >> 4);
+        if (t == T_CONV_L || t == T_CONV_R) return 1;
+    }
+    return 0;
+}
 int mm6_crossover_mm2_tile(int stage, int x, int y)
 {
     if (stage >= 0 && stage == mm6_wily2_guest()) stage = MM6X_WILY5;   /* [H2] the refight arena's boss: its terrain */
@@ -602,7 +612,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     }
     int t = cell_type(stage, x >> 8, (x & 255) >> 4, y >> 4);
     if (t == T_AIR && mm6_wily2_water(stage, x)) t = T_WATER;            /* [H2] Bubble Man's refight */
-    if ((stage == MM6X_WILY10_FIRST + 1 || mm6x_is_end10(stage)) && (t == T_CONV_L || t == T_CONV_R)) t = T_WALL;   /* [MM10] a belt is floor to all others */
+    if (t == T_CONV_L || t == T_CONV_R) t = T_WALL;      /* a belt is floor to all others */
     return t < 0 ? 0 : t;
 }
 
@@ -2158,7 +2168,8 @@ static int install_all(void)
         memcpy(v, stock, SLOT_BYTES);                   /* MM3: MM6's boss room, intro and weapon get for now */
         if (!mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_break3(k) && !mm6x_is_mm4x(k) && !mm6x_is_wily1(k) && !mm6x_is_hub(k) && !mm6x_is_mm5x(k)) v[38] = boss_walk_x(k, st[k].door_top, stock[38]);   /* [S4] */   /* Wily: no boss room walk-in yet */
         if (v[38] != stock[38] && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] %s: boss walk-in stops at x $%02X\n", k_names[k], v[38]);
-        if (k == METAL || k == MM6X_MM10_FIRST + 7 || k == MM6X_WILY10_FIRST + 1 || mm6x_is_end10(k)) {   /* [MM10] Solar Man, Wily 2, [E10] */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; if (mm6x_is_mm10(k)) v[SLOT_BYTES - 1] = T_ICE; }   /* belts: -1.00 / +1.00 px/f */
+        if (has_belts(k)) v[34] = 2;                    /* belts: at MM6's 0.5 px/f, which is MM5's too */
+        if (k == METAL || (mm6x_is_mm10(k) && v[34] == 2) || mm6x_is_end10(k)) {   /* MM2's and MM10's: 1 px/f */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; if (mm6x_is_mm10(k)) v[SLOT_BYTES - 1] = T_ICE; }   /* belts: -1.00 / +1.00 px/f */
         v[0] = (uint8_t)(tsa_alias(k) + 1); v[1] = 0x00; v[2] = 0xA0;   /* map bank -> $A000, map base */
         v[3] = tsa_alias(k); v[4] = 0x80; v[5] = 0x85;                  /* TSA bank -> $8000, 16x16 / 32x32 pages */
         v[6] = (uint8_t)(k < 24 ? 0xE0 + k : 0xF0 + mm6x_set_index(k));   /* stage CHR set */

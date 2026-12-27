@@ -2250,6 +2250,14 @@ The user's list; Flame Man's oil and Magma Man's lava were left out by choice.
 - **Fire Man's pillars** freeze for Concrete Shot, Chill Spike and Blizzard Attack too (`cold_weapon` in `src/mm6_gimmick1.c`).
 - QA: `MM6_CRASH_TRACE=1` (walls), `MM6_CELL_TRACE=1` (ice, boxes).
 
+## Belts (issue 15, 2026-12-27)
+- A stage's belts work only with MM6's tile remap row 2 (slot byte 34, `install_all` in `mm6_crossover.c`). The stages were listed by hand, and Enker's,
+  Ballade's, MM5's Dark Man 2, Wily 1 and Wily 2 were not in the list: no belt moved him, and on a left belt (raw type 9, MM6's foreground in row 0) he was
+  drawn behind the BG. `has_belts` now finds them in the map. MM5's run at 0.5 px/f, MM2's and MM10's at 1.
+- A belt is solid for everybody else in every stage (`mm6_crossover_mm2_tile`), not only in Wily 2 (MM10) and Endless: Enker's Sniper Joe stood in his belt.
+  Solar Man's vent flames end at the belts too (the map marks them solid).
+- QA: `--mm2-checkpoint FRAME:PAGE` takes effect at the next death (`POKE 03E5 80` some frames later).
+
 ## Done (2026-12-09)
 - **Elec Man's floor (e189045).** The floor's ladder cells (MM1 override record 18, type 1) are switch group
   `SW_ELEC_FLOOR` (8) in `src/mm6_crossover.c`: ladder for the climb-in, solid once `elec_room`
