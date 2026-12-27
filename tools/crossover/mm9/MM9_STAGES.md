@@ -185,6 +185,10 @@ and the rules). Not a 2A03: MM9 plays short sampled pulse / triangle loops and d
   pickups. Mega Man's own sounds, enemy hits and the boss bar stay MM6's. `SFX9(mm9, mm6)` names the MM6 stand-in. The pit
   robot's shot and rubble keep MM6's: no call for them was found in MM9's code.
 - MM9's rule is kept: an effect takes NES channels (music is silent on them meanwhile) and yields to a more important one.
+- Two faults until 0.98.2 (issue 11: "missing some channels"). A sequence got three tracks, but eleven songs open up to six, and ten of them
+  lost notes (Splash Woman, Plug, Hornet, Tornado and Jewel Man, Wily 1, Fake Man, Endless, the title, the staff roll). And a track ended when it came within
+  five bytes of its file's end, where some songs keep a phrase they repeat: the boss song's drums stopped after 30 s, Wily 3's melody after 34 s, Magma
+  Man's drums too, and four of MM10's songs (Blade Man, Wily 1 B, the castle, weapon get). Now every note of the 33 songs is heard, checked note by note for 90 s against the sequences.
 - Loudness: `GAIN` puts the stage music at the A-weighted level of the other games' (about 1,060 against 830-1,470).
 - Checked: pitch and time of the notes in recordings against a separate decoder of the sequences (best at 0 ms and at the
   right key); not against a recording of the real MM9. State: `mm6.music9`, empty while nothing plays.

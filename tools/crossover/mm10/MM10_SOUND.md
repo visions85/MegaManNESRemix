@@ -12,7 +12,7 @@ build is unchanged, its audio byte-identical to before in a page-9 and a page-6 
 | | MM9 | MM10 |
 |---|---|---|
 | A song | 4 sequences, one per NES channel (sound 96 + 4 x song, table $802805C0) | **one** sequence with up to 16 tracks (song table $802E7AF8: song i = sound 210 + i) |
-| Tracks / voices | 3 / 4 per sequence | 16 / 16 |
+| Tracks / voices | 8 / 4 per sequence (its songs have up to 6) | 16 / 16 |
 | Bank | 72 waves | 71 waves (67 8-bit, 4 ADPCM) |
 | Effects | single waves in RWSD files (96) | the same (210; 12 are `SE_BLANK*`, volume 0); one is 16-bit PCM (now read too) |
 | Volumes | songs 64, effects 60 | songs 80, effects 100 (each sound's own byte is used) |

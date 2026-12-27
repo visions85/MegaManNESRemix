@@ -24,6 +24,7 @@
 #include "mm6_music9.h"
 #include "mm6_net.h"
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,7 +57,8 @@
 #define TAG "[music9]"
 #define GAME_N 9
 #define SEQS 4
-#define TRACKS 3                                        /* per sequence: MM9's open one or two */
+#define TRACKS 8                                        /* per sequence: MM9's songs have up to 6 (Splash Woman's pulse 2) */
+#define OLD_TRACKS 3                                    /* up to 0.98.2: ten songs lost instruments, and states are smaller */
 #define VOICES 4                                        /* per sequence */
 #define MAX_WAVES 72
 #define M10_FIRST_SONG 0
@@ -280,7 +282,7 @@ static int32_t varlen(Seq *q, Track *k)
 static int command(Seq *q, int t)
 {
     Track *k = &q->t[t];
-    if (k->pc + 5 > q->end) return 0;                    /* (the files are padded past their last command) */
+    if (k->pc >= q->end || k->pc + 5 > FILE_SIZE) return 0;   /* (a phrase used again and again may be a file's last bytes) */
     uint8_t c = D[k->pc++];
     if (c < 0x80) {
         int vel = D[k->pc++] & 127;
@@ -636,7 +638,39 @@ static int ss_get(uint8_t *out, int cap)
     if (s_held) memcpy(out + sizeof S, &H, sizeof H);
     return (int)sizeof S * (1 + s_held);
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == (int)sizeof S || len == 2 * (int)sizeof S)); }
+#if M10
+static int old_state(const uint8_t *in, int len) { (void)in; (void)len; return 0; }
+#else
+/* a state from before OLD_TRACKS went: its song begins again, whole, and the rest is as it was. p NULL: is it one? */
+typedef struct {
+    uint8_t head[offsetof(Seq, t)];
+    Track t[OLD_TRACKS];
+    uint8_t id[OLD_TRACKS];
+    Voice v[VOICES];
+} OldSeq;
+enum { OLD_REST = sizeof(OldSeq) * SEQS, REST = offsetof(Player, e), OLD_SIZE = OLD_REST + sizeof(Player) - REST };
+static void old_player(const uint8_t *in, Player *to)
+{
+    Player p;
+    memset(&p, 0, sizeof p);
+    memcpy((uint8_t *)&p + REST, in + OLD_REST, sizeof p - REST);
+    if (p.song > 0x21) p.song = 0;
+    if (p.song) {
+        const Player was = S;
+        mm6_music9_start(p.song - 1);
+        memcpy(p.q, S.q, sizeof p.q);
+        S = was;
+    }
+    *to = p;
+}
+static int old_state(const uint8_t *in, int len)
+{
+    if (len != OLD_SIZE && len != 2 * OLD_SIZE) return 0;
+    if (in) { old_player(in, &S); if (len > OLD_SIZE) old_player(in + OLD_SIZE, &H); }
+    return 1;
+}
+#endif
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == (int)sizeof S || len == 2 * (int)sizeof S || old_state(NULL, len))); }
 static int player_ok(Player *p)
 {
     if (p->step > STEP) p->step = 0;
@@ -655,11 +689,13 @@ static int ss_set(const uint8_t *in, int len)
     memset(&S, 0, sizeof S);
     memset(&H, 0, sizeof H);
     S.fade = 1.f;
-    s_held = len > (int)sizeof S;
+    s_held = len > (int)sizeof S;                        /* (one old state is smaller, two are bigger) */
     s_rd = s_wr;
     if (!len || !D) return 1;
-    memcpy(&S, in, sizeof S);
-    if (s_held) memcpy(&H, in + sizeof S, sizeof H);
+    if (!old_state(in, len)) {
+        memcpy(&S, in, sizeof S);
+        if (s_held) memcpy(&H, in + sizeof S, sizeof H);
+    }
     return player_ok(&S) & (!s_held || player_ok(&H));
 }
 void mm6_music9_register(void)

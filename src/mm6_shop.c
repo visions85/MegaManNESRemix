@@ -206,8 +206,9 @@ static long convert(unsigned set, int i, const uint8_t pal[4], int bg, uint8_t o
     long err = 0;
     memset(out, 0, 16);
     if (!f || n < 20) return 0;
-    uint32_t bytes = be16(f + 4) * 8u, at = 20 + (uint32_t)i * 32, pl = 20 + bytes;
-    if (at + 32 > pl) return 0;                               /* (set 1 ends inside its last tile: the rest is blank) */
+    const uint32_t head = be32(f) == 12 ? 12 : 20;            /* where the tiles start: 12 in a set without a palette (1: the screws) */
+    uint32_t bytes = be16(f + 4) * 8u, at = head + (uint32_t)i * 32, pl = head + bytes;
+    if (at + 32 > pl) return 0;
     int map[16];
     long cost[16];
     for (int c = 1; c < 16; ++c) {
@@ -778,6 +779,19 @@ void mm6_shop_item_icon(int item, uint8_t tile, const uint8_t pal[4])
     for (int q = 0; q < 4; ++q) poke_tile(tile + q, t[q]);
 }
 
+/* the big screw as four BG tiles of the pause menu, in its palette 1 (white, tan; its outline is the box's black) */
+void mm6_shop_screw_icon(uint8_t tile)
+{
+    static const uint8_t pal[4] = {0x0F, 0x0F, 0x20, 0x37};
+    Spr9 sp[4];
+    uint8_t t[16];
+    const int n = frame_sprites(SET_SCREW, 12, sp, 4);
+    for (int q = 0; q < n; ++q) {
+        convert(SET_SCREW, sp[q].tile, pal, 0, t);
+        for (int y = 0; y < 8; ++y) { const uint8_t lo = t[y], hi = t[8 + y]; t[y] = (uint8_t)(hi & ~lo); t[8 + y] = (uint8_t)(hi & lo); }
+        poke_tile(tile + q, t);
+    }
+}
 /* the pause menu (mm6_items.c): an item's icon as four BG tiles in one palette of the menu's, by brightness (it has the greys) */
 static int light(uint32_t c) { return (int)((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)); }
 static void menu_tiles(int f, const uint8_t pal[4], uint8_t t[4][16])
