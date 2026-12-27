@@ -41,6 +41,8 @@
 #include "mm6_bosses.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
+#include "mm6_set3.h"
+#include "mm6_cells.h"
 #include "mm6_crossover5.h"
 #include "mm6_enemies.h"
 #include "mm6_proto.h"
@@ -393,7 +395,7 @@ int wpn_solid(int x, int y)
     int stage = mm6_crossover_current();
     if (stage >= 0 && R(0x51) == 0) {
         int t = mm6_crossover_mm2_tile(stage, x, y);
-        return t == 1 || t == 5;
+        return t == 1 || t == 5 || mm6_set3_wall_at(x, y, x + 1, y + 1) >= 0;   /* (an object, solid as terrain is) */
     }
     Mm6WorldTile t;
     if (y < 0 || y > 255 || !mm6_world_tile(x, y, &t)) return 0;
@@ -580,6 +582,11 @@ int wpn_hit(int t, uint8_t shot)
     W(O_INBOX + t, shot);
     mm6_coop_hit(t);
     return 1;
+}
+int wpn_has(int k, int s)                                     /* slot s (1-7) has a shot of weapon k */
+{
+    const int ki = R(S_KIND + s - 1) - 1;
+    return mine(s) && R(S_AUX + s - 1) != EXPL_MARK && ki >= k_wpn[k - 1].kind && ki < k_wpn[k - 1].kind + k_wpn[k - 1].nkinds;
 }
 int wpn_find(int k, int kind, int phase)
 {
@@ -914,6 +921,9 @@ static int foe_after(int s, const Shot *o)
     if (!o->nohit && (sx < 4 || sx > 255 || y < 0 || y >= 0xF8)) { W(O_TYPE + s, 0); W(0x03FC + s, 0xFF); W(S_KIND + s - 1, 0); W(S_AUX + s - 1, 0); }
     return 1;
 }
+/* the weapons that melt MM6's ice (user, 2026-12-27): Atomic Fire, Pharaoh Shot, Napalm Bomb (the blast), Fire Storm, Magma
+ * Bazooka, Solar Blaze */
+static int fire_weapon(int k) { return k == 1 || k == 26 || k == 39 || k == 47 || k == 51 || k == 65; }
 static int shot_run(int s)
 {
     int i = s - 1, ki = R(S_KIND + i) - 1, k = 0;
@@ -961,7 +971,16 @@ static int shot_run(int s)
     int empty = fs >= 0 && s_fs_empty[bank_of(ki)][fs];
     W(O_FLAGS + s, (R(O_FLAGS + s) & 0x20) | (o.right ? 0x40 : 0) | (o.hidden || empty ? 1 : 0));
     if (s_foe) return foe_after(s, &o);                         /* [B1b] */
+    if (o.shot && o.hitbox < 0x69 && fire_weapon(k)) {          /* MM6's ice, as its Flame Blast (the shot goes on) */
+        const int x = wpx(o.x), y = wpx(o.y), bw = s_hbw[o.hitbox], bh = s_hbh[o.hitbox];
+        mm6_cells_melt(x - bw, y - bh, x + bw, y + bh);
+    }
     if (mm2_deflect(s, k, &o)) return 0;
+    /* a bomb on one of MM3's walls (every other shot bounces off them): no hit test, it blows up there */
+    if ((k == 8 || k == 25 || k == 29 || k == 39 || k == 46) && !o.nohit && o.hitbox < 0x69) {
+        const int x = wpx(o.x), y = wpx(o.y), w = s_hbw[o.hitbox] + 1, h = s_hbh[o.hitbox] + 1;
+        if (mm6_set3_wall_at(x - w, y - h, x + w, y + h) >= 0) return 1;
+    }
     return o.nohit;                                             /* 0: MM6's 9AF7 hit test and off-screen check */
 }
 
@@ -1057,6 +1076,13 @@ static void poke_tiles(int k)
 {
     const WpnInfo *w = &k_wpn[k - 1];
     const WpnDef *d = def_of(k);
+    uint8_t own[15 * 16];
+    const int n = d && d->tiles ? d->tiles(own) : 0;            /* tiles it made itself (Super Arm: MM6's boxes) */
+    if (n > 0) {
+        if (s_tiles_out) { memcpy(s_tiles_out + 0x710, own, (size_t)n * 16); return; }
+        for (int b = 0; b < n * 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1710 + b), own[b]);
+        return;
+    }
     if (w->nsets) {                                             /* MM5: the tile set the weapon shows now */
         int set = d && d->tileset ? d->tileset() : 0;
         if (set < 0 || set >= w->nsets) set = 0;

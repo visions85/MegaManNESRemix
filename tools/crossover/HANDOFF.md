@@ -2229,6 +2229,22 @@ MM4 ROM at run time (offsets in comments). Entry points in `src/mm6_scene4.h` (S
   targeted routes: $39 meteor (`x-star-meteor`), $1A bomb (`x-charge-bomb`), $14 bomb (`x-crystal-bomb`), each
   killed by one buster shot as their MM5 hp says; $65 turret shot by `x-wave-jetski`'s trace.
 
+## Weapons and the stages of other games (issue 8, 2026-12-27)
+The user's list; Flame Man's oil and Magma Man's lava were left out by choice.
+- **Hard Knuckle's walls.** MM3's castle has eight ($5D: Wily 1 pages 8 and 9, Wily 3 pages 1 and 11); they were missing. Now objects
+  (`wall3` in `src/mm6_set3.c`: solid, every shot bounces off). Hard Knuckle breaks them and MM2's Crash Bomber walls
+  (`mm6_crossover_fist_blast`), every explosive weapon breaks both (`mm6_crossover_crash_blast`). MM3's code compares the shot's anim
+  with $AC and $AF: both are the fist (the disassembly's comment calls $AF Shadow Blade, whose anim is $9E). None stands on the way
+  through (walked in Wily 1; in Wily 3 a recorded playthrough passes them all by): the rooms go on by their ladders, and the gap on
+  page 8 takes a slide (Bass: his dash).
+- **Ice** (terrain $0D, `src/mm6_cells.c`; Blizzard Man pages 3 and 9, Wily 2 pages 4 and 18, no other): Atomic Fire, Pharaoh Shot, Napalm Bomb's blast, Fire Storm, Magma Bazooka and Solar Blaze melt
+  it as Flame Blast does; their shots go on, so one can melt a whole row.
+- **Boxes** (terrain $0B, and the tall $1B in Mr. X 1): Super Arm lifts and throws them. The picture is made from the box's own tiles for the
+  sprites, in the sprite palette nearest to its colours, so some change colour in the hand. A box with 16 different tiles has two alike
+  made one (the weapon has 15). While a box is out the menu and L / R stay shut, as MM1 has it for a Guts block.
+- **Fire Man's pillars** freeze for Concrete Shot, Chill Spike and Blizzard Attack too (`cold_weapon` in `src/mm6_gimmick1.c`).
+- QA: `MM6_CRASH_TRACE=1` (walls), `MM6_CELL_TRACE=1` (ice, boxes).
+
 ## Done (2026-12-09)
 - **Elec Man's floor (e189045).** The floor's ladder cells (MM1 override record 18, type 1) are switch group
   `SW_ELEC_FLOOR` (8) in `src/mm6_crossover.c`: ladder for the climb-in, solid once `elec_room`

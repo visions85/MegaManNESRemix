@@ -19,7 +19,7 @@
  * - Sprites: the Cut stage's block page (kinds 0, 1: Mega Man's palette 1),
  *   Guts Man's stage the boulder page with the room's palette 3 (kinds 2, 3);
  *   tileset(): the block and the quarters never show together.
- * Elsewhere (no Guts blocks) the weapon does nothing. State: Shot.phase (held /
+ * In MM6's own stages it takes the boxes Power Mega Man breaks (below); elsewhere it does nothing. State: Shot.phase (held /
  * thrown / quarter); W_TIMER = frame count (the blink), W_MISC 0-1 = the
  * quarters' hit mask, W_MISC 6 = frames since the weapon was equipped, up to
  * $FF: the marker waits out the L/R name label (mm6_wname.c lends tiles
@@ -27,6 +27,8 @@
 #include "mm6_weapons_ai.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
+#include "mm6_cells.h"
+#include <string.h>
 
 #define K 44
 #define MASK W_MISC
@@ -76,6 +78,39 @@ int wpn1_quarters(int k, int kind, int bx, int by, int right, uint8_t shot)
     return n;
 }
 
+/* ---- MM6's boxes (user, 2026-12-27; mm6_cells.h) ---------------------------------
+ * MM6's own stages have no Guts blocks, but boxes only Power Mega Man breaks: there the arm takes those. The same moves and
+ * numbers; the picture is the box's own, made for the sprites from its background tiles (tiles()), so its shots are hidden and
+ * draw() shows them. A box shot has aux = BOXED | its quarter (0-3); the box's number is in W_MISC 2-3 (low byte, tall). */
+#define BOX_NO (W_MISC + 2)
+#define BOXED 0x10
+static int box_no(void) { return R(BOX_NO) | (R(BOX_NO + 1) & 1) << 8; }
+static int boxed(void)                                              /* one is out, in the hand or in the air */
+{
+    for (int s = 1; s <= 7; ++s) if (wpn_has(K, s) && (R(0x03E5 + s) & BOXED)) return 1;
+    return 0;
+}
+static int box_in_front(int *bx, int *by)
+{
+    int x, y, r = wpn_player_right();
+    wpn_player_pos(&x, &y);
+    const int b = wpn_foe() ? -1 : mm6_cells_box(x + (r ? 8 : -9), y, bx, by);
+    return b >= 0 || wpn_foe() ? b : mm6_cells_box(x + (r ? 12 : -12), y, bx, by);
+}
+static int half_w(int box) { return box & MM6_BOX_TALL ? 8 : 16; }
+static int half_h(int box) { return box & MM6_BOX_TALL ? 32 : 16; }
+static void box_piece(const Mm6BoxArt *a, int q, int x, int y)       /* its quarter q, left top at world x, screen y */
+{
+    for (int t = 0; t < 4; ++t) wpn_oam(x + (t & 1) * 8 - wpn_cam_x(), y + (t >> 1) * 8, 0x71 + a->tile[q * 4 + t], a->attr[q * 4 + t]);
+}
+static void box_whole(const Mm6BoxArt *a, int box, int x, int y)
+{
+    for (int q = 0; q < 4; ++q) {
+        if (box & MM6_BOX_TALL) box_piece(a, q, x, y + 16 * q);
+        else box_piece(a, q, x + (q & 1) * 16, y + (q >> 1) * 16);
+    }
+}
+
 /* ---- the weapon ------------------------------------------------------------ */
 static int block_kind(void) { return wpn1_guts_stage() ? 2 : 0; }
 static int quarter_kind(void) { return wpn1_guts_stage() ? 3 : 1; }
@@ -100,16 +135,29 @@ static int fire(int k)
     int held = wpn_find(k, -1, HELD);
     if (held >= 0) {                                               /* superarm_throw */
         if (wpn_energy(k) < 1) return 0;
+        const int box = R(0x03E5 + held) & BOXED ? box_no() : -1;
         wpn_kill(held);
-        int s = wpn_spawn(k, block_kind(), x + (right ? 16 : -16), y - 16, right, 0xE3, wpn_hitbox(32, 32), 1, 7);
+        int s = box < 0 ? wpn_spawn(k, block_kind(), x + (right ? 16 : -16), y - 16, right, 0xE3, wpn_hitbox(32, 32), 1, 7)
+                        : wpn_spawn(k, 0, x + (right ? 16 : -16), y - half_h(box), right, 0xE3, wpn_hitbox(2 * half_w(box), 2 * half_h(box)), 1, 7);
         if (s < 0) return 0;
+        if (box >= 0) W(0x03E5 + s, BOXED);
         wpn_set_speed(s, right ? 0x3A0 : -0x3A0, -0x300);
         W(0x060D + s, THROWN);
         wpn_use(k, 2);
         return 1;
     }
     int bx, by;
-    if (wpn_count(k, -1) || wpn_energy(k) < 0 || !in_front(&bx, &by)) return 0;
+    if (wpn_count(k, -1) || wpn_energy(k) < 0) return 0;
+    const int box = box_in_front(&bx, &by);
+    if (box >= 0) {                                                /* one of MM6's: the same lift */
+        mm6_cells_box_take(bx, by);
+        W(BOX_NO, box); W(BOX_NO + 1, box >> 8);
+        int s = wpn_spawn(k, 0, x, y - 10 - half_h(box), right, 0, wpn_hitbox(2 * half_w(box), 2 * half_h(box)), 1, 7);
+        if (s >= 0) { W(0x060D + s, HELD); W(0x03E5 + s, BOXED); }
+        WSOUND(1, 0x17, 0);
+        return 0;
+    }
+    if (!in_front(&bx, &by)) return 0;
     wpn1_guts_take(bx, by);                                        /* lift: no cost */
     int s = wpn_spawn(k, block_kind(), x, y - 26, right, 0, wpn_hitbox(32, 32), 1, 7);
     if (s >= 0) W(0x060D + s, HELD);
@@ -121,17 +169,29 @@ static void shatter(Shot *o)
 {
     wpn_mask_clear(MASK);
     WSOUND(1, 0x17, 0x36);
-    wpn1_quarters(o->k, quarter_kind(), wpx(o->x) - 16, wpx(o->y) - 16, o->right, 0xE2);
+    if (o->aux & BOXED) {
+        const int box = box_no(), x = wpx(o->x), y = wpx(o->y);
+        for (int q = 0; q < 4; ++q) {                              /* MM1's speeds, each quarter from its place in the box */
+            const int px = box & MM6_BOX_TALL ? x : x - 8 + (q & 1) * 16, py = box & MM6_BOX_TALL ? y - 24 + 16 * q : y - 8 + (q >> 1) * 16;
+            const int s = wpn_spawn(o->k, 0, px, py, o->right, 0xE2, wpn_hitbox(16, 16), 1, 7);
+            if (s < 0) break;
+            const int vx = fixed1(0xF82Eu + (unsigned)q), vy = fixed1(0xF832u + (unsigned)q);
+            wpn_set_speed(s, (o->right ? vx : -vx) << 8, -vy << 8);
+            W(0x060D + s, QUARTER); W(0x03E5 + s, BOXED | q);
+        }
+    } else wpn1_quarters(o->k, quarter_kind(), wpx(o->x) - 16, wpx(o->y) - 16, o->right, 0xE2);
     o->fate = 2;
 }
 
+static int wall(int x, int y) { return wpn_solid(x, y) || mm6_cells_solid(x, y); }
 static void shot(Shot *o)
 {
-    o->anim = 0; o->nohit = 1;
+    const int box = o->aux & BOXED ? box_no() : -1, hw = box < 0 ? 16 : half_w(box), hh = box < 0 ? 16 : half_h(box);
+    o->anim = 0; o->nohit = 1; o->hidden = box >= 0;              /* (draw() shows it) */
     if (o->phase == HELD) {                                       /* guts_flight: 26 px above him */
         int px, py;
         wpn_player_pos(&px, &py);
-        o->x = (int32_t)px << 8; o->y = (int32_t)(py - 26) << 8; o->shot = 0;
+        o->x = (int32_t)px << 8; o->y = (int32_t)(py - 10 - hh) << 8; o->shot = 0;
         o->right = wpn_player_right();
         return;
     }
@@ -146,18 +206,48 @@ static void shot(Shot *o)
     o->x += o->vx; o->y += o->vy;
     int x = wpx(o->x), y = wpx(o->y);
     if (wpn1_off(o)) { o->fate = 2; return; }
-    if (wpn_solid(x + (o->right ? 16 : -16), y) || (o->vy > 0 && wpn_solid(x, y + 16))) { shatter(o); return; }
+    if (wall(x + (o->right ? hw : -hw), y) || (o->vy > 0 && wall(x, y + hh))) { shatter(o); return; }
     int t = wpn_target(o, 0x15);
     if (t >= 0) { wpn_hit(t, 0xE3); shatter(o); }
 }
 
 static void draw(void)
 {
-    int bx, by;
-    if (wpn_count(K, -1) || (R(W_TIMER) & 4) || R(SINCE) < LABEL_FRAMES || !in_front(&bx, &by)) return;
+    int bx, by, box = boxed() ? box_no() : -1;
+    Mm6BoxArt a;
+    if (box >= 0) {
+        mm6_cells_box_art(box, -1, &a);
+        for (int s = 1; s <= 7; ++s) {
+            if (!wpn_has(K, s)) continue;
+            const int x = R(0x046F + s) << 8 | R(0x0486 + s), y = R(0x04CB + s);
+            if (R(0x060D + s) == QUARTER) box_piece(&a, R(0x03E5 + s) & 3, x - 8, y - 8);
+            else box_whole(&a, box, x - half_w(box), y - half_h(box));
+        }
+        return;
+    }
+    if (wpn_count(K, -1) || (R(W_TIMER) & 4) || R(SINCE) < LABEL_FRAMES) return;
+    if ((box = box_in_front(&bx, &by)) >= 0) {                    /* the marker: the box in the arm's colours */
+        mm6_cells_box_art(box, 0, &a);
+        box_whole(&a, box, bx, by);
+        return;
+    }
+    if (!in_front(&bx, &by)) return;
     wpn_draw_frame(K, block_kind(), 0, bx + 16, by + 15, 0);       /* the blinking marker */
 }
 
+/* the box's tiles while one is out or in front (the marker); 0: the Guts blocks' own */
+static int tiles(uint8_t *out)
+{
+    Mm6BoxArt a;
+    int bx, by, box = boxed() ? box_no() : -1, pal = -1;
+    if (box < 0) {
+        if (R(SINCE) < LABEL_FRAMES || wpn_count(K, -1) || (box = box_in_front(&bx, &by)) < 0) return 0;
+        pal = 0;
+    }
+    mm6_cells_box_art(box, pal, &a);
+    memcpy(out, a.chr, (size_t)a.n * 16);
+    return a.n;
+}
 static int tileset(void)
 {
     if (!wpn1_guts_stage()) return 0;
@@ -165,5 +255,5 @@ static int tileset(void)
     return s >= 0 ? 2 : 1;
 }
 
-static const WpnDef k_def = {fire, shot, 1, 0, draw, tileset};
+static const WpnDef k_def = {fire, shot, 1, 0, draw, tileset, tiles};
 const WpnDef *mm6_wpn1_arm(void) { return &k_def; }

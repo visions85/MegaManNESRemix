@@ -488,6 +488,8 @@ int mm6_crossover_cell_at(int k, int x, int y, int group, int *on);
  * were hit. crash_wall_closed: 1 while a standing wall cell of stage k lies in
  * column x between y0 and y1 (the wall sprite's AI). */
 int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1);
+/* MM3's Hard Knuckle: only the Crash Bomber walls and MM3's own walls for it ($5D, mm6_set3.h; crash_blast breaks them too) */
+int mm6_crossover_fist_blast(int x0, int y0, int x1, int y1);
 int mm6_crossover_crash_wall_closed(int k, int x, int y0, int y1);
 void mm6_crossover_register(void);
 /* JSON fields (no braces) for the TCP command. */

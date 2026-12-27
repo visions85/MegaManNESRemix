@@ -13,7 +13,7 @@
  *   frames (MM3 switches at its frame 4, 3 frames each), then the flying fist
  *   $AF: x speed 0 + 00.20 per frame up to 03.00, y wobble -1/+1 on
  *   alternate frames, and while Up / Down is held it moves 00.80 that way.
- *   No terrain collision; MM6 deletes it off screen.
+ *   No terrain collision; MM6 deletes it off screen. Walls it breaks: walls().
  * - Shot byte $E2 (MM3 enemies take MM3's Hard table; MM6/MM2 enemies 2,
  *   which never pierces a 1-hp target, as MM3 never pierces).
  * State: Shot.phase (0 launch, 1 opening, 2 flying), Shot.timer (frames in
@@ -22,6 +22,7 @@
  * facing. */
 #include "mm6_weapons_ai.h"
 #include "mm6_proto.h"
+#include "mm6_crossover.h"
 
 enum { LAUNCH = 0, OPEN = 1, FLY = 2 };
 enum { K_LAUNCH = 0, K_LADDER = 1, K_OPEN = 2, K_FIST = 3 };
@@ -83,6 +84,13 @@ static int fire(int k)
     return 1;
 }
 
+/* MM3's walls for it, and MM2's Crash Bomber walls (user, 2026-12-27): one hit, and the fist is gone */
+static void walls(Shot *o, int r)
+{
+    const int x = wpx(o->x), y = wpx(o->y);
+    if (!wpn_foe() && mm6_crossover_fist_blast(x - r - 1, y - r - 1, x + r + 1, y + r + 1)) o->fate = 2;
+}
+
 static void shot(Shot *o)
 {
     hold(1);
@@ -90,6 +98,7 @@ static void shot(Shot *o)
     case LAUNCH:
         o->anim = 0;
         if (++o->timer >= 8) { o->phase = OPEN; o->timer = 0; set_kind(o, K_OPEN); }
+        walls(o, 4);
         return;
     case OPEN:
         o->anim = o->timer / 3;
@@ -111,6 +120,7 @@ static void shot(Shot *o)
     if (pad & 0x08) o->y -= 0x80;
     else if (pad & 0x04) o->y += 0x80;
     if (o->y < 0 || o->y >= (240 << 8)) o->fate = 2;
+    else walls(o, 8);
 }
 
 static const WpnDef k_def = {fire, shot, 0};

@@ -253,9 +253,47 @@ static void gm_frame(void)
     mm6x4_layer_frame(k);
 }
 
+/* ---- $5D: the walls Hard Knuckle breaks (routine $74, main_breakable_wall of bank $1D) ---------------
+ * MM3: five in Wily 1 (screens 8, 9), three in Wily 3 (screens 1, 11), each before a side room or an item.
+ * Flags $92: solid; shape $21: 16 x 32, every shot bounces off. The routine looks for a shot whose anim is $AC or
+ * $AF (Hard Knuckle's fist, just out and flying) on it: the fist goes, sound $18, the explosion $71.
+ * Here also the weapons that break MM2's Crash Bomber walls (user, 2026-12-27). It comes back as MM3's do, with its
+ * place in the list. phase 1 = broken (wall_break), from then on no class: the shot that broke it goes on through. */
+enum { WALL3 = 0x5D, WALL3_CLS = 0x20, WALL3_BROKEN = 1 };
+static void wall3(Obj *o)
+{
+    W(O_INBOX + o->slot, 0);
+    o->right = 0; o->cls = 0;
+    en_anim_hold(o, 0x4B, 0);
+    if (o->phase == WALL3_BROKEN) { SFX(3, 0x18); o->fate = 5; return; }
+    o->cls = WALL3_CLS; o->hitbox = (uint8_t)en_hitbox(16, 32);
+}
+int mm6_set3_wall_at(int x0, int y0, int x1, int y1)
+{
+    const int k = mm6_crossover_current();
+    if ((k != MM6X_WILY3_FIRST && k != WILY3) || R(0x51) != 0) return -1;
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) {
+        if (R(O_CLASS + s) != WALL3_CLS || R(O_INDEX + s) == 0xFF || en_slot_kind(s) != WALL3) continue;
+        const int x = R(O_XPAGE + s) << 8 | R(O_X + s), y = R(O_Y + s);
+        if (x0 < x + 8 && x1 > x - 8 && y0 < y + 16 && y1 > y - 16) return s;
+    }
+    return -1;
+}
+int mm6_set3_wall_break(int x0, int y0, int x1, int y1)
+{
+    int n = 0;
+    for (int s; (s = mm6_set3_wall_at(x0, y0, x1, y1)) >= 0; ++n) {
+        W(O_PHASE + s, WALL3_BROKEN); W(O_CLASS + s, 0);
+        static int tr = -1;
+        if (tr < 0) tr = getenv("MM6_CRASH_TRACE") != NULL;
+        if (tr) fprintf(stderr, "[set3] wall broken at %d,%d\n", R(O_XPAGE + s) << 8 | R(O_X + s), R(O_Y + s));   /* QA */
+    }
+    return n;
+}
+
 AiFn mm6_set3_ai(uint8_t t)
 {
-    return t >= 0x8B && t <= 0x8D ? pusher : t == 0x57 ? giant_met : NULL;
+    return t >= 0x8B && t <= 0x8D ? pusher : t == 0x57 ? giant_met : t == WALL3 ? wall3 : NULL;
 }
 
 /* ---- the strips (frame_end, from mm6_set3_frame; splits read in mm6_layer4.c's callback) ------ */

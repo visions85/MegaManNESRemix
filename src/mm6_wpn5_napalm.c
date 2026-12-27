@@ -11,6 +11,7 @@
  * State: Shot.phase (BOMB, BOOM), Shot.timer = fuse / explosion frames;
  * W_MISC/+1 = targets hit by the latest explosion. */
 #include "mm6_weapons_ai.h"
+#include "mm6_cells.h"
 #include "mm6_crossover.h"                                     /* MM2 Crash Bomber walls */
 
 enum { BOMB = 0, BOOM = 1 };
@@ -64,7 +65,8 @@ static void shot(Shot *o)
             o->vx = -o->vx; o->right = !o->right;
         }
         o->x += o->vx;
-        if (--o->timer <= 0 || wpn_target(o, 0x15) >= 0) { boom(o); }
+        if (--o->timer <= 0 || wpn_target(o, 0x15) >= 0 ||
+            (!wpn_foe() && mm6_cells_ice(wpx(o->x) - 8, wpx(o->y) - 8, wpx(o->x) + 8, wpx(o->y) + 8))) { boom(o); }   /* (MM6's ice: it melts it) */
         else if (!wpn_on_screen_x(wpx(o->x), 0) || wpx(o->y) > 0xF0) o->fate = 2;
         if (o->phase == BOMB) return;
     }

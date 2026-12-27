@@ -20,8 +20,12 @@ from gen_enemy_data import mm3_anims  # noqa: E402
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "..", "src", "mm6_enemies3x_types.h")
 
 
+# castle-only types with an AI here that the stage files do not describe: name, anims
+EXTRA = {"5D": ("Wall (Hard Knuckle)", {0x4B, 0x71})}
+
+
 def main():
-    types = {}
+    types = {k: {"name": n, "anims": set(a)} for k, (n, a) in EXTRA.items()}
     for f in ("mm3_stage0-3.json", "mm3_stage4-7.json"):
         d = json.load(open(os.path.join(HERE, f)))
         for k, t in d["types"].items():

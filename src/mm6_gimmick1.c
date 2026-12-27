@@ -155,6 +155,13 @@ static void ai_pillar_platform(Obj *o)
         !(R(O_PHASE + p) & 0x80) || pillar_left(p) <= 1) { o->fate = 2; o->cls = 0; return; }
     o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(16, 44);
 }
+/* the weapon in use is one that freezes a pillar: MM1's Ice Slasher, and (user, 2026-12-27) MM9's Concrete Shot, MM10's Chill
+ * Spike and MM6's Blizzard Attack ($0699 = 3) */
+static int cold_weapon(void)
+{
+    const int k = mm6_weapons_selected();
+    return k == 45 || k == 50 || k == 60 || (!k && R(0x0699) == 3);
+}
 static void ai_pillar(Obj *o)
 {
     if (o->phase == PLAT) { ai_pillar_platform(o); return; }
@@ -166,7 +173,7 @@ static void ai_pillar(Obj *o)
     /* frozen: W's Ice Slasher freeze (mm6_weapons_mm1_freeze), or our own timer: the Ice
      * Slasher's touch (mm6_wpn1_ice.c) or a hit with it selected (MM1: any hit while weapon 2 is out) */
     int wf = mm6_weapons_mm1_frozen(o->slot);
-    if (hit && mm6_weapons_selected() == 45 && !wf && !o->aux) o->aux = 0xFF;
+    if (hit && cold_weapon() && !wf && !o->aux) o->aux = 0xFF;
     int left = wf > o->aux ? wf : o->aux;
     if (left) {
         pillar_frozen(o->slot, left);

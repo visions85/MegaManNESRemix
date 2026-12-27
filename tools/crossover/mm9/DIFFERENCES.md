@@ -49,6 +49,7 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Black Hole Bomb drags in every game's ordinary enemies, as MM9's does (2026-12-26). Not dragged, only hurt once: mid-bosses, enemies wider than 40 px, enemies only the castles of MM1-5 have, and everything while a boss's energy bar shows. Beams, blocks and generators stay where they are; larger enemy shots are dragged too and vanish in the middle | choice |
 | An enemy dies when the middle of its hit box reaches the hole's middle; MM9 uses the enemy's own middle | limit |
 | The open Black Hole Bomb breaks MM2's Crash Bomber walls, as every other game's bombs do here (user, 2026-12-21); MM9 has no such walls. Magma Bazooka is not counted as an explosive | choice |
+| It also breaks MM3's castle walls for Hard Knuckle. Magma Bazooka melts the ice in MM6's stages (Blizzard Man pages 3 and 9, Wily 2 pages 4 and 18), as Flame Blast does, and Concrete Shot freezes the flame pillars in MM1's Fire Man stage, as Ice Slasher does (user, 2026-12-27) | choice |
 | The MM9 weapons hurt the bosses of MM1-MM6 too: each boss is weak to one of them, with the themed damage of the other games' picks (`pick9` in `src/mm6_weak.c`, chart in `tools/crossover/weapons/MM9_WEAKNESS.md`); the others do 1 | choice |
 | Hit boxes are the nearest of MM6's | limit |
 | Weapons that cost half a unit take one unit every second shot | limit |

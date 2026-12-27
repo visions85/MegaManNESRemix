@@ -160,6 +160,7 @@ typedef struct {
     void (*platform)(int slot);   /* every frame per platform object of this weapon (see above) */
     void (*draw)(void);       /* while selected, at MM6's sprite draw (3F:E1E1): extra sprites via wpn_oam */
     int (*tileset)(void);     /* MM5: tile set shown at $71-$7F now (NULL = set 0) */
+    int (*tiles)(uint8_t *out);   /* tiles made here for $71.. (up to 15, 16 bytes each): how many, 0 = the sheet's */
 } WpnDef;
 
 /* player */
@@ -206,6 +207,7 @@ int wpn_oam(int x, int y, int tile, int attr);
 void wpn_set_kind(Shot *o, int kind);         /* sprite kind from the next frame on (frameset kept now) */
 int wpn4_tbl(int id, int mm4_type);           /* MM4 table bank $20|id, $B700 + type; -1 no ROM */
 const uint8_t *wpn4_rom(void);                /* the player's MM4 PRG (512 KB, no header), NULL without */
+int wpn_has(int k, int s);                  /* 1: slot s (1-7) has a shot of weapon k */
 int wpn_find(int k, int kind, int phase);     /* slot 1-7 of weapon k's shot of that kind / phase ($060D) (-1 = any), else -1 */
 void wpn_kill(int slot);                      /* delete a shot slot 1-7 */
 int wpn_hittable(int t);                      /* enemy slot t is something shots can hit (see wpn_target) */

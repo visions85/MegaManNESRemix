@@ -10,6 +10,7 @@
 #include "mm6_stats.h"
 #include "mm6_set1.h"   /* [H1] */
 #include "mm6_crossover.h"
+#include "mm6_set3.h"
 #include "mm6_coop.h"
 #include "mm6_char.h"
 #include "mm6_scene3.h"
@@ -709,9 +710,9 @@ void mm6_crossover_unswitch(int k, int i)
 }
 /* Crash Bomber walls of the current stage (MM2 $57 / $2D, solid_tile_entity):
  * a standing wall's cells are solid terrain (switch group SW_CRASH + i) */
-int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
+int mm6_crossover_fist_blast(int x0, int y0, int x1, int y1)   /* these and MM3's own (mm6_set3.c), nothing of MM10's */
 {
-    int k = mm6_crossover_current(), n = mm6_en10x_ice_blast(k, x0, y0, x1, y1) + mm6_en10x_bomb_blast(k, x0, y0, x1, y1);   /* [MM10] Chill Man's ice blocks */
+    int k = mm6_crossover_current(), n = mm6_set3_wall_break(x0, y0, x1, y1);
     for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i) {
         const SwCell *c = &s_sw[k][i];
         int cx = c->page * 256 + c->x16 * 16, cy = c->y16 * 16;
@@ -722,8 +723,15 @@ int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
     }
     return n;
 }
+int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
+{
+    const int k = mm6_crossover_current();
+    return mm6_en10x_ice_blast(k, x0, y0, x1, y1) + mm6_en10x_bomb_blast(k, x0, y0, x1, y1)   /* [MM10] Chill Man's ice blocks */
+         + mm6_crossover_fist_blast(x0, y0, x1, y1);
+}
 int mm6_crossover_crash_wall_closed(int k, int x, int y0, int y1)
 {
+    if (k == mm6_crossover_current() && mm6_set3_wall_at(x, y0, x + 1, y1) >= 0) return 1;
     for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i) {
         const SwCell *c = &s_sw[k][i];
         if (c->group >= SW_CRASH && c->group < SW_CYBER && c->page == (x >> 8) && c->x16 == ((x & 255) >> 4) &&
