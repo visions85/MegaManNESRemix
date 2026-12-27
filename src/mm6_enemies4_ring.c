@@ -65,7 +65,7 @@ static int player_in_box(const Obj *o, int hx, int hy)
 static void become_mm6_item(Obj *o, int t)
 {
     size_t n = 0;
-    uint8_t *prg = cyc_mod_prg_data_rw(&n);
+    const uint8_t *prg = cyc_mod_prg_data(&n);
     if (!prg || n < 0x7E000) { o->fate = 2; return; }
     int s = o->slot;
     W(O_TYPE + s, t);

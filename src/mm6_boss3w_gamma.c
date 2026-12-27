@@ -31,6 +31,7 @@
 #include "cyc_mod.h"
 #include "cyc_ring.h"   /* trace only: the frame number */
 #include "mm6_keep.h"
+#include "mm6_proto.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -656,7 +657,7 @@ static void floor_player(Obj *o, int t, const uint8_t *m)          /* (co-op: ea
     int ox = px(o->x), oy = px(o->y);
     if (!(x + 8 > ox - half_w(hb) && x - 8 < ox + half_w(hb) && y + 1 + 12 > oy - half_h(hb) && y + 1 - 12 < oy + half_h(hb))) return;
     if (m[SR_DX]) en_push_player(o->stage, -(int8_t)m[SR_DX] * 256);   /* he rides the scroll */
-    if (t != T_PLAT && !R(0x95)) {
+    if (t != T_PLAT && !mm6_controls_hurt()) {
         W(O_HP, 0x80);                                            /* player state $0E: MM6 runs its death */
         if (en_trace()) fprintf(stderr, "[gamma] kill zone $%02X\n", t);
     }

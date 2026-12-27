@@ -31,6 +31,7 @@
 #include "mm6_wily5.h"
 #include "mm6_enemies5_shots.h"
 #include "cyc_ring.h"
+#include "mm6_proto.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -210,7 +211,7 @@ static void ai_suck(Obj *o)                                       /* $A6 (04:$A1
     o->cls = 0;
     if (R(O_TYPE + 8) == 0) { o->fate = 2; return; }
     int ppx, ppy;
-    MM6_EACH_PLAYER if (en_player_pos(&ppx, &ppy), ppx < px(o->x) && R(0x95) == 0) {                         /* MM5 player state < 6 (not hurt / frozen) */
+    MM6_EACH_PLAYER if (en_player_pos(&ppx, &ppy), ppx < px(o->x) && !mm6_controls_hurt()) {                         /* MM5 player state < 6 (not hurt / frozen) */
         int v = R(0x94) == 7 ? 0x24C : 0x0CC;                     /* $02.4C in the air (state 1), else $00.CC */
         en_push_player(o->stage, v);                              /* $39 = 1: toward the machine */
     }

@@ -45,7 +45,7 @@ The launcher exposes Proto Man, co-op, adaptive widescreen and slowdown reductio
 
 The online session profile adopts the host's roster, character behavior, native abilities, weapon controls, sprite policy, CPU budget and camera class before gameplay starts. It also verifies the cartridge and embedded character artwork, including the adapter-head policy. Shared online play uses a fixed common logical canvas; the physical windows can have different sizes. Independent views retain native 256-pixel grids and allow local Split, Player one and Player two choices within that camera class. Runtime changes cannot switch the agreed camera class. Leaving a match restores the prior runtime settings, catalog preferences, command-line precedence and video geometry.
 
-Netplay is built by default for compatible two-player profiles. Enable Co-op before hosting or joining a room. Peers agree on a fixed gameplay profile before the match; leaving restores offline preferences. Delayed-input checks cover native/interpreter execution, shared and independent views, rollback, restoration and moving carriers.
+Netplay is built by default for compatible two-player profiles. A match always plays in co-op, whether the Co-op mod is on or off; with the mod on, its options count. Peers agree on a fixed gameplay profile before the match; leaving restores offline preferences. Delayed-input checks cover native/interpreter execution, shared and independent views, rollback, restoration and moving carriers.
 
 A 5,220-frame route through stage selection, teleport, movement, camera scrolling, enemies and the inventory matches the interpreter at every frame. This is representative baseline evidence, not complete stage or enhancement acceptance.
 
@@ -56,6 +56,8 @@ python tools/qa_route.py tests/routes/boot-play.route --exe build/Release/MegaMa
 The route helper is adapted from MegaMan2NESRecomp under the included license and additional permissions. No game cartridge bytes or extracted donor assets are included.
 
 ### Online in the remix
+
+An online match needs a direct link between the two computers (ICE, `NESRECOMP_NET_ICE`), which the remix's `CMakeLists.txt` switches on. Releases up to 0.98 were built without it, so their online matches never started. Each player uses their own first controls, whichever seat they have.
 
 Both players play on the host's save: its three slots and the pause menu's order are sent before the first frame, what the match wins is written to the host's file, and the guest's own files are neither read nor written. Online matches are not counted in the statistics, and OPTIONS stays closed.
 

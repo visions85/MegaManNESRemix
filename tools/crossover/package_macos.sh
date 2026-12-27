@@ -40,6 +40,7 @@ cp "$BUILD/$EXE" "$C/MacOS/$EXE"
 chmod u+w "$C/MacOS/$EXE"
 cp -R "$BUILD/assets" "$C/Resources/assets"
 cp -R "$BUILD/mods/packages" "$C/Resources/mods/packages"
+mkdir -p "$C/Resources/licenses"; cp "$BUILD/_deps/libjuice-src/LICENSE" "$C/Resources/licenses/libjuice-LICENSE.txt"   # (online play; source: https://github.com/paullouisageneau/libjuice)
 
 # ---- libraries ------------------------------------------------------------------------
 FW="$C/Frameworks"

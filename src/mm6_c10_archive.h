@@ -383,7 +383,7 @@ static int ar_move(Obj *o, int n, int st)
                 m[ARM_A] |= (uint8_t)(1 << best);
                 ar_shot(o, page_x(o) + first + 32 * best, 234, 0, AS_TORNADO, 0, 0);
             }
-            if (!R(0xAD) && !R(0x95) && R(0x94) > 2 && R(0x94) != 5 && R(0x05B1) && pl_alive()) {   /* his fall: 30 % (as ai_tornado's) */
+            if (!R(0xAD) && !mm6_controls_hurt() && R(0x94) > 2 && R(0x94) != 5 && R(0x05B1) && pl_alive()) {   /* his fall: 30 % (as ai_tornado's) */
                 const int v = (int)(int8_t)R(0x05C8) * 256 + R(0x05B1) - (t % 16 % 5 == 4 ? 0x20 : 0x30);
                 W(0x05C8, v >> 8); W(0x05B1, v);
             }

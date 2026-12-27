@@ -144,6 +144,8 @@ static int safe_for(int seat) {
         !mm6_proto_swapping() && !mm6_coop_read(seat,0x9A) && !mm6_coop_read(seat,0x9B) && !(mm6_coop_read(seat,0x3B7)&2);
 }
 static int safe(void){return safe_for(mm6_coop_seat());}
+/* He is being knocked back (38:84B0 to 38:851A). RAM $95 does not say so: it is whatever his state counts
+ * (6 frames when he starts to walk, $19 in a slide), and a slide leaves it at 4 until he walks again. */
 int mm6_controls_hurt(void) {return S.hurt;}
 int mm6_controls_restore_palette(void) {
     uint8_t colors[32];for(int i=0;i<32;i++)colors[i]=R(0x360+i);
@@ -240,9 +242,9 @@ static int buster_entry(uint16_t address){
 void mm6_controls_refresh(void) {
     int active=s_on || mm6_proto_enabled() || mm6_coop_enabled();
     nes_mod_set_function_hook_enabled("mm6.player.inventory",active);
-    nes_mod_set_function_hook_enabled("mm6.controls.hurt",active);
-    nes_mod_set_function_hook_enabled("mm6.controls.hurt-end",active);
-    nes_mod_set_function_hook_enabled("mm6.controls.arrival",active);
+    nes_mod_set_function_hook_enabled("mm6.controls.hurt",1);   /* always: mm6_controls_hurt() is asked by the stages too */
+    nes_mod_set_function_hook_enabled("mm6.controls.hurt-end",1);
+    nes_mod_set_function_hook_enabled("mm6.controls.arrival",1);
     nes_mod_set_function_hook_enabled("mm6.controls.buster",s_on);
     nes_mod_set_function_hook_enabled("mm6.controls.buster-entry",s_on);
 }

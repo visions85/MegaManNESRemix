@@ -330,7 +330,7 @@ static void mw_bulb(Obj *o)
         else {
             const int dx = mx - px(o->x), dy = my + HEAD - 8 - px(o->y);
             if (dx < 0 && abs(dy) <= -dx) { const int d = (int)isqrt((uint32_t)(dx * dx + dy * dy) * 256u); o->vx = dx * 16 * v / d; o->vy = dy * 16 * v / d; }
-            if (touches_player(o, 8, 8) && pl_alive() && !R(0x95)) {
+            if (touches_player(o, 8, 8) && pl_alive() && !mm6_controls_hurt()) {
                 o->aux = 3; o->timer = 0; o->vx = mx - x0; o->vy = my;
                 SFX10(SE10_EM_BULB_OPEN, SE9_SHOCK, 0x23);
                 MTRACE("the bulb has him at %d, %d\n", mx - x0, my);
@@ -347,7 +347,7 @@ static void mw_bulb(Obj *o)
     o->timer = (uint8_t)(o->timer < 200 ? o->timer + 1 : 197);
     if (!pl_alive() || abs(mx - px(o->x)) > 30 || abs(my + 4 - px(o->y)) > 20) { mw_bulb_open(o); return; }
     o->x += (mx * 256 - o->x) / 4; o->y += ((my + 4) * 256 - o->y) / 4;
-    if (R(0x95)) return;                                 /* (hurt: he is knocked away) */
+    if (mm6_controls_hurt()) return;                                 /* (hurt: he is knocked away) */
     mm6_coop_keep();
     W(O_X, o->vx); W(O_XSUB, 0); W(O_Y, o->vy); W(O_YSUB, 0); W(0x05C8, 0); W(0x05B1, 0);
     W(0x40, R(0x40) & 0x70); W(0x42, R(0x42) & 0x70);    /* he can shoot, and no more */

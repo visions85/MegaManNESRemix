@@ -10,6 +10,7 @@
  * round. */
 #include "mm6_enemies_ai.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
 
 enum { BODY = 0x81, TORNADO = 0x94 };
 enum { INIT = 0, VOLLEY = 1, WAIT = 2, BLOW = 3, JUMP = 4 };
@@ -33,7 +34,7 @@ static void snap_floor(Obj *o)
  * player_handle_conveyor: the wind adds to his own speed, tile collision still applies). */
 static void wind_push1(const Obj *o, int dx)
 {
-    if (R(0x95)) return;                                      /* hurt knockback (MM2 state 2) */
+    if (mm6_controls_hurt()) return;                                      /* hurt knockback (MM2 state 2) */
     int x, y; en_player_pos(&x, &y);
     int dir = dx > 0 ? 1 : -1;
     for (int step = dx; step * dir > 0; step -= dir * 0x100) {   /* as far as the wall lets him */

@@ -35,6 +35,7 @@
 #include "mm6_enemies4x.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
+#include "mm6_proto.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +60,7 @@ static uint8_t hb4(int shape)
 }
 static int player_grounded(void)                                 /* (as mm6_boss4w.c: no y / x motion, state <= 2) */
 {
-    return R(O_TYPE) && !(R(O_HP) & 0x80) && !R(0x05C8) && !R(0x05B1) && R(0x94) <= 2 && !R(0x95) && R(O_BANK) == 0x38;   /* (0x95: hurt knockback; bank $38: his own code, not the beam-in) */
+    return R(O_TYPE) && !(R(O_HP) & 0x80) && !R(0x05C8) && !R(0x05B1) && R(0x94) <= 2 && !mm6_controls_hurt() && R(O_BANK) == 0x38;   /* (0x95: hurt knockback; bank $38: his own code, not the beam-in) */
 }
 
 /* ---- palettes ---- */

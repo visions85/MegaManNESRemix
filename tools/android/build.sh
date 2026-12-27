@@ -55,6 +55,7 @@ cp -R "$WORK/build/$first/assets" "$A/apk/assets/data/"; cp -R "$WORK/build/$fir
 L="$A/apk/assets/data/licenses"; mkdir -p "$L"; cp "$ROOT/LICENSE" "$L/MegaManNESRemix-LICENSE.txt"; cp "$ROOT/PERMISSIONS.md" "$L/"
 cp "$ROOT/nesrecomp/LICENSE" "$L/NESRecomp-LICENSE.txt"; cp "$ROOT/recomp-ui/LICENSE" "$L/recomp-ui-LICENSE.txt"
 cp "$ROOT/recomp-ui/src/third_party/imgui/LICENSE.txt" "$L/ImGui-LICENSE.txt"; cp "$SDL/LICENSE.txt" "$L/SDL2-LICENSE.txt"
+cp "$WORK/build/$first/_deps/libjuice-src/LICENSE" "$L/libjuice-LICENSE.txt"
 for d in "$ROOT"/nesrecomp/lib/*/ "$ROOT"/nesrecomp/external/shared-cores/*/; do [ -f "$d/LICENSE" ] && cp "$d/LICENSE" "$L/$(basename "$d")-LICENSE.txt"; done
 cp -R "$ROOT/android/res/." "$A/res/"; python3 "$ROOT/tools/android/icon.py" "$ROOT/boxart.tga" "$A/res"
 "$BT/aapt2" compile --dir "$A/res" -o "$A/res.zip"
