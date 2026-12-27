@@ -382,6 +382,21 @@ static int native_meters(uint32_t *out,int W,int H,int origin,const uint32_t *na
     for(int slot=0;slot<64;slot++)if(meter[slot])sprite(out,W,origin,slot,oam);
     cyc_render_set_native_origin(origin);return 1;
 }
+/* [WIDE] READY: five sprites in a row ($99-$9D), in the middle of the console's picture. Where the view stands at a stage's edge that is
+ * not the middle of this one. -> which slots they are (0: not the whole word), and the origin that puts it there. */
+static uint64_t ready_word(const uint8_t *oam,int W,int *origin){
+    for(int first=0;first<64;first++){
+        const uint8_t *f=oam+first*4;uint64_t slots=(uint64_t)1<<first;int next=1;
+        if(f[1]!=0x99 || f[0]>=0xEF || (f[2]&0xC0))continue;
+        for(;next<5;next++){
+            int slot=0;while(slot<64 && (oam[slot*4]!=f[0] || oam[slot*4+1]!=0x99+next || oam[slot*4+3]!=f[3]+next*8))slot++;
+            if(slot==64)break;
+            slots|=(uint64_t)1<<slot;
+        }
+        if(next==5){*origin=W/2-20-f[3];return slots;}
+    }
+    return 0;
+}
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
     (void)ctx;
     if(mm6_menu_draw(out,W,H,native)){s_whole=mm6_coop_independent();return 1;}
@@ -408,11 +423,13 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     }
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0};memset(s_allowed,0,sizeof s_allowed);
     int first=64;
+    int middle=origin;const uint64_t ready=W>256 && cyc_mod_peek(0x3a0)==3?ready_word(oam,W,&middle):0;
     for(int slot=0;slot<64;slot++) {
         int top=oam[slot*4]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
         for(int y=top;y<top+height && y<240;y++)s_allowed[slot][y]=counts[y]++<8;
         if(s_frame.owners[slot]==0 && slot<first)first=slot;
     }
+    for(int slot=0;slot<64;slot++)if(ready>>slot&1)sprite(out,W,middle,slot,oam);   /* first: before what stands at its new place */
     if(!away && (s_no_flicker || s_wide) && mm6_sprites_ready()){
         mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
         uint8_t hud_lines[240]={0};int hud_parts=0;
@@ -433,6 +450,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         mm6_sprites_draw(out,W,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,hud_lines,hud_parts);
         for(int slot=0;slot<64;slot++)if(late[slot] && !mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }else for(int slot=0;slot<64;slot++) {
+        if(ready>>slot&1)continue;
         if(replace && s_frame.owners[slot]==0){if(slot==first)body(out,W,origin,&s_frame.body,s_behind);}
         else if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }
