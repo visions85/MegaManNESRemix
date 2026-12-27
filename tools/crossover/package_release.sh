@@ -13,6 +13,7 @@ case "$KIND" in linux) EXE=MegaManNESRemix; NAME="MegaManNESRemix-$VERSION-linux
 T="$OUT/$NAME"; [ ! -e "$T" ] || { echo "$T is there already" >&2; exit 1; }
 mkdir -p "$T/mods" "$T/licenses" "$T/roms" "$T/mm9" "$T/mm10"
 cp "$BUILD/$EXE" "$T/"; cp -R "$BUILD/assets" "$BUILD/shader-presets" "$T/"; cp -R "$BUILD/mods/packages" "$T/mods/packages"
+[ -f "$T/assets/shaders/CRT_Classic.glsl" ] || { echo "the CRT filters are missing: $BUILD/assets/shaders" >&2; exit 1; }
 echo "Put your six Mega Man .nes files here (USA, Virtual Console USA or Legacy Collection). They can have any name." > "$T/roms/PUT YOUR NES GAMES HERE.txt"
 echo "Put your unpacked Mega Man 9 files here, the game and its DLC, in any folders. Not the .wad files: unpack them first." > "$T/mm9/PUT MEGA MAN 9 HERE.txt"
 echo "Put your unpacked Mega Man 10 files here, the game and its DLC, in any folders. Not the .wad files: unpack them first." > "$T/mm10/PUT MEGA MAN 10 HERE.txt"
