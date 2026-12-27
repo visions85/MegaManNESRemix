@@ -13,6 +13,7 @@
 #include "mm6_world.h"
 #include "mm6_wide.h"
 #include "mm6_sides.h"
+#include "mm6_wget.h"
 #include "mm6_scene1.h"
 #include "mm6_scene2.h"
 #include "mm6_scene3.h"
@@ -408,7 +409,9 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
     if((!replace && !adapter && !mm6_bass_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
-    int origin=(W-256)/2;
+    int origin=(W-256)/2,dx,dy;
+    /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
+    const int demo=mm6_wget_demo_shift(&dx,&dy);
     memset(s_opaque,0,sizeof s_opaque);memset(s_claimed,0,(size_t)W*H);
     s_adapter_drawn=0;
     for(int i=0;i<W*H;i++)out[i]=0xff000000u;
@@ -418,7 +421,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         memcpy(s_opaque+y*W+origin,opaque+y*256,256);
     }
     if(s_wide && W>256){
-        if(!mm6_world_background(out,W,s_bg,s_opaque,&origin))mm6_sides_paint(out,W,origin,s_bg,view_scene()?MM6_SIDES_SCENE:MM6_SIDES_PAGE,1,s_opaque);
+        if(demo || (mm6_wget_game()==6 && !mm6_world_here()) || !mm6_world_background(out,W,s_bg,s_opaque,&origin))mm6_sides_paint(out,W,origin,s_bg,view_scene()?MM6_SIDES_SCENE:MM6_SIDES_PAGE,1,s_opaque);
         s_whole=1;
     }
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0};memset(s_allowed,0,sizeof s_allowed);
@@ -430,7 +433,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         if(s_frame.owners[slot]==0 && slot<first)first=slot;
     }
     for(int slot=0;slot<64;slot++)if(ready>>slot&1)sprite(out,W,middle,slot,oam);   /* first: before what stands at its new place */
-    if(!away && (s_no_flicker || s_wide) && mm6_sprites_ready()){
+    if(!away && !demo && (s_no_flicker || s_wide) && mm6_sprites_ready()){
         mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
         uint8_t hud_lines[240]={0};int hud_parts=0;
         int last=-1;                                          /* the objects' last place: what is after it is behind them */
