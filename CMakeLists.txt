@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(MegaManNESRemix C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
-set(NESRECOMP_GAME_VERSION "0.98.1" CACHE STRING "Game release version")
+set(NESRECOMP_GAME_VERSION "0.98.2" CACHE STRING "Game release version")
 set(NESRECOMP_ROOT "${CMAKE_SOURCE_DIR}/nesrecomp" CACHE PATH "NESRecomp checkout")
 set(NESRECOMP_ROM "" CACHE FILEPATH "Original Mega Man 6 USA ROM")
 if(NOT EXISTS "${NESRECOMP_ROM}")
@@ -90,5 +90,11 @@ nesrecomp_megaman_content(MegaManNESRemix PROTOMAN_ATLAS)
 target_include_directories(MegaManNESRemix PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}" "${NESRECOMP_ROOT}/runner/src")
 # Online co-op: this title opts in to the engine's netplay.
 nesrecomp_enable_recomp_net(MegaManNESRemix)
+# Players on Windows, Linux, macOS and Android can meet: the sources are compared, not the program file. The full
+# state was the same on all of them over every crossover route (tools/crossover/qa/state_compare.py: run it again
+# before a release). A new formula with sin(), atan2() and the like whose result a save state holds goes into
+# tools/crossover/qa/state_math.c, which compares them for every input.
+nesrecomp_net_source_identity(MegaManNESRemix src CMakeLists.txt game.toml cyc_seeds_usa.txt nesrecomp/runner/cyc nesrecomp/runner/src
+    nesrecomp/runner/include nesrecomp/common nesrecomp/content nesrecomp/recompiler nesrecomp/lib)
 add_custom_command(TARGET MegaManNESRemix POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/mods/preloaded" "$<TARGET_FILE_DIR:MegaManNESRemix>/mods")

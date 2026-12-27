@@ -23,7 +23,7 @@ This is a free fan project that runs as its own program on your computer. It con
 - **Wily's Megalopolis.** Finish every game to open it: all 49 castle stages in one run, in a different order every time. On Normal a
   game over lets you retry the stage, on Hard it ends the run, and on Expert you have one life.
 - **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
-  To play online, you both need the same version for the same system (Windows with Windows, Mac with Mac, and so on).
+  To play online, you both need the same version of the game. You can be on different systems: Windows, Linux, Mac and Android can play together.
 - **A jukebox.** 231 songs from all eight games on the main menu. Shuffle them, repeat them, or line up your own queue.
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
@@ -253,7 +253,7 @@ On Android there are buttons on the screen, and Bluetooth and USB controllers wo
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.98.1. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.98.2. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
 
 ## For the curious
