@@ -61,20 +61,19 @@ static int option_is(const char *package,const char *feature,const char *key,con
     char value[32];if(!nes_mod_option_value(package,feature,key,value,sizeof value))snprintf(value,sizeof value,"%s",fallback);return !strcmp(value,want);
 }
 static Mm6Settings offer(void){
-    Mm6Settings c=mm6_host_settings();if(!cyc_session_mods_enabled()){if(c.coop)c.proto=1;return c;}
+    /* An online match seats two players whatever the Co-op mod says (settings_apply takes nothing else), and co-op brings Proto Man's part. */
+    Mm6Settings c=mm6_host_settings();c.coop=c.proto=1;if(!cyc_session_mods_enabled())return c;
     const char *proto="mega-man-6-usa.character.protoman",*coop="mega-man-6-usa.coop";
-    if(!(s_cli&CLI_COOP))c.coop=selected(coop,"coop");
     c.independent=(s_cli&CLI_VIEW)?mm6_host_view_preference()!=0:!option_is(coop,"coop","coop-view","shared","shared");
     if(!(s_cli&CLI_ROSTER))c.roster=option_is(coop,"coop","player-one","protoman","megaman");
     if(!(s_cli&CLI_WAIT))c.wait=option_is(coop,"coop","wait-for-both","both","either");
-    if(!(s_cli&CLI_PROTO))c.proto=selected(proto,"protoman");
     if(!(s_cli&CLI_MODE))c.mode=option_is(proto,"protoman","mode","protoman","protoman");
     if(!(s_cli&CLI_START))c.start=option_is(proto,"protoman","start","protoman","protoman");
     if(!(s_cli&CLI_WEAPONS))c.weapons=selected("mega-man-6-usa.enhancement.weapons","weapons");
     if(!(s_cli&CLI_WIDE))c.wide=selected(CYC_WIDESCREEN_PACKAGE,"widescreen");
     if(!(s_cli&CLI_FLICKER))c.flicker=selected("mega-man-6-usa.enhancement.noflicker","noflicker");
     if(!(s_cli&CLI_LINES))c.lines=selected("mega-man-6-usa.enhancement.slowdown","slowdown")?262:0;
-    if(c.coop)c.proto=1;return c;
+    return c;
 }
 static int describe(Mm6Settings c,char *out,int cap){
     /* Native charge, slide and both adapters are always retained (mask7). */
@@ -89,6 +88,13 @@ static void preserve_offline(void){
     cyc_video_drawable_size(&s_offline_draw_w,&s_offline_draw_h);
 }
 static int bit(int n){return n==0 || n==1;}
+/* With the Co-op mod off the seat point refuses the room; the match has two players all the same, as with the mod's own settings. */
+static int seats_enter(void){
+    if(!cyc_session_mods_enabled() || selected("mega-man-6-usa.coop","coop"))return nes_netplay_seat_point_enter("mega-man-6-usa.coop","coop",2);
+    if(!getenv("NES_NET_INPUT_PLAYER"))nes_netplay_set_input_player(0);  /* (one's own first controls: the second have no keys at first) */
+    nes_netplay_require_capabilities(1);nes_netplay_require_player_count(2);
+    return 1;
+}
 static int settings_apply(const char *value){
     int v[13];const char *cursor=value;
     if((s_cli&CLI_QA) && !getenv("MM6_NET_QA"))return 0;                  /* (QA: both get the same pokes) */
@@ -101,7 +107,7 @@ static int settings_apply(const char *value){
     if(v[0]!=2 || v[12]!=7 || !bit(c.wait) || c.coop!=1 || c.proto!=1 || !bit(c.independent) || !bit(c.roster) || !bit(c.mode) || !bit(c.start) ||
         !bit(c.weapons) || !bit(c.wide) || !bit(c.flicker) || (c.lines!=0 && c.lines!=262) || (c.independent && s_width!=256))return 0;
     /* Co-op seats both players and picks this peer's binding row (nes_netplay_seat.h). */
-    if(!nes_netplay_seat_point_enter("mega-man-6-usa.coop","coop",2))return 0;
+    if(!seats_enter())return 0;
     preserve_offline();s_applying=1;
     int ok=mm6_host_apply_settings(c,nes_netplay_local_slot());
     /* Online catalog activation is deferred; its local view preference must
