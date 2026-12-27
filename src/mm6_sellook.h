@@ -74,6 +74,7 @@ int mm6_sellook_title(SelPic *p, int row, int centre, int page);               /
 /* the host side (mm6_select.c, mm6_host.c) */
 int mm6_sellook_draw(int page, const SelState *s, const uint8_t *mm6_nt, const uint8_t *mm6_pal);   /* 1: the look drew the page */
 int mm6_sellook_up(void);                       /* a look's picture is on screen */
+int mm6_sellook_page(void);                     /* ...of this page (0: none) */
 void mm6_sellook_snapshot(void);                /* the select is built: MM6's graphics, kept for when a look leaves */
 int mm6_sellook_choose(uint8_t press);          /* A / START on a playable cell: 1 = the look's effect plays first */
 int mm6_sellook_input(uint8_t *press);          /* each select frame first: 1 = the look owns this frame's input

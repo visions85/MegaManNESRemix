@@ -9,6 +9,7 @@
 #include "cyc_ring.h"
 #include "cyc_core.h"
 #include <stdio.h>
+#include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 static FILE *s_audit;
 static int s_reported;
@@ -381,11 +382,85 @@ static int door_shown(int nx,int y,int x,int sy,Mm6WorldTile *t){
     }
     return 0;
 }
+/* The picture scrolls up or down from one room into the next ($58; $57 is the next room's page from the first step on). Two
+ * pages are on the screen, one over the other, and each line has its own room beside it; the view glides from where it stood in
+ * the first room to where it will stand in the second. */
+static int s_rested=-1;                                         /* the page of the last picture at rest */
+static int page_match(int y,int page){                          /* cells of a line's row that are the page's: + alike, - other */
+    int n=0;Mm6WorldTile t,s;const int sy=cyc_render_line_scroll_y(y)%240;
+    for(int nx=12;nx<256;nx+=16){
+        if(!picture_tile(page*256+nx,sy,&t))return -99;
+        shown(y,nx,&s);if(!blank(y,&s) || !blank(y,&t))n+=s.tile==t.tile?1:-1;
+    }
+    return n;
+}
+static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
+    const int now=R(0x57),olds[3]={s_rested,now-1,now+1};int best=-1,down=1,most=-1;
+    if(!(R(0x58)|R(0x59)) || R(0x51)>=16)return 0;
+    int upper[4],lower[4];const int pages[4]={now,olds[0],olds[1],olds[2]};
+    for(int k=0;k<4;k++){
+        upper[k]=lower[k]=0;if(pages[k]<0 || pages[k]>=PAGES)continue;
+        for(int y=4;y<240;y+=8)*(cyc_render_line_scroll_y(y)<240?&upper[k]:&lower[k])+=page_match(y,pages[k]);
+    }
+    for(int k=1;k<4;k++)for(int d=0;d<2;d++){
+        if(olds[k-1]<0 || olds[k-1]>=PAGES || olds[k-1]==now)continue;
+        const int score=d?upper[k]+lower[0]:upper[0]+lower[k];if(score>most){most=score;best=olds[k-1];down=d;}
+    }
+    if(best<0)return 0;
+    const int page[2]={down?best:now,down?now:best};int lo[2],hi[2],l[2],r[2],at[2],black[2],first,last,on;   /* the upper one, the lower one */
+    for(int k=0;k<2;k++){
+        if(!room_of(page[k],&first,&last,&on))return 0;
+        lo[k]=l[k]=first*256;hi[k]=r[k]=(last+1)*256;if(hi[k]-lo[k]<width)joined(width,lo[k],hi[k],&l[k],&r[k]);
+        at[k]=page[k]*256-view(width,page[k]*256,lo[k],hi[k]);black[k]=ends(r[k]);
+    }
+    const int past=cyc_render_line_scroll_y(0);*origin=at[0]+(at[1]-at[0])*(past>240?240:past)/240;
+    static uint32_t row[256];static uint8_t solid[256];
+    static Mm6WorldTile cells[128];static int known[128];int kept=-1;     /* a row of tiles is read once, not for each line and pixel */
+    uint32_t color[16];for(int i=0;i<16;i++)color[i]=cyc_render_color(i);
+    for(int y=0;y<240;y++){
+        int cell=-1,low=0,high=0;
+        const int v=cyc_render_line_scroll_y(y),k=v>=240,sy=v%240,show=cyc_render_line_mask(y)&8,old=(width-256)/2;
+        uint32_t *o=out+y*width;uint8_t *q=opaque+y*width;
+        const int table=cyc_render_line_bg_table(y);
+        if((k<<5|sy>>3)!=kept){kept=k<<5|sy>>3;memset(known,0,sizeof known);}
+        memcpy(row,o+old,sizeof row);memcpy(solid,q+old,sizeof solid);
+        for(int x=0;x<width;x++){
+            const int nx=x-*origin;int wx=page[k]*256+nx,value=0;
+            if(nx>=0 && nx<256 && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
+            if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
+            if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);
+            const int at=(wx>>3)&127;
+            if(show && (wx>>3)!=cell){
+                cell=wx>>3;low=high=0;
+                if(known[at]!=cell+1){known[at]=picture_tile(wx,sy,cells+at)?cell+1:0;}
+                if(known[at]){const int a=table+cells[at].tile*16+(sy&7);low=cyc_render_chr((uint16_t)a);high=cyc_render_chr((uint16_t)(a+8));}
+            }
+            if(show){const int bit=7-(wx&7);value=((low>>bit)&1)|(((high>>bit)&1)<<1);}
+            o[x]=color[value?cells[at].palette*4+value:0];q[x]=(uint8_t)(value!=0);
+        }
+    }
+    return 1;
+}
+int mm6_world_here(void){
+    int lo,hi,camera,left,cells=0,alike=0;if(!geometry(256,2,&camera,&left,&lo,&hi))return 0;
+    const int span=ring();Mm6WorldTile s,t;
+    for(int y=4;y<240;y+=8){
+        const int x=line_x(y,camera,span),sy=cyc_render_line_scroll_y(y)%240;
+        for(int nx=20;nx<240;nx+=8){
+            if(!picture_tile(x+nx,sy,&t))return 0;
+            shown(y,nx,&s);if(blank(y,&s) && blank(y,&t))continue;
+            cells++;alike+=s.tile==t.tile && s.palette==t.palette;
+        }
+    }
+    return cells>=40 && alike*10>=cells*8;
+}
 int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
     /* Drawing ignores $60: a column the NMI has yet to upload is pending after every 8 px of
      * scroll, and the margins come from the stage data, not the nametable (falling back to the
      * 4:3 picture on those frames made the screen jump sideways every few frames). */
-    int lo,hi,camera,left;if(!out || !native || !opaque || !origin || width<=256 || !geometry(width,2,&camera,&left,&lo,&hi))return 0;
+    int lo,hi,camera,left;if(!out || !native || !opaque || !origin || width<=256)return 0;
+    if(!geometry(width,2,&camera,&left,&lo,&hi))return rises(width,out,opaque,origin);
+    s_rested=(camera+128)>>8;
     const uint8_t *native_opaque=cyc_frame_bg_opaque();const int span=ring(),narrow=hi-lo<width,still=narrow && camera==lo && hi-lo==256;
     const int cam=pictured(camera,span);
     if(!narrow){left=cam-(width-256)/2;if(left<lo)left=lo;if(left+width>hi)left=hi-width;}

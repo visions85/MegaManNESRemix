@@ -163,6 +163,7 @@ int mm6_sellook_draw(int page, const SelState *s, const uint8_t *mm6_nt, const u
     return 0;
 }
 int mm6_sellook_up(void) { return s_on && L.up; }
+int mm6_sellook_page(void) { return mm6_sellook_up() ? L.up : 0; }
 
 void mm6_sellook_snapshot(void)
 {

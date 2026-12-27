@@ -1,5 +1,6 @@
 /* Native MM6 equipment, palette and CHR-RAM descriptors remain authoritative. */
 #include "mm6_jukebox.h"
+#include "mm6_scroll.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_char.h"
@@ -443,6 +444,7 @@ NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     mm6_proto_register();
     mm6_bass_register();
     mm6_coop_register();
+    mm6_scroll_register();
     mm6_wide_register();
     mm6_crossover_register();
     mm6_select_register();

@@ -372,6 +372,54 @@ length = 8
 crc32 = 0x3833E6F3
 
 [[mod_function_hook]]
+id = "mm6.scroll.up-right"
+addr = 0xD7CA
+length = 8
+crc32 = 0x516AC4F2
+
+[[mod_function_hook]]
+id = "mm6.scroll.up-left"
+addr = 0xD807
+length = 8
+crc32 = 0x516AC4F2
+
+[[mod_function_hook]]
+id = "mm6.scroll.down-right"
+addr = 0xD855
+length = 8
+crc32 = 0x94CDFA7C
+
+[[mod_function_hook]]
+id = "mm6.scroll.down-left"
+addr = 0xD892
+length = 8
+crc32 = 0x94CDFA7C
+
+[[mod_function_hook]]
+id = "mm6.scroll.right"
+addr = 0xD73D
+length = 8
+crc32 = 0x7E2CB91B
+
+[[mod_function_hook]]
+id = "mm6.scroll.left"
+addr = 0xD77D
+length = 8
+crc32 = 0xD9CF32FA
+
+[[mod_function_hook]]
+id = "mm6.scroll.walk-right"
+addr = 0xD748
+length = 8
+crc32 = 0x2359DE73
+
+[[mod_function_hook]]
+id = "mm6.scroll.walk-left"
+addr = 0xD79C
+length = 8
+crc32 = 0x2359DE73
+
+[[mod_function_hook]]
 id = "mm6.coop.hit-normal"
 addr = 0x9024
 length = 8

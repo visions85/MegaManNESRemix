@@ -12,6 +12,14 @@
 #include "mm6_sprites.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
+#include "mm6_sides.h"
+#include "mm6_scene1.h"
+#include "mm6_scene2.h"
+#include "mm6_scene3.h"
+#include "mm6_scene4.h"
+#include "mm6_scene5.h"
+#include "mm6_title2.h"
+#include "mm6_ending2.h"
 #include "mm6_hud.h"
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
@@ -292,8 +300,19 @@ int mm6_end9_paint(uint32_t *out,int width,int origin);        /* mm6_end9.c: [E
 int mm6_wget_bass_paint(uint32_t *out,int width,int origin);  /* mm6_wget_bass.c: [BASS] his picture on a weapon-get screen; NULL: on screen? */
 int mm6_megal_paint(uint32_t *out,int width,int origin);      /* mm6_megal.c: [MG] the card between a run's stages; NULL: on screen? */
 int mm6_remix_paint(uint32_t *out,int width,int origin);      /* mm6_remix.c: [INTRO] the remix's intro; NULL: on screen? */
+int mm6_scene9_plain(uint32_t *to);                            /* mm6_scene9.c: [WIDE] MM9's and MM10's scenes without their figures */
+static int s_whole;                                            /* [WIDE] this picture has its sides already */
 static int s_overlay;                                          /* bit 0 the skip icon, bit 1 the MM9 select page, bit 2 MM9's scenes, bit 3 Endless's count */
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx);
+/* [WIDE] What is beside a screen of 256 px. painted: the remix drew it, not the PPU (-1: the PPU's, in the menu's own colours). */
+static int view_scene(void){return mm6_scene1_active() || mm6_scene2_active() || mm6_scene3_active() || mm6_scene4_active() || mm6_scene5_active() || mm6_title2_active() || mm6_ending2_active();}
+static void sides(uint32_t *out,int W,int origin,const uint32_t *native,int painted){
+    static uint32_t plain[256*240];int kind=MM6_SIDES_PAGE;
+    if(painted>0 && mm6_scene9_plain(plain))kind=MM6_SIDES_SCENE;
+    else if(painted)for(int y=0;y<240;y++)memcpy(plain+y*256,out+y*W+origin,256*sizeof *out);
+    else{if(!cyc_render_background(plain)){if(!native)return;memcpy(plain,native,sizeof plain);}if(view_scene())kind=MM6_SIDES_SCENE;}
+    mm6_sides_paint(out,W,origin,plain,kind,painted<=0,NULL);
+}
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
  * when the view leaves this frame to it). */
 static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
@@ -301,7 +320,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
      * picture only: the frame is in the savestates. */
     const Mm6ProtoBody taken=s_frame.body;
     if(!s_coop && !cyc_mod_peek(0x48))for(int i=0;i<8;i++)s_frame.body.palette[i]=cyc_render_palette(16+i);
-    int r=render_view(out,W,H,native_x0,native,ctx);
+    s_whole=0;int r=render_view(out,W,H,native_x0,native,ctx);
     s_frame.body=taken;
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
@@ -313,7 +332,8 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
     int intro=(s_overlay&32) && H==240 && mm6_remix_paint(NULL,0,0);
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !wide && !juke && !theme && !options) || H!=240)return r;
+    const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke;   /* a screen of 256 px */
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !wide && !juke && !theme && !options && !beside) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -324,12 +344,14 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     }
     if(portraits)mm6_select_paint(out,W,origin);
     if(scene)mm6_scene9_paint(out,W,origin);
+    if(beside && !theme)sides(out,W,origin,native,scene);
     if(count)mm6_end9_paint(out,W,origin);
     if(won)mm6_wget_bass_paint(out,W,origin);
     if(intro)mm6_remix_paint(out,W,origin);
     if(megal)mm6_megal_paint(out,W,origin);
     if(menu)mm6_bass_menu_paint(out,W,origin);
     if(theme)mm6_menu_theme_paint(out,W,origin);
+    if(beside && theme)sides(out,W,origin,native,-1);
     if(wide)mm6_menu_wide_paint(out,W,origin);
     if(juke)mm6_jukebox_wide_paint(out,W,origin);
     if(options)mm6_options_paint(out,W,origin);
@@ -354,6 +376,7 @@ static int native_meters(uint32_t *out,int W,int H,int origin,const uint32_t *na
             int at=y*W+origin+x;out[at]=s_bg[y*256+x];s_claimed[at]=0;
         }
     }
+    mm6_sides_paint(out,W,origin,s_bg,MM6_SIDES_PAGE,1,NULL);s_whole=1;
     for(int slot=0;slot<64;slot++)if(!meter[slot])sprite(out,W,origin,slot,oam);   /* (only where a meter was) */
     memset(s_claimed,0,(size_t)W*H);
     for(int slot=0;slot<64;slot++)if(meter[slot])sprite(out,W,origin,slot,oam);
@@ -361,11 +384,13 @@ static int native_meters(uint32_t *out,int W,int H,int origin,const uint32_t *na
 }
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
     (void)ctx;
-    if(mm6_menu_draw(out,W,H,native))return 1;
-    if(cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2))return native_meters(out,W,H,native_x0,native);
-    if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return 1;
-    int replace=s_enabled && s_frame.valid && s_frame.body.active==1;
-    int adapter=s_enabled && s_frame.valid && s_frame.body.active==2;
+    if(mm6_menu_draw(out,W,H,native)){s_whole=mm6_coop_independent();return 1;}
+    /* no player: a stage all the same, before he comes in and after he is gone (its sprites are the console's then), or a screen */
+    const int away=cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2);
+    if(away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);
+    if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
+    int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
+    int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
     if((!replace && !adapter && !mm6_bass_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2;
@@ -377,7 +402,10 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         memcpy(out+y*W+origin,s_bg+y*256,256*sizeof *out);
         memcpy(s_opaque+y*W+origin,opaque+y*256,256);
     }
-    if(s_wide)mm6_world_background(out,W,s_bg,s_opaque,&origin);
+    if(s_wide && W>256){
+        if(!mm6_world_background(out,W,s_bg,s_opaque,&origin))mm6_sides_paint(out,W,origin,s_bg,view_scene()?MM6_SIDES_SCENE:MM6_SIDES_PAGE,1,s_opaque);
+        s_whole=1;
+    }
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0};memset(s_allowed,0,sizeof s_allowed);
     int first=64;
     for(int slot=0;slot<64;slot++) {
@@ -385,7 +413,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         for(int y=top;y<top+height && y<240;y++)s_allowed[slot][y]=counts[y]++<8;
         if(s_frame.owners[slot]==0 && slot<first)first=slot;
     }
-    if((s_no_flicker || s_wide) && mm6_sprites_ready()){
+    if(!away && (s_no_flicker || s_wide) && mm6_sprites_ready()){
         mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
         uint8_t hud_lines[240]={0};int hud_parts=0;
         int last=-1;                                          /* the objects' last place: what is after it is behind them */
@@ -408,8 +436,8 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         if(replace && s_frame.owners[slot]==0){if(slot==first)body(out,W,origin,&s_frame.body,s_behind);}
         else if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }
-    if(first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body,s_behind);
-    mm6_bass_draw(out,W,origin);
+    if(!away && first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body,s_behind);
+    if(!away)mm6_bass_draw(out,W,origin);
     mm6_coop_draw(out,W,origin,s_opaque,s_claimed);
     mm6_hud_draw(out,W,H,-1);
     if(W==256 && !replace && !adapter){
