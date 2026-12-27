@@ -24,7 +24,8 @@ endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/rom_profile.py" "${NESRECOMP_ROM}")
 # Online play links the two players directly over ICE (libjuice, fetched and
 # built in). Without it a lobby fills up but its match can never start.
-set(NESRECOMP_NET_ICE ON CACHE BOOL "Direct links between online players")
+# FORCE: a build folder from before 0.98.1 remembers OFF.
+set(NESRECOMP_NET_ICE ON CACHE BOOL "Direct links between online players" FORCE)
 include("${NESRECOMP_ROOT}/runner/cyc/project.cmake")
 # Bundled CRT shaders: variants of shaders/crt.glsl.in, staged as assets/shaders/<name>.glsl
 # (the launcher's Shader list). -DNESRECOMP_SHADER_PRESET_DIR=... still replaces them.
