@@ -81,6 +81,8 @@ Ordinary authored enemies in the added horizontal area use their original constr
 
 Fit has targeted checks at 256, 426, 568 and 854 pixels, with native/interpreter agreement and current-build moving-scene continuation. Terrain conformance retains the original game's edge differences separately: each such pixel must be reproduced from live native CIRAM. An assisted combat route activates six authored actors, damages and kills two margin enemies through original shots, and retains their identities without immediate respawn. The 740-frame cold continuation reproduces the first picture and PCM; the sprite-limit option changes presentation while hardware execution and audio stay identical. Stock width matches the disabled extension. Fresh packaged profiles use adaptive Fit, and saved aspect and mod choices remain in effect.
 
+A picture looks up each stage tile once (`picture_tile` in `src/mm6_world.c`): the eight reads of a tile go through the mods' redirects, and asking again on every line took 5 to 15 ms a picture.
+
 ## Quick weapon switching
 
 The default-on optional package maps L/R (LB/RB) to the previous/next acquired weapon or Beat in normal form. It wraps, skips locked equipment and includes empty weapons. Held presses change once; simultaneous shoulders cancel. The native inventory chooses Jet and Power adapters, whose native weapon restrictions are retained. Native graphics, palettes and personal shot cleanup come from the supplied cartridge's own tables.
