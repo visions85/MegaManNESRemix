@@ -5,8 +5,7 @@
  * come here (mm6_save.c's hook at 3E:CEB9 hands them over and clears them, so the title acts on none
  * of them) and the attract-demo timer is held.
  *
- * Three pages; the top row names the page ("< GAMEPLAY >" / "< VIDEO >" / "< CONTROLS >"): Left/Right/A
- * on it, or SELECT anywhere, turns the page.
+ * The top row names the page ("< GAMEPLAY >", "< VIDEO >", ..): Left/Right/A on it, or SELECT anywhere, turns the page.
  *   GAMEPLAY: the gameplay mod features and their options, as the launcher's Mods page has them:
  *     the pause menu's weapon order, co-op, L/R weapons, no flicker, slowdown reduction. (Proto Man is bought in the
  *     shop: his mod is only on the launcher's Mods page, user 2026-12-22.)
@@ -23,6 +22,8 @@
  *     circle, square and triangle in their colours, L1/R1/L2/R2/L3/R3, and the D-pad; any other pad
  *     gets A/B/X/Y in the usual colours and LB/RB/LT/RT. Glyph tiles live in the sprite table at
  *     $1C00-$1FFF and use all four sprite palettes ($0370-$037F); both are copied and put back.
+ *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
+ *     slot (mm6_save.c's mm6_save_cheat_players).
  * A change is queued and applied at the frame's end (mm6_options_frame_end from the host's
  * frame_end). A mod row goes through cyc_mod_change_selection: the same commit the launcher and the
  * runtime menu make, so the choice is saved for the next run, and the plugins are activated again
@@ -80,13 +81,14 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CTRL_RESET 202
 #define THEME 102          /* Row.video: the pause menu's colour, MM6's or his (mm6_menu_theme.c) */
 #define THEME_RGB 103      /* .. its red, green, blue (fallback = which): 0-255 */
-#define IS_MENU(r) ((r)->video >= SORT && (r)->video <= THEME_RGB)
+#define CHEAT_PLAYERS 104  /* CHEATS: Proto Man and Bass without the shop (mm6_save.c) */
+#define IS_MENU(r) ((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS)   /* the remix's own settings */
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
 #define STATS_SLOT 112
 #define IS_STATS(r) ((r)->video >= STATS_VIEW && (r)->video <= STATS_SLOT)
 #define IS_CTRL(r) ((r)->video >= CTRL_PLAYER)
-enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGES };
+enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGES };
 #define COOP "mega-man-6-usa.coop"
 
 #define MAX_CHOICES 8
@@ -105,6 +107,7 @@ typedef struct {
 #define C PAGE_CONTROLS, 
 #define M PAGE_MENU, 
 #define T PAGE_STATS, 
+#define H PAGE_CHEATS,
 #define BUTTON(label, action) {C label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 
 static const Row k_rows[] = {
@@ -146,18 +149,21 @@ static const Row k_rows[] = {
     {T "SHOW", 0, STATS_VIEW, NULL, NULL, NULL, STATS_VIEWS, 0, {0}, {"TOTALS", "DEATHS", "SHOTS", "WEAPON TIME", "STAGES"}},
     {T "PAGE", 0, STATS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
     {T "SAVE SLOT", 0, STATS_SLOT, NULL, NULL, NULL, MM6_SAVE_SLOTS, 0, {0}, {"1", "2", "3"}},
+    {H "ALL CHARACTERS", 0, CHEAT_PLAYERS, NULL, NULL, NULL, 2, 0, {0}, {"OFF", "ON"}},
 };
 #undef G
 #undef V
 #undef C
 #undef M
 #undef T
+#undef H
 #undef BUTTON
 #define OPTION_ROWS ((int)(sizeof k_rows / sizeof k_rows[0]))
 #define SHADER_DIR "assets/shaders/"
 #define MAX_PAGE_ROWS 16
 
-static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >"};
+static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >"};
+static const char *const k_cheat_help[] = {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."};
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET"};
@@ -248,6 +254,7 @@ static void read_values(void)
         if (IS_STATS(r)) { s_value[i] = s_stats[r->video - STATS_VIEW]; continue; }
         if (r->video == SORT) { s_value[i] = mm6_weapons_menu_view(-1); continue; }
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
+        if (r->video == CHEAT_PLAYERS) { s_value[i] = mm6_save_cheat_players(-1); continue; }
         if (r->video == THEME_RGB) { s_value[i] = mm6_menu_theme.rgb[r->fallback]; continue; }
         if (r->video == VIDEO_SHADER) {
             char path[512];
@@ -631,6 +638,12 @@ static void draw(void)
         if (n == S.row) put_text(nt, row, LABEL_COL - 2, ">");
         set_palette_row(nt, row, n == S.row ? 1 : row_live(i) ? 0 : 3);
     }
+    if (S.page == PAGE_CHEATS)
+        for (int n = 0; n < (int)(sizeof k_cheat_help / sizeof k_cheat_help[0]); ++n) {
+            const int row = FIRST_ROW + 2 * page_rows(PAGE_CHEATS) + 2 * n;
+            put_text(nt, row, LABEL_COL, k_cheat_help[n]);
+            set_palette_row(nt, row, 2);
+        }
     if (S.page == PAGE_STATS) {
         const int rows = mm6_stats_rows(s_stats[0]);
         for (int n = 0; n < STATS_LINES; ++n) {
@@ -943,6 +956,7 @@ void mm6_options_frame_end(void)
     int msg = MSG_NONE;
     if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
     else if (r->video == THEME) { mm6_menu_theme.on = (uint8_t)S.pending_value; mm6_save_settings_store(); }
+    else if (r->video == CHEAT_PLAYERS) { mm6_save_cheat_players(S.pending_value); mm6_save_settings_store(); }
     else if (r->video != MOD) msg = apply_video(r, S.pending_value);
     else {
         char err[256];

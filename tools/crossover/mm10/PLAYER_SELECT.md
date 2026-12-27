@@ -40,6 +40,17 @@ Not decoded, not here: the system message MM10 shows after OK with Proto Man or 
   both. `MM6_PROTO=1` / `MM6_BASS=1` still start a new game as him.
 - SELECT on a stage select's centre turns the page, as on the other cells.
 
+## The cheat (user, 2026-12-27: "a cheat menu with option to unlock both. In options menu"; issue 2)
+
+OPTIONS' last page, CHEATS (one page to the left of GAMEPLAY; also from the pause menu): ALL CHARACTERS offers Proto Man and Bass on PLAYER
+SELECT in every slot, without the shop. `cheat-players 1` in `<progress>.settings`; `mm6_save_cheat_players` in `src/mm6_save.c`.
+
+- It buys nothing: `players_earned` (bought or played) is what is kept and what the shop is told, `players_open` adds the cheat's. While it
+  is on the shop shows both as YOURS, so no screws are wasted.
+- Off again: they are locked again, except a character who has played in a save meanwhile (as before: nobody loses a save).
+- A change counts from the next NEW GAME or CONTINUE. Co-op never asks who plays. Online it is ignored (the shop must be the same on both
+  computers).
+
 ## The centres
 
 | Page | Centre |

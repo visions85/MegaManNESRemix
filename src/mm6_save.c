@@ -204,6 +204,12 @@ static struct { int host; struct { uint32_t at; uint16_t len, disk_len; uint8_t 
 int mm6_save_guest(void) { return s_room.on && !s_room_disk.host; }
 const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
 static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
+static uint8_t s_cheat_players;   /* OPTIONS' CHEATS: everyone may be chosen */
+int mm6_save_cheat_players(int on)
+{
+    if (on >= 0) s_cheat_players = on != 0;
+    return s_cheat_players && !s_room.on;                  /* (online the host's saves decide: both computers must agree) */
+}
 /* settings of the remix's own that hold for every slot ("weapon-sort 1", "players 3"), beside the save */
 static const char *settings_path(void)
 {
@@ -227,6 +233,7 @@ void mm6_save_settings_load(void)
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "weapon-sort %d", &v) == 1) { if (s_room_sort < 0) mm6_weapons_menu_view(v < 0 ? 0 : v); }
         else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
+        else if (sscanf(line, "cheat-players %d", &v) == 1) s_cheat_players = v != 0;
         else if (sscanf(line, "intro-seen %d", &v) == 1) { if (s_room_sort < 0) s_intro_seen = v != 0; }
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
@@ -243,6 +250,7 @@ void mm6_save_settings_store(void)
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
+    if (s_cheat_players) fprintf(f, "cheat-players 1\n");
     if (s_intro_seen) fprintf(f, "intro-seen 1\n");
     mm6_jukebox_settings_write(f);
     fclose(f);
@@ -322,9 +330,9 @@ static int slot_line(int n, char *out, size_t cap)
     snprintf(out, cap, "%d/46 BOSSES", count);
     return 1;
 }
-/* [PSEL] the characters PLAYER SELECT offers: Mega Man, and who was bought in the shop or has played in any slot (user,
- * 2026-12-23); kept in the settings, so a slot begun anew takes nobody away. Without the shop (MM9's files) everyone. */
-static int players_open(void)
+/* [PSEL] Mega Man, and who was bought in the shop or has played in any slot (user, 2026-12-23); kept in the settings, so a
+ * slot begun anew takes nobody away. */
+static int players_earned(void)
 {
     uint8_t b[SAVE_BYTES];
     int m = s_players | 1 << MM6_CHAR_MEGA;
@@ -335,8 +343,13 @@ static int players_open(void)
         m |= mm6_char_played(b + 59, b + 115, b + 118, b + 176, s_file_version < 27);
     }
     if (m != 1 && m != s_players) { s_players = (uint8_t)m; mm6_save_settings_store(); }
-    if (!mm6_shop_ready()) m |= 1 << MM6_CHAR_PROTO | 1 << MM6_CHAR_BASS;
     return mm6_bass_ready() ? m : m & ~(1 << MM6_CHAR_BASS);
+}
+/* .. whom PLAYER SELECT offers: them, and everyone with the cheat or without the shop (MM9's files) */
+static int players_open(void)
+{
+    const int all = 1 << MM6_CHAR_PROTO | (mm6_bass_ready() ? 1 << MM6_CHAR_BASS : 0);
+    return players_earned() | (mm6_save_cheat_players(-1) || !mm6_shop_ready() ? all : 0);
 }
 #ifdef _WIN32
 #define slot_mtime(p) 0
@@ -938,7 +951,7 @@ static int on_select(uint16_t addr)
     const int who = mm6_psel_take();                       /* [PSEL] the save is loaded, or the new game's state is clear */
     if (who >= 0) {
         mm6_char_set(who);
-        const int open = mm6_shop_ready() ? players_open() : 0;
+        const int open = mm6_shop_ready() ? players_earned() : 0;   /* (the cheat alone does not buy him) */
         for (int c = 1; c < MM6_CHARS; ++c)                /* bought once is bought in every slot: the shop does not sell them again */
             if (open >> c & 1) mm6_shop_give(c == MM6_CHAR_BASS ? MM6_SHOP_BASS : MM6_SHOP_PROTO);
     }

@@ -14,8 +14,9 @@
  * 3F:F4E7's F6B7) are per character, so before MM6's own refill the weapons the other character won are
  * filled the same way (mm6_char_mm6_weapons).
  *
- * Proto Man and Bass are bought in the shop first (user, 2026-12-22), in any save slot (2026-12-23); who already plays,
- * or has cleared something in a save, is not taken away (mm6_char_played; mm6_save.c's players_open).
+ * Proto Man and Bass are bought in the shop first (user, 2026-12-22), in any save slot (2026-12-23), or OPTIONS' cheat
+ * offers them at once (2026-12-27); who already plays, or has cleared something in a save, is not taken away
+ * (mm6_char_played; mm6_save.c's players_earned).
  *
  * Saves and states: the character, then the first of the other two in order (Mega Man, Proto Man, Bass) where
  * files from before Bass kept "the other one", then the second. An older file's second is empty: Bass's.
