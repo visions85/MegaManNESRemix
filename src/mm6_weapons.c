@@ -1186,7 +1186,11 @@ static int on_stage_entry(uint16_t addr)
     f_mask = f_owner = f_proxy = f_new = f_held = 0; memset(f_bank, 0, sizeof f_bank);   /* [B1b] */
     return keep;                                                 /* keep: RTS, MM6's own refill skipped too */
 }
-const char *mm6_weapons_name(int k) { return k >= 1 && k <= WPN_COUNT && src_of(k) ? k_wpn[k - 1].name : NULL; }
+const char *mm6_weapons_name(int k)
+{
+    if (k < 1 || k > WPN_COUNT || !src_of(k)) return NULL;
+    return k == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[k - 1].name;   /* [BASS] as in the pause menu */
+}
 
 /* ---- MM6's weapon-get screen (3B:BD1B) for an MM2 boss --------------------
  * mm6_crossover's stage overrides make F700[0] = 0 (the screen runs with the
