@@ -138,7 +138,7 @@ Download the version for your computer or phone from the [releases page](https:/
   libraries, which most systems have.
 - **Mac:** open the disk image and drag the game to Applications. The app is not signed with an Apple developer account, so macOS stops it
   the first time: allow it in System Settings, under Privacy & Security.
-- **Android:** get [the Android version](https://github.com/visions85/MegaManNESRemix/releases/tag/v0.97.2-android), open the `.apk` on your device
+- **Android:** open the `.apk` on your device
   and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked. [Step by step](docs/ANDROID.md#playing).
 
 **Show it your games.** The window that opens lists all eight. Click **Browse** beside each one: pick the `.nes` file for Mega Man 1 to 6,
@@ -252,7 +252,7 @@ On Android there are buttons on the screen, and Bluetooth and USB controllers wo
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.97.2. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.98. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
 
 ## For the curious
