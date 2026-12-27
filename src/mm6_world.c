@@ -89,7 +89,19 @@ static int stage_tile(int x,int y,Mm6WorldTile *out,int pages){
     out->palette=(uint8_t)(flags&3);out->metatile=(uint8_t)meta;out->flags=(uint8_t)flags;return 1;
 }
 int mm6_world_tile(int x,int y,Mm6WorldTile *out){return stage_tile(x,y,out,32);}
-static int picture_tile(int x,int y,Mm6WorldTile *out){return stage_tile(x,y,out,PAGES);}
+/* The same for the picture, where nothing changes while it is drawn: each tile is looked up once (its eight reads go through the
+ * mods' redirects, and a line asked for them again for every one of its tiles). picture_new() before the first of a picture. */
+static uint32_t s_picture=1;
+static void picture_new(void){if(!++s_picture)s_picture=1;}
+static int picture_tile(int x,int y,Mm6WorldTile *out){
+    static struct { uint32_t at; uint8_t found; Mm6WorldTile t; } seen_[PAGES*32][32];
+    if(!out || x<0 || x>=PAGES*256 || y<0 || y>255)return 0;
+    if(seen_[x>>3][y>>3].at!=s_picture){
+        seen_[x>>3][y>>3].found=(uint8_t)stage_tile(x,y,&seen_[x>>3][y>>3].t,PAGES);seen_[x>>3][y>>3].at=s_picture;
+    }
+    if(seen_[x>>3][y>>3].found)*out=seen_[x>>3][y>>3].t;
+    return seen_[x>>3][y>>3].found;
+}
 /* A line's X in the stage: its scroll, taken to the camera's page. The nametables hold two pages side by side, or (MM6's
  * stages: horizontal mirroring) one that the room scrolls round in, which gives no more than the X inside a page: then the
  * nearest one to the camera (taking it for two pages, every other page's margins came from the page before). */
@@ -442,7 +454,7 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
     return 1;
 }
 int mm6_world_here(void){
-    int lo,hi,camera,left,cells=0,alike=0;if(!geometry(256,2,&camera,&left,&lo,&hi))return 0;
+    int lo,hi,camera,left,cells=0,alike=0;picture_new();if(!geometry(256,2,&camera,&left,&lo,&hi))return 0;
     const int span=ring();Mm6WorldTile s,t;
     for(int y=4;y<240;y+=8){
         const int x=line_x(y,camera,span),sy=cyc_render_line_scroll_y(y)%240;
@@ -459,6 +471,7 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
      * scroll, and the margins come from the stage data, not the nametable (falling back to the
      * 4:3 picture on those frames made the screen jump sideways every few frames). */
     int lo,hi,camera,left;if(!out || !native || !opaque || !origin || width<=256)return 0;
+    picture_new();
     if(!geometry(width,2,&camera,&left,&lo,&hi))return rises(width,out,opaque,origin);
     s_rested=(camera+128)>>8;
     const uint8_t *native_opaque=cyc_frame_bg_opaque();const int span=ring(),narrow=hi-lo<width,still=narrow && camera==lo && hi-lo==256;
@@ -498,6 +511,9 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
         }
         for(int x=0;x<width;x++){
             int nx=x-*origin,at=y*width+x;
+            if(nx==16 && !s_doors_n && x+224<=width){          /* (the middle of the console's picture, as it is) */
+                memcpy(out+at,native+y*256+16,224*sizeof *out);memcpy(opaque+at,native_opaque+y*256+16,224);x+=223;continue;
+            }
             if(narrow && (nx<0 || nx>=256) && (at_x+nx<far_l || at_x+nx>=far_r)){
                 int r=at_x+nx>=far_r,i=(at_x+nx-lo)&15;out[at]=edge[r][i];opaque[at]=solid[r][i];continue;
             }
@@ -565,7 +581,7 @@ int mm6_world_audit_file(const char *path){
 }
 void mm6_world_audit(const uint32_t *background){
     if(!s_audit || !background || R(0x3A0)!=4 || (R(0x3B7)&2) || R(0x51)>=16 || R(0x58) || R(0x59))return;
-    int camera=(R(0x57)<<8)|R(0x56),compared=0,mismatch=0,edges=0;const int span=ring();
+    picture_new();int camera=(R(0x57)<<8)|R(0x56),compared=0,mismatch=0,edges=0;const int span=ring();
     for(int y=0;y<240;y++){
         int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;
