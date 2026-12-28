@@ -2384,7 +2384,7 @@ static int ss_get(uint8_t *out, int cap)
     out[11] = s_stash; out[12] = s5_cur; memcpy(out + 13, s5_en, 10); out[23] = s5_letters;
     memcpy(out + 24, s5_en + 10, 7); out[31] = s1_magnet;
     memcpy(out + 32, s1_frz, FRZ_N); memcpy(out + 32 + FRZ_N, s1_frz_type, FRZ_N);
-    out[60] = 0; out[61] = s_swapped; out[62] = s_pick; out[63] = s_ncols ? 2 : 0;   /* (the strip: record "mm6.menu-strip") */
+    out[60] = 0; out[61] = s_swapped; out[62] = s_pick; out[63] = s_ncols ? 2 : 0;   /* (the strip: record "mm6.weapons.strip") */
     s_cols[0] = COL_BUSTER; s_cols[1] = COL_BUSTER + 1;
     memcpy(out + 64, s_nat, 10); memcpy(out + 74, s_cols, NCOLS14);
     out[88] = s5_en[17]; out[89] = s9_won; memcpy(out + 90, s_cols + NCOLS14, NCOLS16 - NCOLS14);
@@ -2455,7 +2455,9 @@ static int strip_valid(const uint8_t *in, int len)
     }
     return 1;
 }
-static int strip_set(const uint8_t *in, int len)              /* (registered after "mm6.weapons": read after it) */
+/* After "mm6.weapons", which leaves two columns of an open menu: records are read in the order of their names (as
+ * "mm6.menu-strip" this came first, and a step back in the menu left him those two) */
+static int strip_set(const uint8_t *in, int len)
 {
     if (!strip_valid(in, len)) return 0;
     s_mode = len ? in[0] & 15 : 0; s_still = len ? in[0] >> 4 & 1 : 0; s_pane = len ? in[0] >> 5 & 3 : 0; s_scene = len ? in[0] >> 7 : 0;
@@ -2544,8 +2546,8 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.scene-end", 0x9AE5, on_scene);
     nes_mod_register_savestate_hook("mm6.weapons", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.weapons", ss_valid);
-    nes_mod_register_savestate_hook("mm6.menu-strip", strip_get, strip_set);
-    nes_mod_register_savestate_validator("mm6.menu-strip", strip_valid);
+    nes_mod_register_savestate_hook("mm6.weapons.strip", strip_get, strip_set);
+    nes_mod_register_savestate_validator("mm6.weapons.strip", strip_valid);
     nes_mod_register_savestate_hook("mm6.weapons.tables", tables_get, tables_set);
     nes_mod_register_savestate_validator("mm6.weapons.tables", tables_valid);
     nes_mod_register_savestate_hook("mm6.wpnfoe", foe_ss_get, foe_ss_set);   /* [B1b] */

@@ -13,9 +13,12 @@
  * frame's OAM reaches the screen up to two frames later), MM6's graphic is poked
  * there and the entries are retargeted. An id goes back to its previous contents
  * GAP frames after its last use, unless something else (a room's tile upload)
- * wrote it meanwhile; one that is written over all the time is given up for another. State: savestate record "mm6.water". */
+ * wrote it meanwhile; one that is written over all the time is given up for another.
+ * [MM9] and [MM10] stages give their enemies' tiles a place only when the sprites are sent (mm6_en9x_dma): that says which
+ * places are on the screen, and leaves the ones taken here alone. State: savestate record "mm6.water". */
 #include "mm6_water.h"
 #include "mm6_crossover.h"
+#include "mm6_enemies9x.h"
 #include "mm6_proto.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
@@ -53,16 +56,17 @@ static void poke(unsigned id, const uint8_t b[16])
 {
     for (unsigned i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + 16 * id + i), b[i]);
 }
-/* give id back (if it still holds what we put there) */
+static int ours(unsigned id)                             /* does it hold what we put there? */
+{
+    const uint8_t *c = chr_at(id);
+    for (unsigned t = 0; c && t < NTILE; ++t) { uint8_t g[16]; mm6_tile(t, g); if (!memcmp(c, g, 16)) return 1; }
+    return 0;
+}
+/* give id back (if it still does) */
 static void release(unsigned id)
 {
     unsigned k = id - FREE0;
-    const uint8_t *c = chr_at(id);
-    if (c) {
-        int ours = 0;
-        for (unsigned t = 0; t < NTILE && !ours; ++t) { uint8_t g[16]; mm6_tile(t, g); ours = !memcmp(c, g, 16); }
-        if (ours) poke(id, s.orig[k]);
-    }
+    if (ours(id)) poke(id, s.orig[k]);
     s.held[k] = 0;
     for (unsigned t = 0; t < NTILE; ++t) if (s.map[t] == id) s.map[t] = 0;
 }
@@ -91,9 +95,10 @@ static void close_obj(int end)
 static void finish(void)
 {
     uint8_t used[32] = {0}, mine[64] = {0}, need[NTILE] = {0};
+    const int x9 = mm6x_is_x9(mm6_crossover_current());   /* there an enemy's sprite says which tile, its place comes when it is sent (mm6_en9x_dma) */
     for (int i = 0; i < s_n; ++i) { mine[s_ent[i] >> 2] = 1; need[R(0x0201 + s_ent[i]) - TILE0] = 1; }
     for (int i = 0; i < 64; ++i)
-        if (!mine[i] && R(0x0200 + 4 * i) < 0xF0) { unsigned t = R(0x0201 + 4 * i); used[t >> 3] |= (uint8_t)(1u << (t & 7)); }
+        if (!mine[i] && R(0x0200 + 4 * i) < 0xF0 && !(x9 && R(0x0202 + 4 * i) & 0x1C)) { unsigned t = R(0x0201 + 4 * i); used[t >> 3] |= (uint8_t)(1u << (t & 7)); }
     uint8_t lost[NTILE] = {0};
     for (unsigned t = 0; t < NTILE; ++t) {                /* an id written over in LOST frames in a row while it was ours: its tile's
                                                            * owner writes it all the time, shown or not (a boss's, mm6_enemies.c),
@@ -107,7 +112,7 @@ static void finish(void)
         if (lost[t] < LOST) continue;
         s.held[id - FREE0] = 0xFF; s.map[t] = 0; lost[t] = 0;
     }
-    #define BUSY(id) (((used[(id) >> 3] | s.used1[(id) >> 3] | s.used2[(id) >> 3]) >> ((id) & 7)) & 1)
+    #define BUSY(id) (((used[(id) >> 3] | s.used1[(id) >> 3] | s.used2[(id) >> 3]) >> ((id) & 7) & 1) || (x9 && mm6_en9x_shows(id) && !(s.held[(id) - FREE0] && ours(id))))
     uint8_t taken[256 - FREE0] = {0};
     for (unsigned t = 0; t < NTILE; ++t)                  /* keep an id that is still free */
         if (need[t] && s.map[t] && !BUSY(s.map[t])) taken[s.map[t] - FREE0] = 1;
