@@ -43,6 +43,7 @@ app removes them.** Installing a newer version over it keeps them. Saves from a 
 ### What is different
 
 - No CRT shaders.
+- The weapon wheel needs a controller: it has no touch buttons.
 - Online play needs the same Android version of the game on both sides. It does not connect to a computer. It has not been tried between two
   phones yet.
 

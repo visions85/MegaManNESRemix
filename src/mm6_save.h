@@ -17,6 +17,7 @@ int mm6_save_room_set(const unsigned char *in, int len, int host);   /* every pe
 void mm6_save_room_end(void);
 void mm6_save_room_frame(void);
 int mm6_save_guest(void);                                    /* this player is a guest: nothing of the game goes into files */
+int mm6_save_slot(void);                    /* the slot in play, 1-3 */
 int mm6_save_newest(void);                  /* the slot saved last, 1 without a save */
 void mm6_save_register(void);
 void mm6_save_enable(int on);
