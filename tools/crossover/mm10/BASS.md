@@ -183,6 +183,10 @@ All pictures are read from the player's MM10 files while the game runs; none is 
 ## Different from MM10
 - His shot is MM10's picture (`mm6_bass_shot_tile`) in place of MM6's tile $85; its box is still MM6's.
 - He comes and goes in MM6's beam, in orange and grey (`beam_colors` in `mm6_proto.c`; Proto Man in red and grey), not MM10's motions 6-8.
+- Items are in the colours of who plays (Bass orange and grey, Proto Man grey and red), and the 1-UP has his face, as in MM10: its item set (1) has no
+  palette of its own and three 1-UPs, frames 11, 14 and 16. The picture alone: `mm6_proto_item_colors`, `mm6_bass_life_face`, drawn in `mm6_sprites.c`
+  (`item`; `mm6_sprites_item` while he is not in the stage yet, and for a tank's letter). With a weapon they have its colours, as ever. Life energy and
+  screws have none of the player's colours. With two players they stay Mega Man's blue.
 - A jump out of the dash (hook 38:8343, `mm6_char.c`; Mega Man and Proto Man out of their slide too) keeps its speed. QA: `MM6_SLIDE_STOPS=1` is MM6's way.
 - The dash keeps the slide's low box: the other games' stages have gaps only a slide passes. MM10's cannot pass them.
 - Half damage: an ordinary enemy takes every second shot (hook 38:9067, where MM6 uses up a shot that hit). Bosses take full damage.

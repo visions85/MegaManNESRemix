@@ -72,6 +72,20 @@ int mm6_proto_beaming(void) {return S.native_animation==5?2:S.native_animation==
 static const uint8_t mega[2]={0x2C,0x11},own[2][2]={{0x10,0x16},{0x00,0x27}};
 /* Two players: the picture alone (mm6_view.c), a console colour of the beam for this character */
 int mm6_proto_beam_color(int proto,int index,int value) {return proto && (index==2 || index==3) && value==mega[index-2]?own[0][index-2]:value;}
+/* What he can pick up is in the player's colours too (issue 27), as in MM10, whose items have none of their own. The picture alone
+ * (mm6_sprites.c); c: the row an item has, Mega Man's. By colour, not by place: a full charge turns the row round. Bass's light colour is
+ * the orange, his dark one the grey: the other way round than in his beam, whose colours the row has while he comes in. 0: the row's will
+ * do (a weapon's colours stay). */
+int mm6_proto_item_colors(uint8_t c[4]) {
+    static const uint8_t mine[2][2]={{0x10,0x16},{0x27,0x00}};
+    if(mm6_coop_enabled() || !mm6_bass_guest() || R(0x699))return 0;
+    const uint8_t *from=mega,*to=mine[mm6_bass_selected()];
+    for(int pair=0;pair<2;pair++,from=own[mm6_bass_selected()]){
+        int light=0,dark=0;for(int i=1;i<4;i++){if(c[i]==from[0])light=i;if(c[i]==from[1])dark=i;}
+        if(light && dark){c[light]=to[0];c[dark]=to[1];return 1;}
+    }
+    return 0;
+}
 static void beam_colors(void) {
     if(cyc_mod_isolated() || mm6_coop_enabled() || !mm6_bass_guest() || R(0x699))return;
     const uint8_t *mine=own[mm6_bass_selected()],type=R(0x3a0);

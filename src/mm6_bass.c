@@ -617,6 +617,18 @@ static int air(uint16_t addr)
     return 0;
 }
 
+/* The 1-UP has the face of who plays (issue 27): MM10's (set 1: frame 11 Mega Man, who keeps MM6's, 14 Proto Man, 16 Bass), 16 x 16, colours
+ * 1 and 5 black, 2 and 3 the player's light and dark, 6 white, 7 skin. */
+static void life_dot(void *ctx, int x, int y, int c) { uint8_t *px = ctx; if (x >= 0 && x < 16 && y >= 0 && y < 16 && !px[y * 16 + x]) px[y * 16 + x] = (uint8_t)c; }
+const uint8_t *mm6_bass_life_face(void)
+{
+    static uint8_t px[2][256];
+    static int8_t made[2];                                 /* -1: not in the files */
+    if (mm6_coop_enabled() || !mm6_bass_guest()) return NULL;
+    const int bass = mm6_bass_selected();
+    if (!made[bass]) made[bass] = plot(MM6_EN9X_SET10 | 1u, bass ? 16 : 14, 8, 13, 0, life_dot, px[bass]) ? 1 : -1;
+    return made[bass] > 0 ? px[bass] : NULL;
+}
 /* His shot's picture: MM10's (set 0, frame 70: 8 x 8, a white ball with a cream rim and a black edge) where MM6 draws its own (tile $85 of
  * anim $11, in the colours black, white and cream), in all its places. */
 static void ball_dot(void *ctx, int x, int y, int c) { uint8_t (*px)[32] = ctx; if (x >= 0 && x < 32 && y >= 0 && y < 32 && !px[y][x]) px[y][x] = c == 6 ? 2 : c == 7 ? 3 : 1; }

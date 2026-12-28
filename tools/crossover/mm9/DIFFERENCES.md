@@ -259,6 +259,7 @@ Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_prot
 | His held charge does not silence the music's pulse 2 and noise, as MM9's effect rule does; no charge does in any stage (user, 2026-12-26: `../STAGE_SOUNDS.md`) | choice |
 | His charge times and shot sizes are MM6's (MM9: buster full at $60, hit boxes 6×6 / 8×8 / 16×8) | choice |
 | He has MM6's Jet form from the start (the pause menu offers it; MM6 ties it to one of its Robot Masters). MM9 gives him his Proto Jet; MM6's Jet is the nearest, drawn with his head on MM6's Jet armour | choice |
+| Items are in his colours, and the 1-UP has his face (issue 27, 2026-12-28): MM10's way and picture (`../mm10/BASS.md`); what MM9 does was not checked | choice |
 | With Proto Man chosen, the MM9 page has no version menu: its stages start in the normal version (Hero / Superhero are chosen as Mega Man) | choice |
 | Hero / Superhero and the special stage play as Mega Man even when Proto Man is chosen, as MM9 (character 0 there); their records are one set, shared by all: the same | — |
 | Endless Attack is open to Proto Man and Bass too, each with his own best count (user, 2026-12-23); MM9 plays it as Mega Man only | choice |

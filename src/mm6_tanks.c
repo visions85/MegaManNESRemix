@@ -20,7 +20,8 @@
  * tank is out every tank's animation is held in step ($0510 / $0555), so in
  * the letter frame no tank shows $9E and it can hold the plate; the frame end
  * (mm6_tanks_frame, after the picture, before the next OAM DMA) puts the
- * plate or the body art (read from the ROM's gfxset $01) in it. Menu icons:
+ * plate or the body art (read from the ROM's gfxset $01) in it. With a W- and an M-tank out at once the
+ * tile has the W, and the picture puts the M in its place (mm6_tanks_letter). Menu icons:
  * the menu's E-tank icon (BG $4E $4F / $5E $5F) with the same plate, in BG
  * tiles $A4-$AB (free in the menu); black there is colour 0.
  *
@@ -430,6 +431,22 @@ static int on_sprites(uint16_t addr)
 static void plate(int kind, uint8_t t[16])
 {
     for (int y = 0; y < 8; ++y) { t[y] = k_glyph[kind - 1][y]; t[8 + y] = (uint8_t)~k_glyph[kind - 1][y]; }
+}
+/* A W- and an M-tank at once: there is one tile, and it has the W. For the picture (mm6_sprites_item): the letter at x, y of the sprites is
+ * the nearest tank's; its tile, where that is the M. */
+int mm6_tanks_two_letters(void) { return s_on && alive(K_W) >= 0 && alive(K_M) >= 0; }
+const uint8_t *mm6_tanks_letter(int x, int y)
+{
+    static uint8_t t[16];
+    int best = 1 << 16, kind = K_W;
+    if (!mm6_tanks_two_letters()) return NULL;
+    for (int s = 8; s <= 0x15; ++s) {
+        const int k = kind_of(s), dx = (int8_t)(R(O_X + s) - R(0xF7) - 4 - x), dy = (int8_t)(R(O_Y + s) - R(0xF9) - 4 - y);
+        if ((k == K_W || k == K_M) && !(R(O_FLAGS + s) & 2) && dx * dx + dy * dy < best) { best = dx * dx + dy * dy; kind = k; }
+    }
+    if (kind != K_M) return NULL;
+    plate(K_M, t);
+    return t;
 }
 /* a sprite tile (the plate: $9E) as the stage's gfxset $01 (C95C descriptor at 37:8004) loads it */
 int mm6_tanks_common_tile(int tile, uint8_t t[16])

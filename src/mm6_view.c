@@ -10,6 +10,7 @@
 #include "mm6_coop.h"
 #include "mm6_enemies.h"
 #include "mm6_sprites.h"
+#include "mm6_tanks.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
 #include "mm6_sides.h"
@@ -235,6 +236,7 @@ void mm6_view_draw_adapter_head(uint32_t *out,int W,int origin,const Mm6ProtoBod
     }
 }
 static int s_beam;                                             /* [COOP] a beam of the stage's start is drawn: whose, 1 Mega Man's, 2 Proto Man's */
+static int s_away;                                             /* no player in the picture: it has no list of sprites */
 /* slot -1: a meter's piece that is not in the OAM; -2: a screen's own (screen_pieces) */
 static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) {
     const int owner=slot==-2?256:slot<0?255:s_frame.owners[slot];
@@ -242,7 +244,7 @@ static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) 
     int adapter=owner==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
     int top=o[0]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
-    uint8_t hues[64];const int extra=height==8 && slot>=0 && mm6_sprites_own(owner,o,hues);   /* (its own colours: mm6_sprites_extra) */
+    uint8_t hues[64];const int extra=height==8 && slot>=0 && (mm6_sprites_own(owner,o,hues) || ((s_away || owner==255) && mm6_sprites_item(owner,o,hues)));   /* (its own colours: mm6_sprites_extra) */
     for(int y=0;y<height;y++) {
             int py=top+y;if(py>=240 || (!s_no_flicker && slot>=0 && !s_allowed[slot][py]) || !(cyc_render_line_mask(py)&16))continue;
         int row=(o[2]&128)?height-y-1:y;
@@ -450,17 +452,24 @@ static int beams(uint32_t *out,int W,int H,int origin,const uint32_t *native){
     s_beam=mm6_coop_character_for(1)+1;for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]==0)sprite(out,W,origin+distance,slot,oam);
     s_beam=0;return 1;
 }
+/* an item in the console's sprites that is not to look as the console shows it (mm6_sprites_item) */
+static int items(void){
+    const uint8_t *oam=cyc_render_oam();uint8_t hues[64];
+    for(int slot=0;slot<64;slot++)if(mm6_sprites_item(s_frame.owners[slot],oam+slot*4,hues))return 1;
+    return 0;
+}
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
     (void)ctx;
     if(mm6_menu_draw(out,W,H,native)){s_whole=mm6_coop_independent();return 1;}
     if(screen_pieces(out,W,H,native_x0) || beams(out,W,H,native_x0,native))return 1;
     /* no player: a stage all the same, before he comes in and after he is gone (its sprites are the console's then), or a screen */
     const int away=cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2);
-    if(away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);
+    s_away=away && !mm6_coop_enabled() && mm6_world_here() && items();
+    if(away && !s_away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
     int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_bass_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !(mm6_tanks_two_letters() && items()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2,dx,dy;
     /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
