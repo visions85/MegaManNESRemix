@@ -30,6 +30,8 @@ void mm6_tanks_list(int stage, int n, int kind);
 enum { MM6_TANK_SCREW_S = 3, MM6_TANK_SCREW_L = 4 };
 int mm6_tanks_kind(int slot);                 /* -1 not a tank, 0 E, 1 W, 2 M, or a screw */
 int mm6_tanks_on_screen(void);                /* a W / M tank is out: tile $9E is its plate */
+int mm6_tanks_two_letters(void);              /* a W- and an M-tank are out: the tile has the W */
+const uint8_t *mm6_tanks_letter(int x, int y); /* the M's tile, if the letter there is an M's all the same; else NULL */
 int mm6_tanks_common_tile(int tile, uint8_t out[16]);   /* sprite tile of the common set ($80-$9F) as the ROM has it */
 /* object `slot` (-1: a free one) becomes an item MM6 would have dropped at x, y (world px); type $1D: kind. 0 no slot */
 int mm6_tanks_make_item(int slot, int type, int kind, int x, int y);

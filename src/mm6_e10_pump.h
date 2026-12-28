@@ -70,12 +70,13 @@ static int pump10_make(int s, int t, uint16_t ids[MAXID], int *nid)
             if (i < 8) f = (h ? 6u : 0u) + (f >> 1); else { set = 0x0F; f -= 8; }
         }
         s_map10 = map;
+        if (set != k_type[t].set) { uint32_t n10; const uint8_t *f10 = part(F_FNT, set, &n10); s_pal = f10 ? f10 + 20 + be16(f10 + 4) * 8u : NULL; }   /* (the bubble) */
         ok = make_frame(set, f, frame_dy(t, (unsigned)i), k_type[t].row, ids, nid);
         if (ok && ara && i < 8) {
             ok = make_frame(set, (h ? 10u : 4u) + (i & 1), 0, k_type[t].row, ids, nid);
             if (ok) { --s_nf; s_frame[s_nf - 1].n = (uint8_t)(s_frame[s_nf - 1].n + s_frame[s_nf].n); }   /* (their sprites follow each other) */
         }
-        s_map10 = NULL;
+        s_map10 = s_pal = NULL;
     }
     return ok;
 }

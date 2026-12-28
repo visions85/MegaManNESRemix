@@ -15,6 +15,9 @@ void mm6_proto_power(void);
 void mm6_proto_end(void);
 int mm6_proto_dispatch(void);
 int mm6_proto_enabled(void);
+int mm6_proto_beam_color(int proto,int index,int value);
+int mm6_proto_item_colors(uint8_t c[4]);        /* an item's row in the colours of who plays; 0: it is right as it is */
+int mm6_proto_beaming(void);                   /* the player's picture is the teleport's: MM6's own, for everybody; 2: it has landed */
 int mm6_proto_selected(void);
 int mm6_proto_mega_only(void);   /* a mode that is Mega Man's alone (MM9's) */
 int mm6_proto_swapping(void);

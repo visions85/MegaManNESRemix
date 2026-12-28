@@ -1966,3 +1966,9 @@ id = "mm6.crossover.ladder-ice"
 addr = 0x837A
 length = 8
 crc32 = 0x1E29B3A3
+
+[[mod_function_hook]]
+id = "mm6.char.slide-jump"
+addr = 0x8343
+length = 8
+crc32 = 0xE88DEBC2

@@ -2187,6 +2187,11 @@ MM4 ROM at run time (offsets in comments). Entry points in `src/mm6_scene4.h` (S
   and Pharaoh's x $80 pillars were then passed through, and MM6's crush check (38:8836) killed him (the
   death routine 38:8E62 waits 240 frames, then HP $FF). `mm4_beam` now follows the player's x page $046F,
   and MM3 stages get it too (`mm3_beam_start_y(s, page)`; before, page 0's value on every page).
+- Fixed 2026-12-28, the same death at two more places: Cossack 2 starts under a pillar 16 px over the floor (he died unless he
+  walked as he landed: now x $98, `mm6x4_start_x`), and MM5 Wily 1's restart before the boss (page 26, set by the boss door) landed
+  him in a pocket of the rock over the corridor, life after life (`beam_fits`: the next floor he fits on). Checked with nobody
+  touching the controls: every stage's start and a forced restart on every page the games restart on (168); `MM6_STATS_TRACE=1`
+  prints each death.
 - Fixed 2026-12-10: Wave Man's pipe ride showed a black screen for the 120-frame scroll from page 3 to 4.
   The ride skips MM6's player routine, which holds the camera follow, so a trigger touched at x $79 left the
   camera at $F9 on page 2; MM6's down transition (3E:D7AF) then drew page 4 into the nametable that was mostly

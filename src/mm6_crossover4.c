@@ -449,6 +449,11 @@ uint8_t mm6x4_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
     return 0x70;
 }
 
+/* Cossack 2 starts under a pillar, 16 px over the floor. MM4 lets him stand there; MM6's crush check (38:8836) killed him unless he
+ * walked as he landed. He comes down beside it, on the same floor. (No other stage starts like that: a check of
+ * them all, 2026-12-28.) */
+int mm6x4_start_x(int s, int page) { return s == 9 && page == 0 ? 0x98 : 0; }
+
 /* ---- runtime ------------------------------------------------------------- */
 typedef struct {
     uint8_t stage, sect, prog[4], delay[4], frame[4];

@@ -309,6 +309,7 @@ static int on_shot(uint16_t addr)
 }
 static int on_beat(uint16_t addr) { (void)addr; if (!cyc_mod_isolated()) shot(NATIVE - 1); return 0; }
 static int on_jump(uint16_t addr) { (void)addr; if (s_play == 2) mm6_stats_add(STAT_JUMPS, 1); return 0; }
+void mm6_stats_jump(void) { on_jump(0); }
 static int on_slide(uint16_t addr) { (void)addr; if (s_play == 2) mm6_stats_add(STAT_SLIDES, 1); return 0; }
 
 /* ---- the STATS page ------------------------------------------------------------------ */

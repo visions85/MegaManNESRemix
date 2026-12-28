@@ -86,7 +86,7 @@
                 const int dy = head ? 8 * pieces - (j ? 8 + 16 * j : 0) : 16 * j - 8 * pieces - 8;
                 for (int q = 0; q < from->n; ++q) {
                     if (s_ns == MAXS) return 0;
-                    s_spr[s_ns] = s_spr[from->spr - MM6_EN9X_SBASE + (unsigned)q];
+                    s_spr[s_ns] = s_spr[from->spr - MM6_EN9X_SBASE + (unsigned)q]; s_sg[s_ns] = s_sg[from->spr - MM6_EN9X_SBASE + (unsigned)q];
                     s_spr[s_ns].y = (int8_t)(s_spr[s_ns].y + dy); ++s_ns; f[i].n++;
                 }
             }
@@ -102,6 +102,7 @@
                 for (int j = 0; j < (side ? 2 : 4); ++j) {
                     const int c = side ? (r + j * 2 + step) % 3 : (r * 3 + j * 2 + step) & 7, q = (r + j * 2) % from->n;
                     if (s_ns == MAXS) return 0;
+                    s_sg[s_ns] = s_sg[from->spr - MM6_EN9X_SBASE + (unsigned)q];
                     Mm2Spr *o = &s_spr[s_ns++];
                     *o = s_spr[from->spr - MM6_EN9X_SBASE + (unsigned)q];
                     o->x = (int8_t)(o->x + c * 32 - (side ? 48 : 128)); o->y = (int8_t)(o->y + r * 32 - 112); f[i].n++;

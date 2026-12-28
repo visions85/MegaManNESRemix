@@ -441,6 +441,7 @@ int mm6_crossover_choose(int k);
 int mm6_crossover_current(void);
 int mm6_crossover_list_from(int k, int page, int x);
 void mm6_crossover_part(int page);
+int mm6_crossover_beam_from(int x);      /* the Y from which the teleport tests the floor at this x (3F:E083-E093 as the game reads them now) */
 const char *mm6_crossover_stage_name(int k);   /* "wood", "wily3-1" (as --mm2-stage takes it) */
 int mm6_crossover_menu(void);               /* the pause menu's colours are loaded: the stages' own wait (mm6x*_frame) */
 /* 1 while MM6's stage slot holds an MM1 or MM2 crossover stage: those games show the left 8 px, MM3-MM6 clip them */

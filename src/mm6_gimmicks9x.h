@@ -963,9 +963,11 @@ int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh)
 static void draw_beams(int s);
 static void view_colours(int k, int s);
 static void e7_draw(int k, int s);                       /* [MM7] mm6_e7.h */
-void mm6_en9x_draw(int k)
+static void wish_colours(int s, int room);
+void mm6_en9x_draw(int k, int room)
 {
     if (mm6x_is_mm7(k) && mm6_en9x_ready(k)) e7_draw(k, mm6x_x9_stage(k));
+    if (mm6x_x9_stage(k) >= 0 && mm6_en9x_ready(k)) wish_colours(mm6x_x9_stage(k), room);
     if (mm6x_x9_stage(k) >= 11 && mm6x_x9_stage(k) < MM6X_X9_MM10 && mm6_en9x_ready(k)) draw_beams(mm6x_x9_stage(k));   /* (Wily 4, the special stage, Endless) */
     if (mm6x_x9_stage(k) >= 8 && mm6_en9x_ready(k)) view_colours(k, mm6x_x9_stage(k));
     if ((mm6x_x9_stage(k) == 4 || mm6x_x9_stage(k) == 8) && mm6_en9x_ready(k)) draw_swings(k, mm6x_x9_stage(k));   /* (Wily 1 has one) */

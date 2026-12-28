@@ -196,12 +196,13 @@ static int far7(int type)                                /* how far outside the 
 }
 static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int oy, int rows, uint16_t ids[MAXID], int *nid)
 {
-    static uint8_t v[2][128 * 128];
+    static uint8_t v[2][128 * 128], as[128 * 128];       /* as: the colour of a pixel that k_as7 changes, + 1, 0 as it is */
     static int16_t at3[MAX7][2];
     const int r3 = (rows & 14) == 14, first = r3 ? 2 : 1;    /* (a third palette's sprites: row 1) */
     int num[2][2] = {{0}}, use[2] = {0, 0}, nr = 0, n3 = 0;
     static int16_t at[2][2][MAX7][2];
     if (w * h > 128 * 128 || s_nf == MAXF) return 0;
+    memset(as, 0, sizeof as);
     for (int r = first; r < 4; ++r) if (rows >> r & 1 && nr < 2) use[nr++] = r;
     if (nr == 1) use[1] = 0;
     for (int way = 0; way < nr; ++way) {
@@ -210,7 +211,7 @@ static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int 
         static uint8_t also[128 * 128];                  /* its value in the other palette too, + 1 */
         for (int i = 0; i < w * h; ++i) {
             int c = px[i] == 255 ? -1 : (px[i] & 15) >= 13 ? 0x0F : (px[i] & 0x3F) == 0x20 ? 0x30 : px[i] & 0x3F;
-            for (unsigned k = 0; c >= 0 && k < sizeof k_as7 / sizeof k_as7[0]; ++k) if (k_as7[k].type == type && k_as7[k].from == (px[i] == 0x3D ? 0x3D : c)) { c = k_as7[k].to == 0xFF ? -1 : k_as7[k].to; break; }   /* ($3D, a light grey: black, but where it is named) */
+            for (unsigned k = 0; c >= 0 && k < sizeof k_as7 / sizeof k_as7[0]; ++k) if (k_as7[k].type == type && k_as7[k].from == (px[i] == 0x3D ? 0x3D : c)) { if (k_as7[k].to != k_as7[k].from) as[i] = (uint8_t)(c + 1); c = k_as7[k].to == 0xFF ? -1 : k_as7[k].to; break; }   /* ($3D, a light grey: black, but where it is named) */
             int va = 0, vb = 0;
             for (int k = 0; c >= 0 && k < 3; ++k) { if (ca[k] == c) va = k + 1; if (cb && cb[k] == c) vb = k + 1; }
             if ((how7(type) & ONLY7) && (!va || c == 0x30)) { c = -1; va = 0; }
@@ -255,13 +256,18 @@ static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int 
         const int row = l == 2 ? 1 : l ? use[!way] : use[way];
         static const uint8_t same[4] = {0, 1, 2, 3};
         for (int q = 0; q < (l == 2 ? n3 : num[way][l]); ++q) {
-            uint8_t t[32] = {0};
+            uint8_t t[32] = {0}, own[64] = {0};
+            int more = 0;
             const int16_t *xy = l == 2 ? at3[q] : at[way][l][q];
             const int X = xy[0], Y = xy[1];
             if (Y - oy - 1 < -128) continue;             /* (too far up for a sprite's offset: a chain's first link) */
             for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) {
                 const uint8_t c = X + x >= 0 && X + x < w && Y + y >= 0 && Y + y < h ? v[way][(Y + y) * w + X + x] : 0;
                 if (c >> 2 == row) t[y * 4 + x / 2] |= (uint8_t)((4 * row + (c & 3)) << (x & 1 ? 4 : 0));
+                const int was = c >> 2 == row || (!c && X + x >= 0 && X + x < w && Y + y >= 0 && Y + y < h) ? as[(Y + y) * w + X + x] : 0;
+                if (c >> 2 == row) own[y * 8 + x] = (uint8_t)(TRUE_HUE | (was ? was - 1 : col7(type, row)[(c & 3) - 1]));
+                else if (was) own[y * 8 + x] = (uint8_t)(TRUE_HUE | (was - 1));   /* (EXTRA COLOURS: k_as7's other colours, and what it leaves out) */
+                more |= was;
             }
             const int id = add_tile(t, same, row);
             int j = 0;
@@ -273,6 +279,7 @@ static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int 
                 if (j == MAXID) return 0;
                 if (j == *nid) ids[(*nid)++] = (uint16_t)id;
             }
+            s_sg[s_ns] = 1u << row | (more ? true_tile(own) << 4 : 0);   /* (its colours: col7 of that row) */
             Mm2Spr *o = &s_spr[s_ns++];
             o->x = (int8_t)(X - ox); o->y = (int8_t)(Y - oy - 1);   /* (sprites are shown a line under their y) */
             o->chr = (uint8_t)j; o->attr = (uint8_t)(row | num_attr((unsigned)j)); fr->n++;
@@ -319,7 +326,7 @@ static int e7_make_(int s, int t, uint16_t ids[MAXID], int *nid)
         if (s_nf == MAXF || s_ns + of->n > MAXS) return 0;
         Mm2Frame *fr = &s_frame[s_nf++];
         *fr = *of; fr->spr = MM6_EN9X_SBASE + s_ns;
-        for (int q = of->n; q-- > 0; ) s_spr[s_ns++] = s_spr[of->spr - MM6_EN9X_SBASE + (unsigned)q];
+        for (int q = of->n; q-- > 0; ) { s_sg[s_ns] = s_sg[of->spr - MM6_EN9X_SBASE + (unsigned)q]; s_spr[s_ns++] = s_spr[of->spr - MM6_EN9X_SBASE + (unsigned)q]; }
     }
 #define E7_MADE                                          /* a stage's own: frames put together from the ones before them (statements) */
 #include "mm6_e7_all.h"

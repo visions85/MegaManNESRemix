@@ -13,7 +13,7 @@ Code: `src/mm6_e10_sheep.h` (the numbers and routine addresses are in each AI's 
 | 01022200 / 01 PARTS_HEAD | flies, dives on parts and joins them | $45 | $803036F8 | seen; its contact hurt, shot dead |
 | 01041300 PARTS_TYPE A | with a head: a turret, two shot heights | $45 | $80306980 | seen, shot dead |
 | 01041301 PARTS_TYPE B | with a head: flies in waves behind a shield and drops bombs | $45 | $80306980 | seen: shots bounce off its front, three in the back kill it; motion 7 is not shown (MM10 leaves it at once) |
-| 01022100-02 MOUSE_POINTER | drags a window open, which becomes four spinning squares | $42 | $80303470 | seen, shot dead; its colours are off where two other kinds are near (first screens and the last BOONE row): three palettes for two rows |
+| 01022100-02 MOUSE_POINTER | drags a window open, which becomes four spinning squares | $42 | $80303470 | seen, shot dead; its colours are off where two other kinds are near (first screens and the last BOONE row): three palettes for two rows (right in the picture: "Extra colours", `../mm9/MM9_STAGES.md`) |
 
 - The mini-boss of the 13th screen is not here (none of these kinds is part of it). SHILD_ATTACKER is in `mm6_e10_chill.h`.
 - B's shield is class 6 while a shot comes at its front, else class 1: MM6's class 3 bounced shots from both sides in the test runs.

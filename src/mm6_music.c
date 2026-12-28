@@ -60,6 +60,7 @@
 #include "mm6_music10.h"      /* [MM10] */
 #include "mm6_music7.h"       /* [MM7] */
 #include "mm6_wily5h.h"       /* [G3] mm6_wily5h_refight */
+#include "mm6_megal.h"        /* its select page */
 #include "cyc_apu_voice.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
@@ -260,17 +261,18 @@ static int mm1_track_for(uint8_t id, int stage)
 }
 /* [SEL] Stage select: each page plays its game's own stage-select theme (MM1 05:$B6DA $01, MM2 $0C,
  * MM3 $10, MM4 39:$8879[2] $10, MM5 17:$812C $0D); MM6's page and those in its frame (special stages, Endless) keep MM6's ($0F).
+ * WILY'S MEGALOPOLIS has MM2's castle theme ($08, Wily 1-2; issue 22).
  * mm6_select's F100 hook names the page the screen opens on; MM6's $0F request that follows plays that
  * page's track. A page flip switches between them: to a foreign theme, MM6's driver gets its silent
  * track $1A; back to MM6, its $0F is pushed into MM6's sound queue ($B0,$D9 as 3E:C8B2 does). */
-static const uint8_t k_sel_track[6] = {0, 0x01, 0x0C, 0x10, 0x10, 0x0D};
+static const uint8_t k_sel_track[MM6_MEGAL_PAGE + 1] = {0, 0x01, 0x0C, 0x10, 0x10, 0x0D, [MM6_MEGAL_PAGE] = 0x08};
 enum { SEL_MM9 = 9, SEL_MM10 = 10, SEL_MM7 = 14 };   /* mm6_select.c's PAGE_MM9, PAGE_MM10, PAGE_MM7 */
 /* [MM10] [MM7] one of these songs at a time */
 static void stop_10_7(void) { mm6_music10_stop(); mm6_music7_stop(); }
 /* an MM9 song: theirs stop */
 static void start9(int song) { stop_10_7(); mm6_music9_start(song); }
 static int s_sel_open;          /* page named at F100, for the next $0F (0 none) */
-static int sel_driver(int page) { return page == 1 ? MM1_DRV : page >= 2 && page <= 5 ? page - 2 : -1; }
+static int sel_driver(int page) { return page == 1 ? MM1_DRV : page == MM6_MEGAL_PAGE ? 0 : page >= 2 && page <= 5 ? page - 2 : -1; }
 static int sel_ready(int page) { int g = sel_driver(page); return g >= 0 && s_ready[g]; }
 static void start_track(int game, uint8_t t)
 {
@@ -505,26 +507,24 @@ static uint8_t nes_sfx_channels(const Nes *n)
 {
     return (uint8_t)(n->shadow[n->game == MM1_DRV || n->game == 0 ? 1 : 0x0F] & 0x0F);        /* $E1 / $CF: the same bits */
 }
+static int fx_data(const Driver *d, uint8_t id)          /* where effect id's data starts */
+{
+    const int g = (int)(d - k_drv), old = g == 0 || g == MM1_DRV;                              /* (old: MM1's and MM2's driver) */
+    const uint16_t e = (uint16_t)((g == 0 ? 0x8A50 : g == MM1_DRV ? 0x9A60 : 0x8A43) + 2 * id);  /* pairs: lo, hi there; hi, lo in the others */
+    const int x = cyc_mod_prg_bank_read(d->alias, e), y = cyc_mod_prg_bank_read(d->alias, (uint16_t)(e + 1));
+    return old ? y << 8 | x : x << 8 | y;
+}
+/* is the driver, reading at `at`, in effect id's data (up to the next effect's)? */
+static int fx_reads(const Driver *d, int at, uint8_t id) { return at > fx_data(d, id) && at <= fx_data(d, (uint8_t)(id + 1)); }
 /* [HUM] Does the effect on this driver leave the music whole (lo / hi: where the driver reads it, $D0/$D1, MM1 and MM2 $F0/$F1)?
  * The hum of a charge does, and a blocked shot's clink (issue 19). MM4's full charge is $27, which a killed enemy plays too:
  * only while one charges (hum_frame). */
 static int spares_music(const Driver *d, uint8_t lo, uint8_t hi)
 {
     static const uint8_t k_clink[GAMES + 1] = {0x2D, 0x19, 0x2B, 0x1E, 0x1D, 0x27}, k_hum[GAMES + 1] = {0, 0, 0x22, 0x22, 0, 0x29};
-    const int at = lo | hi << 8, g = (int)(d - k_drv), old = g == 0 || g == MM1_DRV;          /* (old: MM1's and MM2's driver) */
+    const int at = lo | hi << 8, g = (int)(d - k_drv);
     const uint8_t ids[3] = {k_clink[g], k_hum[g], g == 2 && X.hum == 4 ? 0x27 : 0};
-    const uint16_t dir = g == 0 ? 0x8A50 : g == MM1_DRV ? 0x9A60 : 0x8A43;                     /* pairs: lo, hi there; hi, lo in the others */
-    if (!at) return 0;
-    for (int i = 0; i < 3; ++i) {
-        int p[2];                                     /* its data, up to the next effect's */
-        if (!ids[i]) continue;
-        for (int j = 0; j < 2; ++j) {
-            const uint16_t e = (uint16_t)(dir + 2 * (ids[i] + j));
-            const int x = cyc_mod_prg_bank_read(d->alias, e), y = cyc_mod_prg_bank_read(d->alias, (uint16_t)(e + 1));
-            p[j] = old ? y << 8 | x : x << 8 | y;
-        }
-        if (at > p[0] && at <= p[1]) return 1;
-    }
+    for (int i = 0; i < 3 && at; ++i) if (ids[i] && fx_reads(d, at, ids[i])) return 1;
     return 0;
 }
 static int nes_spares_music(const Nes *n) { return spares_music(&k_drv[n->game], n->shadow[0x10], n->shadow[0x11]); }
@@ -534,12 +534,36 @@ static int nes_sfx_busy(const Nes *n)
     if (n->game == MM1_DRV || n->game == 0) return ((n->shadow[0] & 0xF0) | n->shadow[1]) != 0;   /* $E0 hi, $E1 */
     return (n->shadow[0x10] | n->shadow[0x11]) != 0;                                         /* $D0/$D1 */
 }
+/* [NOISE] A stage's machine that sounds as long as it runs: Guts Man's lifts (MM1 $23, endless), Gyro Man's lift (MM5 $31, its
+ * stop $32). The driver refuses any effect of a lower priority meanwhile, in the games too: no shot, landing or pickup is heard
+ * (issue 28). Those play on the effects-only instance, over the noise, as another game's weapons do; an equal or higher one (a
+ * hit, Mega Man hurt) goes to the driver and ends the noise, as there. 1 = effect id of S's game would be refused for it. */
+static int fx_priority(const Driver *d, uint8_t id)
+{
+    const int at = fx_data(d, id);
+    return at >= 0xC000 ? cyc_mod_prg_bank_read(d->extra_alias, (uint16_t)(at - 0x2000))
+                        : cyc_mod_prg_bank_read((uint8_t)(d->alias + (at >= 0xA000)), (uint16_t)at);
+}
+static int noise_refuses(uint8_t id)
+{
+    static const uint8_t k_noise[GAMES][2] = {{0, 0}, {0, 0}, {0, 0}, {0x31, 0x32}, {0x23, 0}};
+    const Driver *d = &k_drv[S.game];
+    if (S.game >= GAMES || id >= 0xF0) return 0;                                             /* (a command) */
+    for (int i = 0; i < 2; ++i) {
+        const uint8_t z = k_noise[S.game][i];
+        if (!z || id == z) continue;
+        int on = nes_sfx_busy(&S) && nes_sfx_channels(&S) && fx_reads(d, S.shadow[0x10] | S.shadow[0x11] << 8, z);
+        for (unsigned q = 0; q < S.nq; ++q) on |= S.queue[q] == z;                             /* (asked for in this frame) */
+        if (on && fx_priority(d, id) < fx_priority(d, z)) return 1;
+    }
+    return 0;
+}
 int mm6_music_fx(int game, uint8_t id)
 {
     const int g = drv_of(game);
     if (!s_on || g < 0 || !s_ready[g] || cyc_mod_isolated()) return 0;
     if ((g == 0 && id >= 0x43 && id < 0xFD) || (g == MM1_DRV && id >= 0x33 && id < 0xFD)) return 1;   /* (no such effect) */
-    Nes *n = S.game == g && !S.paused ? &S : &X.n;
+    Nes *n = S.game == g && !S.paused && !noise_refuses(id) ? &S : &X.n;
     if (n == &X.n && n->game != g) { memset(n->shadow, 0, sizeof n->shadow); n->nq = 0; n->game = (uint8_t)g; }
     for (unsigned i = 0; i < n->nq; ++i) if (n->queue[i] == id) return 1;                    /* (already asked for this frame) */
     if (nes_blank(n)) n->queue[n->nq++] = k_drv[g].stop;
@@ -862,7 +886,7 @@ void mm6_music_mm5_sfx(uint8_t id)
     if (!s_on || !s_ready[3] || cyc_mod_isolated()) return;
     if (mm6x_mm5_stage(k) < 0 || S.game != 3) { if (id >= 0x17 && id < 0x49) mm6_music_fx(5, id); return; }   /* [S5] castle too; [FX] an MM5 boss elsewhere */
     if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM5 sfx %02X\n", (unsigned)cyc_ring_frame, id);
-    queue(id);
+    if (noise_refuses(id)) mm6_music_fx(5, id); else queue(id);
 }
 
 /* An MM1 stage's own sound effect ($11-$32, MM1_MUSIC.md) or driver command ($FE stop effects),
@@ -875,7 +899,7 @@ void mm6_music_mm1_sfx(uint8_t id)
     if (!mm6x_is_mm1(k) || S.game != MM1_DRV) { if (id >= 0x11 && id < 0x33) mm6_music_fx(1, id); return; }   /* [S1] Wily too; [FX] an MM1 boss elsewhere */
     if (id >= 0x33 && id < 0xFD) return;              /* MM1's NMI drops these */
     if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM1 sfx %02X\n", (unsigned)cyc_ring_frame, id);
-    queue(id);
+    if (noise_refuses(id)) mm6_music_fx(1, id); else queue(id);
 }
 
 /* An MM2 scene's own request (mm6_scene2.c, MM2's sound_queue_push): a track ($00-$1A) restarts

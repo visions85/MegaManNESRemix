@@ -285,17 +285,38 @@ static int world_class(int x,int y){
     int table=mm6_controls_prg(0x3E,0xDAFF+R(0x51));
     return mm6_controls_prg(0x3E,0xDB0F+table*16+(tile.flags>>4));
 }
-static int safe_arrival(int *x,int *y){
-    if(!mm6_coop_live(C.owner) || R(0x94)!=0 || R(0x96) || R(0x4B4))return 0;
-    int yy=R(0x4CB),base=(R(0x46F)<<8)|R(0x486),lo,hi;
-    if(yy<16 || yy>222 || !mm6_world_bounds(&lo,&hi))return 0;
-    static const int offset[]={24,-24,0,8,-8,16,-16,32,-32};
-    for(unsigned i=0;i<sizeof offset/sizeof *offset;i++){
+/* ground to stand on, as MM6 lands (3F:E099: an odd class; ice and belts too), but no spikes; and room for a body: air or water (Star Man's
+ * whole stage is water). Both were plain floor and air only: a partner could not come back in such stages. */
+static int ground(int x,int y){const int c=world_class(x,y);return c>0 && (c&1) && c!=15;}
+static int clear(int x,int y){const int c=world_class(x,y);return c==0 || c==8;}
+/* the ground beside a body that stands at base, yy: where its partner comes in. start: a Robot Master's room counts too (an Endless arena) */
+static int ground_beside(int base,int yy,int start,int *x){
+    int lo,hi;if(yy<16 || yy>222 || !(start?mm6_world_room(&lo,&hi):mm6_world_bounds(&lo,&hi)))return 0;
+    static const int again[]={24,-24,0,8,-8,16,-16,32,-32},first[]={24,-24,16,-16,8,-8,0,32,-32};
+    const int *offset=start?first:again;
+    for(unsigned i=0;i<sizeof first/sizeof *first;i++){
         int xx=base+offset[i];if(xx<lo+8 || xx>hi-9)continue;
-        if(world_class(xx-7,yy-12)==0 && world_class(xx+7,yy-12)==0 && world_class(xx,yy)==0 &&
-           world_class(xx-6,yy+12)==1 && world_class(xx+6,yy+12)==1){*x=xx;*y=yy;return 1;}
+        if(clear(xx-7,yy-12) && clear(xx+7,yy-12) && clear(xx,yy) &&
+           ground(xx-6,yy+12) && ground(xx+6,yy+12)){*x=xx;return 1;}
     }
     return 0;
+}
+static int safe_arrival(int *x,int *y){
+    if(!mm6_coop_live(C.owner) || R(0x94)!=0 || R(0x96) || R(0x4B4) || !ground_beside((R(0x46F)<<8)|R(0x486),R(0x4CB),0,x))return 0;
+    *y=R(0x4CB);return 1;
+}
+/* A stage's start: MM6 beams one body in, and the partner is there once it has landed (initialize). The picture has a beam for each
+ * (mm6_view.c): this one's distance from the first, so that he stands where it came down. The landing: 3F:E080-E0A9. Reads only. */
+int mm6_coop_beam(int *distance){
+    if(!s_on || !C.playing || cyc_mod_isolated() || R(0x3A0)!=3 || R(0x4B4) || !mm6_proto_beaming())return 0;
+    const int base=(R(0x46F)<<8)|R(0x486),from=mm6_crossover_beam_from(base);
+    int y=R(0x4CB)<<8|R(0x4E2),v=R(0x624)<<8|R(0x60D),x=base;   /* MM6's own steps: it tests only where a step ends, so a thin roof can be passed */
+    if(mm6_proto_beaming()!=2)do{v+=0x40;y+=v<0x800?v:0x700|(v&255);}while(y<0xE800 && ((y>>8)<from || !ground(base,(y>>8)+11)));
+    y>>=8;y+=((y+11)&15)<8?-((y+11)&15)-1:15-((y+11)&15);       /* (3E:DB6D: onto the tile's edge) */
+    *distance=ground_beside(base,y,1,&x) && x!=base?x-base:8;   /* (a ledge for one: he comes down with him, but both are seen) */
+    static int said=-1;const int now=((base<<8)|y)*64+*distance+32;
+    if(said!=now && getenv("MM6X_DEBUG"))fprintf(stderr,"[coop] beam: stage %02X, x %d, lands at y %d, the partner's %+d\n",R(0x51),base,y,*distance);
+    said=now;return 1;
 }
 static void start_arrival(int seat,int x,int y,int heal){
     rider_forget(seat);
@@ -810,8 +831,9 @@ static void initialize(void){
     /* A native entry may stand on a one-tile ledge. An unchecked offset can
      * put the partner in a pit or spikes before its first controller update.
      * Share the original safe body position unless nearby ground is proven. */
-    int x=(R(0x46F)<<8)|R(0x486),safe_x,safe_y;
-    if(safe_arrival(&safe_x,&safe_y))x=safe_x;
+    int x=(R(0x46F)<<8)|R(0x486),safe_x;                 /* (not mm6_coop_live: after a lost life both still count as dead here) */
+    if(!R(0x94) && !R(0x96) && !R(0x4B4) && ground_beside(x,R(0x4CB),1,&safe_x))x=safe_x;
+    if(getenv("MM6X_DEBUG"))fprintf(stderr,"[coop] start: stage %02X, x %d, y %d, the partner at %+d\n",R(0x51),(R(0x46F)<<8)|R(0x486),R(0x4CB),x-((R(0x46F)<<8)|R(0x486)));
     put(&C.player[1],0x486,x);put(&C.player[1],0x46F,x>>8);
     for(int slot=1;slot<8;slot++)put(&C.player[1],0x3A0+slot,0);
     put(&C.player[1],0x9E,0);put(&C.player[1],0xA5,255);put(&C.player[1],0x22,0);

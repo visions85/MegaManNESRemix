@@ -5,13 +5,16 @@
 #include "mm6_crossover9.h"
 #include "mm6_enemies9x.h"
 #include "mm6_water.h"
+#include "mm6_bass.h"
 #include "mm6_coop.h"
 #include "mm6_hud.h"
+#include "mm6_tanks.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_savestate.h"
 #include "cyc_ring.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
@@ -19,7 +22,8 @@ enum { PART_CAP=4096 };
 /* pixels: the tile as it was at the pass. The NMI that sends the sprites sends new tiles and colours with them, so a live part takes
  * the tile as that NMI left it (mm6_view_chr) and the colour from the PPU, as the console does; the copy is for tiles only this
  * list has (own). colors[0] (never drawn): LIVE, or as an older savestate has it. */
-enum { LIVE=64 };
+enum { LIVE=64,SAID=15,OWN=0,ITEM=14,FACE=13 };                 /* (SAID: as LIVE, of a tile only this list has; OWN: colors[1..3] are the picture's; a pixel over 63 is its own colour + 64;
+                                                                 * ITEM: OWN's colours on LIVE's tile; FACE: OWN, with another picture than the console's) */
 typedef struct {int16_t x;uint8_t y,owner,attr,colors[4],pixels[64],tile;} Part;
 _Static_assert(sizeof(Part)==74,"the savestates' layout");
 typedef struct {char magic[4];uint16_t count;uint8_t valid,world;uint16_t camera;Part parts[PART_CAP];} Frame;
@@ -27,6 +31,26 @@ static Frame B,F;
 static int s_active,s_capture,s_owner,s_failed,s_body,s_world_x;
 void mm6_sprites_power(void){memset(&B,0,sizeof B);memset(&F,0,sizeof F);s_capture=0;}
 void mm6_sprites_active(int active){s_active=active!=0;}
+/* EXTRA COLOURS: enemies in all their own colours, more than the console's four rows hold: in every stage of MM9 and MM10 (user, 2026-12-28;
+ * first in WILY'S MEGALOPOLIS only). The other games' stages have rows enough. MM6_EXTRA_COLORS=0: nowhere (QA). */
+int mm6_sprites_extra(void){
+    static int off=-1;if(off<0){const char *e=getenv("MM6_EXTRA_COLORS");off=e && *e=='0';}
+    return !off && mm6x_is_x9(mm6_crossover_current());
+}
+/* Items are in the colours of who plays, and the 1-UP has his face (mm6_proto_item_colors, mm6_bass_life_face): tanks, weapon energy and
+ * the 1-UP's helmet have the player's row, the 1-UP's face (tile $97) the next one. */
+static void item(Part *p){
+    const int type=R(0x3A0+p->owner),row=p->attr&3;
+    if(!p->owner || (R(0x583+p->owner)>>4)!=7 || (type!=0x1D && type!=0x37 && type!=0x49 && type!=0x4A))return;
+    const uint8_t *face=type==0x37 && (p->tile==0x98 || p->tile==0x97)?mm6_bass_life_face():NULL;
+    if(!face){if(!row && mm6_proto_item_colors(p->colors))p->colors[0]=ITEM;return;}
+    uint8_t c[8]={0};for(int i=0;i<8;i++)c[i]=R(0x370+i)&63;
+    mm6_proto_item_colors(c);const uint8_t hue[8]={0,c[1],c[2],c[3],c[5],c[5],c[6],c[7]};
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+        const int v=face[((p->tile==0x97)*8+((p->attr&128)?7-y:y))*16+((p->attr&64)?8:0)+x]&7;p->pixels[y*8+x]=v?(uint8_t)(64|hue[v]):0;
+    }
+    p->colors[0]=FACE;
+}
 void mm6_sprites_part(void){
     if(!s_capture || !cyc_mod_isolated())return;
     CycModRegs r;cyc_mod_regs(&r);int offset=(r.x+252)&255,top=R(0x200+offset)+1;
@@ -38,16 +62,21 @@ void mm6_sprites_part(void){
             const int rule=mm6x_sprite_rule(s_owner,p->x-(B.world?B.camera:0),top);
             if(rule==MM6X_SPRITE_HIDDEN){B.count--;goto drawn;}
             if(rule==MM6X_SPRITE_BEHIND)p->attr|=32;
-            for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
             int tile=R(0x201+offset),table=cyc_render_line_sprite_table(top);
+            uint8_t hue[4],each[64];const int extra=mm6_sprites_extra()?mm6_en9x_own(mm6_crossover_current(),s_owner,p->attr,tile,hue,each):0;
+            p->attr=(uint8_t)((p->attr&~3)|mm6_en9x_vrow(mm6_crossover_current(),p->attr,tile));   /* [MM9] */
+            for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
             const uint8_t *own=mm6_en9x_vtile(mm6_crossover_current(),&p->attr,tile);   /* [MM9] */
             if(!own)own=mm6_water_tile(s_owner,tile);
-            p->tile=(uint8_t)tile;if(!own)p->colors[0]=LIVE;
+            if(!own)own=mm6_bass_shot_tile(s_owner,tile);   /* [BASS] */
+            p->tile=(uint8_t)tile;p->colors[0]=own?SAID:LIVE;
+            if(extra && own){p->colors[0]=OWN;for(int i=1;i<4;i++)p->colors[i]=hue[i];}
             for(int y=0;y<8;y++){
                 int row=(p->attr&128)?7-y:y,address=table+tile*16+row;
                 int low=own?own[row]:cyc_render_chr((uint16_t)address),high=own?own[row+8]:cyc_render_chr((uint16_t)(address+8));
-                for(int x=0;x<8;x++){int bit=(p->attr&64)?x:7-x;p->pixels[y*8+x]=(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
+                for(int x=0;x<8;x++){int bit=(p->attr&64)?x:7-x;p->pixels[y*8+x]=extra==2 && own?each[row*8+7-bit]:(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
             }
+            if(!own && p->colors[0]==LIVE)item(p);
             if(!s_owner)s_body=1;
         }
     }
@@ -87,7 +116,7 @@ int mm6_sprites_ready(void){return s_active && F.valid;}
 int mm6_sprites_camera(int now){int d=F.camera-now;return mm6_sprites_ready() && d>=-16 && d<=16?F.camera:now;}
 /* the part's 64 pixels and its colour v as the console would show them now; second: two players' colours do not fit the PPU's palette */
 static const uint8_t *pixels(const Part *p,uint8_t now[64]){
-    if(p->colors[0]!=LIVE)return p->pixels;
+    if(p->colors[0]!=LIVE && p->colors[0]!=ITEM)return p->pixels;
     const int table=cyc_render_line_sprite_table(p->y);
     for(int y=0;y<8;y++){
         const int a=table+p->tile*16+((p->attr&128)?7-y:y),low=mm6_view_chr(a),high=mm6_view_chr(a+8);
@@ -95,9 +124,54 @@ static const uint8_t *pixels(const Part *p,uint8_t now[64]){
     }
     return now;
 }
+static int mine(const Part *p){return p->colors[0]==OWN || p->colors[0]==ITEM || p->colors[0]==FACE;}
 static uint32_t color(const Part *p,int v){
+    if(mine(p)){const int c=(v>3?v&63:(int)p->colors[v])-(int)R(0x48);return cyc_render_color_value(c<0?15:c&63);}
     if(!mm6_coop_enabled() || p->owner>=8 || (p->attr&3)>1)return cyc_render_color(16+(p->attr&3)*4+v);
-    const int c=(int)p->colors[v]-(int)R(0x48);return cyc_render_color_value(c<0?15:c&63);
+    const int own=p->owner==0 && !(p->attr&3)?mm6_proto_beam_color(mm6_proto_beaming() && mm6_proto_selected(),v,p->colors[v]):p->colors[v];
+    const int c=own-(int)R(0x48);return cyc_render_color_value(c<0?15:c&63);
+}
+/* EXTRA COLOURS in the console's own picture (4:3, its flicker on): its sprites, and only the colours are the list's. px: the lines and
+ * columns of the sprite o (its 4 bytes) of the object owner, each pixel its colour + 64, 0 nothing; 0: the row's colours will do. */
+int mm6_sprites_owns(void){
+    if(!mm6_sprites_ready())return 0;
+    for(int i=0;i<F.count;i++)if(mine(&F.parts[i]))return 1;
+    return 0;
+}
+int mm6_sprites_own(int owner,const uint8_t *o,uint8_t px[64]){
+    if(!owner || owner>22 || !mm6_sprites_ready())return 0;
+    const int top=o[0]+1,table=top<240?cyc_render_line_sprite_table(top)+o[1]*16:0;if(top>=240)return 0;
+    for(int i=0;i<F.count;i++){
+        const Part *p=&F.parts[i];
+        if(!mine(p) || p->owner!=owner || p->y!=top || ((p->attr^o[2])&0xC3) || ((p->x-(F.world?F.camera:0)-o[3])&255))continue;
+        int same=1;uint8_t now[64];const uint8_t *shown=pixels(p,now);
+        for(int y=0;y<8 && same;y++){
+            const int a=table+((o[2]&128)?7-y:y),low=mm6_view_chr(a),high=mm6_view_chr(a+8);
+            for(int x=0;x<8;x++){
+                const int bit=(o[2]&64)?x:7-x,v=((low>>bit)&1)|(((high>>bit)&1)<<1),is=shown[y*8+x];
+                if(p->colors[0]!=FACE && is<4 && is!=v){same=0;break;}               /* (over 3: more colours than the console's tile has, and pixels it has not) */
+                px[y*8+x]=(uint8_t)(is>3?is:is?64|p->colors[is]:0);
+            }
+        }
+        if(same)return 1;
+    }
+    return 0;
+}
+/* The same for an item while there is no list (he is not in the stage yet, or gone), and for the letter of a W- or M-tank, which is no
+ * object's sprite (owner 255, mm6_tanks.c; with both on the screen the M's is right here only): the console's sprite o alone. */
+int mm6_sprites_item(int owner,const uint8_t *o,uint8_t px[64]){
+    const int letter=owner==255 && o[1]==0x9E && !(o[2]&3) && mm6_tanks_on_screen();
+    if(o[0]>=239 || (!letter && (owner<1 || owner>22)))return 0;
+    Part p={.y=(uint8_t)(o[0]+1),.owner=(uint8_t)owner,.attr=o[2],.tile=o[1]};
+    for(int i=1;i<4;i++)p.colors[i]=R(0x370+(p.attr&3)*4+i)&63;
+    const uint8_t *other=letter?mm6_tanks_letter(o[3],o[0]):NULL;
+    p.colors[0]=LIVE;if(!letter)item(&p);else if(mm6_proto_item_colors(p.colors))p.colors[0]=ITEM;
+    if(!mine(&p) && !other)return 0;
+    if(!mine(&p) && !R(0x48))for(int i=1;i<4;i++)p.colors[i]=cyc_render_palette(16+i)&63;
+    uint8_t now[64];const uint8_t *shown=pixels(&p,now);
+    if(other){for(int i=0;i<64;i++)now[i]=(uint8_t)((other[i>>3]>>(7-(i&7))&1)|(other[8+(i>>3)]>>(7-(i&7))&1)<<1);shown=now;}
+    for(int i=0;i<64;i++)px[i]=(uint8_t)(shown[i]>3?shown[i]:shown[i]?64|p.colors[shown[i]]:0);
+    return 1;
 }
 void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *body,int replace,const uint8_t *opaque,uint8_t *claimed,int limited,const uint8_t *hud_lines,int hud_parts){
     if(!mm6_sprites_ready())return;int drawn=0,emitted=hud_parts;uint16_t lines[240]={0};
@@ -193,7 +267,7 @@ static int valid(const uint8_t *in,int len){
     static Frame frames[2];memcpy(frames,in,sizeof frames);
     for(int i=0;i<2;i++){
         const Frame *f=&frames[i];if(memcmp(f->magic,"M6S2",4) || f->count>PART_CAP || f->valid>1 || f->world>1)return 0;
-        for(int j=0;j<f->count;j++){const Part *p=&f->parts[j];if(p->owner>22 || p->y>=240)return 0;if(p->colors[0]>LIVE)return 0;for(int k=1;k<4;k++)if(p->colors[k]>63)return 0;for(int k=0;k<64;k++)if(p->pixels[k]>3)return 0;}
+        for(int j=0;j<f->count;j++){const Part *p=&f->parts[j];if(p->owner>22 || p->y>=240)return 0;if(p->colors[0]>LIVE)return 0;for(int k=1;k<4;k++)if(p->colors[k]>63)return 0;for(int k=0;k<64;k++)if(p->pixels[k]>3 && ((p->colors[0]!=OWN && p->colors[0]!=FACE) || p->pixels[k]<64 || p->pixels[k]>127))return 0;}
     }
     return 1;
 }

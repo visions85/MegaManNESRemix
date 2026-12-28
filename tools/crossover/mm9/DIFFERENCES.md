@@ -24,7 +24,8 @@ more.
 | While a room change scrolls, nothing is in front of the sprites | limit |
 | A room is one 16 px row taller: the top row repeats the room above | limit |
 | Colours are the NES ones that look nearest in this renderer (one table for MM9 and MM10, `mm6_select_mm9_color`: their files hold an NES palette whose hues are half a step off ours; user, 2026-12-22: MM9 to match MM10), at most four background palettes in view; where a room needs a fifth, a few cells take the nearest other palette (list below) | limit |
-| Enemies that share a room may share a sprite colour row, so some have colours not their own: Magma 10 cases, Hornet 8, Plug 9, Jewel 6, Tornado 4, Splash 4, Galaxy 0 | limit |
+| Enemies that share a room may share one of the console's sprite colour rows (Magma 10 cases, Hornet 8, Plug 9, Jewel 6, Tornado 4, Splash 4, Galaxy 0). The picture has their own colours all the same: "Extra colours" in `MM9_STAGES.md` | limit, not seen in the picture |
+| Mets, birds, plasma balls and the cannons' small parts take a sprite colour row while no enemy in view needs it (`WISH`, `wish_colours` in `mm6_enemies9x.c`; issue 25), else MM6's skin colour; the picture has their own colours in both cases | limit, not seen in the picture |
 | More than 8 sprites on a line flicker (the NO FLICKER option stops it) | limit |
 | At most 14 objects at once (enemies, shots and moving parts together); what does not fit is not made | limit |
 | One hit box per enemy, where MM9 uses several | choice |
@@ -104,7 +105,7 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Wily 1 | Boss: its shots are not drawn into a black hole, and no weapon destroys them (in MM9 two can) | choice |
 | Wily 1 | Boss: weapons of MM1-6 roll a ball by the strength of their hit on an enemy; only the buster hurts a totem itself | choice |
 | Wily 1 | The storm's lightning goes on from room to room; MM9 starts it again in a new zone | choice |
-| Wily 1, 2 | Wily 1 has 3 cases, Wily 2 has 6, of enemies that share a sprite colour row. The row takes the colours of whoever is in view; with both in view one has the other's | limit |
+| Wily 1, 2 | Wily 1 has 3 cases, Wily 2 has 6, of enemies that share a sprite colour row. The row takes the colours of whoever is in view; with both in view the picture has each in its own ("Extra colours" in `MM9_STAGES.md`) | limit, not seen in the picture |
 | Wily 1 | Lava across a room moves in 8 px steps (MM9: 4.75 px a frame) and is drawn only where the background is empty | limit |
 | Wily 1 | Lava across a room: the warning light blinks off where MM9's turns another colour; no small effect near Mega Man when he is just above or below hot lava | choice |
 | Wily 1 | Lava turned to stone blinks in the lava's colours in its last second; MM9's two colours there were not compared | choice |
@@ -157,7 +158,7 @@ Not known differences, but nobody has compared them yet:
 |---|---|
 | Chosen for each stage: picking a stage (or the castle) on the MM9 page asks normal, Hero or Superhero and shows which are cleared; MM9 asks once, when a game begins | choice |
 | One save holds all three versions: each has its own cleared stages, castle progress and placed energy tanks; weapons and screws are shared. A boss beaten in any version shows as beaten on the page and gives its weapon; the castle opens when all eight are beaten, in any mix of versions | choice |
-| Enemies of two kinds that share a sprite colour row are more frequent: colour clashes a stage (normal / Hero / Superhero): Magma 10 / 23 / 28, Hornet 8 / 23 / 18, Galaxy 0 / 3 / 7, Tornado 4 / 4 / 7, Jewel 6 / 8 / 25, Splash 4 / 5 / 5, Plug 9 / 8 / 9, Concrete 0 / 6 / 6 | limit |
+| Enemies of two kinds that share a sprite colour row are more frequent: colour clashes a stage (normal / Hero / Superhero): Magma 10 / 23 / 28, Hornet 8 / 23 / 18, Galaxy 0 / 3 / 7, Tornado 4 / 4 / 7, Jewel 6 / 8 / 25, Splash 4 / 5 / 5, Plug 9 / 8 / 9, Concrete 0 / 6 / 6. The picture has their own colours all the same | limit, not seen in the picture |
 | Superhero, Wily 2: it has more placements than MM6's 128 a stage, so fish, mines and saucers that stand exactly above each other come in together, and come back together | limit |
 
 ## Special stage (Fake Man)
@@ -166,7 +167,7 @@ Not known differences, but nobody has compared them yet:
 |---|---|
 | He is on the stage select's SPECIAL page, beside the boss rematch room, grey until all eight bosses and the castle are beaten in every MM9 version installed. In MM9 it is a paid extra, not tied to the three modes | choice |
 | The corridor on pages 25-21 scrolls freely both ways; MM9 has gates there that only let him through one way | choice |
-| Two pairs of sprite banks; two enemies that share a sprite colour row have one's colours when both are in view | limit |
+| Two pairs of sprite banks | limit |
 | Fake Man: two of his blues are MM6 palette colours picked to look nearest to MM9's | limit |
 | Weapons of MM1-6 of Jewel Satellite's kind (as for Plug Man) do 3 to him too | choice |
 | No boss intro screen before the stage | not checked |
@@ -258,6 +259,7 @@ Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_prot
 | His held charge does not silence the music's pulse 2 and noise, as MM9's effect rule does; no charge does in any stage (user, 2026-12-26: `../STAGE_SOUNDS.md`) | choice |
 | His charge times and shot sizes are MM6's (MM9: buster full at $60, hit boxes 6×6 / 8×8 / 16×8) | choice |
 | He has MM6's Jet form from the start (the pause menu offers it; MM6 ties it to one of its Robot Masters). MM9 gives him his Proto Jet; MM6's Jet is the nearest, drawn with his head on MM6's Jet armour | choice |
+| Items are in his colours, and the 1-UP has his face (issue 27, 2026-12-28): MM10's way and picture (`../mm10/BASS.md`); what MM9 does was not checked | choice |
 | With Proto Man chosen, the MM9 page has no version menu: its stages start in the normal version (Hero / Superhero are chosen as Mega Man) | choice |
 | Hero / Superhero and the special stage play as Mega Man even when Proto Man is chosen, as MM9 (character 0 there); their records are one set, shared by all: the same | — |
 | Endless Attack is open to Proto Man and Bass too, each with his own best count (user, 2026-12-23); MM9 plays it as Mega Man only | choice |

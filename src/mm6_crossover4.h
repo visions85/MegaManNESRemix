@@ -47,6 +47,7 @@ const uint8_t *mm6x4_chr(int s);
 const uint8_t *mm6x4_palette(int s);
 /* MM6 teleport-in first floor test Y (3F:E092) for a restart page of stage s. */
 uint8_t mm6x4_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
+int mm6x4_start_x(int s, int page);         /* the x he comes down at on a page, 0 MM6's $80 */
 
 void mm6x4_frame(int k);                   /* per frame while crossover stage k (16-23, [S4] 55-62) is chosen */
 /* [S4] MM4 stage s's sections as converted (first MM4 screen, screens; 0 = not converted), and the

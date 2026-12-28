@@ -31,6 +31,13 @@ other castles do), and the card stands in for that map (`mm6_megal_on_map`, `_on
 Once MM6's own eight are beaten, MM6 puts Mr. X's icon into the select's centre cell and draws no face there. That took this page's picture off the screen, and it had
 covered the centre of the special stages' and ENDLESS pages (its SUPER sign) before: `mm6_select.c` (`icon_kept`, `centre_ids`, the face in `inject_sprites`).
 
+The page plays MM2's castle theme (`k_sel_track`) and fills a widescreen picture itself (`mm6_select_whole`: no MM6 frame at its sides).
+
+### Extra colours
+
+MM9's and MM10's enemies have all their own colours, in a run as in their own stages: "Extra colours" in `mm9/MM9_STAGES.md`. (The first
+version, 2026-12-28, was for Megalopolis runs only, on the user's word; later that day the user wanted it in all of MM9 and MM10.)
+
 Save version 31: file bytes 257-391, 15 for each character and difficulty. Savestate record "mm6.megal".
 
 ## QA

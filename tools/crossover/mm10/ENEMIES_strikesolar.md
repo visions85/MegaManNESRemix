@@ -30,7 +30,7 @@ The vents (32 x 24 px, 12 sprites each) would take all sprites of their lines. `
 install; their colours are exactly the metal's BG row. Only the fire inside an open vent and the flames are sprites. The stage has five parts of 256 blocks for that
 (splits 4, 12, 18, 21) and 235 of 256 BG tiles.
 
-Colours: launchers and separators have sprite row 2, sunflowers and flames row 3. With a sunflower in view the flames are orange / yellow instead of red / orange.
+Colours: launchers and separators have sprite row 2, sunflowers and flames row 3. With a sunflower in view the cartridge's flames are orange / yellow instead of red / orange; the picture has them right ("Extra colours", `../mm9/MM9_STAGES.md`).
 
 Not tested: either stage from start to finish; the Commando Bomb itself (not a weapon yet).
 
