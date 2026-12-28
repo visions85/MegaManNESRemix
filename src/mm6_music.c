@@ -472,14 +472,16 @@ static int fx_data(const Driver *d, uint8_t id)          /* where effect id's da
 /* is the driver, reading at `at`, in effect id's data (up to the next effect's)? */
 static int fx_reads(const Driver *d, int at, uint8_t id) { return at > fx_data(d, id) && at <= fx_data(d, (uint8_t)(id + 1)); }
 /* [HUM] Does the effect on this driver leave the music whole (lo / hi: where the driver reads it, $D0/$D1, MM1 and MM2 $F0/$F1)?
- * The hum of a charge does, and a blocked shot's clink (issue 19). MM4's full charge is $27, which a killed enemy plays too:
+ * The hum of a charge does, a blocked shot's clink (issue 19) and an explosion (issue 30: Bomb Man's bombs go off five times
+ * each; MM2 has none of its own, it is the hit). MM4's full charge is $27, which a killed enemy plays too:
  * only while one charges (hum_frame). */
 static int spares_music(const Driver *d, uint8_t lo, uint8_t hi)
 {
-    static const uint8_t k_clink[GAMES + 1] = {0x2D, 0x19, 0x2B, 0x1E, 0x1D, 0x27}, k_hum[GAMES + 1] = {0, 0, 0x22, 0x22, 0, 0x29};
+    static const uint8_t k_clink[GAMES + 1] = {0x2D, 0x19, 0x2B, 0x1E, 0x1D, 0x27}, k_hum[GAMES + 1] = {0, 0, 0x22, 0x22, 0, 0x29},
+        k_blast[GAMES + 1] = {0, 0x32, 0x28, 0x2C, 0x12, 0x36};
     const int at = lo | hi << 8, g = (int)(d - k_drv);
-    const uint8_t ids[3] = {k_clink[g], k_hum[g], g == 2 && X.hum == 4 ? 0x27 : 0};
-    for (int i = 0; i < 3 && at; ++i) if (ids[i] && fx_reads(d, at, ids[i])) return 1;
+    const uint8_t ids[4] = {k_clink[g], k_hum[g], k_blast[g], g == 2 && X.hum == 4 ? 0x27 : 0};
+    for (int i = 0; i < 4 && at; ++i) if (ids[i] && fx_reads(d, at, ids[i])) return 1;
     return 0;
 }
 static int nes_spares_music(const Nes *n) { return spares_music(&k_drv[n->game], n->shadow[0x10], n->shadow[0x11]); }
@@ -549,6 +551,19 @@ static const struct { uint8_t mm6, se[5]; } k_nes_se[] = {
     {0x3C, {NONE, 0x3B, 0x1F, 0x1E, 0x3A}},   /* into water (MM1: no sound) */
 };
 static uint32_t s_big_frame = ~0u;                    /* the frame of the last charged shot: its $23 comes after its $28 */
+/* A bar's tick in MM1 ($18), and MM2's ($28) for an energy item, is two tones, 8 frames, asked for every 8th frame (05:$947F, F:$F3B1;
+ * 0E:$8315). MM6 asks at each unit, every 4: only the first tone was heard, over and over, then once both: two sounds for one
+ * item (issue 30). MM2's boss bars and the other games ask every 4 frames, as MM6. 1 = not now. */
+static uint32_t s_tick_frame = ~0u;
+static int tick_waits(int game)
+{
+    const int who = R(0x8F) < 23 ? R(0x3A0 + R(0x8F)) : 0;                    /* the object that fills it */
+    const int item = who == 0x38 || who == 0x39 || who == 0x49 || who == 0x4A;
+    if (game != 1 && !(game == 2 && item)) return 0;
+    if ((uint32_t)cyc_ring_frame - s_tick_frame < 8) return 1;
+    s_tick_frame = (uint32_t)cyc_ring_frame;
+    return 0;
+}
 /* 1 = played (or silent) as game's own */
 int mm6_music_game_sound(int game, uint8_t id)
 {
@@ -558,6 +573,7 @@ int mm6_music_game_sound(int game, uint8_t id)
         uint8_t se = k_nes_se[i].se[game - 1];
         if (id == 0x26 && game == 1 && (!(R(0x3E5) & 0x7F) || R(0x4B4) || R(0x4CB) >= 0xF0)) se = 0x31;   /* Mega Man's own */
         if (!se) return 0;
+        if (id == 0x31 && tick_waits(game)) return 1;
         return se == NONE ? 1 : mm6_music_fx(game, se);
     }
     return 0;
@@ -945,7 +961,7 @@ static int call_driver(Nes *n, const Driver *d, uint8_t cmd, int has_cmd)
     return 1;
 }
 /* The music's channels that no effect holds (MM6's in $CF: bit 0 pulse 1, 1 pulse 2, 2 triangle, 3 noise, the voice's own
- * order). [HUM] A charging hum and a clink take none. */
+ * order). [HUM] A charging hum, a clink and an explosion take none. */
 static uint8_t audible(void)
 {
     uint8_t m = (uint8_t)(0x1F & ~mm6_music9_channels());                                    /* [MM9] an MM9 effect (Concrete Shot) too */
@@ -1469,4 +1485,5 @@ NES_MOD_CONSTRUCTOR(keep_mm6_music)
 {
     MM6_KEEP("music.select-page", s_sel_open);
     MM6_KEEP("music.big-shot", s_big_frame);
+    MM6_KEEP("music.bar-tick", s_tick_frame);
 }

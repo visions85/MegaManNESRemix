@@ -70,8 +70,16 @@ static int authored(uint16_t address){
     if(mm6_coop_independent() && !mm6_coop_scene_locked() && !in_views(a.x,24)){S.seen[r.y]=0;return 1;}
     return S.seen[r.y]==1;
 }
-static int reset(uint16_t address){
-    (void)address;if(!cyc_mod_isolated())memset(S.seen,0,sizeof S.seen);return 0;
+static int reset(uint16_t address){(void)address;if(!cyc_mod_isolated())memset(S.seen,0,sizeof S.seen);return 0;}
+/* 3E:D6F1 takes every object away. The ways into another room call it (3E:D71C-D86E: up, down, right, left, through a door), and
+ * scripts do, with him staying where he is: the boss fight's (3F:FA3D) in the arena. */
+int mm6_wide_room_change(void){
+    CycModRegs r;cyc_mod_regs(&r);
+    const int from=R(0x100|(uint8_t)(r.s+1))|(R(0x100|(uint8_t)(r.s+2))<<8);
+    return from>=0xD71C && from<0xD880;
+}
+static int room(uint16_t address){                              /* none is in place any more (issue 31) */
+    return mm6_wide_room_change()?reset(address):0;
 }
 static int cull(uint16_t address){
     (void)address;if(!mm6_wide_active() || cyc_mod_isolated())return 0;
@@ -112,7 +120,7 @@ void mm6_wide_views_changed(void){
     int active=s_on || mm6_coop_independent();
     nes_mod_set_function_hook_enabled("mm6.wide.spawn",active);nes_mod_set_function_hook_enabled("mm6.wide.cull",active);
     nes_mod_set_function_hook_enabled("mm6.wide.emitter",active);nes_mod_set_function_hook_enabled("mm6.wide.authored",active);
-    nes_mod_set_function_hook_enabled("mm6.wide.reset",active);nes_mod_set_function_hook_enabled("mm6.wide.touch",active);
+    nes_mod_set_function_hook_enabled("mm6.wide.reset",active);nes_mod_set_function_hook_enabled("mm6.wide.room",active);nes_mod_set_function_hook_enabled("mm6.wide.touch",active);
 }
 void mm6_wide_set(int enabled){
     if(s_on!=(enabled!=0))memset(S.seen,0,sizeof S.seen);
@@ -130,6 +138,7 @@ void mm6_wide_register(void){
     nes_mod_register_function_entry_plugin("mm6.wide.spawn",0x8120,spawn);nes_mod_register_function_entry_plugin("mm6.wide.cull",0xE4A5,cull);
     nes_mod_register_function_entry_plugin("mm6.wide.emitter",0xE2A9,emitter);
     nes_mod_register_function_entry_plugin("mm6.wide.authored",0x81A7,authored);nes_mod_register_function_entry_plugin("mm6.wide.reset",0x8032,reset);
+    nes_mod_register_function_entry_plugin("mm6.wide.room",0xD6F1,room);
     nes_mod_register_function_entry_plugin("mm6.wide.touch",0xF726,far_apart);
     nes_mod_register_savestate_hook("mm6.wide",get,set);nes_mod_register_savestate_validator("mm6.wide",valid);
 }

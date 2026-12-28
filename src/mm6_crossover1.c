@@ -744,19 +744,20 @@ static void room_sprites(int s, int screen)
 }
 
 /* MM1 flashes the boss room as he comes in (05:$9318: palette_timer = 72; palette_tick 7:$D60A): every 8 frames the room's
- * colours and the stage's second set (its table + 32) change places, the second set first. */
+ * colours and the stage's second set (its table + 32) change places, the second set first. again: the colours were just set
+ * anew (the fight's script does it on the way), so the set of the moment is put back at once, not at the next change. */
 static uint8_t s_flash;                         /* frames of it done */
 NES_MOD_CONSTRUCTOR(keep_room_flash) { MM6_KEEP("x1.room-flash", s_flash); }
-static void room_flash(int s, int page, int boss)
+static void room_flash(int s, int page, int boss, int again)
 {
     enum { FLASH = 72 };
     const int bp = boss_page(s);
     if (page != bp) { s_flash = 0; return; }
     if (s_flash > FLASH || (!s_flash && (R(0x046F) != bp || R(0xF9) != 0 || R(0x03A0) != 0x04))) return;
     const int t = FLASH - s_flash++;
-    if (t & 7) return;
+    if (t & 7 && !again) return;
     for (int i = 0; i < 16; ++i)
-        put_bg(i, t & 8 ? m1(BK(s), 0x8CC0u + (unsigned)i) & 0x3F : boss ? s_boss_pal[s][i] : s_pal[s][i]);
+        put_bg(i, (t + 7) & 8 ? m1(BK(s), 0x8CC0u + (unsigned)i) & 0x3F : boss ? s_boss_pal[s][i] : s_pal[s][i]);
     W(0x46, 1);
 }
 
@@ -772,7 +773,7 @@ void mm6x1_frame(int k)
     if (page >= L->pages) return;
     beam_column(s, page);
     int room = L->section[page], screen = (uint8_t)L->screen[page];
-    int boss = s < 6 && page > s_rooms[s].door1;   /* past door 1: the boss BG palette (MM1 05:$9F0D); [S1] none on Wily */
+    int again = 0, boss = s < 6 && page > s_rooms[s].door1;   /* past door 1: the boss BG palette (MM1 05:$9F0D); [S1] none on Wily */
     if (!s_rt.valid || s_rt.stage != s || !pal_shown()) {
         /* a palette reload in play (the weapon menu) keeps the gimmicks; a (re)start clears them */
         Rt keep = s_rt;
@@ -785,6 +786,7 @@ void mm6x1_frame(int k)
         for (int i = 0; i < 16; ++i) put_bg(i, boss ? s_boss_pal[s][i] : s_pal[s][i]);
         room_sprites(s, screen);
         W(0x46, 1);
+        again = 1;
     }
     if (room != s_rt.room) {
         room_sprites(s, screen); s_rt.room = (uint8_t)room;
@@ -807,7 +809,7 @@ void mm6x1_frame(int k)
         s_rt.boss_pal = 1;
         W(0x46, 1);
     }
-    if (s < 6) room_flash(s, page, boss);     /* (the castle's too in MM1; here its bosses set the room's colours as they start) */
+    if (s < 6) room_flash(s, page, boss, again);     /* (the castle's too in MM1; here its bosses set the room's colours as they start) */
     /* Fire Man's lava (palette cycler $32, fixed $F3BD, alive while the camera is
      * before screen $0F): every 8 frames BG row 3 colours 1-3 from $F3F2 + 2..0 */
     if (s == 3 && screen < 0x0F && !(++s_rt.tick & 7)) {

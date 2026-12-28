@@ -288,6 +288,12 @@ length = 8
 crc32 = 0xD2CCBEBB
 
 [[mod_function_hook]]
+id = "mm6.wide.room"
+addr = 0xD6F1
+length = 8
+crc32 = 0x94CAE041
+
+[[mod_function_hook]]
 id = "mm6.wide.touch"
 addr = 0xF726
 length = 8
@@ -586,6 +592,18 @@ id = "mm6.enemy.ai"
 addr = 0xE482
 length = 8
 crc32 = 0x36C53FAD
+
+[[mod_function_hook]]
+id = "mm6.enemy.burst"
+addr = 0xED4C
+length = 8
+crc32 = 0xE60E4620
+
+[[mod_function_hook]]
+id = "mm6.enemy.room"
+addr = 0xD6F1
+length = 8
+crc32 = 0x94CAE041
 
 [[mod_function_hook]]
 id = "mm6.enemy.chr"
