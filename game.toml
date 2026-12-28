@@ -1383,6 +1383,13 @@ addr = 0xE40E
 length = 8
 crc32 = 0x9F3F81CB
 
+# [MM9] [MM10] the stage's moving colours, in MM6's NMI before its uploads (src/mm6_crossover9.c on_nmi9)
+[[mod_function_hook]]
+id = "mm6.mm9.palette"
+addr = 0xC02E
+length = 8
+crc32 = 0x7B8E9CD9
+
 [[mod_function_hook]]
 id = "mm6.mm9.up"
 addr = 0xD60E

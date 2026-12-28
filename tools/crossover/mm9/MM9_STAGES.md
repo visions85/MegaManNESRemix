@@ -205,8 +205,12 @@ and the rules). Not a 2A03: MM9 plays short sampled pulse / triangle loops and d
   backdrops, $802778A4: clear, two steps, night, storm); Plug's lights are out in rooms x 8-17, y 2-3 ($800A1860); Wily 1's sky goes
   with the room (`k_zone`, map $80279CAC / $8027D2D1, $800A2060): evening, red, night, lightning.
 - The palette of a set is r7 / $20 at the stage handler's call of $800BB4E8.
-- Trap: MM6's NMI sends graphics ($84, 3E:C79C) only in a frame without a palette upload ($46). One of Galaxy's sets has new colours in
-  every frame, so a restart waited forever on a black screen. The clock stands still while $84 is not 0: keep it so.
+- Fake Man (set 0, palette 4, $800A31D8) and Endless Attack (sets 0 and 1, palettes 3 and 6, $800A2F74) just run; they stood still until 2026-12-27.
+- The colours go to the PPU by `on_nmi9` (hook `mm6.mm9.palette`, 3E:C02E), never by MM6's `$46`. `$46` sends all 32 in some 750 cycles, so a full room
+  lost a frame now and then; and MM6 sends graphics ($84, 3E:C79C) only in frames without it: with Galaxy's grid, new in every frame, a restart waited
+  forever on a black screen.
+- Rooms with more than four palettes: the one with the fewest cells takes another's colours (`fit_palettes`, `MM6X_LAYOUT=1` lists them). From Fake Man's stage
+  on, a still wall takes a moving row's colours only when no still one is nearer. `MM6X_DEBUG=1` lists the pages each cycle moves.
 - Front: `mm6x9_front(x, y)` says whether an 8 x 8 part is over cells with $200. `on_part9` (hooks `mm6.mm9.front0-3`, where MM6 has
   just written a sprite part) sets the NES's priority bit; the no-flicker and wide views ask the same function.
 - No flicker: the sprites are read before `mm6_en9x_dma` gives them real tiles, so `mm6_en9x_vtile` looks the tile up. Without it
@@ -274,7 +278,7 @@ the game's or in `dlc/05_00000005`. All needed to play, and checked by hash; in 
 - **Rooms**: `k_route[12]` in `src/mm6_crossover9.c`. Pages 13-14 have shutters like the boss corridor's; page 12 has the flower's hatch (as Hornet Man's page 10).
   Four mini-bosses; pages 14, 16 and 18 stay shut until theirs is beaten.
 - **Sprites**: 20 kinds do not fit one bank pair, so this stage has two (`PAIRS`, `StageSprites.pair`) and each kind says which is its own.
-- **The same in all three modes**: one set of placements, tanks keep key 88. Its file has a colour-cycle table, but no zone starts it, so nothing is missing there.
+- **The same in all three modes**: one set of placements, tanks keep key 88. Its file's one colour cycle runs all over the stage ($800A31D8; an earlier note here said that nothing starts it, which was wrong).
 - **Fake Man** (`ai_fake`, `src/mm6_masters9x.h`): 28 hp, body and shots 4. He walks; B starts his round: hop back and 2 low shots, long jump and 2 aimed shots, jump and 2 level
   shots, then he reloads. Damage row: id $0E, so row 12 of $80274588 (row = id - 2, **13 words a row**: buster 1 / 2 / 3, Magma, Hornet, Hole, Jewel, Tornado, Trident, Plug,
   Concrete, charged Magma, one unknown): Jewel Satellite 3, full charge 3, else 1. His shot is the common pellet (set 0 frame 25).

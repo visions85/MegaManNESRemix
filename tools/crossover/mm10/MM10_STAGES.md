@@ -91,6 +91,40 @@ frames of the Wii game: the ground's shade 8B7300 is NES $18, which this program
 enemies, so where three kinds meet some take another's colours; `MM6X_DEBUG=1` lists them: spiders on pages 2, 13-15, 17, 18; cannon 6, 14;
 seesaw 6, 7, 14, 15, 18, 19; propeller gunner 7-9, 20, 21.
 
+### Moving colours
+
+Until 2026-12-27 (issue 17) everything that moves by its colours stood still in MM10's stages: belts, water, rain, snow, sand, lava, lamps, circuits. Files and code are
+MM9's (`../mm9/MM9_STAGES.md`, "Moving colours"): sections 4 and 5 of stNN.bin, and which palette a set colours is r7 / $20 at the stage handler's call of $80070D24
+(id r3 = $8000 | set << 8, sequence r4). The table is `k_cycle` in `src/mm6_crossover9.c`. Set -> palette:
+
+| Stage (handler) | Sets |
+|---|---|
+| Pump | 0 -> 2, 1 -> 3 |
+| Chill | 0 -> 1, 1 -> 3 |
+| Commando | 0 -> 2 |
+| Sheep | 0 -> 0 |
+| Nitro | 0 -> 2, 1 -> 3 |
+| Solar $8005C858 | 0 -> 0, 1 -> 1, 2 -> 2, 3 -> 3 (belts), 4 -> 6 |
+| Wily 1 $800EA868 | 0 -> 4, 1 -> 3, 2 -> 7 (the Archives' light) |
+| Wily 2 $800ED47C | 0 -> 3, 1 -> 1 (belts) |
+| Wily 3 $800EF21C | 0 -> 2, 1 -> 3, 2 -> 4 |
+| Wily 4 $801092A0 | 0 -> 0, 1 -> 1, 2 -> 2, 3 -> 3, 4 -> 4, 5 -> 5 |
+| Wily 5 $801090A8 | 0 -> 0 |
+| Enker $800FDB28 | 0 -> 1 (belts) |
+| Punk $801001A8 | 0 -> 3, 1 -> 2, 2 -> 4, 3 -> 5 |
+| Ballade $801007E4 | 0 -> 4 (belts) |
+| Endless Attack $8011B858 | 0 -> 5, 1 -> 8 (belts), 2 -> 9, 3 -> 10, 4 -> 1, 5 -> 11, 6 -> 12, 7 -> 0 (table $8067B4F0) |
+
+Blade and Strike have none. Belts: three greens going round, 6 frames each (their palette's white is never seen). All just run, but:
+
+- **Wily 1, set 2**: an Archive's room is dark until it wakes ($8010FE10 sets the state 0, 1, 2 at 0, 10 and 20 frames; `mm6_c10_archive_light`), then stays lit.
+- **Wily 4, sets 0-3**, only in the eight lights' room and the one after it: black for 60 frames after he comes in, then the light comes up; the big screen
+  (set 1) shows sequence 1 meanwhile, then sequence 0. A restart there finds it lit.
+
+A belt keeps its colour row where a room has more than four palettes (`CY_BELT`): Ballade's page 9 had gold belts before, two Endless Attack segments blue or brown ones. Something
+else gives way: the blinds on Ballade's page 10 are dark purple, not dark red; one column (5 cells) on Punk's page 11 is green (MM10: purple; before: red); the
+4-cell ice box on Wily 2's page 0 is orange (MM10: blue; before: green); spikes in Endless Attack's segments 13 and 24 have other colours.
+
 ### The Fort
 
 Decoded from the centre's record $802F5C50 (init $800B9460, run $800B9698) and its parts' record $802F5E88 (class 2 index $12:

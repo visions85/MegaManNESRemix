@@ -705,6 +705,15 @@ static void ai_archive10(Obj *o)
     }
     if (m[ARM_COL]) { ar_draw_picture(k, page, k_ar_form[v][m[ARM_COL] - 1], m[ARM_SHOW]); if (++m[ARM_SHOW] >= 6 + 14 * 17) m[ARM_SHOW] = 6; }
 }
+/* the light of its room ($8010FE10): dark until it wakes, a step after 10 and 20 frames, then on (palette cycle 2 of st09; mm6_crossover9.c) */
+int mm6_c10_archive_light(int page)
+{
+    const uint8_t *m = sram();
+    if (page != ARC_PAGE0 && page != ARC_PAGE1 && page != ARC_PAGE2) return 2;
+    if (m[ARM_DONE] >> ar_no(page) & 1) return 2;
+    if (m[ARM_ON] != 1) return 0;
+    return ar_phase() != ARX_FILL || R(O_TIMER + 8) >= 20 ? 2 : R(O_TIMER + 8) / 10;
+}
 /* once a frame in the stage: an Archive that is on has the stage RAM (1); a restart ends its fight and puts all three back */
 static int tick_archive10(int k)
 {

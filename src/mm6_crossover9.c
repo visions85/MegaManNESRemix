@@ -676,10 +676,105 @@ static int cells_of(uint8_t pal9[16][16], int q)
     for (int i = 0; i < 15 * 16; ++i) n += pal9[i >> 4][i & 15] == q;
     return n;
 }
+/* ---- moving colours ------------------------------------------------------------- */
+/* MM9 moves its water, lava and lights with palette cycles. Sections 4 and 5 of stNN.bin: u32 offsets, a set each.
+ * - 4, the colours: u8 frames, first and last colour, 0; then the frames' colours (u16 as the palettes').
+ * - 5, when: u16 offsets (from the set), a sequence each, of u8 frame, u8 ticks; ticks $FE starts again, $FF stays.
+ * Which palette a set colours is in the DOL (the stages' handlers $8009F900-$800A3300, call $800BB4E8). Splash Woman's third set
+ * has no such call. Four sets do not simply run:
+ * - DEPTH (Splash Woman's water, map $802785BC): the frame is the room's depth;
+ * - STORM (Tornado Man's clouds, zone map $802775F8): the sequence goes with the sky: clear, storm, night;
+ * - LIGHTS (Plug Man, $800A1860): out in the rooms x 8-17, y 2-3 of the grid: sequence 0 on, 2 going out, 1 out, 3 coming on;
+ * - ZONE (Wily 1's sky, map $80279CAC / $8027D2D1, $800A2060): the sequence goes with the room: darker on the way up, then a storm.
+ * [MM10] The same files; the handlers $8005C858-$801092A0 call $80070D24 (Endless Attack's $8011B858: palettes from the table $8067B4F0).
+ * BELT: the green belts, a cycle of three greens, 6 frames each; it runs as others do, but keeps its row where a room has too many
+ * palettes (fit_palettes). Not simply running:
+ * - ARCHIVE (Wily 1, $8010FE10): a Weapons Archive's room is dark until it wakes, then lit in three steps (mm6_c10_archive.h);
+ * - WAKE and EIGHT (Wily 4, $801092A0): the eight lights' room is black for a second, then its light comes on; the lights flash alone
+ *   meanwhile (sequence 1), then go round (0). Not after a restart there: it is lit at once. */
+enum { CY_RUN, CY_DEPTH, CY_STORM, CY_LIGHTS, CY_ZONE, CY_ARCHIVE, CY_WAKE, CY_EIGHT, CY_BELT };
+typedef struct { uint8_t stage, set, pal, kind; } CycleAt;
+static const CycleAt k_cycle[] = {
+    {0, 0, 2, CY_RUN}, {0, 1, 4, CY_RUN}, {2, 0, 2, CY_RUN}, {2, 1, 3, CY_RUN}, {2, 2, 4, CY_RUN}, {3, 0, 4, CY_RUN}, {3, 1, 1, CY_RUN},
+    {3, 2, 2, CY_STORM}, {3, 3, 5, CY_RUN}, {4, 0, 0, CY_RUN}, {4, 1, 2, CY_RUN}, {5, 0, 0, CY_RUN}, {5, 1, 2, CY_DEPTH}, {6, 0, 3, CY_RUN},
+    {6, 1, 4, CY_RUN}, {6, 2, 0, CY_LIGHTS}, {6, 3, 1, CY_LIGHTS}, {6, 4, 2, CY_LIGHTS}, {7, 0, 4, CY_RUN}, {7, 1, 5, CY_RUN},
+    {8, 0, 5, CY_RUN}, {8, 1, 4, CY_RUN}, {8, 2, 1, CY_ZONE}, {9, 0, 0, CY_RUN}, {9, 1, 3, CY_RUN}, {10, 0, 0, CY_RUN}, {10, 1, 1, CY_RUN},
+    {10, 2, 3, CY_RUN}, {11, 0, 0, CY_RUN}, {11, 1, 5, CY_RUN}, {11, 2, 1, CY_RUN}, {11, 3, 3, CY_RUN}, {11, 4, 7, CY_RUN},
+    {SPECIAL, 0, 4, CY_RUN}, {END9, 0, 3, CY_RUN}, {END9, 1, 6, CY_RUN},                      /* Fake Man; Endless Attack, all of it */
+    {MM10 + 1, 0, 2, CY_RUN}, {MM10 + 1, 1, 3, CY_RUN}, {MM10 + 2, 0, 1, CY_RUN}, {MM10 + 2, 1, 3, CY_RUN}, {MM10 + 3, 0, 2, CY_RUN},
+    {MM10 + 4, 0, 0, CY_RUN}, {MM10 + 6, 0, 2, CY_RUN}, {MM10 + 6, 1, 3, CY_RUN},
+    {MM10 + 7, 0, 0, CY_RUN}, {MM10 + 7, 1, 1, CY_RUN}, {MM10 + 7, 2, 2, CY_RUN}, {MM10 + 7, 3, 3, CY_BELT}, {MM10 + 7, 4, 6, CY_RUN},
+    {MM10 + 8, 0, 4, CY_RUN}, {MM10 + 8, 1, 3, CY_RUN}, {MM10 + 8, 2, 7, CY_ARCHIVE},
+    {MM10 + 9, 0, 3, CY_RUN}, {MM10 + 9, 1, 1, CY_BELT}, {MM10 + 10, 0, 2, CY_RUN}, {MM10 + 10, 1, 3, CY_RUN}, {MM10 + 10, 2, 4, CY_RUN},
+    {MM10 + 11, 0, 0, CY_WAKE}, {MM10 + 11, 1, 1, CY_EIGHT}, {MM10 + 11, 2, 2, CY_WAKE}, {MM10 + 11, 3, 3, CY_WAKE},
+    {MM10 + 11, 4, 4, CY_RUN}, {MM10 + 11, 5, 5, CY_RUN}, {MM10 + 12, 0, 0, CY_RUN},
+    {MM10 + 13, 0, 1, CY_BELT}, {MM10 + 14, 0, 3, CY_RUN}, {MM10 + 14, 1, 2, CY_RUN}, {MM10 + 14, 2, 4, CY_RUN}, {MM10 + 14, 3, 5, CY_RUN},
+    {MM10 + 15, 0, 4, CY_BELT},                                                               /* Enker, Punk, Ballade; Endless Attack: */
+    {END10, 0, 5, CY_RUN}, {END10, 1, 8, CY_BELT}, {END10, 2, 9, CY_RUN}, {END10, 3, 10, CY_RUN}, {END10, 4, 1, CY_RUN},
+    {END10, 5, 11, CY_RUN}, {END10, 6, 12, CY_RUN}, {END10, 7, 0, CY_RUN},
+};
+static const uint8_t k_zone[24] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
+enum { NCYCLE = sizeof k_cycle / sizeof k_cycle[0], FADE_OUT = 2, FADE_IN = 3 };
+enum { W4_LIGHTS = 6, W4_AFTER = 7, W4_DARK = 60, W4_LIT = 200 };   /* Wily 4's two rooms; frames */
+/* the stage in k_cycle: an Endless Attack's segments are one stage there */
+static int cycle_stage(int s) { return s >= END9 && s < END9 + MM6X_END9_STAGES ? END9 : IS_END10(s) ? END10 : s; }
+typedef struct { uint8_t ok, frames, first, last; const uint8_t *colour, *seq, *end; } Cycle;
+static Cycle s_cycle[NCYCLE];
+static void build_cycles(int s)
+{
+    uint32_t n4, n5;
+    const uint8_t *c4 = section(s, 4, &n4), *c5 = section(s, 5, &n5);
+    for (int i = 0; i < NCYCLE; ++i) {
+        const unsigned at = 4u * k_cycle[i].set;
+        Cycle *c = &s_cycle[i];
+        if (k_cycle[i].stage != cycle_stage(s)) continue;
+        memset(c, 0, sizeof *c);
+        if (!c4 || !c5 || at + 4 > n4 || at + 4 > n5) continue;
+        uint32_t a = be32(c4 + at), b = be32(c5 + at);
+        if (a + 4 > n4 || b + 2 > n5) continue;
+        c->frames = c4[a]; c->first = c4[a + 1]; c->last = c4[a + 2];
+        c->colour = c4 + a + 4; c->seq = c5 + b; c->end = c5 + n5;
+        c->ok = c->first <= c->last && a + 4 + 2u * c->frames * (c->last - c->first + 1u) <= n4;
+        if (!c->ok) fprintf(stderr, "[crossover] MM%s stage %d: palette cycle %d not usable\n", s < MM10 ? "9" : "10", s < MM10 ? s + 1 : s - MM10 + 1, k_cycle[i].set);
+    }
+}
+/* does cycle n move stage colour src (palette << 4 | colour)? its colour in frame f */
+static int in_cycle(int n, int src) { return src != 0xFF && src >> 4 == k_cycle[n].pal && (src & 15) >= s_cycle[n].first && (src & 15) <= s_cycle[n].last; }
+static unsigned cycle_colour(int n, int f, int src)
+{
+    const Cycle *c = &s_cycle[n];
+    return be16(c->colour + 2 * (f * (c->last - c->first + 1) + (src & 15) - c->first));
+}
+static int moves(int s, int pal)                         /* 1: palette pal has a cycle, 2: it is the belts' */
+{
+    for (int i = 0; i < NCYCLE; ++i) if (k_cycle[i].stage == cycle_stage(s) && k_cycle[i].pal == pal && s_cycle[i].ok) return k_cycle[i].kind == CY_BELT ? 2 : 1;
+    return 0;
+}
+/* how far palette q's colours are from palette bq's; one that moves (and bq does not): in its farthest frame, so a still wall takes still colours if any are as near.
+ * used: the places in the file's palette that the blocks have (bits). MM9's stages and castle, done by eye before this: the plain sum */
+static int pal_dist(int s, const uint16_t colour[NPAL][4], const uint8_t source[NPAL][4], unsigned used, int bq, int q)
+{
+    int d = 0;
+    for (int i = 1; s < SPECIAL && i < 4; ++i) d += mm9_dist(colour[bq][i], colour[q][i]);
+    for (int i = 1; s >= SPECIAL && i < 4; ++i) {
+        if (source[bq][i] == 0xFF || !(used >> (source[bq][i] & 15) & 1)) continue;
+        int most = mm9_dist(colour[bq][i], colour[q][i]);
+        for (int n = 0; n < NCYCLE && !moves(s, bq); ++n) {
+            if (k_cycle[n].stage != cycle_stage(s) || !s_cycle[n].ok || !in_cycle(n, source[q][i])) continue;
+            for (int f = 0; f < s_cycle[n].frames; ++f) {
+                const int far = mm9_dist(colour[bq][i], cycle_colour(n, f, source[q][i]));
+                if (far > most) most = far;
+            }
+        }
+        d += most;
+    }
+    return d;
+}
 /* Rows per page: one row per palette for the whole stage when that works, else a palette keeps its row only while it is in
  * view from page to page (always possible with at most four palettes in each pair of neighbouring pages). Some pairs have five:
- * the palette with the fewest cells in the pair gives them to the nearest other one of its page. */
-static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_PAGES][16][16], const uint16_t colour[NPAL][4], int8_t row[M4_MAX_PAGES][NPAL])
+ * the palette with the fewest cells in the pair (a belt's last of all) gives them to the nearest other one of its page. */
+static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_PAGES][16][16], const uint16_t used9[M4_MAX_PAGES][16][16], const uint16_t colour[NPAL][4], const uint8_t source[NPAL][4],
+                        int8_t row[M4_MAX_PAGES][NPAL])
 {
     const int pages = s_lay[s].pages;
     int8_t one[NPAL];
@@ -690,7 +785,7 @@ static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_
             int bq = -1, bn = 0;
             for (int q = 0; q < NPAL; ++q) {
                 if (!(pair >> q & 1)) continue;
-                int n = cells_of(pal9[bp], q) + cells_of(pal9[np], q);
+                int n = cells_of(pal9[bp], q) + cells_of(pal9[np], q) + (moves(s, q) == 2 ? 1000 : 0);
                 if (bq < 0 || n < bn) { bq = q; bn = n; }
             }
             for (int p = bp; p <= np; p += np - bp) {
@@ -698,10 +793,11 @@ static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_
                 unsigned from = need[p] & ~(1u << bq);
                 if (!from) from = pair & ~(1u << bq);
                 int to = -1, best = 0;
+                unsigned used = 0;
+                for (int i = 0; i < 15 * 16; ++i) if (pal9[p][i >> 4][i & 15] == bq) used |= used9[p][i >> 4][i & 15];
                 for (int q = 0; q < NPAL; ++q) {
                     if (!(from >> q & 1)) continue;
-                    int d = 0;
-                    for (int i = 1; i < 4; ++i) d += mm9_dist(colour[bq][i], colour[q][i]);
+                    const int d = pal_dist(s, colour, source, used, bq, q);
                     if (to < 0 || d < best) { to = q; best = d; }
                 }
                 if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM9 stage %d page %d: %d cells of palette %d shown in palette %d\n", s + 1, p, cells_of(pal9[p], bq), bq, to);
@@ -768,6 +864,21 @@ static void build_palettes(int s, unsigned backdrop, const uint16_t need[M4_MAX_
             }
             s_src[s][p][r * 4] = 0xFF;
         }
+}
+/* MM6X_DEBUG=1: the pages whose colours each cycle moves (how many of a row's); one with none is worth a look */
+static void list_cycles(int s)
+{
+    for (int i = 0; i < NCYCLE; ++i) {
+        const Cycle *c = &s_cycle[i];
+        if (k_cycle[i].stage != cycle_stage(s) || !c->ok) continue;
+        fprintf(stderr, "[crossover] stage index %d, colour cycle %d, palette %d, pages:", s, k_cycle[i].set, k_cycle[i].pal);
+        for (int p = 0; p < s_lay[s].pages; ++p) {
+            int n = 0;
+            for (int q = 0; q < 16; ++q) n += s_own[s][p] >> (q >> 2) & 1 && in_cycle(i, s_src[s][p][q]);
+            if (n) fprintf(stderr, " %d(%d)", p, n);
+        }
+        fprintf(stderr, "\n");
+    }
 }
 
 static uint16_t s_breaks[M4_MAX_PAGES][16];             /* Hornet Man's placed blocks, a bit per cell */
@@ -1116,7 +1227,6 @@ static void build_vents(int s)
     if (full) fprintf(stderr, "[crossover] MM10 stage %d: no room for all the flame vents' tiles\n", s - MM10 + 1);
 }
 
-static void build_cycles(int s);
 static uint8_t s_taken9;                                 /* [E9] (bits 8-15: numbers given to groups in this stage) */
 static int groups(int s, unsigned q, unsigned none, const uint8_t *pals, unsigned npals, const uint16_t in_pal[NPAL], uint8_t pal9[M4_MAX_PAGES][16][16],
                   const uint16_t used9[M4_MAX_PAGES][16][16], uint8_t slot[NPAL][16], uint16_t colour[NPAL][4], uint8_t source[NPAL][4])
@@ -1491,9 +1601,10 @@ static int build_stage(int s)
     }
     s_ntiles[s] = ntiles;
     int8_t row[M4_MAX_PAGES][NPAL];
-    if (!fit_palettes(s, need, pal9, colour, row)) return nofit(s, __LINE__);
-    build_palettes(s, npals ? be16(pals) : 0, need, colour, source, row);
     build_cycles(s);
+    if (!fit_palettes(s, need, pal9, used9, colour, source, row)) return nofit(s, __LINE__);
+    build_palettes(s, npals ? be16(pals) : 0, need, colour, source, row);
+    if (getenv("MM6X_DEBUG")) list_cycles(s);
     for (int p = 0; p < r->pages; ++p)
         for (int y = 0; y < 16; ++y)
             for (int x = 0; x < 16; ++x) {
@@ -1529,7 +1640,7 @@ static int build_stage(int s)
     }
     return 1;
 }
-static const char *const k_front_hook[4] = {"mm6.mm9.front0", "mm6.mm9.front1", "mm6.mm9.front2", "mm6.mm9.front3"};
+static const char *const k_front_hook[5] = {"mm6.mm9.front0", "mm6.mm9.front1", "mm6.mm9.front2", "mm6.mm9.front3", "mm6.mm9.palette"};
 int mm6x9_build(void)
 {
     int any = 0;
@@ -1539,7 +1650,7 @@ int mm6x9_build(void)
         if (s_file[s] && !s_have[s]) fprintf(stderr, "[crossover] MM%d stage %d: layout does not fit MM6\n", s >= MM10 ? 10 : 9, s >= MM10 ? s - MM10 + 1 : s + 1);
         any |= s_have[s];
     }
-    for (int i = 0; i < 4; ++i) nes_mod_set_function_hook_enabled(k_front_hook[i], any);
+    for (int i = 0; i < 5; ++i) nes_mod_set_function_hook_enabled(k_front_hook[i], any);
     return any;
 }
 
@@ -1561,53 +1672,13 @@ uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
     return 0x70;
 }
 
-/* ---- moving colours ------------------------------------------------------------- */
-/* MM9 moves its water, lava and lights with palette cycles. Sections 4 and 5 of stNN.bin: u32 offsets, a set each.
- * - 4, the colours: u8 frames, first and last colour, 0; then the frames' colours (u16 as the palettes').
- * - 5, when: u16 offsets (from the set), a sequence each, of u8 frame, u8 ticks; ticks $FE starts again, $FF stays.
- * Which palette a set colours is in the DOL (the stages' handlers $8009F900-$800A3300, call $800BB4E8). Splash Woman's third set
- * has no such call. Four sets do not simply run:
- * - DEPTH (Splash Woman's water, map $802785BC): the frame is the room's depth;
- * - STORM (Tornado Man's clouds, zone map $802775F8): the sequence goes with the sky: clear, storm, night;
- * - LIGHTS (Plug Man, $800A1860): out in the rooms x 8-17, y 2-3 of the grid: sequence 0 on, 2 going out, 1 out, 3 coming on;
- * - ZONE (Wily 1's sky, map $80279CAC / $8027D2D1, $800A2060): the sequence goes with the room: darker on the way up, then a storm. */
-enum { CY_RUN, CY_DEPTH, CY_STORM, CY_LIGHTS, CY_ZONE };
-typedef struct { uint8_t stage, set, pal, kind; } CycleAt;
-static const CycleAt k_cycle[] = {
-    {0, 0, 2, CY_RUN}, {0, 1, 4, CY_RUN}, {2, 0, 2, CY_RUN}, {2, 1, 3, CY_RUN}, {2, 2, 4, CY_RUN}, {3, 0, 4, CY_RUN}, {3, 1, 1, CY_RUN},
-    {3, 2, 2, CY_STORM}, {3, 3, 5, CY_RUN}, {4, 0, 0, CY_RUN}, {4, 1, 2, CY_RUN}, {5, 0, 0, CY_RUN}, {5, 1, 2, CY_DEPTH}, {6, 0, 3, CY_RUN},
-    {6, 1, 4, CY_RUN}, {6, 2, 0, CY_LIGHTS}, {6, 3, 1, CY_LIGHTS}, {6, 4, 2, CY_LIGHTS}, {7, 0, 4, CY_RUN}, {7, 1, 5, CY_RUN},
-    {8, 0, 5, CY_RUN}, {8, 1, 4, CY_RUN}, {8, 2, 1, CY_ZONE}, {9, 0, 0, CY_RUN}, {9, 1, 3, CY_RUN}, {10, 0, 0, CY_RUN}, {10, 1, 1, CY_RUN},
-    {10, 2, 3, CY_RUN}, {11, 0, 0, CY_RUN}, {11, 1, 5, CY_RUN}, {11, 2, 1, CY_RUN}, {11, 3, 3, CY_RUN}, {11, 4, 7, CY_RUN},
-};
-static const uint8_t k_zone[24] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
-enum { NCYCLE = sizeof k_cycle / sizeof k_cycle[0], FADE_OUT = 2, FADE_IN = 3 };
-typedef struct { uint8_t ok, frames, first, last; const uint8_t *colour, *seq, *end; } Cycle;
-static Cycle s_cycle[NCYCLE];
+/* ---- moving colours: the clocks ------------------------------------------------- */
 static const uint8_t k_depth[M4_MAX_PAGES] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2, 1, 1, 1};
 /* Tornado Man's skies ($802778A4; 5-5-5): clear, two steps to night, night, storm. A change goes through those between. */
 enum { SKY_CLEAR = 0, SKY_NIGHT = 3, SKY_STORM = 4, SKY_STEP = 16 };
 static const uint16_t k_sky[5] = {0x01DD, 0x2013, 0x0CEB, 0x0000, 0x0CEB};
 static struct { uint16_t t, lights_t; uint8_t stage, page, lights, sky, sky_t, pad; } A = {.stage = 0xFF};
 
-static void build_cycles(int s)
-{
-    uint32_t n4, n5;
-    const uint8_t *c4 = section(s, 4, &n4), *c5 = section(s, 5, &n5);
-    for (int i = 0; i < NCYCLE; ++i) {
-        const unsigned at = 4u * k_cycle[i].set;
-        Cycle *c = &s_cycle[i];
-        if (k_cycle[i].stage != s) continue;
-        memset(c, 0, sizeof *c);
-        if (!c4 || !c5 || at + 4 > n4 || at + 4 > n5) continue;
-        uint32_t a = be32(c4 + at), b = be32(c5 + at);
-        if (a + 4 > n4 || b + 2 > n5) continue;
-        c->frames = c4[a]; c->first = c4[a + 1]; c->last = c4[a + 2];
-        c->colour = c4 + a + 4; c->seq = c5 + b; c->end = c5 + n5;
-        c->ok = c->first <= c->last && a + 4 + 2u * c->frames * (c->last - c->first + 1u) <= n4;
-        if (!c->ok) fprintf(stderr, "[crossover] MM9 stage %d: palette cycle %d not usable\n", s + 1, k_cycle[i].set);
-    }
-}
 /* the frame of sequence q at time t; *over = it has come to its end and stays */
 static int cycle_frame(const Cycle *c, int q, unsigned t, int *over)
 {
@@ -1632,11 +1703,9 @@ static int dark(int page) { const RoomAt r = k_route[6].at[page]; return r.x >= 
 static void cycles_step(int s, int page)
 {
     const int jump = A.stage != s || abs(page - A.page) > 1;
-    if (A.stage != s) A.t = 0;
+    if (A.stage != s) { A.t = 0; if (s == MM10 + 11) A.lights = 0; }
     A.stage = (uint8_t)s; A.page = (uint8_t)page;
-    /* MM6's NMI sends graphics ($84 rows left, 3E:C79C) only in frames without a palette upload ($46). Galaxy Man's grid has new
-     * colours in every frame: a restart waited for its graphics forever. So the clock stands still while there are any. */
-    if (!R(0x84)) ++A.t;
+    ++A.t;
     if (s == 3) {
         const int to = sky_of(page);
         if (jump || A.sky > SKY_STORM) { A.sky = (uint8_t)to; A.sky_t = 0; }
@@ -1653,6 +1722,27 @@ static void cycles_step(int s, int page)
             if (over) { A.lights = A.lights == FADE_OUT; A.lights_t = 0; }
         }
     }
+    if (s == MM10 + 11) {                       /* lights: he came from the room below; lights_t: since then (page 0 for some frames in between) */
+        if (page == W4_LIGHTS - 1) { A.lights = 1; A.lights_t = 0; }
+        else if (page >= W4_LIGHTS && !A.lights) A.lights_t = W4_LIT;
+        else if (page >= W4_LIGHTS && A.lights_t < W4_LIT) ++A.lights_t;
+    }
+}
+/* the frame of cycle n on this page now; -1: the page's own colours */
+static int cycle_now(int n, int page)
+{
+    const Cycle *c = &s_cycle[n];
+    int over;
+    switch (k_cycle[n].kind) {
+    case CY_DEPTH: return k_depth[page];
+    case CY_STORM: return cycle_frame(c, A.sky == SKY_CLEAR || A.sky == 1 ? 0 : A.sky == SKY_STORM ? 1 : 2, A.t, &over);
+    case CY_LIGHTS: return cycle_frame(c, A.lights, A.lights_t, &over);
+    case CY_ZONE: return cycle_frame(c, page < 24 ? k_zone[page] : 0, A.t, &over);
+    case CY_ARCHIVE: return mm6_c10_archive_light(page);
+    case CY_WAKE: return page == W4_LIGHTS || page == W4_AFTER ? cycle_frame(c, 0, A.lights_t, &over) : -1;
+    case CY_EIGHT: return page != W4_LIGHTS && page != W4_AFTER ? -1 : A.lights_t <= W4_DARK ? cycle_frame(c, 1, A.lights_t, &over) : cycle_frame(c, 0, A.t, &over);
+    default: return cycle_frame(c, 0, A.t, &over);
+    }
 }
 /* the 16 BG colours of the page now */
 static void page_colours(int s, int page, uint8_t out[16])
@@ -1661,15 +1751,12 @@ static void page_colours(int s, int page, uint8_t out[16])
     if (s == 3) for (int i = 0; i < 16; i += 4) out[i] = bg_color((unsigned)k_sky[A.sky] << 1);
     for (int n = 0; n < NCYCLE; ++n) {
         const Cycle *c = &s_cycle[n];
-        if (k_cycle[n].stage != s || !c->ok) continue;
-        int over, f = k_cycle[n].kind == CY_DEPTH ? k_depth[page] : k_cycle[n].kind == CY_STORM ? cycle_frame(c, A.sky == SKY_CLEAR || A.sky == 1 ? 0 : A.sky == SKY_STORM ? 1 : 2, A.t, &over) :
-                      k_cycle[n].kind == CY_LIGHTS ? cycle_frame(c, A.lights, A.lights_t, &over) :
-                      cycle_frame(c, k_cycle[n].kind == CY_ZONE && page < 24 ? k_zone[page] : 0, A.t, &over);
-        if (f >= c->frames) continue;
+        if (k_cycle[n].stage != cycle_stage(s) || !c->ok) continue;
+        const int f = cycle_now(n, page);
+        if (f < 0 || f >= c->frames) continue;
         for (int i = 0; i < 16; ++i) {
-            const int src = s_src[s][page][i], k = src & 15;
-            if (src == 0xFF || src >> 4 != k_cycle[n].pal || k < c->first || k > c->last) continue;
-            out[i] = bg_color(be16(c->colour + 2 * (f * (c->last - c->first + 1) + k - c->first)));
+            const int src = s_src[s][page][i];
+            if (in_cycle(n, src)) out[i] = bg_color(cycle_colour(n, f, src));
         }
     }
 }
@@ -1728,10 +1815,30 @@ static int on_part9(uint16_t addr)
     if (R(0x0200 + o) < 0xF0 && mm6x9_front((R(0x57) << 8 | R(0x56)) + R(0x0203 + o), R(0x0200 + o) + 1)) W(0x0202 + o, R(0x0202 + o) | 0x20);
     return 0;
 }
+/* The BG colours of mm6x9_frame go straight to the PPU in MM6's NMI (3E:C02E, before its own uploads). MM6's way ($46) sends all 32 in some 750 cycles;
+ * with colours that move every few frames that made a full room lose a frame now and then. And it sends graphics ($84 rows left, 3E:C79C) only in
+ * frames without $46: a restart in Galaxy Man's stage, whose grid changes every frame, waited for them forever. So these colours never set $46. */
+static uint8_t s_due;
+static int on_nmi9(uint16_t addr)
+{
+    (void)addr;
+    if (!s_due || cyc_mod_isolated()) return 0;
+    s_due = 0;
+    if (mm6x_x9_stage(mm6_crossover_current()) < 0) return 0;
+    cyc_mod_io_write(0x2006, 0x3F); cyc_mod_io_write(0x2006, 0);
+    for (int i = 0; i < 16; ++i) {                       /* as 3E:C6B3: less the fade's level $48 */
+        const int v = R(0x0360 + i) - R(0x48);
+        cyc_mod_io_write(0x2007, (uint8_t)(v < 0 ? 0x0F : v));
+    }
+    cyc_mod_io_write(0x2006, 0x3F);
+    for (int i = 0; i < 3; ++i) cyc_mod_io_write(0x2006, 0);
+    return 0;
+}
 void mm6x9_register(void)
 {
     static const uint16_t at[4] = {0xE349, 0xE387, 0xE3C6, 0xE40E};
     for (int i = 0; i < 4; ++i) nes_mod_register_function_entry_plugin(k_front_hook[i], at[i], on_part9);
+    nes_mod_register_function_entry_plugin(k_front_hook[4], 0xC02E, on_nmi9);
     nes_mod_register_savestate_hook("mm6.mm9.colours", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.mm9.colours", ss_valid);
 }
@@ -1755,8 +1862,8 @@ void mm6x9_frame(int k)
     s_lent_page = -1;
     for (int i = 0; i < 16; ++i)
         if (!(left >> (i >> 2) & 1 && i & 3) && (R(0x0360 + i) & 0x3F) != now[i]) { W(0x0360 + i, now[i]); changed = 1; }
-    if (R(0x0370) != now[0]) { W(0x0370, now[0]); changed = 1; }   /* MM6 uploads it after the BG's */
-    if (changed) W(0x46, 1);
+    if (R(0x0370) != now[0]) { W(0x0370, now[0]); changed = 1; }   /* (the same place in the PPU) */
+    if (changed) s_due = 1;
     /* checkpoints: MM6 restarts at $0684 (0 = the stage start) */
     for (int cp = 0; cp < 2; ++cp)
         if (page == L->cp_trigger[cp] && R(0x0684) < L->cp_start[cp]) { W(0x0684, L->cp_start[cp]); W(0x0685, 0); W(0x0686, 0); }
@@ -1766,4 +1873,5 @@ NES_MOD_CONSTRUCTOR(keep_mm6_crossover9)
 {
     MM6_KEEP("x9.lent-page", s_lent_page);
     MM6_KEEP("x9.lent-rows", s_lent);
+    MM6_KEEP("x9.colours-due", s_due);
 }

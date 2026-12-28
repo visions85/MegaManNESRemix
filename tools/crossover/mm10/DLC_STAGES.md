@@ -28,7 +28,7 @@ Branch `crossover/mm10-dlc` (from main 940a520). Bosses: `BOSS_enker.md`, `BOSS_
 - Ice in MM10 stages that also have belts (Solar, Wily 2, Endless): MM6's tile remap turned ice into another type, so nobody could land on it (Chill Man's arena). One more slot byte
   (`mm6_crossover.c`: $3E:DB34 = T_ICE).
 - MM6 allows 64 overridden ROM reads per stage; MM10 stages went over, which lost the last boss colour (Blade Man's bar is white now). Only bytes that differ use one.
-- The belts of Enker's (pages 2, 12, 13, 22, 23) and Ballade's stage (pages 6-9) did nothing until 2026-12-27 (issue 15): see "Belts" in `../HANDOFF.md`.
+- The belts of Enker's (pages 2, 12, 13, 22, 23) and Ballade's stage (pages 6-9) did nothing until 2026-12-27 (issue 15): see "Belts" in `../HANDOFF.md`. That they also move to the eye (issue 17): "Moving colours" in `MM10_STAGES.md`.
 - MM10's soldier that jumps on the spot (01020001) and Chill's bird from the right (01022400) are only in these stages.
 
 ## Checked (2026-12-23)

@@ -2250,6 +2250,12 @@ The user's list; Flame Man's oil and Magma Man's lava were left out by choice.
 - **Fire Man's pillars** freeze for Concrete Shot, Chill Spike and Blizzard Attack too (`cold_weapon` in `src/mm6_gimmick1.c`).
 - QA: `MM6_CRASH_TRACE=1` (walls), `MM6_CELL_TRACE=1` (ice, boxes).
 
+## Save states (F7) and the cartridge image
+
+The engine refuses a state whose cartridge image is another ("save state of another program"), and stages, colour rows and patches are part of that image. So a
+change to stage data makes every older F7 state useless, in all stages: it happened between 0.98.1 and 0.98.2, and again with issue 17 (after 0.98.5). Saved
+games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes.
+
 ## Belts (issue 15, 2026-12-27)
 - A stage's belts work only with MM6's tile remap row 2 (slot byte 34, `install_all` in `mm6_crossover.c`). The stages were listed by hand, and Enker's,
   Ballade's, MM5's Dark Man 2, Wily 1 and Wily 2 were not in the list: no belt moved him, and on a left belt (raw type 9, MM6's foreground in row 0) he was
