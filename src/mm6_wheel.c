@@ -1,8 +1,12 @@
 /* The weapon wheel (issue 29, user 2026-12-28 "build it like the mock-up").
  *
- * The right stick, pushed one of eight ways, takes that favorite in hand at once; the game does not pause. While it is held a
- * wheel stands around him: the eight icons in grey, the chosen one in its weapon's colours and framed, its name over it. The stick's click is
- * the Mega Buster, the left stick's a favorite tool and, again, the weapon he had before. On the keyboard 1-8, 0 and 9.
+ * The right stick, pushed one of eight ways, opens the wheel around him and the action stands still (user, 2026-12-28; before,
+ * the game went on): the eight icons in grey, the one the stick points at in its weapon's colours and framed, its name over it.
+ * Let go, he has that weapon and the game goes on. The stick's click is the Mega Buster, the left stick's a favorite tool and,
+ * again, the weapon he had before. On the keyboard 1-8, 0 and 9.
+ *
+ * Standing still: mm6_host.c holds MM6's stage loop at its top (3E:CD52), as the pause menu holds it from within: no object, no
+ * scrolling, the sprites sent again as they are; the music goes on.
  *
  * Favorites are chosen in the pause menu: the stick pushed (or the left one clicked, for the tool) with the cursor on a
  * weapon. One that is on the wheel already changes places. A blue arrow beside the icon shows its place, a blue ring the
@@ -10,7 +14,7 @@
  *
  * Everything here is the player's own, not the game's: the favorites are in the settings file, a line for each save slot
  * ("favorites 1 x5 m3 - ..", x = a crossover weapon's number, m = MM6's own menu cell; the ninth is the tool), the wheel is
- * drawn over the finished picture. Nothing is in the savestates but the weapon to go back to (mm6_host.c). Online the engine
+ * drawn over the finished picture. The stick's state and the weapon to go back to are in the savestates (mm6_host.c). Online the engine
  * sends none of these buttons, so nothing here moves.
  *
  * Tools may stand on the wheel too, if he puts them there. */
@@ -29,76 +33,66 @@
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 enum { SFX = 0xDC, SFX_OK = 0x33, SFX_NO = 0x38,
        SETTLE = 3,              /* frames a direction must stand before it counts: a push to a corner passes its neighbour */
-       AWAY = 6,                /* frames he may be busy before the wheel goes */
-       LINGER = 14,             /* frames the wheel stays after the stick is let go */
+       AWAY = 15,               /* (as a direction) dealt with: nothing before the stick is let go */
        NOTHING = 0 };
 
 typedef struct { uint8_t place[MM6_WHEEL_PLACES], tool; } Favorites;          /* mm6_weapons.c's menu entries, 0 none */
 static Favorites s_fav[MM6_SAVE_SLOTS + 1];
 static int s_unsaved;
-typedef struct {
-    uint8_t dir, frames, done;           /* the place held (1-8), for how long, dealt with */
-    uint8_t keys;                        /* the tool's and the buster's bits before */
-    uint8_t away, late;                  /* frames he cannot switch: a jump has one; a click in them waits */
-    uint8_t shown, chosen;               /* frames left to draw it; the place it points at */
-    uint8_t has[MM6_WHEEL_PLACES];       /* mm6_weapons_entry_has: 0 not his (now), 1 empty, 2 */
-} Wheel;
-static Wheel s_wheel[2];
+static uint8_t s_shown[2];               /* the place each one's wheel points at, 0: no wheel (from the state mm6_host.c keeps) */
+static int s_show = 1;                   /* 0: open, but the game is not held yet (mm6_host.c) */
+static uint8_t s_has[2][MM6_WHEEL_PLACES];                /* mm6_weapons_entry_has: 0 not his (now), 1 empty, 2 */
 typedef struct { int16_t x, y; } Place;
 static Place s_made[2], s_at[2];       /* where the sprites are being made with them (from the camera), and where the picture has them */
 
 static Favorites *mine(void) { const int n = mm6_save_slot(); return &s_fav[n >= 1 && n <= MM6_SAVE_SLOTS ? n : 1]; }
 static int any_place(const Favorites *f) { for (int i = 0; i < MM6_WHEEL_PLACES; ++i) if (f->place[i]) return 1; return 0; }
-void mm6_wheel_power(void) { memset(s_wheel, 0, sizeof s_wheel); }
+void mm6_wheel_power(void) { memset(s_shown, 0, sizeof s_shown); memset(s_has, 0, sizeof s_has); }
 
 /* ---- the buttons ---- */
-/* the place that is meant now, 0 none: after it stood for SETTLE frames, or when it is let go sooner */
-static int held(Wheel *w, unsigned bits)
+static int anything(int seat) { for (int i = 0; i < MM6_WHEEL_PLACES; ++i) if (s_has[seat & 1][i]) return 1; return 0; }
+static int direction(unsigned bits) { for (int k = 0; k < MM6_WHEEL_PLACES; ++k) if (bits >> k & 1) return k + 1; return 0; }
+/* *wheel: the wish (bits 0-3), frames (4-5), the clicks' last bits (6-7); *held: the direction (0-3), the place the wheel shows
+ * (4-7, 0: it is closed). A direction counts after SETTLE frames; until the first one has, the place just follows the stick. */
+void mm6_wheel_play(int seat, uint8_t *wheel, uint8_t *held, unsigned bits, int ready)
 {
-    int d = 0, was = 0;
-    for (int k = 0; k < MM6_WHEEL_PLACES && !d; ++k) if (bits >> k & 1) d = k + 1;
-    if (d != w->dir) {
-        if (!d && !w->done && w->frames < SETTLE) was = w->dir;
-        w->dir = (uint8_t)d; w->frames = 0; w->done = 0;
-    }
-    if (!d) return was;
-    if (w->frames < SETTLE) ++w->frames;
-    return w->frames >= SETTLE && !w->done ? d : 0;
-}
-static int clicked(Wheel *w, unsigned bits)
-{
-    const unsigned now = bits >> MM6_WHEEL_PLACES & 3, fresh = now & ~w->keys;
-    w->keys = (uint8_t)now;
-    return fresh & 1 ? MM6_WHEEL_TOOL : fresh & 2 ? MM6_WHEEL_BUSTER : 0;
-}
-int mm6_wheel_play(int seat, unsigned bits, int ready)
-{
-    Wheel *w = &s_wheel[seat & 1];
-    int click = clicked(w, bits);
+    const unsigned now = bits >> MM6_WHEEL_PLACES & 3;
+    unsigned wish = *wheel & 15u, frames = *wheel >> 4 & 3, keys = *wheel >> 6, dir = *held & 15u, pick = *held >> 4;
+    const int d = pick || anything(seat) ? direction(bits) : 0;              /* no weapon yet: no wheel, no pause */
     if (!ready) {
-        if (click) w->late = (uint8_t)click;
-        if (w->away < AWAY) ++w->away; else w->dir = w->frames = w->done = w->shown = w->late = 0;
-        return 0;
+        keys &= now;                                                         /* (a click waits for a jump's one frame) */
+        if (pick || dir == AWAY) dir = d ? AWAY : 0; else dir = 0;           /* open, and something came: not again before he lets go */
+        pick = frames = 0;
+    } else {
+        const unsigned fresh = now & ~keys;
+        keys = now;
+        if (fresh) { wish = fresh & 1 ? MM6_WHEEL_TOOL : MM6_WHEEL_BUSTER; dir = d ? AWAY : 0; pick = frames = 0; }
+        else if (!d) { if (pick) wish = pick; dir = pick = frames = 0; }     /* let go: that one */
+        else if (dir == AWAY) ;
+        else if (!pick || (pick == dir && frames < SETTLE && d != (int)dir)) { pick = dir = (unsigned)d; frames = 1; }
+        else if (d != (int)dir) { dir = (unsigned)d; frames = dir == pick ? SETTLE : 1; }
+        else if (frames < SETTLE && ++frames == SETTLE) pick = dir;
     }
-    if (!click) click = w->late;
-    w->away = w->late = 0;
-    const int place = held(w, bits);
-    if (w->dir) { w->chosen = w->dir; w->shown = LINGER; }
-    else if (w->shown) --w->shown;
-    return click ? click : place;
+    *wheel = (uint8_t)(wish | frames << 4 | keys << 6);
+    *held = (uint8_t)(dir | pick << 4);
+    s_shown[seat & 1] = (uint8_t)pick;
 }
-void mm6_wheel_done(int seat) { s_wheel[seat & 1].done = 1; }
 
 /* ---- the favorites ---- */
 static int on_wheel(const Favorites *f, int e) { for (int i = 0; i < MM6_WHEEL_PLACES; ++i) if (f->place[i] == e) return i + 1; return 0; }
-void mm6_wheel_menu(int seat, unsigned bits)
+void mm6_wheel_menu(int seat, uint8_t *wheel, uint8_t *held, unsigned bits)
 {
-    Wheel *w = &s_wheel[seat & 1];
     Favorites *f = mine();
-    const int click = clicked(w, bits), place = held(w, bits);
-    w->shown = 0;
-    if (place) w->done = 1;
-    if (click == MM6_WHEEL_BUSTER || (!click && !place) || mm6_net_locked()) return;
+    const unsigned now = bits >> MM6_WHEEL_PLACES & 3, fresh = now & ~(unsigned)(*wheel >> 6);
+    const int d = direction(bits), was = *held & 15;
+    int frames = *wheel >> 4 & 3, place = 0;
+    if (d != was) { if (!d && was != AWAY && frames < SETTLE) place = was; frames = 0; }
+    if (d && was != AWAY && frames < SETTLE && ++frames == SETTLE) place = d;
+    const int click = fresh & 1;
+    *wheel = (uint8_t)(frames << 4 | now << 6);
+    *held = (uint8_t)(d && (place || was == AWAY) ? AWAY : d);               /* (dealt with: he lets go first, in play too) */
+    s_shown[seat & 1] = 0;
+    if ((!click && !place) || mm6_net_locked()) return;
     const int e = mm6_weapons_menu_cursor();
     if (!e || (click ? !mm6_weapons_entry_tool(e) : e == mm6_weapons_entry_buster())) { W(SFX, SFX_NO); return; }
     if (click) f->tool = (uint8_t)e;
@@ -114,9 +108,8 @@ void mm6_wheel_menu(int seat, unsigned bits)
 void mm6_wheel_frame(int seat)
 {
     Favorites *f = mine();
-    Wheel *w = &s_wheel[seat & 1];
-    if (w->shown) for (int i = 0; i < MM6_WHEEL_PLACES; ++i) w->has[i] = (uint8_t)mm6_weapons_entry_has(f->place[i], NULL);
-    if (mm6_net_locked() || (!w->shown && (R(0xF3) & 31))) return;
+    for (int i = 0; i < MM6_WHEEL_PLACES; ++i) s_has[seat & 1][i] = (uint8_t)mm6_weapons_entry_has(f->place[i], NULL);
+    if (mm6_net_locked() || (R(0xF3) & 31)) return;
     for (int tools = 0; tools < 2; ++tools) {
         uint8_t list[80];
         const int n = mm6_weapons_entries(tools, list, sizeof list);
@@ -240,6 +233,7 @@ void mm6_wheel_made(int camera)
         s_made[p].y = (int16_t)mm6_coop_read(p, 0x04CB);
     }
 }
+void mm6_wheel_show(int on) { s_show = on; }
 void mm6_wheel_latch(void) { memcpy(s_at, s_made, sizeof s_at); }
 int mm6_wheel_paint(uint32_t *out, int width, int origin, int seat)
 {
@@ -247,8 +241,8 @@ int mm6_wheel_paint(uint32_t *out, int width, int origin, int seat)
     const Favorites *f = mine();
     int any = 0;
     for (int p = 0; p < 2; ++p) {
-        const Wheel *w = &s_wheel[p];
-        if (!w->shown || (seat >= 0 && seat != p) || !any_place(f)) continue;
+        const int chosen = s_shown[p];
+        if (!chosen || !s_show || (seat >= 0 && seat != p) || !any_place(f)) continue;
         any = 1;
         if (!out) continue;
         int cx = origin + s_at[p].x, cy = s_at[p].y;
@@ -258,10 +252,10 @@ int mm6_wheel_paint(uint32_t *out, int width, int origin, int seat)
         if (cy < ROOM + 4) cy = ROOM + 4;
         if (cy > 236 - ROOM) cy = 236 - ROOM;
         for (int i = 0; i < 2 * MM6_WHEEL_PLACES; ++i) {                     /* the chosen one last, over its neighbours */
-            const int k = i & 7, chosen = k + 1 == w->chosen;
-            if (chosen == (i >= MM6_WHEEL_PLACES)) icon(out, width, cx + at[k][0] - ICON / 2, cy + at[k][1] - ICON / 2, f->place[k], w->has[k], chosen);
+            const int k = i & 7, it = k + 1 == chosen;
+            if (it == (i >= MM6_WHEEL_PLACES)) icon(out, width, cx + at[k][0] - ICON / 2, cy + at[k][1] - ICON / 2, f->place[k], s_has[p][k], it);
         }
-        const int e = f->place[w->chosen - 1];
+        const int e = f->place[chosen - 1];
         if (e) words(out, width, cx, above ? cy - REACH - ICON / 2 - 16 : cy + REACH + ICON / 2 + 7, mm6_weapons_entry_name(e));
     }
     return any;

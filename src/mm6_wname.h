@@ -6,5 +6,6 @@ void mm6_wname_enable(int on);          /* with --weapon-cycle */
 void mm6_wname_show(const char *name);  /* up to 8 of A-Z 0-9 . and space; NULL hides */
 void mm6_wname_hide(void);
 void mm6_wname_fired(int seat);            /* co-op: he pressed B: his shot needs the tiles */
+int mm6_wname_clear(void);              /* both players' names down (the weapon wheel opens); 1: one is still on the picture */
 int mm6_wname_guest(uint8_t *out);        /* co-op: the other player's name (mm6_coop.c) */
 #endif

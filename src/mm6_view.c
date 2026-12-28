@@ -567,6 +567,10 @@ void mm6_view_overlay_end9(int on){if(!!(s_overlay&8)!=!!on)overlay(8,on);}   /*
 void mm6_view_overlay_wget(int on){if(!!(s_overlay&16)!=!!on)overlay(16,on);}   /* mm6_wget_bass.c */
 void mm6_view_overlay_megal(int on){if(!!(s_overlay&64)!=!!on)overlay(64,on);}   /* mm6_megal.c */
 void mm6_view_overlay_remix(int on){if(!!(s_overlay&32)!=!!on)overlay(32,on);}   /* mm6_remix.c */
+int mm6_view_player_drawn(void){                               /* he is in the sprites that were made last (not in a blink's dark half) */
+    for(int i=0;i<64;i++)if(s_build.owners[i]==0)return 1;
+    return 0;
+}
 void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}

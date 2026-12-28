@@ -655,6 +655,12 @@ length = 8
 crc32 = 0xB7183101
 
 [[mod_function_hook]]
+id = "mm6.controls.stage-loop"
+addr = 0xCD52
+length = 8
+crc32 = 0xF7A89FF0
+
+[[mod_function_hook]]
 id = "mm6.wpn.shot"
 addr = 0xE482
 length = 8
