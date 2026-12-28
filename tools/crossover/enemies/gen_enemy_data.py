@@ -574,8 +574,9 @@ MM1_SKIP = {"1B"}                                    # the death explosion: MM6'
 # children the research lists nowhere: Crazy Razy's legs $1E drop the $1A grenade (05:$B756);
 # MM1's damaging explosion $1B where an AI makes one (not the death: MM6's): the Bombombomb's
 # apex burst (ai_splitter 05:$AFB5), its falling fragments $26 and Razy's bursting legs $29
-# (breaker_explode 05:$B88A)
-MM1_EXTRA_CHILDREN = {"1E": ["1A"], "0D": ["1B"], "26": ["1B"], "29": ["1B"]}
+# (breaker_explode 05:$B88A); the Screw Bombers' shot $2D (05:$B391), which stages 0-2 do not list
+# (issue 18: Bomb Man's screens 0-6 never loaded its tile)
+MM1_EXTRA_CHILDREN = {"1E": ["1A"], "0D": ["1B"], "26": ["1B"], "29": ["1B"], "05": ["2D"], "16": ["2D"]}
 MM1_W = ("buster", "rolling_cutter", "ice_slasher", "hyper_bomb", "fire_storm", "thunder_beam", "super_arm")
 # MM6 weapon each MM1 boss is weak to, standing in for MM1's (Cut <- Super Arm ~ Knight Crusher,
 # Ice <- Thunder Beam ~ Centaur Flash, Bomb <- Fire Storm ~ Flame Blast, Fire <- Ice Slasher ~
