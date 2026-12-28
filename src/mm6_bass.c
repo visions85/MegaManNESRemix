@@ -318,7 +318,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
     b->weapon = R(0x699);
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = motion();
-    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 3 & 1)); b->right = 0; return; }   /* (MM6's climbing phase) */
+    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return; }   /* (MM6's climbing phase: 0, then 2) */
     b->pose = (uint8_t)mm6_shop_motion_frame(SET_BASS, m, m == S.motion ? S.tick : 0);
 }
 /* ---- [HAIR] Mega Man without his helmet: the shop's hairstyle, on in play -----------------------------------------
@@ -481,7 +481,7 @@ int mm6_hair_body(Mm6ProtoBody *b)
     b->weapon = R(0x699);
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = hair_motion();
-    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 3 & 1)); b->right = 0; return 1; }
+    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return 1; }
     const int f = mm6_shop_motion_frame(s_hair_set, m, m == H.motion ? H.tick : 0);
     b->pose = (uint8_t)(f >= 0 && f < HAIR_FRAMES ? f : 0);
     return 1;

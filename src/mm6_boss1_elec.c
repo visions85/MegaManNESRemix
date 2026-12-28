@@ -117,12 +117,21 @@ static int fire_pose(Obj *o, B1 *b)
     return b1_walk_tick(o, b) & EN1_LANDED;
 }
 
+/* $44, the pieces still flying: counted anew, as some can be blocked (Proto Man's shield) before the screen's edge */
+static int pieces(void)
+{
+    int n = 0;
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) n += b1_is_proj(s);
+    return n;
+}
+
 static void body(Obj *o)
 {
     if (en_boss_hits(o) == 2) return;
     B1 b;
     b1_load(o, &b, k_anims);
     if (!b.seq) { b.seq = 5; b.anim = A_IDLE; b.ctl = 0; b.dir = 0; b.pat = 0; o->timer = 0; o->aux = 0; o->vy = 0; }
+    o->aux = pieces();
     int it = R(0x0640);
     if (it >= 0x1F) {                                         /* elecman_hit_react */
         if (b.anim != A_FLINCH) {                             /* boss_anim_hop */

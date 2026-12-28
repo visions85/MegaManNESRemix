@@ -4,6 +4,7 @@
 #include "mm6_wget.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"
+#include "mm6_weapons.h"
 #include <stdlib.h>
 #define PM_LOG(...) do { if (getenv("MM6_PROTO_DEBUG")) fprintf(stderr, "[proto] frame %u: ", (unsigned)cyc_ring_frame), fprintf(stderr, __VA_ARGS__); } while (0)
 #include "mm6_proto.h"
@@ -241,7 +242,7 @@ static int shield(uint16_t address) {
     int dx=ex-x,dy=(int)R(0x4cb+enemy)-R(0x4cb),right=(R(0x3b7)&64)!=0;
     if(R(0x4b4+enemy)!=R(0x4b4) || dy<-16 || dy>12 || (right?(dx<0 || dx>20):(dx>0 || dx<-20)))return 0;
     PM_LOG("shield: slot %d type %02X box %02X%s\n",enemy,R(0x3a0+enemy),R(0x59a+enemy),pellet?" (reflected)":"");
-    if(!pellet) {P(0x3a0+enemy,0);P(0x3fc+enemy,255);P(0x3e5+enemy,255);S.blocks++;P(0xdc,0x27);return 1;}   /* [PM] gone (MM9's shield) */
+    if(!pellet) {mm6_weapons_shot_gone(enemy);S.blocks++;P(0xdc,0x27);return 1;}   /* [PM] gone (MM9's shield) */
     int slot;for(slot=1;slot<=3;slot++)if(!R(0x3a0+slot))break;
     if(slot<=3 && cyc_mod_isolate_begin()) {
         CycModRegs ctor=r;
@@ -285,7 +286,10 @@ static void body_of(Mm6ProtoBody *b) {
         b->pose=firing?CYC_PROTO_LADDER_FIRE0:kind==5?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;
         if(!firing)b->right=(uint8_t)(phase&1);
     }
-    else if(kind==7)b->pose=firing?CYC_PROTO_JUMP_FIRE:shield_up()?CYC_PROTO_JUMP_GUARD:CYC_PROTO_JUMP_OPEN;
+    else if(kind==7) {
+        b->pose=firing?CYC_PROTO_JUMP_FIRE:shield_up()?CYC_PROTO_JUMP_GUARD:CYC_PROTO_JUMP_OPEN;
+        if(b->pose==CYC_PROTO_JUMP_GUARD)b->y+=b->flipped?-8:8;   /* the atlas has this one 8 px higher than the other two: he dropped when he fired */
+    }
     else if(kind==2)b->pose=(uint8_t)((firing?CYC_PROTO_FIRE_RUN0:CYC_PROTO_RUN0)+run[phase]);
     else if(kind==1)b->pose=(uint8_t)(CYC_PROTO_STEP0+(phase&1));
     else b->pose=(uint8_t)(firing?CYC_PROTO_FIRE_IDLE0:CYC_PROTO_IDLE0+((cyc_ring_frame>>3)&3));
