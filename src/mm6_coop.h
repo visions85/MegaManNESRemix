@@ -16,6 +16,7 @@ int mm6_coop_live(int seat);
 int mm6_coop_wait_both(void);
 void mm6_coop_wait_set(int both);
 int mm6_coop_teleport(int seat);
+int mm6_coop_beam(int *distance);             /* the beam of a stage's start is there: how far from it the partner's comes down */
 int mm6_coop_seat(void);
 int mm6_coop_character(void);
 int mm6_coop_character_for(int seat);

@@ -410,6 +410,25 @@ Tried again as Proto Man, as Bass and with two players (2026-12-26): from Mega M
 
 Not played: real online matches through these rooms; the teleporter at a segment's end.
 
+## Extra colours (user, 2026-12-28)
+
+MM9 and MM10 give each enemy a palette of 15 colours; the console has four sprite rows of 3, one of them Mega Man's. So kinds share rows, and a
+second enemy in view could show the first one's colours: a Met turned pale beside a snowman. Now the PICTURE has every enemy's own colours, in all
+MM9 and MM10 stages (their castles, special stages and Endless modes too). The rows, the cartridge, the game and the save states are as ever.
+
+- `own_table` (`mm6_enemies9x.c`) knows each kind's colours for each of its tiles; `mm6_en9x_own()` gives them when the sprite's row shows another
+  kind's. A colour in the row that is no kind's of the stage is one the game moves (a flash, the dark): it stays. A fade darkens them with the rest.
+- A tile with more colours than a sprite can have (two palette groups in one row, a shade folded into another, the fourth colour of a group, which
+  the console's tile leaves open) keeps each pixel's (`s_true`, made with the tile, 8192 at most; 1538 are used). A tile that two pictures of a
+  kind share with other colours stays as the console has it. Where there is no room for a tile, it does too: never its group's palette alone, for
+  a group folded into another by `E10_MAPS` may be all black there (Strike Man's ball was a black disc for a while).
+- 4:3 with the console's flicker: the console's own sprites, and only their colours change (`mm6_sprites_own`). Widescreen or no flicker: the sprite
+  list has them (`Part.colors[0] == OWN`; a pixel over 63 is 64 + its colour).
+- Not changed: Robot Masters (they have rows of their own), bosses that are drawn into the background, and MM10's Weapons Archive (its code sets the
+  rows, `ar_colours`; its weapons' set has black there). A new kind whose code does that must be left out in `own_table` too.
+- `MM6_EXTRA_COLORS=0` switches it off (QA). `--screenshot` is the console's picture, without them; `--present-out` has them.
+  `MM6X_DEBUG=1` lists each stage's table. `~/play910/i22/full.py` plays recorded wins with and without them at once and compares pictures and saves.
+
 ## Pixel order
 
 In all of MM9's 4bpp tiles (stage, sprites, shop, portraits) the **low nibble is the left pixel**. Read the other way round every

@@ -935,6 +935,8 @@ static int icon_spot(int *x, int *y)
     *x = s_turn.x; *y = s_turn.y;
     return s_turn.spot;
 }
+/* [MG] the page on the screen paints a widescreen picture's sides itself (mm6_view.c puts MM6's frame there else) */
+int mm6_select_whole(void) { return page_seen() == PAGE_MEGA && !menu_seen() && !mm6_shop_is_open() && (centre_on_screen() || icon_on_screen()); }
 typedef struct { uint32_t *out; int width, origin; } Paint;
 static void paint_dot(void *ctx, int x, int y, uint32_t c) { const Paint *p = ctx; if (p->origin + x >= 0 && p->origin + x < p->width) p->out[y * p->width + p->origin + x] = c; }
 int mm6_select_paint(uint32_t *out, int width, int origin)
@@ -958,7 +960,7 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
             out[y * width + x] = cyc_render_color_value(px[i] < dark ? 0x0F : (uint8_t)(px[i] - dark));
         }
     }
-    if (page_seen() == PAGE_MEGA && !menu_seen() && !mm6_shop_is_open() && (centre_on_screen() || icon_on_screen())) any |= mm6_megal_page_paint(out, width, origin, level);   /* [MG] */
+    if (mm6_select_whole()) any |= mm6_megal_page_paint(out, width, origin, level);   /* [MG] */
     if (page_seen() == PAGE_END && end_open(4) && !menu_seen() && !mm6_shop_is_open() && centre_on_screen()) {   /* [ES] SUPER over the sign, in gold */
         static const uint8_t word[5][7] = {{15, 16, 16, 14, 1, 1, 30}, {17, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16}, {31, 16, 16, 30, 16, 16, 31}, {30, 17, 17, 30, 20, 18, 17}};
         any = 1;

@@ -312,7 +312,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
 {
     memset(b, 0, sizeof *b);
     b->who = MM6_CHAR_BASS;
-    b->active = (uint8_t)(R(0x3A0) == 4 && R(0x3E5) < 28);
+    b->active = (uint8_t)(R(0x3A0) == 4 && R(0x3E5) < 28 && !mm6_proto_beaming());
     b->x = (uint8_t)(R(0x486) - R(0xF7)); b->y = (uint8_t)(R(0x4CB) - R(0xF9));
     b->right = (uint8_t)right(); b->flipped = (R(0x3B7) & 128) != 0 || mm6x_player_upside(); b->behind = (R(0x3B7) & 32) != 0;
     b->weapon = R(0x699);
@@ -472,7 +472,7 @@ static int hair_motion(void)
 }
 int mm6_hair_body(Mm6ProtoBody *b)
 {
-    if (!mm6_hair_on() || R(0x9B)) return 0;               /* (an adaptor) */
+    if (!mm6_hair_on() || R(0x9B) || mm6_proto_beaming()) return 0;   /* (an adaptor; the teleport) */
     memset(b, 0, sizeof *b);
     b->who = MM6_BODY_HAIR;
     b->active = (uint8_t)(R(0x3A0) == 4 && R(0x3E5) < 28);
@@ -615,6 +615,37 @@ static int air(uint16_t addr)
     const int d = R(0x99);
     if (playing() && S.dashed && R(0x94) == 7 && (d == 1 || d == 2)) push(d == 1 ? DASH_SPEED : -DASH_SPEED);
     return 0;
+}
+
+/* His shot's picture: MM10's (set 0, frame 70: 8 x 8, a white ball with a cream rim and a black edge) where MM6 draws its own (tile $85 of
+ * anim $11, in the colours black, white and cream), in all its places. */
+static void ball_dot(void *ctx, int x, int y, int c) { uint8_t (*px)[32] = ctx; if (x >= 0 && x < 32 && y >= 0 && y < 32 && !px[y][x]) px[y][x] = c == 6 ? 2 : c == 7 ? 3 : 1; }
+const uint8_t *mm6_bass_shot_tile(int owner, int tile)
+{
+    static uint8_t t[16];
+    static int made;                                       /* -1: not in the files */
+    if (owner < 1 || owner > 4 || tile != 0x85 || R(0x583 + owner) != 0x11 || !mm6_bass_selected()) return NULL;
+    if (!made) {
+        uint8_t px[32][32] = {{0}};
+        int left = 32, top = 32, right_ = -1, bottom = -1;
+        made = -1;
+        plot(SET_FX, 70, 16, 16, 0, ball_dot, px);
+        for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) if (px[y][x]) {
+            if (x < left) left = x;
+            if (x > right_) right_ = x;
+            if (y < top) top = y;
+            if (y > bottom) bottom = y;
+        }
+        if (right_ >= left && right_ - left < 8 && bottom - top < 8) {
+            for (int y = top; y <= bottom; ++y) for (int x = left; x <= right_; ++x) {
+                const int bit = 7 - (x - left);
+                t[y - top] |= (uint8_t)((px[y][x] & 1) << bit); t[y - top + 8] |= (uint8_t)((px[y][x] >> 1) << bit);
+            }
+            made = 1;
+        }
+        LOG("shot picture %d: %d x %d\n", made, right_ - left + 1, bottom - top + 1);
+    }
+    return made > 0 ? t : NULL;
 }
 
 /* 3F:E512, a free player slot from X = 3 down: his fourth shot takes slot 4 */

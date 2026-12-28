@@ -20,8 +20,8 @@ Code: `src/mm6_e10_pump.h`. Addresses are MM10's (DOL). Our HP is half of MM10's
   its purpose, not from MM10's draw order (`mm6_e10_plug`).
 - The shrimp's Superhero bullet is left out. A hit throws it away from Mega Man, not along the shot. It is held at the picture's top edge.
 - At most 3 small bubbles (MM10: 8).
-- Sprite limits: the machine has one colour less, the big bubble is white without its cyan shade, and while a bubble is out two
+- Sprite limits: the machine has one colour less and the big bubble is white without its cyan shade (both have them back in the picture: "Extra colours" in `../mm9/MM9_STAGES.md`), and while a bubble is out two
   machines are drawn on alternate frames.
-- Two sprite rows a room: the slime Met's body is white on pages 28 and 31 and dull orange on page 16; slimes are blue, not
+- Two sprite rows a room (in the cartridge's own picture; with the extra colours every one of these is right): the slime Met's body is white on pages 28 and 31 and dull orange on page 16; slimes are blue, not
   magenta, while a pipe robot, a blue shrimp or a bubble machine is there. Page 22's shrimp is right once page 23 is reached.
 - The sounds are MM10's effects by number; they have not been checked by ear.

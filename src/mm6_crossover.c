@@ -1612,12 +1612,30 @@ static void beam_put(int k, uint8_t y, uint8_t x)      /* the teleport's floor t
         cyc_mod_set_prg_read_override(s_slot_off[i], s_slot_stock[i], set[n].v);
     }
 }
+int mm6_crossover_beam_from(int x)
+{
+    const uint8_t *v = s_current >= 0 && R(0x51) == 0 && s_slot_val[s_current][33] ? s_slot_val[s_current] : NULL;   /* (a plain read does not see the overrides) */
+    const int top = R(0xE084), y = v ? v[33] : R(0xE092);
+    return (x & 0xFF) == (v ? v[40] : R(0xE08B)) && y > top ? y : top;
+}
 /* MM3-MM5 / MM1: the teleport's floor test Y follows the page the player is on, since
  * checkpoints land on floors at other heights than the start. The page is the player's x page,
  * not the restart page $0684: on a stage reload MM6 may set $0684 to another page (a respawn on
  * a boss page: the door page before it) while the player still beams in on his. A wrong page's
  * test Y let the beam pass a higher floor's top (Spark Man's pillar at x $80) and left him
  * inside the block, where MM6's crush check (38:8836) killed him. */
+static int solid_at(int k, int page, int x16, int y16) { const int t = cell_type(k, page, x16, y16); return t > 0 && (t & 1); }
+/* Would he fit where the beam lands with this test Y? If not (a pocket in the rock over the corridor before the boss: MM5's Wily 1,
+ * where a life lost at the boss restarts), MM6's crush check killed him life after life: the first floor below it that he fits on. */
+static uint8_t beam_fits(int k, int page, int x16, uint8_t y)
+{
+    int r = (y + 0x0B) >> 4;
+    while (r < 15 && !solid_at(k, page, x16, r)) ++r;
+    if (r < 2 || r >= 15 || (!solid_at(k, page, x16, r - 1) && !solid_at(k, page, x16, r - 2))) return y;
+    for (++r; r < 15; ++r)
+        if (solid_at(k, page, x16, r) && !solid_at(k, page, x16, r - 1) && !solid_at(k, page, x16, r - 2)) return (uint8_t)(r * 16 - 0x0B - 15);
+    return y;
+}
 static void mm4_beam(int k)
 {
     int page = cyc_mod_peek(0x046F);
@@ -1628,8 +1646,9 @@ static void mm4_beam(int k)
                 mm6x_mm5_stage(k) >= 0 ? mm6x5_beam_y(mm6x_mm5_stage(k), page, mm5_floor) :   /* [S5] MM5, castle too */
                 k >= 32 ? mm6x1_beam_y(mm6x_mm1_stage(k), page, mm1_floor) :
                 k >= 16 ? mm6x4_beam_y(mm6x_mm4_stage(k), page, mm4_floor) : mm3_beam_start_y(k, page);   /* [S4] castle: s 8-15 */
+    const int sx = mm6x_is_x9(k) ? mm6x9_start_x(mm6x_x9_stage(k), page) : mm6x_is_mm4x(k) ? mm6x4_start_x(mm6x_mm4_stage(k), page) : 0;   /* [MM10] restarts in another column */
+    y = beam_fits(k, page, sx ? sx >> 4 : 8, y);
     { int hy = mm6_wily5h_beam_y(k); if (hy >= 0) y = (uint8_t)hy; }   /* [H5] a pad's landing (MM5 Wily 3, its refights) */
-    const int sx = mm6x_is_x9(k) ? mm6x9_start_x(mm6x_x9_stage(k), page) : 0;   /* [MM10] restarts in another column */
     beam_put(k, y, sx ? (uint8_t)sx : s_slot_stock[40]);
 }
 static int s_guest_boss = -1;     /* the stage whose boss bytes the slot has, -1 the current's own (mm6_crossover_guest_boss) */

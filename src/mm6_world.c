@@ -58,6 +58,7 @@ static int bounds(int *left,int *right,int drawing){
     return 0;
 }
 int mm6_world_bounds(int *left,int *right){return bounds(left,right,0);}
+int mm6_world_room(int *left,int *right){return bounds(left,right,1);}     /* a Robot Master's room too: one screen */
 /* drawing: 1 a column may be pending, 2 and a Robot Master's room counts (the picture only, nothing in play goes by it) */
 static int geometry(int width,int drawing,int *camera,int *left,int *lo,int *hi){
     if(!camera || !left || width<256 || width>864 || (!drawing && R(0x60)) || !bounds(lo,hi,drawing==2))return 0;

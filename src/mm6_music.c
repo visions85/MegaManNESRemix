@@ -59,6 +59,7 @@
 #include "mm6_music9.h"       /* [MM9] */
 #include "mm6_music10.h"      /* [MM10] */
 #include "mm6_wily5h.h"       /* [G3] mm6_wily5h_refight */
+#include "mm6_megal.h"        /* its select page */
 #include "cyc_apu_voice.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
@@ -259,15 +260,16 @@ static int mm1_track_for(uint8_t id, int stage)
 }
 /* [SEL] Stage select: each page plays its game's own stage-select theme (MM1 05:$B6DA $01, MM2 $0C,
  * MM3 $10, MM4 39:$8879[2] $10, MM5 17:$812C $0D); MM6's page and those in its frame (special stages, Endless) keep MM6's ($0F).
+ * WILY'S MEGALOPOLIS has MM2's castle theme ($08, Wily 1-2; issue 22).
  * mm6_select's F100 hook names the page the screen opens on; MM6's $0F request that follows plays that
  * page's track. A page flip switches between them: to a foreign theme, MM6's driver gets its silent
  * track $1A; back to MM6, its $0F is pushed into MM6's sound queue ($B0,$D9 as 3E:C8B2 does). */
-static const uint8_t k_sel_track[6] = {0, 0x01, 0x0C, 0x10, 0x10, 0x0D};
+static const uint8_t k_sel_track[MM6_MEGAL_PAGE + 1] = {0, 0x01, 0x0C, 0x10, 0x10, 0x0D, [MM6_MEGAL_PAGE] = 0x08};
 enum { SEL_MM9 = 9, SEL_MM10 = 10 };   /* mm6_select.c's PAGE_MM9, PAGE_MM10 */
 /* [MM10] an MM9 song: MM10's stops (one Wii song at a time) */
 static void start9(int song) { mm6_music10_stop(); mm6_music9_start(song); }
 static int s_sel_open;          /* page named at F100, for the next $0F (0 none) */
-static int sel_driver(int page) { return page == 1 ? MM1_DRV : page >= 2 && page <= 5 ? page - 2 : -1; }
+static int sel_driver(int page) { return page == 1 ? MM1_DRV : page == MM6_MEGAL_PAGE ? 0 : page >= 2 && page <= 5 ? page - 2 : -1; }
 static int sel_ready(int page) { int g = sel_driver(page); return g >= 0 && s_ready[g]; }
 static void start_track(int game, uint8_t t)
 {

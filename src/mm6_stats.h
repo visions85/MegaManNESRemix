@@ -12,6 +12,7 @@ enum {
 enum { DEATH_ENEMY, DEATH_BOSS, DEATH_PIT, DEATH_SPIKES, DEATH_CRUSHED, DEATH_BEAM, DEATHS_N };
 
 void mm6_stats_add(int stat, int n);
+void mm6_stats_jump(void);                     /* a jump that is not 38:80D7's */
 /* weapons, k = 0 the buster, 1-68 the crossover's (mm6_weapons.h). fired: mm6_weapons.c, when a fire() returned 1.
  * A fire() that returns 0 all the same (no pose, no sound) says _use; one whose shot is only the plain buster beside
  * the weapon says _pellet, and one whose press goes on with a use already counted says _same, before it returns 1.

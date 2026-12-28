@@ -64,6 +64,23 @@ int mm6_proto_selected(void) {int character=mm6_coop_character();return s_on && 
 int mm6_proto_swapping(void) {return s_on && !mm6_coop_enabled() && S.teleport;}
 const CycProtoAtlas *mm6_proto_atlas(void) {return s_loaded?&s_atlas:NULL;}
 void mm6_proto_animation(int animation) {S.native_animation=(uint8_t)animation;}
+/* 5 lands, 6 leaves, $66 the beam (3F:E0BF, E02B, E05B, 3E:DFCC) */
+int mm6_proto_beaming(void) {return S.native_animation==5?2:S.native_animation==6 || S.native_animation==0x66;}
+/* The beam is in the player's own two colours ($0372/3), and those are Mega Man's: Proto Man and Bass come and go in theirs
+ * (issue 23), MM10's: the suit's trim, and grey. In the console's palette, so that it holds with every way of drawing. A weapon's
+ * colours stay, as in MM10. Nothing to remember: with the buster only this code makes these pairs. */
+static const uint8_t mega[2]={0x2C,0x11},own[2][2]={{0x10,0x16},{0x00,0x27}};
+/* Two players: the picture alone (mm6_view.c), a console colour of the beam for this character */
+int mm6_proto_beam_color(int proto,int index,int value) {return proto && (index==2 || index==3) && value==mega[index-2]?own[0][index-2]:value;}
+static void beam_colors(void) {
+    if(cyc_mod_isolated() || mm6_coop_enabled() || !mm6_bass_guest() || R(0x699))return;
+    const uint8_t *mine=own[mm6_bass_selected()],type=R(0x3a0);
+    const int beam=type==3 || (type==4 && mm6_proto_beaming());
+    if(!beam && type!=4)return;
+    const uint8_t *from=beam?mega:mine,*to=beam?mine:mega;
+    if(R(0x372)!=from[0] || R(0x373)!=from[1])return;
+    P(0x372,to[0]);P(0x373,to[1]);P(0x46,1);
+}
 void mm6_proto_clone_animation(int from,int to) {
     if(from>=0 && from<2 && to>=0 && to<2)s_players[to].native_animation=s_players[from].native_animation;
 }
@@ -277,6 +294,7 @@ void mm6_proto_end(void) {
     for(int seat=0;seat<(mm6_coop_enabled()?2:1);seat++)for(int slot=1;slot<=3;slot++)
         if(mm6_coop_read(seat,0x3A0+slot)!=9){s_players[seat].reflected[slot-1]=s_players[seat].pending[slot-1]=0;}
     if(mm6_coop_enabled())return;
+    beam_colors();
     if(!cyc_mod_isolated()) {
         int ready=R(0x3a0)==3;   /* [PM] READY: MM9 whistles as he arrives (80041F54) */
         if(ready && !S.was_ready && mm6_proto_selected() && s_mode){PM_LOG("whistle\n");mm6_music9_sfx(SE9_BLUES);}

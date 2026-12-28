@@ -2518,7 +2518,7 @@ static int on_sprites9(uint16_t addr)
     (void)addr;
     int stage = stage_now(), f = -1;
     if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
-    mm6_en9x_draw(stage);
+    mm6_en9x_draw(stage, s_room);
     if (s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss) && R(O_ANIM_LEN + 8) == 2) {   /* [MM10] a picture of its own for MM6's falling boss (one held frame) */
         const int pic = mm6_en9x_fall_pic(stage, R(O_Y + 8));
         const uint16_t p = pic < 0 ? 0 : s_st[stage].fs_ptr[s_st[stage].fs_base[s_st[stage].boss] + pic];

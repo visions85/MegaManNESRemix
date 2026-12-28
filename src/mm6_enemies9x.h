@@ -53,6 +53,8 @@ int mm6_en10x_intro_form(int k, int f);          /* [MM10] Ballade's two looks: 
 void mm6_en9x_boss_drawn(int f);                 /* the sprite pass: his frame in it, -1 none */
 void mm6_en9x_dma(int k, int room);               /* the same moment: the tiles of all other sprites; room: the index in mm6_en9x_room, -1 none */
 const uint8_t *mm6_en9x_vtile(int k, int attr, int tile);   /* the 16 bytes of a tile mm6_en9x_dma has not placed yet; NULL: a real tile number */
+int mm6_en9x_own(int k, int slot, int attr, int tile, uint8_t c[4], uint8_t px[64]);   /* its own colours, 0: its row's will do, 2: each pixel's, 64 + colour (mm6_sprites_extra) */
+int mm6_en9x_vrow(int k, int attr, int tile);    /* the sprite's colour row there */
 void mm6_en9x_boss_dma(void);                    /* the sprite DMA: that frame's tiles into CHR-RAM */
 int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y);   /* MM9 stage s (0-7): where the n-th object with this id is (stage px); 0 = no more */
 int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
@@ -60,7 +62,7 @@ int mm6_en9x_side(uint8_t type);
 int mm6_en9x_pit_cam(void); int mm6_en9x_cam_held(void); int mm6x9_down(int s, int p);   /* mm6_gimmicks9x.h, mm6_crossover9.c */
 int mm6_en9x_margin(uint8_t type); int mm6_en9x_owned(uint8_t type, int slot);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
 void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
-void mm6_en9x_draw(int k);                       /* the sprite pass: Mega Man is not drawn in that flight */
+void mm6_en9x_draw(int k, int room);             /* the sprite pass: Mega Man is not drawn in that flight; the colour rows of what is in view */
 AiFn mm6_ai9(uint8_t type);
 /* [MM10] an explosion at world px x0-x1, y0-y1 in stage k: how many of Chill Man's ice blocks it broke (mm6_e10_chill.h) */
 int mm6_en10x_ice_blast(int k, int x0, int y0, int x1, int y1);

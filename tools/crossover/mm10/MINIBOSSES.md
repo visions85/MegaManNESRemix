@@ -29,7 +29,7 @@ Sheep Man's stage is close to it: `make_kind` limits the frames of `T_BOONE10`, 
 ## Differences
 - All: Normal's numbers for every difficulty. The stage song goes on.
 - Goalkeeper: no dizzy state; when one of both fists hits, the other does not leave with it.
-- Bulb: no second spark behind each charge; the rocks are in the jellyfish's skin colour, not grey; the belts' and the defeat's details are simpler.
+- Bulb: no second spark behind each charge; the rocks are in the jellyfish's skin colour in the console's picture (grey in the finished one: `mm9/MM9_STAGES.md` "Extra colours"); the belts' and the defeat's details are simpler.
 - Bulb: its jellyfish pass through the floor.
 
 ## Test

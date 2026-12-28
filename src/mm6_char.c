@@ -32,6 +32,7 @@
 #include "mm6_endsup.h"
 #include "mm6_exit.h"
 #include "mm6_hub.h"
+#include "mm6_stats.h"
 #include "mm6_weapons.h"
 #include "mm6_wily1.h"
 #include "mm6_wily2.h"
@@ -42,6 +43,7 @@
 #include "mm6_wily10.h"   /* [MM10] */
 #include "cyc_mod.h"
 #include "mod_savestate.h"
+#include "mod_function_hooks.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -279,8 +281,24 @@ static int ss_set(const uint8_t *in, int len)
     s_old_state = len && len < SS_4;
     return 1;
 }
+/* A jump out of a slide (Bass: his dash), as in MM3, MM4, MM5 and MM10 (issue 26): in MM6 the press only stops it, and the jump takes a
+ * second one. 38:8343: it is over, and there is room to stand; MM6 goes on in the air if $05B1 is not 0 (80EA, which gives it a jump's
+ * fraction), else on his feet. So: the press ($9A) without DOWN (MM6 slides on with it), on the ground, and a jump's speed (80D7). A dash's
+ * speed stays with the jump (mm6_bass.c: air). MM6_SLIDE_STOPS=1: MM6's way, for recorded routes. */
+static int slide_jump(uint16_t addr)
+{
+    static int stops = -1;
+    (void)addr;
+    if (stops < 0) stops = getenv("MM6_SLIDE_STOPS") != NULL;
+    if (stops || cyc_mod_isolated() || !R(0x9A) || R(0x40) & 4 || R(0x5B1) >= 0x41 || R(0x5C8)) return 0;
+    W(0x05C8, R(0x64B) == 9 ? 0xFB : 0xFA); W(0x05B1, 0xCC);
+    mm6_stats_jump();
+    return 0;
+}
 void mm6_char_register(void)
 {
+    nes_mod_register_function_entry_plugin("mm6.char.slide-jump", 0x8343, slide_jump);
+    nes_mod_set_function_hook_enabled("mm6.char.slide-jump", 1);
     nes_mod_register_savestate_hook("mm6.char", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.char", ss_valid);
     s_who = qa_who();

@@ -7,6 +7,12 @@ to it. Everything the remix added was written for one player; since 2026-12-23 i
 ## Rules of play
 - Each player has his own health, weapon energies, shots and time stops. Tanks, lives, screws and progress are shared, and a weapon won is won
   by both.
+- A stage starts with two beams, each in its player's colours (user, 2026-12-28). MM6 still beams one body in; the second beam is in the picture only
+  (`beams` in `mm6_view.c`), where `mm6_coop_beam` says the partner will stand: 24 px to a side, nearer on a small ledge, and on a ledge for one beside
+  the first while he lands with him. The landing is worked out with MM6's own steps (3F:E063-E0A9), the stage's own test height
+  (`mm6_crossover_beam_from`: a read override, which a plain read does not see) and its own idea of floor: ice and belts too. That also holds after a lost life and in a boss's room, where both used to stand on one spot. The same
+  check decides where a partner may come back with SELECT: until 0.98.7 it knew plain floor and air only, so nobody could come back on ice, on belts or
+  in water (all of Star Man's stage). `MM6X_DEBUG=1` prints both places; `~/play910/i22/beams.py` checks every stage. A won stage: the leader beams out (Proto Man in his colours), the partner stays, as before.
 - Holding SELECT beams a player out; SELECT again beside the other one brings him back. On one screen a guest who walks off alone leaves the
   picture (the camera is the leader's).
 - Rides with one seat (jet ski, some capsules): the leader has it, the other beams out until it is over.

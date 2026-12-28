@@ -181,6 +181,9 @@ Own clears, shared weapons (every boss weapon too), items, tanks and screws: `mm
 All pictures are read from the player's MM10 files while the game runs; none is in the source.
 
 ## Different from MM10
+- His shot is MM10's picture (`mm6_bass_shot_tile`) in place of MM6's tile $85; its box is still MM6's.
+- He comes and goes in MM6's beam, in orange and grey (`beam_colors` in `mm6_proto.c`; Proto Man in red and grey), not MM10's motions 6-8.
+- A jump out of the dash (hook 38:8343, `mm6_char.c`; Mega Man and Proto Man out of their slide too) keeps its speed. QA: `MM6_SLIDE_STOPS=1` is MM6's way.
 - The dash keeps the slide's low box: the other games' stages have gaps only a slide passes. MM10's cannot pass them.
 - Half damage: an ordinary enemy takes every second shot (hook 38:9067, where MM6 uses up a shot that hit). Bosses take full damage.
 - A double jump (user, 2026-12-26; MM10 has none, Mega Man & Bass has): his shop sells it for 400 screws, for good, and it can be switched off there

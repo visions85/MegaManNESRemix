@@ -6,7 +6,7 @@ All seen in play at their real places, in their own colours; "hurts" / "dies" as
 | Id | What it does | Set | Class record | State, differences |
 |---|---|---|---|---|
 | 01020D00 MET | hides, three pellets (level, +-45 degrees), walks 56 px, hides | $17 | $802F3480 | done; hurts, dies, closed helmet deflects |
-| 01020900 MINE_GROUND | blinks; shot, touched or bombed it blows a 3 x 3 pit in the sand | $0E | $802F1350 | done; hurts, dies. The pit is terrain (switch cells, group `M9_SW_PIT`, blocks $30-$3E). A restart fills it again. Its red is the ant lion's (one sprite row) |
+| 01020900 MINE_GROUND | blinks; shot, touched or bombed it blows a 3 x 3 pit in the sand | $0E | $802F1350 | done; hurts, dies. The pit is terrain (switch cells, group `M9_SW_PIT`, blocks $30-$3E). A restart fills it again. Its red is the ant lion's in the cartridge (one sprite row), its own in the picture |
 | 01021F00 / 01 ANT_LION | 00 is buried under a mine until dug out; throws four balls in turn | $41 | $80303100, ball $80303150 | done; both variants; hurts, dies |
 | 01021101 MINE_BREAK_ENEMY | comes down once he is past it, bombs mines, and him from 80 px ahead; the bomb sends 3 spikes each way | $1E | $802F5DA8, bomb $802F6018 | done; body and spikes hurt, dies |
 | 01022000 PARACHUTE | unseen spawner in a pit: a bomb rises, opens a parachute, sinks swinging, explodes on touch | $3A | $80303220 | done; the blast hurts, dies; without its parachute it falls. The swing is 32 px wide by our choice: MM10's comes from a table filled at run time ($805C6BE0) |

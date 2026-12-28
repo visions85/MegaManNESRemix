@@ -20,6 +20,7 @@
 #include "mm6_megal.h"
 #include "mm6_endnes.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover4.h"
 #include "mm6_bosses.h"
 #include "mm6_save.h"
 #include "mm6_weapons.h"
@@ -216,6 +217,10 @@ void mm6_wily4_frame(void)
     if (k < 0 || !mm6x_is_mm4x(k) || R(0x51) != 0 || !S.live) return;
     if (R(0xF0) != 0) { S.live = 0; return; }
     if (S.frames < 0xFFFF) S.frames++;
+    if (R(0x03A0) == 3 && R(0x0684) == R(0x046F) && !R(0x56)) {   /* he comes down: where he fits */
+        const int x = mm6x4_start_x(mm6x_mm4_stage(k), R(0x046F));
+        if (x && R(0x0486) != x) { W_(0x0486, x); W_(0x9F, x); }
+    }
     static int clear_at = -1, njump = -1, jpage[64], jat[64];
     if (clear_at < 0) { const char *e = getenv("MM6_WILY4_CLEAR"); clear_at = e ? atoi(e) : 0; }
     if (njump < 0) {                                     /* QA: MM6_WILY4_PAGE=P[@F][,P[@F]...] */
