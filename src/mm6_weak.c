@@ -73,11 +73,11 @@ static const Weak k_weak[MM6_WEAK_BOSSES] = {
     {{44,  8, 12, 28, 35, 0xA}, 3},   /* Centaur  Arm Crash Hard Dust Stone *Knight */
 };
 
-/* the game (1-5, [MM9] 9, [MM10] 10) of crossover weapon k (Rush, items, Wire, Balloon, Arrow, Beat, Magnet Beam: 0) */
+/* the game (1-5, [MM7] 7, [MM9] 9, [MM10] 10) of crossover weapon k (Rush, items, Wire, Balloon, Arrow, Beat, Magnet Beam: 0) */
 static int game_of(int k)
 {
     return k >= 1 && k <= 8 ? 2 : k >= 9 && k <= 16 ? 3 : k >= 23 && k <= 30 ? 4 : k >= 33 && k <= 40 ? 5 :
-           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k >= 58 && k <= 68 ? 10 : 0;
+           k >= 43 && k <= 48 ? 1 : k >= 50 && k <= 57 ? 9 : k >= 58 && k <= 68 ? 10 : k >= MM6_WEAPONS_MM7_FIRST && k < MM6_WEAPONS_MM7_FIRST + 8 ? 7 : 0;
 }
 /* [MM9] Every boss of MM1-MM6 (Robot Masters and castles) is weak to one MM9 weapon too, with the row's themed `dmg`.
  * The pick follows the row's theme: an MM6 Wind Storm row takes Tornado Blow (54), a Plant Barrier row Jewel Satellite
@@ -115,8 +115,26 @@ static int pick10(const Weak *b)
     default: return 0;
     }
 }
-/* the row's pick for game g (1-6, 9, 10) */
-static int pick_of(const Weak *b, int g) { return g == 10 ? pick10(b) : g == 9 ? pick9(b) : g >= 1 && g <= 6 ? b->pick[g - 1] : 0; }
+/* [MM7] and to one MM7 weapon, by the same themes: Hyper Bomb -> Danger Wrap (69); then an MM6 Wind Storm row Noise Crush (76: its waves go
+ * through the air as the storm does), a Plant Barrier row Junk Shield (74); then Rolling Cutter -> Slash Claw (72), Super Arm -> Wild Coil (70),
+ * Ice Slasher -> Freeze Cracker (71), Fire Storm -> Scorch Wheel (75), Thunder Beam -> Thunder Bolt (73); no MM1 pick: Yamato or Tomahawk ->
+ * Slash Claw, Blizzard -> Freeze Cracker, Flame -> Scorch Wheel, Knight -> Wild Coil, Centaur -> Thunder Bolt.
+ * The chart: tools/crossover/mm7/MM7_WEAKNESS.md. */
+static int pick7(const Weak *b)
+{
+    if (b->pick[0] == 46) return 69;
+    switch (b->pick[5]) { case 0x6: return 76; case 0x9: return 74; default: break; }
+    switch (b->pick[0]) {
+    case 43: return 72; case 44: return 70; case 45: return 71; case 47: return 75; case 48: return 73;
+    default: break;
+    }
+    switch (b->pick[5]) {
+    case 0x5: case 0xB: return 72; case 0x7: return 71; case 0x8: return 75; case 0xA: return 70; case 0xC: return 73;
+    default: return 0;
+    }
+}
+/* the row's pick for game g (1-7, 9, 10) */
+static int pick_of(const Weak *b, int g) { return g == 7 ? pick7(b) : g == 10 ? pick10(b) : g == 9 ? pick9(b) : g >= 1 && g <= 6 ? b->pick[g - 1] : 0; }
 static int own_game(int boss) { return boss < 32 ? 2 + boss / 8 : boss < MM6_WEAK_MM6 ? 1 : 6; }
 
 int mm6_weak_pick(int boss, int g)
@@ -154,13 +172,27 @@ static const Weak k_weak10[8] = {
     {{45,  4, 13, 24, 34, 0x7}, 4},   /* Solar    Ice Bubble Top Rain Water Blizzard (Water Shield 6) */
 };
 static int is_mm10(int stage) { return stage >= MM10_FIRST && stage < MM10_FIRST + (int)(sizeof k_weak10 / sizeof k_weak10[0]); }
+/* [MM7] Its Robot Masters (stages 189 up), themed on what each is weak to in MM7. `dmg`: what that weapon does to them in Rockman 7 FC (k_dmg7),
+ * at most 4 */
+#define MM7_FIRST 189                  /* MM6X_MM7_FIRST */
+static const Weak k_weak7[8] = {
+    {{47,  1,  9, 26, 39, 0x8}, 4},   /* Burst    Fire Atomic Needle Pharaoh Napalm Flame (MM7: Scorch Wheel 4) */
+    {{43,  7, 16, 27, 36, 0xB}, 4},   /* Spring   Cutter Metal Shadow Ring Gyro Tomahawk (Slash Claw 4; blades) */
+    {{44,  3, 12, 30, 37, 0x9}, 4},   /* Freeze   Arm Leaf Hard Skull Star Plant (Junk Shield 4; shields and heavy things) */
+    {{45,  4, 11, 24, 40, 0x7}, 4},   /* Slash    Ice Bubble Gemini Rain Crystal Blizzard (Freeze Cracker 6; cold) */
+    {{46,  8, 10, 29, 39, 0x6}, 4},   /* Cloud    Bomb Crash Magnet Dive Napalm Wind (Danger Wrap 4; what bursts, or gets up to him) */
+    {{48,  7, 15, 26, 33, 0xC}, 4},   /* Junk     Thunder Metal Spark Pharaoh Gravity Centaur (Thunder Bolt 4; current in scrap iron) */
+    {{44,  2, 13, 24, 36, 0x6}, 3},   /* Turbo    Arm Air Top Rain Gyro Wind (Noise Crush 3; the Super Arm 2 there) */
+    {{44,  5, 14, 26, 38, 0xA}, 3},   /* Shade    Arm Quick Snake Pharaoh Charge Knight (Wild Coil 3; the Super Arm 4 there) */
+};
+static int is_mm7(int stage) { return stage >= MM7_FIRST && stage < MM7_FIRST + (int)(sizeof k_weak7 / sizeof k_weak7[0]); }
 static int row9(int stage) { return stage == SPECIAL9 ? 8 : stage - MM9_FIRST; }
 
 int mm6_weak_hit(int stage, uint8_t v)
 {
-    if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage) && !is_mm10(stage))) return -1;
-    const Weak *b = is_mm10(stage) ? &k_weak10[stage - MM10_FIRST] : is_mm9(stage) ? &k_weak9[row9(stage)] : &k_weak[stage];
-    int w = v >> 4, own = is_mm10(stage) ? 10 : is_mm9(stage) ? 9 : own_game(stage);
+    if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage) && !is_mm10(stage) && !is_mm7(stage))) return -1;
+    const Weak *b = is_mm7(stage) ? &k_weak7[stage - MM7_FIRST] : is_mm10(stage) ? &k_weak10[stage - MM10_FIRST] : is_mm9(stage) ? &k_weak9[row9(stage)] : &k_weak[stage];
+    int w = v >> 4, own = is_mm7(stage) ? 7 : is_mm10(stage) ? 10 : is_mm9(stage) ? 9 : own_game(stage);
     if (w == 0xE && is_mm9(stage) && mm6_weapons_selected() >= 50 && mm6_weapons_selected() <= 57) {   /* MM9's own weapon: MM9's table ($80274588), by stage slot and weapon - 50 */
         static const uint8_t k_dmg9[9][8] = {
             /*            Concrete Magma Hornet Hole Tornado Jewel Trident Plug */
@@ -183,6 +215,21 @@ int mm6_weak_hit(int stage, uint8_t v)
         if ((k == 2 && p < 3) || (k == 4 && p < 4)) return 1;      /* the flying spike, the cloud */
         if (k == 3 && p < 4) return s10 == 0 ? 2 : 1;              /* the bomb itself */
         return k_dmg10[s10][k] + (k == 5 && s10 == 4 && p > 2 ? p - 2 : 0);   /* Sheep Man: 1 more a bounce ($80058374) */
+    }
+    if (w == 0xE && is_mm7(stage) && game_of(mm6_weapons_selected()) == 7) {   /* MM7's own weapon: Rockman 7 FC's table, by stage slot and weapon - 69 */
+        static const uint8_t k_dmg7[8][8][2] = {               /* {the lesser hit, the full one}; 0: it bounces off */
+            /*            Danger  Coil    Cracker Claw    Bolt    Junk    Wheel   Noise (Coil and Noise: charged, Cracker: a splinter, Bolt: a half) */
+            /* Burst  */ {{0, 0}, {1, 1}, {3, 4}, {1, 1}, {1, 1}, {1, 1}, {4, 4}, {1, 2}},
+            /* Spring */ {{1, 1}, {0, 0}, {1, 1}, {4, 4}, {0, 0}, {1, 1}, {1, 1}, {1, 2}},
+            /* Freeze */ {{1, 1}, {1, 1}, {0, 0}, {1, 1}, {1, 1}, {4, 4}, {3, 3}, {1, 2}},
+            /* Slash  */ {{0, 0}, {1, 1}, {4, 6}, {1, 1}, {1, 1}, {1, 1}, {4, 4}, {1, 2}},
+            /* Cloud  */ {{4, 4}, {1, 1}, {1, 1}, {1, 1}, {2, 2}, {1, 1}, {1, 1}, {1, 2}},
+            /* Junk   */ {{1, 1}, {1, 1}, {1, 1}, {2, 2}, {4, 4}, {1, 1}, {0, 0}, {1, 2}},
+            /* Turbo  */ {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {0, 0}, {1, 1}, {0, 0}, {3, 6}},
+            /* Shade  */ {{1, 1}, {3, 6}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {0, 0}}};
+        static const uint8_t k_full[8] = {0, 3, 2, 0, 3, 0, 0, 4};   /* the power that is the full hit (mm6_wpn7.c) */
+        const int k = mm6_weapons_selected() - MM6_WEAPONS_MM7_FIRST;
+        return k_dmg7[stage - MM7_FIRST][k][(v & 0x0F) >= k_full[k]];
     }
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);

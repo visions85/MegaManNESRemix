@@ -20,7 +20,7 @@ const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat
 int mm6_en9x_boss_side(int *floor, int *drawn);              /* a boss at one side of the console's picture, cut there: -1 left, 1 right (0: none); *floor: the line from which the floor goes on to the picture's edges, if it is only in the nametables; *drawn: a boss drawn in the background is in the 8 px the console hides, too */
 int mm6_en9x_mirror(int slot);               /* [MM10] the Mirror Buster: 1 throws the object in that enemy slot back, 0 does not, -1 no word on it */
 const uint8_t *mm6_en9x_weapon_chr(void);   /* Concrete Shot's 24 tiles as NES 2bpp, NULL without the files (mm6_weapons.c) */
-int mm6_en9x_item(uint8_t type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
+int mm6_en9x_item(unsigned type);          /* the MM6 item a placed MM9 item becomes, -1 not an item */
 void mm6_en10x_vent(unsigned v, int k, int x, int y, int *vx, int *vy, int *dir);   /* [MM10] Solar Man's flame vents, a pair placed at x, y: vent k's middle, on the surface; dir: it looks 0 up, 1 down, 2 right, 3 left */
 int mm6_en10x_bomb_blast(int k, int x0, int y0, int x1, int y1);   /* [MM10] an explosion in that box: the bomb blocks it sets off */
 int mm6_en10x_bomb_picture(unsigned frame, uint8_t c[16][32], uint8_t pal[32]);   /* [MM10] a bomb block's picture (colours 0-15) and its palette as in the file */
@@ -45,23 +45,29 @@ const Mm2Spr *mm6_en9x_spr(unsigned i);
 const Mm2Anim *mm6_en9x_anim(unsigned i);
 const Mm2Tile *mm6_en9x_tile(unsigned i);        /* off = offset in mm6_en9x_chr() */
 const uint8_t *mm6_en9x_chr(void);               /* the sprite tiles, converted to NES 2bpp */
-int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y);   /* the Robot Master; 0 = none */
+int mm6_en9x_boss(int k, uint16_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y);   /* the Robot Master; 0 = none */
 int mm6_en9x_pose(int k, int step);   /* the entrance's picture at a step of his energy bar (28, 4 frames each); -1: not one of MM9's */
 int mm6_en9x_fall_pic(int k, int y);             /* [MM10] the Robot Master's picture while he falls into the intro, -1 k_master's (Punk: mm6_b10_punk.h) */
+int mm6_en7x_intro(int k, int *pic);             /* [MM7] 1: the Robot Master has an entrance before MM6's falling and is still in it (mm6_b7_burst.h) */
+int mm6_en7x_melt(int x0, int y0, int x1, int y1);   /* [MM7] fire in that box (world x, screen y): the ice of Freeze Man's stage it melts (mm6_e7_freeze.h) */
 int mm6_en9x_boss_tiles(int k);                  /* 1: the Robot Master of crossover stage k loads his own tiles (Concrete Man; the next two) */
 int mm6_en10x_intro_form(int k, int f);          /* [MM10] Ballade's two looks: f -1 his intro starts, else the frame to draw for f in it, -1 as it is */
 void mm6_en9x_boss_drawn(int f);                 /* the sprite pass: his frame in it, -1 none */
 void mm6_en9x_dma(int k, int room);               /* the same moment: the tiles of all other sprites; room: the index in mm6_en9x_room, -1 none */
-const uint8_t *mm6_en9x_vtile(int k, int attr, int tile);   /* the 16 bytes of a tile mm6_en9x_dma has not placed yet; NULL: a real tile number */
+const uint8_t *mm6_en9x_vtile(int k, uint8_t *attr, int tile);   /* the 16 bytes of a tile mm6_en9x_dma has not placed yet; NULL: a real tile number. *attr: without the number's bit 7 */
 void mm6_en9x_boss_dma(void);                    /* the sprite DMA: that frame's tiles into CHR-RAM */
 int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y);   /* MM9 stage s (0-7): where the n-th object with this id is (stage px); 0 = no more */
-int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
-int mm6_en9x_side(uint8_t type);
-int mm6_en9x_pit_cam(void); int mm6_en9x_cam_held(void); int mm6x9_down(int s, int p);   /* mm6_gimmicks9x.h, mm6_crossover9.c */
-int mm6_en9x_margin(uint8_t type); int mm6_en9x_owned(uint8_t type, int slot);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
+int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
+int mm6_en9x_side(unsigned type);
+int mm6_en9x_cell(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);   /* [MM7] what a cell shows now, 0: as the map (mm6_e7.h, .cell) */
+void mm6_en9x_fire(int x, int y);                         /* [MM7] a shot of fire is there: Slash Man's trees */
+void mm6_en9x_sent(int k);                                /* [MM7] after the NMI's uploads (mm6_e7.h) */
+int mm6_en9x_pit_cam(void); int mm6_en9x_cam_held(void); int mm6x9_down(int s, int p); int mm6x7_ways(int s, int p);   /* mm6_gimmicks9x.h, mm6_crossover9.c */
+int mm6_en9x_margin(unsigned type); int mm6_en9x_owned(unsigned type, int slot);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
 void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
 void mm6_en9x_draw(int k);                       /* the sprite pass: Mega Man is not drawn in that flight */
-AiFn mm6_ai9(uint8_t type);
+void mm6_en7x_late(int k);                       /* [MM7] its end: what a stage draws after the objects */
+AiFn mm6_ai9(unsigned type);
 /* [MM10] an explosion at world px x0-x1, y0-y1 in stage k: how many of Chill Man's ice blocks it broke (mm6_e10_chill.h) */
 int mm6_en10x_ice_blast(int k, int x0, int y0, int x1, int y1);
 #endif

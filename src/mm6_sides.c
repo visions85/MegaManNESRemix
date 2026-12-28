@@ -6,9 +6,12 @@
  *  - a page's outermost column of tiles is repeated (more of them where the pattern is wider): stripes, walls, one colour;
  *  - in a scene the lines between two empty ones are one picture. Where its edges are plain they go on as a page's do; else it
  *    goes on from its other edge, if the two fit together, or mirrored. Words are not repeated, nor figures cut by the edges.
- * MM3's select page has a pattern of 5 x 4 tiles, which its portraits cut: it is put together from what is seen of it. */
+ * MM3's select page has a pattern of 5 x 4 tiles, which its portraits cut: it is put together from what is seen of it. MM7's is two blocks
+ * of 16 px in turn, the first two of its picture. */
 #include "mm6_sides.h"
+#include "mm6_intro9.h"
 #include "mm6_sellook.h"
+#include "mm6_select.h"
 #include "cyc_core.h"
 #include "cyc_render.h"
 #include "cyc_ring.h"
@@ -208,7 +211,7 @@ static uint32_t beside(const uint32_t *line, int x, int how, const int *per)
 void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, int kind, int ppu, uint8_t *opaque)
 {
     if (!out || !bg || width <= 256 || origin < 0 || origin + 256 > width) return;
-    const int look3 = ppu && mm6_sellook_page() == 3 && pattern();
+    const int look3 = ppu && mm6_sellook_page() == 3 && pattern(), look7 = ppu && mm6_sellook_page() == MM6_MM7_PAGE;
     uint8_t from_nt[H], how[H];
     memset(from_nt, 0, sizeof from_nt);
     memset(how, 0, sizeof how);
@@ -223,7 +226,9 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
                 memcpy(line, line + 8, 8 * sizeof *line);      /* (a page may have left it empty: MM5's select) */
             for (int x = 0; x < 8; ++x) {                      /* (a sprite may stand over it) */
                 uint32_t *o = out + y * width + origin + x;
-                if (*o == 0xFF000000u || *o == bg[y * 256 + x]) *o = line[x];
+                const int b7 = mm6_intro9_beside7(x, y);      /* (its boss comes in over these columns: his black too) */
+                if (b7 >= 0) *o = cyc_render_color(b7);
+                else if (*o == 0xFF000000u || *o == bg[y * 256 + x]) *o = line[x];
             }
         }
         from_nt[y] = (uint8_t)(moves && known);
@@ -256,10 +261,14 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
         for (int x = -origin; x < width - origin; ++x) {
             if (x == 0) x = 256;
             if (x >= width - origin) break;
+            const int beside7 = ppu ? mm6_intro9_beside7(x, y) : -1;
             if (look3 && (cyc_render_line_mask(y) & 8)) {
                 const int col = (x + 5 * 8 * 32) >> 3, r = y >> 3 & 3, c = col % 5;
                 const Cell t = {s_pat_tile[r][c], s_pat_pal[r][c]};
                 o[origin + x] = dot(y, t, x & 7, y & 7);
+            } else if (beside7 >= 0) o[origin + x] = cyc_render_color(beside7);
+            else if (look7 && (cyc_render_line_mask(y) & 8)) {
+                o[origin + x] = dot(y, cell_at(((x >> 4) + (y >> 4) & 1) * 16 + (x & 15), y & 15), x & 7, y & 7);
             } else if (s_black[y] >> (x > 0) & 1) o[origin + x] = 0xFF000000u;
             else o[origin + x] = from_nt[y] ? nt_dot(y, x) : beside(s_line[how[y] ? y : s_from[y][x > 0]], x, how[y], s_period[y]);
             if (opaque) opaque[y * width + origin + x] = o[origin + x] != cyc_render_color(0);

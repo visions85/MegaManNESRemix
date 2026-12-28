@@ -1,4 +1,5 @@
 /* Immutable character pixels replace only actor0's actual emitted OAM parts. */
+#include "mm6_keep.h"
 #include "mm6_jukebox.h"
 #include "mm6_menu_wide.h"
 #include "mm6_menu_theme.h"
@@ -106,6 +107,8 @@ static int tiles(uint16_t address){
     s_chr_ready=1;return 0;
 }
 uint8_t mm6_view_chr(int address){return s_chr_ready?s_chr[address&0x1FFF]:cyc_render_chr((uint16_t)address);}
+/* [MM7] tiles changed after that, for the sprites already on the screen (mm6_weapons.c on_frame) */
+void mm6_view_chr_changed(int from,int count){if(s_chr_ready)for(int i=from;i<from+count && i<0x2000;i++)s_chr[i]=cyc_render_chr((uint16_t)i);}
 uint64_t mm6_view_behind(const Mm6ProtoBody *b){
     uint64_t cells=0;
     for(int i=0;i<64;i++)if(mm6x_sprite_rule(0,b->x-32+(i&7)*8,b->y-32+(i>>3)*8)==MM6X_SPRITE_BEHIND)cells|=(uint64_t)1<<i;
@@ -553,8 +556,9 @@ static int valid(const uint8_t *in,int len) {
     }
     return 1;
 }
-static int set(const uint8_t *in,int len) {if(!valid(in,len))return 0;s_meters.count=s_missing.count=0;s_chr_ready=0;memset(s_put,0,sizeof s_put);s_behind=s_behind_build=0;if(len){memcpy(&s_build,in,sizeof s_build);memcpy(&s_frame,in+sizeof s_build,sizeof s_frame);}else mm6_view_power();return 1;}
+static int set(const uint8_t *in,int len) {if(!valid(in,len))return 0;s_meters.count=s_missing.count=0;s_chr_ready=0;s_behind=s_behind_build=0;if(len){memcpy(&s_build,in,sizeof s_build);memcpy(&s_frame,in+sizeof s_build,sizeof s_frame);}else mm6_view_power();return 1;}
 void mm6_view_register(void) {
+    MM6_KEEP("mm6.view.put",s_put);   /* (a frame can end between the sprites' being put and sent) */
     mm6_sprites_register();
     mm6_hud_register();
     nes_mod_register_function_entry_plugin("mm6.view.begin",0xe1dd,begin);

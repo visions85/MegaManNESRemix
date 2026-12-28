@@ -45,7 +45,7 @@
 
 #define R(a) cyc_mod_peek((uint16_t)(a))
 
-enum { NATIVE = 10, WPN_N = 68, WEAPONS = NATIVE + WPN_N };                 /* $0699 0-9, then weapon k at 9 + k */
+enum { NATIVE = 10, WPN_N = 76, WEAPONS = NATIVE + WPN_N };                 /* $0699 0-9, then weapon k at 9 + k */
 enum { ST_MM6 = MM6X_STAGES, ST_ENDLESS = ST_MM6 + 16, STAGE_N = ST_ENDLESS + 11 };   /* crossover stages, $51, Endless by game */
 
 typedef struct {

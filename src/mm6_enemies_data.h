@@ -20,7 +20,7 @@ typedef struct { uint32_t spr; uint8_t n, dur; } Mm2Frame;      /* one anim id (
  * spawn hp; bosses 28), sflags = MM1 spawn flags (06:$A380: bit4 gravity, bit2 shootable, bit1 contact,
  * bit0 tile collision, bit5 hidden, bit6 facing right), dmg1 = MM1 damage per MM1 weapon id $5F
  * (P C I B F E G M; plain subtraction from hp) */
-typedef struct { uint8_t type; uint16_t frame; uint8_t frames, hit_w, hit_h, contact, buster; const char *name;
+typedef struct { uint16_t type; uint16_t frame; uint8_t frames, hit_w, hit_h, contact, buster; const char *name;
                  uint8_t game, hp; uint16_t anim; uint8_t nanims, sflags; uint8_t dmg1[8]; } Mm2Kind;
 typedef struct { uint8_t id, first, n; } Mm2Anim;     /* MM3 anim id, first frame (kind-relative), frames */
 /* sprite tile id <- MM3 / MM4 / MM5 file offset (no header); MM1: PRG offset, bit 31 = a tile MM1 draws
@@ -28,7 +28,7 @@ typedef struct { uint8_t id, first, n; } Mm2Anim;     /* MM3 anim id, first fram
 typedef struct { uint8_t tile; uint32_t off; } Mm2Tile;
 /* MM4: screen = MM4 screen (MM6 page via mm6x4_layout), secondary = sub-type of $C1 (items) and $80 (parts);
  * MM5: screen = MM5 screen (mm6x5_layout), secondary = sub-type of $B6 (items, Beat plates) */
-typedef struct { uint8_t screen, x, y, type, secondary; } Mm2Obj;
+typedef struct { uint8_t screen, x, y; uint16_t type; uint8_t secondary; } Mm2Obj;
 /* screens first..last share six 256-byte CHR pages ($A0-$FF) and sprite palettes 2-3;
  * lowmask: which of the stage's shared tiles (Mm2Stage.low) its enemies need */
 /* MM3 rooms: tiles..tiles+ntiles-1 of k_mm2_tile are uploaded instead of pages */
@@ -72500,7 +72500,7 @@ static const Mm2Stage k_mm2_stage[38] = {
  * id), pose / intro as MM3; probe_x/y = MM1's half-size (it spawns standing: feet probe_y below the
  * origin); dmg1 = MM1 damage per MM1 weapon id $5F (P C I B F E G M; 0 still counts as a hit),
  * iframes = MM1's invulnerability after a hit (F:$C994: 30 or 63 frames); pal in MM1's order */
-typedef struct { uint8_t body, nproj, pose, buster, weak, weak_dmg; uint8_t pal[2][3];
+typedef struct { uint16_t body; uint8_t nproj, pose, buster, weak, weak_dmg; uint8_t pal[2][3];
                  uint8_t intro, probe_x, probe_y, dmg3[9], dmg4[14], dmg5[13], dmg1[8], iframes; } Mm2Boss;
 static const Mm2Boss k_mm2_boss[38] = {
 {0x80,1,15,2,0x7,6,{{0x0F,0x28,0x15},{0x0F,0x28,0x15}},0,0,0,{0},{0}},

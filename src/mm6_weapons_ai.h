@@ -81,6 +81,8 @@
  *   tiles converted from the player's own MM9 files (mm6_en9x_weapon_chr). Damage: the nibble (MM9's shot power), on MM9's
  *   bosses MM9's table (mm6_weak.c), on other bosses the buster's.
  * - MM10 weapons 58 (mm6_wpn10.c), 59-65 (mm6_wpn10b.c) and 66-68 (mm6_wpn10c.c, its DLC's): as MM9's, from the player's MM10 files; on MM10's bosses MM10's table.
+ * - MM7 weapons 69-76 (mm6_wpn7.c), 69 + the stage slot: Danger Wrap, Wild Coil, Freeze Cracker, Slash Claw, Thunder Bolt, Junk Shield, Scorch Wheel,
+ *   Noise Crush; as MM9's, tiles from Rockman 7 FC's pictures. Their tile set may change every frame (poked at the next frame's start).
  */
 #ifndef MM6_WEAPONS_AI_H
 #define MM6_WEAPONS_AI_H
@@ -161,6 +163,7 @@ typedef struct {
     void (*draw)(void);       /* while selected, at MM6's sprite draw (3F:E1E1): extra sprites via wpn_oam */
     int (*tileset)(void);     /* MM5: tile set shown at $71-$7F now (NULL = set 0) */
     int (*tiles)(uint8_t *out);   /* tiles made here for $71.. (up to 15, 16 bytes each): how many, 0 = the sheet's */
+    void (*late)(void);       /* as draw, after MM6's sprites (3F:E27A): where the console has too many on a line, these go and he stays */
 } WpnDef;
 
 /* player */
@@ -356,6 +359,14 @@ const WpnDef *mm6_wpn10_blade(void);          /* [MM10] mm6_wpn10.c: 58 Triple B
 const WpnDef *mm6_wpn10_mirror(void);   /* 66-68: mm6_wpn10c.c */
 const WpnDef *mm6_wpn10_screw(void);
 const WpnDef *mm6_wpn10_cracker(void);
+const WpnDef *mm6_wpn7_wrap(void);      /* [MM7] 69-76: mm6_wpn7.c */
+const WpnDef *mm6_wpn7_coil(void);
+const WpnDef *mm6_wpn7_cracker(void);
+const WpnDef *mm6_wpn7_claw(void);
+const WpnDef *mm6_wpn7_bolt(void);
+const WpnDef *mm6_wpn7_junk(void);
+const WpnDef *mm6_wpn7_wheel(void);
+const WpnDef *mm6_wpn7_noise(void);
 const WpnDef *mm6_wpn10_shield(void);   /* 59-65: mm6_wpn10b.c */
 const WpnDef *mm6_wpn10_spike(void);
 const WpnDef *mm6_wpn10_bomb(void);

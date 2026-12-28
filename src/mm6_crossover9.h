@@ -15,6 +15,14 @@ int mm6_crossover_has_wii(int game);       /* Mega Man 9 / 10: 1 all there, 0 no
 enum { MM6X_WII_DLC = 4 };
 int mm6_crossover_wii_dlc(int game, int i, const char **name);   /* its download i is there; its name for the player (name may be NULL) */
 void mm6_crossover_forget_wii(int game);   /* before another folder is named (mm6_files.c; not after the first power-on) */
+const uint8_t *mm6x7_tile(int k, int x, int tile);   /* [MM7] the 16 bytes BG tile slot `tile` has now about stage x of crossover stage k; NULL: not one of MM7's */
+int mm6x7_beyond(int k, int x, int y, uint8_t *tile, uint8_t *pal);   /* [MM7] 1: the cell at stage x, y is in none of the pages the map has at the moment; what it shows */
+int mm6x7_colours(int k, int page, uint8_t out[16]);   /* [MM7] a page's own 16 colours; the rows it uses, -1 not one of MM7's */
+int mm6_e7_glow(int s, int n, int page, unsigned t);   /* [MM7] (mm6_e7.h) the step of palette cycle n of the stage there, -1 it rests, -2 by the clock */
+int mm6_e7_step(int s, int who, unsigned t);          /* [MM7] (mm6_e7.h) which step a cell's own picture (mm6_stage7.h: E7_CELLS) shows now */
+int mm6_e7_liquid(int s);                  /* [MM7] (mm6_e7.h) the screen y of the liquid that rises and falls, 192 at rest */
+int mm6_e7_dark(int s, int page);                      /* how many steps of $10 darker its background is there */
+int mm6_e7_purple(int s);                  /* frames since Burst Man's crab was beaten, 60 at most */
 int mm6_crossover_has_mm9(int s);          /* MM9 stage s (0-7, st01-st08) is loaded and has a route here */
 int mm6x9_build(void);                     /* analyse the loaded stages; 0 when none */
 const M4Layout *mm6x9_layout(int s);       /* after mm6x9_build, or NULL */
@@ -25,6 +33,7 @@ int mm6x9_ntiles(int s);                   /* tiles used of the 256 */
 const uint8_t *mm6x9_page_palette(int s, int page);   /* 16 BG colours */
 int mm6x9_row_free(int s, int page, int r);           /* neither the page nor the next uses BG colour row r */
 int mm6x9_row_own(int s, int page, int r);            /* [MM10] the page itself uses BG colour row r */
+const uint8_t *mm6x7_tile(int k, int x, int tile); void mm6x7_used(int k, int x0, int x1, uint64_t used[4]); void mm6x7_lend(int k, const uint64_t *slots); int mm6x7_lent(void);   /* [MM7] mm6_stage7.h */
 void mm6x9_lend_rows(int page, unsigned rows);        /* [MM10] while the camera is on `page`, BG rows (bits) an object colours: mm6x9_frame leaves them */
 const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 /* Metatile of MM6 page `page` cell (x16, y16): BG tiles (TL TR BL BR), palette; returns the MM9 collision
@@ -32,8 +41,11 @@ const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 enum { M9_AIR = 0, M9_WALL = 1, M9_LADDER = 2, M9_LTOP = 3, M9_FRONT = 0x200, M9_SPIKE = 0x801,
        M9_ICE = 0x1001, M9_WATER = 0x8000 /* a flag */ };
 int mm6x9_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);
-int mm6x9_page_of(int s, int gx, int gy);  /* the MM6 page of a room of the grid, -1 not on the route */
-int mm6x9_door_row(int s);                 /* the first of boss door A's 4 rows */
+int mm6x7_bare(int s, int page, int x16, int y16, uint8_t tiles[4]);   /* [MM7] what a cell looks like without what its stage put there (mm6_stage7.h): its palette, -1: it is none */
+int mm6x9_grid(int s, int page, int *gx, int *gy);   /* [MM7] ... and the room of a page, 0: no such page */
+int mm6x9_page_of(int s, int gx, int gy);
+int mm6x9_beside(int s, int page, int from, int to);   /* [MM7] is the page in the part of the map of pages from .. to - 1? Those, one at either side, and where their ways lead */  /* the MM6 page of a room of the grid, -1 not on the route */
+int mm6x9_door_row(int s, int b);          /* the first of boss door A's 4 rows ([MM7] b: of door B's) */
 uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
 int mm6x9_front(int x, int y);             /* an 8 x 8 sprite part at stage x, screen y is behind what MM9 draws in front */
 int mm6_e10_plug(int x, int y);             /* [MM10] ... but not there: a docked pipe robot closes the water's gap (mm6_e10_pump.h) */
@@ -61,7 +73,7 @@ typedef struct { uint8_t set, x0, x1, y; } Mm10Cyber;
 const Mm10Cyber *mm6x10_cyber(int s, int i);            /* NULL: no more */
 const uint8_t *mm6x10_cyber_flash(int s, int spike);
 int mm6x9_switch(int s, int page, int x16, int y16);    /* the cell's switch group, 0 none */
-int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2, solid 3, a belt to the right / left 4 / 5 */
+int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);   /* a switch cell's other picture, when that is not blank: 1, under water 2, solid 3, a belt to the right / left 4 / 5, [MM7] a ladder 6, its top 7 */
 /* [MM10] Chill Man's ice blocks (group M10_SW_ICE; broken = the other picture): quadrant q (TL TR BL BR) of the cracked one */
 const uint8_t *mm6x9_ice_crack(int s, int q);
 /* Wily 2's painting robots (mm6_castle9x.h): place i of robot v, NULL none: n cells from x on in row y of the stage (16 px) */

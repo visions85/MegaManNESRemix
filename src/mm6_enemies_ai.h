@@ -360,10 +360,10 @@ int en_trace(void);                    /* MM6_ENEMY_TRACE=1 is set */
 int en_take_hits(Obj *o);                     /* 0 none, 1 hurt, 2 killed */
 int en_boss_hits(Obj *o);                     /* Robot Master body: 0 none, 1 hurt, 2 killed (fate 4) */
 int en_hitbox(int w, int h);                  /* the MM6 hitbox id nearest a w x h px box */
-int en_count(int stage, uint8_t mm2);         /* live objects of an MM2 kind */
+int en_count(int stage, unsigned mm2);        /* live objects of an MM2 kind */
 int en_slot_kind(int slot);                  /* [W3a] the kind type running in slot (children too), -1 none */
 int en_mm2_screen(int stage, int page);       /* MM2's screen of an MM6 page (Wily stages start later) */
-int en_spawn(int stage, uint8_t mm2, int x, int y, int right);   /* slot or -1 */
+int en_spawn(int stage, unsigned mm2, int x, int y, int right);   /* slot or -1 */
 void en_screw(int x, int y);                 /* a death without fate 1 / 7 (their explosions roll for it themselves): MM9's 24/256 for a small screw there */
 int en_run_now(int slot);                    /* its update now (first frame: drawn this frame); 1 ran */
 void en_set_speed(int slot, int vx, int vy);

@@ -14,5 +14,6 @@ void mm6_intro9_picture(int t, uint8_t (*dot)[256], uint8_t band[15]);
 void mm6_intro9_got(int col, int line, uint8_t (*dot)[256]);              /* map 9's cell at column col, NES line `line` */
 int mm6_intro9_cut(uint8_t (*dot)[256], const uint8_t band[15], uint8_t chr[0x1000], uint8_t nt[0x400]);   /* tiles used */
 void mm6_intro9_bg_colors(uint8_t out[16]);      /* the picture's BG colours as NES colours */
+int mm6_intro9_beside7(int x, int y);           /* [MM7] [WIDE] mm6_intro7_beside for the picture on the screen, -1: it is another one */
 void mm6_intro9_register(void);
 #endif

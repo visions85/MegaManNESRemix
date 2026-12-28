@@ -22,6 +22,7 @@
 #include "mm6_select.h"
 #include "mm6_keep.h"
 #include "mm6_music.h"
+#include "mm6_music7.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
 #include "mm6_shop.h"
@@ -63,6 +64,7 @@ static const SelLook *look_of(int page)
     case 3: return &mm6_sellook3;
     case 4: return &mm6_sellook4;
     case 5: return &mm6_sellook5;
+    case MM6_MM7_PAGE: return &mm6_sellook7;      /* [MM7] */
     case 9: return &mm6_sellook9;
     case 10: return &mm6_sellook10;               /* [MM10] */
     default: return NULL;
@@ -101,6 +103,7 @@ static void sfx(int page, uint8_t id)
     case 3: mm6_music_mm3_scene(id); break;
     case 4: mm6_music_mm4_scene(id); break;
     case 5: mm6_music_mm5_scene(id); break;
+    case MM6_MM7_PAGE: (void)mm6_music7_sfx(id - 1); break;   /* [MM7] (its effects count from 0) */
     case 9: (void)mm6_music9_sfx(id); break;
     case 10: if (!mm6_music10_sfx(id)) (void)mm6_music9_sfx(id == SE10_CURSOR ? SE9_CURSOR : SE9_SELECT); break;   /* ([MM10] MM9's stand in without MM10's) */
     default: break;

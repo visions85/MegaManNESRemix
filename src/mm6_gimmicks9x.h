@@ -161,6 +161,10 @@ static void float_area(int s) { MM6_EACH_PLAYER (mm6_coop_bytes(sram(), FA_SHOTS
 static void shark_tick(int s);
 static void fort_tick(int k);                            /* [MM10] mm6_blade10x.h */
 static void e10_tick(int k, int st);                     /* [MM10] stage st (1 Pump .. 7 Solar), once a frame: E10_TICK in mm6_e10_*.h */
+static void e7_tick(int k, int s);                       /* [MM7] mm6_e7.h */
+static int up7(int s), up7_left(int s);
+static int how7(int type);                               /* [MM7] mm6_e7.h (FAR7, HERE7) */
+static int own_cam7(int s, int p);
 static void twin_draw(int s);
 static void wily_draw(int s);
 /* Wily 3's two, in the floor: one opens under him, a cell every 4 frames, and is closed again when he is in the room below.
@@ -243,7 +247,7 @@ static void ladder_top(int k) { MM6_EACH_PLAYER ladder_top_1(k); }
 static void reach_1(int k, int e)
 {
     if (!pl_alive() || R(0x94) != 7 || mm6_controls_hurt() || R(0x58) || R(O_YPAGE)) return;
-    const int pad = R(0x40) & 3, t = en_tile(k, R(O_XPAGE) << 8 | R(O_X), R(O_Y));   /* (1 right, 2 left) */
+    const int pad = mm6_coop_held() & 3, t = en_tile(k, R(O_XPAGE) << 8 | R(O_X), R(O_Y));   /* (1 right, 2 left) */
     const int more = e >= 0 ? 0x14 : 0x40;               /* (the shaft: the wall over it holds him at x 88, and with $160 he is still .4 px short) */
     if (pad == 1 || pad == 2) en_push_player(k, pad == 1 ? more : -more);
     if (e == 13 && R(O_VX) == 1 && R(O_VXSUB) == 0x0C && (t == 3 || t == 4)) { W(O_VX, 0); W(O_VXSUB, 0x48); }   /* his first frame off it (not $4C: $10C would come again) */
@@ -256,10 +260,12 @@ static void reach(int k, int s)
 /* A pit in the left half of a page that leads down, with the picture still on its way there (Endless Attack's segment 1): MM6 goes to the page
  * after the camera's (3E:D5AA, D7B2), so he came out in the page he had left, half a picture off. The camera runs on to the page's edge at MM6's
  * most, 8 px a frame, as soon as he is in the pit, and he waits at the bottom for it. The px to scroll now, or 0 (38:8C09, mm6_jetski5.c). */
+static int e7_cam(int s);                                /* [MM7] mm6_e7.h */
 int mm6_en9x_pit_cam(void)
 {
-    const int k = mm6_crossover_current(), s = k < 0 ? -1 : mm6x_x9_stage(k), p = R(O_XPAGE);
-    if (s < 0 || !R(0x56) || R(0x57) + 1 != p || R(0x94) != 7 || R(0x58) || R(O_YPAGE) || R(O_Y) < 144 || R(O_VX) & 0x80 || !pl_alive() || !mm6x9_down(s, p)) return 0;
+    const int k = mm6_crossover_current(), s = k < 0 ? -1 : mm6x_x9_stage(k), p = R(O_XPAGE), c7 = e7_cam(s);
+    if (c7 > 0 || c7 < -1) return c7;                        /* ([MM7] -2 to -9: 1 to 8 px to the left) */
+    if (s < 0 || !R(0x56) || R(0x57) + 1 != p || R(0x94) != 7 || R(0x58) || R(O_YPAGE) || R(O_Y) < 144 || R(O_VX) & 0x80 || !pl_alive() || !mm6x9_down(s, p) || own_cam7(s, p)) return 0;
     const int x = p << 8 | R(O_X);
     for (int y = R(O_Y) + HEAD; y < 240; y += 8) if (en_solid(en_tile(k, x - 7, y)) || en_solid(en_tile(k, x + 7, y))) return 0;
     if (R(O_Y) > 0xDC) W(O_Y, 0xDC);                        /* (the way out is at $E3) */
@@ -273,6 +279,7 @@ int mm6_en9x_pit_cam(void)
 int mm6_en9x_cam_held(void)
 {
     const int k = mm6_crossover_current(), s = k < 0 ? -1 : mm6x_x9_stage(k);
+    if (e7_cam(s) == -1) return 1;
     return s == 9 && R(O_XPAGE) == 20 && R(0x57) == 20 && !R(0x56) && !R(O_YPAGE) && R(O_Y) >= 72;
 }
 
@@ -296,7 +303,8 @@ void mm6_en9x_tick(int k)
     if (s == 9 && s_st[s].ok) { if (!shark_on()) ink(); shark_tick(s); }
     if (s == 10) { float_area(s); shutters_down(k); if (s_st[s].ok) twin_draw(s); }
     if (s == 11 && s_st[s].ok) wily_draw(s);
-    if (s >= MM6X_X9_MM10) { fort_tick(k); e10_tick(k, s - MM6X_X9_MM10); }
+    if (s >= MM6X_X9_MM10 && s < MM6X_X9_MM7) { fort_tick(k); e10_tick(k, s - MM6X_X9_MM10); }
+    if (s >= MM6X_X9_MM7) e7_tick(k, s);
     if (!warps(s) || !s_st[s].ok) return;
     uint8_t *m = sram();
     if (!m[WR_TIME] || mm6_coop_leading()) return;
@@ -471,7 +479,7 @@ static int make_swing(int s, int t, uint16_t ids[MAXID], int *nid)
     if (!make_frame(k_type[t].set, 0, 0, k_type[t].row, ids, nid)) return 0;
     Mm2Anim *a = &s_anim[s_na++];
     a->id = 0; a->first = 0; a->n = kd->frames;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
@@ -708,6 +716,7 @@ static int on_up9(uint16_t a)
         s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4);     /* Wily 3's shafts: up into the next room as from a ladder */
         return 0;
     }
+    if (!cyc_mod_isolated() && up7(s)) { s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4); return 0; }   /* [MM7] the liquid takes him up */
     if (!cyc_mod_isolated() && lift10_up(s)) { s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4); return 0; }
     if (cyc_mod_isolated() || s != 5 || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
     for (int i = 8; i <= 0x15; ++i) {
@@ -721,7 +730,24 @@ static int on_up9(uint16_t a)
     }
     return 0;
 }
+/* the same test for a way up to an earlier page (3E:D5CD): only [MM7]'s rooms that are open at the top */
+static int on_up7_left(uint16_t a)
+{
+    (void)a;
+    if (s_up94) { W(0x94, s_up94 - 1); s_up94 = 0; }
+    const int s = mm6x_x9_stage(mm6_crossover_current());
+    if (!cyc_mod_isolated() && up7_left(s)) { s_up94 = (uint8_t)(R(0x94) + 1); W(0x94, 4); }
+    return 0;
+}
 static int on_up9_end(uint16_t a) { (void)a; if (s_up94) { W(0x94, s_up94 - 1); s_up94 = 0; } return 0; }
+/* co-op (mm6_coop.c): would the test at 3E:D60E / D5CD take the player in RAM up, though he climbs no ladder? */
+int mm6_enemies_rises(uint16_t a)
+{
+    if (a == 0xD5CD) on_up7_left(a); else on_up9(a);
+    const int up = s_up94 != 0;
+    on_up9_end(a);
+    return up;
+}
 static void bubble_lift(int k)
 {
     uint8_t *m = sram();
@@ -741,8 +767,9 @@ static void bubble_lift(int k)
 __attribute__((constructor)) static void up9_register(void)
 {
     static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback cb; } h[] = {
-        {"mm6.mm9.up", 0xD60E, on_up9}, {"mm6.mm9.up-end", 0xD614, on_up9_end}, {"mm6.mm9.warp-crush", 0x8E62, on_warp_crush}};
-    for (int i = 0; i < 3; ++i)
+        {"mm6.mm9.up", 0xD60E, on_up9}, {"mm6.mm9.up-end", 0xD614, on_up9_end}, {"mm6.mm9.warp-crush", 0x8E62, on_warp_crush},
+        {"mm6.mm7.up-left", 0xD5CD, on_up7_left}, {"mm6.mm7.up-left-end", 0xD5D3, on_up9_end}};
+    for (int i = 0; i < 5; ++i)
         if (!nes_mod_register_function_entry_plugin(h[i].id, h[i].addr, h[i].cb) || !nes_mod_set_function_hook_enabled(h[i].id, 1))
             fprintf(stderr, "[mm9] hook %s not registered\n", h[i].id);
 }
@@ -763,7 +790,7 @@ static int make_drip(int s, int t, uint16_t ids[MAXID], int *nid)
     if (!make_frame(k_type[t].set, 3, 0, k_type[t].row, ids, nid) || !make_frame(k_type[t].set, 4, 0, k_type[t].row, ids, nid)) return 0;
     Mm2Anim *a = &s_anim[s_na++];
     a->id = 0; a->first = 0; a->n = 2;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
@@ -922,10 +949,11 @@ static void ai_plant(Obj *o)
 }
 
 /* a platform of a size MM6 has no hit box for (it has one around it): its half width and height */
-int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
+int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh)
 {
     if (type == T_LIFT10) { *hw = 48; *hh = 16; return 1; }   /* [MM10] Wily 3's lift */
     if (type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80) { *hw = 12; *hh = 4; return 1; }   /* [MM10] */
+    if (type == T_SH_LIFT7) { *hw = 60; *hh = 16; return 1; }   /* [MM7] Shade Man's lift */
     if (type == T_CAR10) { *hw = R(O_PHASE + slot) == 0x82 ? 10 : sram()[0] > 2 ? 35 : 28; *hh = 4; return 1; }   /* [MM10] a car's cab, its roof */
     if (type != T_SWING && !(type == T_DRAW && R(O_PHASE + slot) == DR_FLOOR)) return 0;
     *hw = type == T_SWING ? 39 : R(O_TIMER + slot); *hh = 7;
@@ -934,8 +962,10 @@ int mm6_en9x_platform(uint8_t type, int slot, int *hw, int *hh)
 /* the sprite pass: Mega Man is not drawn while he flies; the swings' rings */
 static void draw_beams(int s);
 static void view_colours(int k, int s);
+static void e7_draw(int k, int s);                       /* [MM7] mm6_e7.h */
 void mm6_en9x_draw(int k)
 {
+    if (mm6x_is_mm7(k) && mm6_en9x_ready(k)) e7_draw(k, mm6x_x9_stage(k));
     if (mm6x_x9_stage(k) >= 11 && mm6x_x9_stage(k) < MM6X_X9_MM10 && mm6_en9x_ready(k)) draw_beams(mm6x_x9_stage(k));   /* (Wily 4, the special stage, Endless) */
     if (mm6x_x9_stage(k) >= 8 && mm6_en9x_ready(k)) view_colours(k, mm6x_x9_stage(k));
     if ((mm6x_x9_stage(k) == 4 || mm6x_x9_stage(k) == 8) && mm6_en9x_ready(k)) draw_swings(k, mm6x_x9_stage(k));   /* (Wily 1 has one) */
@@ -948,7 +978,7 @@ void mm6_en9x_draw(int k)
     if (warps(mm6x_x9_stage(k)) && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }
 /* [WIDE] may come into play in a wide picture's sides (side_kind, mm6_enemies.c): the enemies and platforms */
-int mm6_en9x_side(uint8_t type)
+int mm6_en9x_side(unsigned type)
 {
     switch (type) {
     case T_CONC: case T_MAGMA: case T_HORNET: case T_GALAXY: case T_TORNADO: case T_JEWEL: case T_SPLASH: case T_PLUG: case T_FAKE: case T_BLADE10:
@@ -956,11 +986,12 @@ int mm6_en9x_side(uint8_t type)
     case T_BUWN0: case T_BUWN1: case T_BUWN2: case T_BUWN3: case T_LAVA: case T_FLOW: case T_BEAM:
     case T_FORT10: case T_WFALL10: case T_STORM10L: case T_STORM10R: case T_STAND10: case T_STAND10L: case T_BOONE10: case T_BULB10: case T_GOAL10:
     case T_CAR10: case T_FIRE10: case T_ARC10: case T_CRAB10: case T_BLOCK10: case T_MACHINE10: case T_CAPSULE10: case T_ENKER10: case T_PUNK10:
-    case T_PUCRUSH10: case T_LIFT10: case T_LAMP10: case T_COUNT10: case T_COUNTS10: case T_SENSOR10: case T_PRESS10: return 0;
+    case T_BBLOCK7: case T_FX7: case T_CRAB7: case T_PUCRUSH10: case T_LIFT10: case T_LAMP10: case T_COUNT10: case T_COUNTS10: case T_SENSOR10: case T_PRESS10: return 0;
     }
-    return type < T_ITEM;
+    return type < T_ITEM || (type >= T_FIRST7 && !(how7((int)type) & 16));
 }
+static int far7(int type);                               /* [MM7] mm6_e7.h */
 /* a part that goes only with its owner (a seesaw's platforms with the pod, ai_seesaw10): not at the picture's edge by itself */
-int mm6_en9x_owned(uint8_t type, int slot) { return type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80; }   /* [MM10] */
+int mm6_en9x_owned(unsigned type, int slot) { return type >= T_FIRST7 ? far7((int)type) == 255 : type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80; }   /* [MM10] */
 /* how far outside the picture (px) a kind is kept */
-int mm6_en9x_margin(uint8_t type) { return type == T_STAND10 || type == T_STAND10L ? 40 : pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW || type == T_SEESAW10 ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }
+int mm6_en9x_margin(unsigned type) { return type >= T_FIRST7 ? (far7((int)type) ? far7((int)type) : -1) : type == T_STAND10 || type == T_STAND10L ? 40 : pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW || type == T_SEESAW10 ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }

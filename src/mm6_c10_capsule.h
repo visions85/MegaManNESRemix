@@ -164,7 +164,7 @@ static int cap_free10(Obj *o)                            /* the copy whirls to t
 static void cap_hit10(Obj *o, uint8_t v)
 {
     uint8_t *m = sram();
-    const int own = mm6_weapons_selected() >= 58 && v >> 4 == 0xE;   /* MM10's own weapons */
+    const int own = mm6_weapons_selected() >= 58 && mm6_weapons_selected() <= 68 && v >> 4 == 0xE;   /* MM10's own weapons */
     if (!v || v == 0x20 || v == 0x30 || v == 0x40) return;
     if (o->phase & 0x80) {                               /* the copy: every shot is answered */
         const int s = child(o, px(o->x), px(o->y) + 15, 0, CAPB_PELLET);
@@ -239,7 +239,7 @@ static void cap_run10(Obj *o)
 {
     uint8_t *m = sram();
     const uint8_t v = R(O_INBOX + o->slot);
-    const int copy = o->phase >> 7, base = copy ? 5 : 0, own = mm6_weapons_selected() >= 58 && mm6_weapons_selected() != 60;
+    const int copy = o->phase >> 7, base = copy ? 5 : 0, own = mm6_weapons_selected() >= 58 && mm6_weapons_selected() <= 68 && mm6_weapons_selected() != 60;
     W(O_INBOX + o->slot, 0);
     if (o->aux & 0x80) cap_hit10(o, v);
     if (!copy && o->hp < 0) return;

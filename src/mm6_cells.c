@@ -7,6 +7,7 @@
 #include "mm6_cells.h"
 #include "mm6_world.h"
 #include "mm6_crossover.h"
+#include "mm6_enemies9x.h"
 #include "mm6_proto.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
@@ -111,7 +112,11 @@ static int ice(int x0, int y0, int x1, int y1, int melt)
     }
     return n;
 }
-int mm6_cells_melt(int x0, int y0, int x1, int y1) { return ice(x0, y0, x1, y1, 1); }
+int mm6_cells_melt(int x0, int y0, int x1, int y1)      /* ([MM7] and lights Slash Man's trees) */
+{
+    mm6_en9x_fire((x0 + x1) >> 1, (y0 + y1) >> 1);
+    return ice(x0, y0, x1, y1, 1) + mm6_en7x_melt(x0, y0, x1, y1);
+}
 int mm6_cells_ice(int x0, int y0, int x1, int y1) { return ice(x0, y0, x1, y1, 0); }
 
 int mm6_cells_solid(int x, int y)

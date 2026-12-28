@@ -26,11 +26,13 @@
 #include "mm6_net.h"
 #include "mod_function_hooks.h"
 #include "mm6_enemies9x.h"
+#include "mm6_rm7fc.h"
 #include "mm6_bass.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"   /* [MM10] */
+#include "mm6_music7.h"    /* [MM7] */
 #include "mm6_select.h"
 #include "mm6_boss2w.h"
 #include "mm6_wily9.h"
@@ -47,13 +49,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NST (MM6X_X9_MM10 + MM6X_MM10_STAGES)              /* [MM10] its stages after MM9's (mm6_crossover9.c's numbers) */
+#define NST (MM6X_X9_MM7 + MM6X_MM7_STAGES)              /* [MM10] its stages after MM9's (mm6_crossover9.c's numbers) */
 _Static_assert(MM6X_X9_MM10 == MM6X_MM9_STAGES, "MM10 after MM9");
 /* [MM10] Its object files have MM9's format; its type ids reuse MM9's numbers for other things, so here they are
  * id | $40000000 (M10), which no MM9 id is. While s_g10 is set, part() reads MM10's files. */
 #define M10(id) ((uint32_t)(id) | 0x40000000u)
 static int id10(uint32_t id) { return (id & 0xC0000000u) == 0x40000000u; }
-static int is10(int s) { return s >= MM6X_X9_MM10; }
+static int is10(int s) { return s >= MM6X_X9_MM10 && s < MM6X_X9_MM7; }
+#define M7(id) ((uint32_t)(id) | 0xE0000000u)            /* [MM7] its kinds' ids (mm6_e7.h) */
+static int is7(int s) { return s >= MM6X_X9_MM7; }        /* [MM7] (mm6_e7.h) */
 static int s_g10;
 enum { SPECIAL = 12, FAKE_SET = 0x182, FAKE_SHOT = 21 };                 /* MM6X_SPEC9 */
 enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE, T_BARD, T_ELE, T_ELE_B, T_CONC, T_MAGMA, T_HORNET, T_GALAXY, T_TORNADO, T_JEWEL, T_SPLASH, T_PLUG, T_DRAGON, T_STONE,
@@ -69,10 +73,15 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
 #define B10_ENUM
 #include "mm6_b10_all.h"
 #undef B10_ENUM
-       T_LAST10 };
+       T_LAST10,
+       T_FIRST7 = 0x100,                                 /* [MM7] past the items, whose numbers end at 0xEF */
+#define E7_ENUM
+#include "mm6_e7.h"
+#undef E7_ENUM
+       T_LAST7 };
 _Static_assert(T_LAST10 < 0xE0, "kind numbers run into the items (T_ITEM)");   /* our kind numbers (Mm2Kind.type) */
 enum { MAXK = 1024, MAXF = 12288, MAXS = 131072, MAXT = 4096,   /* [E10] (were 512, 6144, 65536) */   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
-        MAXO = 128, MAXR = 48, MAXC = 20480, MAXID = 256, MAXV = 1792, MAXMATE = 48 };
+        MAXO = 128, MAXR = 48, MAXC = 28672, MAXID = 256, MAXV = 3584, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
  * row[g]: the sprite colour row of colours 4g+1 .. 4g+3 (2 / 3: the room's, 1: MM6's own black / white / skin, | OWN:
@@ -80,7 +89,7 @@ enum { MAXK = 1024, MAXF = 12288, MAXS = 131072, MAXT = 4096,   /* [E10] (were 5
  * xset / xframe: one more frame, of another set (the common bullet). */
 enum { OWN = 0x80 };
 static const struct {
-    uint32_t id; uint8_t type, w, h; uint16_t set; const char *name;
+    uint32_t id; uint16_t type; uint8_t w, h; uint16_t set; const char *name;
     uint8_t hp, contact; int8_t cy; uint8_t row[4]; uint32_t free, shot; int16_t xset; uint8_t xframe, pal;   /* pal: which of its set's palettes */
 } k_type[] = {
     {0x01050400u, T_UP, 32, 16, 0x19, "MM9 up block", 0x7F, 0, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
@@ -180,21 +189,25 @@ static const struct {
 #define E10_ROWS
 #include "mm6_e10_all.h"                                 /* [MM10] the other seven stages' (one file each) */
 #undef E10_ROWS
+#define E7_ROWS
+#include "mm6_e7.h"                                      /* [MM7] */
+#undef E7_ROWS
 #define B10_ROWS
 #include "mm6_b10_all.h"                                 /* [MM10] their Robot Masters */
 #undef B10_ROWS
 };
 #define NTYPE ((int)(sizeof k_type / sizeof k_type[0]))
-typedef struct { uint64_t b[3]; } Kinds;                 /* a bit per k_type entry */
-enum { MAXTYPE = 192 };
+enum { MAXTYPE = 512 };
+typedef struct { uint64_t b[MAXTYPE / 64]; } Kinds;       /* a bit per k_type entry */
 _Static_assert(sizeof k_type / sizeof k_type[0] <= MAXTYPE, "Kinds");
 static int kin(const Kinds *k, int t) { return (int)(k->b[t >> 6] >> (t & 63) & 1); }
 static void kadd(Kinds *k, int t) { k->b[t >> 6] |= (uint64_t)1 << (t & 63); }
-static void kjoin(Kinds *k, const Kinds *o) { for (int i = 0; i < 3; ++i) k->b[i] |= o->b[i]; }
+static void kjoin(Kinds *k, const Kinds *o) { for (int i = 0; i < MAXTYPE / 64; ++i) k->b[i] |= o->b[i]; }
 /* the type whose id's low bits are a parameter (warp number, distance and speed, direction) */
 static uint32_t type_of(uint32_t id)
 {
     uint32_t f = id & 0xFFFFFF00u;
+    if ((id & 0xF0000000u) == M7(0)) return f;           /* [MM7] */
     if (f == 0x01020c00u || f == 0x01020900u || f == 0x04021200u || f == 0x01021700u || f == 0x01021f00u || f == 0x01022b00u || f == 0x01050f00u || f == 0x01021d00u) return f;
     if (f == 0x01050600u && id != 0x01050602u) return f;
     if (f == 0x01020a00u) return id & ~1u;
@@ -214,7 +227,7 @@ static int is_ele(int t) { return k_type[t].type == T_ELE || k_type[t].type == T
 /* Items (type ids $020600xx) are MM6's own pickups: our type number is $E0 + xx. The screws ($07 / $08) are E-tank
  * objects of their own kinds (mm6_tanks.c, mm6_shop.c), there when the shop is. */
 enum { T_ITEM = 0xE0 };
-int mm6_en9x_item(uint8_t type)
+int mm6_en9x_item(unsigned type)
 {
     switch (type) {
     case T_ITEM + 0: return 0x38;                       /* small / large life */
@@ -309,8 +322,10 @@ int mm6_en9x_has_endless(void) { return s_endless; }
 int mm6_en9x_modes(void) { return !s_file[F_WSC] ? 0 : 1 | (s_file[F_HRD] ? 2 : 0) | (s_file[F_EXP] ? 4 : 0); }
 void mm6_en9x_set_mode(int mode) { s_mode = mode; }
 /* part i of file f: its data, *len its length */
+static const uint8_t *list7(int i7, uint32_t *len);      /* [MM7] mm6_e7.h */
 static const uint8_t *part(int f, unsigned i, uint32_t *len)
 {
+    if (f == F_WSC && i > MM6X_X9_MM7) return list7((int)i - 1 - MM6X_X9_MM7, len);   /* [MM7] */
     if (s_g10) {                                         /* [MM10] */
         if (f >= NFILE) return NULL;
         if (f == F_WSC) i -= MM6X_X9_MM10;
@@ -375,7 +390,7 @@ static Mm2Kind s_kind[MAXK];
 static Mm2Frame s_frame[MAXF];
 static Mm2Spr s_spr[MAXS];
 static Mm2Anim s_anim[MAXK];
-static uint8_t s_kt[MAXK];                               /* kind -> k_type */
+static uint16_t s_kt[MAXK];                              /* kind -> k_type */
 static Mm2Tile s_tile[MAXT];
 static uint8_t s_chr[MAXC * 16];
 static unsigned s_nk, s_nf, s_ns, s_na, s_nt, s_nc;
@@ -390,6 +405,7 @@ static struct {
     uint8_t flip[MAXTYPE];                                   /* [type] 1: its sprite rows 2 and 3 are swapped in this stage */
     uint8_t vpal[MAXTYPE];                                   /* [MM10] [type] its palette in this stage + 1, 0 = k_type's (castle) */
     uint16_t vt[MAXV], nvt;                              /* the tiles loaded as they are needed (mm6_en9x_dma): number -> s_chr tile */
+    uint16_t vt2[MAXV], nvt2;                            /* [MM7] the same for the Robot Master's room, where a stage has too many for one list */
     uint8_t keep[MAXR][12];                              /* per room: sprite tiles $A0-$FF it must not use (a bit each) */
     uint8_t ok;
 } s_st[NST];
@@ -559,11 +575,15 @@ static int frame_dy(int t, unsigned i)
 }
 /* The kind of k_type[t]: every frame of its sprite set. 0 = not decoded. */
 enum { TURNS = 5 };                                      /* T_ROLL: its last frames */
+static int is_e7(uint32_t id);                           /* [MM7] mm6_e7.h */
+static int e7_make(int s, int t, uint16_t ids[MAXID], int *nid);
+static const uint8_t *col7(int type, int row);
 static int pump10(int type);                             /* [MM10] mm6_e10_pump.h: kinds with pictures made there */
 static int pump10_make(int s, int t, uint16_t ids[MAXID], int *nid);
 static unsigned pump10_colour(int type, unsigned n);
 static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
 {
+    if (is_e7(k_type[t].id)) return e7_make(s, t, ids, nid);
     if (pump10(k_type[t].type)) return pump10_make(s, t, ids, nid);
     uint32_t nd;
     const uint8_t *d = part(F_DAT, k_type[t].set, &nd);
@@ -628,7 +648,7 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
     }
     Mm2Anim *a = &s_anim[s_na++];
     a->id = 0; a->first = 0; a->n = kd->frames;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
@@ -750,7 +770,7 @@ static int make_elephant(int s, int t, int *nid)
     }
     Mm2Anim *a = &s_anim[s_na++];
     a->id = 0; a->first = 0; a->n = kd->frames;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
@@ -844,7 +864,7 @@ static int make_concrete(int s, int t, uint16_t ids[MAXID], int *nid)
     s_na += 2;
     a[0].id = 0; a[0].first = 0; a[0].n = CF_N;
     a[1].id = 1; a[1].first = CF_N; a[1].n = CF_INTRO;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
@@ -853,13 +873,29 @@ static int make_concrete(int s, int t, uint16_t ids[MAXID], int *nid)
 /* The seven other Robot Masters (k_master): as few sprites as a picture can take. Its colours go to the rows k_master says;
  * a colour several rows have (black, mostly) goes to one of them, the best for the picture, and each row's 8 x 8 cuts are
  * placed anew. Their tiles are loaded as needed, like the enemies'. */
+static int s_late7;                                      /* [MM7] into the last room's list (e7_make) */
+/* A tile's number in its stage, 256 and on, is in the sprite's tile byte and in its attribute's bits 2-4, which the NES has no use for: 1792 of them. In
+ * MM7's stages, where no picture is ever upside down, bit 7 is another: twice as many ($800-$8FF cannot be: bits 2-4 at 0 are a real tile number). */
+static unsigned most_tiles(int s) { return is7(s) ? MAXV : MAXV / 2; }
+static unsigned tile_num(unsigned i) { return 256 + i + (i >= MAXV / 2 ? 256 : 0); }
+static uint8_t num_attr(unsigned v) { return (uint8_t)((v >> 8 & 7) << 2 | (v >> 11) << 7); }
+static unsigned attr_num(int s, int attr, int tile) { const unsigned h = (unsigned)attr >> 2 & 7; return h << 8 | (unsigned)tile | (h && attr & 0x80 && is7(s) ? 0x800u : 0); }
 static int place_tile(int s, int id)                     /* its number in the stage, -1 full */
 {
+    uint16_t *vt = s_late7 ? s_st[s].vt2 : s_st[s].vt, *n = s_late7 ? &s_st[s].nvt2 : &s_st[s].nvt;
     unsigned v = 0;
-    while (v < s_st[s].nvt && s_st[s].vt[v] != id) ++v;
-    if (v == MAXV) return -1;
-    if (v == s_st[s].nvt) s_st[s].vt[s_st[s].nvt++] = (uint16_t)id;
-    return (int)(256 + v);
+    while (v < *n && vt[v] != id) ++v;
+    if (v == most_tiles(s)) return -1;
+    if (v == *n) vt[(*n)++] = (uint16_t)id;
+    return (int)tile_num(v);
+}
+/* a number's tile now, NULL none */
+static const uint8_t *placed_tile(int s, unsigned v)
+{
+    const M4Layout *L = s_st[s].nvt2 ? mm6x9_layout(s) : NULL;
+    const int late = L && R(0x57) >= L->pages - 1;
+    const unsigned i = v - (v >= 0x900 ? 512 : 256);
+    return v < 256 || i >= (late ? s_st[s].nvt2 : s_st[s].nvt) ? NULL : s_chr + (late ? s_st[s].vt2 : s_st[s].vt)[i] * 16;
 }
 enum { SOLAR10_PICS = 15 };
 static int solar_canvas10(unsigned i, uint8_t c[EB_H][EB_W]);          /* [MM10] mm6_b10_solar.h */
@@ -872,6 +908,7 @@ static int make_master(int s, int t)
 {
     static uint8_t raw[EB_H][EB_W], c[EB_H][EB_W], best_c[EB_H][EB_W];
     const int b = master_of(k_type[t].type);
+    if (is_e7(k_type[t].id)) { int n = 0; return e7_make(s, t, NULL, &n); }   /* [MM7] */
     uint32_t nd;
     const uint8_t *d = part(F_DAT, k_type[t].set, &nd);
     if (b < 0 || !d || nd < 8 || s_nk == MAXK || be32(d) + 6 > nd) return 0;
@@ -955,7 +992,7 @@ static int make_master(int s, int t)
     s_na += 2;
     a[0].id = 0; a[0].first = 0; a[0].n = (uint8_t)frames;
     a[1].id = 1; a[1].first = (uint8_t)frames; a[1].n = (uint8_t)nin;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return 1;
 }
@@ -979,6 +1016,7 @@ static int pal10(unsigned set, unsigned n)
 }
 static int set_colours(int t, int g, uint8_t c[3])
 {
+    if (is_e7(k_type[t].id)) { memcpy(c, col7(k_type[t].type, g), 3); return 1; }   /* [MM7] */
     uint32_t n;
     const int g10 = s_g10;
     s_g10 = id10(k_type[t].id);                          /* [MM10] its kinds' sets are in its files */
@@ -1073,7 +1111,7 @@ static int row_clashes(int s, const Kinds *near, int pages)
 static int wall(const Obj *o, int x, int y);
 static int touches_player(const Obj *o, int w, int h);
 static int child(const Obj *o, int x, int y, int right, int phase);
-static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int phase);
+static int child_as(const Obj *o, unsigned type, int x, int y, int right, int phase);
 static uint8_t *sram(void);
 static int pl_alive(void);
 static void no_input(int last);
@@ -1096,10 +1134,13 @@ static Mm2Kind *new_kind(int s, int t, int frames)
     kd->frame = (uint16_t)(MM6_EN9X_FBASE + s_nf); kd->frames = (uint8_t)frames; kd->anim = (uint16_t)(MM6_EN9X_ABASE + s_na); kd->nanims = 1;
     Mm2Anim *a = &s_anim[s_na++];
     a->id = 0; a->first = 0; a->n = (uint8_t)frames;
-    s_kt[s_nk] = (uint8_t)t;
+    s_kt[s_nk] = (uint16_t)t;
     s_st[s].kind[s_st[s].def.nkinds++] = (uint16_t)(MM6_EN9X_KBASE + s_nk++);
     return kd;
 }
+#define E7_MAKE
+#include "mm6_e7.h"                                      /* [MM7] */
+#undef E7_MAKE
 static int make_blank(int s, int t)                      /* one empty picture */
 {
     if (s_nf == MAXF || !new_kind(s, t, 1)) return 0;
@@ -1125,10 +1166,13 @@ static const struct { uint8_t s, page, type; } k_guard[] = {{8, 23, T_PUSHER}, {
 #include "mm6_b10_all.h"
 #undef B10_GUARD
 };
-static const struct { uint8_t s, type; } k_mate10[] = {     /* [MM10] what a Robot Master makes, when it is a kind of its own */
+static const struct { uint8_t s; uint16_t type; } k_mate10[] = {     /* [MM10] what a Robot Master makes, when it is a kind of its own */
 #define B10_MATES
 #include "mm6_b10_all.h"
 #undef B10_MATES
+#define E7_MATES
+#include "mm6_e7.h"                                      /* [MM7] */
+#undef E7_MATES
     {0xFF, 0}};
 static int bomb_add10(int page, int x, int y);           /* [MM10] (mm6_e10_special.h) */
 static int ice_add10(int s, int page, int x, int y, int variant);   /* [MM10] (mm6_e10_chill.h) */
@@ -1141,7 +1185,7 @@ static int build_(int s)
     s_vpal = s_st[s].vpal;
     Mm2Stage *g = &s_st[s].def;
     static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9",
-        [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5", "special10-1", "special10-2", "special10-3"};
+        [MM6X_X9_MM7] = "burst7", "spring7", "freeze7", "slash7", "cloud7", "junk7", "turbo7", "shade7", [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5", "special10-1", "special10-2", "special10-3"};
     g->name = names[s] ? names[s] : is10(s) ? "endless10" : "endless9";   /* [E9] */
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
@@ -1319,22 +1363,22 @@ static int build_(int s)
         Kinds with = {{0}};
         if (kind_of[t] < 0) continue;
         const Mm2Kind *kd = &s_kind[kind_of[t]];
-        if (master_of(kd->type) >= 0) continue;          /* (numbered already) */
+        if (master_of(kd->type) >= 0 || big7(kd->type)) continue;   /* (numbered already) */
         if (!is_ele(t) && kd->type != T_CONC) {
             uint16_t num[MAXID];
             for (int i = 0; i < nid[t]; ++i) {
                 unsigned v = 0;
                 while (v < s_st[s].nvt && s_st[s].vt[v] != ids[t][i]) ++v;
-                if (v == MAXV) return 0;
+                if (v == most_tiles(s)) return 0;
                 if (v == s_st[s].nvt) s_st[s].vt[s_st[s].nvt++] = ids[t][i];
-                num[i] = (uint16_t)(256 + v);
+                num[i] = (uint16_t)tile_num(v);
             }
             for (unsigned i = 0; i < kd->frames; ++i) {
                 const Mm2Frame *fr = &s_frame[kd->frame - MM6_EN9X_FBASE + i];
                 for (unsigned q = 0; q < fr->n; ++q) {
                     Mm2Spr *sp = &s_spr[fr->spr - MM6_EN9X_SBASE + q];
                     unsigned v = num[sp->chr];
-                    sp->chr = (uint8_t)v; sp->attr |= (uint8_t)(v >> 8 << 2);
+                    sp->chr = (uint8_t)v; sp->attr |= num_attr(v);
                 }
             }
             continue;
@@ -1368,7 +1412,7 @@ static int build_(int s)
             fprintf(stderr, "[enemies9x] %s: pages %d-%d kinds %llX:%016llX, %u tiles, colours %02X %02X %02X / %02X %02X %02X\n", g->name, rm->first, rm->last,
                     (unsigned long long)in[r].b[1], (unsigned long long)in[r].b[0], rm->ntiles, rm->pal[0][0], rm->pal[0][1], rm->pal[0][2], rm->pal[1][0], rm->pal[1][1], rm->pal[1][2]);
     }
-    if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %u rooms, %u objects, %u kinds, %u tiles loaded as needed\n", g->name, g->nrooms, g->nobj, g->nkinds, s_st[s].nvt);
+    if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %u rooms, %u objects, %u kinds, %u + %u tiles loaded as needed\n", g->name, g->nrooms, g->nobj, g->nkinds, s_st[s].nvt, s_st[s].nvt2);
     for (unsigned i = 0; i < g->nkinds && getenv("MM6X_DEBUG"); ++i) {
         const Mm2Kind *kd = &s_kind[s_st[s].kind[i] - MM6_EN9X_KBASE];
         unsigned bytes = 0;
@@ -1395,12 +1439,12 @@ void mm6_en9x_dma(int k, int room)
     for (int pass = 0; pass < 3; ++pass)                 /* sprites that have their tile (sent before), tiles that are there, new ones */
         for (int a = 0x0200; a < 0x0300; a += 4) {
             const uint8_t at = R(a + 2), id = R(a + 1);
-            const unsigned v = (unsigned)(at >> 2 & 7) << 8 | id;
+            const unsigned v = attr_num(s, at, id);
             int p = -1;
             if (R(a) >= 0xF0) continue;
             if (v < 256) { if (!pass && id >= 0xA0) { busy[id - 0xA0] = 1; used[id - 0xA0] = now; } continue; }
             if (!pass) continue;
-            if (v - 256 >= s_st[s].nvt) { W(a, 0xF8); continue; }
+            if (!placed_tile(s, v)) { W(a, 0xF8); continue; }
             for (int i = 0; i < 96 && p < 0; ++i) if (have[i] == v && !(keep && (keep[i >> 3] >> (i & 7) & 1))) p = i;
             if (p < 0) {
                 if (pass == 1) continue;
@@ -1409,17 +1453,19 @@ void mm6_en9x_dma(int k, int room)
                 have[p] = (uint16_t)v;
             }
             busy[p] = 1; used[p] = now;
-            const uint8_t *src = s_chr + s_st[s].vt[v - 256] * 16;
+            const uint8_t *src = placed_tile(s, v);
             if (memcmp(chr + 0x1A00 + p * 16, src, 16)) for (unsigned b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1A00 + p * 16 + (int)b), src[b]);
-            W(a + 1, 0xA0 + p); W(a + 2, at & ~0x1C);
+            W(a + 1, 0xA0 + p); W(a + 2, at & (v >= 0x800 ? 0x63 : 0xE3));
         }
 }
 /* the no-flicker capture sees the sprites before that */
-const uint8_t *mm6_en9x_vtile(int k, int attr, int tile)
+const uint8_t *mm6_en9x_vtile(int k, uint8_t *attr, int tile)
 {
     const int s = mm6x_x9_stage(k);
-    const unsigned v = (unsigned)(attr >> 2 & 7) << 8 | (unsigned)tile;
-    return s < 0 || !s_st[s].ok || v < 256 || v - 256 >= s_st[s].nvt ? NULL : s_chr + s_st[s].vt[v - 256] * 16;
+    if (s < 0 || !s_st[s].ok) return NULL;
+    const unsigned v = attr_num(s, *attr, tile);
+    if (v >= 0x800) *attr &= 0x7F;                       /* (that bit was the number's) */
+    return placed_tile(s, v);
 }
 /* Building takes 0.3 s, too long between the version menu and the stage, and gives the same each time: a copy of all it
  * made is kept for each mode. keep 1: make the copy; 0: take it back, 0 = there is none */
@@ -1451,10 +1497,11 @@ int mm6_en9x_build(void)
     for (int s = 0; s < NST; ++s) {
         s_st[s].ok = 0;
         uint8_t *const *fs = is10(s) ? s_file10 : s_file;   /* [MM10] */
-        if (!fs[F_WSC] || !fs[F_DAT] || !fs[F_FNT] || !mm6x9_layout(s)) continue;
+        uint32_t len;
+        if (!mm6x9_layout(s) || (is7(s) ? !list7(s - MM6X_X9_MM7, &len) : !fs[F_WSC] || !fs[F_DAT] || !fs[F_FNT])) continue;
         s_st[s].ok = (uint8_t)build(s);
         if (s_st[s].ok) ++n;
-        else fprintf(stderr, "[enemies9x] MM%d stage %d: objects not decoded\n", is10(s) ? 10 : 9, is10(s) ? s - MM6X_X9_MM10 + 1 : s + 1);
+        else fprintf(stderr, "[enemies9x] MM%d stage %d: objects not decoded\n", is7(s) ? 7 : is10(s) ? 10 : 9, is7(s) ? s - MM6X_X9_MM7 + 1 : is10(s) ? s - MM6X_X9_MM10 + 1 : s + 1);
     }
     if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] kinds %u/%d frames %u/%d sprites %u/%d anims %u tiles %u/%d chr %u/%d\n", s_nk, MAXK, s_nf, MAXF, s_ns, MAXS, s_na, s_nt, MAXT, s_nc, MAXC);
     built_copy(1);
@@ -2123,6 +2170,7 @@ static void ai_elephant(Obj *o)
 enum { SC_LAST = 4, SC_REPEAT, SC_OTHERS, SC_LANDED, SC_SHOTS, SC_STUN, SC_HELD, SC_HP, SC_DRAWN, SC_PAL };   /* SC_PAL: 3 bytes; SC_HELD: presses left, SC_STUN: frames + 1 left */
 enum { CM_INIT, CM_SHOOT, CM_RUN, CM_JUMP, C_AIR = 0x80, C_HARDEN, C_WET, C_BLOCK, C_CRACK, C_RUBBLE, C_HOLD };
 #define SHAKE_Y 0x069C
+#define SHAKE_X 0x069D
 #define CTRACE(...) do { if (en_trace()) fprintf(stderr, "[concrete] " __VA_ARGS__); } while (0)
 static int con_alive(void) { return en_slot_kind(8) == T_CONC && R(O_BANK + 8) == 0x39; }
 static int pl_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
@@ -2390,7 +2438,7 @@ static void ai_concrete(Obj *o)
     if (o->phase < C_AIR && o->slot == 8) ai_con_body(o); else ai_con_shot(o);
 }
 /* MM6's side of him: his kind, the intro's pose (the last of anim 1), the colours of sprite rows 2 and 3 */
-int mm6_en9x_boss(int k, uint8_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y)
+int mm6_en9x_boss(int k, uint16_t *body, uint8_t *intro, uint8_t *pose, uint8_t pal[2][3], uint8_t *probe_y)
 {
     const int s = mm6x_x9_stage(k);
     int t = 0, b = 0;
@@ -2485,7 +2533,7 @@ static void view_colours(int k, int s)
 #define E10_CODE
 #include "mm6_e10_all.h"
 #undef E10_CODE
-static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int phase)   /* child() of another kind (k_mate10) */
+static int child_as(const Obj *o, unsigned type, int x, int y, int right, int phase)   /* child() of another kind (k_mate10) */
 {
     int s = en_spawn(o->stage, type, x, y, right);
     if (s >= 0) W(O_PHASE + s, phase);
@@ -2494,6 +2542,9 @@ static int child_as(const Obj *o, uint8_t type, int x, int y, int right, int pha
 #define B10_CODE
 #include "mm6_b10_all.h"
 #undef B10_CODE
+#define E7_CODE
+#include "mm6_e7.h"                                      /* [MM7] */
+#undef E7_CODE
 static void e10_tick(int k, int st)
 {
     mini_tick(k, st);
@@ -2505,7 +2556,7 @@ static void e10_tick(int k, int st)
     }
 }
 
-AiFn mm6_ai9(uint8_t type)
+AiFn mm6_ai9(unsigned type)
 {
     switch (type) {
     case T_MET: case T_MET_UP: return ai_met;
@@ -2579,6 +2630,9 @@ AiFn mm6_ai9(uint8_t type)
     case T_SPIDER10: case T_SPIDER10L: return ai_spider10;
     case T_SEESAW10: return ai_seesaw10;
     case T_WAVE10: case T_WAVE10L: return ai_wave10;
+#define E7_CASES
+#include "mm6_e7.h"                                      /* [MM7] */
+#undef E7_CASES
 #define E10_CASES
 #include "mm6_e10_all.h"
 #undef E10_CASES
@@ -2595,6 +2649,8 @@ AiFn mm6_ai9(uint8_t type)
 NES_MOD_CONSTRUCTOR(keep_mm6_enemies9x)
 {
     MM6_KEEP("en9.tiles", s_dma);
+    MM6_KEEP("en7.own", s_own7);
+    MM6_KEEP("en7.ram", s_ram7);                                         /* mm6_e7.h */
     MM6_KEEP("en9.up94", s_up94);                                        /* mm6_gimmicks9x.h */
     MM6_KEEP("en9.fort.tiles", s_fslot); MM6_KEEP("en9.fort.ntiles", s_fnslot); MM6_KEEP("en9.fort.tiles-of", s_fslot_at);   /* mm6_blade10x.h */
     MM6_KEEP("en9.fort.dirty", s_fdirty); MM6_KEEP("en9.fort.page", s_fpage); MM6_KEEP("en9.fort.stage", s_fk);
@@ -2605,6 +2661,7 @@ NES_MOD_CONSTRUCTOR(keep_mm6_enemies9x)
 int mm6_en9x_boss_side(int *floor, int *drawn)
 {
     const int k = mm6_crossover_current();
+    if (mm6x_is_mm7(k)) return *drawn = e7_side(k);
     if (!mm6x_is_mm9(k) && !mm6x_is_mm10(k) && !mm6x_is_end9(k) && !mm6x_is_end10(k)) { *drawn = 0; return 0; }   /* (another game's kinds have the same numbers: Gemini Man, Dark Man 4) */
     const int kind = en_slot_kind(8);
     *drawn = kind == T_TWIN || kind == T_CAPSULE10 || kind == T_CRAB10 || kind == T_SHARK || kind == T_MACHINE10;

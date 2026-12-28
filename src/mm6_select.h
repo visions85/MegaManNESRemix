@@ -16,6 +16,11 @@ int mm6_select_identify(const char *path);
 typedef char Mm6RomPaths[7][1100];
 void mm6_select_scan_dir(const char *dir, Mm6RomPaths out);
 void mm6_select_scan_other(const char *dir, const char *out[6]);   /* the releases in it that cannot be used, by game: "European"; NULL none */
+#define MM6_MM7_PAGE 14         /* [MM7] Mega Man 7's (mm6_select_show_game takes its game number, 7, too) */
+/* its portraits, for its look (mm6_sellook7.c): a tile and its palette; all colours; the i-th sprite over them (NULL: no more) */
+int mm6_select_fit7(int cell, int tile, uint8_t t[16]);
+int mm6_select_fit7_colours(uint8_t pal[32]);
+const uint8_t *mm6_select_fit7_sprite(int i, int *cell, uint8_t *tile, uint8_t *pal, uint8_t *x, uint8_t *y);
 #define MM6_SPECIAL_PAGE 11     /* the page of the special stages: MM10's (Enker, Punk, Ballade), the boss rematch room, Fake Man */
 void mm6_select_power(void);
 void mm6_select_register(void);

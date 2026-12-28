@@ -5,7 +5,8 @@ and use it everywhere else.
 
 <p align="center"><img src="docs/images/title.png" width="384" alt="The Mega Man NES Remix title screen"></p>
 
-This is a free fan project that runs as its own program on your computer. It contains no games: you need your own copies.
+This is a free fan project that runs as its own program on your computer. It contains none of the official
+games: you need your own copies.
 
 ## What's in it
 
@@ -129,7 +130,8 @@ This is a free fan project that runs as its own program on your computer. It con
 - Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
   Japan all work. The game can't read `.wad` files, so you [unpack them first](#mega-man-9-and-10).
 
-Please don't ask for game files here. None are included, and none can be shared.
+Please don't ask for game files here. None of the official games are included, and none can be shared. The one thing that comes with it is art,
+maps, music and sounds from Rockman 7 FC, a free fan game ([more about that](rockman7fc/CREDITS.md)).
 
 ## Getting started
 
@@ -269,6 +271,7 @@ Mega Man, castles and endings included. Two players, Proto Man and Bass have bee
 - **Matthew Stanley (mstan)** for [MegaMan6NESRecomp](https://github.com/mstan/MegaMan6NESRecomp), which this project grew from, and
   [NESRecomp](https://github.com/mstan/nesrecomp), the engine that runs it.
 - **[RetroPortingToolKit](https://github.com/RetroPortingToolKit)** for the launcher and the online play library.
+- **Mend** for Rockman 7 FC, the fan game that the Mega Man 7 stages are made from.
 - **Mister Man** for the Proto Man sprites, from [The Spriters Resource](https://www.spriters-resource.com/wii/mm9/asset/68438/).
 - The people who took the original games apart and wrote down how they work: [plasticsmoke](https://github.com/plasticsmoke),
   [lsmmega](https://github.com/lsmmega), [refreshing-lemonade](https://github.com/refreshing-lemonade) and
@@ -279,5 +282,7 @@ Mega Man, castles and endings included. Two players, Proto Man and Bass have bee
 
 The code is free for noncommercial use under the [PolyForm Noncommercial License](LICENSE), with some
 [extra permissions](PERMISSIONS.md).
+
+The files in [rockman7fc](rockman7fc/CREDITS.md) are Mend's and are not covered by that license.
 
 Mega Man and its characters, art and music belong to Capcom. This project is not made, approved or supported by Capcom.

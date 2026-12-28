@@ -8,6 +8,7 @@
 #include "mm6_wide.h"
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
+#include "mm6_enemies.h"
 #include "mm6_weapons.h"
 #include "mm6_wname.h"
 #include "cyc_mod.h"
@@ -371,7 +372,10 @@ static int suspended_body(uint16_t address){
 }
 static uint8_t s_pressed[2];                       /* what a player pressed while locked or muted, for one turn */
 int mm6_coop_pressed(void){return mm6_coop_ready()?s_pressed[0]|s_pressed[1]:0;}
+static uint8_t s_down[2];                          /* what a player pressed on this frame's turn, locked or not */
+int mm6_coop_down(void){return mm6_coop_ready() && !cyc_mod_isolated()?s_down[C.owner]:R(0x42);}
 static void input_for(int seat){
+    s_down[seat]=C.pending[seat]&~0x20;
     s_pressed[seat]=C.lock || C.mute[seat] || C.pad_set[seat]?C.pending[seat]:0;
     if(C.solid)mm6_weapons_solids(C.solid);
     static const uint8_t horizontal[]={0,1,2,2};
@@ -638,6 +642,13 @@ static void follow_room(void){
     for(int slot=1;slot<8;slot++)put(p,0x3A0+slot,0);
     put(p,0x9E,0);put(p,0xA5,255);put(p,0x22,0);
 }
+/* Up into the next room without a ladder (a coil, a bubble, a liquid, a lift: mm6_gimmicks9x.h on_up9): the hook that lets MM6's
+ * own test pass comes after this file's, so it is asked here first, for the player in RAM. lifted: his seat + 1, for one check. */
+static int s_lifted;
+static int lifted(uint16_t address){
+    if((address!=0xD5CD && address!=0xD60E) || C.owner!=C.anchor || !mm6_enemies_rises(address))return 0;
+    s_lifted=C.anchor+1;return 1;
+}
 static int room_candidate(int seat,uint16_t address){
     if(!mm6_coop_live(seat))return 0;
     int camera=(R(0x57)<<8)|R(0x56),world=(mm6_coop_read(seat,0x46F)<<8)|mm6_coop_read(seat,0x486);
@@ -648,7 +659,7 @@ static int room_candidate(int seat,uint16_t address){
     if(address==0xD441 || address==0xD64F)return x>=240 && (world-camera>=240 || !mm6_jetski5_scrolling());
     if(address==0xD6AF)return x<17 && !mm6_jetski5_scrolling();
     if(address==0xD53C || address==0xD583)return y>=227;
-    return y<11 && mm6_coop_read(seat,0x94)==4;
+    return y<11 && (mm6_coop_read(seat,0x94)==4 || s_lifted==seat+1);
 }
 static int peer_near(int seat,uint16_t address){
     int other=seat^1;
@@ -657,7 +668,7 @@ static int peer_near(int seat,uint16_t address){
     if(address==0xD441 || address==0xD64F)return x>=224;
     if(address==0xD6AF)return x<=32;
     if(address==0xD53C || address==0xD583)return y>=211;
-    return y<=27 && mm6_coop_read(other,0x94)==4;
+    return s_lifted==other+1 || (y<=27 && mm6_coop_read(other,0x94)==4);
 }
 static int room_reject(uint16_t address){
     /* These native probes return carry clear when contact is not admitted.
@@ -670,13 +681,19 @@ static int room_check(uint16_t address){
     C.room_checks++;C.room_address=address;
     C.room_flags=(uint8_t)((s_on?1:0)|(C.initialized?2:0)|(C.scene?4:0)|(C.guest_round?8:0)|(cyc_mod_isolated()?16:0));
     if(!s_on || !C.initialized || C.scene || C.guest_round || cyc_mod_isolated())return 0;
-    capture(&C.player[C.owner]);
+    capture(&C.player[C.owner]);s_lifted=0;lifted(address);
     int seat=C.anchor;
     if(C.waiting && C.wait_address==address){
         int waiter=C.waiting==1?0:1;
         if(C.wait_page==mm6_coop_read(waiter,0x46F) && peer_near(waiter,address)){finish_wait();seat=waiter;goto admitted;}
     }
-    if(!room_candidate(seat,address)){seat^=1;if(!room_candidate(seat,address))return 0;}
+    if(!room_candidate(seat,address)){
+        seat^=1;
+        if((address==0xD5CD || address==0xD60E) && mm6_coop_live(seat) && !((C.waiting>>seat)&1) && mm6_coop_read(seat,0x4CB)<8 && mm6_coop_read(seat,0x94)!=4){   /* the other one flies up: seen as he sees it */
+            promote(seat);if(!lifted(address)){promote(seat^1);return 0;}
+        }
+        if(!room_candidate(seat,address)){if(C.anchor==seat)promote(seat^1);return 0;}
+    }
     if(s_wait_both && (mm6_coop_live(seat^1) || C.waiting) && !peer_near(seat,address)){
         /* Keep the real body/coroutine at its contact point. Only its personal
          * dispatch sleeps; the other controller and shared world keep running.
@@ -923,6 +940,7 @@ void mm6_coop_input(uint8_t buttons[2]){
     /* A native world iteration can span several output frames. Scheduled
      * personal fixtures belong to the frame input boundary, not E41C. */
     if(C.initialized)test_pokes();
+    s_down[0]=s_down[1]=0;
     for(int i=0;i<2;i++){
         C.raw[i]=buttons[i];
         if(C.initialized && !(R(0x3B7)&2))C.pending[i]|=(uint8_t)(buttons[i]&~C.previous[i]);
@@ -1054,9 +1072,24 @@ typedef struct {
     uint64_t middle[(offsetof(Coop,lock)-offsetof(Coop,world))/8];Picture build,frame;
 } OldCoop;
 _Static_assert((offsetof(Coop,lock)-offsetof(Coop,world))%8==0 && offsetof(Coop,world)%8==0,"the fields of old states");
+/* ... and up to v0.98.4: 36 weapons with an energy of their own (33-68), without MM7's. */
+enum { SHARED_98=36 };
+typedef struct {
+    uint8_t head[offsetof(Coop,player)];struct{uint8_t ram[PERSONAL_CAP],shared[1+SHARED_98];}player[2];
+    _Alignas(8) uint8_t middle[offsetof(Coop,extra)-offsetof(Coop,world)];
+    struct{uint8_t ram[EXTRA],shared[1+SHARED_98];}extra[2];uint8_t warp_ammo[2][10];Picture build,frame;
+} OldCoop98;
 static int s_old_state;
 static int unpack(Coop *p,const uint8_t *in,int len){
     if(len==sizeof *p){memcpy(p,in,sizeof *p);return 1;}
+    if(len==sizeof(OldCoop98)){
+        static OldCoop98 q;memcpy(&q,in,sizeof q);memset(p,0,sizeof *p);memcpy(p,q.head,sizeof q.head);memcpy(&p->world,q.middle,sizeof q.middle);
+        for(int seat=0;seat<2;seat++){
+            memcpy(p->player[seat].ram,q.player[seat].ram,PERSONAL_CAP);memcpy(p->player[seat].shared,q.player[seat].shared,1+SHARED_98);
+            memcpy(p->extra[seat].ram,q.extra[seat].ram,EXTRA);memcpy(p->extra[seat].shared,q.extra[seat].shared,1+SHARED_98);
+        }
+        memcpy(p->warp_ammo,q.warp_ammo,sizeof q.warp_ammo);p->build=q.build;p->frame=q.frame;return 1;
+    }
     if(len!=sizeof(OldCoop))return 0;
     static OldCoop o;memcpy(&o,in,sizeof o);memset(p,0,sizeof *p);memcpy(p,o.head,sizeof o.head);
     for(int seat=0;seat<2;seat++)memcpy(p->player[seat].ram,o.ram[seat],sizeof o.ram[seat]);
@@ -1146,5 +1179,5 @@ int mm6_coop_json(char *out,int cap){
 /* (in every save state: mm6_keep.h) */
 NES_MOD_CONSTRUCTOR(keep_mm6_coop)
 {
-    MM6_KEEP("coop.pressed", s_pressed);
+    MM6_KEEP("coop.pressed", s_pressed);MM6_KEEP("coop.down", s_down);
 }

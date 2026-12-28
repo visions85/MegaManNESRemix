@@ -16,7 +16,7 @@ typedef struct {
     int weapon, extra;                  /* extra: a second thing won with the same boss (0 none): MM3's Rush Jet /
                                            Marine, MM2's items, MM5's Super Arrow, MM4's Wire / Balloon, MM6's
                                            adaptors and Beat parts */
-    int game;                           /* the weapon's game: 1-6, 9 */
+    int game;                           /* the weapon's game: 1-7, 9, 10 */
     const char *name, *extra_name;      /* full names, A-Z, digits, space, '-' and '.' */
     uint8_t light, dark;                /* Mega Man's two body colours with the weapon (sprite palette 0, 2 and 3) */
     uint8_t extra_light, extra_dark;

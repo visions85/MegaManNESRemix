@@ -124,6 +124,13 @@ addr = 0xC02E
 length = 8
 crc32 = 0x7B8E9CD9
 
+# [MM7] the NMI has sent all it had: Slash Man's T. rex goes into the background (mm6_e7.h, .sent)
+[[mod_function_hook]]
+id = "mm6.enemy.sent9"
+addr = 0xC081
+length = 8
+crc32 = 0xFB5756E9
+
 [[mod_function_hook]]
 id = "mm6.enemy.hflip-clip"
 addr = 0xE387
@@ -886,6 +893,12 @@ length = 8
 crc32 = 0x4A136D57
 
 [[mod_function_hook]]
+id = "mm6.wpn.late"
+addr = 0xE27A
+length = 8
+crc32 = 0x2C864330
+
+[[mod_function_hook]]
 id = "mm6.mm4.quicksand-land"
 addr = 0x887E
 length = 8
@@ -1414,6 +1427,42 @@ addr = 0xD614
 length = 8
 crc32 = 0x68366B21
 
+[[mod_function_hook]]
+id = "mm6.mm7.up-left"
+addr = 0xD5CD
+length = 8
+crc32 = 0x4809B6DE
+
+[[mod_function_hook]]
+id = "mm6.mm7.up-left-end"
+addr = 0xD5D3
+length = 8
+crc32 = 0x68366B21
+
+[[mod_function_hook]]
+id = "mm6.mm7.room-down-next"
+addr = 0xD7AF
+length = 8
+crc32 = 0x2D0038DF
+
+[[mod_function_hook]]
+id = "mm6.mm7.room-down-back"
+addr = 0xD7EC
+length = 8
+crc32 = 0xD48C513B
+
+[[mod_function_hook]]
+id = "mm6.mm7.room-up-next"
+addr = 0xD829
+length = 8
+crc32 = 0x8859D1F2
+
+[[mod_function_hook]]
+id = "mm6.mm7.room-up-back"
+addr = 0xD86E
+length = 8
+crc32 = 0x2E347C63
+
 # [MM9] a warp hole's flight through a wall does not crush him (src/mm6_gimmicks9x.h)
 [[mod_function_hook]]
 id = "mm6.mm9.warp-crush"
@@ -1911,3 +1960,9 @@ id = "mm6.stats.slide"
 addr = 0x828A
 length = 8
 crc32 = 0x9868B198
+
+[[mod_function_hook]]
+id = "mm6.crossover.ladder-ice"
+addr = 0x837A
+length = 8
+crc32 = 0x1E29B3A3

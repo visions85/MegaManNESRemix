@@ -38,6 +38,7 @@ int mm6_coop_scene_drawn(void);
  * _mute: this player gets no input for this turn and the next. _pad: from the frame's end: his pad for the next turn.
  * _filter: as _pad, every frame of a ride: his own buttons (those in keep) and the given ones. After a _pad or _filter
  *   $40/$42 at the frame's end are what was given, not what he holds: _held is (without co-op $40).
+ * _down: at the frame's end, what this player pressed on his turn, as $42 there without co-op (in co-op $42 is used up by then).
  * _pressed: what either player just pressed while they had no input (a message that waits for a button).
  * _solo: from the frame's end, every frame of a ride with one seat: the leader has it, the other beams out until it is over.
  * _bytes: at both ends of a player's turn: the bytes a gimmick keeps for one player (up to 16; one gimmick a stage).
@@ -60,7 +61,7 @@ int mm6_coop_leading(void);
 void mm6_coop_mute(void);
 void mm6_coop_pad(int held,int pressed);
 void mm6_coop_filter(int keep,int held,int pressed);
-int mm6_coop_held(void);
+int mm6_coop_held(void),mm6_coop_down(void);
 int mm6_coop_pressed(void);
 void mm6_coop_solo(void);
 void mm6_coop_bytes(uint8_t *at,int count);

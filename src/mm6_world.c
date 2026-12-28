@@ -2,6 +2,7 @@
 #include "mm6_world.h"
 #include "mm6_proto.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover9.h"
 #include "mm6_enemies9x.h"
 #include "mm6_sprites.h"
 #include "cyc_mod.h"
@@ -31,6 +32,7 @@ int mm6_world_actor(int index,Mm6WorldActor *out){
     out->kind=(uint8_t)stage_byte(types+index);out->y=(uint8_t)stage_byte(ys+index);
     out->x=(uint16_t)(page*256+stage_byte(xs+index));return 1;
 }
+static int on7(void){return mm6x_is_mm7(mm6_crossover_stage_art(NULL,NULL));}   /* in one of MM7's stages: a page in the middle of a row has a record (3) for its way up or down */
 static int bounds(int *left,int *right,int drawing){
     if(!left || !right || R(0x51)>=16 || R(0x58) || R(0x59))return 0;
     int pages=R(0x74)|(R(0x75)<<8),xs=R(0x78)|(R(0x79)<<8);
@@ -48,6 +50,7 @@ static int bounds(int *left,int *right,int drawing){
         }
         int flags=mm6_controls_prg(0x39,ptr);if(flags>=128)flags=mm6_controls_prg(0x39,ptr+2);
         if(flags==1)start=p;
+        else if(flags==3 && start>=0 && on7())continue;
         else if(flags==2){
             if(start>=0 && page>=start && page<=p){*left=start*256;*right=(p+1)*256;return 1;}
             start=-1;
@@ -92,12 +95,39 @@ int mm6_world_tile(int x,int y,Mm6WorldTile *out){return stage_tile(x,y,out,32);
 /* The same for the picture, where nothing changes while it is drawn: each tile is looked up once (its eight reads go through the
  * mods' redirects, and a line asked for them again for every one of its tiles). picture_new() before the first of a picture. */
 static uint32_t s_picture=1;
-static void picture_new(void){if(!++s_picture)s_picture=1;}
+static int s_mm7=-1;                                            /* the stage, one of MM7's; -1: another */
+/* [MM7] the pages beside the camera's (two to a side) in their own colours, while its own are as they should be (not in a fade) */
+static uint32_t s_beside[5][16];static int s_beside_at=-9;
+static void picture_new(void){
+    if(!++s_picture)s_picture=1;
+    const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);s_mm7=mm6x_is_mm7(k)?k:-1;s_beside_at=-9;
+    uint8_t c[16];const int own=s_mm7<0?-1:mm6x7_colours(k,cam,c);if(own<0)return;
+    for(int i=0;i<16;i++)if(i&3 && own>>(i>>2)&1 && cyc_render_color(i)!=cyc_render_color_value(c[i]))return;
+    for(int p=0;p<5;p++){
+        const int rows=p==2?0:mm6x7_colours(k,cam-2+p,c);
+        for(int i=0;i<16;i++)s_beside[p][i]=rows>0 && i&3 && rows>>(i>>2)&1?cyc_render_color_value(c[i]):cyc_render_color(i);
+    }
+    s_beside_at=cam-2;
+}
+/* entry of the BG's colours at stage x wx, outside the console's picture */
+static uint32_t side_color(int wx,int entry){
+    const int p=(wx>>8)-s_beside_at;
+    return s_beside_at>-9 && p>=0 && p<5?s_beside[p][entry]:cyc_render_color(entry);
+}
+/* [MM7] what the stage draws into its background over the map (mm6_en9x_cell): its tiles are in the console's own slots */
+static int over7(int x,int y,Mm6WorldTile *t){
+    uint8_t q[4],pal;
+    if(s_mm7<0 || x<0 || y<0 || !mm6x7_lent() || !mm6_en9x_cell(s_mm7,x>>8,(x>>4)&15,y>>4,q,&pal))return 0;
+    if(t){t->tile=q[((y>>3)&1)*2+((x>>3)&1)];t->palette=pal;}
+    return 1;
+}
 static int picture_tile(int x,int y,Mm6WorldTile *out){
     static struct { uint32_t at; uint8_t found; Mm6WorldTile t; } seen_[PAGES*32][32];
     if(!out || x<0 || x>=PAGES*256 || y<0 || y>255)return 0;
     if(seen_[x>>3][y>>3].at!=s_picture){
-        seen_[x>>3][y>>3].found=(uint8_t)stage_tile(x,y,&seen_[x>>3][y>>3].t,PAGES);seen_[x>>3][y>>3].at=s_picture;
+        Mm6WorldTile *t=&seen_[x>>3][y>>3].t;
+        seen_[x>>3][y>>3].found=s_mm7>=0 && mm6x7_beyond(s_mm7,x,y,&t->tile,&t->palette)?t->metatile=t->flags=0,1:(uint8_t)stage_tile(x,y,t,PAGES);seen_[x>>3][y>>3].at=s_picture;
+        if(seen_[x>>3][y>>3].found)over7(x,y,t);
     }
     if(seen_[x>>3][y>>3].found)*out=seen_[x>>3][y>>3].t;
     return seen_[x>>3][y>>3].found;
@@ -118,6 +148,11 @@ static void shown(int y,int nx,Mm6WorldTile *t){
 }
 static int stage_key(void){int k=mm6_crossover_stage_art(NULL,NULL);return k<0?-1-R(0x51):k;}
 static int door_art(const Mm6WorldTile *t),blank(int y,const Mm6WorldTile *t);
+/* byte i of a tile at stage x wx in line y. [MM7] its stages have more tiles than CHR-RAM: what it has now is for the console's picture. */
+static int tile_byte(int wx,int y,int tile,int i){
+    const uint8_t *own=s_mm7<0 || over7(wx,cyc_render_line_scroll_y(y)%240,NULL)?NULL:mm6x7_tile(s_mm7,wx,tile);
+    return own?own[i]:cyc_render_chr((uint16_t)(cyc_render_line_bg_table(y)+tile*16+i));
+}
 /* 1: the cell shows nothing but the stage at wx or the page beside it (other = wx +- 256), so the stage's data may take its
  * place; 0: something drawn over the stage */
 static int late(int y,int nx,int wx,int other){
@@ -137,6 +172,7 @@ static int line_x(int y,int camera,int span){return camera+((cyc_render_line_scr
  * is none its outermost 16 px column of blocks goes on to the picture's edge (only to look at: nothing is there for the game). From the stage's data, so a boss drawn in the background is not in it; from the nametables where the
  * game draws the room itself (MM4's capsule): the stage has nothing there, the picture something nearly all the way down. */
 static int blank(int y,const Mm6WorldTile *t){
+    if(s_mm7>=0)return !t->tile;                                /* ([MM7] its one empty tile) */
     int a=cyc_render_line_bg_table(y)+t->tile*16,any=0;for(int i=0;i<16;i++)any|=cyc_render_chr((uint16_t)(a+i));
     return !any;
 }
@@ -168,8 +204,8 @@ static void side_line(int y,int sy,int x0,int nx,uint32_t *color,uint8_t *solid)
             for(int up=sy-16;nx<0 && show && up>=0 && door_art(&t) && !blank(y,&t);up-=16)picture_tile(x0+i,up,&t);   /* (a door: the wall over it; a stage without one has an empty block for it) */
         }
         if(show){
-            int a=cyc_render_line_bg_table(y)+t.tile*16+(sy&7),bit=7-(i&7);
-            value=((cyc_render_chr((uint16_t)a)>>bit)&1)|(((cyc_render_chr((uint16_t)(a+8))>>bit)&1)<<1);
+            const int bit=7-(i&7),wx=nx>=0?-1:x0+i;
+            value=((tile_byte(wx,y,t.tile,sy&7)>>bit)&1)|(((tile_byte(wx,y,t.tile,8+(sy&7))>>bit)&1)<<1);
         }
         color[i]=cyc_render_color(value?t.palette*4+value:0);solid[i]=(uint8_t)(value!=0);
     }
@@ -177,24 +213,27 @@ static void side_line(int y,int sy,int x0,int nx,uint32_t *color,uint8_t *solid)
 /* The room a page is in: its pages, and whether it leads right into the next page (2 a boss door, 1 its
  * exit at the right edge; -1 a Robot Master's room). */
 static int s_shaft;                                             /* room_of: that room has a way up or down as well */
+static int s_back;                                              /* [MM7] and one at its left edge */
 static int room_of(int page,int *first,int *last,int *on){
-    int pages=R(0x74)|(R(0x75)<<8),count=(R(0x78)|(R(0x79)<<8))-pages,ys=R(0x7C)|(R(0x7D)<<8),types=R(0x7E)|(R(0x7F)<<8),start=-1;
+    int pages=R(0x74)|(R(0x75)<<8),count=(R(0x78)|(R(0x79)<<8))-pages,ys=R(0x7C)|(R(0x7D)<<8),types=R(0x7E)|(R(0x7F)<<8),start=-1,back=0;
     for(int i=0;i<count;i++){
         int p=stage_byte(pages+i);if(p>=128)break;
         if(stage_byte(types+i)!=128)continue;
         s_shaft=0;int id=stage_byte(ys+i);if(id>=128)break;
         int ptr=mm6_controls_prg(0x39,0x82EB+id)|(mm6_controls_prg(0x39,0x836B+id)<<8),flags=0;*on=-1;
-        if(ptr>=0x8000 && ptr<0x9FE0){
+        if(ptr>=0x8000 && ptr<0x9FFA){
             *on=0;                          /* (a Robot Master's room has no record there) */
             flags=mm6_controls_prg(0x39,ptr);if(flags>=128){ptr+=2;flags=mm6_controls_prg(0x39,ptr);}
+            for(int q=ptr+3,way;s_mm7>=0 && q<0x9FFD && (way=mm6_controls_prg(0x39,q))!=0;q+=3){back|=way==6;if(mm6_controls_prg(0x39,q+3)>=128)q++;}   /* (a way to a page by its number: one byte more) */
             if(flags==1){start=p;continue;}
+            if(flags==3 && start>=0 && on7())continue;                  /* (a page in the middle of a row) */
             if(mm6_controls_prg(0x39,ptr+1)==0x84)*on=2;       /* 39:8480 / 848E: the boss doors */
             for(ptr+=3;ptr<0x9FFD && mm6_controls_prg(0x39,ptr);ptr+=3){
                 const int way=mm6_controls_prg(0x39,ptr);if(way==2 || way==3)s_shaft=1;
                 if(!*on && way==5 && !mm6_controls_prg(0x39,ptr+1) && !mm6_controls_prg(0x39,ptr+2))*on=1;
             }
         }
-        *first=flags==2 && start>=0?start:p;*last=p;start=-1;
+        *first=flags==2 && start>=0?start:p;*last=p;start=-1;s_back=back;back=0;
         if(page>=*first && page<=p)return 1;
     }
     return 0;
@@ -202,8 +241,12 @@ static int room_of(int page,int *first,int *last,int *on){
 /* A room narrower than the picture: what the stage really has beside it, the rooms joined to it by a door or by walking on. */
 static void joined(int width,int lo,int hi,int *l,int *r){
     int first,last,on;*l=lo;*r=hi;
-    while(lo-*l<width && *l>0 && room_of((*l>>8)-1,&first,&last,&on) && on>0 && last==(*l>>8)-1)*l=first*256;
-    while(*r-hi<width && *r<PAGES*256 && room_of((*r>>8)-1,&first,&last,&on) && on>0 && room_of(*r>>8,&first,&last,&on) && first==*r>>8)*r=(last+1)*256;
+    while(lo-*l<width && *l>0 && ((room_of(*l>>8,&first,&last,&on) && s_back && first==*l>>8 && room_of((*l>>8)-1,&first,&last,&on)) || (room_of((*l>>8)-1,&first,&last,&on) && on>0)) && last==(*l>>8)-1)*l=first*256;
+    while(*r-hi<width && *r<PAGES*256 && room_of((*r>>8)-1,&first,&last,&on)){
+        const int out=on>0;
+        if(!room_of(*r>>8,&first,&last,&on) || first!=*r>>8 || !(out || s_back))break;
+        *r=(last+1)*256;
+    }
 }
 /* A room where a boss is fought: a Robot Master's, or one that a boss door leads into (its record, or its blocks) and that is
  * the end of the way (the room before Elec Man's has a ladder). */
@@ -238,6 +281,7 @@ static void seen(int camera){
 }
 static int boss_tiles(int left,int right,int lo,int hi){
     uint8_t is[256]={0};int cells=0,other=0,first,last,on;Mm6WorldTile t;
+    if(s_mm7>=0)return 0;                                       /* ([MM7] tile_byte has the stage's own) */
     if(s_seen_at<lo-256 || s_seen_at>hi || s_seen_stage!=stage_key()){
         if(!room_of(lo>>8,&first,&last,&on) || on<0 || mm6_crossover_stage_art(s_tiles,s_colors)<0)return 0;
         s_seen_at=-1;
@@ -397,33 +441,37 @@ static int door_shown(int nx,int y,int x,int sy,Mm6WorldTile *t){
 /* The picture scrolls up or down from one room into the next ($58; $57 is the next room's page from the first step on). Two
  * pages are on the screen, one over the other, and each line has its own room beside it; the view glides from where it stood in
  * the first room to where it will stand in the second. */
-static int s_rested=-1;                                         /* the page of the last picture at rest */
+static int s_rested=-1;                                         /* the camera of the last picture at rest */
 static int page_match(int y,int page){                          /* cells of a line's row that are the page's: + alike, - other */
     int n=0;Mm6WorldTile t,s;const int sy=cyc_render_line_scroll_y(y)%240;
     for(int nx=12;nx<256;nx+=16){
-        if(!picture_tile(page*256+nx,sy,&t))return -99;
+        if(!picture_tile(page*256+R(0x56)+nx,sy,&t))return -99;
         shown(y,nx,&s);if(!blank(y,&s) || !blank(y,&t))n+=s.tile==t.tile?1:-1;
     }
     return n;
 }
 static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
-    const int now=R(0x57),olds[3]={s_rested,now-1,now+1};int best=-1,down=1,most=-1;
+    const int now=R(0x57),olds[3]={s_rested<0?-1:(R(0x56)?s_rested:s_rested+128)>>8,now-1,now+1};int best=-1,down=1,most=R(0x56)?-150:-1;     /* (there the page's tiles may have other numbers by now) */
     if(!(R(0x58)|R(0x59)) || R(0x51)>=16)return 0;
     int upper[4],lower[4];const int pages[4]={now,olds[0],olds[1],olds[2]};
     for(int k=0;k<4;k++){
         upper[k]=lower[k]=0;if(pages[k]<0 || pages[k]>=PAGES)continue;
+        if(R(0x56))mm6_crossover_part(pages[k]);              /* (a long stage's map comes in parts) */
         for(int y=4;y<240;y+=8)*(cyc_render_line_scroll_y(y)<240?&upper[k]:&lower[k])+=page_match(y,pages[k]);
     }
     for(int k=1;k<4;k++)for(int d=0;d<2;d++){
         if(olds[k-1]<0 || olds[k-1]>=PAGES || olds[k-1]==now)continue;
         const int score=d?upper[k]+lower[0]:upper[0]+lower[k];if(score>most){most=score;best=olds[k-1];down=d;}
     }
+    if(R(0x56))mm6_crossover_part(now);
     if(best<0)return 0;
+    const int off=R(0x56);                                      /* (0, but in the room of [MM7] Spring Man's stage where he goes up and down at any place) */
+                                                                /* (and there the console's first and last 16 px are the same cells: drawn anew) */
     const int page[2]={down?best:now,down?now:best};int lo[2],hi[2],l[2],r[2],at[2],black[2],first,last,on;   /* the upper one, the lower one */
     for(int k=0;k<2;k++){
         if(!room_of(page[k],&first,&last,&on))return 0;
         lo[k]=l[k]=first*256;hi[k]=r[k]=(last+1)*256;if(hi[k]-lo[k]<width)joined(width,lo[k],hi[k],&l[k],&r[k]);
-        at[k]=page[k]*256-view(width,page[k]*256,lo[k],hi[k]);black[k]=ends(r[k]);
+        at[k]=page[k]*256+off-view(width,page[k]*256+off,lo[k],hi[k]);black[k]=ends(r[k]);
     }
     const int past=cyc_render_line_scroll_y(0);*origin=at[0]+(at[1]-at[0])*(past>240?240:past)/240;
     static uint32_t row[256];static uint8_t solid[256];
@@ -433,24 +481,24 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
         int cell=-1,low=0,high=0;
         const int v=cyc_render_line_scroll_y(y),k=v>=240,sy=v%240,show=cyc_render_line_mask(y)&8,old=(width-256)/2;
         uint32_t *o=out+y*width;uint8_t *q=opaque+y*width;
-        const int table=cyc_render_line_bg_table(y);
-        if((k<<5|sy>>3)!=kept){kept=k<<5|sy>>3;memset(known,0,sizeof known);}
+        if((k<<5|sy>>3)!=kept){if(off && (kept<0 || kept>>5!=k))mm6_crossover_part(page[k]);kept=k<<5|sy>>3;memset(known,0,sizeof known);}
         memcpy(row,o+old,sizeof row);memcpy(solid,q+old,sizeof solid);
         for(int x=0;x<width;x++){
-            const int nx=x-*origin;int wx=page[k]*256+nx,value=0;
-            if(nx>=0 && nx<256 && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
+            const int nx=x-*origin;int wx=page[k]*256+off+nx,value=0;
+            if(nx>=(off?16:0) && nx<(off?240:256) && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
             if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
             if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);
             const int at=(wx>>3)&127;
             if(show && (wx>>3)!=cell){
                 cell=wx>>3;low=high=0;
                 if(known[at]!=cell+1){known[at]=picture_tile(wx,sy,cells+at)?cell+1:0;}
-                if(known[at]){const int a=table+cells[at].tile*16+(sy&7);low=cyc_render_chr((uint16_t)a);high=cyc_render_chr((uint16_t)(a+8));}
+                if(known[at]){low=tile_byte(wx,y,cells[at].tile,sy&7);high=tile_byte(wx,y,cells[at].tile,8+(sy&7));}
             }
             if(show){const int bit=7-(wx&7);value=((low>>bit)&1)|(((high>>bit)&1)<<1);}
             o[x]=color[value?cells[at].palette*4+value:0];q[x]=(uint8_t)(value!=0);
         }
     }
+    if(off)mm6_crossover_part(now);
     return 1;
 }
 int mm6_world_here(void){
@@ -473,7 +521,7 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
     int lo,hi,camera,left;if(!out || !native || !opaque || !origin || width<=256)return 0;
     picture_new();
     if(!geometry(width,2,&camera,&left,&lo,&hi))return rises(width,out,opaque,origin);
-    s_rested=(camera+128)>>8;
+    s_rested=camera;
     const uint8_t *native_opaque=cyc_frame_bg_opaque();const int span=ring(),narrow=hi-lo<width,still=narrow && camera==lo && hi-lo==256;
     const int cam=pictured(camera,span);
     if(!narrow){left=cam-(width-256)/2;if(left<lo)left=lo;if(left+width>hi)left=hi-width;}
@@ -520,10 +568,10 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
             if(rest && (nx<0 || nx>=256)){
                 const int wx=camera+nx;Mm6WorldTile t;int value=0;uint32_t color=0xFF000000u;
                 if(door_tile(wx,y,&t) || line_tile(wx,y,&t)){
-                    const int a=t.tile*16+(y&7),b=cyc_render_line_bg_table(y)+a,bit=7-(wx&7);
+                    const int a=t.tile*16+(y&7),bit=7-(wx&7);
                     if(kept)value=((s_tiles[a]>>bit)&1)|(((s_tiles[a+8]>>bit)&1)<<1);
-                    else if(cyc_render_line_mask(y)&8)value=((cyc_render_chr((uint16_t)b)>>bit)&1)|(((cyc_render_chr((uint16_t)(b+8))>>bit)&1)<<1);
-                    const int entry=value?t.palette*4+value:0;color=kept?cyc_render_color_value(s_colors[entry]):cyc_render_color(entry);
+                    else if(cyc_render_line_mask(y)&8)value=((tile_byte(wx,y,t.tile,y&7)>>bit)&1)|(((tile_byte(wx,y,t.tile,8+(y&7))>>bit)&1)<<1);
+                    const int entry=value?t.palette*4+value:0;color=kept?cyc_render_color_value(s_colors[entry]):side_color(wx,entry);
                 }
                 out[at]=color;opaque[at]=(uint8_t)(value!=0);continue;
             }
@@ -534,6 +582,7 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
              * round there. */
             int internal_clip=nx>=0 && nx<8 && !(cyc_render_line_mask(y)&2),one=hi-lo<=256 && camera==lo;
             int wx=actual+nx,value=0;Mm6WorldTile t;uint32_t color=0xFF000000u;
+            if(s_mm7>=0 && span==256 && actual!=cam)wx+=wx<far_l?256:wx>=far_r?-256:0;   /* ([MM7] a band that scrolls by itself, Turbo Man's sky, repeats every screen) */
             const int door=nx>=0 && nx<256 && s_doors_n && (actual==camera || (!rest && actual-camera>=-16 && actual-camera<=16)) && door_shown(nx,y,wx,sy,&t);
             if(nx>=0 && nx<8 && one && narrow && actual!=camera && !door){out[at]=own[nx];opaque[at]=own_solid[nx];continue;}   /* (a boss's own scroll comes round) */
             /* The 16 px cells cut by the console picture's left and right edge share one nametable column, and a new one
@@ -560,10 +609,10 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
                 color=cyc_render_color_value(s_colors[value?t.palette*4+value:0]);
             }else if(known){
                 if(cyc_render_line_mask(y)&8){
-                    int a=cyc_render_line_bg_table(y)+t.tile*16+(sy&7),bit=7-(wx&7);
-                    value=((cyc_render_chr(a)>>bit)&1)|(((cyc_render_chr(a+8)>>bit)&1)<<1);
+                    const int bit=7-(wx&7);
+                    value=((tile_byte(wx,y,t.tile,sy&7)>>bit)&1)|(((tile_byte(wx,y,t.tile,8+(sy&7))>>bit)&1)<<1);
                 }
-                color=cyc_render_color(value?t.palette*4+value:0);
+                color=nx<0 || nx>=256?side_color(wx,value?t.palette*4+value:0):cyc_render_color(value?t.palette*4+value:0);
             }
             out[at]=color;opaque[at]=(uint8_t)(value!=0);
         }

@@ -9,7 +9,7 @@
 enum { F_BLACK = 0x80, F_WHITE, F_OTHER };
 typedef struct { uint8_t pic, dur; } MasterPic;
 static const struct {
-    uint8_t stage, type; int8_t up, probe;                   /* up: rows of the canvas above the origin */
+    uint8_t stage; uint16_t type; int8_t up, probe;                   /* up: rows of the canvas above the origin */
     uint8_t row2[3], row3[3], to[16];
     uint8_t white[4], other[4];                              /* the place of F_WHITE / F_OTHER in each row, 0 none */
     uint32_t unused;                                         /* pictures nothing shows */
@@ -51,6 +51,9 @@ static const struct {
 #define B10_MASTERS
 #include "mm6_b10_all.h"
 #undef B10_MASTERS
+#define E7_MASTERS
+#include "mm6_e7.h"                                      /* [MM7] */
+#undef E7_MASTERS
     /* two mini-bosses drawn the same way (no intro: placed like enemies) */
     {0, T_DRAGON, 72, 0, {9, 14, 15}, {9, 10, 11}, {0, BK, WH, WH, 0, BK, WH, 0x13, 0, BK, 0x32, 0x33, 0, WH, 0x22, 0x23},
      {0, 2, 0, 0}, {0}, 0, 0, {{0, 0}}},
@@ -72,7 +75,7 @@ static const struct {
 #undef OT
 };
 enum { NMASTER = sizeof k_master / sizeof k_master[0] };
-static int master_of(uint8_t type) { for (int i = 0; i < NMASTER; ++i) if (k_master[i].type == type) return i; return -1; }
+static int master_of(int type) { for (int i = 0; i < NMASTER; ++i) if (k_master[i].type == type) return i; return -1; }
 /* The dragon's pictures, put together from sets $34 (skull and spine) and $33: 0-3 the skull alone (mouth shut, open, hurt,
  * shut and sad; the origin is its middle, 75 px before and 3 above MM9's), 4-13 the flames ($33's 5-14). */
 enum { DRAGON_PICS = 14 };
@@ -115,9 +118,9 @@ static int wily_canvas(unsigned i, uint8_t c[EB_H][EB_W])
 /* ---- common ---------------------------------------------------------------- */
 enum { MS_LAST = 4, MS_RUN, MS_A, MS_B, MS_C, MS_D, MS_E, MS_F, MS_G, MS_H, MS_I, MS_J };   /* in en_stage_ram() */
 #define MTRACE(...) do { if (en_trace()) fprintf(stderr, "[master] " __VA_ARGS__); } while (0)
-static int master_alive(uint8_t type) { return en_slot_kind(8) == type && R(O_BANK + 8) == 0x39; }
+static int master_alive(int type) { return en_slot_kind(8) == type && R(O_BANK + 8) == 0x39; }
 static int page_x(const Obj *o) { return px(o->x) & ~255; }
-static int count_parts(uint8_t type, int from)                /* what he made and is still there, phases from `from` */
+static int count_parts(int type, int from)                /* what he made and is still there, phases from `from` */
 {
     int n = 0;
     for (int s = 9; s <= LAST_SLOT; ++s) n += en_slot_kind(s) == type && R(O_PHASE + s) >= from;

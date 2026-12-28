@@ -97,6 +97,11 @@ void mm6_weapons_set_mm9(int mask);
 #define MM6_WEAPONS_DLC10_FIRST 66
 int mm6_weapons_mm10(void);
 void mm6_weapons_set_mm10(int mask);
+/* [MM7] weapons 69-76 (mm6_wpn7.c), + the stage slot (MM6X_MM7_FIRST): Danger Wrap, Wild Coil, Freeze Cracker, Slash Claw,
+ * Thunder Bolt, Junk Shield, Scorch Wheel, Noise Crush. The mask of its bosses beaten (bit = stage slot) */
+#define MM6_WEAPONS_MM7_FIRST 69
+int mm6_weapons_mm7(void);
+void mm6_weapons_set_mm7(int mask);
 /* MM1 item $42 touched (the Magnet Beam pickup object, mm6_enemies.c): owned
  * from now on and its energy full (MM1: $5D |= $80, $71 = 28) */
 void mm6_weapons_mm1_magnet_pickup(void);
@@ -188,7 +193,7 @@ int mm6_weapons_menu_scene(void);         /* ... and gone for the screen where R
 int mm6_weapons_menu_slid(int y);         /* the menu, on its way out there: px to the left on line y (0: at its place, 256: gone) */
 /* co-op: each player has his own weapon (mm6_coop.c, mm6_host.c, mm6_hud.c) */
 int mm6_weapons_tiles(uint8_t *out);
-enum { MM6_WEAPONS_SHARED = 36 };                         /* weapons 33-68: one live energy byte */
+enum { MM6_WEAPONS_SHARED = 44 };                         /* weapons 33-76: one live energy byte */
 void mm6_weapons_shared(uint8_t *kept, int load);         /* 1 + MM6_WEAPONS_SHARED bytes: which one is live, the others' energies */
 int mm6_weapons_plat(int slot);                           /* a weapon's platform (Rush, Items, ...) */
 void mm6_weapons_solids(uint32_t mask);

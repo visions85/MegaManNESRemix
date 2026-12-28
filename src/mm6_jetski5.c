@@ -268,6 +268,7 @@ static int on_cam(uint16_t a)
     { int r4 = mm6_set4_cam(); if (r4 >= 0) return r4; }   /* [H4] MM4 Cossack 3's autoscroll (mm6_set4.c) */
     const int pit = mm6_en9x_pit_cam();                     /* [MM9] */
     if (pit > 0) { s_realx = R(O_X); const uint8_t f = (uint8_t)(R(0x56) + 0x81); W(O_X, f); W(0x9F, f - pit); s_fake = 1; return 0; }
+    if (pit < -1) { s_realx = R(O_X); const uint8_t f = (uint8_t)(R(0x56) + 0x7F); W(O_X, f); W(0x9F, f - pit - 1); s_fake = 1; return 0; }   /* [MM7] to the left */
     if (mm6_en9x_cam_held()) { W(0x9F, R(O_X)); return 1; }
     if (!here() || !autoscroll_room()) return 0;
     int sp = scroll_speed();

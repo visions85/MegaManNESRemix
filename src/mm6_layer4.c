@@ -62,7 +62,7 @@ static LayerT S4;
 
 void mm6x4_layer(int k, const Mm6x4Layer *l)
 {
-    if (((k < 16 || k > 31) && !mm6x_is_mm4x(k) && !mm6x_is_mm5x(k) && !mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_doc3(k) && !mm6x_is_wily1(k)) || !l || cyc_mod_isolated()) return;   /* [B1c] MM1 Wily 4's machine */   /* [H3] Docs: the Giant Met */   /* [F5] 24-31: MM5; [B] MM2 Wily (screen -1); [W3b] MM3 Wily */
+    if (((k < 16 || k > 31) && !mm6x_is_mm4x(k) && !mm6x_is_mm5x(k) && !mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_doc3(k) && !mm6x_is_wily1(k) && !mm6x_is_mm7(k)) || !l || cyc_mod_isolated()) return;   /* [B1c] MM1 Wily 4's machine */   /* [H3] Docs: the Giant Met */   /* [F5] 24-31: MM5; [B] MM2 Wily (screen -1); [W3b] MM3 Wily */
     S.asked = 1; S.ask_k = (uint8_t)k;
     S.top = l->top ? 1 : 0; S.y = l->y; S.irq = l->irq; S.line = l->line; S.snd = l->snd ? 1 : 0; S.screen = l->screen;
     S2.row = l->row; S2.irq2 = l->irq2; S2.next = l->next; S2.head_rows = l->head_rows; S2.head = l->head;

@@ -156,11 +156,11 @@ static void ai_pillar_platform(Obj *o)
     o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(16, 44);
 }
 /* the weapon in use is one that freezes a pillar: MM1's Ice Slasher, and (user, 2026-12-27) MM9's Concrete Shot, MM10's Chill
- * Spike and MM6's Blizzard Attack ($0699 = 3) */
+ * Spike and MM6's Blizzard Attack ($0699 = 3); by the same rule MM7's Freeze Cracker */
 static int cold_weapon(void)
 {
     const int k = mm6_weapons_selected();
-    return k == 45 || k == 50 || k == 60 || (!k && R(0x0699) == 3);
+    return k == 45 || k == 50 || k == 60 || k == 71 || (!k && R(0x0699) == 3);
 }
 static void ai_pillar(Obj *o)
 {

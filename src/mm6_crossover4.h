@@ -9,7 +9,7 @@
 #define M4_MAX_PAGES 48                /* a map bank holds 32; a stage of several parts may have more: each part holds its own, page & 31 */
 #define M4_BANK_PAGES 32               /* the most a stage of one part has (MM1, MM4, MM5) */
 #define M4_MAX_OBJS 64
-#define M4_MAX_PARTS 5                 /* (the fifth: MM10's stages only, mm9_part_bank) */
+#define M4_MAX_PARTS 10                /* (the fifth: MM10's and MM7's stages only, the others MM7's: mm9_part_bank) */
 /* One MM6 scroll object: (page, x), scroll flags (1 right, 2 left), door (1 A,
  * 2 B, 3 boss room) and exits (MM6 kinds 1 fall, 2 climb, 3 fall back, 4 climb
  * back, 5 right edge) with an explicit page byte (dest, 0xFF = none). */

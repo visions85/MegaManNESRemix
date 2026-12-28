@@ -121,7 +121,8 @@ static const char *const k_names[MM6X_STAGES] = {"heat","air","wood","bubble","q
                                                  "blade","pump","chill","commando","sheep","strike","nitro","solar",
                                                  "wily10-1","wily10-2","wily10-3","wily10-4","wily10-5",
                                                  "special10-1","special10-2","special10-3",
-                                                 "end10-0","end10-1","end10-2","end10-3","end10-4","end10-5","end10-6","end10-7","end10-8","end10-9","end10-10","end10-11","end10-12","end10-13","end10-14","end10-15","end10-16","end10-17","end10-18","end10-19","end10-20","end10-21","end10-22","end10-23","end10-24","end10-25","end10-26","end10-27","end10-28","end10-29","end10-30","end10-31","end10-32","end10-33","end10-b0","end10-b1","end10-b2","end10-b3","end10-b4","end10-b5","end10-b6","end10-b7"};   /* [MM10] */   /* [E9] Endless Attack: segments, boss arenas */
+                                                 "end10-0","end10-1","end10-2","end10-3","end10-4","end10-5","end10-6","end10-7","end10-8","end10-9","end10-10","end10-11","end10-12","end10-13","end10-14","end10-15","end10-16","end10-17","end10-18","end10-19","end10-20","end10-21","end10-22","end10-23","end10-24","end10-25","end10-26","end10-27","end10-28","end10-29","end10-30","end10-31","end10-32","end10-33","end10-b0","end10-b1","end10-b2","end10-b3","end10-b4","end10-b5","end10-b6","end10-b7",
+                                                 "burst","spring","freeze","slash","cloud","junk","turbo","shade","wily7-1","wily7-2","wily7-3","wily7-4"   /* [MM7] */};   /* [MM10] */   /* [E9] Endless Attack: segments, boss arenas */
 const char *mm6_crossover_stage_name(int k) { return k >= 0 && k < MM6X_STAGES ? k_names[k] : ""; }
 /* the ROM stage k is converted from */
 static int have_game(int k)
@@ -132,7 +133,7 @@ static int have_game(int k)
     case 4: return mm6_crossover_has_mm4();
     case 5: return mm6_crossover_has_mm5();
     case 9: return mm6_crossover_has_mm9(mm6x_mm9_stage(k));   /* [MM9] */
-    case 10: return mm6_crossover_has_mm9(mm6x_x9_stage(k));   /* [MM10] (mm6_crossover9.c's stages 55 up) */
+    case 7: case 10: return mm6_crossover_has_mm9(mm6x_x9_stage(k));   /* [MM7] [MM10] (mm6_crossover9.c's stages 55 up) */
     case 6: return mm6_hub_pages() > 0;                   /* [HUB] built from MM6's own data */
     default: return mm6_crossover_has_mm1();
     }
@@ -191,6 +192,7 @@ int en_nt_wraps(const uint8_t *ci);                      /* mm6_enemies.c */
 static void tsa_part(int k, const int *split);
 int en5_flipped(void);
 static int s_pages[MM6X_STAGES];
+static void door_put(int k);
 void mm6_crossover_frame(uint32_t frame)
 {
     /* QA: MM6_POS_LOG=1 prints the player each frame on a crossover stage (frame, x page:x,
@@ -209,6 +211,9 @@ void mm6_crossover_frame(uint32_t frame)
     case 9:
         tsa_part(s_current, mm6x9_layout(mm6x_mm9_stage(s_current))->split);
         mm6x9_frame(s_current); mm6_en9x_tick(s_current); mm4_beam(s_current); break;         /* [MM9] */
+    case 7:                                                                                /* [MM7] */
+        door_put(s_current);
+        /* fallthrough */
     case 10:                                                                               /* [MM10] (its gimmicks: mm6_blade10x.h) */
         tsa_part(s_current, mm6x9_layout(mm6x_x9_stage(s_current))->split);
         mm6x9_frame(s_current); mm6_en9x_tick(s_current); mm4_beam(s_current); break;
@@ -564,7 +569,7 @@ static int cell_type(int k, int page, int x16, int y16)
 {
     switch (mm6x_game_of(k)) {
     case 6: { uint8_t t[4], p, a[4], h[4], hp; int ty, hty; mm6_hub_cell(page, x16, y16, t, &p, &ty, a, h, &hp, &hty); return ty; }   /* [HUB] */
-    case 9: case 10: return mm9_cell_type(mm6x_x9_stage(k), page, x16, y16);   /* [MM9] [MM10] */
+    case 7: case 9: case 10: return mm9_cell_type(mm6x_x9_stage(k), page, x16, y16);   /* [MM9] [MM10] */
     case 2: return mm2_cell_type(k, page, x16, y16);
     case 3: return mm3_cell_type(k, page, x16, y16);
     case 4: return mm4_cell_type(mm6x_mm4_stage(k), page, x16, y16);   /* [S4] 0-15 */
@@ -655,8 +660,8 @@ void mm6_crossover_switch(int k, int i)
         size_t off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         int dp = d->page - cyc_mod_peek(0x57);      /* [E3] Ring: ids shared across pages, */
         const int own = c->group == 5 || gem || mm6x_x9_stage(k) >= 0;   /* (MM9, MM10: the two shutters look the same) */
-        if (dp == 0 && mm6x_is_mm10(k) && en_nt_wraps(ci) && d->x16 * 16 + 15 < cyc_mod_peek(0x56)) continue;   /* (its column shows the next page) */
-        if (dp == 1 && (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k)) && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;   /* (MM6 wraps the next page into the same nametable: en_put_cell) */
+        if (dp == 0 && (mm6x_is_mm10(k) || mm6x_is_mm7(k)) && en_nt_wraps(ci) && d->x16 * 16 + 15 < cyc_mod_peek(0x56)) continue;   /* (its column shows the next page) */
+        if (dp == 1 && (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k)) && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;   /* (MM6 wraps the next page into the same nametable: en_put_cell) */
         if (own && (dp < 0 || dp > 1)) continue;   /* only the cell's page's nametable */
         for (size_t nt = 0; nt < 0x800; nt += 0x400)
             if (!own || nt == (size_t)((cyc_mod_peek(0xFA) + dp) & 1) * 0x400u)
@@ -703,6 +708,8 @@ void mm6_crossover_unswitch(int k, int i)
         const SwCell *d = &s_sw[k][j];
         if (d->id != c->id || (j != i && mm23(k))) continue;
         int dp = d->page - cyc_mod_peek(0x57);
+        if (dp == 0 && mm6x_is_mm7(k) && en_nt_wraps(ci) && d->x16 * 16 + 15 < cyc_mod_peek(0x56)) continue;   /* (as mm6_crossover_switch) */
+        if (dp == 1 && mm6x_is_mm7(k) && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;
         if (dp < 0 || dp > 1) continue;
         size_t nt = (size_t)((cyc_mod_peek(0xFA) + dp) & 1) * 0x400u, off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         if (ci[nt + off] == alt[0] && ci[nt + off + 1] == alt[1] && ci[nt + off + 32] == alt[2] && ci[nt + off + 33] == alt[3]) {
@@ -1031,7 +1038,7 @@ static int convert_stage(int stage, Stage *out)
 {
     Room rooms[48];
     const int game = mm6x_game_of(stage);
-    const int mm9 = game == 9 || game == 10, s9 = mm6x_x9_stage(stage);   /* [MM9] [MM10]: mm6_crossover9.c */
+    const int mm9 = game == 9 || game == 10 || game == 7, s9 = mm6x_x9_stage(stage);   /* [MM9] [MM10]: mm6_crossover9.c */
     const int lay = game == 4 || game == 5 || game == 1 || mm9;   /* MM4 / MM5 / MM1: pages and scroll objects from a layout */
     const int mm1 = game == 1, s1 = mm6x_mm1_stage(stage);   /* [S1] MM1 stage 0-9 */
     const int mm5 = game == 5, s5 = mm6x_mm5_stage(stage);   /* [S5] MM5 stage 0-15 */
@@ -1100,7 +1107,8 @@ static int convert_stage(int stage, Stage *out)
         if (t >= 0) { shut |= 1ull << p; shut_row[p] = (int8_t)(t / 16); }
     }
     if (mm5 && !nodoor4) { door_row = mm6x5_door_row(s5); door_rows = 3; }   /* MM5's shutters: 3 solid cells ([S5] none on DM4 / W3) */
-    if (mm9 && !nodoor4) door_row = mm6x9_door_row(s9);             /* [MM9] 4 cells */
+    if (mm9 && !nodoor4) door_row = mm6x9_door_row(s9, 0);          /* [MM9] 4 cells */
+    const int door_rowb = mm9 && !nodoor4 ? mm6x9_door_row(s9, 1) : door_row;   /* [MM7] door B is not as high as door A */
     if (mm1) door_row = mm6x1_door_row(s1);             /* MM1's door: 4 cells (an override trigger over air) */
 
     int blank = -1;                                     /* an all-zero BG tile */
@@ -1118,7 +1126,9 @@ static int convert_stage(int stage, Stage *out)
     /* [MM9] a split stage: the last part first, the later ones kept in tsa2 / map2; each from the page before its
      * split to the page of the next one */
     for (int part = out->nparts - 1; part >= 0; --part) {
-    for (int page = part ? out->split[part - 1] - 1 : 0; page < (part < out->nparts - 1 ? out->split[part] + 1 : out->pages); ++page)
+    for (int page = 0; page < out->pages; ++page)
+        if (s9 >= MM6X_X9_MM7 ? mm6x9_beside(s9, page, part ? out->split[part - 1] : 0, part < out->nparts - 1 ? out->split[part] : out->pages)   /* ([MM7] and where a way leads out of the part) */
+                              : page >= (part ? out->split[part - 1] - 1 : 0) && page < (part < out->nparts - 1 ? out->split[part] + 1 : out->pages))
         for (int col = 0; col < 8; ++col)
             for (int row = 0; row < 8; ++row) {
                 uint8_t id16[4];
@@ -1152,7 +1162,7 @@ static int convert_stage(int stage, Stage *out)
                     /* [D3] Doc stages: every shutter stays solid, a switch cell (SW_SHUT3, mm6_boss3d_door.c opens it) */
                     int shut3 = mm6x_is_doc3(stage) && x16 == 15 && page < 64 && (shut >> page & 1) && y16 >= shut_row[page] && y16 < shut_row[page] + 4;
                     if (door_row >= 0 && x16 == 15 && (page == door_page || (page == door_page + 1 && !mm1)) &&
-                        y16 >= door_row && y16 < door_row + door_rows && !mm6x_is_doc3(stage)) type = T_AIR;
+                        y16 >= (page == door_page ? door_row : door_rowb) && y16 < (page == door_page ? door_row : door_rowb) + door_rows && !mm6x_is_doc3(stage)) type = T_AIR;
                     if (x16 == 15 && page < 64 && (shut >> page & 1) && y16 >= shut_row[page] && y16 < shut_row[page] + 4 && !shut3) type = T_AIR;
                     /* MM2: the topmost cell of a ladder is the standable top, unless
                      * the ladder runs off the top of the page into the next room.
@@ -1250,6 +1260,8 @@ static int convert_stage(int stage, Stage *out)
                         if (other9) {                    /* [MM9] an open hatch, a broken block, a painted floor */
                             if (crash) alt_type = T_AIR;      /* [MM10] a block an explosive breaks */
                             if (other9 == 2) alt_type = T_WATER; else if (other9 == 3) alt_type = T_WALL;   /* (3: [MM10] sand) */
+                            else if (other9 == 6) alt_type = T_ICE;   /* [MM7] a floor that freezes */
+                            else if (other9 > 6) alt_type = other9 == 7 ? T_LADDER : T_LTOP;   /* ([MM7] a ladder behind a tree) */
                             else if (other9 >= 4) alt_type = other9 == 4 ? T_CONV_R : T_CONV_L;   /* (a belt turned round) */
                             for (int t = 0; t < 4; ++t) out->alt[t][id] = other[t];
                             out->alt[4][id] = (uint8_t)(opal | alt_type << 4);
@@ -1545,7 +1557,7 @@ static int stock_config(const uint8_t *prg, const Cfg *g, unsigned end)
 
 /* Where each crossover stage lives. Every stock location used below was
  * checked free or unused in the stock ROM (MM6 engine reference). */
-static unsigned tsa_bank(int k) { return mm6x_is_end9(k) ? MM6X_END9_TSA + 4u * (unsigned)(k - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_TSA : mm6x_is_wily9(k) ? MM6X_WILY9_TSA + 8u * (unsigned)(k - MM6X_WILY9_FIRST) : mm6x_is_mm9(k) ? MM6X_MM9_TSA + 4u * (unsigned)(k - MM6X_MM9_FIRST) :   /* [MM9] */
+static unsigned tsa_bank(int k) { return mm6x_is_mm7(k) ? MM6X_MM7_TSA(k - MM6X_MM7_FIRST) : mm6x_is_end9(k) ? MM6X_END9_TSA + 4u * (unsigned)(k - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_TSA : mm6x_is_wily9(k) ? MM6X_WILY9_TSA + 8u * (unsigned)(k - MM6X_WILY9_FIRST) : mm6x_is_mm9(k) ? MM6X_MM9_TSA + 4u * (unsigned)(k - MM6X_MM9_FIRST) :   /* [MM9] */
                                          mm6x_is_mm10(k) ? mm6x_mm10_tsa(k - MM6X_MM10_FIRST) :   /* [MM10] */
                                          mm6x_is_hub(k) ? MM6X_HUB_TSA : mm6x_is_mm3x(k) ? MM6X_MM3X_TSA + 2u * (unsigned)(k - MM6X_MM3X_FIRST) :
                                          mm6x_is_wily2(k) ? MM6X_WILY2_TSA + 2u * (unsigned)(k - MM6X_WILY2_FIRST) :
@@ -1559,6 +1571,7 @@ static unsigned tsa_bank(int k) { return mm6x_is_end9(k) ? MM6X_END9_TSA + 4u * 
 static unsigned mm9_part_bank(int k, int part)
 {
     static const uint8_t first[MM6X_MM9_RMS] = {0, 0, 1, 2, 0, 0, 4, 0};   /* magma, galaxy, tornado (2), plug */
+    if (mm6x_is_mm7(k)) return tsa_bank(k) + 2u * (unsigned)part;   /* [MM7] */
     if (part == 4) return mm6x_mm10_part5(k - MM6X_MM10_FIRST);   /* [MM10] */
     return part < 2 || mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k) || mm6x_is_mm10(k) ? tsa_bank(k) + 2u * (unsigned)part : MM6X_MM9_PARTS + 2u * (first[mm6x_mm9_stage(k)] + (unsigned)part - 2u);
 }
@@ -1577,8 +1590,8 @@ static uint8_t s_slot_stock[SLOT_BYTES], s_slot_val[MM6X_STAGES][SLOT_BYTES];
  * first one's place, and while one of them is chosen its 24 bytes are read there in place of the image's (end9_palette). */
 #define PAL9E 24
 /* [MM10] MM10's stages are past it too: they use the same place, after Endless Attack's in s_pal9e */
-static uint8_t s_pal9e[MM6X_END9_STAGES + MM6X_MM10_STAGES][PAL9E], s_pal9e_stock[PAL9E], s_pal9e_on;
-static int pal_high(int k) { return mm6x_is_end9(k) ? k - MM6X_END9_FIRST : mm6x_is_mm10(k) ? MM6X_END9_STAGES + k - MM6X_MM10_FIRST : -1; }
+static uint8_t s_pal9e[MM6X_END9_STAGES + MM6X_MM10_STAGES + MM6X_MM7_STAGES][PAL9E], s_pal9e_stock[PAL9E], s_pal9e_on;
+static int pal_high(int k) { return mm6x_is_mm7(k) ? MM6X_END9_STAGES + MM6X_MM10_STAGES + k - MM6X_MM7_FIRST : mm6x_is_end9(k) ? k - MM6X_END9_FIRST : mm6x_is_mm10(k) ? MM6X_END9_STAGES + k - MM6X_MM10_FIRST : -1; }
 static int pal_slot(int k) { return pal_high(k) >= 0 ? MM6X_END9_FIRST : k; }
 static uint32_t pal9e_off(int i) { return 0x37u * 0x2000u + ((0x8400u + 32u * MM6X_END9_FIRST + (unsigned)i) & 0x1FFFu); }
 static void end9_palette(int k)
@@ -1632,6 +1645,23 @@ static void mm4_beam(int k)
     const int sx = mm6x_is_x9(k) ? mm6x9_start_x(mm6x_x9_stage(k), page) : 0;   /* [MM10] restarts in another column */
     beam_put(k, y, sx ? (uint8_t)sx : s_slot_stock[40]);
 }
+/* [MM7] Its boss doors A and B are at two heights, MM6 has one per stage: the slot has door B's from the middle of the corridor between them on */
+static void door_set(int k, uint8_t top)
+{
+    const struct { int i; uint8_t v; } set[3] = {{14, (uint8_t)(top + 0x30)}, {15, top}, {39, top}};
+    for (int n = 0; n < 3; ++n) {
+        const int i = set[n].i;
+        if (set[n].v == s_slot_val[k][i]) continue;
+        s_slot_val[k][i] = set[n].v;
+        cyc_mod_remove_prg_read_override(s_slot_off[i]);
+        if (set[n].v != s_slot_stock[i]) cyc_mod_set_prg_read_override(s_slot_off[i], s_slot_stock[i], set[n].v);
+    }
+}
+static void door_put(int k)
+{
+    const int s = mm6x_x9_stage(k), a = mm6x9_door_row(s, 0), b = mm6x9_door_row(s, 1), x = (cyc_mod_peek(0x046F) << 8 | cyc_mod_peek(0x0486)) - 256 * (mm6x9_layout(s) ? mm6x9_layout(s)->door_page : 0);
+    if (a >= 0 && a != b) door_set(k, (uint8_t)(16 * (x >= 0x180 && x < 0x300 ? b : a)));
+}
 static int s_guest_boss = -1;     /* the stage whose boss bytes the slot has, -1 the current's own (mm6_crossover_guest_boss) */
 /* What the slot has besides its stage's own bytes is set at a frame's end and MM6 reads it in the next: a state carries it
  * (the last record of the crossover's: the stage is chosen by then). A state from before this record: they are as they were
@@ -1639,17 +1669,18 @@ static int s_guest_boss = -1;     /* the stage whose boss bytes the slot has, -1
 static int slot_ss_get(uint8_t *out, int cap)
 {
     if (s_current < 0) return 0;
-    if (cap < 4) return -1;
+    if (cap < 5) return -1;
     out[0] = s_slot_val[s_current][33]; out[1] = s_slot_val[s_current][40]; out[2] = s_guest_boss < 0 ? 0xFF : (uint8_t)s_guest_boss;
-    out[3] = s_pal9e_on != 0;
-    return 4;
+    out[3] = s_pal9e_on != 0; out[4] = s_slot_val[s_current][15];   /* (the door's row: MM7's have two) */
+    return 5;
 }
-static int slot_ss_valid(const uint8_t *in, int len) { return !len || (in && len == 4 && (in[2] == 0xFF || in[2] < MM6X_STAGES) && in[3] <= 1); }
+static int slot_ss_valid(const uint8_t *in, int len) { return !len || (in && (len == 4 || len == 5) && (in[2] == 0xFF || in[2] < MM6X_STAGES) && in[3] <= 1); }
 static int slot_ss_set(const uint8_t *in, int len)
 {
     if (!slot_ss_valid(in, len)) return 0;
     if (!len || s_current < 0) return 1;
     beam_put(s_current, in[0], in[1]);
+    if (len == 5 && mm6x_is_mm7(s_current)) door_set(s_current, in[4]);
     mm6_crossover_guest_boss(in[2] == 0xFF ? -1 : in[2]);
     if (!in[3]) end9_palette(-1);                               /* (lent to the select: mm6_crossover_free_palette) */
     if (in[2] != 0xFF) mm6_enemies_choose(in[2]);               /* the enemies' banks too: mm6_crossover_choose() put the stage's own back */
@@ -1663,6 +1694,7 @@ static int slot_ss_set(const uint8_t *in, int len)
  * above that floor, his right edge 8 px before it. */
 static uint8_t boss_walk_x(int k, int door_top, uint8_t stock)
 {
+    if (mm6x_is_mm7(k)) door_top = 16 * mm6x9_door_row(mm6x_x9_stage(k), 1);   /* [MM7] door B's */
     int page = s_pages[k] - 1, f = (door_top + 0x40) / 16;
     if (door_top < 0 || f < 2 || f > 14 || cell_type(k, page, 1, f) != T_WALL || cell_type(k, page, 1, f - 1) == T_WALL)
         return stock;
@@ -1678,12 +1710,17 @@ static int s_mm4_cfg;             /* the MM4 config redirects are set */
 /* [MM9] a split stage's part in the aliases now (0 the first); the part is a function of the camera's page ($57),
  * so it needs no savestate record: tsa_part sets it each frame and after a load, and both parts hold the pages at the split */
 static int s_tsa_part;
-static void tsa_part(int k, const int *split)
+static void tsa_part_at(int k, const int *split, int page)
 {
-    int part = m4_part(split, cyc_mod_peek(0x57));
+    int part = m4_part(split, page);
     if (part == s_tsa_part) return;
     unsigned b = mm9_part_bank(k, part);
     if (cyc_mod_set_prg_alias(tsa_alias(k), b) && cyc_mod_set_prg_alias((uint8_t)(tsa_alias(k) + 1), b + 1)) s_tsa_part = part;
+}
+static void tsa_part(int k, const int *split) { tsa_part_at(k, split, cyc_mod_peek(0x57)); }
+void mm6_crossover_part(int page)                        /* [MM7] at once, for a change of rooms that begins now: its first row is drawn before the frame is over */
+{
+    if (s_current >= 0 && mm6x_is_x9(s_current)) tsa_part_at(s_current, mm6x9_layout(mm6x_x9_stage(s_current))->split, page);
 }
 static int tsa_game_aliases(int game)
 {
@@ -1703,7 +1740,7 @@ static uint32_t s_window, s_list_src[MM6X_STAGES], s_list_len[MM6X_STAGES];
  * $39's config pointer tables ($82EB lo / $836B hi, 128 ids) and its free tail
  * ($9FA0-$9FFF) read that stage's own copies, kept in its 1 KB of
  * MM6X_MM4_LISTS after its object list. */
-#define M4_BLOCK(k) (mm6x_is_end9(k) ? MM6X_END9_LISTS * 0x2000u + 0x400u * (unsigned)((k) - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_LISTS * 0x2000u : mm6x_is_wily9(k) ? MM6X_WILY9_LISTS * 0x2000u + 0x400u * (unsigned)((k) - MM6X_WILY9_FIRST) : \
+#define M4_BLOCK(k) (mm6x_is_mm7(k) ? MM6X_MM7_LIST((k) - MM6X_MM7_FIRST) : mm6x_is_end9(k) ? MM6X_END9_LISTS * 0x2000u + 0x400u * (unsigned)((k) - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_LISTS * 0x2000u : mm6x_is_wily9(k) ? MM6X_WILY9_LISTS * 0x2000u + 0x400u * (unsigned)((k) - MM6X_WILY9_FIRST) : \
                      mm6x_is_mm9(k) ? MM6X_MM9_LISTS * 0x2000u + 0x400u * (unsigned)((k) - MM6X_MM9_FIRST) : \
                      mm6x_is_mm10(k) ? mm6x_mm10_list((k) - MM6X_MM10_FIRST) : \
                      mm6x_is_hub(k) ? MM6X_HUB_LISTS * 0x2000u : mm6x_is_mm3x(k) ? MM6X_MM3X_LISTS * 0x2000u + 0x400u * (unsigned)((k) - MM6X_MM3X_FIRST) : \
@@ -1731,7 +1768,7 @@ static void set_list_window(int k)
     int alt = windowed(k) && have_game(k), mm4 = own_cfg(k) && alt;
     if (s_window) cyc_mod_set_prg_read_redirect(s_window, alt ? s_list_len[k] : 0, alt ? s_list_src[k] : 0);
     cyc_mod_set_prg_read_redirect(CHR_PAGE * 0x1000u, alt ? 0x1000u : 0,
-                                  !alt ? 0 : mm6x_is_end9(k) ? MM6X_END9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_CHR * 0x2000u : mm6x_is_wily9(k) ? MM6X_WILY9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_WILY9_FIRST)
+                                  !alt ? 0 : mm6x_is_mm7(k) ? MM6X_MM7_CHR(k - MM6X_MM7_FIRST) : mm6x_is_end9(k) ? MM6X_END9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_CHR * 0x2000u : mm6x_is_wily9(k) ? MM6X_WILY9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_WILY9_FIRST)
                                                  : mm6x_is_mm9(k) ? MM6X_MM9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_MM9_FIRST)   /* [MM9] */
                                                  : mm6x_is_mm10(k) ? mm6x_mm10_chr(k - MM6X_MM10_FIRST)   /* [MM10] */
                                                  : mm6x_is_hub(k) ? MM6X_HUB_CHR * 0x2000u   /* [HUB] */
@@ -1774,6 +1811,17 @@ int mm6_crossover_choose(int k)
     return 1;
 }
 int mm6_crossover_current(void) { return s_current; }
+int mm6_crossover_list_from(int k, int page, int x)      /* [MM7] stage k's list (scroll objects, enemies, items): the first at page:x or behind it, as $0649 / $064A count */
+{
+    size_t size;
+    const uint8_t *prg = cyc_mod_prg_data(&size);
+    if (k < 0 || k >= MM6X_STAGES || !s_list_len[k] || !prg || s_list_src[k] + s_list_len[k] > size) return -1;
+    const uint8_t *l = prg + s_list_src[k] + 1;          /* (FF, the pages, FF, the x, FF ...) */
+    int n = 0, i = 0;
+    while (l[n] != 0xFF) ++n;
+    while (i < n && l[i] * 256 + l[n + 1 + i] < page * 256 + x) ++i;
+    return i;
+}
 
 /* ---- the pause menu's colours --------------------------------------------------
  * MM6 loads its menu's palette (set $21, only at 38:92A7) while the screen is black, and the stage's again on closing
@@ -1921,7 +1969,7 @@ static void put_tsa(uint8_t *img, int k, const Stage *g)
 }
 static uint8_t *chr9(uint8_t *img, int k)                /* [MM9] 4 KB a stage */
 {
-    return img + (mm6x_is_mm10(k) ? mm6x_mm10_chr(k - MM6X_MM10_FIRST) : mm6x_is_end9(k) ? MM6X_END9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_CHR * 0x2000u : mm6x_is_wily9(k) ? MM6X_WILY9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_WILY9_FIRST) : MM6X_MM9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_MM9_FIRST));
+    return img + (mm6x_is_mm7(k) ? MM6X_MM7_CHR(k - MM6X_MM7_FIRST) : mm6x_is_mm10(k) ? mm6x_mm10_chr(k - MM6X_MM10_FIRST) : mm6x_is_end9(k) ? MM6X_END9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_END9_FIRST) : mm6x_is_spec9(k) ? MM6X_SPEC9_CHR * 0x2000u : mm6x_is_wily9(k) ? MM6X_WILY9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_WILY9_FIRST) : MM6X_MM9_CHR * 0x2000u + 0x1000u * (unsigned)(k - MM6X_MM9_FIRST));
 }
 /* [MM9] MM9's stages for mode m (Hero and Superhero Mode have other placements, and Hornet Man's blocks are terrain): its banks of img, and
  * all tables that go with them. After install_all has done the stages once (their place in MM6's slot, list window, palettes stay). */
@@ -2179,7 +2227,7 @@ static int install_all(void)
         /* weapon get: MM6's buster stand-in, then weapon k + 1 (mm6_weapons.c) with its name
          * in the weapon-get font (A = $0B, '.' = $25, space 0) */
         uint8_t name[8] = {0};
-        const char *wn = mm6x_is_wily2(k) || mm6x_is_mm3x(k) || mm6x_is_mm4x(k) || mm6x_is_wily1(k) || mm6x_is_mm5x(k) || mm6x_is_wily9(k) || mm6x_is_end9(k) || (mm6x_is_mm10(k) && !mm6_bosses_weapon(k)) ? NULL : mm6_weapons_name(mm6_bosses_weapon(k));   /* [MM10] Triple Blade so far */   /* [S4] */   /* MM4: weapons 23-30, MM5: 33-40 */
+        const char *wn = (mm6x_is_mm7(k) && !mm6_bosses_weapon(k)) || mm6x_is_wily2(k) || mm6x_is_mm3x(k) || mm6x_is_mm4x(k) || mm6x_is_wily1(k) || mm6x_is_mm5x(k) || mm6x_is_wily9(k) || mm6x_is_end9(k) || (mm6x_is_mm10(k) && !mm6_bosses_weapon(k)) ? NULL : mm6_weapons_name(mm6_bosses_weapon(k));   /* [MM10] Triple Blade so far */   /* [S4] */   /* MM4: weapons 23-30, MM5: 33-40 */
         for (int c = 0; c < 8 && wn && wn[c]; ++c)
             name[c] = wn[c] >= 'A' && wn[c] <= 'Z' ? (uint8_t)(0x0B + wn[c] - 'A') : wn[c] == '.' ? 0x25 : 0;
         v[24] = 0x00; memcpy(v + 25, name, 8);
@@ -2188,7 +2236,7 @@ static int install_all(void)
             v[19] = 0x00;
             continue;
         }
-        if (mm6x_is_mm10(k)) {                          /* [MM10] MM6's boss room; its Robot Master as MM9's (none yet: MM6's stock boss) */
+        if (mm6x_is_mm10(k) || mm6x_is_mm7(k)) {        /* [MM10] [MM7] MM6's boss room; its Robot Master as MM9's (none yet: MM6's stock boss) */
             v[33] = mm6x9_beam_y(mm6x_x9_stage(k), 0, mm9_floor);   /* restart pages: mm4_beam() */
             if (mm6x_is_wily10(k) || mm6x_is_end10(k) || k == MM6X_SPEC10_FIRST) { v[19] = 0x00; continue; }   /* its castle: as MM9's */
             int boss10 = mm6_enemies_boss_type(k), hx10, hy10;
@@ -2366,7 +2414,9 @@ void mm6_crossover_power(void)
     if (cyc_mod_prg_base_size() != MM6X_STOCK_BANKS * 0x2000u) return;
     int mm10 = 0;                                       /* [MM10] its banks come after Endless Attack's */
     for (int k = MM6X_MM10_FIRST; k < MM6X_MM10_FIRST + MM6X_MM10_STAGES; ++k) mm10 |= mm6_crossover_has_mm9(mm6x_x9_stage(k));
-    size_t len = (size_t)(mm6_crossover_has_mm9(mm6x_x9_stage(MM6X_END10_FIRST)) ? MM6X_END10_END - MM6X_STOCK_BANKS : mm10 ? MM6X_MM10_END - MM6X_STOCK_BANKS : mm6_crossover_has_mm9(mm6x_mm9_stage(MM6X_END9_FIRST)) ? MM6X_END9_END - MM6X_STOCK_BANKS : mm6_crossover_has_mm9(mm6x_mm9_stage(MM6X_SPEC9)) ? MM6X_SPEC9_END - MM6X_STOCK_BANKS : MM6X_TOTAL_BANKS + (mm6_en9x_modes() > 1 ? (MM6X_MM9_MODES - 1) * MM6X_MM9_BANKS : 0) - MM6X_STOCK_BANKS) * 0x2000u;   /* [MM9] */
+    int mm7 = 0;                                        /* [MM7] and its after those */
+    for (int k = MM6X_MM7_FIRST; k < MM6X_MM7_FIRST + MM6X_MM7_STAGES; ++k) mm7 |= have_game(k);
+    size_t len = (size_t)(mm7 ? MM6X_MM7_END - MM6X_STOCK_BANKS : mm6_crossover_has_mm9(mm6x_x9_stage(MM6X_END10_FIRST)) ? MM6X_END10_END - MM6X_STOCK_BANKS : mm10 ? MM6X_MM10_END - MM6X_STOCK_BANKS : mm6_crossover_has_mm9(mm6x_mm9_stage(MM6X_END9_FIRST)) ? MM6X_END9_END - MM6X_STOCK_BANKS : mm6_crossover_has_mm9(mm6x_mm9_stage(MM6X_SPEC9)) ? MM6X_SPEC9_END - MM6X_STOCK_BANKS : MM6X_TOTAL_BANKS + (mm6_en9x_modes() > 1 ? (MM6X_MM9_MODES - 1) * MM6X_MM9_BANKS : 0) - MM6X_STOCK_BANKS) * 0x2000u;   /* [MM9] */
     uint8_t *add = malloc(len);
     if (!add) return;
     memset(add, 0xff, len);

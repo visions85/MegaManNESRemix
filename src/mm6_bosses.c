@@ -10,6 +10,7 @@
  * 16-23: bits 16-23, MM5 stages 24-31: bits 24-31, MM1 stages 32-37: bits
  * 32-37) and show the boss's weapon
  * on the weapon-get screen. */
+#include <stdlib.h>
 #include "mm6_bosses.h"
 #include "mm6_stats.h"
 #include "mm6_crossover.h"
@@ -42,6 +43,7 @@ static uint8_t s_beaten9[MM6X_MM9_MODES];        /* [MM9] by version (normal, He
  * Man's stage, mm6_weapons_mm1_magnet_pickup). */
 int mm6_bosses_weapon(int k)
 {
+    if (k >= 0 && getenv("MM6_WGET_WEAPON")) return atoi(getenv("MM6_WGET_WEAPON"));   /* QA: every boss gives this one */
     if (k >= 0 && k < 16) return k + 1;
     if (k >= 16 && k < 24) return MM6_WEAPONS_MM4_FIRST + (k - 16);
     if (k >= 24 && k < 32) return MM6_WEAPONS_MM5_FIRST + (k - 24);   /* MM5: weapons 33-40 */
@@ -51,6 +53,7 @@ int mm6_bosses_weapon(int k)
     if (mm6x_is_spec10(k)) return MM6_WEAPONS_DLC10_FIRST + (k - MM6X_SPEC10_FIRST);   /* [MM10] Enker, Punk, Ballade: 66-68 */
     if (mm6x_is_mm9(k)) return mm6x_mm9_stage(k) == 7 ? 50 : 51 + mm6x_mm9_stage(k);   /* [MM9] */
     if (mm6x_is_mm10(k)) return MM6_WEAPONS_MM10_FIRST + (k - MM6X_MM10_FIRST);   /* [MM10] by stage slot: 58-65 */
+    if (mm6x_is_mm7(k) && k < MM6X_MM7_FIRST + 8) return MM6_WEAPONS_MM7_FIRST + (k - MM6X_MM7_FIRST);   /* [MM7] by stage slot: 69-76 */
     return 0;
 }
 
@@ -80,6 +83,7 @@ static int on_record(uint16_t addr)
         return 1;
     }
     if (mm6x_is_mm10(k) && !mm6_bosses_weapon(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [MM10] a boss without his weapon yet: straight to the teleport out */
+    if (mm6x_is_mm7(k) && k < MM6X_MM7_FIRST + 8) mm6_weapons_set_mm7(mm6_weapons_mm7() | 1 << (k - MM6X_MM7_FIRST));   /* [MM7] */
     if (mm6x_is_mm10(k)) mm6_weapons_set_mm10(mm6_weapons_mm10() | 1 << (k - MM6X_MM10_FIRST));   /* [MM10] */
     if (mm6x_is_spec9(k)) { s_special |= 1; cyc_mod_poke(0x06A5, 0x80); return 1; }   /* Fake Man: no weapon */
     if (mm6x_is_mm9(k)) s_beaten9[mm6_crossover_mm9_mode()] |= (uint8_t)(1u << mm6x_mm9_stage(k));   /* [MM9] */
