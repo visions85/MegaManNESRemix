@@ -473,12 +473,12 @@ static int fx_data(const Driver *d, uint8_t id)          /* where effect id's da
 static int fx_reads(const Driver *d, int at, uint8_t id) { return at > fx_data(d, id) && at <= fx_data(d, (uint8_t)(id + 1)); }
 /* [HUM] Does the effect on this driver leave the music whole (lo / hi: where the driver reads it, $D0/$D1, MM1 and MM2 $F0/$F1)?
  * The hum of a charge does, a blocked shot's clink (issue 19) and an explosion (issue 30: Bomb Man's bombs go off five times
- * each; MM2 has none of its own, it is the hit). MM4's full charge is $27, which a killed enemy plays too:
+ * each; MM2's is its hit too, so its hits do as well). MM4's full charge is $27, which a killed enemy plays too:
  * only while one charges (hum_frame). */
 static int spares_music(const Driver *d, uint8_t lo, uint8_t hi)
 {
     static const uint8_t k_clink[GAMES + 1] = {0x2D, 0x19, 0x2B, 0x1E, 0x1D, 0x27}, k_hum[GAMES + 1] = {0, 0, 0x22, 0x22, 0, 0x29},
-        k_blast[GAMES + 1] = {0, 0x32, 0x28, 0x2C, 0x12, 0x36};
+        k_blast[GAMES + 1] = {0x2B, 0x32, 0x28, 0x2C, 0x12, 0x36};
     const int at = lo | hi << 8, g = (int)(d - k_drv);
     const uint8_t ids[4] = {k_clink[g], k_hum[g], k_blast[g], g == 2 && X.hum == 4 ? 0x27 : 0};
     for (int i = 0; i < 4 && at; ++i) if (ids[i] && fx_reads(d, at, ids[i])) return 1;

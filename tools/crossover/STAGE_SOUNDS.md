@@ -57,8 +57,8 @@ A charging hum sounds as long as the button is held, on pulse 2. In the games th
 melody for a moment, again and again while one fires at a shield: MM1 ($1D) both pulses and the triangle, 4 frames; MM2 ($2D)
 pulse 2 and the triangle, 4; MM3 ($19), MM4 ($2B), MM5 ($1E), MM6 ($27) the same two, 5; MM9 by its table. MM10 mutes nothing.
 An explosion of a stage's own game keeps it whole too (issue 30, Bomb Man's stage, where a bomb goes off every second): MM1 $12,
-MM3 $32, MM4 $28, MM5 $2C, and MM6's own $36 (`k_blast` in `spares_music`). MM2's is left as it was: its explosion and its hit are one
-sound. Every other effect takes its channels as before.
+MM3 $32, MM4 $28, MM5 $2C, and MM6's own $36 (`k_blast` in `spares_music`). MM2's ($2B: pulse 2 and noise, 20 frames; user,
+2026-12-28) is its hit as well, one sound, so in MM2 every hit keeps the music whole too. Every other effect takes its channels as before.
 
 - Music on another voice than the sound (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
   music is not muted for it (`audible`, `mm6_music9_channels`).
