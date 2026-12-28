@@ -71,6 +71,19 @@ Every other effect takes its channels as before.
 - Fixed with it: `$CF` was read backwards (bit 0 is pulse 1), so an MM6 effect in an MM1-3 or 9 stage muted the wrong
   channel of the music: the hum and MM6's shots the bass, an explosion both pulses.
 
+## A machine's noise silences no shot
+
+Guts Man's lifts hum without end (MM1 $23, priority E0, pulse 2 and noise; on from screen 1 $FC, off by `$FE` at screen 5 $60). MM1's
+driver refuses every effect of a lower priority meanwhile: the buster (B0), a landing, a Met's shot, a pickup, an explosion are
+silent there on the NES too (checked in an emulator: the request comes, the driver's pointer stays in $23's data). A hit (E0) and
+Mega Man hurt (F0) get through and end the hum until the next trigger. Gyro Man's first lift is the same (MM5 $31, then $32,
+priority 8; the shot has 7).
+
+Here (issue 28) the refused ones play on the effects-only instance, over the hum, as another game's weapons always did:
+`noise_refuses` in src/mm6_music.c, table `k_noise`. They take their channels from the hum and the music as long as they last. What
+the driver would accept still goes to it and ends the hum. MM1 and MM2 have no other endless effect (read from the
+ROMs); MM3-MM5's were not all looked through. The game does not change (`--hash-out` the same).
+
 ## Enemies and bosses (`SFX`)
 
 - MM2: Heat Man 38, Air Man 3F, Flash Man 21, Metal Man 23; Fly Boy 39, Sniper Armor lands 21 / shots 25, Sniper Joe,
