@@ -574,7 +574,7 @@ static void effect_wave(int id, Wave *w, float *vol)
 uint8_t mm6_music9_channels(void)
 {
     uint8_t m = 0;
-    for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on && S.e[i].id != SE9_BLUES_CHARGE) m |= se_of(S.e[i].id)->chan;   /* ([HUM] a held charge takes none) */
+    for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on && S.e[i].id != SE9_BLUES_CHARGE && S.e[i].id != SE9_REFLECT) m |= se_of(S.e[i].id)->chan;   /* ([HUM] a held charge and a clink take none) */
     return M10 ? 0 : m;                                  /* ([MM10] its effects silence no music: MM6's either) */
 }
 int mm6_music9_sfx(int id)

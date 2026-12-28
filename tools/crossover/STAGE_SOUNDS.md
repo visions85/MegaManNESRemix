@@ -50,17 +50,24 @@ MM1's shutter ($24) and MM2's ($34) loop for 186 frames; the games end them with
 (3E:D4B5) (issue 21: the noise went on for three seconds after the door, into the fight), `elec_room` for the floor over
 Elec Man's ladder. MM3-MM5's door sounds last 12 frames.
 
-## A charge leaves the music whole
+## A charge and a clink leave the music whole
 
 A charging hum sounds as long as the button is held, on pulse 2. In the games the music loses that channel meanwhile; here
-(user, 2026-12-26) it keeps it. Every other effect takes its channels as before.
+(user, 2026-12-26) it keeps it. So it does for a blocked shot's clink (user, 2026-12-27, issue 19), which in the games takes the
+melody for a moment, again and again while one fires at a shield: MM1 ($1D) both pulses and the triangle, 4 frames; MM2 ($2D)
+pulse 2 and the triangle, 4; MM3 ($19), MM4 ($2B), MM5 ($1E), MM6 ($27) the same two, 5; MM9 by its table. MM10 mutes nothing.
+Every other effect takes its channels as before.
 
-- Music on another voice than the hum (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
+- Music on another voice than the sound (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
   music is not muted for it (`audible`, `mm6_music9_channels`).
-- Music and hum on one driver (MM4, MM5 and MM6 stages): the driver goes on with the held channel's notes but does not write
-  them out. `fill_frame` runs the music's tick once more from the same driver RAM without the effect, and plays what it writes
-  to that channel on a third voice (record `mm6.musicfill`). Nothing of the game changes: `--hash-out` is the same.
-- `hum_on` tells a hum by where the driver reads its effect ($D0/$D1): MM6 $29, MM5 $22, MM4 $22 and, while one charges, $27.
+- Music and sound on one driver (a stage's own clink; the hum in MM4, MM5 and MM6 stages): the driver goes on with the held
+  channel's notes but does not write them out. `fill_frame` runs the music's tick once more from the same driver RAM without the
+  effect, and plays what it writes to that channel on a third voice (record `mm6.musicfill`). Nothing of the game changes: `--hash-out` is the same.
+- `spares_music` tells them by where the driver reads its effect ($D0/$D1; MM1, MM2 $F0/$F1), between that effect's entry in the
+  driver's table and the next: a clink's ids above; hums MM6 $29, MM5 $22, MM4 $22 and, while one charges, $27.
+- MM1's and MM2's driver keeps an effect's vibrato, sweep and high byte in the channel's own block ($10-$1E): the music's are
+  carried in `s_fill` meanwhile (`music.fill` in states) and handed back after it (`fill_hand_back`), or a note's swell
+  would start anew at each clink. The third voice starts silent: in a rest the driver writes nothing.
 - Fixed with it: `$CF` was read backwards (bit 0 is pulse 1), so an MM6 effect in an MM1-3 or 9 stage muted the wrong
   channel of the music: the hum and MM6's shots the bass, an explosion both pulses.
 
@@ -88,7 +95,10 @@ Pharaoh thrown full 3E, Napalm bursts 2B, Beat comes 3E.
 ## QA
 
 - `MM6_MUSIC_DEBUG=1`: every effect with its frame ("(fx)" = on the effects-only instance); `=4` adds MM6's requests.
-- `MM6_MUSIC_DEBUG=2`: pulse 2 of the third voice each frame (`[fill]`: period, volume), to hold against `[apu]` of a run without the charge.
+- `MM6_MUSIC_DEBUG=2`: `[apu]` the music's voice each frame (periods of pulse 1, 2, triangle; their levels), `[fill]` the third
+  voice's (first the channels it holds), to hold against `[apu]` of a run without the charge or the clinks. Done 2026-12-27 with a
+  clink every 40 and every 8 frames in 12 stages of MM1-5: the same notes but for single frames. The melody's level under a clink,
+  from the recorded sound (MM6 too): 0.9-1.06 of normal (before 0.07-0.76).
 - `MM6_NES_SOUNDS_OFF=1`: the stage table off. `MM6_FX_TEST=G` plays every effect of game G, `=G:ID` one.
 - The stage sounds replace work MM6's sound code did, so a busy frame that lagged may not lag now: 40+ of the 254
   `x-*` routes drift from older pictures. With MM6's requests kept running beside the new sounds, 115 of the 116 rechecked

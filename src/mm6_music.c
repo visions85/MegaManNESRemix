@@ -147,7 +147,7 @@ static CycApuVoice *s_jvoice;
 static struct { uint8_t prev[SHADOW_N], high[4], on, tail; } G;
 static CycApuVoice *s_fillvoice;
 static uint8_t s_pre[SHADOW_N];                       /* S's driver RAM before its last tick, in this frame */
-static int s_ticks;
+static int s_ticks, s_new_song;                       /* its ticks in this frame; MM1's or MM2's got a song or a stop */
 /* MM1's entry trampoline: JMP $9000 / JMP $9003 over its bank's $8000-$8005 (compare =
  * the MM1 PRG's own bytes, read at enable; host policy like the aliases) */
 static const uint8_t k_tramp[6] = {0x4C, 0x00, 0x90, 0x4C, 0x03, 0x90};
@@ -460,25 +460,30 @@ static uint8_t nes_sfx_channels(const Nes *n)
 {
     return (uint8_t)(n->shadow[n->game == MM1_DRV || n->game == 0 ? 1 : 0x0F] & 0x0F);        /* $E1 / $CF: the same bits */
 }
-/* [HUM] Is the effect on this driver (MM3's family; $D0/$D1 = where it is read) the hum of a charge? MM4's full charge is
- * $27, which a killed enemy plays too: only while one charges (hum_frame). */
-static int hum_on(const Driver *d, uint8_t lo, uint8_t hi)
+/* [HUM] Does the effect on this driver leave the music whole (lo / hi: where the driver reads it, $D0/$D1, MM1 and MM2 $F0/$F1)?
+ * The hum of a charge does, and a blocked shot's clink (issue 19). MM4's full charge is $27, which a killed enemy plays too:
+ * only while one charges (hum_frame). */
+static int spares_music(const Driver *d, uint8_t lo, uint8_t hi)
 {
-    const int at = lo | hi << 8;
-    const uint8_t ids[2] = {d == &k_mm6_drv ? 0x29 : 0x22, d == &k_drv[2] && X.hum == 4 ? 0x27 : 0};
-    if (!at || (d != &k_mm6_drv && d != &k_drv[2] && d != &k_drv[3])) return 0;
-    for (int i = 0; i < 2 && ids[i]; ++i) {
-        int p[2];                                     /* its data, up to the next effect's: the directory's (hi, lo) pairs */
+    static const uint8_t k_clink[GAMES + 1] = {0x2D, 0x19, 0x2B, 0x1E, 0x1D, 0x27}, k_hum[GAMES + 1] = {0, 0, 0x22, 0x22, 0, 0x29};
+    const int at = lo | hi << 8, g = (int)(d - k_drv), old = g == 0 || g == MM1_DRV;          /* (old: MM1's and MM2's driver) */
+    const uint8_t ids[3] = {k_clink[g], k_hum[g], g == 2 && X.hum == 4 ? 0x27 : 0};
+    const uint16_t dir = g == 0 ? 0x8A50 : g == MM1_DRV ? 0x9A60 : 0x8A43;                     /* pairs: lo, hi there; hi, lo in the others */
+    if (!at) return 0;
+    for (int i = 0; i < 3; ++i) {
+        int p[2];                                     /* its data, up to the next effect's */
+        if (!ids[i]) continue;
         for (int j = 0; j < 2; ++j) {
-            const uint16_t e = (uint16_t)(0x8A43 + 2 * (ids[i] + j));
-            p[j] = cyc_mod_prg_bank_read(d->alias, e) << 8 | cyc_mod_prg_bank_read(d->alias, (uint16_t)(e + 1));
+            const uint16_t e = (uint16_t)(dir + 2 * (ids[i] + j));
+            const int x = cyc_mod_prg_bank_read(d->alias, e), y = cyc_mod_prg_bank_read(d->alias, (uint16_t)(e + 1));
+            p[j] = old ? y << 8 | x : x << 8 | y;
         }
         if (at > p[0] && at <= p[1]) return 1;
     }
     return 0;
 }
-static int nes_hum_on(const Nes *n) { return hum_on(&k_drv[n->game], n->shadow[0x10], n->shadow[0x11]); }
-static int mm6_hum_on(void) { return hum_on(&k_mm6_drv, R(0xD0), R(0xD1)); }
+static int nes_spares_music(const Nes *n) { return spares_music(&k_drv[n->game], n->shadow[0x10], n->shadow[0x11]); }
+static int mm6_spares_music(void) { return spares_music(&k_mm6_drv, R(0xD0), R(0xD1)); }
 static int nes_sfx_busy(const Nes *n)
 {
     if (n->game == MM1_DRV || n->game == 0) return ((n->shadow[0] & 0xF0) | n->shadow[1]) != 0;   /* $E0 hi, $E1 */
@@ -901,7 +906,10 @@ static int call_driver(Nes *n, const Driver *d, uint8_t cmd, int has_cmd)
     cyc_mod_poke(0xDB, 0);
     cyc_mod_poke(0xD9, has_cmd ? 1 : 0);
     if (d == &k_drv[MM1_DRV]) cyc_mod_poke(0x41, 0);  /* MM1's pause flag (its tick reads $41 bit 0) */
-    if (n == &S) { memcpy(s_pre, S.shadow, sizeof s_pre); ++s_ticks; }                       /* [HUM] */
+    if (n == &S) {                                    /* [HUM] */
+        memcpy(s_pre, S.shadow, sizeof s_pre); ++s_ticks;
+        if (has_cmd && (cmd == d->stop || cmd < (S.game == MM1_DRV ? 0x11 : 0x21))) s_new_song = 1;
+    }
     CycModRegs r;
     cyc_mod_regs(&r);
     r.a = 0; r.x = 0; r.y = d->y;
@@ -913,12 +921,12 @@ static int call_driver(Nes *n, const Driver *d, uint8_t cmd, int has_cmd)
     return 1;
 }
 /* The music's channels that no effect holds (MM6's in $CF: bit 0 pulse 1, 1 pulse 2, 2 triangle, 3 noise, the voice's own
- * order). [HUM] A charging hum lasts as long as the button is held: it takes none. */
+ * order). [HUM] A charging hum and a clink take none. */
 static uint8_t audible(void)
 {
     uint8_t m = (uint8_t)(0x1F & ~mm6_music9_channels());                                    /* [MM9] an MM9 effect (Concrete Shot) too */
-    if (!nes_hum_on(&X.n)) m &= (uint8_t)~nes_sfx_channels(&X.n);                            /* [FX] */
-    if (!mm6_hum_on()) m &= (uint8_t)~(R(0xCF) & 0x0F);
+    if (!nes_spares_music(&X.n)) m &= (uint8_t)~nes_sfx_channels(&X.n);                      /* [FX] */
+    if (!mm6_spares_music()) m &= (uint8_t)~(R(0xCF) & 0x0F);
     return m;
 }
 enum { STAGE_MUSIC, EFFECTS, JUKEBOX };             /* whose frame */
@@ -950,7 +958,7 @@ void mm6_music_frame(void)
         mm6_music10_frame(0x1F);
         return;
     }
-    s_ticks = 0;
+    s_ticks = s_new_song = 0;
     nes_music_frame(&S, &s_voice, STAGE_MUSIC);
     fill_frame();                                     /* [HUM] */
     mm6_music9_frame(audible());                      /* [MM9] */
@@ -1003,16 +1011,58 @@ static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
     if (dbg && dbg[0] == '2' && !fx) {                       /* QA: the voice's periods / volumes after this frame */
         static uint8_t reg[0x18];
         for (size_t i = 0; i < s_nw; ++i) reg[s_writes[i].addr - 0x4000] = s_writes[i].value;
-        fprintf(stderr, "[apu] %u %d %d %d %d %d\n", (unsigned)cyc_ring_frame, reg[2] | (reg[3] & 7) << 8,
-                reg[6] | (reg[7] & 7) << 8, reg[0xA] | (reg[0xB] & 7) << 8, reg[0] & 15, reg[4] & 15);
+        fprintf(stderr, "[apu] %u %d %d %d %d %d %d\n", (unsigned)cyc_ring_frame, reg[2] | (reg[3] & 7) << 8,
+                reg[6] | (reg[7] & 7) << 8, reg[0xA] | (reg[0xB] & 7) << 8, reg[0] & 15, reg[4] & 15, reg[8]);
     }
 }
-/* [HUM] MM4, MM5 and MM6 sound their charge on the music's own driver, which goes on with the notes of a channel an effect
- * holds but does not write them out: for a hum, a pulse is gone from the music as long as the button is held. So the
- * music's tick runs once more from the same driver RAM with the effect taken out, and what it writes to the held channel
- * plays on a third voice. It starts from the driver's RAM each frame, so it cannot drift; the game itself is not touched. */
+/* [HUM] The games sound a charge (MM4-MM6) and a clink (all) on the music's own driver, which goes on with the notes of a
+ * channel an effect holds but does not write them out: for a hum, a pulse is gone from the music as long as the button is held.
+ * So the music's tick runs once more from the same driver RAM with the effect taken out, and what it writes to the held
+ * channels plays on a third voice. It starts from the driver's RAM each frame, so it cannot drift; the game is not touched. */
 #define ZP(a) ((a) - 0xC0)
 #define CH(a, c) (0x19 + (a) - 0x0700 + 3 - (c))      /* a driver array's entry for the voice's channel c (it counts from noise) */
+/* MM1's and MM2's driver: a channel's 31 bytes. The last 15 (vibrato, sweep, the frequency's high byte) are the effect's while it
+ * holds the channel: the music's own are kept here meanwhile. */
+#define SLOT(c, f) (0x16 + (c) * 0x1F + (f))
+enum { MOD = 0x10, MOD_N = 15, MOD_INSTR = 0x14, MOD_SWEEP = 0x16, MOD_HIGH = 0x1C, MOD_LEVEL = 0x1E };
+static struct { uint8_t mod[4][MOD_N], stale; } s_fill;                      /* stale: another song began meanwhile */
+NES_MOD_CONSTRUCTOR(keep_fill) { MM6_KEEP("music.fill", s_fill); }
+static void fill_mod_start(const Driver *d, const uint8_t *pre, int c)
+{
+    uint8_t *m = s_fill.mod[c];
+    memcpy(m, pre + SLOT(c, MOD), MOD_N);
+    if (pre[1] >> c & 1) {                            /* another effect had the channel: as the driver gives it back (MM2 0C:$81C4, $8516) */
+        const uint16_t at = (uint16_t)((pre[0x16 + 0x7C] | pre[0x16 + 0x7D] << 8) + 4 * (pre[SLOT(c, 6)] & 0x1F));
+        memset(m, 0, MOD_N);
+        for (int i = 0; i < 4; ++i) m[MOD_INSTR - MOD + i] = cyc_mod_prg_bank_read((uint8_t)(d->alias + (at + i >= 0xA000)), (uint16_t)(at + i));
+        if (m[MOD_SWEEP - MOD] & 0x80) m[MOD_LEVEL - MOD] = pre[SLOT(c, 0x0C)] & (c == 2 ? 0xFF : 0x0F);
+    }
+    m[MOD_HIGH - MOD] = 0xFF;                         /* (the driver writes it anew) */
+}
+/* the music's tick once more, without the effect that holds these channels; its writes are added to s_writes */
+static void fill_tick(const Driver *d, const uint8_t *pre, int old, uint8_t held)
+{
+    Nes f;
+    memset(&f, 0, sizeof f);
+    f.game = S.game;
+    memcpy(f.shadow, pre, sizeof f.shadow);
+    if (old) {                                        /* its priority, channels, their work copy, its wait and its loop */
+        f.shadow[0] &= 0x0F; f.shadow[1] = f.shadow[0x0F] = f.shadow[0x12] = f.shadow[0x13] = 0;
+    } else for (int i = ZP(0xCE); i <= ZP(0xD8); ++i) f.shadow[i] = 0;
+    for (int c = 0; c < 4; ++c) if (held >> c & 1) { if (old) memcpy(f.shadow + SLOT(c, MOD), s_fill.mod[c], MOD_N); else f.shadow[CH(0x077C, c)] = G.high[c]; }
+    drive(&f, d);
+    for (int c = 0; c < 4; ++c) if (held >> c & 1) { if (old) memcpy(s_fill.mod[c], f.shadow + SLOT(c, MOD), MOD_N); else G.high[c] = f.shadow[CH(0x077C, c)]; }
+}
+/* MM1's and MM2's driver starts a note's swell and vibrato anew after an effect, an accent after each clink: go on with the music's */
+static void fill_hand_back(void)
+{
+    if (S.track == 0xFF || S.paused || !s_ticks || s_new_song || s_fill.stale || (S.game != 0 && S.game != MM1_DRV)) return;
+    const uint8_t back = G.on & (uint8_t)~nes_sfx_channels(&S);
+    s_nw = 0;
+    fill_tick(&k_drv[S.game], s_pre, 1, G.on);
+    for (int c = 0; c < 4; ++c)
+        for (int i = 0; i < MOD_N && back >> c & 1; ++i) if (i != MOD_HIGH - MOD) S.shadow[SLOT(c, MOD) + i] = s_fill.mod[c][i];
+}
 static void fill_frame(void)
 {
     uint8_t own[SHADOW_N], held = 0;
@@ -1020,41 +1070,46 @@ static void fill_frame(void)
     const Driver *d = NULL;
     const uint8_t *pre = NULL;
     int ticked = 0, paused = 0;
-    if (S.track != 0xFF && nes_hum_on(&S)) { d = &k_drv[S.game]; pre = s_pre; ticked = s_ticks; paused = S.paused; held = nes_sfx_channels(&S); }
-    else if (S.track == 0xFF && mm6_hum_on()) { d = &k_mm6_drv; pre = G.prev; ticked = memcmp(G.prev, own, sizeof own) != 0; paused = own[ZP(0xC0)] & 2; held = own[ZP(0xCF)] & 0x0F; }
+    if (S.track != 0xFF && nes_spares_music(&S)) { d = &k_drv[S.game]; pre = s_pre; ticked = s_ticks; paused = S.paused; held = nes_sfx_channels(&S); }
+    else if (S.track == 0xFF && mm6_spares_music()) { d = &k_mm6_drv; pre = G.prev; ticked = memcmp(G.prev, own, sizeof own) != 0; paused = own[ZP(0xC0)] & 2; held = own[ZP(0xCF)] & 0x0F; }
+    const int old = d == &k_drv[0] || d == &k_drv[MM1_DRV];
     if (d && !ticked && !G.on) held = 0;
-    for (int c = 0; c < 4; ++c) if (held >> c & 1 && ticked && !(pre[CH(0x0750, c)] | pre[CH(0x0754, c)])) held &= (uint8_t)~(1 << c);   /* (the music has no such part) */
+    for (int c = 0; c < 4; ++c)                       /* (the music has no such part) */
+        if (held >> c & 1 && ticked && !(old ? pre[SLOT(c, 0)] | pre[SLOT(c, 1)] : pre[CH(0x0750, c)] | pre[CH(0x0754, c)])) held &= (uint8_t)~(1 << c);
     if (held && ensure_voice(&s_fillvoice)) {
+        const uint8_t fresh = !ticked ? 0 : old && s_fill.stale ? held : (uint8_t)(held & ~G.on);     /* channels it takes over now */
+        if (ticked) s_fill.stale = old && s_new_song;
         s_nw = 0;
         size_t keep = 0;
         if (!G.on) {
-            memset(G.high, 0xFF, sizeof G.high);      /* (the driver writes it anew) */
             on_apu(0x4015, 0x0F, 0); on_apu(0x4001, 0x08, 0); on_apu(0x4005, 0x08, 0);
-            keep = s_nw;
         }
+        for (int c = 0; c < 4; ++c) {
+            if (!(fresh >> c & 1)) continue;
+            G.high[c] = 0xFF;                         /* (the driver writes it anew) */
+            if (old) fill_mod_start(d, pre, c);
+            on_apu((uint16_t)(0x4000 + 4 * c), c == 2 ? 0x80 : 0x30, 0);                      /* silent till the driver writes: in a rest it writes nothing */
+            if (c == 2) { on_apu(0x400A, 0, 0); on_apu(0x400B, 0, 0); }
+        }
+        keep = s_nw;
         if (ticked && !paused) {
-            Nes f;
-            memset(&f, 0, sizeof f);
-            f.game = S.game;
-            memcpy(f.shadow, pre, sizeof f.shadow);
-            for (int i = ZP(0xCE); i <= ZP(0xD8); ++i) f.shadow[i] = 0;                       /* no effect */
-            for (int c = 0; c < 4; ++c) if (held >> c & 1) f.shadow[CH(0x077C, c)] = G.high[c];
-            drive(&f, d);
-            for (int c = 0; c < 4; ++c) if (held >> c & 1) G.high[c] = f.shadow[CH(0x077C, c)];
+            fill_tick(d, pre, old, held);
             for (size_t i = keep; i < s_nw; ++i)
                 if (s_writes[i].addr < 0x4010 && held >> ((s_writes[i].addr - 0x4000) >> 2) & 1) s_writes[keep++] = s_writes[i];
             s_nw = keep;
         }
-        if (getenv("MM6_MUSIC_DEBUG") && !G.on) fprintf(stderr, "[music] frame %u the music keeps channels %X under the hum\n", (unsigned)cyc_ring_frame, held);
-        G.on = 1;
+        if (getenv("MM6_MUSIC_DEBUG") && !G.on) fprintf(stderr, "[music] frame %u the music keeps channels %X\n", (unsigned)cyc_ring_frame, held);
+        G.on = held;                                  /* (a state from before issue 19 has 1: its notes start anew) */
         G.tail = 8;
         cyc_apu_voice_run(s_fillvoice, s_writes, s_nw, FRAME_CYCLES, paused ? 0 : held);
-        if (getenv("MM6_MUSIC_DEBUG") && getenv("MM6_MUSIC_DEBUG")[0] == '2') {                /* QA: pulse 2's, as [apu] */
+        if (getenv("MM6_MUSIC_DEBUG") && getenv("MM6_MUSIC_DEBUG")[0] == '2') {                /* QA: as [apu], with the channels held */
             static uint8_t reg[0x18];
             for (size_t i = 0; i < s_nw; ++i) reg[s_writes[i].addr - 0x4000] = s_writes[i].value;
-            fprintf(stderr, "[fill] %u %d %d\n", (unsigned)cyc_ring_frame, reg[6] | (reg[7] & 7) << 8, reg[4] & 15);
+            fprintf(stderr, "[fill] %u %X %d %d %d %d %d %d\n", (unsigned)cyc_ring_frame, held, reg[2] | (reg[3] & 7) << 8,
+                    reg[6] | (reg[7] & 7) << 8, reg[0xA] | (reg[0xB] & 7) << 8, reg[0] & 15, reg[4] & 15, reg[8]);
         }
     } else {
+        if (G.on) fill_hand_back();
         G.on = 0;
         if (G.tail && s_fillvoice) { --G.tail; cyc_apu_voice_run(s_fillvoice, NULL, 0, FRAME_CYCLES, 0); }
     }
