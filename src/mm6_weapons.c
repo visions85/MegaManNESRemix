@@ -2377,14 +2377,17 @@ static int strip_get(uint8_t *out, int cap)
     if (!s_mode && !s_ncols && !s_scene) return 0;
     const int len = 5 + 6 * s_ncols;
     if (cap < len) return -1;
-    out[0] = (uint8_t)(s_mode | s_still << 4 | s_pane << 5 | s_scene << 7); out[1] = s_ncols; out[2] = s_view; out[3] = s_main; out[4] = s_was;
+    out[0] = (uint8_t)(s_mode | s_still << 4 | s_pane << 5 | s_scene << 7); out[1] = s_ncols;
+    out[2] = s_ncols ? s_view : 0; out[3] = s_ncols ? s_main : 0; out[4] = s_ncols ? s_was : 0;   /* (closed: what the last opening left says nothing) */
     for (int c = 0; c < s_ncols; ++c) { out[5 + 6 * c] = s_colid[c]; memcpy(out + 6 + 6 * c, s_strip[c], 5); }
     return len;
 }
 static int strip_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len < 5 || (in[0] & 15) >= V_COUNT || (in[0] & 0x7F) > 0x72 || in[1] > COLS_MAX || len != 5 + 6 * in[1] || in[3] > in[1] || (in[1] && in[2] + 1 >= in[1])) return 0;
+    if (!in || len < 5 || (in[0] & 15) >= V_COUNT || (in[0] & 0x7F) > 0x72 || in[1] > COLS_MAX || len != 5 + 6 * in[1]) return 0;
+    /* only with the menu open: up to v0.98.6 a state kept the last opening's columns, and none made after it would load (issue 20) */
+    if (in[1] && (in[3] > in[1] || in[2] + 1 >= in[1])) return 0;
     for (int i = 5; i < len; ++i) {
         const int v = in[i];
         if ((i - 5) % 6 == 0 ? v >= NCOLS && v != COL_SHOP && v != COL_SHOP + 1 && v != 255 : v > WPN_COUNT && v != NONE && !(v >= NAT(0) && v <= NAT(9)) && !(v >= SHOP(0) && v < SHOP(MM6_ITEMS_N))) return 0;
