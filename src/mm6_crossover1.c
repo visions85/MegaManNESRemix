@@ -701,6 +701,7 @@ static void elec_room(int s, int page)
     }
     if (w < WALK_DOOR) return;
     if (w == WALK_DOOR) mm6_music_mm1_sfx(0x24);
+    if (w == last + DOOR_STEP) mm6_music_mm1_sfx(0xFE);       /* (it loops: 7:$D0FC) */
     for (int i = 0; i < n && WALK_DOOR + DOOR_STEP * i <= w; ++i) door3_entry(s, i, page);
     /* closed: a player still on the ladder under it (none in play: MM6 holds him on the floor
      * through the intro) is put on top before the cells turn solid, never inside them */
@@ -740,6 +741,23 @@ static void room_sprites(int s, int screen)
     for (int i = 0; i < 6; ++i) s_rt.spr[i] = m1(BK(s), 0x8D80u + off + 5u + (unsigned)i) & 0x3F;
     if (R(0x0642)) return;                      /* not over a boss's colours */
     for (int i = 0; i < 3; ++i) { W(0x0379 + i, s_rt.spr[i]); W(0x037D + i, s_rt.spr[3 + i]); }
+}
+
+/* MM1 flashes the boss room as he comes in (05:$9318: palette_timer = 72; palette_tick 7:$D60A): every 8 frames the room's
+ * colours and the stage's second set (its table + 32) change places, the second set first. */
+static uint8_t s_flash;                         /* frames of it done */
+NES_MOD_CONSTRUCTOR(keep_room_flash) { MM6_KEEP("x1.room-flash", s_flash); }
+static void room_flash(int s, int page, int boss)
+{
+    enum { FLASH = 72 };
+    const int bp = boss_page(s);
+    if (page != bp) { s_flash = 0; return; }
+    if (s_flash > FLASH || (!s_flash && (R(0x046F) != bp || R(0xF9) != 0 || R(0x03A0) != 0x04))) return;
+    const int t = FLASH - s_flash++;
+    if (t & 7) return;
+    for (int i = 0; i < 16; ++i)
+        put_bg(i, t & 8 ? m1(BK(s), 0x8CC0u + (unsigned)i) & 0x3F : boss ? s_boss_pal[s][i] : s_pal[s][i]);
+    W(0x46, 1);
 }
 
 void mm6x1_frame(int k)
@@ -789,6 +807,7 @@ void mm6x1_frame(int k)
         s_rt.boss_pal = 1;
         W(0x46, 1);
     }
+    if (s < 6) room_flash(s, page, boss);     /* (the castle's too in MM1; here its bosses set the room's colours as they start) */
     /* Fire Man's lava (palette cycler $32, fixed $F3BD, alive while the camera is
      * before screen $0F): every 8 frames BG row 3 colours 1-3 from $F3F2 + 2..0 */
     if (s == 3 && screen < 0x0F && !(++s_rt.tick & 7)) {

@@ -47,6 +47,14 @@ Data: `mm1_bosses.json`, which is generated from the ROM. It has the per-boss fr
   - Music $0D ($0B Wily).
   - Scripted walk-in: `demo_input` = $9380[stage] (Bomb $20 Down, Elec $10 Up, others 0), `demo_flag` $A6.
   - palette_tick 7:D60A: when the timer expires, seq_step 1 -> 2.
+- **In the remix (issue 21):**
+  - The flash: `room_flash` (mm6_crossover1.c), stages 0-5: every 8 of the 72 frames the BG takes the stage's second set
+    ($8CC0) or its own colours in turn, the second set first.
+  - Bomb: he falls in. MM6's fight script holds him still for its boss's entrance (its own arenas have side doors), so
+    `intro_waits` (mm6_enemies.c) keeps the script at 3F:FA4E till he has landed and stood 8 frames, the pad off. It does so in
+    any game's stage whenever he is in the air there.
+  - The boss's bar: MM1 draws it with sprite row 2, MM6 with row 3, whose colour 1 is the empty part (Bomb: white).
+    `mm6_boss4w_bar_row` picks a row whose colour 1 is black.
 - **Doors:** on the corridor screen $9F02[stage] the boss BG palette row ($9F0D + stage*16) is loaded and door 1 opens. Door 2 opens at screen $9EF7[stage].
 - **Boss screens:** Cut 23, Ice 23, Bomb 23, Fire 19, Elec 23, Guts 18.
 - **Phase 2:** seq_frames counts to 0, then boss_door_open_3 closes the door. The boss spawns:

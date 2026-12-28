@@ -43,6 +43,13 @@ A killed enemy adds MM4 $27 / MM5 $2B (`take_hits`). MM1-3, 9 and 10 have no cha
 and `hum_frame` ends the hum when the charge does (it loops until another MM6 sound replaces it). MM6's weapons and the
 Rush adaptors keep MM6's sounds everywhere.
 
+## Doors stop their sound
+
+MM1's shutter ($24) and MM2's ($34) loop for 186 frames; the games end them with `$FE` when the door stands still (MM1
+7:$D0FC, MM2 0E after either loop of columns). `on_door_still` does it at the end of MM6's opening (3E:D47D) and closing
+(3E:D4B5) (issue 21: the noise went on for three seconds after the door, into the fight), `elec_room` for the floor over
+Elec Man's ladder. MM3-MM5's door sounds last 12 frames.
+
 ## A charge leaves the music whole
 
 A charging hum sounds as long as the button is held, on pulse 2. In the games the music loses that channel meanwhile; here

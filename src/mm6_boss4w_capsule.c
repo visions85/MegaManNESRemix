@@ -406,21 +406,21 @@ int e4x_anim_id(int kind, int type, int sub) __attribute__((weak));   /* [E4] mm
 int mm6_boss4x_anim_id(int kind, int type, int sub) { return kind == T_C4 && type == T_2E && sub == 0x19 ? ID_FIRE : e4x_anim_id ? e4x_anim_id(kind, type, sub) : sub; }
 
 /* ---- the boss bar's palette row (hook mm6.boss4w.bar, MM6 3E:$CF66: JSR $CFCA, the boss bar, attr in $04) ----
- * MM6 draws the boss bar with sprite row 3, whose tiles use colour 1 for the gaps and the empty part. The
- * MM4 rooms' row 3 comes from MM4's section record: Wily Machine 4's room has colour 1 = $20, the capsule's
- * $16 (its own sprites use it), so the bar showed a solid white / red block. MM4 draws its boss bar with row 2
- * (colour 1 $0F in both rooms): these two bosses' bars do the same. Stateless. */
+ * MM6 draws the boss bar with sprite row 3, whose tiles use colour 1 for the gaps and the empty part: black in MM6's rooms,
+ * not in all of the other games'. There the bar was a solid block till it had filled, and its gaps stayed that colour (MM4's
+ * Wily Machine 4: $20, the Capsule: $16; Bomb Man: $30, issue 21). The games draw theirs with other rows (MM1 and MM4 row 2):
+ * so row 2 if its colour 1 is black, else row 1, Mega Man's own bar's. Stateless. */
+static int black(uint8_t c) { c &= 0x3F; return (c & 0x0F) >= 0x0E || c == 0x0D || c == 0x1D; }
 int mm6_boss4w_bar_row(void)                  /* also read by mm6_hud.c (HD HUD boss bar colours) */
 {
-    int k = mm6_crossover_current(), kind = en_slot_kind(8);
-    if (!((k == W4 && kind == T_C4) || (k == W4 - 1 && kind == 0xBB))) return 3;
-    return R(0x037D) != 0x0F && R(0x0379) == 0x0F ? 2 : 3;
+    if (mm6_crossover_current() < 0 || black(R(0x037D))) return 3;
+    return black(R(0x0379)) ? 2 : black(R(0x0375)) ? 1 : 3;
 }
 static int on_bar(uint16_t addr)
 {
     (void)addr;
     if (cyc_mod_isolated()) return 0;
-    if (mm6_boss4w_bar_row() == 2) W(0x04, 2);
+    W(0x04, mm6_boss4w_bar_row());
     return 0;
 }
 void b4w_bar_register(void)

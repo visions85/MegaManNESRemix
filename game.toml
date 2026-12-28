@@ -1111,6 +1111,18 @@ crc32 = 0x2C864330
 
 # [W4b] MM4 Wily Machine 4 / Wily Capsule: the boss bar drawn with sprite row 2 (mm6_boss4w_capsule.c on_bar)
 [[mod_function_hook]]
+id = "mm6.music.door-open"
+addr = 0xD47D
+length = 8
+crc32 = 0x8F3A43D6
+
+[[mod_function_hook]]
+id = "mm6.music.door-closed"
+addr = 0xD4B5
+length = 8
+crc32 = 0xE52F4ADD
+
+[[mod_function_hook]]
 id = "mm6.boss4w.bar"
 addr = 0xCF66
 length = 8

@@ -1354,10 +1354,25 @@ void mm6_music_enable(int mm2, int mm3)
     mm6_music9_stop();
     mm6_music10_stop();
     nes_mod_set_function_hook_enabled("mm6.music.request", s_on);
+    nes_mod_set_function_hook_enabled("mm6.music.door-open", s_on);
+    nes_mod_set_function_hook_enabled("mm6.music.door-closed", s_on);
 }
+/* 3E:D47D / D4B5: a boss door has opened / closed. The shutter sounds of MM1 ($24) and MM2 ($34) loop for three seconds, and
+ * both games end them with $FE when the door stands still (MM1 7:$D0FC, MM2 0E at the end of either loop of columns). Without
+ * it they went on into the fight (issue 21). The other games' are over by then. */
+static int on_door_still(uint16_t addr)
+{
+    (void)addr;
+    const int k = mm6_crossover_current(), g = k >= 0 && k < MM6X_STAGES ? mm6x_game_of(k) : 0;
+    if (g == 1 || g == 2) mm6_music_fx(g, 0xFE);
+    return 0;
+}
+
 void mm6_music_register(void)
 {
     reset_state();
+    nes_mod_register_function_entry_plugin("mm6.music.door-open", 0xD47D, on_door_still);
+    nes_mod_register_function_entry_plugin("mm6.music.door-closed", 0xD4B5, on_door_still);
     nes_mod_register_function_entry_plugin("mm6.music.request", 0xC8B2, on_request);
     nes_mod_register_presentation_savestate_hook("mm6.music", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.music", ss_valid);

@@ -90,6 +90,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "cyc_render.h"   /* [G1] cyc_render_nametable (en_put_cell) */
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
+#include "mm6_keep.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2395,10 +2396,29 @@ static int frozen1_runs(int s)
 
 /* 3F:E482, X = $8F = the object about to resume. */
 static int run_slot(int s);
+/* MM6's fight script (3F:F946) walks him in from a side door, then stops everything for its boss's entrance: he is always
+ * on his feet by then. Into an arena entered from above (Bomb Man's) he falls, and hung in the air until the boss's bar was
+ * full (issue 21): the script waits at its last step before that (3F:FA4E) until he has landed, the pad off meanwhile. */
+static uint8_t s_landing;                                     /* frames waited; from AIR_MAX on: since he landed */
+NES_MOD_CONSTRUCTOR(keep_landing) { MM6_KEEP("enemies.landing", s_landing); }
+static int intro_waits(int s)
+{
+    enum { AIR = 7, AIR_MAX = 240, STAND = 8 };               /* (STAND: out of the landing pose) */
+    if (R(O_CONT_HI + s) != 0xFA || R(O_CONT_LO + s) != 0x4E || stage_now() < 0) return 0;
+    if (s_landing < AIR_MAX && R(0x94) == AIR) ++s_landing;
+    else if (s_landing && s_landing < AIR_MAX + STAND) s_landing = (uint8_t)((s_landing < AIR_MAX ? AIR_MAX : s_landing) + 1);
+    else {
+        s_landing = 0;
+        return 0;
+    }
+    if (!mm6_coop_lock()) { W(0x40, 0); W(0x42, 0); W(0x99, 0); }
+    return 1;
+}
 static int on_object(uint16_t addr)
 {
     (void)addr;
     if (cyc_mod_isolated()) return 0;
+    if (intro_waits(R(0x8F))) return 1;
     return run_slot(R(0x8F));
 }
 /* An object's update run now, from another object's AI (MM6's loop runs the slots descending: a
