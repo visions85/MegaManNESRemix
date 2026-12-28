@@ -1486,7 +1486,7 @@ void mm6_en9x_dma(int k, int room)
             busy[p] = 1; used[p] = now;
             const uint8_t *src = s_chr + s_st[s].vt[v - 256] * 16;
             if (memcmp(chr + 0x1A00 + p * 16, src, 16)) for (unsigned b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1A00 + p * 16 + (int)b), src[b]);
-            W(a + 1, 0xA0 + p); W(a + 2, (at & ~0x1C) | ((at & 3) == 1 ? wish_row(s, v) : 0));
+            W(a + 1, 0xA0 + p); W(a + 2, (at & 0xE0) | ((at & 3) == 1 ? wish_row(s, v) : at & 3));
         }
 }
 /* the no-flicker capture sees the sprites before that */
