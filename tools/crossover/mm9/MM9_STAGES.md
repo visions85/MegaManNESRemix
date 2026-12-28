@@ -428,6 +428,10 @@ MM9 and MM10 stages (their castles, special stages and Endless modes too) and in
   rows, `ar_colours`; its weapons' set has black there). A new kind whose code does that must be left out in `own_table` too.
 - The row a wish gets (`wish_row`) replaces the sprite's row 1 in `mm6_en9x_dma`. v0.98.8 put it on top of the 1: row 2 became row 3. In 4:3 with
   the console's flicker the Mets of Galaxy Man's stage were green, or black on black, and plasma balls in Plug Man's red.
+- Not colours, but found with them: Mega Man's bubbles and splash (`mm6_water.c`) take a sprite tile for themselves, and `mm6_en9x_dma` did not know
+  it. An enemy whose tile had been in that place before took it back in every picture: Splash Woman's bubbles had holes and his splash black bits (in
+  every release up to v0.98.8), and in MM7's Burst Man stage a bubble stood in the crab. Now a place that a sprite names itself is its own, and
+  `mm6_en9x_shows()` tells `mm6_water.c` which places are on the screen.
 - `MM6_EXTRA_COLORS=0` switches it off (QA). `--screenshot` is the console's picture, without them; `--present-out` has them.
   `MM6X_DEBUG=1` lists each stage's table. `~/play910/i22/full.py` plays recorded wins with and without them at once and compares pictures and saves.
 

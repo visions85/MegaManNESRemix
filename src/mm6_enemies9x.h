@@ -54,6 +54,7 @@ int mm6_en9x_boss_tiles(int k);                  /* 1: the Robot Master of cross
 int mm6_en10x_intro_form(int k, int f);          /* [MM10] Ballade's two looks: f -1 his intro starts, else the frame to draw for f in it, -1 as it is */
 void mm6_en9x_boss_drawn(int f);                 /* the sprite pass: his frame in it, -1 none */
 void mm6_en9x_dma(int k, int room);               /* the same moment: the tiles of all other sprites; room: the index in mm6_en9x_room, -1 none */
+int mm6_en9x_shows(int id);                       /* has an enemy or its shot (or his splash, mm6_water.c) that place, $A0 to $FF, on the screen now or the picture before? */
 const uint8_t *mm6_en9x_vtile(int k, uint8_t *attr, int tile);   /* the 16 bytes of a tile mm6_en9x_dma has not placed yet; NULL: a real tile number. *attr: without the number's bit 7 */
 int mm6_en9x_own(int k, int slot, int attr, int tile, uint8_t c[4], uint8_t px[64]);   /* its own colours, 0: its row's will do, 2: each pixel's, 64 + colour (mm6_sprites_extra) */
 int mm6_en9x_vrow(int k, int attr, int tile);    /* the sprite's colour row there */

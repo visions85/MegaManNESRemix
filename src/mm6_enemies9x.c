@@ -1510,7 +1510,7 @@ void mm6_en9x_dma(int k, int room)
     const uint8_t *chr = cyc_chr_ram(&len);
     if (s < 0 || !s_st[s].ok || !chr || len < 0x2000) return;
     const uint8_t *keep = room >= 0 && room < s_st[s].def.nrooms ? s_st[s].keep[room] : NULL;
-    uint8_t busy[96];
+    uint8_t busy[96], own[96] = {0};                     /* own: a sprite that says its place itself has it (his splash's: mm6_water.c) */
     for (int i = 0; i < 96; ++i) busy[i] = keep && (keep[i >> 3] >> (i & 7) & 1);
     for (int pass = 0; pass < 3; ++pass)                 /* sprites that have their tile (sent before), tiles that are there, new ones */
         for (int a = 0x0200; a < 0x0300; a += 4) {
@@ -1518,10 +1518,10 @@ void mm6_en9x_dma(int k, int room)
             const unsigned v = attr_num(s, at, id);
             int p = -1;
             if (R(a) >= 0xF0) continue;
-            if (v < 256) { if (!pass && id >= 0xA0) { busy[id - 0xA0] = 1; used[id - 0xA0] = now; } continue; }
+            if (v < 256) { if (!pass && id >= 0xA0) { busy[id - 0xA0] = own[id - 0xA0] = 1; used[id - 0xA0] = now; } continue; }
             if (!pass) continue;
             if (!placed_tile(s, v)) { W(a, 0xF8); continue; }
-            for (int i = 0; i < 96 && p < 0; ++i) if (have[i] == v && !(keep && (keep[i >> 3] >> (i & 7) & 1))) p = i;
+            for (int i = 0; i < 96 && p < 0; ++i) if (have[i] == v && !own[i] && !(keep && (keep[i >> 3] >> (i & 7) & 1))) p = i;
             if (p < 0) {
                 if (pass == 1) continue;
                 for (int i = 0; i < 96; ++i) if (!busy[i] && (p < 0 || used[i] < used[p])) p = i;
@@ -1534,6 +1534,8 @@ void mm6_en9x_dma(int k, int room)
             W(a + 1, 0xA0 + p); W(a + 2, (at & (v >= 0x800 ? 0x60 : 0xE0)) | ((at & 3) == 1 ? wish_row(s, v) : at & 3));
         }
 }
+/* is the place of tile id (from $A0) in the picture on the screen, or in the one before it? */
+int mm6_en9x_shows(int id) { const uint32_t at = s_dma.used[id - 0xA0]; return at && s_dma.now - at < 2; }
 /* the no-flicker capture sees the sprites before that */
 const uint8_t *mm6_en9x_vtile(int k, uint8_t *attr, int tile)
 {
