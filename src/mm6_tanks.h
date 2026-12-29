@@ -28,8 +28,10 @@ int mm6_tanks_placed(int stage, int index, uint8_t type, uint8_t sub);
 void mm6_tanks_list(int stage, int n, int kind, int key);   /* key: its number in the saves (< 128) */
 /* [MM9] screws are E-tank objects of two more kinds (mm6_shop.c draws and counts them) */
 enum { MM6_TANK_SCREW_S = 3, MM6_TANK_SCREW_L = 4,
-       MM6_TANK_BALLOON = 5 };                /* MM4's Balloon at the end of Pharaoh Man's side way (drawn there too) */
+       MM6_TANK_BALLOON = 5,                  /* MM4's Balloon at the end of Pharaoh Man's side way (drawn there too) */
+       MM6_TANK_WIRE = 6 };                   /* MM4's Wire under the pit past Dive Man's second Moby (drawn there too) */
 int mm6_tanks_balloon(void);                  /* picked up in this game */
+int mm6_tanks_wire(void);
 int mm6_tanks_kind(int slot);                 /* -1 not a tank, 0 E, 1 W, 2 M, or a screw */
 int mm6_tanks_on_screen(void);                /* a W / M tank is out: tile $9E is its plate */
 int mm6_tanks_two_letters(void);              /* a W- and an M-tank are out: the tile has the W */

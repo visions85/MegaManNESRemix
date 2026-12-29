@@ -1390,12 +1390,14 @@ static int convert_stage(int stage, Stage *out)
     int n = 0, a = 0, b = 0, late = 0, late_tanks = 0;   /* late: entries on pages the stage got after v0.99 */
     while (a < out->objects || b < ne) {
         if (n == MAX_ENTRIES) return fail(stage, 8);
+        int late_one;
         int take_scroll = b == ne || (a < out->objects && (pg[a] < ep[b] || (pg[a] == ep[b] && xs[a] <= ex[b])));
-        if (take_scroll) { mp[n] = pg[a]; mx[n] = xs[a]; my[n] = 0; mt[n] = 0x80; out->cfg_at[a++] = (uint8_t)n; }
-        else { mp[n] = ep[b]; mx[n] = ex[b]; my[n] = ey[b]; mt[n] = et[b]; 
+        if (take_scroll) { mp[n] = pg[a]; mx[n] = xs[a]; my[n] = 0; mt[n] = 0x80; out->cfg_at[a++] = (uint8_t)n; late_one = late_page(stage, mp[n]); }
+        else { mp[n] = ep[b]; mx[n] = ex[b]; my[n] = ey[b]; mt[n] = et[b];
+            late_one = late_page(stage, ep[b]) || mm6_enemies_entry_tank(b) == MM6_TANK_WIRE;   /* (the Wire: added after v0.99.2, issue 54) */
             /* (the key a collected tank is saved under: as if the late pages were not there, and numbers of their own for the tanks on them) */
-            mm6_tanks_list(stage, n, mm6_enemies_entry_tank(b), !late_page(stage, ep[b]) ? n - late : et[b] == 0x1D ? 0x70 + late_tanks++ : 0x7F); ++b; }
-        late += late_page(stage, mp[n]);
+            mm6_tanks_list(stage, n, mm6_enemies_entry_tank(b), !late_one ? n - late : et[b] == 0x1D ? 0x70 + late_tanks++ : 0x7F); ++b; }
+        late += late_one;
         ++n;
     }
     out->entries = n;

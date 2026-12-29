@@ -2292,6 +2292,19 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
   Each once a save, shared by all characters, not in an Endless; `mm6_weapons_mm7_plates`, save version 35 (file byte 414). The pause menu's items side shows them
   on its last row (`rush_plates`, `mm6_weapons.c`; BG tiles $94-$97). All four give the Super Adapter, a fourth figure in the menu's top row: `mm7/SUPER_ADAPTER.md`. QA: `MM6_WPN_PLATES=F` (bits R U S H).
 
+## Issues 54, 55, 64: Mega Man 4 (2026-12-29)
+- **54** The Wire lies in its room again (Dive Man's page 25, under the pit past the second Moby, page 18): `MM6_TANK_WIRE`, as the Balloon; Dive Man still
+  gives it too. Its saved number is $70 (`late_one` in `mm6_crossover.c`), so the numbers of the stage's other tanks stay valid. As in MM4 there is no way
+  back up ($B540 has the drop only): he leaves by the spikes, with a life lost. For that the Wire's hook catches on spikes as MM4's does (they have its
+  solid bit) and pulls him in (`wpn_spike`, `mm6_wpn4_wire.c`); this holds in every stage.
+- **55** Room changes in every MM4 stage: the next section's colours and tiles come before the scroll (MM4's L_CEE1), its list's colour commands after it
+  (`mm6x4_frame`, `scroll` / `next`). MM6's page is the next one from the start of a scroll up or down, sideways only at the end. A Moby lies in its room's
+  map, unseen in the water's colour until it appears; the drop into the water ran page 14's flashing colours on the girders above.
+- **64** Toad Man's small birds enter at the edge of the wide picture (`en_sides`), behind the big one, which wakes there too; from the left at 4 px, or
+  `en_offscreen` takes them away at once. The waterfall's pull leaves him alone once he stands: MM6 stops him on the floor (38:$8108), waits a frame and only
+  then looks whether his y speed is 0 (38:$8146). Anything that adds to his y speed every frame has to mind that.
+- Tests: holding his energy (`HOLD 03E5`) without bit 7 draws a black bar at x 24 and keeps the pause menu black. Not a fault of the game.
+
 ## Tall rooms: MM7's rooms that are higher than the picture (issue 48, 2026-12-29)
 They scroll up and down as in Rockman 7 FC, with its rule for the picture ($459094; `mm6_tall.c`, `step`). The table is `k_room` (15 rooms besides Burst Man's shaft).
 - **The window.** While the camera is in such a room, MM6's page is a window on it, 16 rows of cells from any row on. When the picture passes a cell, every object's y moves by 16
