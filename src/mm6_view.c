@@ -95,6 +95,12 @@ static int part(uint16_t address) {
     CycModRegs r;cyc_mod_regs(&r);put(((r.x+252)&255)/4);
     return 0;
 }
+void mm6_view_ride(const Mm6ProtoBody *b,int from,int to){
+    if(cyc_mod_isolated())return;
+    const uint8_t owner=s_build.owner;s_build.body=*b;s_build.valid=1;s_build.owner=0;
+    for(int at=from;at<to;at+=4)put(at/4);
+    s_build.owner=owner;
+}
 /* The mod changes the OAM after MM6's pass as well: a place that has another sprite by now (a boss's flames, over an object's
  * that had no room) is not its owner's. */
 static void taken(void){
@@ -195,12 +201,17 @@ static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
     return c;
 }
 static uint32_t color(int index,const Mm6ProtoBody *b) {                  /* the screen's fades dim him too */
+    if(b->who==MM6_BODY_RIDE){
+        if(index>8)return cyc_render_color(16+3*4+index-8);                /* the ski: the console's row, faded already */
+        Mm6ProtoBody rider=*b;rider.who=b->pose&128?MM6_CHAR_BASS:0;return color(index,&rider);
+    }
     const int shade=cyc_mod_peek(0x48);
     return shade?mm6_menu_shaded(plain_color(index,b),0,shade):plain_color(index,b);
 }
 static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,uint64_t behind) {
     const uint8_t *pixels;int w,h,stride,ox,top;
-    if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR || b->who==MM6_BODY_ADAPT){pixels=b->who==MM6_BODY_ADAPT?mm6_adapt_picture(b->pose):b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
+    if(b->who==MM6_BODY_RIDE){pixels=mm6_ski5_picture(b->pose);if(!pixels)return;w=h=stride=64;ox=32;top=-40;}
+    else if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR || b->who==MM6_BODY_ADAPT){pixels=b->who==MM6_BODY_ADAPT?mm6_adapt_picture(b->pose):b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
     else{
         const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
         const CycProtoPose *p=&atlas->poses[b->pose];pixels=p->pixels;w=p->width;h=p->height;stride=32;ox=p->origin_x;top=p->top_y;
@@ -294,6 +305,7 @@ static void panel_scene(uint32_t *out,int seat){
         out[at]=cyc_render_color(value?s_frame.palettes[seat][sy/8][cell]*4+value:0);s_opaque[at]=(uint8_t)(value!=0);
     }
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
+    if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,256,origin,&s_frame.body,s_behind);
     mm6_sprites_draw(out,256,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,NULL,0);
     mm6_coop_draw(out,256,origin,s_opaque,s_claimed);mm6_hud_draw(out,256,240,seat);mm6_wheel_paint(out,256,origin,seat);s_panel_drawing=0;
 }
@@ -515,6 +527,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(!away && !demo && (s_no_flicker || s_wide) && mm6_sprites_ready()){
         mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
         uint8_t hud_lines[240]={0};int hud_parts=0;
+        if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,W,origin,&s_frame.body,s_behind);   /* (not in the list: his object's sprites are hidden) */
         int last=-1;                                          /* the objects' last place: what is after it is behind them */
         for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]!=255 && oam[slot*4]<239)last=slot;
         uint8_t late[64]={0};
@@ -607,7 +620,7 @@ static int valid(const uint8_t *in,int len) {
     for(int i=0;i<2;i++) {
         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
         const Mm6ProtoBody *b=&p[i].body;
-        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT) || b->pose>=(b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
+        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE) || b->pose>=(b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
     }

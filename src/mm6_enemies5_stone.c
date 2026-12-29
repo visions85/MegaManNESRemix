@@ -90,7 +90,6 @@ static void hat_burst(Obj *o)
         en_set_speed(s, d == 0 ? -1 : d == 1 ? 1 : 0, 0x40);
         W(O_PHASE + s, d < 2 ? HH_FRAG | 0x40 : HH_FRAG);    /* $40: moves sideways */
         W(O_AUX + s, 120);
-        W(O_HP + s, 1);                   /* $C4: hp 1 */
     }
     o->fate = 5;                          /* A54D: type $01 sub $42 (no drop), sound $2B */
     SFX(5, 0x2B);
@@ -109,7 +108,7 @@ static void hat_fire(Obj *o)
 static void hard_hat(Obj *o)
 {
     if (o->phase == HH_SHOT) { hat_shot(o); return; }
-    if ((o->phase & ~0x40) == HH_FRAG) { hat_frag(o); return; }
+    if ((o->phase & ~0x40) == HH_FRAG) { en_child_hp(o, 1); hat_frag(o); return; }   /* $C4: hp 1 */
     int d = anim_tick(o, A_HAT);
     switch (o->phase) {
     case HH_HIDE:

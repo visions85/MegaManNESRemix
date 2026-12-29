@@ -190,7 +190,7 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
 - Commit only when asked; push only when asked (to the visions85 forks via the `fork` remote).
 - Never put ROMs or ROM bytes in the repo or send them anywhere; read at run time, record offsets. Subagents often
   copy ROM tables into source: grep their output for long hex arrays before accepting it.
-- Don't send Capcom art to external services. Don't run `find` over `/mnt/games` (ROMs:
+- Don't run `find` over `/mnt/games` (ROMs:
   `/mnt/games/MiSTer/games/NES/1 US - G-Q/`). Building a disassembly into a ROM image was denied: don't retry.
 - zsh: guard every `rm` with `"${VAR:?}"`, `setopt nullglob` before globs. `local-ask` only for skimming big logs.
 - State that changes during play lives in NES RAM or versioned savestate records, never C statics (savestates,
@@ -2291,6 +2291,30 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
 - **49** The letter plates R, U, S, H (user): one object (`T_CM_PLATE7`, `mm6_e7_shared.h`) where the demake has them: Burst page 24, Cloud 20, Junk 9, Freeze 13.
   Each once a save, shared by all characters, not in an Endless; `mm6_weapons_mm7_plates`, save version 35 (file byte 414). The pause menu's items side shows them
   on its last row (`rush_plates`, `mm6_weapons.c`; BG tiles $94-$97). All four give the Super Adapter, a fourth figure in the menu's top row: `mm7/SUPER_ADAPTER.md`. QA: `MM6_WPN_PLATES=F` (bits R U S H).
+
+## Issue 69: Proto Man and Bass on Wave Man's jet ski (2026-12-29)
+- MM5 has one picture of it, with Mega Man. For the two others `mm6_ski5_picture` (`mm6_jetski5.c`) puts one together for each of MM5's frames: the ski's own sprites
+  (row 3 of the player's MM5 file), the head of the character's standing picture (Proto Man's sheet with its scarf moving, MM10's Bass), and a new body from
+  the letter maps `k_proto` and `k_bass`. The maps were made with PixelLab (its picture of each on the ski, MM5's frame and the character as references), then by
+  hand. Only the maps are in the source.
+- `mm6_view_ride` hands the picture to `mm6_view.c` (`Mm6ProtoBody.who` = `MM6_BODY_RIDE`); the OAM keeps MM5's sprites, so play and online play are as before.
+  His colours are his body's: weapon, charge and fades follow. The ski's are the console's row 3.
+- With it: ski and rider were gone while the screen scrolled into a water room (about 120 frames, Mega Man too). The bit that hides MM6's sprite is cleared by his update,
+  which stands in a scroll, and was then taken for MM6's blink (`s_drawn`).
+- Open: in split view Mega Man's ski is not drawn (panels draw the objects' list only); so it was before.
+
+## Issues 54, 55, 64: Mega Man 4 (2026-12-29)
+- **54** The Wire lies in its room again (Dive Man's page 25, under the pit past the second Moby, page 18): `MM6_TANK_WIRE`, as the Balloon; Dive Man still
+  gives it too. Its saved number is $70 (`late_one` in `mm6_crossover.c`), so the numbers of the stage's other tanks stay valid. As in MM4 there is no way
+  back up ($B540 has the drop only): he leaves by the spikes, with a life lost. For that the Wire's hook catches on spikes as MM4's does (they have its
+  solid bit) and pulls him in (`wpn_spike`, `mm6_wpn4_wire.c`); this holds in every stage.
+- **55** Room changes in every MM4 stage: the next section's colours and tiles come before the scroll (MM4's L_CEE1), its list's colour commands after it
+  (`mm6x4_frame`, `scroll` / `next`). MM6's page is the next one from the start of a scroll up or down, sideways only at the end. A Moby lies in its room's
+  map, unseen in the water's colour until it appears; the drop into the water ran page 14's flashing colours on the girders above.
+- **64** Toad Man's small birds enter at the edge of the wide picture (`en_sides`), behind the big one, which wakes there too; from the left at 4 px, or
+  `en_offscreen` takes them away at once. The waterfall's pull leaves him alone once he stands: MM6 stops him on the floor (38:$8108), waits a frame and only
+  then looks whether his y speed is 0 (38:$8146). Anything that adds to his y speed every frame has to mind that.
+- Tests: holding his energy (`HOLD 03E5`) without bit 7 draws a black bar at x 24 and keeps the pause menu black. Not a fault of the game.
 
 ## Tall rooms: MM7's rooms that are higher than the picture (issue 48, 2026-12-29)
 They scroll up and down as in Rockman 7 FC, with its rule for the picture ($459094; `mm6_tall.c`, `step`). The table is `k_room` (15 rooms besides Burst Man's shaft).

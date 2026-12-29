@@ -530,6 +530,7 @@ static void critter(Obj *o)
     int life = o->vx & 0xFFFF, yv = (int16_t)o->vy;
     uint8_t ph = (uint8_t)o->aux, v3 = (uint8_t)o->timer;
     int sub = pc ? 0x0F : 0x0E, gone = 0;
+    en_child_hp(o, 1);
     if (!pc) {                                                   /* $B860 */
         if (--life < 0) gone = 1;
         else if (gravity_move(o, &yv, 0x08)) {
@@ -565,7 +566,7 @@ static void hatch(Obj *o)
             else {
                 ++ph;
                 int s = child(o, px(o->x), px(o->y) + 16, o->right, CR_KID | (o->right ? 0 : 0x20));
-                if (s >= 0) { en_set_speed(s, 300, 0); W(O_AUX + s, 0); W(O_TIMER + s, 0); W(O_HP + s, 1); if (s > o->slot) en_run_now(s); }
+                if (s >= 0) { en_set_speed(s, 300, 0); W(O_AUX + s, 0); W(O_TIMER + s, 0); if (s > o->slot) en_run_now(s); }
             }
         }
     } else if (!v3 && ph == 3) { ph = 0; v3 = 0; hp = 180; }

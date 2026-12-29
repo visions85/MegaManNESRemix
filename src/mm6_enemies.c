@@ -177,7 +177,7 @@ static int mm6_item(int stage, unsigned mm2, uint8_t sub)
     case 0x76: return 0x4A; case 0x77: return 0x49; case 0x78: return 0x37;
     default: return -1;
     }
-    if (game == 4 && mm2 == 0xC2 && sub == 0x52) return 0x1D;
+    if (game == 4 && mm2 == 0xC2 && (sub == 0x51 || sub == 0x52)) return 0x1D;
     if (game == 4) switch (mm2 == 0xC1 ? sub : 0) {
     case 0x1A: return 0x39; case 0x1B: return 0x38; case 0x1C: return 0x4A;
     case 0x1D: return 0x49; case 0x1E: return 0x37; case 0x1F: return 0x1D;
@@ -347,9 +347,9 @@ int mm6_enemies_entries(int stage, uint8_t *page, uint8_t *x, uint8_t *y, uint8_
     const M4Layout *L = layout_of(stage);
     if (laid_out(stage) && !L) return 0;
     int n = 0;
-    static const Mm2Obj balloon = {10, 208, 168, 0xC2, 0x52};   /* Pharaoh Man's: MM4's adaptor item (mm6_tanks.c has it), not in the table */
-    for (unsigned i = 0; i < g->nobj + (stage == 19) && n < cap; ++i) {
-        const Mm2Obj *o = i < g->nobj ? obj_of(stage, i) : &balloon;
+    static const Mm2Obj balloon = {10, 208, 168, 0xC2, 0x52}, wire = {29, 136, 184, 0xC2, 0x51};   /* Pharaoh Man's and Dive Man's: MM4's adaptor items (mm6_tanks.c has them), not in the table */
+    for (unsigned i = 0; i < g->nobj + (stage == 19 || stage == 22) && n < cap; ++i) {
+        const Mm2Obj *o = i < g->nobj ? obj_of(stage, i) : stage == 19 ? &balloon : &wire;
         int pg = o->screen;
         if (L && (pg = page_of_screen(stage, o->screen)) < 0) {           /* MM4 / MM5 screen not converted */
             if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[enemies] stage %d: nothing shows screen %d ($%02X %02X at %d,%d)\n", stage, o->screen, o->type, o->secondary, o->x, o->y);
@@ -1022,7 +1022,16 @@ static int on_page_chr(uint16_t addr)
 static int on_room_left(uint16_t addr)
 {
     (void)addr;
-    if (stage_now() >= 0 && !cyc_mod_isolated() && mm6_wide_room_change()) W(0xEF, 0);
+    if (stage_now() >= 0 && !cyc_mod_isolated() && mm6_wide_room_change()) {
+        W(0xEF, 0);
+        /* Needle Man's door: MM3 gives palette 3 the boss room's colours before the scroll (camera.asm), the
+         * two rooms' walls are drawn with it */
+        if (stage_now() == 8 && R(0x57) >= 16) {
+            const uint8_t *pal = mm6x_mm3_bg_palette(8, 17);
+            for (int i = 12; i < 16; ++i) W(0x0360 + i, pal[i] & 0x3F);
+            W(0x46, 1);
+        }
+    }
     return 0;
 }
 /* Gemini (crossover 10): a buster shot (types $09-$0F in slots 1-3) inside a
@@ -2820,6 +2829,32 @@ static int on_platform(uint16_t addr)
     W(0xEE, (uint8_t)-(pen > 8 ? 8 : pen));
     return 0;
 }
+/* An MM3 enemy's own touch box (check_player_collision): |dx| < width, |dy| < height, 8 less while he
+ * slides, by the shape in the entity's flags (fixed bank $FB3B heights, $FB5B widths; the shape he spawns
+ * with: bank 0, $A200 + type). MM6's box ids only come close, and most are some px too wide: a touch in MM6's
+ * box that MM3 would not count is none. MM3's slide has him 2 px lower than MM6's. 1 = out of reach. */
+static int mm3_out_of_reach(int stage, int s)
+{
+    const uint8_t *r = en_mm3();
+    const int type = R(O_TYPE + s);
+    if (!r) return 0;
+    for (int i = 0; i < s_st[stage].nkinds; ++i) {
+        if (k_types[i] != type) continue;
+        const Mm2Kind *kd = kind_of(stage, i);
+        if (kd->game != 3 || kd->type >= 0x80 || i == s_st[stage].boss) return 0;
+        const int child = R(O_PHASE + s) == 0x80;
+        int shape;
+        if (kd->type == 0x23) { const int st = R(O_AUX + s) / 9; shape = !st ? 0x00 : st == 2 ? 0x0E : 0x04; }   /* Needle Press */
+        else if (child && (kd->type == 0x03 || kd->type == 0x0A)) shape = 0x00;                  /* hammer, cannon shell */
+        else if (child && (kd->type == 0x09 || kd->type == 0x1B)) shape = 0x0B;                  /* Met's bullet, needle */
+        else if (R(O_HITBOX + s) == s_st[stage].hitbox[i]) shape = r[0x0200 + kd->type] & 0x1F;
+        else return 0;
+        const int slide = R(O_HITBOX) == 3;
+        int x, y; en_player_pos(&x, &y);
+        return abs(x - px(en_get_x(s))) >= r[0x3FB5B + shape] || abs(y + (slide ? 2 : 0) - px(en_get_y(s))) >= r[0x3FB3B + shape] - (slide ? 8 : 0);
+    }
+    return 0;
+}
 /* 38:8F80, the player's hurt handler (38:8F72) after `AND #$0F` left the
  * contact damage in $04 (Y = the object's slot): MM6 keeps damage in the
  * class's low nibble, so kinds with more (MM2 Force Beam, MM4 $CF spike mine:
@@ -2832,6 +2867,7 @@ static int on_hurt(uint16_t addr)
     int stage = s_built ? stage_now() : -1;
     if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
+    if (mm3_out_of_reach(stage, r.y)) return 1;
     uint8_t type = R(O_TYPE + r.y);
     for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)
         if (k_types[i] == type) {

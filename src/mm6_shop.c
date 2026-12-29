@@ -1090,7 +1090,7 @@ static int small_item(int s, Mm6Aside o[4])
     const int k = mm6_tanks_kind(s), x = R(0x046F + s) << 8 | R(0x0486 + s), y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
     if (k < MM6_TANK_SCREW_S || R(0x03B7 + s) & 2 || (R(0x03B7 + s) & 1 && !(s_hidden >> s & 1)) || s_want_set >= 0 || R(0x04B4 + s)) return 0;
     if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 1}; return 1; }
-    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON ? 2 : 1};
+    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE ? 2 : 1};
     return 4;
 }
 int mm6_shop_aside(int s, Mm6Aside a[4])
@@ -1124,7 +1124,7 @@ static int on_sprites(uint16_t addr)
         if (k < MM6_TANK_SCREW_S) continue;
         Mm6Aside o[4];
         const int n = small_item(s, o);
-        if (n) s_want_small = k == MM6_TANK_BALLOON ? 2 : 1;
+        if (n) s_want_small = k == MM6_TANK_BALLOON ? 2 : k == MM6_TANK_WIRE ? 3 : 1;
         for (int q = 0; q < n; ++q) oam(o[q].x - cam, o[q].y, o[q].tile, o[q].attr);
         if (!(f & 1)) { W(0x03B7 + s, f | 1); s_hidden |= 1u << s; }   /* MM6's E-tank picture stays out; back at E41C */
     }
@@ -1171,9 +1171,9 @@ void mm6_shop_frame(void)
             if (n > max && i == 2) continue;
             convert((unsigned)s_want_set, sp[i].tile, pal, 0, want[k]); have_tile[k++] = 1;
         }
-    } else if (s_want_small == 2 && mm6_crossover_mm4()) {    /* MM4's Balloon item: animation $52 of its bank $0D, two pictures of 7 frames */
+    } else if (s_want_small > 1 && mm6_crossover_mm4()) {     /* MM4's Balloon and Wire items: animations $52 and $51 of its bank $0D, two pictures of 7 frames */
         static const uint16_t at[2][4] = {{0x7940, 0x7950, 0x79C0, 0x79D0}, {0x7960, 0x7970, 0x79E0, 0x79F0}};
-        for (int q = 0; q < 4; ++q) { memcpy(want[q], mm6_crossover_mm4() + at[R(0xF3) / 7 & 1][q], 16); have_tile[q] = 1; }
+        for (int q = 0; q < 4; ++q) { memcpy(want[q], mm6_crossover_mm4() + at[R(0xF3) / 7 & 1][q] - (s_want_small == 3 ? 0x40 : 0), 16); have_tile[q] = 1; }
     } else if (s_want_small) {
         Spr9 sp[4];
         static const uint8_t any[4] = {0x0F, 0x0F, 0x20, 0x37};

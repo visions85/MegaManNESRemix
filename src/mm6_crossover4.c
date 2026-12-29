@@ -53,6 +53,7 @@
 #include "mod_function_hooks.h"
 #include "mm6_wily5h.h"   /* [H5] */
 #include "mm6_enemies9x.h"   /* [MM7] mm6_en7x_late */
+#include "mm6_enemies_ai.h"   /* en_room_scroll */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -657,7 +658,17 @@ void mm6x4_frame(int k)
     int page = page_now(s);
     if (page < 0) return;
     const M4Layout *L = &s_lay[s];
-    int sect = L->section[page];
+    /* A room change: MM4 loads the next section's colours and tiles before the scroll (L_CEE1 from $CB68 / $CDD5: Dive Man's
+     * Mobys lie in their room's map, unseen in the water's colour until they appear), and its spawn engine, which runs the list's
+     * colour commands, waits until the scroll is over (issue 55). MM6's page is the next one from the start of a scroll up or
+     * down, but sideways only at the end: the camera is on its way there. */
+    const int scroll = en_room_scroll();
+    int next = page;
+    if (scroll && s_rt.valid && s_rt.stage == s && R(0x56)) {
+        const int from = s_rt.cam_lo | s_rt.cam_hi << 8;
+        if (L->screen[page] * 256 + R(0x56) > from && page + 1 < L->pages && L->screen[page + 1] == L->screen[page] + 1) next = page + 1;
+    }
+    int sect = L->section[next];
     /* (re)start: MM6 loaded the stage palette over ours */
     int fresh = !s_rt.valid || s_rt.stage != s;
     if (!fresh && !pal_shown()) fresh = 1;
@@ -686,11 +697,11 @@ void mm6x4_frame(int k)
         commands(s, -1, cam);
     }
     if (sect != s_rt.sect) {
-        int ps = s == 14 && mm6_wily4h_section(page) >= 0 ? mm6_wily4h_section(page) : sect;   /* [H4] Wily 3: MM4's section */
+        int ps = s == 14 && mm6_wily4h_section(next) >= 0 ? mm6_wily4h_section(next) : sect;   /* [H4] Wily 3: MM4's section */
         palette_set(s, *m4(SB(s), 0xB550 + (unsigned)ps)); s_rt.sect = (uint8_t)sect;
     }
     int cam = L->screen[page] * 256 + R(0x56), old = s_rt.cam_lo | s_rt.cam_hi << 8;
-    if (cam != old) { commands(s, old, cam); s_rt.cam_lo = (uint8_t)cam; s_rt.cam_hi = (uint8_t)(cam >> 8); }
+    if (cam != old && !scroll) { commands(s, old, cam); s_rt.cam_lo = (uint8_t)cam; s_rt.cam_hi = (uint8_t)(cam >> 8); }
     for (int r = 3; r >= 0; --r) if (s_rt.prog[r] & 0x80) pal_anim(r);
     apply_dim();
     room_chr(s, sect);

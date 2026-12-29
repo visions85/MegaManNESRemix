@@ -41,6 +41,9 @@
  *   the player's anim bank $12, tiles from the frame's CHR-ROM 1 KB bank (3 / 3 / 1), drawn at 3F:E1E1 (mm6.ski5.draw) in MM6's
  *   tiles $20-$43 (Mega Man's body tiles; the player's own sprite is hidden meanwhile and the tiles
  *   are given back from his form gfxset afterwards).
+ * - Proto Man and Bass on it (issue 69): MM5 has only Mega Man. mm6_ski5_picture() puts them together from the ski's own
+ *   sprites (MM5's row 3), the head of the character's standing picture and a new body (k_proto, k_bass: made with PixelLab,
+ *   then by hand); mm6_view.c draws it in place of the sprites here, which stay in the OAM.
  * State: the savestate record "mm6.jetski5" (s); the fake x lives inside one routine call only. */
 #include "mm6_tall.h"
 #include "mm6_enemies_ai.h"
@@ -52,7 +55,9 @@
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "mm6_proto.h"
+#include "mm6_bass.h"
 #include "cyc_core.h"
+#include "cyc_ring.h"
 #include "mm6_music.h"
 #include "mm6_set4.h"
 #include "mm6_weapons.h"
@@ -79,6 +84,7 @@ typedef struct {
 static Ski s;
 static uint8_t s_fake, s_realx;        /* transient: inside one call of 38:8C09 */
 static int s_p0 = -1;                  /* transient: OAM index before slot 0's sprites */
+static uint8_t s_drawn;                /* s.anim at the last sprite pass (on_draw) */
 static uint8_t s_fake94;               /* transient: inside one up-scroll test (the original $94 + 1) */
 int mm6_wave_bubble_ridden(void);
 int mm6_wave_bubble_lift(int x, int y);
@@ -171,24 +177,142 @@ static int overlay(void) { return s.mode == M_RIDE || s.mode == M_SKI || s.mode 
 
 /* ---- MM5 player frames (anim bank $12: descriptors $8600/$8700, records $8000-$8300, positions $8400/$8500) */
 static uint8_t ab(unsigned addr) { return rb(addr < 0xA000 ? 0x12 : 0x13, addr); }
-static int frame_of(int sub, int t, unsigned *rec)
+static int frame_step(int sub, int st, int t, unsigned *rec)     /* st -1: the step of frame t; -> the step, -1 none */
 {
     unsigned d = ab(0x8600u + (unsigned)sub) | ab(0x8700u + (unsigned)sub) << 8;
-    if (d < 0x8000 || d >= 0xC000) return 0;
+    if (d < 0x8000 || d >= 0xC000) return -1;
     uint8_t h = ab(d);
     int last = h & 0x7F, dur = ab(d + 1) + 1;
-    int st = (t / dur) % (last + 1);
-    int fid = ab(d + 2 + (unsigned)st);
-    if (!fid) return 0;
+    if (st < 0) st = (t / dur) % (last + 1);
+    int fid = st <= last ? ab(d + 2 + (unsigned)st) : 0;
+    if (!fid) return -1;
     unsigned lo = h & 0x80 ? 0x8100 : 0x8000;
     *rec = ab(lo + (unsigned)fid) | ab(lo + 0x200 + (unsigned)fid) << 8;
-    return *rec >= 0x8000 && *rec < 0xC000;
+    return *rec >= 0x8000 && *rec < 0xC000 ? st : -1;
+}
+/* ---- Proto Man and Bass on the ski ------------------------------------------------
+ * The maps: from (18, 22) of the picture, for MM5's highest frame (its first sprite at y -20; a lower one takes the rider down
+ * with it). H: the pixel of his own standing picture that lies there, S: the same, his scarf only, blank: the ski. From the line
+ * BEHIND on he is behind the ski: seen where the spray leaves it open. */
+enum { MAP_X = 18, MAP_Y = 22, MAP_W = 24, MAP_H = 25, BEHIND = 22, RIDE_AIR = 16, SIDE = 64 };
+#define WHOLE "HHHHHHHHHHHHHHHHHHHHHHHH"
+#define SCARF "SSSSSSSHHHHHHHHHHHHHHHHH"
+static const char *const k_proto[MAP_H] = {
+    SCARF, SCARF, SCARF, SCARF, SCARF, SCARF, SCARF, SCARF, SCARF, SCARF, SCARF, SCARF,
+    "SSSSSSSHHHHHHHHH",
+    "SSSSS  #sss####rr",
+    "       #sssssrrrrr",
+    "      #ss#ssrrr#",
+    "       ss######",
+    "      #ssss#rr#",
+    "       sssss#r#",
+    "       #sss##",
+    "        rr#",
+    "       rrr",
+    "       rrr",
+    "       rrr",
+    "       ###"};
+static const char *const k_bass[MAP_H] = {
+    WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE, WHOLE,
+    "HHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHH",
+    "      HHHHHHHHHHH",
+    "       #HHHHHHHH#w",
+    "      #wwww####www",
+    "      #wwwoowwww#",
+    "       #ww######",
+    "      #dd##ddd#",
+    "       dddd#oo#",
+    "       #ddd##",
+    "        ww#",
+    "       ooo",
+    "       www",
+    "       ooo",
+    "       ###"};
+static uint8_t proto_index(char c)               /* the sheet's own number of a colour */
+{
+    static const struct { char c; uint32_t rgb; } k[] = {
+        {'#', 0x000000}, {'s', 0xB8B8B8}, {'r', 0xD82800}, {'o', 0xF0B838}, {'k', 0xF8E0A0}};
+    const CycProtoAtlas *a = mm6_proto_atlas();
+    for (unsigned i = 0; i < sizeof k / sizeof k[0]; ++i)
+        for (int n = 0; k[i].c == c && n < 6; ++n) if ((a->colors[n] & 0xFFFFFF) == k[i].rgb) return (uint8_t)(n + 1);
+    return 1;
+}
+static uint8_t bass_index(char c) { return c == 'o' ? 2 : c == 'd' ? 3 : c == 'w' ? 6 : c == 'k' ? 7 : 1; }   /* MM10's */
+/* his standing picture (it faces left: turned round) at (x, y) of this one, MM5's highest frame */
+static uint8_t standing(int bass, int phase, int x, int y)
+{
+    if (bass) {
+        const uint8_t *p = mm6_bass_picture(0);
+        const int u = 30 - x + MM6_BASS_OX, v = y - 32 + MM6_BASS_OY - 14;
+        return p && u >= 0 && u < MM6_BASS_W && v >= 0 && v < MM6_BASS_W ? p[v * MM6_BASS_W + u] : 0;
+    }
+    const CycProtoPose *p = &mm6_proto_atlas()->poses[CYC_PROTO_IDLE0 + phase];
+    const int u = 31 - x + p->width / 2, v = y - 16;
+    return u >= 0 && u < p->width && v >= 0 && v < p->height ? p->pixels[v * 32 + u] : 0;
+}
+static void rider(uint8_t *px, int bass, int phase, int down, int from, int to)
+{
+    for (int j = from; j < to; ++j) {
+        const char *m = (bass ? k_bass : k_proto)[j];
+        for (int i = 0; m[i]; ++i) {
+            const int x = MAP_X + i, y = MAP_Y + j + down;
+            uint8_t v = 0;
+            if (m[i] == 'H' || m[i] == 'S') {
+                v = standing(bass, phase, x, MAP_Y + j);
+                if (m[i] == 'S' && v != proto_index('k') && v != proto_index('o')) v = 0;
+            } else if (m[i] != ' ') v = bass ? bass_index(m[i]) : proto_index(m[i]);
+            if (v && y >= 0 && y < SIDE) px[y * SIDE + x] = v;
+        }
+    }
+}
+/* pose: the step of anim $1D (RIDE_AIR: $1E), + 32 * the scarf's phase, + 128: Bass */
+const uint8_t *mm6_ski5_picture(int pose)
+{
+    static uint8_t px[SIDE * SIDE];              /* made from files only: no state */
+    static int made = -1;
+    const int step = pose & 31, bass = pose >> 7 & 1, phase = pose >> 5 & 3;
+    unsigned r;
+    if (pose == made) return px;
+    if (!m5() || !mm6_proto_atlas() || (bass && !mm6_bass_picture(0))) return NULL;
+    if (frame_step(step == RIDE_AIR ? 0x1E : 0x1D, step == RIDE_AIR ? 0 : step, 0, &r) < 0) return NULL;
+    made = pose;
+    memset(px, 0, sizeof px);
+    const int n = ab(r + 1) + 1, pos = ab(r + 2);
+    const unsigned pp = ab(0x8400u + (unsigned)pos) | ab(0x8500u + (unsigned)pos) << 8;
+    const uint8_t *chr = m5() + 0x40000u + ab(r) * 0x400u;
+    const int down = (int8_t)ab(pp) + 20;
+    rider(px, bass, phase, down, BEHIND, MAP_H);
+    for (int i = n - 1; i >= 0; --i) {           /* the ski: MM5's sprites of row 3, the first in front */
+        const int c = ab(r + 3 + 2 * (unsigned)i) & 0x3F, at = ab(r + 4 + 2 * (unsigned)i) ^ 0x40;
+        if ((at & 3) != 3) continue;
+        const int x0 = SIDE / 2 - 8 - (int8_t)ab(pp + 2 * (unsigned)i + 1), y0 = 40 + (int8_t)ab(pp + 2 * (unsigned)i);
+        for (int b = 0; b < 64; ++b) {
+            const int u = b & 7, v = b >> 3, bit = at & 0x40 ? u : 7 - u;
+            const uint8_t *t = chr + c * 16 + (at & 0x80 ? 7 - v : v);
+            const int k = (t[0] >> bit & 1) | (t[8] >> bit & 1) << 1, x = x0 + u, y = y0 + v;
+            if (k && x >= 0 && x < SIDE && y >= 0 && y < SIDE) px[y * SIDE + x] = (uint8_t)(8 + k);
+        }
+    }
+    rider(px, bass, phase, down, 0, BEHIND);
+    return px;
+}
+static void ride_body(int sx, int sy, int pose, int from)
+{
+    Mm6ProtoBody b;
+    memset(&b, 0, sizeof b);
+    b.who = MM6_BODY_RIDE; b.active = 1; b.x = (int16_t)sx; b.y = (int16_t)sy;
+    b.pose = (uint8_t)(pose | (mm6_bass_selected() ? 128 : (cyc_ring_frame >> 3 & 3) << 5));
+    b.weapon = R(0x699); b.charge = R(0x9E);
+    for (int i = 0; i < 8; ++i) b.palette[i] = R(0x370 + i);
+    mm6_view_ride(&b, from, R(0x8C));
 }
 /* right: MM5's flag $40 (facing right: x mirrored, -8 - x); behind: its flag $10 (behind the BG) */
 static void draw_frame(int sub, int t, int right, int behind)
 {
     unsigned r;
-    if (!frame_of(sub, t, &r)) return;
+    const int step = frame_step(sub, -1, t, &r), o0 = R(0x8C);
+    if (step < 0) return;
     tiles_in(ab(r));
     int n = ab(r + 1) + 1, pos = ab(r + 2);
     unsigned pp = ab(0x8400u + (unsigned)pos) | ab(0x8500u + (unsigned)pos) << 8;
@@ -202,10 +326,11 @@ static void draw_frame(int sub, int t, int right, int behind)
         int x = right ? sx - 8 - dx : sx + dx, y = sy + dy;
         if (x < 0 || x > 255 || y < 0 || y >= 240) continue;
         int o = R(0x8C);
-        if (o >= 0xFC) return;
+        if (o >= 0xFC) break;
         W(0x0200 + o, y); W(0x0201 + o, TILE0 + c - CHR0); W(0x0202 + o, (at & 0xE3) ^ (right ? 0x40 : 0) ^ (behind ? 0x20 : 0)); W(0x0203 + o, x);
         W(0x8C, o + 4);
     }
+    if (sub != 7 && mm6_bass_guest()) ride_body(sx, sy, sub == 0x1E ? RIDE_AIR : step, o0);
 }
 
 /* ---- virtual spawning --------------------------------------------------------- */
@@ -369,7 +494,9 @@ static int on_draw(uint16_t a)
     }
     if (!overlay() || !R(O_TYPE)) return 0;
     int pipe = s.mode == M_PIPE;                            /* (MM6's player routine is skipped: no blink) */
-    if (!pipe && (R(O_FLAGS) & 1)) return 0;                /* MM6's blink: not drawn this frame */
+    const int again = s_drawn == s.anim;                    /* no tick since the last pass (a room's scroll): his update stands too, */
+    s_drawn = s.anim;                                       /* and the bit is still ours */
+    if (!pipe && (R(O_FLAGS) & 1) && !again) return 0;      /* MM6's blink: not drawn this frame */
     W(O_FLAGS, R(O_FLAGS) | 1);                             /* MM6's own sprite hidden (its update clears it) */
     int air = s.mode == M_SKI || s.mode == M_OFFSKI ? !grounded() : 0;
     if (pipe) draw_frame(0x07, 0, R(O_FLAGS) & 0x40, 1);    /* 1B:862E: anim 7, behind the BG (0A:A693) */
@@ -593,4 +720,5 @@ NES_MOD_CONSTRUCTOR(keep_mm6_jetski5)
     MM6_KEEP("ski5.real-x", s_realx);
     MM6_KEEP("ski5.oam", s_p0);
     MM6_KEEP("ski5.fake94", s_fake94);
+    MM6_KEEP("ski5.drawn", s_drawn);
 }

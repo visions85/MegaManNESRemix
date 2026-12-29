@@ -420,6 +420,7 @@ const uint8_t *mm6_crossover_mm3(void);   /* 256 KB PRG then 128 KB CHR, or NULL
  * room (first[i]..last[i], returns the count, as converted) */
 int mm6x_mm3_room_of(int k, int page);
 const uint8_t *mm6x_mm3_bg_palette(int k, int page);
+int mm6x_mm3_proto_block(int k, int i, int *x, int *y);   /* where the i-th block Proto Man opens explodes (screen px); 0 = no more */
 int mm6x_mm3_rooms_for(int k, int *first, int *last, int cap);
 /* --mm4-rom FILE (and --mm-rom-dir): Mega Man 4 (USA) Rev 1 or Rev 0 (mm6_crossover4.c). */
 int mm6_crossover_is_mm4(const unsigned char *file, size_t n);   /* a whole file: Mega Man 4 (USA), Rev 1 or Rev 0 */

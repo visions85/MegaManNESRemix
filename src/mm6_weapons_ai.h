@@ -182,6 +182,7 @@ int wpn_count(int k, int kind);               /* live shots of that kind (-1 = a
 int wpn_hitbox(int w, int h);                 /* MM6 hitbox id nearest w x h px */
 void wpn_set_speed(int slot, int vx, int vy); /* for a shot just spawned */
 int wpn_solid(int x, int y);                  /* MM6 terrain at world px */
+int wpn_spike(int x, int y);
 void wpn_set_frozen(int on);
 /* MM9's black hole: enemy slot t, an ordinary enemy without a shield up, goes to world (x, y) and dies there. 1 = caught */
 int wpn_drag(int t, int x, int y);

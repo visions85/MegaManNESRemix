@@ -53,6 +53,9 @@ static void hits_if(Obj *o, int vul) { if (vul) en_take_hits(o); else no_hits(o)
 static int rnd(const Obj *o) { return R(0xF3) + o->slot + (int)(o->x >> 8); }
 
 /* ---- $09 Met ------------------------------------------------------------ */
+/* bank1C_1D_entity_ai.asm:3000: opens (anim $1C) when |dx| < 65, fires in its state 2 and holds that
+ * picture for 60 frames (ent_timer $3C), then walks (anim $1D): gravity, and only on the ground 19
+ * steps of 2.19 px, then the helmet. Feet 12 px below y. */
 enum { MET_INIT, MET_HIDE, MET_OPEN, MET_WALK, MET_BULLET = 0x80 };
 static void met_bullet(Obj *o)
 {
@@ -80,7 +83,7 @@ static void met(Obj *o)
     case MET_OPEN: {
         o->cls = 0x10 | 4;
         int t = o->aux++;
-        en_anim(o, 0x1C, t, 0);
+        en_anim(o, 0x1C, t < 10 ? t : 10, 0);
         if (t == 10) {                                    /* anim state 2 (3 states x 5 frames) */
             static const int16_t k_v[3][2] = {{0x00FB, -0x00B0}, {0x0133, 0}, {0x00FB, 0x00B0}};
             for (int i = 0; i < 3; ++i) {
@@ -90,18 +93,22 @@ static void met(Obj *o)
                 W(O_PHASE + s, MET_BULLET);
             }
         }
-        if (t >= en_anim_len(o, 0x1C)) { o->phase = MET_WALK; o->timer = 19; o->aux = 0; }
+        if (t >= 10 + 60) { o->phase = MET_WALK; o->timer = 19; o->aux = 0; o->vy = 0x55; }
         break;
     }
     case MET_WALK:
-        o->vx = o->right ? 0x219 : -0x219;
-        en_gravity3(o);
-        en_move_terrain(o, 8, 8);
         en_anim(o, 0x1D, o->aux++, 1);
-        if (--o->timer <= 0) {
+        if (move_y_gravity(o, 12, -12, 7) != 1) break;
+        if (o->timer) {
+            static const int8_t k_rows[3] = {-11, 0, 11};
+            --o->timer;
+            o->vx = o->right ? 0x219 : -0x219;
+            move_x_walls(o, 8, k_rows, 3);
+        } else {
             static const uint8_t k_hide[4] = {30, 60, 150, 60};
-            o->vx = 0; o->phase = MET_HIDE; o->timer = k_hide[(R(0xF3) + o->slot) & 3];
+            o->phase = MET_HIDE; o->timer = k_hide[(R(0xF3) + o->slot) & 3];
         }
+        o->vx = 0;
         break;
     }
     en_take_hits(o);
@@ -146,7 +153,7 @@ static void hammer_joe(Obj *o)
             int s = en_spawn(o->stage, 0x03, px(o->x) + (o->right ? 19 : -19), px(o->y) - 6, o->right);
             if (s >= 0) {
                 en_set_speed(s, o->right ? 0x333 : -0x333, 0);
-                W(O_PHASE + s, HJ_HAMMER); W(O_HP + s, 1);
+                W(O_PHASE + s, HJ_HAMMER);
             }
         }
         if (t >= en_anim_len(o, 0x27)) { o->phase = HJ_GUARD; o->timer = 30; o->aux = 0; }
@@ -219,6 +226,7 @@ static void cannon_shell(Obj *o)
     int hit = move_y_gravity(o, 8, -8, 7) == 1;
     if (!hit) hit = move_x_walls(o, 8, k_wall, 2);
     if (hit) { o->phase = CN_BOOM; o->timer = 0; o->cls = 0; en_anim(o, 0x71, 0, 0); no_hits(o); return; }
+    en_child_hp(o, 1);
     en_take_hits(o);
 }
 static void cannon(Obj *o)
@@ -244,7 +252,7 @@ static void cannon(Obj *o)
         int s = en_spawn(o->stage, 0x0A, px(o->x) + (o->right ? 12 : -12), px(o->y) - 12, o->right);
         if (s >= 0) {
             en_set_speed(s, o->right ? vx : -vx, -0x400);
-            W(O_PHASE + s, CN_SHELL); W(O_HP + s, 1);
+            W(O_PHASE + s, CN_SHELL);
             SFX(3, 0x1E);
         }
     }
@@ -301,6 +309,7 @@ static void hh_needle(Obj *o)
     static const uint8_t k_anim[5] = {0x40, 0x79, 0x78, 0x78, 0x79};
     en_anim_hold(o, k_anim[o->aux % 5], 0);
     en_move_free(o);
+    en_child_hp(o, 1);
     en_take_hits(o);
 }
 static void hh_volley(Obj *o)
@@ -311,7 +320,7 @@ static void hh_volley(Obj *o)
         int s = en_spawn(o->stage, 0x1B, px(o->x), px(o->y), k_v[i][0] > 0);
         if (s < 0) break;
         en_set_speed(s, k_v[i][0], k_v[i][1]);
-        W(O_PHASE + s, HH_NEEDLE); W(O_AUX + s, i); W(O_HP + s, 1);
+        W(O_PHASE + s, HH_NEEDLE); W(O_AUX + s, i);
     }
 }
 static void hari_harry(Obj *o)

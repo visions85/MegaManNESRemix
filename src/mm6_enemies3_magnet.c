@@ -7,6 +7,7 @@
  * bit5 deflects, low 5 bits the shape (MM3's weapon range table, read from the
  * ROM). Children are spawned as their parent's type with phase >= $80. */
 #include "mm6_enemies_ai.h"
+#include "mm6_crossover.h"
 #include "mm6_coop.h"
 #include "mm6_enemies3x.h"
 #include "mm6_music.h"
@@ -201,15 +202,16 @@ static int pm_id(const Obj *o, int id)
 /* MM3 player state $0F: no input reaches the player this frame. MM6's object
  * loop runs slot 0 (the player) last, so clearing the pads here hides them from
  * his code: held $40/$41 and new $42/$43, and what 3F:E41C derived from them
- * before the loop (direction $99, jump press $9A); a charge ($9E) is dropped
- * (no charged shot on the "release"). release = the first free frame: buttons
- * still held from the stun are not new presses. */
+ * before the loop (direction $99, jump press $9A). A charge ($9E, MM3 had none)
+ * is kept: B counts as held until the stun ends, then the real button decides.
+ * release = the first free frame: buttons still held from the stun are not new
+ * presses. */
 static void stun_input(int release)
 {
     if (!release && mm6_coop_lock()) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (release) return;
-    W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
+    W(0x40, R(0x9E) ? 0x40 : 0); W(0x41, 0); W(0x99, 0);
 }
 static int player_grounded(void)
 {
@@ -221,7 +223,7 @@ static int player_ready_done(void)
     unsigned c = (unsigned)R(0x0413) << 8 | R(0x042A);
     return R(O_TYPE) == 0x04 || (R(O_TYPE) == 0x03 && c != 0x8DFD && c != 0x8DE2);
 }
-enum { PM_WHISTLE, PM_DROP, PM_WALK, PM_ATTACK, PM_DOWN, PM_BEAM, PM_RISE, PM_GONE, PM_SHOT = 0x80 };
+enum { PM_WHISTLE, PM_DROP, PM_WALK, PM_ATTACK, PM_DOWN, PM_BEAM, PM_RISE, PM_GONE, PM_OPEN, PM_SHOT = 0x80, PM_BOOM };
 static int pm_anim(Obj *o, int id)               /* switch anim (restart its counter) */
 {
     id = pm_id(o, id);
@@ -266,6 +268,7 @@ static void break_guard(Obj *o)
 static void proto_man(Obj *o)
 {
     if (o->phase == PM_SHOT) { proto_shot(o); return; }
+    if (o->phase == PM_BOOM) { o->hidden = 1; o->cls = 0; o->fate = 5; return; }
     const int brk = is_break(o);
     int sx = px(o->x) & 0xFF;
     if (o->phase == PM_WHISTLE) {
@@ -284,11 +287,20 @@ static void proto_man(Obj *o)
         if (--o->timer > 0) { if (o->aux) stun_input(0); return; }
         if (o->aux) stun_input(1);
         mm6_music_mm3(brk ? 0x0C : (uint8_t)(1 + o->stage - 8));
-        o->phase = PM_DROP; o->vy = 0x55; o->aux = 0;
+        o->phase = PM_DROP; o->vy = 0x55; o->vx = 0x99; o->aux = 0;
     }
     if (o->phase >= PM_DOWN) {                                /* defeated */
         o->cls = 0;
         if (o->phase == PM_GONE) { o->hidden = 1; return; }
+        if (o->phase == PM_OPEN) {                            /* bank 9: an explosion per 32x32 block, one a frame */
+            int x, y;
+            o->hidden = 1;
+            if (!mm6x_mm3_proto_block(o->stage, o->aux++, &x, &y)) { o->fate = 2; return; }
+            int s = en_spawn(o->stage, o->kd->type, (px(o->x) & ~0xFF) + x, y, 0);
+            if (s >= 0) W(O_PHASE + s, PM_BOOM);
+            SFX(3, 0x27);
+            return;
+        }
         if (o->phase == PM_DOWN) {
             if (!fall3(o, 12, k_x0, 3)) { en_anim(o, o->vx, o->aux++, 1); return; }
             o->phase = PM_BEAM; o->aux = 3; o->vy = 0;        /* $99 from its state 1 */
@@ -303,7 +315,7 @@ static void proto_man(Obj *o)
         if (o->vy <= -0xC00) o->vy = -0xC00;
         o->y += o->vy;
         if (px(o->y) < 8) {
-            if (!brk) { en_open_proto_walls(o->stage); SFX(3, 0x27); o->fate = 2; return; }
+            if (!brk) { en_open_proto_walls(o->stage); o->phase = PM_OPEN; o->aux = 0; o->hidden = 1; o->y = 16 << 8; return; }   /* (on the screen: he is kept) */
             o->phase = PM_GONE; o->hidden = 1;                /* (kept: no respawn from the list) */
             break_beam_out();
         }
@@ -320,12 +332,12 @@ static void proto_man(Obj *o)
     int landed = 0;
     if (o->phase == PM_DROP && px(o->y) < 0x90) {             /* apply_y_speed: no terrain */
         o->y += o->vy; en_gravity3(o);
-        en_anim(o, 0x99, o->aux++, 1);
+        en_anim_hold(o, 0x99, 0);                             /* the beam, until he lands */
         return;
     }
     if (o->phase == PM_DROP) {
         landed = fall3(o, 12, k_x0, 3);
-        if (!landed) { proto_walk(o, 0, sx); return; }
+        if (!landed) { o->aux = 0; proto_walk(o, 0, sx); o->aux = 0; return; }
         o->phase = PM_WALK;
     }
     if (o->vx == 0x99) {                                      /* beam lands: $88 at its state 4 */
@@ -460,6 +472,7 @@ static int dir_to_player(const Obj *o)
 static void small_springer(Obj *o)
 {
     const uint8_t *r = en_mm3();
+    en_child_hp(o, 1);
     if (hb3(o, 0xC0, 2) && en_take_hits(o) == 2) return;
     if (o->timer == 0 && r) {
         int t = dir_to_player(o), d = o->aux;
@@ -496,7 +509,7 @@ static void giant_springer(Obj *o)
             if (!kids) {
                 o->phase &= ~0x30;                            /* $BB, frame counter kept */
                 int s = en_spawn(o->stage, o->kd->type, px(o->x), px(o->y) - 23, 0);
-                if (s >= 0) { W(O_PHASE + s, SPR_KID); W(O_TIMER + s, 8); W(O_HP + s, 1); en_set_speed(s, 0, -0x200); }
+                if (s >= 0) { W(O_PHASE + s, SPR_KID); W(O_TIMER + s, 8); en_set_speed(s, 0, -0x200); }
                 o->timer = 0;
                 go = 0;
             } else o->vx = 0;                                 /* $BC again */

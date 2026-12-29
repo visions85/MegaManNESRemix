@@ -8,6 +8,7 @@ typedef struct {
     uint8_t palette[8];
     uint8_t who;   /* [BASS] MM6_CHAR_BASS: pose is a frame of his set (mm6_bass.c); else 0 (was padding: old states hold 0) */
 } Mm6ProtoBody;
+#define MM6_BODY_RIDE 5                        /* who: on Wave Man's jet ski (mm6_jetski5.c): pose is mm6_ski5_picture's */
 /* active: 0 native, 1 complete Proto pose, 2 native adapter with Proto head. */
 bool mm6_proto_set(int enabled,int mode,int start);
 void mm6_proto_register(void);
@@ -40,6 +41,8 @@ void mm6_view_draw_character(uint32_t *out,int width,int origin,const Mm6ProtoBo
 void mm6_view_draw_adapter_head(uint32_t *out,int width,int origin,const Mm6ProtoBody *body);
 int mm6_view_adapter_head_mask(const Mm6ProtoBody *body,int x,int y);
 int mm6_view_panel_painting(void);
+void mm6_view_ride(const Mm6ProtoBody *body,int from,int to);   /* he is drawn so in place of the OAM's bytes from-to (his own sprites are hidden) */
+const uint8_t *mm6_ski5_picture(int pose);                 /* mm6_jetski5.c: 64 x 64, his place (32, 40); 1-7 his own colours, 8 + v the ski's; NULL: no such pose */
 int mm6_controls_hurt(void);
 int mm6_controls_buster_fire(void);   /* the X buster fires through 38:856A: 1 = MM6's buster runs */
 int mm6_controls_buster_held(void);   /* the X buster is on (held or just let go) */

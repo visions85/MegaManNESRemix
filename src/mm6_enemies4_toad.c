@@ -100,7 +100,8 @@ static void fx(Obj *o)
  * Leader (hp 2, contact 4, 52x20): the first frame yvel 1.F0 (MM4 integrates
  * y += yvel here, + = down), swoop 66 frames at 1.33 px/f with yvel - $10 each
  * frame; every 16 frames one of 3 followers enters at the screen edge (camera x
- * + 1 moving right, + 255 left) at the leader's first y, with the leader's
+ * + 1 moving right, + 255 left; in a wide picture its own edges, where the leader
+ * came in too: issue 64) at the leader's first y, with the leader's
  * remaining swoop time; then a 3.00 px/f dash (sub $2F). Followers (hp 1,
  * contact 3, 12x12) swoop the same arc until their time ends, then aim once
  * (16 ways, ~2.4 px/f) and fly straight with the aimed sprite ($97D3: subs $31-$35).
@@ -149,7 +150,8 @@ static void leader(Obj *o)
             iv = 0;
             if (left) {
                 --left;
-                int s = child(o, FOLLOWER, CAM_X + (o->right ? 1 : 255), o->vx, o->right, 0, 0x1F0);
+                int l, r; en_sides(&l, &r);                        /* (4: at 1, as in MM4, en_offscreen would take them away at once) */
+                int s = child(o, FOLLOWER, CAM_X + (o->right ? 4 - l : 255 + r), o->vx, o->right, 0, 0x1F0);
                 if (s >= 0) W(O_TIMER + s, o->timer - 1);
             }
         }
@@ -560,7 +562,8 @@ static void current(const M4Layout *l, int page)                               /
     int c = en4_coll(TOAD_STAGE, x, y + 8);
     if (c == 0x8) en_push_player(TOAD_STAGE, 0x80);
     else if (c == 0xA) en_push_player(TOAD_STAGE, -0x80);
-    else if (c == 0xC) {
+    else if (c == 0xC && (R(P_VY) || R(P_VYSUB))) {        /* not once he stands: MM6 lets a frame pass between stopping him on the floor and
+                                                            * looking whether he has stopped (38:$8143 / $8146), and he would never land (issue 64) */
         int v = (int16_t)(R(P_VY) << 8 | R(P_VYSUB)) + 0x4C;
         if (v > 0x700) v = 0x700;
         W(P_VY, (uint8_t)(v >> 8)); W(P_VYSUB, (uint8_t)v);

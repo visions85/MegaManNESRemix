@@ -1,7 +1,8 @@
 /* MM4's Wire Adaptor (weapon 31; mm4_weapons.json "Wire Adaptor", special AI
  * 3A:8ED4). Up + B while standing, with none out, fires the hook (sub $3C,
  * cost 2) straight up from x +5 (facing left) / -5 (facing right), y -16:
- * - RISE: 4 px per frame. A solid tile above it hooks it (sub $3D, HOOKED);
+ * - RISE: 4 px per frame. A solid tile above it hooks it (sub $3D, HOOKED), spikes too (they
+ *   have MM4's solid bit): the only way out of the Wire's own room in Dive Man's stage;
  *   the top of the screen sends it back down (RETURN, 4 px per frame) until
  *   it reaches the anchor line (Mega Man's y -14), where it is gone.
  * - HOOKED: Mega Man is pulled up 4 px per frame (no gravity, no x speed)
@@ -33,6 +34,10 @@ static int fire(int k)
         if ((wpn_buttons_new() & 0x84) || mm6_controls_hurt()) { wpn_kill(s); return 0; }
         int hy = R(0x04CB + s);
         if (y - 4 - 16 > hy + 4 && !wpn_solid(x, y - 4 - 16)) y -= 4;
+        else if (wpn_spike(R(0x046F + s) << 8 | R(0x0486 + s), hy - 4)) {   /* on into the spikes, by MM6's own move: that finds them */
+            W(P_VYSUB, 0); W(P_VY, 0xFC);
+            return 0;
+        }
         W(P_Y, y); W(P_YSUB, 0); W(P_VYSUB, 0); W(P_VY, 0);
         return 0;
     }
@@ -56,7 +61,7 @@ static void shot(Shot *o)
     switch (o->phase) {
     case RISE:
         o->loop = 1;
-        if (wpn_solid(wpx(o->x), wpx(o->y) - 4)) { o->phase = HOOKED; wpn_set_kind(o, K_HOOKED); o->anim = 0; break; }
+        if (wpn_solid(wpx(o->x), wpx(o->y) - 4) || wpn_spike(wpx(o->x), wpx(o->y) - 4)) { o->phase = HOOKED; wpn_set_kind(o, K_HOOKED); o->anim = 0; break; }
         if (wpx(o->y) - 4 < 8) { o->phase = RETURN; break; }
         o->y -= 4 << 8;
         break;
