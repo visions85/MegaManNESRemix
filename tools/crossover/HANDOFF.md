@@ -188,6 +188,9 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
 
 ## Rules the user set
 - Commit only when asked; push only when asked (to the visions85 forks via the `fork` remote).
+- Use the `gh` command for everything on GitHub (user, 2026-12-29): issues, pull requests, releases, downloads, the API; not the
+  website, plain `curl` or a GitHub connector. Name the repository each time, `-R visions85/MegaManNESRemix`: without it `gh`
+  picks upstream (`mstan/MegaMan6NESRecomp`) here. Not signed in: `gh auth status`, then the user runs `gh auth login -h github.com`.
 - Never put ROMs or ROM bytes in the repo or send them anywhere; read at run time, record offsets. Subagents often
   copy ROM tables into source: grep their output for long hex arrays before accepting it.
 - Don't run `find` over `/mnt/games` (ROMs:
@@ -2391,3 +2394,20 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
   console's 256 px to `mm6_sprites_capture`.
 - `k_type` in `mm6_enemies9x.c` (`cy`, `free`, sizes) is part of the cartridge image: a change there makes older F7 states useless, as stage data does.
 - Open: where another block stands right above one that vanished, MM10 shows the wall in shadow (`$130`), we don't (105 places in Sheep Man's stage, 126 in Wily 1).
+
+## Issues 44, 46, 51, 53, 57, 58 (2026-12-29)
+- **53 One black frame** when a full charge was let go in Air, Dive and Ring Man's stages (any sky that is not black). MM6's colour packets for the buster write black to `$0370`,
+  and `$3F10` is the backdrop's mirror and is sent last. `on_frame` puts that right, but the packet comes after it. Hook `mm6.enemy.backdrop` (end of the packet loader, 3E:CA32) sets
+  `$0370` = `$0360` in the other games' stages; `mm6_enemies_backdrop()` gives the colour to the code in `mm6_host.c` that sends player colours itself (two players, jet ski).
+- **57 Quick Man's beams** were 8 px thick, MM2's are 16: its NMI writes a second row of tiles below the first. In widescreen they began in mid-air at the console's edge:
+  `beamed()` in `mm6_world.c` draws them on to the edge of the picture once both outer columns are beam.
+- **51 Pictures cut off below** MM9 / MM10 bosses are cut into sprites from a canvas of 80 rows with only 8 below the origin. What hung lower was lost: Galaxy Man's open hole, Blade
+  Man's legs, the dragon's jaw, the stone head's chin, Tornado Man's tornadoes and others. `make_master` and `make_concrete` now move such a picture up on the canvas and its sprites down
+  again. `MM6X_DEBUG=1` prints "rows below the canvas". The offsets are in the cartridge image: **F7 states of 0.99.3 and older do not load any more.**
+- **58 Select pages** `SelPic.arrow_y` puts the page arrows on the title's line (page 10); page 9 has MEGA MAN 9 at the top, and MM9's bar keeps STAGE [shop] SELECT.
+- **44 Galaxy Man's catcher** MM9 (`$8004B274`) shuts off walking, turning, sliding and ladders while it carries him, not jumping or shooting. Its touch had class 1 with damage 0: MM6
+  then shows him hurt, over and over, and he can't be hurt meanwhile, so the spikes at the end of the ride killed only once it let go. Now they kill at once and a jump clears them (page 10).
+  Fixed on both machines at once; merged: class 1 stays, so that Top Spin still hits it (it skips class `$A`), and `mm6_en9x_no_hurt` in `on_hurt` leaves the touch out.
+  Class 1 with damage 0 is still used by Blade Man's fort, the balls of Wily 1, Commando Man's parachutes and Nitro Man's lamp (nobody has reported those).
+- **46 Concrete Man's rising blocks** move as in MM9 (`$800CBCB8`: `$180`, + `$20` a frame, at most `$5C0`, gone 8 px outside the view), and one overtakes a jump made low down there too.
+  The landing on the last one was harder than in MM9: see "Issues 40 to 46" (`mm6_en9x_lands`, `s_sky`).

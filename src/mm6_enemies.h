@@ -7,6 +7,7 @@
 #ifndef MM6_ENEMIES_H
 #define MM6_ENEMIES_H
 #include <stdint.h>
+enum { MM6_BEAM_TILE = 0x74 };   /* Quick Man's force beams in the background: this tile and the three after it (mm6_enemies_quick.c; mm6_world.c takes them on to a wide picture's edge) */
 
 /* Object list entries for MM2 stage `stage` (page = MM2 screen, x, y, MM6
  * type: a C-driven enemy type or a stock MM6 item), sorted by (page, x).
@@ -28,6 +29,7 @@ int mm6_enemies_door_top(int stage);
  * its sprite palettes 2-3 (6 colours, palette 2 then 3, without colour 0). */
 int mm6_enemies_unseen_wall(int stage, int x, int y);   /* a wall that is not drawn and only keeps him back: shots go through */
 int mm6_enemies_rises(uint16_t address);   /* co-op, at 3E:D5CD / D60E: the player in RAM flies up into the next room without a ladder */
+int mm6_enemies_backdrop(void);                  /* the backdrop's colour in one of the other games' stages in play, -1 elsewhere: Mega Man's colour packets have MM6's black */
 int mm6_enemies_stage_now(void);                 /* the stage whose kinds are on: a rematch: the Robot Master's own (mm6_crossover_current otherwise) */
 int mm6_enemies_boss_type(int stage);
 void mm6_enemies_boss_intro(void);   /* [H2] slot 8's intro: its boss's sprite bank and CHR now */

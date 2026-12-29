@@ -610,8 +610,9 @@ static void ai_bigeye(Obj *o)
     if (feet(o) > 252) o->fate = 2;
 }
 
-/* Jet: waits over the picture, drops when Mega Man is within 32 px, and carries him off sideways, up to 180 frames and $300. He can't walk, turn,
- * slide or climb then ($800B63C4 with 1, 2, 4, 8), but jump and shoot. Its touch is no hit (mm6_en9x_no_hurt; issue 44). One shot frees him. */
+/* Jet: waits over the picture, drops when Mega Man is within 32 px, and carries him off sideways, up to 180 frames and $300; he can only
+ * shoot and jump then (MM9 $8004B274 shuts off walking, turning, sliding and ladders: $800B63C4 with 1, 2, 4, 8). Its touch does nothing
+ * (mm6_en9x_no_hurt: MM6 would show him hurt, even at 0 damage; not class $A, or Top Spin would miss it). One shot destroys it. */
 enum { JE_INIT, JE_WAIT, JE_DROP, JE_CARRY, JE_LEAVE };
 static void ai_jet(Obj *o)
 {

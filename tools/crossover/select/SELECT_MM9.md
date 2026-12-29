@@ -295,8 +295,8 @@ sprites, menu and fade must keep working.
 - the bottom bar is on NES rows 27-28, and MM9 row 27 (stripes) on 29 (lines 232-239).
 
 NES rows 0-1 have nothing of MM9: fill them with MM9 row 0 (plain blue). The remix's page arrows at y 16 then sit on plain
-blue. MM9 has no title at the top (its title is `STAGE SELECT` in the bar), so the remix's `MEGA MAN 9` at row 2 is dropped
-on this page. Checked in `nes_top16_grid.png`: MM6's cells (red) and cursor positions (yellow) are drawn over the TOP=16
+blue. MM9 has no title at the top (its title is `STAGE SELECT` in the bar); the remix's `MEGA MAN 9` stands there between the
+arrows, as on every other page (issue 58; it was left out at first). Checked in `nes_top16_grid.png`: MM6's cells (red) and cursor positions (yellow) are drawn over the TOP=16
 render.
 
 ### 9.2 BG colours and tiles
@@ -465,9 +465,8 @@ whole pattern memory while it is up, so none of section 9.2's "$80-$FF stay MM6'
 - **Centre.** Mega Man's 9 faces (motion $0A + direction; front on the centre) in BG palette 0 with the skin as up to 12
   sprites in sprite palette 1; the W (motion 9) once the centre is open (after the 64-frame entry flash); nothing while the
   remix paints the Proto Man / shop icon (`icon_x/y` = 112, 96).
-- **Title.** MM9's own title text is the bar's STAGE SELECT: it reads `MEGA MAN [shop box] 9`, and with Proto Man (map 1)
-  `MEGA MAN 9`, in font_pal.bin's letters on the bar's black band (lines 205-211). `MEGA MAN 9` does not fit the left bar's
-  80 visible pixels (MM6 hides the leftmost 8).
+- **Title.** `MEGA MAN 9` at the top, on line 16 between the page arrows, in font_pal.bin's letters (issue 58). The bar keeps
+  MM9's own `STAGE [shop box] SELECT` (it read `MEGA MAN [shop box] 9` before). 248 of 256 BG tiles are used with Proto Man's map.
 - **Cursor.** Motion 0's four dots on MM6's cursor cell, 8 on / 8 off from the page's frame count. `SE9_CURSOR` on a move is
   played by the look itself (its id is 0, which `SelLook.move_sfx` reads as "none").
 - **Choosing.** `SE9_SELECT`, `mm6_music9_stop()`; a boss not beaten: backdrop white at frames 8-15, 24-31, 40-47; then 16

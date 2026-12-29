@@ -4,6 +4,7 @@
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
+#include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
 #include "mm6_sprites.h"
 #include "mm6_tall.h"
@@ -216,6 +217,12 @@ static void side_line(int y,int sy,int x0,int nx,uint32_t *color,uint8_t *solid)
         }
         color[i]=cyc_render_color(value?t.palette*4+value:0);solid[i]=(uint8_t)(value!=0);
     }
+}
+/* 1: one of Quick Man's force beams lies over the wall there in the console's picture: it goes on to the picture's edge as the wall does */
+static int beamed(int y,int sy,int x0,int nx){
+    Mm6WorldTile s,t;if(mm6_crossover_stage_art(NULL,NULL)!=4)return 0;
+    for(int i=0;i<2;i++){shown(y,nx+i*8,&s);if((s.tile&~3)!=MM6_BEAM_TILE)return 0;}   /* (both its columns: it has just begun, or ended there) */
+    return !(picture_tile(x0,sy,&t) && (t.tile&~3)==MM6_BEAM_TILE);
 }
 /* The room a page is in: its pages, and whether it leads right into the next page (2 a boss door, 1 its
  * exit at the right edge; -1 a Robot Master's room). */
@@ -645,7 +652,9 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
         int sy=cyc_render_line_scroll_y(y)%240;Mm6WorldTile none;line_tile(-1,0,&none);
         const int at_x=narrow && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
         uint32_t edge[2][16],own[16];uint8_t solid[2][16],own_solid[16];
-        if(narrow){const int l=y<floor?from_l:0,g=y<floor?from_r:240;
+        if(narrow){int l=y<floor?from_l:0,g=y<floor?from_r:240;
+            if(l<0 && far_l==lo && at_x==lo && beamed(y,rest?y:sy,lo,0))l=0;
+            if(g<0 && far_r==hi && at_x==lo && beamed(y,rest?y:sy,hi-16,240))g=240;
             side_line(y,rest?y:sy,far_l,l,edge[0],solid[0]);side_line(y,rest?y:sy,far_r-16,g,edge[1],solid[1]);side_line(y,rest?y:sy,lo,l,own,own_solid);
         }
         for(int x=0;x<width;x++){

@@ -1,6 +1,7 @@
 /* Mega Man 2 enemies: Quick Man's and Flash Man's stages (force beams, Changkey, blackout, Shotman, Crash Bomber wall).
  * Framework and helpers: mm6_enemies_ai.h. */
 #include "mm6_enemies_ai.h"
+#include "mm6_enemies.h"
 #include "mm6_coop.h"
 #include "mm6_stats.h"
 #include "mm6_crossover.h"
@@ -36,9 +37,10 @@ static void keep_on_camera(Obj *o)
 
 /* ---- Quick Man: force beams --------------------------------------------- */
 /* MM2's laser_seg_ai, as a function of time: a beam's head starts at x 4
- * (right) / 252 (left) after `delay` frames and moves 4.25 px/f, writing one
- * BG tile per step ($74 even column, $76 odd) on the top 8 px of its 16-px
- * row, and stops at its target. Behind the head (on its start side) the beam
+ * (right) / 252 (left) after `delay` frames and moves 4.25 px/f, writing two
+ * BG tiles per step, one above the other ($74/$75 even column, $76/$77 odd:
+ * its NMI adds 1 for the row below, 0F ppu_attribute_update), over the whole
+ * 16-px row, and stops at its target. Behind the head (on its start side) the beam
  * kills the player when |dy| < 16. Moves made by frame t (spawner's first
  * frame t = 0; the head's delay counter hits 0 on frame delay-1): */
 static int beam_moves(int t, int delay) { int n = t - delay + 2; return n < 0 ? 0 : n; }
@@ -101,11 +103,13 @@ static void ai_beam_spawner(Obj *o)
         int head, last; beam_state(right, target, n, &head, &last);
         /* the bar: columns from the start edge to the last tile drawn */
         int c0 = right ? 0 : last >> 3, c1 = right ? last >> 3 : 31;
-        uint8_t row[32];
-        for (int c = c0; c <= c1; ++c) row[c] = (c & 1) ? 0x76 : 0x74;
-        size_t off = (size_t)(((y & 0xF0) >> 3) * 32 + c0), cnt = (size_t)(c1 - c0 + 1);
-        if (settled && nt != 0x400) cyc_mod_ciram_upload(off, row + c0, cnt);
-        if (settled && nt != 0) cyc_mod_ciram_upload(0x400 + off, row + c0, cnt);
+        for (int low = 0; low < 2 && settled; ++low) {
+            uint8_t row[32];
+            for (int c = c0; c <= c1; ++c) row[c] = (uint8_t)(((c & 1) ? MM6_BEAM_TILE + 2 : MM6_BEAM_TILE) + low);
+            size_t off = (size_t)((((y & 0xF0) >> 3) + low) * 32 + c0), cnt = (size_t)(c1 - c0 + 1);
+            if (nt != 0x400) cyc_mod_ciram_upload(off, row + c0, cnt);
+            if (nt != 0) cyc_mod_ciram_upload(0x400 + off, row + c0, cnt);
+        }
         /* kill check (MM2 compares pixel bytes only; single-screen rooms) */
         MM6_EACH_PLAYER {
             int kx, ky; en_player_pos(&kx, &ky);
