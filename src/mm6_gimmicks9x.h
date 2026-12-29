@@ -771,8 +771,8 @@ __attribute__((constructor)) static void up9_register(void)
 {
     static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback cb; } h[] = {
         {"mm6.mm9.up", 0xD60E, on_up9}, {"mm6.mm9.up-end", 0xD614, on_up9_end}, {"mm6.mm9.warp-crush", 0x8E62, on_warp_crush},
-        {"mm6.mm7.up-left", 0xD5CD, on_up7_left}, {"mm6.mm7.up-left-end", 0xD5D3, on_up9_end}};
-    for (int i = 0; i < 5; ++i)
+        {"mm6.mm7.up-left", 0xD5CD, on_up7_left}, {"mm6.mm7.up-left-end", 0xD5D3, on_up9_end}, {"mm6.mm9.sky", 0x8EF7, on_sky}};
+    for (int i = 0; i < 6; ++i)
         if (!nes_mod_register_function_entry_plugin(h[i].id, h[i].addr, h[i].cb) || !nes_mod_set_function_hook_enabled(h[i].id, 1))
             fprintf(stderr, "[mm9] hook %s not registered\n", h[i].id);
 }
@@ -999,4 +999,6 @@ static int far7(int type);                               /* [MM7] mm6_e7.h */
 /* a part that goes only with its owner (a seesaw's platforms with the pod, ai_seesaw10): not at the picture's edge by itself */
 int mm6_en9x_owned(unsigned type, int slot) { return type >= T_FIRST7 ? far7((int)type) == 255 : type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80; }   /* [MM10] */
 /* how far outside the picture (px) a kind is kept */
+int mm6_en9x_no_hurt(unsigned type) { return type == T_JET; }
+int mm6_en9x_lands(unsigned type) { return type == T_UP || type == T_DOWN; }
 int mm6_en9x_margin(unsigned type) { return type >= T_FIRST7 ? (far7((int)type) ? far7((int)type) : -1) : type == T_STAND10 || type == T_STAND10L ? 40 : pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW || type == T_SEESAW10 ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }

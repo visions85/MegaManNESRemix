@@ -1185,6 +1185,7 @@ static uint32_t isqrt(uint32_t);
 static void box(Obj *o, int cls, int damage, int w, int h);
 /* MM9's effect, or MM6's without MM9's sound file */
 #define SFX9(id, mm6) do { if (!mm6_music9_sfx(id)) SOUND(mm6); } while (0)
+static int on_sky(uint16_t a);                              /* the rising blocks, below */
 #include "mm6_gimmicks9x.h"
 static int make_storm10(int s, int t, uint16_t ids[MAXID], int *nid);   /* [MM10] mm6_e10_commando.h */
 
@@ -1711,6 +1712,30 @@ int mm6_en9x_build(void)
 /* an MM9 sound, or the MM6 one that stands in for it without MM9's sound file */
 
 /* ---- moving blocks ----------------------------------------------------------- */
+/* Above the picture (issue 46): MM9 knows no top edge for him. A rising block carries him on until it goes, 8 px above the
+ * picture, and from there he still jumps his full height (the rooms over the pit are open). MM6 holds him at y 0 (38:8F1A),
+ * so a late jump to the last block came down too early. His way above the edge is counted here while he rides and until he
+ * stands again: he comes down when it is used up. */
+static struct { int32_t over; uint8_t on; } s_sky[2];      /* [seat]: how far above it (1/256 px), 1 = he rides or has left a block */
+static void sky_put(int32_t y)                             /* y: his real place */
+{
+    const int k = mm6_coop_seat();
+    s_sky[k].over = y < 0 ? -y : 0;
+    if (y < 0) y = 0;
+    W(O_YPAGE, (uint8_t)(y >> 16)); W(O_Y, (uint8_t)(y >> 8)); W(O_YSUB, (uint8_t)y);
+}
+static int on_sky(uint16_t a)                              /* 38:8EF7, every frame after he moved */
+{
+    (void)a;
+    const int k = mm6_coop_seat();
+    if (!s_sky[k].on || cyc_mod_isolated()) return 0;
+    const int32_t y = en_get_y(0);
+    if (!pl_alive() || y >= 0x1000 * 16 || (s_sky[k].over && y >= 0x1000)) { s_sky[k].on = 0; s_sky[k].over = 0; }   /* (put elsewhere: a restart, a ladder) */
+    else if (R(0x94) == 7) sky_put(y - s_sky[k].over);
+    else if (s_sky[k].over) sky_put(-s_sky[k].over);      /* he stands on it (MM6 moves him onto its top: that is counted) */
+    else s_sky[k].on = y < 0x4000;                         /* (the block sets it again every frame) */
+    return 0;
+}
 enum { B_WAIT, B_PRESS, B_DIP, B_START, B_MOVE };
 static void ai_block(Obj *o)
 {
@@ -1747,9 +1772,11 @@ static void ai_block(Obj *o)
     if (ride && o->y < y0) {                             /* a ceiling over the rider: the block goes on without him */
         int x, y; en_player_pos(&x, &y);
         int top = y - HEAD + px(o->y) - px(y0);
-        if (top < 0 || en_solid(en_tile(o->stage, x - 6, top)) || en_solid(en_tile(o->stage, x + 6, top))) ride = 0;
+        if (top < 0) top = 0;                            /* (row 0 is the room above's last: open there, he rides on out of the picture, as in MM9; issue 46) */
+        if (en_solid(en_tile(o->stage, x - 6, top)) || en_solid(en_tile(o->stage, x + 6, top))) ride = 0;
     }
     en_carry(o, ride, x0, y0);
+    if (ride && up && o->phase == B_MOVE) { const int k = mm6_coop_seat(); s_sky[k].on = 1; sky_put(en_get_y(0) - s_sky[k].over); }
 }
 /* ---- enemies ------------------------------------------------------------------
  * Numbers are MM9's (DOL, Concrete Man's classes: Gabyoall $80044C54, spider $80050000, cannon $80052850, jumping
@@ -2891,6 +2918,7 @@ NES_MOD_CONSTRUCTOR(keep_mm6_enemies9x)
     MM6_KEEP("en9.tiles", s_dma);
     MM6_KEEP("en7.own", s_own7);
     MM6_KEEP("en7.ram", s_ram7);                                         /* mm6_e7.h */
+    MM6_KEEP("en9.sky", s_sky);
     MM6_KEEP("en9.up94", s_up94);                                        /* mm6_gimmicks9x.h */
     MM6_KEEP("en9.fort.tiles", s_fslot); MM6_KEEP("en9.fort.ntiles", s_fnslot); MM6_KEEP("en9.fort.tiles-of", s_fslot_at);   /* mm6_blade10x.h */
     MM6_KEEP("en9.fort.dirty", s_fdirty); MM6_KEEP("en9.fort.page", s_fpage); MM6_KEEP("en9.fort.stage", s_fk);

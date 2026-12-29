@@ -610,8 +610,8 @@ static void ai_bigeye(Obj *o)
     if (feet(o) > 252) o->fate = 2;
 }
 
-/* Jet: waits over the picture, drops when Mega Man is within 32 px, and carries him off sideways, up to 180 frames and $300, only shooting left
- * to him; it does no harm itself. One shot frees him. */
+/* Jet: waits over the picture, drops when Mega Man is within 32 px, and carries him off sideways, up to 180 frames and $300. He can't walk, turn,
+ * slide or climb then ($800B63C4 with 1, 2, 4, 8), but jump and shoot. Its touch is no hit (mm6_en9x_no_hurt; issue 44). One shot frees him. */
 enum { JE_INIT, JE_WAIT, JE_DROP, JE_CARRY, JE_LEAVE };
 static void ai_jet(Obj *o)
 {
@@ -637,9 +637,8 @@ static void ai_jet(Obj *o)
         o->vx += o->right ? 0x20 : -0x20;
         if (o->vx > 0x300) o->vx = 0x300;
         if (o->vx < -0x300) o->vx = -0x300;
-        static const uint8_t keys[7] = {0x40, 0x41, 0x42, 0x43, 0x99, 0x9A, 0x9E};
-        for (int i = 0; i < 7; ++i) W(keys[i], R(keys[i]) & 0x40);
-        en_push_player(o->stage, o->vx);
+        W(0x40, R(0x40) & 0xF0); W(0x42, R(0x42) & 0xF0); W(0x43, 0); W(0x99, 0); mm6_coop_filter(0xF0, 0, 0);
+        if (R(0x94) != 4) en_push_player(o->stage, o->vx);    /* (on a ladder he stays, as in MM9) */
         o->x = en_get_x(0); o->y = (player_feet() - 24) * 256;
         en_hold(o, o->timer >> 1 & 1);
         return;
