@@ -262,7 +262,7 @@ On Android there are buttons on the screen, and Bluetooth and USB controllers wo
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.98.10. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.98.11. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
 
 ## For the curious
