@@ -42,7 +42,7 @@ Not decoded, not here: the system message MM10 shows after OK with Proto Man or 
 
 ## The cheat (user, 2026-12-27: "a cheat menu with option to unlock both. In options menu"; issue 2)
 
-OPTIONS' last page, CHEATS (one page to the left of GAMEPLAY; also from the pause menu): ALL CHARACTERS offers Proto Man and Bass on PLAYER
+OPTIONS' last page but one, CHEATS (two pages to the left of GAMEPLAY since CREDITS came, 2026-12-29; also from the pause menu): ALL CHARACTERS offers Proto Man and Bass on PLAYER
 SELECT in every slot, without the shop. `cheat-players 1` in `<progress>.settings`; `mm6_save_cheat_players` in `src/mm6_save.c`.
 
 - It buys nothing: `players_earned` (bought or played) is what is kept and what the shop is told, `players_open` adds the cheat's. While it

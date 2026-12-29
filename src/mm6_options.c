@@ -26,6 +26,7 @@
  *     right stick's directions are the favorites' whatever is set here.
  *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
  *     slot (mm6_save.c's mm6_save_cheat_players).
+ *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
  * A change is queued and applied at the frame's end (mm6_options_frame_end from the host's
  * frame_end). A mod row goes through cyc_mod_change_selection: the same commit the launcher and the
  * runtime menu make, so the choice is saved for the next run, and the plugins are activated again
@@ -88,10 +89,11 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
 #define STATS_SLOT 112
-#define IS_STATS(r) ((r)->video >= STATS_VIEW && (r)->video <= STATS_SLOT)
+#define CREDITS_PAGE 113   /* CREDITS: its page */
+#define IS_STATS(r) ((r)->video >= STATS_VIEW && (r)->video <= CREDITS_PAGE)   /* (rows that turn a list: s_stats) */
 #define IS_CTRL(r) ((r)->video >= CTRL_PLAYER)
-enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_WHEEL, PAGES };   /* (savestates hold these) */
-static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_WHEEL, PAGE_MENU, PAGE_STATS, PAGE_CHEATS};
+enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_WHEEL, PAGE_CREDITS, PAGES };   /* (savestates hold these) */
+static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_WHEEL, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_CREDITS};
 #define IS_BUTTONS_PAGE(p) ((p) == PAGE_CONTROLS || (p) == PAGE_WHEEL)
 #define COOP "mega-man-6-usa.coop"
 
@@ -113,6 +115,7 @@ typedef struct {
 #define T PAGE_STATS, 
 #define H PAGE_CHEATS,
 #define F PAGE_WHEEL, 
+#define D PAGE_CREDITS,
 #define BUTTON(label, action) {C label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 #define FAVORITE(label, action) {F label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 
@@ -159,6 +162,7 @@ static const Row k_rows[] = {
     FAVORITE("UP", 13), FAVORITE("UP RIGHT", 14), FAVORITE("RIGHT", 15), FAVORITE("DOWN RIGHT", 16), FAVORITE("DOWN", 17),
     FAVORITE("DOWN LEFT", 18), FAVORITE("LEFT", 19), FAVORITE("UP LEFT", 20), FAVORITE("TOOL", 21), FAVORITE("BUSTER", 22),
     {H "ALL CHARACTERS", 0, CHEAT_PLAYERS, NULL, NULL, NULL, 2, 0, {0}, {"OFF", "ON"}},
+    {D "PAGE", 0, CREDITS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
 };
 #undef G
 #undef V
@@ -167,13 +171,14 @@ static const Row k_rows[] = {
 #undef T
 #undef H
 #undef F
+#undef D
 #undef BUTTON
 #undef FAVORITE
 #define OPTION_ROWS ((int)(sizeof k_rows / sizeof k_rows[0]))
 #define SHADER_DIR "assets/shaders/"
 #define MAX_PAGE_ROWS 16
 
-static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >"};
+static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >"};
 static const char *const k_cheat_help[] = {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."};
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
@@ -215,7 +220,7 @@ static int s_hold, s_unsaved;       /* red, green, blue: frames Left / Right is 
 static void theme_store(void) { if (s_unsaved) mm6_save_settings_store(); s_unsaved = 0; }
 static int s_value[OPTION_ROWS];   /* each row's value index, read back from the mod runtime */
 static uint8_t s_tile[128];        /* character -> tile ($00 blank) */
-static int s_stats[3];              /* STATS: the view, its page, the slot - 1 */
+static int s_stats[4];              /* STATS: the view, its page, the slot - 1; CREDITS: its page */
 enum { STATS_ROW = 12, STATS_LINES = 16 };
 static int stats_pages(void) { const int n = mm6_stats_rows(s_stats[0]); return n > STATS_LINES ? (n + STATS_LINES - 1) / STATS_LINES : 1; }
 static void stats_open(void) { mm6_stats_open(S.game ? 0 : s_stats[2] + 1); }
@@ -383,6 +388,40 @@ static void set_palette_row(uint8_t *nt, int row, int pal)
         int shift = ((row % 4) / 2) * 4 + ((col % 4) / 2) * 2;
         *a = (uint8_t)((*a & ~(3 << shift)) | (pal << shift));
     }
+}
+/* ---- credits --------------------------------------------------------------- */
+enum { CREDITS_ROW = 10, CREDITS_LINES = 9 };   /* (every other row, as the options) */
+static const struct { const char *what, *who; } k_credits[] = {
+#include "mm6_credits.inc"
+};
+static void put_centered(uint8_t *nt, int line, const char *s, int len, int pal)
+{
+    char text[33];
+    snprintf(text, sizeof text, "%.*s", len, s);
+    put_text(nt, CREDITS_ROW + 2 * line, (32 - (int)strlen(text)) / 2, text);
+    set_palette_row(nt, CREDITS_ROW + 2 * line, pal);
+}
+/* draws page `page` (nt NULL: nothing) and returns how many there are: what in blue, who below it, a line free */
+static int credits(uint8_t *nt, int page)
+{
+    int at = 0, line = 0;
+    for (int i = 0; i < (int)(sizeof k_credits / sizeof k_credits[0]); ++i) {
+        const char *who = k_credits[i].who;
+        int need = who ? 2 : 1;
+        for (const char *c = who; c && *c; ++c) need += *c == '\n';
+        if (line && line + need > CREDITS_LINES) { ++at; line = 0; }
+        if (nt && at == page) put_centered(nt, line, k_credits[i].what, 32, 2);
+        ++line;
+        while (who) {
+            const char *end = strchr(who, '\n');
+            if (line == CREDITS_LINES) { ++at; line = 0; }          /* (a list longer than a page) */
+            if (nt && at == page) put_centered(nt, line, who, end ? (int)(end - who) : 32, 0);
+            ++line;
+            who = end ? end + 1 : NULL;
+        }
+        ++line;
+    }
+    return at + 1;
 }
 /* ---- controller glyphs (CONTROLS page) ------------------------------------- *
  * A 16x16 picture: '.' clear, 'b' the button's body, 'r' its rim (and a pill's text), 's' the symbol.
@@ -639,9 +678,9 @@ static void draw(void)
         } else {
             const Row *r = &k_rows[i];
             put_text(nt, row, LABEL_COL + (r->sub ? 2 : 0), r->label);
-            if (r->video == THEME_RGB || r->video == STATS_PAGE) {
+            if (r->video == THEME_RGB || r->video == STATS_PAGE || r->video == CREDITS_PAGE) {
                 char n3[24];
-                if (r->video == STATS_PAGE) snprintf(n3, sizeof n3, "%d/%d", s_value[i] + 1, stats_pages());
+                if (r->video != THEME_RGB) snprintf(n3, sizeof n3, "%d/%d", s_value[i] + 1, r->video == STATS_PAGE ? stats_pages() : credits(NULL, 0));
                 else snprintf(n3, sizeof n3, "%d", s_value[i]);
                 put_text(nt, row, VALUE_COL, n3);
             } else if (r->video == STATS_SLOT && S.game) put_text(nt, row, VALUE_COL, "THIS GAME");
@@ -657,6 +696,7 @@ static void draw(void)
             put_text(nt, row, LABEL_COL, k_cheat_help[n]);
             set_palette_row(nt, row, 2);
         }
+    if (S.page == PAGE_CREDITS) credits(nt, s_stats[3]);
     if (S.page == PAGE_STATS) {
         const int rows = mm6_stats_rows(s_stats[0]);
         for (int n = 0; n < STATS_LINES; ++n) {
@@ -704,7 +744,7 @@ void mm6_options_show(void)
     index_pages();
     S.open = 1; S.slots = 0; S.game = 0; S.page = PAGE_GAMEPLAY; S.row = 1; S.msg_timer = 0; S.pending_row = -1;
     S.capture = 0; S.reread = 0;
-    s_stats[1] = 0; s_stats[2] = mm6_save_newest() - 1; stats_open();
+    s_stats[1] = s_stats[3] = 0; s_stats[2] = mm6_save_newest() - 1; stats_open();
     read_values();
     load_font(1);
     set_palette();
@@ -721,7 +761,7 @@ void mm6_options_show_game(void)
     index_pages();
     for (int i = 0; i < 256; ++i) S.oam[i] = R(0x0200 + i);
     S.open = 1; S.slots = 0; S.game = 1; S.page = PAGE_MENU; S.msg_timer = 0; S.pending_row = -1; S.capture = 0; S.reread = 0;
-    s_stats[1] = 0; stats_open();
+    s_stats[1] = s_stats[3] = 0; stats_open();
     S.held = 0xFF; S.sort = (uint8_t)mm6_weapons_menu_view(-1);
     S.row = 0; move(1);
     dark(); S.phase = 1;
@@ -933,10 +973,10 @@ void mm6_options_title_frame(uint8_t pressed)
     else if (i >= 0 && i < OPTION_ROWS && k_rows[i].video == THEME_RGB && row_live(i)) redraw |= theme_frame(&k_rows[i], pressed);
     else if (i >= 0 && i < OPTION_ROWS && IS_STATS(&k_rows[i])) {
         const Row *r = &k_rows[i];
-        const int w = r->video - STATS_VIEW, n = r->video == STATS_PAGE ? stats_pages() : r->count;
+        const int w = r->video - STATS_VIEW, n = r->video == STATS_PAGE ? stats_pages() : r->video == CREDITS_PAGE ? credits(NULL, 0) : r->count;
         if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_A) && row_live(i)) {
             s_stats[w] = (s_stats[w] + (pressed & PAD_LEFT ? n - 1 : 1)) % n;
-            if (r->video != STATS_PAGE) s_stats[1] = 0;
+            if (r->video == STATS_VIEW || r->video == STATS_SLOT) s_stats[1] = 0;
             if (r->video == STATS_SLOT) stats_open();
             read_values();
             W(0x00DC, SFX_CURSOR);
