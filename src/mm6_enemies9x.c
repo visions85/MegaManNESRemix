@@ -919,12 +919,14 @@ static int make_concrete(int s, int t, uint16_t ids[MAXID], int *nid)
  * placed anew. Their tiles are loaded as needed, like the enemies'. */
 static int s_late7;                                      /* [MM7] into the last room's list (e7_make) */
 /* A tile's number in its stage, 256 and on, is in the sprite's tile byte and in its attribute's bits 2-4, which the NES has no use for: 1792 of them. In
- * MM7's stages, where no picture is ever upside down, bit 7 is another: twice as many ($800-$8FF cannot be: bits 2-4 at 0 are a real tile number). */
+ * MM7's stages with more than that (Shade Man's, Wily 3: no picture is ever upside down there) bit 7 is another: twice as many ($800-$8FF cannot be: bits
+ * 2-4 at 0 are a real tile number). In the others it turns a sprite over, as ever (Turbo Man's hanging flames, the cockroaches on Junk Man's ceilings). */
+static int many_tiles(int s) { return is7(s) && (s_st[s].nvt > MAXV / 2 || s_st[s].nvt2 > MAXV / 2); }
 static unsigned most_tiles(int s) { return is7(s) ? MAXV : MAXV / 2; }
 static unsigned tile_num(unsigned i) { return 256 + i + (i >= MAXV / 2 ? 256 : 0); }
 static unsigned num_at(unsigned v) { return v - (v >= 0x900 ? 512 : 256); }   /* the way back */
 static uint8_t num_attr(unsigned v) { return (uint8_t)((v >> 8 & 7) << 2 | (v >> 11) << 7); }
-static unsigned attr_num(int s, int attr, int tile) { const unsigned h = (unsigned)attr >> 2 & 7; return h << 8 | (unsigned)tile | (h && attr & 0x80 && is7(s) ? 0x800u : 0); }
+static unsigned attr_num(int s, int attr, int tile) { const unsigned h = (unsigned)attr >> 2 & 7; return h << 8 | (unsigned)tile | (h && attr & 0x80 && many_tiles(s) ? 0x800u : 0); }
 static int place_tile(int s, int id)                     /* its number in the stage, -1 full */
 {
     uint16_t *vt = s_late7 ? s_st[s].vt2 : s_st[s].vt, *n = s_late7 ? &s_st[s].nvt2 : &s_st[s].nvt;

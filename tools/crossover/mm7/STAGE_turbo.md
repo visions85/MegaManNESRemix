@@ -81,6 +81,8 @@ charged 6**, Danger Wrap 1, Wild Coil 1 (there also: Super Arm 2). The other gam
 
 ## Different here, and why
 
+- **Gold.** The demake's $28 is a gold (232, 208, 32), the remix's $28 is lime: the beams (`own7_`) and the flames (`E7_COLS`, `E7_AS`; Wily 2's: `w2_colours7`) take $27.
+- **Upside down.** The hanging flames are the rising ones turned over (attribute bit 7). Only a stage with more than 1792 tiles uses that bit for its tile numbers (`many_tiles`).
 - **Sprites.** Truck Joe has some 50 of them: he is shown by turns (TWICE7). A flame of 64 px has 32; three at once are more than an NES has, so parts of them flicker, as does Turbo Man's wheel. With
   `--no-flicker on` all of it is whole. What the shaft's fires leave behind them, the fire blocks' windows, the signals, the wheels and the lion's face are background cells (E7_CELLS).
 - **The first Truck Joe** comes in from the edge of the screen: the demake pulls the camera back for him, MM6 cannot.

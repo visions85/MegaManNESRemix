@@ -28,6 +28,7 @@
 enum { PERSONAL_CAP=MM6_PERSONAL_CAP,PART_CAP=512 };
 typedef struct {uint8_t ram[PERSONAL_CAP],shared[1+MM6_WEAPONS_SHARED];} Player;
 enum { EXTRA=33 };
+enum { ACTORS_LAST=0x624 };                        /* MM6 has 29 tables of 23 actors, 3A0 to 624 */
 typedef struct {uint8_t ram[EXTRA],shared[1+MM6_WEAPONS_SHARED];} Extra;   /* the crossover weapons' energies */
 typedef struct {int16_t x,y;uint8_t owner,attr,colors[4],pixels[64];} Part;
 typedef struct {uint8_t valid,seat;uint16_t count,camera;Mm6ProtoBody body;Part parts[PART_CAP];} Picture;
@@ -104,7 +105,11 @@ static void addresses(void){
     if(s_count)return;
     /* Native Buster1..3, Beat4, hurt effect5 and friendly ricochets6/7.
      * Level actors8..21 and the director22 remain in the shared loop. */
-    for(int base=0x3A0;base<=0x63B;base+=23)for(int slot=0;slot<8;slot++)s_addr[s_count++]=(uint16_t)(base+slot);
+    for(int base=0x3A0;base<=ACTORS_LAST;base+=23)for(int slot=0;slot<8;slot++)s_addr[s_count++]=(uint16_t)(base+slot);
+    /* Not a table of the actors: 63B-642 are single bytes that both share, a Robot Master's number and counters (63D-641) and the boss bar's
+     * mark (642). They were swapped too until 2026-12-28, so the second player's turn saw no boss, and who took over
+     * the lead in a fight took the fight's bytes away. Their eight places stay, for the order in save states: the last address, set again below. */
+    for(int i=0;i<8;i++)s_addr[s_count++]=0x6FF;
     /* AA..AC are the one shared room director's pointer and parser cursor,
      * not player scratch. A mid-script leader transfer must retain them. */
     for(int a=0x94;a<=0xAE;a++)if(a!=0xA9 && (a<0xAA || a>0xAC))s_addr[s_count++]=(uint16_t)a;
@@ -138,7 +143,7 @@ static void put(Player *p,int a,int v){int i=s_index[a];if(i)p->ram[i-1]=(uint8_
 /* Shared actors retain their native coroutine, slots, RNG and one update.
  * Only the body they observe is selected; friendly actors/ammo stay owned. */
 static int target_field(int a){
-    return (a>=0x3A0 && a<=0x63B && (a-0x3A0)%23==0) ||
+    return (a>=0x3A0 && a<=ACTORS_LAST && (a-0x3A0)%23==0) ||
         (a>=0x94 && a<=0xAE && a!=0xA9 && (a<0xAA || a>0xAC)) ||
         a==0x22 || (a>=0x370 && a<=0x377) || a==0x69A || a==0x69B;
 }
@@ -324,7 +329,7 @@ static void start_arrival(int seat,int x,int y,int heal){
     if(weapon>9)weapon=0;                                 /* (a crossover weapon: he comes back with the buster) */
     /* The survivor supplies only a real standing body's native continuation.
      * HP, equipment and ammo belong to the returning personal record. */
-    for(int base=0x3A0;base<=0x63B;base+=23){put(p,base,R(base));for(int slot=1;slot<8;slot++)put(p,base+slot,0);}
+    for(int base=0x3A0;base<=ACTORS_LAST;base+=23){put(p,base,R(base));for(int slot=1;slot<8;slot++)put(p,base+slot,0);}
     for(int a=0x94;a<=0xAE;a++)if(a!=0xA9 && (a<0xAA || a>0xAC))put(p,a,R(a));
     put(p,0x3A0,4);put(p,0x3E5,heal?27:hp);put(p,0x9B,heal?0:form);put(p,0x699,heal?0:weapon);
     put(p,0x9C,fuel);put(p,0x98,0);put(p,0x9D,0);put(p,0xA0,0);put(p,0xA1,0);
@@ -628,9 +633,9 @@ static int source_begin(void){
     r.y=(uint8_t)id;if(ok)ok=cyc_mod_call(0x81A7,&r);
     uint8_t fields[30];int n=0;
     ok=ok && r.x==22 && R(0x3B6)==128 && R(0x412)==id;
-    if(ok)for(int base=0x3A0;base<=0x63B;base+=23)fields[n++]=R(base+22);
+    if(ok)for(int base=0x3A0;base<=ACTORS_LAST;base+=23)fields[n++]=R(base+22);
     cyc_mod_isolate_end();if(!ok)return 0;
-    n=0;for(int base=0x3A0;base<=0x63B;base+=23)P(base+22,fields[n++]);
+    n=0;for(int base=0x3A0;base<=ACTORS_LAST;base+=23)P(base+22,fields[n++]);
     promote(seat);C.source_regs=original;C.source_pending=1;C.source_handoffs[seat]++;
     P(0x56,0);P(0x57,page);P(0xF7,0);P(0x70,page*256>=camera?1:2);
     /* Handled RTS enters the original DC4E phase46 + DC66 loader on the
@@ -653,7 +658,7 @@ static void follow_room(void){
     Player *p=&C.player[C.anchor^1];
     /* The native controller's body/continuation follows the actual room
      * script. Health, weapon, ammo, form, palette and cursor stay personal. */
-    for(int base=0x3A0;base<=0x63B;base+=23)if(base!=0x3E5)put(p,base,R(base));
+    for(int base=0x3A0;base<=ACTORS_LAST;base+=23)if(base!=0x3E5)put(p,base,R(base));
     for(int a=0x94;a<=0xAE;a++)if(a!=0x9B && a!=0xA2 && a!=0xA9 && a!=0xAE)put(p,a,R(a));
     int x=(R(0x46F)<<8)|R(0x486),camera=(R(0x57)<<8)|R(0x56);
     /* Vertical arrivals may stand on a one-tile ledge or ladder. Retain

@@ -122,7 +122,7 @@ static int settings_apply(const char *value){
     s_applying=0;if(!ok)return 0;
     s_sealed=1;
     if(!c.independent)cyc_video_request_width(s_width);
-    return cyc_extra_scanlines()==(unsigned)c.lines;
+    return cyc_extra_scanlines()==mm6_host_lines(c.lines,c.coop);
 }
 static void settings_restore(void){
     s_sealed=0;mm6_save_room_end();
@@ -145,8 +145,8 @@ static int width_get(char *out,int cap){return snprintf(out,cap,"%d",s_sealed?s_
 static int width_offer(char *out,int cap){Mm6Settings c=offer();int w=c.independent || !c.wide?256:cyc_video_width();if(c.wide && !c.independent && w<=256)w=426;return snprintf(out,cap,"%d",w);}
 static int width_apply(const char *value){char *end;long n=strtol(value,&end,10);if(end==value || *end || n<256 || n>CYC_VIDEO_MAX_WIDTH || (n&1))return 0;preserve_offline();s_width=(int)n;return 1;}
 static int timing_get(char *out,int cap){return snprintf(out,cap,"%d:%u",(int)cyc_region(),cyc_extra_scanlines());}
-static int timing_offer(char *out,int cap){return snprintf(out,cap,"%d:%d",(int)cyc_region(),offer().lines);}
-static int timing_apply(const char *value){int region;unsigned lines;char tail;if(sscanf(value,"%d:%u%c",&region,&lines,&tail)!=2 || region!=(int)cyc_region() || (lines!=0 && lines!=262))return 0;preserve_offline();return cyc_set_extra_scanlines(lines);}
+static int timing_offer(char *out,int cap){Mm6Settings c=offer();return snprintf(out,cap,"%d:%u",(int)cyc_region(),mm6_host_lines(c.lines,c.coop));}
+static int timing_apply(const char *value){int region;unsigned lines;char tail;if(sscanf(value,"%d:%u%c",&region,&lines,&tail)!=2 || region!=(int)cyc_region() || (lines!=0 && lines!=MM6_COOP_LINES && lines!=262))return 0;preserve_offline();return cyc_set_extra_scanlines(lines);}
 /* What the peers' computers may hold differently, in the boot record (nes_netplay.h): "MM6N", 1; the optional files
  * accepted (Mega Man 9's and 10's: whole stages, enemies and screens) as their number and one hash with the cartridge's
  * own, all of which must be the same; the seed of the random picks (whose title, the Endless modes' order); the host's

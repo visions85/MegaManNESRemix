@@ -30,7 +30,14 @@ static int glows7(int i7, uint8_t v)                     /* picture colour v is 
     return 0;
 }
 /* a picture's colour as the stage keeps it: a cycle's as it is, else the NES colour, all blacks one */
-static uint8_t own7_(int i7, uint8_t v) { return glows7(i7, v) ? v : (v & 15) >= 13 ? 0x0F : i7 && (v & 0x3F) == 0x20 ? 0x30 : v & 0x3F; }   /* (two whites, one to the eye) */
+static uint8_t own7_(int i7, uint8_t v)
+{
+    if (glows7(i7, v)) return v;
+    if ((v & 15) >= 13) return 0x0F;
+    if (i7 && (v & 0x3F) == 0x20) return 0x30;           /* (two whites, one to the eye) */
+    if (i7 == 6 && (v & 0x3F) == 0x28) return 0x27;      /* Turbo Man's beams: gold there, the remix's $28 is lime (its $27 is that gold) */
+    return v & 0x3F;
+}
 static uint8_t own7(int i7, uint8_t v)
 {
     static uint8_t t[256]; static int of = -1;

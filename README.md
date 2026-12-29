@@ -54,6 +54,10 @@ games: you need your own copies.
     <td align="center"><img src="docs/images/boss-splash-woman.png" width="384" alt="Splash Woman sings and calls fish"><br>Splash Woman, Mega Man 9</td>
     <td align="center"><img src="docs/images/boss-strike-man.png" width="384" alt="Strike Man leaps at Mega Man in his stadium"><br>Strike Man, Mega Man 10</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-wily-machine-7.png" width="384" alt="Mega Man fires under Dr. Wily's walking skull machine"><br>Dr. Wily's machine, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-ned.png" width="384" alt="A giant demon head on rockets hovers over the floor"><br>Hannya Ned, Mega Man 7</td>
+  </tr>
 </table>
 
 <details>
@@ -73,6 +77,10 @@ games: you need your own copies.
     <td align="center"><img src="docs/images/boss-mothraya.png" width="384" alt="Mothraya hovers over Mega Man"><br>Mothraya, Mega Man 4</td>
     <td align="center"><img src="docs/images/boss-wily-machine-5.png" width="384" alt="Mega Man fires at Dr. Wily's machine"><br>Dr. Wily's machine, Mega Man 5</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-t-rex.png" width="384" alt="A giant robot dinosaur spits fire at Mega Man"><br>The T. rex in Slash Man's stage, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-shade-man.png" width="384" alt="Shade Man flies above Mega Man in his castle"><br>Shade Man, Mega Man 7</td>
+  </tr>
 </table>
 
 </details>
@@ -91,6 +99,10 @@ games: you need your own copies.
   <tr>
     <td align="center"><img src="docs/images/stage-splash-woman.png" width="384" alt="Splash Woman's stage"><br>Splash Woman's stage, Mega Man 9</td>
     <td align="center"><img src="docs/images/stage-nitro-man.png" width="384" alt="Nitro Man's stage"><br>Nitro Man's stage, Mega Man 10</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/stage-cloud-man.png" width="384" alt="Cloud Man's stage"><br>Cloud Man's stage, Mega Man 7</td>
+    <td align="center"><img src="docs/images/stage-turbo-man.png" width="384" alt="Mega Man on the truck in Turbo Man's stage"><br>Turbo Man's stage, Mega Man 7</td>
   </tr>
 </table>
 

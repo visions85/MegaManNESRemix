@@ -104,3 +104,9 @@ match, or a game after one) puts every module's record back to its beginning (`p
   A split is not always a forgotten variable: "correction LOST ... no snapshot reaches it any more" in the log means the history was too short (40 ticks;
   now 120, `NES_RB_SNAP_DEPTH`). Look for that line first. Real lines were never near it: 300 ms with 5 % loss stays in step (`RNET_SIM_JITTER_MS`, `RNET_SIM_LOSS_PCT`).
   A match without a window skips the random title and the slot screen: test those with one, the two started seconds apart.
+
+## Time and the boss's bytes (2026-12-28)
+- Two players' frames have 128 more lines of CPU time (`MM6_COOP_LINES`, `mm6_host_lines`; 262 with the slowdown option): both turns together ran out of time in about one boss-fight
+  frame of 500, and the next picture could be torn. Both computers of an online match agree on the number (`timing_offer`).
+- The actor tables end at `$624` (`ACTORS_LAST`). `$63B`-`$642` are single bytes both players share: the boss's number, its counters, the bar's mark. They were swapped as if each player
+  had his own, so the partner's turn saw no boss bar, and a leader's death lost it for good. In `addresses()` eight places stay empty for them, so that older states still fit.

@@ -242,7 +242,7 @@ static void w2_paint7(const W2Key7 *q)
 }
 static const uint8_t *w2_colours7(const W2Key7 *q)
 {
-    static const uint8_t fire[3] = {0x16, 0x28, 0x1B}, words[3] = {0x30, 0x30, 0x30};
+    static const uint8_t fire[3] = {0x16, 0x27, 0x1B}, words[3] = {0x30, 0x30, 0x30};
     return q->k[0] == W2K_FIRE ? fire : q->k[0] == W2K_WORDS ? words : w2_kame_colours7();
 }
 static int w2_row7(int s, int page) { int row = 3; while (row && mm6x9_row_own(s, page, row)) --row; return row; }   /* the colour row the page does not use */

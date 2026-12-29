@@ -1,5 +1,7 @@
 #pragma once
 #include <stdint.h>
+enum {MM6_COOP_LINES=128};                          /* (mm6_host.c: CPU time for the second player's turn) */
+unsigned mm6_host_lines(int slowdown,int coop);
 typedef struct {int coop,independent,roster,proto,mode,start,weapons,wide,flicker,lines,wait;} Mm6Settings;
 int mm6_net_locked(void);
 /* seconds of the clock, for a random pick; online the same on every peer, whenever it plays the frame again */

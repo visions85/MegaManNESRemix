@@ -211,7 +211,7 @@ static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int 
         static uint8_t also[128 * 128];                  /* its value in the other palette too, + 1 */
         for (int i = 0; i < w * h; ++i) {
             int c = px[i] == 255 ? -1 : (px[i] & 15) >= 13 ? 0x0F : (px[i] & 0x3F) == 0x20 ? 0x30 : px[i] & 0x3F;
-            for (unsigned k = 0; c >= 0 && k < sizeof k_as7 / sizeof k_as7[0]; ++k) if (k_as7[k].type == type && k_as7[k].from == (px[i] == 0x3D ? 0x3D : c)) { if (k_as7[k].to != k_as7[k].from) as[i] = (uint8_t)(c + 1); c = k_as7[k].to == 0xFF ? -1 : k_as7[k].to; break; }   /* ($3D, a light grey: black, but where it is named) */
+            for (unsigned k = 0; c >= 0 && k < sizeof k_as7 / sizeof k_as7[0]; ++k) if (k_as7[k].type == type && k_as7[k].from == (px[i] == 0x3D ? 0x3D : c)) { if (k_as7[k].to != k_as7[k].from && !(c == 0x28 && k_as7[k].to == 0x27)) as[i] = (uint8_t)(c + 1); c = k_as7[k].to == 0xFF ? -1 : k_as7[k].to; break; }   /* ($3D, a light grey: black, but where it is named; $28 as $27 is the same gold, not another colour: own7_) */
             int va = 0, vb = 0;
             for (int k = 0; c >= 0 && k < 3; ++k) { if (ca[k] == c) va = k + 1; if (cb && cb[k] == c) vb = k + 1; }
             if ((how7(type) & ONLY7) && (!va || c == 0x30)) { c = -1; va = 0; }

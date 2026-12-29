@@ -83,6 +83,10 @@ static size_t s_size;
 static FILE *s_log;
 static int s_wide,s_flicker;
 static unsigned s_lines;
+/* Lines of CPU time added to a frame (they are not seen): 262 with the slowdown option. A second player's turn is work MM6 never had: without
+ * room for it one frame in 500 of a boss fight came too late, and a boss drawn in the background was torn in it (64 lines: one in 5000; 96: none). */
+unsigned mm6_host_lines(int slowdown,int coop){return slowdown?(unsigned)slowdown:coop?MM6_COOP_LINES:0;}
+static bool budget(void){return cyc_set_extra_scanlines(mm6_host_lines((int)s_lines,s_coop));}
 static char s_aspect[16]="fit";
 static unsigned prg(unsigned bank,unsigned address) {
     size_t at=(size_t)bank*8192+(address&8191);
@@ -351,11 +355,11 @@ static void power(void *ctx) {
         s_cart=malloc(s_size);
         if(s_cart && cyc_mod_copy_cart_payload(s_cart,s_size)!=s_size){free(s_cart);s_cart=NULL;}
     }
-    if(!cyc_set_extra_scanlines(s_lines))fprintf(stderr,"[Mods] MM6 extra CPU budget is unavailable for this cartridge\n");
+    if(!budget())fprintf(stderr,"[Mods] MM6 extra CPU budget is unavailable for this cartridge\n");
 }
 void mm6_host_power_again(void){power(NULL);}
 uint32_t mm6_host_cart_hash(void){uint32_t h=2166136261u;for(size_t i=0;i<s_size;i++)h=(h^s_cart[i])*16777619u;return h;}
-static void state_loaded(void *ctx){(void)ctx;cyc_set_extra_scanlines(s_lines);}
+static void state_loaded(void *ctx){(void)ctx;budget();}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
@@ -388,7 +392,7 @@ static bool option(void *ctx,const char *name,const char *value) {
             s_roster=!strcmp(value,"protoman-megaman");
         }
         if(!mm6_proto_set(s_proto_on || s_coop,s_proto_mode,s_proto_start))return false;
-        mm6_coop_set(s_coop,s_roster);mm6_controls_refresh();return true;
+        mm6_coop_set(s_coop,s_roster);budget();mm6_controls_refresh();return true;
     }
     if(!strcmp(name,"--mm6-controls-log")){if(s_log)fclose(s_log);s_log=fopen(value,"w");return s_log!=NULL;}
     {const int files=mm6_files_option(name,value);if(files>=0)return files!=0;}   /* where the games are */
@@ -412,7 +416,7 @@ static bool option(void *ctx,const char *name,const char *value) {
     }
     if(!strcmp(name,"--slowdown-reduction")){
         if(strcmp(value,"on") && strcmp(value,"off"))return false;
-        s_lines=!strcmp(value,"on")?262:0;cyc_set_extra_scanlines(s_lines);return true;
+        s_lines=!strcmp(value,"on")?262:0;budget();return true;
     }
     if(!strcmp(name,"--protoman")) {
         if(strcmp(value,"on") && strcmp(value,"off"))return false;
@@ -448,7 +452,7 @@ static int set(const uint8_t *in,int len) {
     for(int i=0;i<2 && len;i++)memcpy(&s_players[i],in+i*(old?CONTROLS_V3:(int)sizeof(Controls)),old?CONTROLS_V3:sizeof(Controls));
     return 1;
 }
-static void reset(void){if(mm6_net_locked())return;enabled(0);s_coop=0;mm6_coop_set(0,s_roster);mm6_coop_wait_set(0);s_proto_on=0;mm6_proto_set(0,s_proto_mode,s_proto_start);s_flicker=0;mm6_view_no_flicker(0);s_lines=0;cyc_set_extra_scanlines(0);s_wide=0;mm6_view_wide(0,s_aspect);}
+static void reset(void){if(mm6_net_locked())return;enabled(0);s_coop=0;mm6_coop_set(0,s_roster);mm6_coop_wait_set(0);s_proto_on=0;mm6_proto_set(0,s_proto_mode,s_proto_start);s_flicker=0;mm6_view_no_flicker(0);s_lines=0;budget();s_wide=0;mm6_view_wide(0,s_aspect);}
 static void activate(void){enabled(1);}
 static void no_flicker(void){if(mm6_net_locked())return;s_flicker=1;mm6_view_no_flicker(1);}
 static int option_value(const char *package,const char *feature,const char *key,const char *wanted,const char *fallback){
@@ -467,7 +471,7 @@ static void coop_activate(void){
     mm6_coop_wait_set(option_value(id,"coop","wait-for-both","both","either"));
     mm6_proto_set(1,s_proto_mode,s_proto_start);mm6_coop_set(1,s_roster);
     int view=option_value(id,"coop","coop-view","split","shared")?1:option_value(id,"coop","coop-view","p1","shared")?2:option_value(id,"coop","coop-view","p2","shared")?3:0;
-    mm6_host_view_set(view);mm6_controls_refresh();
+    mm6_host_view_set(view);budget();mm6_controls_refresh();
 }
 /* Mega Man 6's projection on the engine's Widescreen mod (cyc_widescreen.h). */
 static void engine_widescreen(void *ctx,bool on,const char *aspect){
@@ -476,7 +480,7 @@ static void engine_widescreen(void *ctx,bool on,const char *aspect){
     snprintf(s_aspect,sizeof s_aspect,"%s",aspect?aspect:"fit");s_wide=1;mm6_view_wide(1,s_aspect);
 }
 static const CycWidescreen s_engine_widescreen={engine_widescreen,NULL};
-static void slowdown_activate(void){if(mm6_net_locked())return;s_lines=262;cyc_set_extra_scanlines(s_lines);}
+static void slowdown_activate(void){if(mm6_net_locked())return;s_lines=262;budget();}
 Mm6Settings mm6_host_settings(void){
     Mm6Settings c={s_coop,mm6_coop_independent(),s_roster,s_proto_on,s_proto_mode,s_proto_start,s_on,s_wide,s_flicker,(int)s_lines,mm6_coop_wait_both()};return c;
 }
