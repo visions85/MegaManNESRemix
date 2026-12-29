@@ -2301,7 +2301,20 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
   His colours are his body's: weapon, charge and fades follow. The ski's are the console's row 3.
 - With it: ski and rider were gone while the screen scrolled into a water room (about 120 frames, Mega Man too). The bit that hides MM6's sprite is cleared by his update,
   which stands in a scroll, and was then taken for MM6's blink (`s_drawn`).
-- Open: in split view Mega Man's ski is not drawn (panels draw the objects' list only); so it was before.
+- In split view Mega Man's ski was missing: issue 74, below.
+
+## Issues 67, 68, 70, 74, 75: Mega Man 5 (2026-12-29)
+- **67** Star Man's stage is made of MM6's water cells for MM5's low gravity only (`mm5_cell_type`). MM6's bubble (38:$89DC) and splash (38:$89BA) are not made
+  there (`mm6.water.bubble`, `mm6.water.splash`, two new hooks); every other water stage keeps them.
+- **68** In the pipe Proto Man and Bass show their own jump: `RIDE_PIPE` in `mm6_ski5_picture`, behind the background, turned as he is. The OAM keeps MM5's sprites.
+- **70** During the intro slot 8 holds MM6's object $93, so the boss's own AI, which puts a frame's tiles in where frames share places (`show_tiles`), does not run
+  yet. `intro_tiles` does it in the NMI (3E:$C02E), with the sprites: in the sprite pass before it, each change of pose had one garbled frame. All of MM5's
+  Robot Masters but Star Man were garbled; MM4's share no places.
+- **74** `panel_scene` drew the objects' list only. It now also draws the sprites that are nobody's (owner 255: the ski, the pipe) and no meter, in the console's order.
+- **75** Room changes in every MM5 stage, as MM4's (issue 55): the next room's record before the scroll ($F32D), the list's colour commands after it, as the
+  spawn engine that runs them (1B:$988A) is called in play only (1E:$DED1). With it: at the next change of Wave Man's stage the sky turned into green pipes.
+- Known, as before: in a fight, `show_tiles` runs a frame before the sprites are sent, so in the plain 4:3 picture as Mega Man a change of pose can show one garbled
+  frame where frames share places (Wave Man). The mod's own drawing (widescreen, no flicker, the other characters) keeps the tiles of the picture's start.
 
 ## Issues 54, 55, 64: Mega Man 4 (2026-12-29)
 - **54** The Wire lies in its room again (Dive Man's page 25, under the pit past the second Moby, page 18): `MM6_TANK_WIRE`, as the Balloon; Dive Man still

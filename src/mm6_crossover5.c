@@ -59,6 +59,7 @@
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "mod_savestate.h"
+#include "mm6_enemies_ai.h"   /* en_room_scroll */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -690,7 +691,16 @@ void mm6x5_frame(int k)
     int page = page_now(s);
     if (page < 0) return;
     const M4Layout *L = &s_lay[s];
-    int room = room_key(s, page);
+    /* A room change: MM5 loads the next room's record before the scroll ($F32D from 1E:CB8D), and its spawn engine (1B:988A), which
+     * runs the list's colour commands, is called in play only (1E:DED1): after it (issue 75; as MM4's, issue 55). MM6's page is the
+     * next one from the start of a scroll up or down, but sideways only at the end: the camera is on its way there. */
+    const int scroll = en_room_scroll();
+    int next = page;
+    if (scroll && s_rt.valid && s_rt.stage == s && R(0x56)) {
+        const int from = s_rt.cam_lo | s_rt.cam_hi << 8;
+        if (L->screen[page] * 256 + R(0x56) > from && page + 1 < L->pages && L->screen[page + 1] == L->screen[page] + 1) next = page + 1;
+    }
+    int room = room_key(s, next);
     int cam = (uint8_t)L->screen[page] * 256 + R(0x56);
     /* (re)start: MM6 loaded the stage palette over ours */
     if (!s_rt.valid || s_rt.stage != s || !pal_shown()) {
@@ -723,14 +733,14 @@ void mm6x5_frame(int k)
             if (p < page) commands_on(s, (uint8_t)L->screen[p], 0, 255);
         }
         commands_on(s, (uint8_t)L->screen[page], 0, R(0x56) + 255 > 255 ? 255 : R(0x56) + 255);
-        s_rt.room = (uint8_t)room;
+        s_rt.room = (uint8_t)room_key(s, page);
         s_rt.cam_lo = (uint8_t)cam; s_rt.cam_hi = (uint8_t)(cam >> 8);
         W(0x46, 1);
     }
     if (room != s_rt.room) { room_hook(s, room); s_rt.room = (uint8_t)room; }
     /* list commands: the right edge of the camera window passed them (forward) */
     int old = s_rt.cam_lo | s_rt.cam_hi << 8;
-    if (cam != old) {
+    if (cam != old && !scroll) {
         int e0 = old + 255, e1 = cam + 255;
         if (e1 - e0 > 256) {
             commands_on(s, cam >> 8, 0, (cam & 255) + 255 > 255 ? 255 : (cam & 255) + 255);   /* a jump (warp, room change) */

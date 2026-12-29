@@ -15,7 +15,9 @@
  * GAP frames after its last use, unless something else (a room's tile upload)
  * wrote it meanwhile; one that is written over all the time is given up for another.
  * [MM9], [MM10] and [MM7] stages give their enemies' tiles a place only when the sprites are sent (mm6_en9x_dma): that says which
- * places are on the screen, and leaves the ones taken here alone. State: savestate record "mm6.water". */
+ * places are on the screen, and leaves the ones taken here alone. State: savestate record "mm6.water".
+ * Star Man's stage (MM5) is no water: its cells are MM6's only for the low gravity (mm5_cell_type), and MM5 has neither
+ * bubbles nor a splash there (1B:96E5): 38:89DC, which makes the bubble, and 38:89BA, the splash, do nothing (issue 67). */
 #include "mm6_water.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
@@ -230,7 +232,13 @@ static int ss_set(const uint8_t *in, int len)
     return 1;
 }
 
-static const char *const k_hooks[] = {"mm6.water.pass", "mm6.water.obj", "mm6.water.done", "mm6.water.full"};
+static int on_make(uint16_t addr)
+{
+    (void)addr;
+    return !cyc_mod_isolated() && R(0x51) == 0 && mm6x_mm5_stage(mm6_crossover_current()) == 4;
+}
+
+static const char *const k_hooks[] = {"mm6.water.pass", "mm6.water.obj", "mm6.water.done", "mm6.water.full", "mm6.water.bubble", "mm6.water.splash"};
 void mm6_water_enable(int on)
 {
     s_on = on != 0;
@@ -244,6 +252,8 @@ void mm6_water_register(void)
     nes_mod_register_function_entry_plugin("mm6.water.obj", 0xE2A9, on_obj);
     nes_mod_register_function_entry_plugin("mm6.water.done", 0xE27A, on_done);
     nes_mod_register_function_entry_plugin("mm6.water.full", 0xE283, on_done);
+    nes_mod_register_function_entry_plugin("mm6.water.bubble", 0x89DC, on_make);
+    nes_mod_register_function_entry_plugin("mm6.water.splash", 0x89BA, on_make);
     nes_mod_register_savestate_hook("mm6.water", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.water", ss_valid);
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], 0);

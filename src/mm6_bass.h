@@ -12,6 +12,7 @@ int mm6_bass_no_story(void);                   /* ... and no Mega Man with him (
 int mm6_bass_guest(void);                      /* Proto Man or Bass plays: no story scenes, the overlay draws him */
 void mm6_bass_body(Mm6ProtoBody *b);
 const uint8_t *mm6_bass_picture(int frame);    /* MM6_BASS_W squared, 0 clear, else MM10's colour 1-15; facing left */
+int mm6_bass_jump_frame(void);                 /* the frame of his jump */
 uint32_t mm6_bass_color(int index);            /* his own colours */
 /* Treble Boost: weapon 17 (Rush Coil's) while he plays */
 enum { MM6_BASS_TREBLE = 17 };

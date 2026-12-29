@@ -1795,6 +1795,19 @@ addr = 0xE283
 length = 8
 crc32 = 0x5B8B7308
 
+# ... and none of them in Star Man's stage, whose water is only its low gravity
+[[mod_function_hook]]
+id = "mm6.water.bubble"
+addr = 0x89DC
+length = 8
+crc32 = 0xE0B46318
+
+[[mod_function_hook]]
+id = "mm6.water.splash"
+addr = 0x89BA
+length = 8
+crc32 = 0x27071BB3
+
 # [G1] MM5 player poses in scenes (src/mm6_pose5.c): MM5's player anim drawn at the object sprite pass
 [[mod_function_hook]]
 id = "mm6.pose5.draw"

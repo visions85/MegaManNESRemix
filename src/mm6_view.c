@@ -306,7 +306,18 @@ static void panel_scene(uint32_t *out,int seat){
     }
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,256,origin,&s_frame.body,s_behind);
+    /* sprites the mod put in beside MM6's objects (Mega Man on the jet ski, issue 74), in the console's order: see render_view */
+    const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0},late[64]={0};int last=-1;memset(s_allowed,0,sizeof s_allowed);
+    for(int slot=0;slot<64;slot++) {
+        int top=oam[slot*4]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
+        for(int y=top;y<top+height && y<240;y++)s_allowed[slot][y]=counts[y]++<8;
+        if(s_frame.owners[slot]!=255 && top<240)last=slot;
+    }
+    for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]==255 && oam[slot*4]<239 && mm6_hud_edge(oam+slot*4,512)<0 && !mm6_hud_native_part(oam+slot*4)){
+        late[slot]=last>=0 && slot>last;if(!late[slot])sprite(out,256,origin,slot,oam);
+    }
     mm6_sprites_draw(out,256,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,NULL,0);
+    for(int slot=0;slot<64;slot++)if(late[slot])sprite(out,256,origin,slot,oam);
     mm6_coop_draw(out,256,origin,s_opaque,s_claimed);mm6_hud_draw(out,256,240,seat);mm6_wheel_paint(out,256,origin,seat);s_panel_drawing=0;
 }
 static int s_paneled;                                          /* the picture is the two players' halves: each has its own wheel */
