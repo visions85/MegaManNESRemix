@@ -195,6 +195,7 @@ static void tsa_part(int k);
 int en5_flipped(void);
 static int s_pages[MM6X_STAGES];
 static void door_put(int k);
+static void own_restarts(int k);
 void mm6_crossover_frame(uint32_t frame)
 {
     /* QA: MM6_POS_LOG=1 prints the player each frame on a crossover stage (frame, x page:x,
@@ -232,13 +233,15 @@ void mm6_crossover_frame(uint32_t frame)
         if (mm6x_is_mm3x(s_current)) mm6_boss3w_frame(s_current);       /* [W3a] MM3 endgame bosses (RNG, lock, BG art) */
         if (mm6x_is_doc3(s_current)) mm6_boss3d_frame(s_current);        /* [D3] Doc Robots (exits, stars, wind) */
         if (mm6x_is_wily3(s_current)) mm6x4_layer_frame(s_current);      /* [W3a] the split layer the castle bosses ask for */
+        own_restarts(s_current);
         break;
     case 2:
         if (mm6x_is_wily2(s_current)) {
             mm4_beam(s_current);                        /* Wily: restarts on other pages */
             mm6_boss2w_frame(s_current);                /* [B] fortress bosses' BG art */
             mm6x4_layer_frame(s_current);               /* [B] the split layer they ask for */
-        }
+        } else mm4_beam(s_current);                     /* (issue 56) */
+        own_restarts(s_current);
         break;
     }
     mm6_wily2_frame();                                  /* Wily 5's capsules */
@@ -461,6 +464,35 @@ int mm6x_mm3_rooms_for(int k, int *first, int *last, int cap)   /* [S3] mm6_wily
     int n = s_mm3 && mm6x_mm3_stage(k) >= 0 ? mm3_rooms(k, r, 48) : 0;
     for (int i = 0; i < n && i < cap; ++i) { first[i] = r[i].first; last[i] = r[i].last; }
     return n;
+}
+/* The restart pages of MM2's stages and of MM3's Robot Masters, from the games' own lists (issue 56: a death went back to the start). Once he has
+ * been on one he starts there, as in the other games' stages here; MM2 and MM3 go by the screen he dies on.
+ *   MM2 (0F:476): screens $BB06 + slot in the stage's bank, slot 0 the start and 1-2 the restarts; a castle stage starts at slot 3 and has 4-5.
+ *     Wily 5 has rules of its own (mm6_wily2.c), Wily 6 no restart.
+ *   MM3 (handle_checkpoint): screens $AAF8 in the stage's bank, up to $FF. MM3's castle and Doc Robots: mm6_wily3.c. */
+static int mm2_restart_slot(int k, int page)             /* the slot that starts on MM6 page `page`, -1 none */
+{
+    const int s2 = mm6x_mm2_stage(k), first = s2 >= 8 ? 3 : 0;
+    if (s2 < 0 || !s_mm2 || k == MM6X_WILY5 || page <= 0) return -1;
+    const uint8_t *scr = mm2_at(mm2_bank(k), 0xBB06);
+    for (int i = first + 1; i < first + 3; ++i) if (scr[i] - scr[first] == page) return i;
+    return -1;
+}
+static int mm3_restart(int k, int page)
+{
+    if (k < 8 || k >= 16 || !s_mm3 || page <= 0) return 0;
+    const uint8_t *scr = mm3_at(mm3_tb(k), 0xAAF8);
+    for (int i = 0; i < 8 && scr[i] != 0xFF; ++i) if (scr[i] == page) return 1;
+    return 0;
+}
+static void own_restarts(int k)
+{
+    const int page = R(0x57);
+    if (cyc_mod_isolated() || R(0x51) != 0) return;
+    /* in play: a scroll object, or the player (MM6 types 3 / 4); not on the weapon-get screen */
+    if ((R(0x03A0 + 0x16) != 0x80 && R(0x03A0) != 0x03 && R(0x03A0) != 0x04) || R(0x0698)) return;
+    if (page >= s_pages[k] || R(0x0684) >= page || (mm2_restart_slot(k, page) < 0 && !mm3_restart(k, page))) return;
+    cyc_mod_poke(0x0684, (uint8_t)page); cyc_mod_poke(0x0685, 0); cyc_mod_poke(0x0686, 0);
 }
 static int mm3_sub(int k, int page, int x16, int y16)
 {
@@ -999,6 +1031,8 @@ static uint8_t mm3_beam_start_y(int k, int page)
  * player ended up inside the ledge and died). Otherwise MM6's stock value. */
 static uint8_t mm2_beam_start_y(int k, int page, uint8_t stock)
 {
+    const int slot = mm2_restart_slot(k, page);
+    if (slot >= 0) return (uint8_t)(((mm2_at(mm2_bank(k), 0xBB00)[slot] + 0x0C) & 0xF0) - 0x0B - 15);   /* MM2's own landing Y, past higher floors (Metal Man's belt) */
     for (int y16 = 6; y16 <= 7; ++y16)
         for (int x16 = 7; x16 <= 8; ++x16) {
             int t = cell_type(k, page, x16, y16);
@@ -1684,7 +1718,7 @@ static void mm4_beam(int k)
     int page = cyc_mod_peek(0x046F);
     if (page >= s_pages[k] || s_slot_val[k][33] == 0) return;
     uint8_t y = mm6x_is_x9(k) ? mm6x9_beam_y(mm6x_x9_stage(k), page, mm9_floor) :   /* [MM9] [MM10] */
-                mm6x_is_wily2(k) ? mm2_beam_start_y(k, page, s_slot_stock[33]) : mm6x_is_mm3x(k) ? mm3_beam_start_y(k, page) :
+                mm6x_mm2_stage(k) >= 0 ? mm2_beam_start_y(k, page, s_slot_stock[33]) : mm6x_is_mm3x(k) ? mm3_beam_start_y(k, page) :
                 mm6x_is_mm4x(k) ? mm6x4_beam_y(mm6x_mm4_stage(k), page, mm4_floor) :   /* [S4] */
                 mm6x_mm5_stage(k) >= 0 ? mm6x5_beam_y(mm6x_mm5_stage(k), page, mm5_floor) :   /* [S5] MM5, castle too */
                 k >= 32 ? mm6x1_beam_y(mm6x_mm1_stage(k), page, mm1_floor) :
