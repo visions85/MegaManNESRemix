@@ -3,7 +3,8 @@
  *
  * Only the background goes on, never a sprite: a figure would stand there twice. Line by line:
  *  - a line that scrolls goes on as the nametables have it (a landscape in an ending, the names under it);
- *  - a page's outermost column of tiles is repeated (more of them where the pattern is wider): stripes, walls, one colour;
+ *  - a page's outermost column of tiles is repeated (more of them where the pattern is wider): stripes, walls, one colour. What
+ *    has no more than a tile's height of lines there on the whole page is no pattern: a cursor, the tip of a figure;
  *  - in a scene the lines between two empty ones are one picture. Where its edges are plain they go on as a page's do; else it
  *    goes on from its other edge, if the two fit together, or mirrored. Words are not repeated, nor figures cut by the edges.
  * MM3's select page has a pattern of 5 x 4 tiles, which its portraits cut: it is put together from what is seen of it. MM7's is two blocks
@@ -17,7 +18,7 @@
 #include "cyc_ring.h"
 #include <string.h>
 
-enum { H = 240, PROBE = 128, STILL = 8, EDGE = 24 };
+enum { H = 240, PROBE = 128, STILL = 8, EDGE = 24, SMALL = 8 };
 
 /* ---- the nametables ---- */
 typedef struct { int tile, palette; } Cell;
@@ -183,6 +184,18 @@ static void ticker(int from, int to)
         for (int y = from; cut && y < to; ++y) s_black[y] |= (uint8_t)(1 << right);
     }
 }
+/* A figure that only just reaches a page's outermost column (the moon of MM6's title): black goes on, not its tip. */
+static void tips(const uint8_t *from_nt)
+{
+    for (int right = 0; right < 2; ++right) {
+        int n = 0;
+        for (int y = 0; y < H; ++y) n += !same(s_line[y] + (right ? 248 : 0), 8);
+        if (n > SMALL) continue;
+        for (int y = 0; n && y < H; ++y)
+            if (!same(s_line[y] + (right ? 248 : 0), 8) && !from_nt[y] && !(s_plain[y] >> right & 1) && s_line[y][right ? 255 : 0] == 0xFF000000u)
+                s_black[y] |= (uint8_t)(1 << right);
+    }
+}
 /* lines from..to of a scene are one picture: 0 its edges are plain, 1 it goes on from its other edge, 2 mirrored, 3 the same but
  * soon lost in the dark (nobody is to stand there twice) */
 static int joint(int from, int to)
@@ -212,7 +225,8 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
 {
     if (!out || !bg || width <= 256 || origin < 0 || origin + 256 > width) return;
     const int look3 = ppu && mm6_sellook_page() == 3 && pattern(), look7 = ppu && mm6_sellook_page() == MM6_MM7_PAGE;
-    uint8_t from_nt[H], how[H];
+    uint8_t from_nt[H], how[H], hides[H], empty[H];
+    int left_out = 0;
     memset(from_nt, 0, sizeof from_nt);
     memset(how, 0, sizeof how);
     for (int y = 0; y < H; ++y) {
@@ -220,10 +234,16 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
         memcpy(line, bg + y * 256, sizeof s_line[y]);
         const int moves = ppu && scrolls(y), hidden = ppu && (cyc_render_line_mask(y) & 10) == 8;
         const int known = (moves || hidden) && nt_line(y, line);
-        if (hidden) {
-            for (int x = 0; x < 8; ++x) line[x] = known ? nt_dot(y, x) : line[x + 8];
-            if (!moves && line[0] == 0xFF000000u && same(line, 8) && !(line[8] == line[0] && same(line + 8, 8)))
-                memcpy(line, line + 8, 8 * sizeof *line);      /* (a page may have left it empty: MM5's select) */
+        if (hidden) for (int x = 0; x < 8; ++x) line[x] = known ? nt_dot(y, x) : line[x + 8];
+        hides[y] = (uint8_t)hidden;
+        empty[y] = (uint8_t)(hidden && !moves && line[0] == 0xFF000000u && same(line, 8) && !(line[8] == line[0] && same(line + 8, 8)));
+        left_out += empty[y];
+        from_nt[y] = (uint8_t)(moves && known);
+    }
+    for (int y = 0; y < H; ++y) {
+        uint32_t *line = s_line[y];
+        if (hides[y]) {
+            if (empty[y] && left_out > SMALL) memcpy(line, line + 8, 8 * sizeof *line);      /* (a page may have left it empty: MM5's select; not beside a cursor) */
             for (int x = 0; x < 8; ++x) {                      /* (a sprite may stand over it) */
                 uint32_t *o = out + y * width + origin + x;
                 const int b7 = mm6_intro9_beside7(x, y);      /* (its boss comes in over these columns: his black too) */
@@ -231,7 +251,6 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
                 else if (*o == 0xFF000000u || *o == bg[y * 256 + x]) *o = line[x];
             }
         }
-        from_nt[y] = (uint8_t)(moves && known);
         s_solid[y] = (uint8_t)(same(line, PROBE) && same(line + 256 - PROBE, PROBE));
         s_plain[y] = s_black[y] = 0;
     }
@@ -245,6 +264,7 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
         }
         y = to;
     }
+    if (kind == MM6_SIDES_PAGE) tips(from_nt);
     if (ppu && machine()) {
         for (int y = 0; y < H; ++y) for (int x = -origin; x < width - origin; ++x) {
             if (x == 0) x = 256;
