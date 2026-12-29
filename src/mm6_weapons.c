@@ -406,6 +406,9 @@ int wpn_spawn(int k, int kind, int x, int y, int right, uint8_t shot, int hitbox
 }
 int wpn_solid(int x, int y)
 {
+    /* the weapon-get demo has no stage: no walls, and the ground is where he stands. The stage left behind is not seen there: a
+     * Hyper Bomb fell out of MM2's picture and lay in the narrow box below it (issue 52) */
+    if (R(W_GET)) return y >= R(0x04CB) + 12;
     int stage = mm6_crossover_current();
     if (stage >= 0 && R(0x51) == 0) {
         int t = mm6_crossover_mm2_tile(stage, x, y);

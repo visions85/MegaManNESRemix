@@ -101,6 +101,8 @@ void mm6_view_ride(const Mm6ProtoBody *b,int from,int to){
     for(int at=from;at<to;at+=4)put(at/4);
     s_build.owner=owner;
 }
+/* a weapon-get demo moves the sprites after the pass (mm6_wget.c): they stay their owners' */
+void mm6_view_part_moved(int slot){if(s_put[slot][4]){s_put[slot][0]=cyc_mod_peek((uint16_t)(0x200+slot*4));s_put[slot][3]=cyc_mod_peek((uint16_t)(0x203+slot*4));}}
 /* The mod changes the OAM after MM6's pass as well: a place that has another sprite by now (a boss's flames, over an object's
  * that had no room) is not its owner's. */
 static void taken(void){
@@ -495,12 +497,19 @@ static int items(void){
     for(int slot=0;slot<64;slot++)if(mm6_sprites_item(s_frame.owners[slot],oam+slot*4,hues))return 1;
     return 0;
 }
+/* a weapon-get demo's last picture: his sprites are there, he is not (mm6_wget.c) */
+static int held(void){
+    if(!s_enabled || !s_frame.valid || s_frame.body.active!=1 || !mm6_wget_held())return 0;
+    const uint8_t *oam=cyc_render_oam();
+    for(int i=0;i<64;i++)if(s_frame.owners[i]==0 && oam[i*4]<239)return 1;
+    return 0;
+}
 static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *native,void *ctx) {
     (void)ctx;
     if(mm6_menu_draw(out,W,H,native)){s_whole=mm6_coop_independent();return 1;}
     if(screen_pieces(out,W,H,native_x0) || beams(out,W,H,native_x0,native))return 1;
     /* no player: a stage all the same, before he comes in and after he is gone (its sprites are the console's then), or a screen */
-    const int away=cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2);
+    const int away=!held() && (cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2) || mm6_wget_hidden());
     Mm6TallView tall;const int high=mm6_tall_view(&tall) && W>=256 && W<=864 && H==240,turning=!high && W>=256 && W<=864 && H==240 && mm6_world_turning();   /* [MM7] a room higher than the picture: its background is always drawn here */
     s_away=away && !mm6_coop_enabled() && mm6_world_here() && (high || items());
     if(away && !s_away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);

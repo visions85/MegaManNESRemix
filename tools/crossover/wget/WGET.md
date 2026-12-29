@@ -30,7 +30,10 @@ MM6's own screen (3B:BD1B) always runs. When another game's look is picked, MM6'
      - its CHR goes into the BG half (by PPUCTRL bit 3);
      - its nametable goes into the page MM6 shows;
      - its BG colours go into `$0360-$036F`. `$46` is raised only when a colour changes: MM6's NMI sends no graphics in a frame with a palette upload.
-   - MM6's sprites are moved by dx/dy. They are hidden until Mega Man is placed (the wait from BE5D).
+   - MM6's sprites are moved by dx/dy. They are hidden until Mega Man is placed (the wait from BE5D) and his colours begin to fade in: MM6 leaves him black for 30 frames, which shows on MM5's green and MM9's blue.
+   - A sprite is moved only once (`S.put`). MM6 makes no sprite pass while it waits (about 80 frames after the last shot) or in a slow frame. Moved again each time, he and his shot flew off to the upper left (issue 61).
+   - A moved sprite stays its owner's (`mm6_view_part_moved`), or Proto Man and Bass are not drawn in his place (issue 66). They also stay for the last picture, when MM6 has taken him off its list (`mm6_wget_held`), on MM6's own screen too.
+   - The weapons see no walls, and a floor where he stands (`wpn_solid` while `$0698` is set), not the stage left behind (issue 52: the Hyper Bomb lay in the box below MM2's picture; Water Wave did not fire at all).
    - MM6's demo loop and its fade (CA3D, `$48`) then run as normal, and the fade darkens the backdrop.
 7. **Done.** The password/next screen (F2B4, `mm6_save.c`) calls `mm6_wget_done()`.
 
@@ -80,4 +83,4 @@ MM4 notes:
   - MM6's demo replaces MM9's own demo, which starts at MM9 frame 419.
   - The boss intro shares its picture code (`mm6_intro9_picture/cut`). It was checked pixel-identical to main over Concrete Man's intro.
 
-Proto Man: `w->proto` is `mm6_char_proto()` (main's Proto Man, merged here). Every look shows his colours on the big picture until the flash, checked with `proto.route` (SELECT on the centre icon at 1470). MM6's demo still draws the demo sprite in Mega Man's shape, as on MM6's own screen in main.
+Proto Man: `w->proto` is `mm6_char_proto()` (main's Proto Man, merged here). Every look shows his colours on the big picture until the flash, checked with `proto.route` (SELECT on the centre icon at 1470). The demo draws him or Bass too, on every look and on MM6's own screen.
