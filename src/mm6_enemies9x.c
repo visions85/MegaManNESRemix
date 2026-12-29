@@ -708,6 +708,7 @@ enum { EB_X = 64, EB_Y = 72, EB_W = 104, EB_H = 80, EF_BEAM = 0, EF_BALL = 3, EF
 static uint8_t s_ele_body[12][EB_H][EB_W];               /* 0 nothing, 1-3 colours 9-11; [y + EB_Y][x + EB_X] */
 static struct { uint16_t ids[8][MAXID]; int n[8], off[8], base; } s_ele[2];   /* [0] T_ELE, [1] T_ELE_B */
 static int s_left = EB_X, s_up = EB_Y;                                  /* columns / rows of the canvas before the origin */
+static int s_free, s_under;                              /* of what layout_put drew: rows of the canvas free above it, rows of it lost below the canvas */
 /* a picture of a set, its origin at x0, y0, over what is in c (cw x ch): MM9's 16 colours, 0 nothing */
 static int layout_put(unsigned set, unsigned frame, uint8_t *c, int cw, int ch, int x0, int y0)
 {
@@ -728,6 +729,8 @@ static int layout_put(unsigned set, unsigned frame, uint8_t *c, int cw, int ch, 
                 const uint8_t *t = f + 20 + (be16(sp) + (unsigned)(y / 8 * (w / 8) + x / 8)) * 32u;
                 int v = t[y % 8 * 4 + x % 8 / 2] >> (x & 1 ? 4 : 0) & 15;
                 int X = (int8_t)sp[4] + (sp[2] & 0x80 ? w - 1 - x : x) + x0, Y = (int8_t)sp[5] + (sp[2] & 0x40 ? h - 1 - y : y) + y0;
+                if (v && Y < s_free) s_free = Y;
+                if (v && Y - ch >= s_under) s_under = Y - ch + 1;
                 if (v && X >= 0 && X < cw && Y >= 0 && Y < ch) c[Y * cw + X] = (uint8_t)v;
             }
     }
@@ -856,7 +859,10 @@ static int make_concrete(int s, int t, uint16_t ids[MAXID], int *nid)
         int body = i < CF_BODY;
         uint16_t *to = body ? s_con.ids[i] : ids;
         int *n = body ? &s_con.n[i] : nid;
+        s_free = EB_H; s_under = 0;
         if (!layout_canvas(k_type[t].set, (unsigned)i, c)) return 0;
+        const int by = s_under < s_free ? s_under : s_free;      /* (as in make_master: the block reaches below the canvas) */
+        if (by > 0) { s_up = EB_Y - by; const int ok = layout_canvas(k_type[t].set, (unsigned)i, c); s_up = EB_Y; if (!ok) return 0; }
         for (int y = 0; y < EB_H; ++y)                   /* to colours 9-11 (row 2) and 13-15 (row 3) */
             for (int x = 0; x < EB_W; ++x) {
                 int v = c[y][x], g = (v - 1) >> 2, k = ((v - 1) & 3) + 1;
@@ -889,7 +895,7 @@ static int make_concrete(int s, int t, uint16_t ids[MAXID], int *nid)
                     if (j == MAXID) return 0;
                     if (j == *n) to[(*n)++] = (uint16_t)id;
                     Mm2Spr *o = &s_spr[s_ns++];
-                    o->x = (int8_t)(tx - EB_X); o->y = (int8_t)(ty - EB_Y - (body ? k_type[t].cy : 0));
+                    o->x = (int8_t)(tx - EB_X); o->y = (int8_t)(ty - EB_Y + (by > 0 ? by : 0) - (body ? k_type[t].cy : 0));
                     o->chr = (uint8_t)j; o->attr = (uint8_t)g; fr->n++;
                 }
     }
@@ -981,8 +987,17 @@ static int make_master(int s, int t)
         Mm2Frame *fr = &s_frame[s_nf++];
         fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
         if (i < 32 && k_master[b].unused >> i & 1) continue;
-        s_up = k_master[b].up;
-        int ok = machine ? machine_canvas10(i, raw) : bdevil ? block_canvas10(i, raw) : solar ? solar_canvas10(i, raw) : capsule ? capsule_canvas10(i, raw) : dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw), least = 1 << 30, gy[4] = {0};
+        /* (most of his pictures stand on the origin, what he throws lies round it: one that reaches below the canvas moves up in it. It lost
+         * its lower rows until 0.99.3: Galaxy Man's open hole, Blade Man's blades, Tornado Man's tornadoes, the stone head: issue 51) */
+        int up = k_master[b].up, ok = 0, least = 1 << 30, gy[4] = {0};
+        for (int again = 0; again < 2; ++again) {
+            s_up = up; s_free = EB_H; s_under = 0;
+            ok = machine ? machine_canvas10(i, raw) : bdevil ? block_canvas10(i, raw) : solar ? solar_canvas10(i, raw) : capsule ? capsule_canvas10(i, raw) : dragon ? dragon_canvas(i, raw) : wily ? wily_canvas(i, raw) : fake && i == FAKE_SHOT ? layout_canvas(0, 25, raw) : layout_canvas(k_type[t].set, !twin ? i : i < 9 ? 90 + i : 9 + i, raw);
+            const int by = s_under < s_free ? s_under : s_free;
+            if (!ok || by <= 0) break;
+            if (getenv("MM6X_DEBUG") && !again) fprintf(stderr, "[enemies9x] %s picture %u: %d rows below the canvas, %d free above\n", k_type[t].name, i, s_under, s_free);
+            up -= by;
+        }
         if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
         s_up = EB_Y;
         if (!ok) return 0;
@@ -1015,7 +1030,7 @@ static int make_master(int s, int t)
         }
         known[b][i].raw = h; known[b][i].way = (int8_t)won;
         for (int g = 0; g < 4; ++g) known[b][i].gy[g] = (int8_t)gy[g];
-        const int dy = k_master[b].up + (i >= 32 || k_type[t].free >> i & 1 ? 0 : k_type[t].cy);
+        const int dy = up + (i >= 32 || k_type[t].free >> i & 1 ? 0 : k_type[t].cy);
         for (int g = 1; g < 4; ++g)
             for (int ty = -gy[g]; ty < EB_H; ty += 8)
                 for (int tx = con_next(best_c, g, ty, 0); tx >= 0; tx = con_next(best_c, g, ty, tx + 8)) {

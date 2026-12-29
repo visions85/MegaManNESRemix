@@ -307,9 +307,10 @@ void mm6_sellook_frame_end(void)
         if (L.choosing == C_NONE && L.t && cell != L.last_cell && L.up == L.last_page) sfx(L.up, lk->move_sfx);
         if (s_pic.arrow_tile) {                          /* the page arrows (the pages wrap: both always) */
             const int nudge = (R(0xF3) >> 4) & 1;
+            const uint8_t y = (uint8_t)((s_pic.arrow_y ? s_pic.arrow_y : 16) - 1);
             uint8_t *o = oam + 4 * n;
-            o[0] = 15; o[1] = s_pic.arrow_tile; o[2] = s_pic.arrow_attr; o[3] = (uint8_t)(64 - nudge);
-            o[4] = 15; o[5] = (uint8_t)(s_pic.arrow_tile + 1); o[6] = s_pic.arrow_attr; o[7] = (uint8_t)(184 + nudge);
+            o[0] = y; o[1] = s_pic.arrow_tile; o[2] = s_pic.arrow_attr; o[3] = (uint8_t)(64 - nudge);
+            o[4] = y; o[5] = (uint8_t)(s_pic.arrow_tile + 1); o[6] = s_pic.arrow_attr; o[7] = (uint8_t)(184 + nudge);
             n += 2;
         }
     }

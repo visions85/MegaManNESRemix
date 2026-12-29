@@ -1113,14 +1113,26 @@ static void mm2_pal_anim(int stage)
     if (change) W(0x46, 1);
 }
 
+/* in play: a scroll object is loaded, or slot 0 is the player (a respawn in
+ * the middle of a room has no scroll object; the boss intro uses slot 0) */
+static int in_play(void) { return R(O_TYPE + SCROLL_SLOT) == 0x80 || R(O_TYPE + 0) == 0x03 || R(O_TYPE + 0) == 0x04; }
+int mm6_enemies_backdrop(void) { return stage_now() >= 0 && in_play() ? R(0x0360) : -1; }
+/* 3E:CA32, the end of MM6's palette packets (C9EF): Mega Man's own bring MM6's black backdrop with them (sprite colour 0, see on_frame).
+ * He loads one when he lets go of a charged shot, after on_frame: a sky was black for that frame (issue 53). Only here: what a boss
+ * writes there himself (Bright Man's strobe) stays. */
+static int on_packet(uint16_t addr)
+{
+    (void)addr;
+    const int c = cyc_mod_isolated() ? -1 : mm6_enemies_backdrop();
+    if (c >= 0) W(0x0370, c);
+    return 0;
+}
 static int on_frame(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now();
     if (stage < 0 || cyc_mod_isolated()) return 0;
-    /* in play: a scroll object is loaded, or slot 0 is the player (a respawn in
-     * the middle of a room has no scroll object; the boss intro uses slot 0) */
-    if (R(O_TYPE + SCROLL_SLOT) != 0x80 && R(O_TYPE + 0) != 0x03 && R(O_TYPE + 0) != 0x04) return 0;
+    if (!in_play()) return 0;
     /* $3F10 mirrors the backdrop $3F00 and MM6 writes it last: keep sprite colour 0
      * equal to the stage's backdrop (MM2 skies are not black) */
     if (R(0x0370) != R(0x0360)) { W(0x0370, R(0x0360)); W(0x46, 1); }
@@ -2926,6 +2938,7 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.oneway", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.hurt", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.own-box", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.backdrop", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.shield", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.ai", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.chr", on);
@@ -2986,6 +2999,7 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.frame", 0xE41C, on_frame);
     nes_mod_register_function_entry_plugin("mm6.enemy.reset", 0xCE4A, on_stage_reset);
     nes_mod_register_function_entry_plugin("mm6.enemy.own-box", 0x8EDF, on_own_box);
+    nes_mod_register_function_entry_plugin("mm6.enemy.backdrop", 0xCA32, on_packet);
     nes_mod_register_function_entry_plugin("mm6.enemy.oneway", 0x8F96, on_platform);
     nes_mod_register_function_entry_plugin("mm6.enemy.hurt", 0x8F80, on_hurt);
     nes_mod_register_function_entry_plugin("mm6.enemy.shield", 0x90BC, on_shield);

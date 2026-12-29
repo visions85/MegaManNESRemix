@@ -34,6 +34,7 @@ typedef struct {
     uint8_t ctrl;               /* PPUCTRL bits 3-4: $08 sprites at $1000 (BG $0000), $10 BG at $1000 */
     uint8_t arrow_tile, arrow_attr;   /* two sprite tiles for the page arrows (the host draws them), their palette */
     uint8_t arrow_fg, arrow_shadow;   /* the arrow's colour (1-3) and its shadow's down-right (0 none) */
+    uint8_t arrow_y;            /* the line the arrows begin on, the title's (0: line 16) */
     uint8_t black;              /* a BG tile all colour 0 (the remix's boxes, MM9's version menu) */
     uint8_t dirty;              /* the look changed nt: the host uploads it again */
     uint8_t font[128];          /* ASCII -> BG tile (0 = none): the remix's text in the game's letters */

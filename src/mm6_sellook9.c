@@ -16,9 +16,9 @@
  *   (MM9 draws them as sprites over the frame) is sprites too.
  * - The centre (Mega Man's face looking toward the cursor, MM9's 9 faces; the W once the eight are beaten) is 16 BG
  *   tiles of palette 0 rewritten when it changes, its skin a sprite overlay.
- * - The title row: MM9 has no title at the top; its own title text is the bar's STAGE [shop box] SELECT, which reads
- *   MEGA MAN [shop box] 9 here in the bar's letters (font_pal.bin's, as MM9's); with Proto Man (MM9's map 1, no shop
- *   box) the one bar reads MEGA MAN 9. (MEGA MAN 9 is too wide for the left bar's 80 seen pixels.)
+ * - The title row: MM9 has no title at the top. Ours stands there as on every other page: MEGA MAN 9 between the arrows, white on
+ *   the blue in the bar's letters (font_pal.bin's). The bar keeps MM9's own STAGE [shop box] SELECT. (Until 0.99.3 the bar read
+ *   MEGA MAN [shop box] 9 and the top was empty: issue 58.)
  * - The cursor: MM9's four white dots on the frame's bolts, 8 frames on, 8 off (the counter is not reset on a move).
  * - Beaten: the portrait is hidden, the frame empty and black, the name stays. All eight beaten: the backdrop flashes
  *   white 4 times in 64 frames when the page opens, then the centre is the W.
@@ -59,8 +59,8 @@ enum { C_BLANK = 9, C_W = 10, CONTENTS = 11 };                         /* centre
 /* the other faces of the set: Proto Man's and the glint on his visor after a move, Mega Man's without his helmet, [MM10] Bass's; the nine
  * in M_FACE's order; their colour rows ([MM10] bytes at $80679CBC; MM9's set is the same, without Bass) */
 enum { M_PROTO = 0x15, M_HAIR = 0x16, M_GLINT = 0x1F, M_BASS = 0x20, PROTO_ROW = 0, BASS_ROW = 6 };
-enum { TITLE_LINE = 12,                                               /* [MM10] its top bar's black inside: lines 12-19 (STAGE SELECT there) */
-       BAR_LINE = 205, ENTRY_FLASH = 64, CHOOSE_FLASH = 48, FADE = 16, MAX_OVER = 96 };
+enum { TITLE_LINE = SL10 ? 12 : 16,                                   /* [MM10] its top bar's black inside: lines 12-19 (STAGE SELECT there) */
+       ENTRY_FLASH = 64, CHOOSE_FLASH = 48, FADE = 16, MAX_OVER = 96 };
 /* motion 1-8 of set 3: the cell it is drawn in and the set's colour row (DOL $80280760 / $80280790 as SELECT_MM9.md reads them) */
 #if SL10   /* [MM10] motion 1-8 = Blade, Pump, Chill, Commando, Sheep, Strike, Nitro, Solar ($802F96A4); rows $802F96B0; cells from $80313C54/60 */
 static const struct { uint8_t cell, row; } k_portrait[8] = {{0, 2}, {8, 3}, {3, 3}, {5, 4}, {2, 1}, {7, 4}, {6, 1}, {1, 2}};
@@ -528,7 +528,7 @@ static struct { uint8_t on, motion, row; int tick; } s_face;     /* the centre's
 /* mm6_selkeep.from: since when Proto Man's visor glints */
 static int contents(const SelState *s, int cell, uint32_t t);
 static int bg_index(int c) { return c == 1 ? 1 : c == 2 ? 2 : c == 4 ? 3 : 0; }   /* MM9's map colours in palette 0 */
-static void bar_text(uint8_t (*dot)[256], int centre, const char *s)   /* the bar's letters: white, font_pal.bin's, on its black band */
+static void title_text(uint8_t (*dot)[256], int centre, const char *s)   /* font_pal.bin's letters, white */
 {
     static const char k_glyphs[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const int len = (int)strlen(s), x0 = centre - len * 4;
@@ -537,7 +537,7 @@ static void bar_text(uint8_t (*dot)[256], int centre, const char *s)   /* the ba
         const uint8_t *g = s[i] != ' ' && at ? font_glyph(1 + (int)(at - k_glyphs)) : NULL;
         for (int y = 1; g && y < 8; ++y)
             for (int x = 0; x < 8; ++x)
-                if (g[y] >> x & 1 && x0 + 8 * i + x >= 0 && x0 + 8 * i + x < 256) dot[(SL10 ? TITLE_LINE : BAR_LINE + TOP) - 1 + y][x0 + 8 * i + x] = 3;
+                if (g[y] >> x & 1 && x0 + 8 * i + x >= 0 && x0 + 8 * i + x < 256) dot[TITLE_LINE - 1 + y][x0 + 8 * i + x] = 3;
     }
 }
 static int glyph_of(char c)
@@ -571,16 +571,7 @@ static int build(SelPic *p, const SelState *st)
     const uint8_t *map = s_map[s_map_shop ? 0 : 1];
     for (int y = 0; y < 240; ++y)                              /* (MM9: lines 0-15 repeat its row 0; [MM10] 224-239 its last row) */
         for (int x = 0; x < 256; ++x) dot[y][x] = (uint8_t)bg_index(map_px(map, x, SL10 ? (y < 224 ? y : 216 + (y & 7)) : y < TOP ? y & 7 : y - TOP));
-#if SL10
-    bar_text(dot, 128, "MEGA MAN 10");                         /* [MM10] in its top bar, where it writes STAGE SELECT (a sprite) */
-#else
-    /* the title: the bar's text (lines 205-211 of MM9) becomes MEGA MAN 9 [SELECT] */
-    for (int y = BAR_LINE; y < BAR_LINE + 7; ++y)
-        for (int x = 0; x < 256; ++x)
-            if (dot[y + TOP][x] == 3 && (!s_map_shop || x < 88 || x >= 168)) dot[y + TOP][x] = 0;
-    if (s_map_shop) { bar_text(dot, 48, "MEGA MAN"); bar_text(dot, 208, "9"); }   /* (STAGE [shop] SELECT) */
-    else bar_text(dot, 128, "MEGA MAN 9");                     /* (STAGE SELECT) */
-#endif
+    title_text(dot, 128, SL10 ? "MEGA MAN 10" : "MEGA MAN 9");   /* [MM10] in its top bar, where it writes STAGE SELECT (a sprite) */
     /* the portraits */
     for (int i = 0; i < 8; ++i) {
         const int c = k_portrait[i].cell;
@@ -631,7 +622,8 @@ static int build(SelPic *p, const SelState *st)
     for (int k = 0; k < 3; ++k) { p->pal[4 + 4 * k] = BLACK; memcpy(p->pal + 5 + 4 * k, F.bg[k], 3); }
     for (int k = 0; k < 4; ++k) { p->pal[16 + 4 * k] = BLACK; memcpy(p->pal + 17 + 4 * k, F.spr[k], 3); }
     p->ctrl = 0x08;
-    p->arrow_tile = S_ARROW; p->arrow_attr = 0; p->arrow_fg = 1; p->arrow_shadow = 0;   /* white, on the plain blue */
+    p->arrow_tile = S_ARROW; p->arrow_attr = 0; p->arrow_fg = 1; p->arrow_shadow = 0;   /* white, on the plain blue ([MM10] the bar's black) */
+    p->arrow_y = TITLE_LINE;
     p->black = 0; p->blank = 0;
     p->icon_x = 112; p->icon_y = 96;
     if (dbg()) fprintf(stderr, TAG " build: map %d, %d BG tiles for the picture (%d lost), %d with the letters\n", s_map_shop ? 0 : 1, picture, lost, n);

@@ -12,6 +12,7 @@
 #include "mm6_sprites.h"
 #include "mm6_wide.h"
 #include "mm6_coop.h"
+#include "mm6_enemies.h"
 #include "mm6_charge.h"
 #include "mm6_net.h"
 #include "mm6_menu.h"
@@ -148,6 +149,7 @@ int mm6_controls_palette_colors(int seat,int id,uint8_t out[8]){
     uint8_t colors[32];for(int i=0;i<32;i++)colors[i]=R(0x360+i);
     for(int i=0;i<8;i++)colors[16+i]=(uint8_t)mm6_coop_read(seat,0x370+i);
     if(!s_cart || id<0 || id>255 || !palette((unsigned)id,colors))return 0;
+    const int c=mm6_enemies_backdrop();if(c>=0)colors[16]=(uint8_t)c;
     memcpy(out,colors+16,8);return 1;
 }
 static int safe_for(int seat) {
@@ -164,6 +166,7 @@ int mm6_controls_hurt(void) {return S.hurt;}
 int mm6_controls_restore_palette(void) {
     uint8_t colors[32];for(int i=0;i<32;i++)colors[i]=R(0x360+i);
     if(!palette(R(0xae),colors))return 0;
+    const int c=mm6_enemies_backdrop();if(c>=0)colors[16]=(uint8_t)c;
     for(int i=0;i<32;i++)P(0x360+i,colors[i]);P(0x46,R(0x46)+1);return 1;
 }
 static int hurt_begin(uint16_t address) {(void)address;S.hurt=1;S.pending=0;return 0;}

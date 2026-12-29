@@ -610,8 +610,9 @@ static void ai_bigeye(Obj *o)
     if (feet(o) > 252) o->fate = 2;
 }
 
-/* Jet: waits over the picture, drops when Mega Man is within 32 px, and carries him off sideways, up to 180 frames and $300, only shooting left
- * to him; it does no harm itself. One shot frees him. */
+/* Jet: waits over the picture, drops when Mega Man is within 32 px, and carries him off sideways, up to 180 frames and $300; he can only
+ * shoot and jump then (MM9 $8004B274 shuts off walking, turning, sliding and ladders). Its touch does nothing (class $A: MM6 would show him hurt,
+ * even at 0 damage). One shot destroys it. */
 enum { JE_INIT, JE_WAIT, JE_DROP, JE_CARRY, JE_LEAVE };
 static void ai_jet(Obj *o)
 {
@@ -621,7 +622,7 @@ static void ai_jet(Obj *o)
         if (abs(player_x() - px(o->x)) < 32) o->phase = JE_DROP;
         return;
     }
-    box(o, 1, 0, 20, 22);
+    box(o, 0xA, 0, 20, 22);
     if (en_take_hits(o) == 2) return;
     if (o->phase == JE_DROP) {
         en_hold(o, 2); o->y += 0x580;
@@ -638,7 +639,7 @@ static void ai_jet(Obj *o)
         if (o->vx > 0x300) o->vx = 0x300;
         if (o->vx < -0x300) o->vx = -0x300;
         static const uint8_t keys[7] = {0x40, 0x41, 0x42, 0x43, 0x99, 0x9A, 0x9E};
-        for (int i = 0; i < 7; ++i) W(keys[i], R(keys[i]) & 0x40);
+        for (int i = 0; i < 7; ++i) W(keys[i], R(keys[i]) & 0xC0);
         en_push_player(o->stage, o->vx);
         o->x = en_get_x(0); o->y = (player_feet() - 24) * 256;
         en_hold(o, o->timer >> 1 & 1);
