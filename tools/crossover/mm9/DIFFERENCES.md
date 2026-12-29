@@ -40,6 +40,8 @@ more.
 | In widescreen a boss is fought in the middle of the picture, with the way in at the left dimmed and the right side black (dimmed, where the stage goes on there) (`arena`, `centered`, `shade` in `src/mm6_world.c`); the Wily 2 shark keeps its own view, above. Drawing only | choice |
 | In widescreen each doorway shows one boss door: the first until it opens, then the second, which shuts behind Mega Man (`doors` in `src/mm6_world.c`). The stage data has both shut; a 4:3 picture only ever shows one. Drawing only | choice |
 | In widescreen Endless Attack's screen count stands at the wide picture's right edge, as the energy meters stand at its edges (`mm6_end9_paint` in `src/mm6_end9.c`); in 4:3 it is where it was | choice |
+| Mega Man moves as in MM6: he jumps off at 4.87 px a frame (MM9: 5) and walks 1.3 (MM9: 1.375), so a jump is about 2 px lower and 4 px shorter | choice |
+| Solid objects push him off sideways when he is less over their edge than he has fallen into them (MM6); MM9 lands him by however little. Only Concrete Man's moving blocks have MM9's rule (issue 46) | limit |
 
 Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Galaxy 3; Tornado 16, 20, 21, 24, 25; Jewel 15; Splash 17, 21; Wily 2 page 20 (30 cells).
 

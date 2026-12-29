@@ -1511,6 +1511,13 @@ addr = 0xD86E
 length = 8
 crc32 = 0x2E347C63
 
+# [MM9] above the picture: a rising block's rider, and his jump from it (src/mm6_enemies9x.c)
+[[mod_function_hook]]
+id = "mm6.mm9.sky"
+addr = 0x8EF7
+length = 8
+crc32 = 0xDC315FCB
+
 # [MM9] a warp hole's flight through a wall does not crush him (src/mm6_gimmicks9x.h)
 [[mod_function_hook]]
 id = "mm6.mm9.warp-crush"

@@ -15,7 +15,7 @@ finds a difference.
 | | |
 |---|---|
 | Concrete Man (st08, crossover stage 83) | terrain, ladders, spikes, camera rooms, two checkpoints, boss doors |
-| Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only |
+| Moving blocks | done (`src/mm6_enemies9x.c`): the pit on pages 19-21 is crossed with the pad only; MM9's landing on their edges and the ride above the picture since issue 46 |
 | Items | done: small / large life, large weapon energy and the 1-UP become MM6's own pickups (`mm6_en9x_item`); the 3 screws are E-tank objects of their own kinds (`mm6_tanks.c`, `mm6_shop.c`). They stay where they are placed; not checked: whether MM9 lets placed items fall |
 | Shop and screws | done (`src/mm6_shop.c`, below) |
 | Enemies | done, all seven kinds (below) |

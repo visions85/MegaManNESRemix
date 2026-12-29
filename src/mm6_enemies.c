@@ -2842,6 +2842,13 @@ static int on_platform(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     if (r.y >= 1 && r.y <= LAST_SLOT && R(O_CLASS + r.y) == CLS_DEFLECT) return 1;   /* no contact */
+    if (r.y >= 1 && r.y <= LAST_SLOT && mm6x_is_x9(stage_now()) && en_slot_kind(r.y) >= 0 && mm6_en9x_lands((unsigned)en_slot_kind(r.y))) {
+        /* MM9 lands him whenever his feet were over it a frame ago ($800B8794), by however little; MM6 pushes him off its edge when that is less than he
+         * has fallen into it */
+        const int fall = (int8_t)R(0x05C8), rise = -(int8_t)R(O_VY + r.y);
+        if (fall >= 0 && (int8_t)R(0xEE) < 0 && R(0xEC) <= fall + (rise > 0 ? rise : 0) + 2) W(0xEB, 0xFF);   /* take the vertical case */
+        return 0;
+    }
     if (r.y < 1 || r.y > LAST_SLOT || R(O_CLASS + r.y) != CLS_ONEWAY) return 0;
     if ((int8_t)R(0x05C8) < 0 || !((int8_t)R(0xEE) < 0)) return 1;
     uint8_t pen = R(0xEC);
@@ -2896,6 +2903,7 @@ static int on_hurt(uint16_t addr)
     if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
     if (mm3_out_of_reach(stage, r.y)) return 1;
+    if (mm6x_is_x9(stage) && en_slot_kind(r.y) >= 0 && mm6_en9x_no_hurt((unsigned)en_slot_kind(r.y))) return 1;   /* [MM9] (0 damage alone would still throw him back) */
     uint8_t type = R(O_TYPE + r.y);
     if (s_trace) fprintf(stderr, "[enemies] frame %u slot %d type $%02X at %d,%d hurts him: class $%02X box $%02X\n", (unsigned)cyc_ring_frame, r.y, type, px(en_get_x(r.y)), px(en_get_y(r.y)), R(O_CLASS + r.y), R(O_HITBOX + r.y));
     for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)

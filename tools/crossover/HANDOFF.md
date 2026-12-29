@@ -2280,11 +2280,17 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
 - `mm6_endnes_data.h`: the pages of Pharaoh Man's and Stone Man's Endless pieces were shifted by hand. New traces are needed before `endless_cut.py` is run again.
 - **40** Jewel Man's spiders stuck. **42** a ladder that starts in the top row let him go (Stone Man). **43** Stone Man's walls break under buster shots (`mm6x5_wall`).
 - **41** Bass's bounced shot had MM6's picture: a shot that bounced has class 0 (`mm6_bass_shot_tile`).
-- **44** Galaxy Man's catcher only carries, as in MM9.
+- **44** Galaxy Man's catcher only carries, as in MM9. (The first fix was not enough: its touch, damage 0, still played MM6's hurt pose and threw him
+  back, and it took his jump. Since the second fix, same day, `mm6_en9x_no_hurt` in `on_hurt` leaves the touch out, and only walking, turning, sliding and
+  ladders are blocked, MM9's `$800B63C4` with 1, 2, 4, 8.)
 - **45** L / R turn the pages of the options and of the stage select (`mm6_host_page_turn`). The pause menu had them already.
 - **46** The missiles of Ring Man's hippo cleared their inbox before they looked at it. Standing on Spark Man's junk blocks hurt: MM6 stands him 1 px into a
   solid object, so MM3's contact height 28 has to be 27. The elephant pulled him along a ladder; MM9 moves a climber up and down only (state 6, $800AD920).
-  Not changed: Concrete Man's last blocks and Blade Man's seesaw (as in the originals). Not reproduced: Air Man's garbled "imp" after a charged shot
+  Concrete Man's last pit (pages 19-21): the blocks' speed is MM9's, but the jump to the last one was harder than there. MM9 lands him on a moving solid
+  whenever his feet were over it a frame ago (`$800B8794`), by however little of its edge; MM6 pushes him off sideways when he is less over it than he has
+  fallen into it. `on_platform` + `mm6_en9x_lands`: from the middle of the rising block he now has frames 3500-3521 of the ride for his jump, before
+  3506-3515. MM9 also has no top edge: his way above the picture is counted (`s_sky`, hook 38:8EF7 `mm6.mm9.sky`, both players, in save states).
+  Not changed: Blade Man's seesaw (as in the original). Not reproduced: Air Man's garbled "imp" after a charged shot
   (Petit Goblin and Kaminari Goro tried, 4:3, 16:9, no flicker, Proto Man).
 
 ## Issues 47 to 49 (2026-12-29)
@@ -2400,10 +2406,11 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
   again. `MM6X_DEBUG=1` prints "rows below the canvas". The offsets are in the cartridge image: **F7 states of 0.99.3 and older do not load any more.**
 - **58 Select pages** `SelPic.arrow_y` puts the page arrows on the title's line (page 10); page 9 has MEGA MAN 9 at the top, and MM9's bar keeps STAGE [shop] SELECT.
 - **44 Galaxy Man's catcher** MM9 (`$8004B274`) shuts off walking, turning, sliding and ladders while it carries him, not jumping or shooting. Its touch had class 1 with damage 0: MM6
-  then shows him hurt, over and over, and he can't be hurt meanwhile, so the spikes at the end of the ride killed only once it let go. Class `$A` now (shots only): they kill at once, a jump clears them.
+  then shows him hurt, over and over, and he can't be hurt meanwhile, so the spikes at the end of the ride killed only once it let go. Now they kill at once and a jump clears them (page 10).
+  Fixed on both machines at once; merged: class 1 stays, so that Top Spin still hits it (it skips class `$A`), and `mm6_en9x_no_hurt` in `on_hurt` leaves the touch out.
   Class 1 with damage 0 is still used by Blade Man's fort, the balls of Wily 1, Commando Man's parachutes and Nitro Man's lamp (nobody has reported those).
-- **46 Concrete Man's rising blocks** are as in MM9 (`$800CBCB8`: `$180`, + `$20` a frame, at most `$5C0`, gone 8 px outside the view). Nothing changed. The second to last one overtakes
-  a jump made low down; from about half way up the jump reaches the last block.
+- **46 Concrete Man's rising blocks** move as in MM9 (`$800CBCB8`: `$180`, + `$20` a frame, at most `$5C0`, gone 8 px outside the view), and one overtakes a jump made low down there too.
+  The landing on the last one was harder than in MM9: see "Issues 40 to 46" (`mm6_en9x_lands`, `s_sky`).
 
 ## Issue 77: Dive Man's stage (2026-12-29)
 - **Hit by nothing** (widescreen) The touch test (3F:F726) looks at the low byte of the x distance, and equal to both half widths together is a touch. `far_apart` (`mm6_wide.c`) kept
