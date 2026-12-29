@@ -515,6 +515,23 @@ static int noise_refuses(uint8_t id)
     }
     return 0;
 }
+/* The pause menu: the music goes on, that machine does not (issue 37). Its noise is stopped and asked for again afterwards;
+ * another song, or the song's end, forgets it. */
+static uint8_t s_hushed;                              /* the effect to ask for again, 0 none */
+NES_MOD_CONSTRUCTOR(keep_hushed) { MM6_KEEP("music.hushed", s_hushed); }
+static void noise_frame(void)
+{
+    const int menu = mm6_crossover_menu();
+    const uint8_t z = S.game == MM1_DRV ? 0x23 : S.game == 3 ? 0x31 : 0, stop = S.game == MM1_DRV ? 0xFE : 0xF1;
+    if (S.track == 0xFF || !z) { s_hushed = 0; return; }
+    if (menu && nes_sfx_busy(&S) && nes_sfx_channels(&S) && fx_reads(&k_drv[S.game], S.shadow[0x10] | S.shadow[0x11] << 8, z)) {
+        s_hushed = z;
+        if (S.nq < sizeof S.queue) { memmove(S.queue + 1, S.queue, S.nq); S.queue[0] = stop; ++S.nq; }
+    } else if (!menu && s_hushed) {
+        if (S.nq < sizeof S.queue) S.queue[S.nq++] = s_hushed;
+        s_hushed = 0;
+    }
+}
 int mm6_music_fx(int game, uint8_t id)
 {
     const int g = drv_of(game);
@@ -990,6 +1007,7 @@ void mm6_music_frame(void)
     if (!s_on || cyc_mod_isolated()) return;
     fx_test();
     hum_frame();
+    noise_frame();
     nes_music_frame(&X.n, &s_fxvoice, EFFECTS);       /* [FX] first: the music leaves it its channels */
     if (J.on) {                                       /* [JB] nothing silences it */
         if (J.fade && !--J.fade) mm6_music_juke_stop();

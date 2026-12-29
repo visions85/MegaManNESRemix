@@ -12,6 +12,7 @@
  *     cleared (save), then MM1's ending (C1's mm6_scene1_begin(ENDING), which returns to the MM1 page itself)
  *     or, without it, the MM1 select page at once. 2 = a death: MM6 reloads at $0684 (MM1's checkpoints,
  *     mm6_crossover1.c); in Wily 4's refight chain the restart is the first refight room (MM1 4.1).
+ *   - No boss intro screen (3C:80C5) before a castle stage: a stage reached loads at once.
  *   - CDC3 (every stage load): the Wily stage reached is kept (save v14 byte 32), QA timers start.
  *   - The boss stand-ins (mm6_boss1x_stub.c) call mm6_wily1_boss_down: the stage clears after MM1's hold
  *     (boss_defeated's 32 frames + wily1_boss_defeated's $FF; the tally is dropped as on the Robot Master
@@ -27,6 +28,7 @@
 #include "mm6_select.h"
 #include "mm6_scene1.h"
 #include "cyc_mod.h"
+#include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -97,7 +99,8 @@ static void reached(int k)
 uint8_t mm6_wily1_enter(int k)
 {
     S.live = 0; S.down = 0; S.warp = 0; S.jumped = 0;
-    if (k == W1 && R(0x0684) == 0 && mm6_scene1_begin && mm6_scene1_begin(MM6_SCENE1_INTRO, 0)) {
+    /* (not asked: MM6's restart page $0684. On the select page it is still the last stage's, 3E:CE58 clears it after this: issue 36) */
+    if (k == W1 && mm6_scene1_begin && mm6_scene1_begin(MM6_SCENE1_INTRO, 0)) {
         S.map = 1;                                       /* the intro + saucer in the castle-map screen, then CE58 */
         if (trace()) fprintf(stderr, "[wily1] enter Wily 1: intro and saucer\n");
         return MAP_51;
@@ -222,6 +225,13 @@ void mm6_wily1_frame(uint32_t frame)
     }
 }
 
+/* no boss intro screen (3C:80C5, far call from 3F:F1A8; as mm6_wily9.c): $51 is stage 0's slot, so it was Blizzard Man's */
+static int on_boss_show(uint16_t addr)
+{
+    (void)addr;
+    return s_on && !cyc_mod_isolated() && cur() >= 0 && mm6x_is_wily1(cur()) && R(0x51) == 0;   /* RTS */
+}
+
 /* ---- savestate ----------------------------------------------------------------- */
 static int ss_get(uint8_t *out, int cap)
 {
@@ -245,9 +255,11 @@ void mm6_wily1_enable(int on)
     uint8_t prog = S.prog;
     memset(&S, 0, sizeof S);
     S.prog = prog;                                       /* (the save's, loaded at the title) */
+    nes_mod_set_function_hook_enabled("mm6.wily1.boss-show", on);
 }
 void mm6_wily1_register(void)
 {
+    nes_mod_register_function_entry_plugin("mm6.wily1.boss-show", 0x80C5, on_boss_show);
     nes_mod_register_savestate_hook("mm6.wily1", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.wily1", ss_valid);
 }

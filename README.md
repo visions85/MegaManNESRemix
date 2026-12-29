@@ -150,7 +150,8 @@ put them in the folders `roms`, `mm9` and `mm10` next to the game, and it finds 
 
 The game can't read `.wad` files, so unpack them first. A free tool that does it is
 [WiiPy](https://github.com/NinjaCheetah/WiiPy/releases) (Windows, Mac and Linux; tried with version 1.5.0). On Windows, take
-the `onefile` download. WiiPy has no window: you type its commands in a terminal.
+the `onefile` download. WiiPy is not a program you open with a double-click: it has no window of its own, and you type its commands
+in a terminal, as below.
 
 1. Put `wiipy` and your two Mega Man 9 `.wad` files, the game and its extras, in one folder, and open a terminal there.
 2. Type these commands, with your own files' names in the last two. On Windows write `.\wiipy` instead of `./wiipy`.

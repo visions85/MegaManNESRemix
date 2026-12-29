@@ -2269,6 +2269,15 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
   Solar Man's vent flames end at the belts too (the map marks them solid).
 - QA: `--mm2-checkpoint FRAME:PAGE` takes effect at the next death (`POKE 03E5 80` some frames later).
 
+## Issues 35 to 37 (2026-12-28)
+- Widescreen shows up to 85 px of the next room at each side, but MM1's enemy tiles were loaded only when the camera's own room changed: Guts Man's Bunbys
+  came in garbled. `edge_rooms` (`mm6_enemies.c`) loads the edge rooms' tiles early, only where the current room has none of its own in that place.
+- Guts Man's lifts were hidden from x $F8 of the 256 px picture on; now from the wide picture's edge (`mm6_gimmick1.c`).
+- MM6's boss intro (3C:80C5) is skipped for every MM1 castle stage (`on_boss_show`, `mm6_wily1.c`). $51 is 0 there, which is Blizzard Man. The old test of
+  $0684 failed when a restart page was left over from the stage before.
+- The magenta Sniper Joe was never reproduced. `mm6x1_frame` only sets a room's sprite colours again when something else changed them; `MM6X1_TRACE=1`
+  prints "sprite colours set anew" when it does. On the six Robot Masters' routes it never fires.
+
 ## Done (2026-12-09)
 - **Elec Man's floor (e189045).** The floor's ladder cells (MM1 override record 18, type 1) are switch group
   `SW_ELEC_FLOOR` (8) in `src/mm6_crossover.c`: ladder for the climb-in, solid once `elec_room`

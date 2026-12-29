@@ -53,6 +53,7 @@
 #include "mm6_versions.h"
 #include "mm6_coop.h"
 #include "mm6_keep.h"
+#include "cyc_ring.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
 #include "cyc_mod.h"
@@ -791,6 +792,11 @@ void mm6x1_frame(int k)
     if (room != s_rt.room) {
         room_sprites(s, screen); s_rt.room = (uint8_t)room;
         if (s == 1 || s == 4) blocks_off(s);    /* room_reset 5:$A105: Ice / Elec records back to type 0 */
+    }
+    else if (s < 6 && !boss && !R(0x0642)) {     /* what else wrote the sprite rows (issue 35: a Sniper Joe in the colours of the room before) */
+        int same = 1;
+        for (int i = 0; i < 3; ++i) same &= (R(0x0379 + i) & 0x3F) == s_rt.spr[i] && (R(0x037D + i) & 0x3F) == s_rt.spr[3 + i];
+        if (!same) { room_sprites(s, screen); W(0x46, 1); if (trace_on()) fprintf(stderr, "[mm1g] frame %u: sprite colours set anew\n", (unsigned)cyc_ring_frame); }
     }
     /* appearing blocks: a record turns passable again when its life ends */
     for (int i = 0; i < NBLK; ++i)

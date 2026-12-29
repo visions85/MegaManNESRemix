@@ -17,6 +17,7 @@
 #include "mm6_char.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
+#include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
 #include "mm6_icons.h"
 #include "mm6_music10.h"
@@ -680,6 +681,7 @@ static int half(uint16_t addr)
     cyc_mod_regs(&r);
     const int s = r.y;
     if (s < 8 || s > 0x15 || r.x < 1 || r.x > 4 || !S.shot[r.x - 1] || S.shot[r.x - 1] & PASSES || R(0x583 + r.x) != 0x11) return 0;
+    if (mm6_enemies_shrugs(s)) return 0;            /* guarding, or proof against a buster: no damage to halve, its own sound (issue 35) */
     const uint16_t bit = (uint16_t)(1u << (s - 8));
     S.half ^= bit;
     LOG("hit slot %d type %02X hp %d%s\n", s, R(0x3A0 + s), R(0x3E5 + s), S.half & bit ? " (half)" : "");

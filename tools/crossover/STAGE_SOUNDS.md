@@ -93,6 +93,12 @@ Here (issue 28) the refused ones play on the effects-only instance, over the hum
 the driver would accept still goes to it and ends the hum. MM1 and MM2 have no other endless effect (read from the
 ROMs); MM3-MM5's were not all looked through. The game does not change (`--hash-out` the same).
 
+The pause menu stops the hum (issue 37): `noise_frame` in src/mm6_music.c sends the stop ($FE, Gyro Man's $F1) when the menu
+opens and asks for the noise again when it closes. Gyro Man's was not listened to.
+
+A shot that an enemy's shield turns away makes the shield's sound only: Bass's half-damage shots ask `mm6_enemies_shrugs` first
+(issue 35; before, a guarding Joe or Met gave the hit sound for every other shot).
+
 ## Enemies and bosses (`SFX`)
 
 - MM2: Heat Man 38, Air Man 3F, Flash Man 21, Metal Man 23; Fly Boy 39, Sniper Armor lands 21 / shots 25, Sniper Joe,

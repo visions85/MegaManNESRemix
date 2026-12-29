@@ -898,27 +898,55 @@ static void set_palettes(int stage, int room)
         for (int i = 0; i < 3; ++i) W(0x0379 + p * 4 + i, rm->pal[p][i]);
     W(0x46, 1);
 }
+/* one sprite tile of an MM1 room from the MM1 PRG (bit 31: drawn with MM6's palette 0 / 1, whose colour order is
+ * 0F 0F light dark: MM1 pixels 1 2 3 -> 2 3 1) */
+static void mm1_tile(const Mm2Tile *tl)
+{
+    uint32_t off = tl->off & 0x7FFFFFFFu;
+    if (off + 16u > MM1_PRG_SIZE) return;
+    uint8_t b[16];
+    memcpy(b, s_mm1 + off, 16);
+    if (tl->off >> 31)
+        for (int r = 0; r < 8; ++r) {
+            uint8_t lo = b[r], hi = b[r + 8];
+            /* 1 (lo) -> 2 (hi), 2 (hi) -> 3 (both), 3 (both) -> 1 (lo) */
+            b[r] = hi; b[r + 8] = (uint8_t)(lo ^ hi);
+        }
+    for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + tl->tile * 16 + i), b[i]);
+}
+/* MM1 changes sprite tiles while a corridor scrolls (its type $FF records), so before the camera's page is the next room's: an
+ * enemy just past that line comes in at the picture's edge while this room's tiles are in place (issue 37: Guts Man's first Bunby,
+ * drawn with what his intro had left). So the tiles of the room at each edge come early, where this room has none of its own. */
+static uint8_t s_edge[2];                                 /* the room loaded for the left / right edge, + 1 */
+NES_MOD_CONSTRUCTOR(keep_edge) { MM6_KEEP("enemies.edge-rooms", s_edge); }
+static void edge_rooms(int stage, int page)
+{
+    const M4Layout *L = layout_of(stage);
+    int l, r;
+    if (!L || s_room < 0 || page != R(0x57) || page < 0 || page >= L->pages) return;
+    en_sides(&l, &r);
+    for (int e = 0; e < 2; ++e) {
+        const int x = CAM_X + (e ? 255 + r + 24 : -l - 24), p = x < 0 ? -1 : x >> 8;
+        if (p < 0 || p >= L->pages || L->section[p] != L->section[page]) continue;
+        const int room = room_of(stage, p);
+        if (room < 0 || room == s_room || s_edge[e] == room + 1) continue;
+        const Mm2Room *a = room_def(stage, (unsigned)s_room), *b = room_def(stage, (unsigned)room);
+        for (unsigned t = 0; t < b->ntiles; ++t) {
+            const Mm2Tile *tl = TILE(b->tiles + t);
+            unsigned u = 0;
+            while (u < a->ntiles && TILE(a->tiles + u)->tile != tl->tile) ++u;
+            if (u == a->ntiles) mm1_tile(tl);
+        }
+        s_edge[e] = (uint8_t)(room + 1);
+    }
+}
 static void load_room(int stage, int room)
 {
+    s_edge[0] = s_edge[1] = 0;
     const Mm2Stage *g = stage_def(stage);
     const Mm2Room *rm = room_def(stage, (unsigned)room);
     if (game_of(stage) == 1) {
-        /* MM1: the room's tiles from the MM1 PRG (bit 31: drawn with MM6's palette 0 / 1, whose
-         * colour order is 0F 0F light dark: MM1 pixels 1 2 3 -> 2 3 1). Palettes: mm6_crossover1.c */
-        for (unsigned t = 0; t < rm->ntiles; ++t) {
-            const Mm2Tile *tl = TILE(rm->tiles + t);
-            uint32_t off = tl->off & 0x7FFFFFFFu;
-            if (off + 16u > MM1_PRG_SIZE) continue;
-            uint8_t b[16];
-            memcpy(b, s_mm1 + off, 16);
-            if (tl->off >> 31)
-                for (int r = 0; r < 8; ++r) {
-                    uint8_t lo = b[r], hi = b[r + 8];
-                    /* 1 (lo) -> 2 (hi), 2 (hi) -> 3 (both), 3 (both) -> 1 (lo) */
-                    b[r] = hi; b[r + 8] = (uint8_t)(lo ^ hi);
-                }
-            for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + tl->tile * 16 + i), b[i]);
-        }
+        for (unsigned t = 0; t < rm->ntiles; ++t) mm1_tile(TILE(rm->tiles + t));   /* (palettes: mm6_crossover1.c) */
         s_room = room;
         return;
     }
@@ -1080,6 +1108,7 @@ static int on_frame(uint16_t addr)
     if (R(0x0370) != R(0x0360)) { W(0x0370, R(0x0360)); W(0x46, 1); }
     int room = room_of(stage, page_now());
     if (room >= 0 && room != s_room) load_room(stage, room);
+    if (game_of(stage) == 1) edge_rooms(stage, page_now());
     if (s_sram_stage != stage) { memset(s_sram, 0, sizeof s_sram); s_sram_stage = (uint8_t)stage; }
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */
@@ -1530,8 +1559,11 @@ int en1_motion(Obj *o, int flags, int hw, int hh)
     return r;
 }
 /* MM1 guarded_hit_clank (05:$AFA3): a shot that hits while closed is used up, sound $1D */
+static uint32_t s_guards;                                 /* bit = slot: an MM1 kind whose closed pose clanked shots in its last turn */
+NES_MOD_CONSTRUCTOR(keep_guards) { MM6_KEEP("enemies.guards", s_guards); }
 int en1_clank(Obj *o)
 {
+    s_guards |= 1u << o->slot;
     uint8_t v = R(O_INBOX + o->slot);
     W(O_INBOX + o->slot, 0);
     if (!v || v == 0x20 || v == 0x30 || v == 0x40) return 0;
@@ -1694,6 +1726,14 @@ static int drag_kind(const Mm2Kind *kd)
     for (unsigned i = 0; i < k_not[kd->game].n; ++i) if (k_not[kd->game].k[i] == kd->type) return 0;
     for (unsigned i = 0; i < NK_STATIC; ++i) if (k_mm2_kind[i].game == kd->game && k_mm2_kind[i].type == kd->type) return 1;
     return 0;
+}
+int mm6_enemies_shrugs(int s)
+{
+    const int stage = stage_now(), local = s >= FIRST_SLOT && s <= LAST_SLOT ? s_local_of_type[R(O_TYPE + s)] : -1;
+    if (stage < 0 || local < 0 || R(O_BANK + s) != 0x39 || local >= s_st[stage].nkinds || local == s_st[stage].boss) return 0;
+    const Mm2Kind *kd = kind_of(stage, local);
+    if (kd->game == 1) return (s_guards >> s & 1) || !buster1(kd);
+    return kd->game > 2 && kd->hp >= 0x7F ? 1 : kd->game < 6 && !kd->buster;
 }
 /* [MM9] may the Black Hole Bomb drag the object of slot s in (mm6_weapons.c wpn_drag)? */
 int mm6_enemies_drag(int s)
@@ -2558,7 +2598,7 @@ static int run_slot(int s)
     load(&o, s, stage, local);
     o.hp = (int8_t)R(O_HP + s);
     int id = R(O_INDEX + s);
-    s_took2 = 0;
+    s_took2 = 0; s_guards &= ~(1u << s);
     if (((stage >= 24 && stage < 32) || mm6x_is_mm5x(stage)) && s != 8 && o.phase == EN5_FALL_UP) fall_up5(&o);   /* Gravity Hold's kill, not the AI */   /* [G4] castle too */
     else kind_ai(o.kd)(&o);
     /* MM5 Robot Master stunned after a hit (1C:82C3 skips contact while the boss slot's stun is
