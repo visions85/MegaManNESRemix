@@ -2441,3 +2441,13 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
   21 such pieces in the Robot Master stages of MM1, MM4 and MM5 alone, all run in old and new.
 - F7 states of 0.99.4 do not load (the cartridge image changed).
 - `gen_weapon_data.py` needs `mm7fc-files` beside the repository's folder.
+
+## Issue 52: Mega Man 1's stages (2026-12-29)
+- **He hung above Bomb Man's arena:** hit on the ladder just before he fell in, his state is 4 (hurt), and `intro_waits` (`mm6_enemies.c`) knew only the
+  ladder (3) and the air (7): the boss's intro began and held him where he was. Hurt counts as "not landed" now.
+- **Bass, and Mega Man without his helmet, ran on the spot while an energy item filled a bar:** the item's object holds the whole loop, but their pictures
+  have clocks of their own (`S.tick`, `H.tick` in `mm6_bass.c`). They stop when an item (types $38, $39, $49, $4A) has the loop and the player's code did not run.
+- **The Big Eye of Guts Man's shaft turned from green to blue:** a new room's sprite colours were written, not sent (`$46`), so they came with the next
+  upload, whatever asked for it. Sent at once now (`mm6x1_frame`); its colour is blue from the start, as MM1's record says. For all of MM1's stages.
+- **As in MM1, left alone:** the Sniper Joe that leaps after him into a gap (05:$B054), the title without music.
+- **Not reproduced:** the large pellet's doubled sound (one blip every 8 frames, as 05:$947F), states that do not load in Bomb Man's fight, a state's late picture.

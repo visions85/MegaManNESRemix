@@ -2575,7 +2575,7 @@ static int intro_waits(int s)
 {
     enum { LADDER = 3, AIR = 7, LAND = 240, STAND = 8, DOWN = 4 };   /* (LAND: the longest wait; STAND: out of the landing pose) */
     if (R(O_CONT_HI + s) != 0xFA || R(O_CONT_LO + s) != 0x4E || stage_now() < 0) return 0;
-    const int climbs = R(0x94) == LADDER && R(O_Y) < 0x80, off = climbs || R(0x94) == AIR;
+    const int climbs = R(0x94) == LADDER && R(O_Y) < 0x80, off = climbs || R(0x94) == AIR || mm6_controls_hurt();   /* (hit just before he fell in: issue 52) */
     if (off) s_landing = (uint8_t)(s_landing > LAND ? 1 : s_landing + 1);
     else if (s_landing || R(O_Y) < 0x20) s_landing = (uint8_t)((s_landing < LAND ? LAND : s_landing) + 1);
     if (!s_landing || (off && s_landing == LAND) || s_landing > LAND + STAND) {

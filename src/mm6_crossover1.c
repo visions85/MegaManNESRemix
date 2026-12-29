@@ -791,6 +791,7 @@ void mm6x1_frame(int k)
     }
     if (room != s_rt.room) {
         room_sprites(s, screen); s_rt.room = (uint8_t)room;
+        W(0x46, 1);                             /* sent now: else they waited for the next charge or menu (issues 35, 52: a Joe, a Big Eye in the last room's colours) */
         if (s == 1 || s == 4) blocks_off(s);    /* room_reset 5:$A105: Ice / Elec records back to type 0 */
     }
     else if (s < 6 && !boss && !R(0x0642)) {     /* what else wrote the sprite rows (issue 35: a Sniper Joe in the colours of the room before) */

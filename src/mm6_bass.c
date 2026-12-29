@@ -488,6 +488,15 @@ int mm6_hair_body(Mm6ProtoBody *b)
     b->pose = (uint8_t)(f >= 0 && f < HAIR_FRAMES ? f : 0);
     return 1;
 }
+/* An energy item fills a bar: its object holds the whole loop, and the player's code (3F:E42C, input below) does not run. His
+ * picture has a clock of its own, so it has to stop with him (issue 52: he walked on the spot). s_ran: within one frame only. */
+static int s_ran;
+static int filling(void)
+{
+    const int ran = s_ran, by = R(0x8F) < 23 ? R(0x3A0 + R(0x8F)) : 0;
+    s_ran = 0;
+    return !ran && R(0x3A0) == 4 && (by == 0x38 || by == 0x39 || by == 0x49 || by == 0x4A);
+}
 static void hair_end(void)
 {
     const int m = hair_motion(), run = (m == 2 || m == 11) && (H.motion == 2 || H.motion == 11);
@@ -496,6 +505,7 @@ static void hair_end(void)
 }
 void mm6_bass_end(void)
 {
+    if (filling()) return;
     if (!cyc_mod_isolated() && mm6_hair_on()) hair_end();
     if (cyc_mod_isolated() || !mm6_bass_selected()) return;
     const int m = motion(), run = (m == 2 || m == 11) && (S.motion == 2 || S.motion == 11);
@@ -516,6 +526,7 @@ static int playing(void) { return !cyc_mod_isolated() && mm6_bass_selected() && 
 static int input(uint16_t addr)
 {
     (void)addr;
+    s_ran = 1;
     if (!playing() || mm6_controls_hurt() || R(0x9B)) return 0;
     int pad = R(0x40);
     P(0x9E, 0);                                 /* no charge */
