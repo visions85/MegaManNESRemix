@@ -584,8 +584,8 @@ static void ai_tb_shaft7(Obj *o)
     }
 }
 
-/* The special signal ($4794CC): only the Thunder Bolt hits it. It blinks for a second, its lights run for two, then it gives what it has: there a part of the Super
- * Arm, which the remix does not have; here a big screw. */
+/* The special signal ($4794CC): only the Thunder Bolt hits it. It blinks for a second, its lights run for two, then it gives what it has: there the homing part of the
+ * Super Arm, which the shop sells here (mm6_adapt.c); here a big screw. */
 static void ai_tb_light7(Obj *o)
 {
     uint8_t *m = ram7();

@@ -53,12 +53,13 @@ Two rows (used up / kept), scrolling right, six shown. New:
 | Blue Hair | 20 (ours) | no helmet, blue hair |
 | Proto Man, Bass | 300 each (ours) | must be bought before PLAYER SELECT offers them (`mm10/PLAYER_SELECT.md`), once for all save slots; a save that already played one keeps him |
 | Double Jump | 400 (user) | Bass only, in his shop: a second jump in the air (`mm10/BASS.md`). In the pause menu it has the hair's place, which he has no use for |
+| Homing Arm | 800 (user) | the Super Adapter's arm finds enemies (`mm7/SUPER_ADAPTER.md`). Not in Bass's shop, not on the pause menu; the shop puts it away |
 
-The double jump is kept in two free bits of the shop's Eddie byte (file byte 45: 2 = his, 4 = on), so the save version stays 30. A build before it
+The double jump is kept in two free bits of the shop's Eddie byte (file byte 45: 2 = his, 4 = on), so the save version stays 30. The homing arm has two more (8, 16). A build before it
 reads such a save, but shows an Eddie call too many and loses the double jump when it saves.
 
 Save version 26 (173 bytes): what is owned, apart from what is on. Older saves load.
 
 ## QA
-`MM6_SHOP=screws,eddie (+ 2 double jump his, + 4 on),beat,guard+2*charge,shock,on,has`, `MM6_SHOP_TRACE=1`, `MM6_BLUE_DUMP=1`. `--wide on --aspect 16-9` for the wide menu without a
+`MM6_SHOP=screws,eddie (+ 2 double jump his, + 4 on, + 8 homing arm his, + 16 on),beat,guard+2*charge,shock,on,has`, `MM6_SHOP_TRACE=1`, `MM6_BLUE_DUMP=1`. `--wide on --aspect 16-9` for the wide menu without a
 window (`--widescreen` does nothing there). Headless, the options' mod rows show "--".

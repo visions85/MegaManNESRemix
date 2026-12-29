@@ -3,10 +3,10 @@
  * Power Mega Man (user), with the buster; it costs no energy. A weapon in hand (L / R, the wheel) hides it until the buster is back.
  *
  *  - the buster fires as ever, three shots; half charged it gives nothing ($492B16).
- *  - fully charged the right arm flies ($4935BC, TSuperArm $4C8120): 4 px a frame, at the nearest enemy before him within 224 px, turning
- *    10 degrees a frame, for 180 frames at most; with none 96 px straight on. It does 4 where the buster does 1, and comes back after a
- *    hit, through everything. Without his arm he does not shoot. (There the turning is a part of its own, in Turbo Man's stage, where a
- *    big screw lies here: he has it from the start.)
+ *  - fully charged the right arm flies ($4935BC, TSuperArm $4C8120): 4 px a frame, 64 px straight on. It does 4 where the buster does 1, and
+ *    comes back after a hit, through everything. Without his arm he does not shoot.
+ *  - with the homing part it goes for the nearest enemy before him within 224 px, turning 10 degrees a frame, for 180 frames at most; with
+ *    none 96 px straight on. There the part is in Turbo Man's stage; here the shop sells it (user, 2026-12-29: 800 screws).
  *  - no slide ($491C3E): Down and jump jumps, as with MM6's two.
  *  - jump again in the air ($491BF0): 20 frames of jets, 2 px up and 2 px on each; once until he lands, not under water.
  * There Rush comes down and joins him; here he is put on in the menu, and the last part of that, the flashing, is shown while he stands.
@@ -21,6 +21,7 @@
 #include "mm6_music7.h"
 #include "mm6_rm7fc.h"
 #include "mm6_set4.h"
+#include "mm6_shop.h"
 #include "mm6_weapons.h"
 #include "mm6_weapons_ai.h"
 #include "cyc_core.h"
@@ -34,7 +35,7 @@
 #define LOG(...) do { if (getenv("MM6_ADAPT_TRACE")) { fprintf(stderr, "[adapt] frame %u ", (unsigned)cyc_ring_frame); fprintf(stderr, __VA_ARGS__); } } while (0)
 enum { HIS_STATE = 0x94, ON_LADDER = 4, IN_AIR = 7, CHARGE = 0x9E, HALF = 0x24, FULL_AT = 0x06AB, FULL_SHOT = 0x0B };
 enum { HOME, OUT, BACK };
-enum { TURNS = 36, SPEED = 1024, REACH = 224, STRAIGHT = 96, LONGEST = 180, JETS = 20, JOIN = 51 };
+enum { TURNS = 36, SPEED = 1024, REACH = 224, STRAIGHT = 96, SHORT = 64, LONGEST = 180, JETS = 20, JOIN = 51 };
 
 typedef struct {
     uint8_t worn, join, jets, jetted;          /* join, jets: frames left */
@@ -111,7 +112,7 @@ static int created(uint16_t addr)
     const int way = right() ? 1 : -1;
     S.arm = OUT; S.slot = r.x; S.fresh = 1; S.timer = 0; S.left = way < 0; S.quiet = 3;
     S.x = (his_x() + 11 * way) * 256; S.y = R(0x04CB) * 256;
-    S.target = (uint8_t)nearest(S.x >> 8, S.y >> 8, way);
+    S.target = (uint8_t)(mm6_shop_on(MM6_SHOP_ARM) ? nearest(S.x >> 8, S.y >> 8, way) : 0);
     S.type = S.target ? R(0x03A0 + S.target) : 0;
     S.turn = (uint8_t)(way > 0 ? 0 : 18);
     if (S.target) S.turn = (uint8_t)toward(enemy_x(S.target) - (S.x >> 8), R(0x04CB + S.target) - (S.y >> 8));
@@ -142,7 +143,7 @@ static int fly(uint16_t addr)
                 const int want = toward(enemy_x(t) - (S.x >> 8), R(0x04CB + t) - (S.y >> 8)), d = (want - S.turn + TURNS) % TURNS;
                 if (d) S.turn = (uint8_t)((S.turn + (d <= TURNS / 2 ? 1 : TURNS - 1)) % TURNS);
             }
-        } else if (S.timer > STRAIGHT / 4) over = "far";
+        } else if (S.timer > (mm6_shop_on(MM6_SHOP_ARM) ? STRAIGHT : SHORT) / 4) over = "far";
         if (over) {
             back(over);
             W(0x0583 + s, 0); W(0x04B4 + s, 1);           /* off the screen, where MM6 deletes it */

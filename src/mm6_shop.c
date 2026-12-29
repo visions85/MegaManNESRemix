@@ -29,6 +29,7 @@
  * blink): put in at the frame end (after the picture, before the next OAM DMA), taken out when nothing needs them.
  * State: savestate record "mm6.shop"; progress in the save file (version 17). */
 #include "mm6_versions.h"
+#include "mm6_rm7fc.h"
 #include "mm6_shop.h"
 #include "mm6_net.h"
 #include "mm6_stats.h"
@@ -65,9 +66,9 @@ enum { LIVES = 0xA9, ETANKS = 0x06A1, BALANCER = 0x0696, HP = 0x03E5, BLINK = 0x
 enum { SET_SCREW = 0x01, SET_MEGA = 0x38, SET_ICON = 0x39, SET_ROLL = 0x3C, SET_EDDIE = 0x10A, SET_BEAT = 0x10B, SET_ICON10 = MM6_EN9X_SET10 | 0x7F };
 /* what is his for good: S.own.has; in use: S.own.on (the characters only has) */
 enum { F_COSTUME = MM6_SHOP_COSTUME, F_HAIR = MM6_SHOP_HAIR, F_SHIELD = MM6_SHOP_SHIELD, F_STEP = MM6_SHOP_STEP, F_BLUE = MM6_SHOP_BLUE,
-       F_CHARGER = MM6_SHOP_CHARGER, F_PROTO = MM6_SHOP_PROTO, F_BASS = MM6_SHOP_BASS, F_JUMP = MM6_SHOP_JUMP, F_ON = 63 | F_JUMP };
+       F_CHARGER = MM6_SHOP_CHARGER, F_PROTO = MM6_SHOP_PROTO, F_BASS = MM6_SHOP_BASS, F_JUMP = MM6_SHOP_JUMP, F_ARM = MM6_SHOP_ARM, F_ON = 63 | F_JUMP | F_ARM };
 enum { I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_BALANCER, I_GUARD, I_SHOCK, I_SHIELD, I_STEP, I_COSTUME, I_HAIR,
-       I_CHARGER, I_BLUE, I_PROTO, I_BASS, I_JUMP, ITEMS };
+       I_CHARGER, I_BLUE, I_PROTO, I_BASS, I_JUMP, I_ARM, ITEMS };
 enum { SCREWS_MAX = 999, TANKS_MAX = 9, CHARGE_FULL = 28 };
 
 static const struct { uint16_t price; uint8_t icon; const char *name, *what[2]; } k_item[ITEMS] = {
@@ -89,6 +90,7 @@ static const struct { uint16_t price; uint8_t icon; const char *name, *what[2]; 
     {300, 0, "PROTO MAN", {"PLAY AS HIM. PICK HIM WHEN", "YOU START OR CONTINUE."}},
     {300, 0, "BASS", {"PLAY AS HIM. PICK HIM WHEN", "YOU START OR CONTINUE."}},
     {400, 0, "DOUBLE JUMP", {"JUMP ONCE MORE IN THE AIR.", "YOURS FOR GOOD."}},   /* Bass's shop only (user, 2026-12-26; mm6_bass.c) */
+    {800, 0, "HOMING ARM", {"THE ARM OF THE SUPER", "ADAPTER FINDS ENEMIES."}},   /* [S.ADAPT] not in Bass's (user, 2026-12-29; mm6_adapt.c) */
 };
 /* [BASS] MM10's shop with him: lists $80678FC8 (which), $80678FB8 (screws); icon: a motion of its set $7F, or -1 the one above */
 static const struct { uint8_t item; uint16_t price; int8_t icon; const char *name, *what[2]; } k_bass[] = {
@@ -101,10 +103,10 @@ static const struct { uint8_t item; uint16_t price; int8_t icon; const char *nam
 enum { BASS_ITEMS = sizeof k_bass / sizeof k_bass[0] };
 static int for_bass(void) { return mm6_bass_selected(); }
 /* two rows: what is used up, what stays his. They scroll (user, 2026-12-22): six columns are shown */
-static const uint8_t k_row[2][9] = {{I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_GUARD, I_SHOCK},
-                                    {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_COSTUME, I_HAIR, I_BLUE, I_PROTO, I_BASS}};
-static const uint8_t k_row_bass[2][9] = {{I_1UP, I_ETANK, I_WTANK, I_EDDIE, I_BEAT, I_SHOCK}, {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_JUMP}};
-static int row_len(int row) { return for_bass() ? row ? 5 : 6 : row ? 8 + (mm6_bass_ready() != 0) : 8; }
+static const uint8_t k_row[2][10] = {{I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_GUARD, I_SHOCK},
+                                    {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_COSTUME, I_HAIR, I_BLUE, I_ARM, I_PROTO, I_BASS}};
+static const uint8_t k_row_bass[2][10] = {{I_1UP, I_ETANK, I_WTANK, I_EDDIE, I_BEAT, I_SHOCK}, {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_JUMP}};
+static int row_len(int row) { return for_bass() ? row ? 5 : 6 : row ? 9 + (mm6_bass_ready() != 0) : 8; }
 static int at_place(int row, int col) { return (for_bass() ? k_row_bass : k_row)[row & 1][col < row_len(row & 1) ? col : 0]; }
 static int bass_row(int item) { if (for_bass()) for (int i = 0; i < BASS_ITEMS; ++i) if (k_bass[i].item == item) return i; return -1; }
 static int price(int item) { const int r = bass_row(item); return r >= 0 ? k_bass[r].price : k_item[item].price; }
@@ -278,10 +280,10 @@ int mm6_shop_drop_roll(unsigned r) { return active() && (drop_forced() || r % 22
 void mm6_shop_save(uint8_t b[MM6_SHOP_SAVE])
 {
     const Own *o = &S.own;
-    b[0] = (uint8_t)o->screws; b[1] = (uint8_t)(o->screws >> 8); b[2] = (uint8_t)(o->eddie | (o->has & F_JUMP ? 2 : 0) | (o->on & F_JUMP ? 4 : 0)); b[3] = o->beat; b[4] = (uint8_t)(o->guard | o->charge << 1); b[5] = o->shock;
+    b[0] = (uint8_t)o->screws; b[1] = (uint8_t)(o->screws >> 8); b[2] = (uint8_t)(o->eddie | (o->has & F_JUMP ? 2 : 0) | (o->on & F_JUMP ? 4 : 0) | (o->has & F_ARM ? 8 : 0) | (o->on & F_ARM ? 16 : 0)); b[3] = o->beat; b[4] = (uint8_t)(o->guard | o->charge << 1); b[5] = o->shock;
     b[6] = (uint8_t)((o->on & 63) | o->no_balancer << 6); b[7] = (uint8_t)o->has;   /* (before 2026-12-22: b[6] = costume 1, hair 2; b[7] = 0; before 2026-12-26: b[2] = Eddie only) */
 }
-static int own_ok(const uint8_t *b) { return (b[0] | b[1] << 8) <= SCREWS_MAX && b[2] < 8 && b[3] <= 3 && b[4] >> 1 < CHARGE_FULL && b[5] <= 3 && b[6] < 128; }
+static int own_ok(const uint8_t *b) { return (b[0] | b[1] << 8) <= SCREWS_MAX && b[2] < 32 && b[3] <= 3 && b[4] >> 1 < CHARGE_FULL && b[5] <= 3 && b[6] < 128; }
 void mm6_shop_restore(const uint8_t b[MM6_SHOP_SAVE])
 {
     memset(&S.own, 0, sizeof S.own);
@@ -292,13 +294,13 @@ void mm6_shop_restore(const uint8_t b[MM6_SHOP_SAVE])
     S.own.screws = (uint16_t)(n > SCREWS_MAX ? SCREWS_MAX : n);
     S.own.eddie = b[2] & 1; S.own.beat = UPTO(b[3], 3); S.own.guard = b[4] & 1; S.own.shock = UPTO(b[5], 3);
     S.own.charge = UPTO(b[4] >> 1, CHARGE_FULL - 1); S.own.no_balancer = b[6] >> 6 & 1;
-    S.own.on = (uint16_t)((b[6] & 63) | (b[2] & 4 ? F_JUMP : 0)); S.own.has = (uint16_t)(b[7] | S.own.on | (b[2] & 2 ? F_JUMP : 0));
+    S.own.on = (uint16_t)((b[6] & 63) | (b[2] & 4 ? F_JUMP : 0) | (b[2] & 16 ? F_ARM : 0)); S.own.has = (uint16_t)(b[7] | S.own.on | (b[2] & 2 ? F_JUMP : 0) | (b[2] & 8 ? F_ARM : 0));
 #undef UPTO
 }
 void mm6_shop_stage_select(void)
 {
     static int qa_done;
-    const char *qa = getenv("MM6_SHOP");                          /* QA: screws,eddie (+ 2 the double jump his, + 4 on),beat,guard + 2 * charge,shock,on,has */
+    const char *qa = getenv("MM6_SHOP");                          /* QA: screws,eddie (+ 2 the double jump his, + 4 on, + 8 the homing arm, + 16 on),beat,guard + 2 * charge,shock,on,has */
     memset(&S.play, 0, sizeof S.play);
     if (qa && !qa_done) {
         int v[7] = {0};
@@ -460,6 +462,15 @@ static void build_icons(void)
             memset(t, 0, 4 * 16);
             for (int b = 0; b < 256; ++b) { const char c = own[b >> 4][b & 15]; if (c != ' ') px_set(t, b & 15, b >> 4, c - '0'); }
         }
+        if (i == I_ARM) {                                    /* [S.ADAPT] Rockman 7 FC's picture of it: white, orange, black */
+            int w, h;
+            const uint8_t *p = mm6_rm7_sheet("item", &w, &h);
+            t = tiles[s_icon_row[i] = 1];
+            if (p && w >= 12 * 16 && h >= 16) {
+                memset(t, 0, 4 * 16);
+                for (int b = 0; b < 256; ++b) { const int c = p[(b >> 4) * w + 11 * 16 + (b & 15)]; if (c != 255) px_set(t, b & 15, b >> 4, (c & 0x3F) == 0x0F ? 0 : (c & 0x30) == 0x30 || (c & 15) == 0 ? 1 : 2); }
+            }
+        }
         if (i == I_CHARGER) { t = tiles[s_icon_row[i] = 1]; w_letter(t, 1); }
         if (i == I_WTANK && set == SET_ICON) w_letter(t, 0);
         memcpy(s_icon[i], t, sizeof s_icon[i]);
@@ -522,7 +533,7 @@ static int have(int i)
 static int flag_of(int i)                               /* an item of the second row: its F_ */
 {
     static const uint16_t f[ITEMS] = {[I_BALANCER] = MM6_SHOP_BALANCER, [I_SHIELD] = F_SHIELD, [I_STEP] = F_STEP, [I_COSTUME] = F_COSTUME, [I_HAIR] = F_HAIR,
-                                     [I_CHARGER] = F_CHARGER, [I_BLUE] = F_BLUE, [I_PROTO] = F_PROTO, [I_BASS] = F_BASS, [I_JUMP] = F_JUMP};
+                                     [I_CHARGER] = F_CHARGER, [I_BLUE] = F_BLUE, [I_PROTO] = F_PROTO, [I_BASS] = F_BASS, [I_JUMP] = F_JUMP, [I_ARM] = F_ARM};
     return f[i];
 }
 int mm6_shop_owned(void) { return S.own.has & 255; }

@@ -35,7 +35,7 @@ $4779BB) and columns 7 and 8 of page 30 down to the lorry's bed (TSisiTruck $47B
 `M10_SW_GOAL`: the one whose other state may be a wall), set each frame from `ram7`.
 
 **The signals** (TNormalSignal $47936C): one lamp after the other, 30 frames each, one of the four steps dark. **The special signal** ($4794CC, page 14) is hit by the Thunder
-Bolt only: it blinks 60 frames, its lights run 120, then it drops what it has. There: a part of the Super Arm, its homing. Here: a big screw (the arm homes from the start).
+Bolt only: it blinks 60 frames, its lights run 120, then it drops what it has. There: a part of the Super Arm, its homing. Here: a big screw (the shop sells that part).
 
 **The fire blocks** (TFireBlock $47A31C, frozen $47A9B4): 17, each with two waits by turns (`k_tb_fire7`), all from the room's start. 108 frames after its wait (its four windows light
 one after the other) the flame grows to 64 px in 16 frames and shrinks again, or stays for 30. 4 bars. The Freeze Cracker freezes all of it for 180 frames:

@@ -16,7 +16,7 @@ int mm6_shop_screws(void);
 void mm6_shop_screw_icon(uint8_t tile);          /* the big screw as four BG tiles of the pause menu */
 /* what is bought once and stays his; most of it can be put away and taken out again (the shop; the pause menu's item page) */
 enum { MM6_SHOP_COSTUME = 1, MM6_SHOP_HAIR = 2, MM6_SHOP_SHIELD = 4, MM6_SHOP_STEP = 8, MM6_SHOP_BLUE = 16, MM6_SHOP_CHARGER = 32, MM6_SHOP_PROTO = 64,
-       MM6_SHOP_BASS = 128, MM6_SHOP_BALANCER = 256, MM6_SHOP_JUMP = 512, MM6_SHOP_N_EDDIE = 1024, MM6_SHOP_N_BEAT, MM6_SHOP_N_GUARD, MM6_SHOP_N_SHOCK };
+       MM6_SHOP_BASS = 128, MM6_SHOP_BALANCER = 256, MM6_SHOP_JUMP = 512, MM6_SHOP_ARM = 1024, MM6_SHOP_N_EDDIE = 2048, MM6_SHOP_N_BEAT, MM6_SHOP_N_GUARD, MM6_SHOP_N_SHOCK };
 int mm6_shop_owned(void);                        /* the first eight as a byte (mm6_save.c) */
 int mm6_shop_has(int flag);
 int mm6_shop_on(int flag);                       /* and in use */
