@@ -308,6 +308,8 @@ looks wrong there, please open an issue.
 
 ## Thanks
 
+These names are in the game too: open OPTIONS and turn to the CREDITS page.
+
 - **Matthew Stanley (mstan)** for [MegaMan6NESRecomp](https://github.com/mstan/MegaMan6NESRecomp), which this project grew from, and
   [NESRecomp](https://github.com/mstan/nesrecomp), the engine that runs it.
 - **[RetroPortingToolKit](https://github.com/RetroPortingToolKit)** for the launcher and the online play library.
