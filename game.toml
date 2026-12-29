@@ -1288,6 +1288,12 @@ length = 8
 crc32 = 0xAAD2CC4A
 
 [[mod_function_hook]]
+id = "mm6.enemy.meets"
+addr = 0x8FE9
+length = 8
+crc32 = 0x5EAA323B
+
+[[mod_function_hook]]
 id = "mm6.enemy.shield"
 addr = 0x90BC
 length = 8

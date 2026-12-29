@@ -67,7 +67,8 @@ static void ai_fly_boy(Obj *o)
     }
 }
 
-/* $46 Springer: patrols its ledge, dashes on the player's level, springs up close. */
+/* $46 Springer: patrols its ledge, dashes on the player's level, springs up close. A buster shot bounces off it (on_meets,
+ * mm6_enemies.c). */
 static void ai_springer(Obj *o)
 {
     en_take_hits(o);
@@ -89,33 +90,30 @@ static void ai_springer(Obj *o)
     }
 }
 
-/* A block that appears inside the player: MM6's solid-object code would shove him down
- * (into the pit, or into the floor where the crush check 38:8836 kills him). Push him out
- * sideways instead, to the side of the block his middle is on (back the way he came), or
- * the other side if a wall is there. Standing on the block's top is left to MM6 (he lands),
- * and so is a spot where neither side has room for his whole body. */
+/* A block that appears where he is, as in MM2 (issue 79): with his feet in its cell while he falls he lands on it; with only
+ * his body in it he stays where he is, and it is not solid for him (on_platform, mm6_enemies.c) until he is out of it: he can
+ * walk or jump away. MM6's own way with a solid object is to push him out, down into the pit or into the floor, where he is
+ * crushed. Obj.aux: a bit for each player it is not solid for. */
 static int body_free(int stage, int x, int y)
 {
     for (int dy = -11; dy <= PLAYER_FEET - 1; dy += 11)
         if (en_solid(en_tile(stage, x - 7, y + dy)) || en_solid(en_tile(stage, x + 7, y + dy))) return 0;
     return 1;
 }
-static void block_eject1(const Obj *o)
+static void block_meets1(Obj *o, int fresh)
 {
-    if (!en_player_placed()) return;
+    const int me = 1 << mm6_coop_seat(), was = o->aux & me;
+    o->aux &= ~me;
+    if (!en_player_placed() || (!fresh && !was)) return;
     int x, y; en_player_pos(&x, &y);
-    int bx = px(o->x), by = px(o->y), dx = x - bx;
-    if (dx <= -16 || dx >= 16 || y + PLAYER_FEET <= by - 8 + 3 || y - 12 >= by + 8) return;
-    for (int pass = 0; pass < 2; ++pass) {
-        int right = (dx >= 0) != pass, nx = right ? bx + 16 : bx - 16;
-        if (!body_free(o->stage, nx, y)) continue;
-        int32_t want = (int32_t)nx << 8;
-        W(O_XPAGE, (uint8_t)(want >> 16)); W(O_X, (uint8_t)(want >> 8)); W(O_XSUB, 0);
-        if (en_trace()) fprintf(stderr, "[enemies] heat block at %d,%d pushed the player %s to x %d (y %d)\n", bx, by, right ? "right" : "left", nx, y);
-        return;
-    }
+    const int top = px(o->y) - 8, feet = y + PLAYER_FEET, on = top - PLAYER_FEET + 1;
+    if (abs(x - px(o->x)) >= 16 || feet <= top || y - PLAYER_FEET >= top + 16) return;
+    const int lands = feet < top + 16 && (int8_t)R(0x05C8) >= 0 && !(R(0x42) & 0x40) && body_free(o->stage, x, on - 1);
+    if (lands) { W(O_YPAGE, on >> 8); W(O_Y, on); W(O_YSUB, 0); }
+    else o->aux |= me;
+    if (fresh && en_trace()) fprintf(stderr, "[enemies] heat block at %d,%d came where he is (%d,%d): %s\n", px(o->x), px(o->y), x, y, lands ? "he lands on it" : "he stays in it");
 }
-static void block_eject(const Obj *o) { MM6_EACH_PLAYER block_eject1(o); }
+static void block_meets(Obj *o, int fresh) { MM6_EACH_PLAYER block_meets1(o, fresh); }
 
 /* $53/$54/$55 appearing blocks: hidden D frames, then 125 shown (solid), 125 hidden. */
 static void appearing_block(Obj *o, int delay)
@@ -136,8 +134,8 @@ static void appearing_block(Obj *o, int delay)
         /* MM2 makes the block a solid 16x16 tile cell; the kind's MM2 contact box
          * is 16x32, which as a solid reached 8 px above the cell and walled off jumps */
         o->hitbox = (uint8_t)en_hitbox(16, 16);
-        if (t == 0) block_eject(o);
-        if (o->timer == 0) { o->phase = 1; o->timer = 0x7D; o->hidden = 1; o->cls = 0; }
+        block_meets(o, t == 0);
+        if (o->timer == 0) { o->phase = 1; o->timer = 0x7D; o->hidden = 1; o->cls = 0; o->aux = 0; }
     }
     o->timer--;
 }

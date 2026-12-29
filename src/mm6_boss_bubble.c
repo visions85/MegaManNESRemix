@@ -58,7 +58,7 @@ static void ai_bubble(Obj *o)
     if (water_skip()) return;
     int px0, py0; en_player_pos(&px0, &py0);
     int state = o->phase & 3, left = o->phase >> 2 & 7;
-    int level = abs(px(o->y) - py0) < 3;
+    int level;
     en_face_player(o);
     switch (state) {
     case FLOOR:                                               /* sprite $61 */
@@ -76,6 +76,9 @@ static void ai_bubble(Obj *o)
             if (--o->aux == 0) {                              /* last lead: swim up */
                 aim(px0 - px(o->x), 0x50 - px(o->y), 0x160, &o->vx, &o->vy);
                 o->phase = RISE; o->timer = 0; o->aux = 0;
+                /* his first move comes in this very frame: with Mega Man near he is 3 px up in the next one and fires nothing; only
+                 * when he leaves the floor slowly (Mega Man 137 px away or more) does he fire a burst (issue 82) */
+                o->x += o->vx; clamp_x(o); o->y += o->vy;
                 en_hold(o, BOSS_BUBBLE_62);
                 return;
             }
@@ -102,7 +105,8 @@ static void ai_bubble(Obj *o)
         }
         break;
     }
-    /* swimming ($870E): 4-pellet bursts, 18 frames apart, while level with Mega Man */
+    /* swimming ($870E): 4-pellet bursts, 18 frames apart, while level with Mega Man where he is after this frame's move */
+    level = abs(px(o->y) - py0) < 3;
     if (!left && level) { left = 4; o->timer = 1; }
     if (left && --o->timer <= 0) {
         o->timer = 18;
