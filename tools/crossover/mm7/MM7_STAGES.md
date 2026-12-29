@@ -1,7 +1,8 @@
 # Mega Man 7's stages
 
-Source: **Rockman 7 FC** (Mend, 2008), Mega Man 7 redrawn for the NES. Its files are in `rockman7fc/` and go into the program
-(`pack.py`, `src/mm6_rm7fc.c`): the user decided that on 2026-12-27. The maps, pictures and sounds are read from the files; how things
+Source: **Rockman 7 FC** (Mend, 2008), Mega Man 7 redrawn for the NES. The player downloads it and names its folder
+(`--mm7-dir`, or the launcher): the user decided on 2026-12-28 that no file of it is in the repository or in the program. `src/mm6_rm7fc.c` finds the
+files by their contents, in the `.zip` too; `src/mm6_rm7fc.inc` is the list, written by `files.py`. The maps, pictures and sounds are read from the files; how things
 behave is from the program, `rm7fc.exe` (final2), which is not in the repository. What was read there: `ENGINE.md` (player, camera, water,
 maps, items), `ENEMIES_burst.md`, `ENEMIES_shared.md`, `BOSS_crab.md`, `BOSS_burst.md`, `STAGE_NAME.md` for each of the other seven (rooms, enemies,
 boss, what differs), `MM7_WEAKNESS.md`, `WEAPON_NAME.md`.
@@ -95,7 +96,7 @@ Found by the step back, and older than these stages: a state loaded with the pau
 
 ## A new stage
 
-1. `rockman7fc/`: its map (`stg/NAME.dat`, `NAME.stg` texts), `image/stg_NAME.bmp`, the enemies' pictures, `pc/NAME.pc`, `bgm`, `se`; only what is used.
+1. `files.py FOLDER NAME ...` puts its files on the list: its map (`stg/NAME.dat`, `NAME.stg` texts), `image/stg_NAME.bmp`, the enemies' pictures, `pc/NAME.pc`, `bgm`, `se`; only what is used.
 2. `mm6_rm7fc.c` `k_stage`, `mm6_stage7.h` `k_cycle7`, `mm6_crossover9.c` the stage's rows (path, checkpoints, doors), `mm6_crossover.c` `k_names`.
 3. `mm6_e7.h`: the kinds (ids `M7(n)`), spawns by name in `k_spawn7`.
 4. The boss: `E7_MASTERS`, his file, `mm6_weak.c` `k_weak7` and `k_dmg7`; `mm6_intro7.c` `k_boss`; `mm6_music7.h` his song's request.

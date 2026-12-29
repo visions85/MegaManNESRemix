@@ -175,8 +175,9 @@ static void archive(Index *x, const char *path, const uint8_t *d, uint32_t n)
         add(x, file, name, at, d + at, size);
     }
 }
-static void look(Index *x, const char *path, const char *name, uint32_t size)
+static void look(void *ctx, const char *path, const char *name, uint32_t size)
 {
+    Index *x = ctx;
     uint8_t head[8] = {0};
     FILE *f = size >= 32 ? fopen(path, "rb") : NULL;
     const int got = f && fread(head, 1, 8, f) == 8;
@@ -192,21 +193,22 @@ static void look(Index *x, const char *path, const char *name, uint32_t size)
     else { const int file = keep_path(x, path); if (file >= 0) add(x, file, name, 0, d, size); }
     free(d);
 }
-static void search(Index *x, const char *dir, int depth)
+void mm6_files_walk(const char *dir, int depth, int *looks, void (*file)(void *, const char *, const char *, uint32_t), void *ctx)
 {
     DIR *d = opendir(dir);
     struct dirent *e;
-    while (d && x->looks < LOOKS && (e = readdir(d))) {
+    while (d && *looks < LOOKS && (e = readdir(d))) {
         char path[1100];
         struct stat st;
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        ++x->looks;
+        ++*looks;
         if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path || stat(path, &st)) continue;
-        if (S_ISDIR(st.st_mode)) { if (depth < DEPTH) search(x, path, depth + 1); }
-        else if (S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < 0x7FFFFFFF) look(x, path, e->d_name, (uint32_t)st.st_size);
+        if (S_ISDIR(st.st_mode)) { if (depth < DEPTH) mm6_files_walk(path, depth + 1, looks, file, ctx); }
+        else if (S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < 0x7FFFFFFF) file(ctx, path, e->d_name, (uint32_t)st.st_size);
     }
     if (d) closedir(d);
 }
+static void search(Index *x, const char *dir) { mm6_files_walk(dir, 0, &x->looks, look, x); }
 static const Entry *entry(const Index *x, uint32_t size, uint32_t h)
 {
     for (int i = 0; i < x->n; ++i) {
@@ -231,13 +233,13 @@ void mm6_wii_open(int game, const char *dir)
     static const char *const k_beside[] = {"/../dlc", "/../../dlc", " (DLC)"};
     Index *x = ix_of(game);
     mm6_wii_close(game);
-    search(x, dir, 0);
+    search(x, dir);
     if (!entry(x, 0, k_own[game == 10])) return;
     size_t len = strlen(dir);
     while (len > 1 && (dir[len - 1] == '/' || dir[len - 1] == '\\')) --len;
     for (size_t i = 0; i < COUNT(k_beside) && !all_dlc(game); ++i) {
         char path[1100];
-        if (snprintf(path, sizeof path, "%.*s%s", (int)len, dir, k_beside[i]) < (int)sizeof path) search(x, path, 0);
+        if (snprintf(path, sizeof path, "%.*s%s", (int)len, dir, k_beside[i]) < (int)sizeof path) search(x, path);
     }
 }
 uint8_t *mm6_wii_file(int game, uint32_t size, uint32_t h, uint32_t *got)

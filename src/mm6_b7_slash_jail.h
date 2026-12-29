@@ -3,7 +3,7 @@
  * each frame, a fifth less near the middle. A full charge breaks it: it falls (1/4 px a frame faster, 7 at most), blinking, bounces once at 3 px and is
  * gone below; then Beat flies off, swaying. There he is Mega Man's from then on; here he leaves three of Beat's calls (mm6_shop.h).
  * At rest it is drawn into the background, dark inside (forty-eight sprites are too many for long), with Beat before it, the bars cut out of his picture
- * (beat_jail.bmp, made from beat.bmp and jail.bmp). While it swings or falls it is sprites. */
+ * ("beat_jail", made from beat.bmp and jail.bmp in mm6_rm7fc.c). While it swings or falls it is sprites. */
 enum { JL7_HOW = 37, JL7_AL, JL7_AH, JL7_V, JL7_DL, JL7_DH };   /* ram7: 0 at rest, 1 it swings, 2 it falls, 3 gone; angle * 300; v; fallen px * 4 */
 enum { JL_BEAT = 1, JL_AWAY, JL_BACK, JL_UP, JL_LINK = 0x98, JL_CAGE = 0xA0, JL7_X = 28 * 256 + 96, JL7_Y = 48 };
 enum { JLF_BARS = 0, JLF_BEAT = 8, JLF_CAGE = 12, JLF_LINK = 13 };

@@ -1,6 +1,6 @@
 # Mega Man 7's music and sounds
 
-Rockman 7 FC's own: `rockman7fc/bgm/*.pttune` (pxtone tunes, sampled voices only) and `rockman7fc/se/*.wav`. `src/mm6_music7.c` plays them; its
+Rockman 7 FC's own: `bgm/*.pttune` (pxtone tunes, sampled voices only) and `se/*.wav`. `src/mm6_music7.c` plays them; its
 head has the format and which of the eight channels a sound takes.
 
 | request of MM6's | song |

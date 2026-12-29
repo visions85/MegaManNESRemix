@@ -93,4 +93,4 @@ charged 6**, Danger Wrap 1, Wild Coil 1 (there also: Super Arm 2). The other gam
 - **Played as Proto Man or Bass** the scene is left out (they have no stories in the remix).
 - **Freed walls and the ring** start afresh with a restart, as the room does there.
 
-`turbo_sheets.py IMAGE-DIR` (here) makes three sheets of the demake's: `twheel_3`, `twheel_a_3` (the stack's body and tyres in one picture) and `firebar_i` (the frozen flame).
+`made()` in `src/mm6_rm7fc.c` puts three sheets together from the demake's: `twheel_3`, `twheel_a_3` (the stack's body and tyres in one picture) and `firebar_i` (the frozen flame).

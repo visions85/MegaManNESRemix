@@ -8,8 +8,9 @@ You need Android 8 or newer on a 64-bit phone or tablet, about 300 MB of free sp
 
 1. Copy your games to the device: the six `.nes` files anywhere, and the **unpacked** Mega Man 9 and 10 files each in a folder of its own,
    for example `Download/mm9` and `Download/mm10`. [How to unpack them](../README.md#mega-man-9-and-10) is a job for a computer.
+   [Rockman 7 FC](../README.md#rockman-7-fc), the `.zip` as you downloaded it, goes in a folder too, for example `Download/mm7`.
 2. Install the `.apk`. Android asks whether your browser or file manager may install apps, because it does not come from a store.
-3. Start the game and tap **Browse** beside each game. For Mega Man 9 and 10, open the folder and tap **Use this folder**. Android does not
+3. Start the game and tap **Browse** beside each game. For Rockman 7 FC and Mega Man 9 and 10, open the folder and tap **Use this folder**. Android does not
    allow picking `Download` itself, only a folder inside it.
 
 The app makes its own copy of what you pick, so you can delete the originals afterwards. It asks for no permission to see your files.

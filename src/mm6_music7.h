@@ -1,4 +1,4 @@
-/* [MM7] The Mega Man 7 stages' music and sound effects: Rockman 7 FC's own (rockman7fc/bgm, rockman7fc/se), in the program
+/* [MM7] The Mega Man 7 stages' music and sound effects: Rockman 7 FC's own (its bgm and se), from the player's files
  * (mm6_music7.c). Same calls as mm6_music9.h, named mm6_music7_*. */
 #ifndef MM6_MUSIC7_H
 #define MM6_MUSIC7_H

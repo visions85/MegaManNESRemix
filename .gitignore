@@ -18,3 +18,7 @@ __pycache__/
 *.cycstate
 *.nes
 *.NES
+# the games' own files
+/rockman7fc/
+/mm7/
+*.pttune

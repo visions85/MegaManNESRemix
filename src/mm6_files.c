@@ -1,22 +1,25 @@
-/* mm6_files.c - where the eight games come from.
+/* mm6_files.c - where the nine games come from.
  *
- * Mega Man NES Remix needs them all (user, 2026-12-25): the six NES games, of which Mega Man 6 is the cartridge that runs, and the
- * unpacked Mega Man 9 and 10 with their downloads. In a window each game is looked up in this order:
+ * Mega Man NES Remix needs them all (user, 2026-12-25): the six NES games, of which Mega Man 6 is the cartridge that runs, the
+ * unpacked Mega Man 9 and 10 with their downloads, and the fan game Rockman 7 FC, which the Mega Man 7 stages are made from (user, 2026-12-28:
+ * the player's own download, no longer a part of the program). In a window each game is looked up in this order:
  *   1. the file the command line names: the image itself, --mm1-rom ... --mm5-rom. It has to be that game;
  *   2. the file or folder picked in the launcher's Games card (user, 2026-12-26), kept in config.ini [Game] as MegaMan1 ...
- *      MegaMan10. A pick that is gone or has changed is kept there, and the next step looks for the game;
- *   3. a folder: --mm-rom-dir, --mm9-dir, --mm10-dir; not named: roms, mm9 and mm10 beside the program.
+ *      MegaMan10 (Rockman 7 FC: MegaMan7). A pick that is gone or has changed is kept there, and the next step looks for the game;
+ *   3. a folder: --mm-rom-dir, --mm7-dir, --mm9-dir, --mm10-dir; not named: roms, mm7, mm9 and mm10 beside the program.
  * Every file is known by its contents, never by its name (mm6_versions.c, with the other releases that are taken), so two files that are
  * taken for the same game hold the same data. Mega Man 6 goes to the engine as a file: one that is not the plain USA image gets a plain
  * copy in the saves folder, for the engine, its mods and the online lobby.
  * While a game is missing the launcher opens and does not start the game; without the launcher a message says what is missing.
  * A headless run takes what the command line names and nothing else, except that Mega Man 6 itself is looked up in the folders. The
- * QA routes of Mega Man 1-6 run without Mega Man 9 and 10. */
+ * QA routes of Mega Man 1-6 run without Rockman 7 FC and Mega Man 9 and 10. QA: MM6_MM7_DIR stands in for --mm7-dir there, for the
+ * scripts from the time when Rockman 7 FC was in the program. */
 #include "mm6_files.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_select.h"
 #include "mm6_save.h"
+#include "mm6_rm7fc.h"
 #include "mm6_versions.h"
 #include "cyc_host.h"
 #include "cyc_mod.h"
@@ -37,8 +40,8 @@ extern char *SDL_GetBasePath(void);                  /* (mm6_macos.c: the Mac ap
 extern void SDL_free(void *);
 #endif
 
-enum { NES = 6, MM6 = 5, WII9 = 6, WII10, ROWS };       /* row 0-5: Mega Man 1-6 */
-enum { DIR_ROMS, DIR_MM9, DIR_MM10, DIRS };
+enum { NES = 6, MM6 = 5, FC7 = 6, WII9, WII10, ROWS };   /* row 0-5: Mega Man 1-6; from FC7 on a folder each */
+enum { DIR_ROMS, DIR_MM7, DIR_MM9, DIR_MM10, DIRS };    /* (a row's: dir_of) */
 enum { PATH_CAP = 1000 };                               /* (config.ini is read in lines of 1023 bytes) */
 static const struct { const char *label, *full, *key, *option; } k_row[ROWS] = {
     {"Mega Man", "Mega Man (USA)", "MegaMan1", "--mm1-rom"},
@@ -47,15 +50,17 @@ static const struct { const char *label, *full, *key, *option; } k_row[ROWS] = {
     {"Mega Man 4", "Mega Man 4 (USA) (Rev 1 or Rev 0)", "MegaMan4", "--mm4-rom"},
     {"Mega Man 5", "Mega Man 5 (USA)", "MegaMan5", "--mm5-rom"},
     {"Mega Man 6", "Mega Man 6 (USA)", "MegaMan6", NULL},   /* (the command line's own image) */
+    {"Rockman 7 FC", "Rockman 7 FC (the free fan game by Mend, version final2)", "MegaMan7", NULL},
     {"Mega Man 9", "Mega Man 9 (WiiWare)", "MegaMan9", NULL},
     {"Mega Man 10", "Mega Man 10 (WiiWare)", "MegaMan10", NULL}};
-static const struct { const char *option, *name; } k_dir[DIRS] = {{"--mm-rom-dir", "roms"}, {"--mm9-dir", "mm9"}, {"--mm10-dir", "mm10"}};
+static const struct { const char *option, *name; } k_dir[DIRS] = {{"--mm-rom-dir", "roms"}, {"--mm7-dir", "mm7"}, {"--mm9-dir", "mm9"}, {"--mm10-dir", "mm10"}};
 static struct { char pick[PATH_CAP], path[1100], release[24]; signed char ok, refused; } s_row[ROWS];   /* refused: the command line's file is another one */
 static char s_dir[DIRS][1100];
 static signed char s_dir_ok[DIRS];                      /* (headless) the folder's answer + 1; 0: not read yet */
 static int s_window, s_running, s_no_mm6;
 static const char *s_other[NES];                        /* the folder has this release of it: "European" */
 
+static int dir_of(int row) { return row < NES ? DIR_ROMS : DIR_MM7 + row - FC7; }
 static int wii_game(int row) { return row == WII9 ? 9 : 10; }
 static void set_path(int row, const char *path) { snprintf(s_row[row].path, sizeof s_row[row].path, "%s", path); }
 
@@ -104,6 +109,7 @@ static int use_rom(int row, const char *path)
 /* 1: the whole game with its downloads is there. Nothing of a folder read before stays: the answer is this folder's. */
 static int use_folder(int row, const char *dir)
 {
+    if (row == FC7) { set_path(row, dir); return s_row[row].ok = mm6_rm7_set_dir(dir) != 0; }
     const int game = wii_game(row);
     mm6_crossover_forget_wii(game);
     set_path(row, dir);
@@ -140,7 +146,7 @@ static int headless_dir(int which, const char *dir)
 {
     if (s_dir_ok[which] && !strcmp(s_dir[which], dir)) return s_dir_ok[which] - 1;
     snprintf(s_dir[which], sizeof s_dir[which], "%s", dir);
-    const int ok = which == DIR_ROMS ? mm6_select_add_dir(dir) : which == DIR_MM9 ? mm6_crossover_set_mm9_dir(dir) : mm6_crossover_set_mm10_dir(dir);
+    const int ok = which == DIR_ROMS ? mm6_select_add_dir(dir) : which == DIR_MM7 ? mm6_rm7_set_dir(dir) : which == DIR_MM9 ? mm6_crossover_set_mm9_dir(dir) : mm6_crossover_set_mm10_dir(dir);
     s_dir_ok[which] = (signed char)(!!ok + 1);
     return ok;
 }
@@ -173,10 +179,10 @@ const char *mm6_files_find(void *ctx, const char *given)
         mm6_select_scan_other(s_dir[DIR_ROMS], s_other);
         for (int row = 0; row < NES; ++row) if (!s_row[row].ok && !s_row[row].refused && found[row + 1][0]) use_rom(row, found[row + 1]);
     }
-    for (int row = WII9; row <= WII10; ++row)
+    for (int row = FC7; row < ROWS; ++row)
         if (!s_row[row].pick[0] || !use_folder(row, s_row[row].pick)) {
-            const char *dir = s_dir[row == WII9 ? DIR_MM9 : DIR_MM10];
-            if (!use_folder(row, dir) && mm6_crossover_has_wii(wii_game(row)) == -1 && s_row[row].pick[0]) use_folder(row, s_row[row].pick);   /* neither: speak of the pick */
+            const char *dir = s_dir[dir_of(row)];
+            if (!use_folder(row, dir) && (row == FC7 ? mm6_rm7_found() == RM7_NOTHING : mm6_crossover_has_wii(wii_game(row)) == -1) && s_row[row].pick[0]) use_folder(row, s_row[row].pick);   /* neither: speak of the pick */
         }
     return s_row[MM6].ok ? s_boot : given;
 }
@@ -200,7 +206,7 @@ static int have(int row)
     case 3: return mm6_crossover_has_mm4();
     case 4: return mm6_crossover_has_mm5();
     case MM6: return !s_no_mm6;                         /* (an image that is named was checked by the engine) */
-    default: return 1;                                  /* (Mega Man 9 and 10 are not asked for) */
+    default: return 1;                                  /* (Rockman 7 FC, Mega Man 9 and 10 are not asked for) */
     }
 }
 /* the downloads that are not in the folder, by name: "Hero Mode, Endless Attack" */
@@ -229,6 +235,11 @@ static const char *why_not(int row)
     static char text[200];
     if (s_row[row].refused) return "The file on the command line is not this game";
     if (row < NES) return s_row[row].pick[0] ? "The picked file is gone or has changed" : other_release(row) ? other_release(row) : "Not found";
+    if (row == FC7) switch (mm6_rm7_found()) {
+        case RM7_PART: return "Files are missing or changed, or not version final2";
+        case RM7_PACKED: return "Still packed: unpack it, or use the .zip";
+        default: return s_row[row].pick[0] ? "The picked folder is gone or has changed" : "Not found";
+    }
     switch (mm6_crossover_has_wii(wii_game(row))) {
     case -2: snprintf(text, sizeof text, "DLC missing: %s", missing_dlc(row)); return text;
     case -1:
@@ -247,7 +258,7 @@ bool mm6_files_ready(void *ctx, bool tell)
 {
     (void)ctx;
     char text[8192];
-    int n = snprintf(text, sizeof text, "Mega Man NES Remix needs Mega Man 1 to 6 (USA), and 9 and 10 with their downloads (DLC).\n\nMissing:\n");
+    int n = snprintf(text, sizeof text, "Mega Man NES Remix needs Mega Man 1 to 6 (USA), 9 and 10 with their downloads (DLC), and the free fan game Rockman 7 FC.\n\nMissing:\n");
     unsigned missing = 0;
     for (int row = 0; row < ROWS; ++row) {
         if (have(row)) continue;
@@ -258,8 +269,9 @@ bool mm6_files_ready(void *ctx, bool tell)
     if (!missing || !tell) return !missing;
     if (!s_dir[DIR_ROMS][0]) beside_program(s_dir[DIR_ROMS], sizeof s_dir[0], k_dir[DIR_ROMS].name);
     if (missing & ((1u << NES) - 1)) n += snprintf(text + n, sizeof text - (size_t)n, "\nPut the .nes files, under any name, in this folder:\n%s\n", s_dir[DIR_ROMS]);
+    if (missing >> FC7 & 1) n += snprintf(text + n, sizeof text - (size_t)n, "\nPut your download of Rockman 7 FC, the .zip or its files, in this folder (the README says where to get it):\n%s\n", s_dir[DIR_MM7]);
     for (int row = WII9; row <= WII10; ++row)
-        if (missing >> row & 1) n += snprintf(text + n, sizeof text - (size_t)n, "\nPut your unpacked %s, with its DLC, in this folder:\n%s\n", k_row[row].label, s_dir[row == WII9 ? DIR_MM9 : DIR_MM10]);
+        if (missing >> row & 1) n += snprintf(text + n, sizeof text - (size_t)n, "\nPut your unpacked %s, with its DLC, in this folder:\n%s\n", k_row[row].label, s_dir[dir_of(row)]);
     if (s_window) snprintf(text + n, sizeof text - (size_t)n, "\nOr pick them in the launcher.\n");
     fprintf(stderr, "[remix] %s\n", text);
     if (!cyc_mod_headless()) cyc_sdl_error_box("Mega Man NES Remix: games missing", text);
@@ -267,6 +279,8 @@ bool mm6_files_ready(void *ctx, bool tell)
 }
 void mm6_files_power(void)
 {
+    const char *seven = cyc_mod_headless() && !s_running && !mm6_rm7_ready() ? getenv("MM6_MM7_DIR") : NULL;
+    if (seven) headless_dir(DIR_MM7, seven);
     if (!s_running++ && !mm6_files_ready(NULL, true)) exit(1);
 }
 
@@ -295,7 +309,7 @@ static int row_get(void *ctx, int row, RecompLauncherCGameFile *out)
     out->ok = s_row[row].ok;
     out->folder = row >= NES;
     out->boot = row == MM6;
-    snprintf(out->status, sizeof out->status, "%s", !out->ok ? why_not(row) : row >= NES ? "+ DLC" : s_row[row].release);   /* (a folder is ok with all its downloads) */
+    snprintf(out->status, sizeof out->status, "%s", !out->ok ? why_not(row) : row == FC7 ? "" : row >= NES ? "+ DLC" : s_row[row].release);   /* (a folder is ok with all its downloads) */
     const char *path = out->ok && row == MM6 ? s_boot : out->ok || row >= NES ? s_row[row].path : s_row[row].pick;   /* (the launcher starts this one) */
 #ifdef _WIN32
     const DWORD n = row >= NES && path[0] ? GetFullPathNameA(path, sizeof out->path, out->path, NULL) : 0;   /* ("mm9" beside the program) its dialog opens there only by the full name */
@@ -327,7 +341,13 @@ static int choose(int row, const char *path, char *error, size_t cap)
         memcpy(before, s_row[row].path, sizeof before);
         if (!use_folder(row, path)) {
             const char *name = k_row[row].label, *other = k_row[row == WII9 ? WII10 : WII9].label;
-            if (mm6_crossover_has_wii(wii_game(row)) == -2) snprintf(error, cap, "%s is there, but not all of its DLC. Missing: %s. Put the DLC in the same folder.", name, missing_dlc(row));
+            if (row == FC7) switch (mm6_rm7_found()) {
+            case RM7_PART: snprintf(error, cap, "%s is there, but some of its files are missing or changed, or it is not version final2. Download it again: the README says where.", name); break;
+            case RM7_PACKED: snprintf(error, cap, "The game in that folder is still packed. Unpack it first, or use the .zip: that one can stay as it is."); break;
+            case RM7_HUGE: snprintf(error, cap, "%s was not found: that folder holds too many files to look through. Put the .zip in a folder of its own and pick that.", name); break;
+            default: snprintf(error, cap, "%s is not in that folder, nor in the folders inside it. Pick the folder that holds Rockman7FC.zip or the unpacked game.", name); break;
+            }
+            else if (mm6_crossover_has_wii(wii_game(row)) == -2) snprintf(error, cap, "%s is there, but not all of its DLC. Missing: %s. Put the DLC in the same folder.", name, missing_dlc(row));
             else switch (mm6_wii_found(wii_game(row))) {
             case MM6_WII_PART: snprintf(error, cap, "Some files of %s are missing in that folder, or were changed. Unpack the game again.", name); break;
             case MM6_WII_SWAPPED: snprintf(error, cap, "That folder holds %s. This row needs %s.", other, name); break;
@@ -346,7 +366,7 @@ static int choose(int row, const char *path, char *error, size_t cap)
     static char kept[PATH_CAP];
     char name[64];                                      /* (its own name could be another game's too) */
     snprintf(name, sizeof name, "%s.nes", k_row[row].label);
-    if (!mm6_android_keep(path, row < NES ? "roms" : row == WII9 ? "mm9" : "mm10", row < NES ? name : NULL, kept, sizeof kept) ||
+    if (!mm6_android_keep(path, k_dir[dir_of(row)].name, row < NES ? name : NULL, kept, sizeof kept) ||
         !(row < NES ? use_rom(row, kept) : use_folder(row, kept))) {
         snprintf(error, cap, "The game could not be copied. Is the storage full?");
         s_row[row].ok = 0;
@@ -372,9 +392,9 @@ static const char *const k_nes[] = {"*.nes", "*.NES"};
 const RecompLauncherCGameFiles mm6_files_list = {.heading = "GAMES", .count = ROWS, .patterns = k_nes, .pattern_count = 2, .filter_description = "NES game",
     .get = row_get, .choose = row_choose, .locked = rows_locked, .hint =
 #ifdef __ANDROID__
-    "Pick each game. The app keeps its own copy."
+    "Pick each game. The app keeps its own copy. Rockman 7 FC is a free download: the README has the link."
 #else
-    "Pick each game, or put them in the folders roms, mm9 and mm10."
+    "Pick each game. Rockman 7 FC is a free download: the README has the link."
 #endif
     };
 #endif

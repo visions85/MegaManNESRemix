@@ -217,7 +217,7 @@ int mm6_weapons_build(uint8_t *img, const uint8_t *mm2, const uint8_t *mm3)
     s_built = s_built4 = s_built5 = s_built1 = s_built7 = 0;
     mm6_rush_marine_rom(mm3);
     const int mm9 = mm6_en9x_weapon_chr() != NULL;              /* its kind is in MM1's bank pair */
-    const int mm7 = mm6_rm7_nfiles && mm6_rm7_weapon_chr() != NULL;   /* [MM7] */
+    const int mm7 = mm6_rm7_weapon_chr() != NULL;   /* [MM7] */
     if (!mm2 && !mm3 && !s_mm4 && !s_mm5 && !s_mm1) return 0;
     memcpy(s_hbw, img + 0x7F7DC, sizeof s_hbw); memcpy(s_hbh, img + 0x7F845, sizeof s_hbh);
     {   /* type $17's small explosion: frameset EXPL_FS of sprite bank $20 (as mm6_enemies.c) */

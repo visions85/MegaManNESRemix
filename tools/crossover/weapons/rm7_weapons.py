@@ -1,4 +1,4 @@
-"""MM7's weapons (69-76, by stage slot) for gen_weapon_data.py: their pictures are Rockman 7 FC's (rockman7fc/image/*.bmp). As for the other
+"""MM7's weapons (69-76, by stage slot) for gen_weapon_data.py: their pictures are Rockman 7 FC's (image/*.bmp of the unpacked game: MM7_DIR, else mm7fc-files/final2 beside the repository). As for the other
 games no picture is copied: each 8x8 tile is a place in one of its sheets (k_wpn7_tile, read by mm6_rm7_weapon_chr() at run time). Every frame
 put together here is compared with the original's pixels.
 
@@ -10,7 +10,7 @@ Colours: row 0 is Mega Man's own with the weapon, 0F 30 17 (as in the game), row
 import os, struct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-IMG = os.path.join(HERE, "../../../rockman7fc/image")
+IMG = os.path.join(os.environ.get("MM7_DIR") or os.path.join(HERE, "../../../../mm7fc-files/final2"), "image")
 SHEETS = ["ra_dwrap", "bomb", "ra_wild_c", "ra_fcracker", "ra_slashc", "tstrike", "ra_junk_s", "ra_burn_w1", "ra_burn_w2", "ra_cn1", "ra_cn2", "thiun", "awa"]
 H, V, HV = 0x40, 0x80, 0xC0
 # the game's colours -> pixel values: black, the light one (2) and the dark one (3) of a pair, as mm6_wpn7.c has it

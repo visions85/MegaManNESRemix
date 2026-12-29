@@ -82,7 +82,7 @@ fi
 "$BT/apksigner" sign --ks "$KEY" --ks-pass "file:$PASS" --ks-key-alias remix --out "$WORK/$NAME" "$A/aligned.apk"; rm -f "$WORK/$NAME.idsig"
 
 # ---- nothing that must not be shared ----
-BAD="$(cd "$A/apk" && find . \( -iname '*.nes' -o -iname 'st??.bin' -o -iname '*.dol' -o -iname '*.brsar' -o -iname '*.wad' -o -iname '*.progress' -o -iname 'config.ini' \) -print)"
+BAD="$(cd "$A/apk" && find . \( -iname '*.nes' -o -iname 'st??.bin' -o -iname '*.dol' -o -iname '*.brsar' -o -iname '*.wad' -o -iname '*.pttune' -o -iname 'rockman7fc*.zip' -o -iname '*.progress' -o -iname 'config.ini' \) -print)"
 [ -z "$BAD" ] || { echo "must not be shared: $BAD" >&2; exit 1; }
 if grep -rqaE "/home/[a-z]|/Users/[a-z]|/mnt/[a-z]" "$A/apk"; then echo "a path of this computer is inside:" >&2; grep -rlaE "/home/[a-z]|/Users/[a-z]|/mnt/[a-z]" "$A/apk" >&2; [ $DEBUG = 1 ] || exit 1; fi
 ls -la "$WORK/$NAME"

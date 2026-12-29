@@ -1,5 +1,5 @@
 /* [MM7] Mega Man 7's weapons, 69 + the stage slot, by Rockman 7 FC (rm7fc.exe; the addresses are its): 69 Danger Wrap (Burst Man).
- * Pictures: rockman7fc/image, 8 x 8 px of a sheet a tile (k_wpn7_tile, tools/crossover/weapons/rm7_weapons.py). His x there + 16 is ours,
+ * Pictures: Rockman 7 FC's image/, 8 x 8 px of a sheet a tile (k_wpn7_tile, tools/crossover/weapons/rm7_weapons.py). His x there + 16 is ours,
  * his y + 19 (our $04CB is his middle). Numbers and what is not as there: tools/crossover/mm7/WEAPONS.md.
  *
  * 69 Danger Wrap ($492BE3, $4C5DBC-$4C64AB; 2 units of 28; damage 2 where the buster's is 1):
@@ -27,6 +27,7 @@ const uint8_t *mm6_rm7_weapon_chr(void)
     static const char *const k_sheet[] = WPN7_SHEETS;
     static uint8_t chr[WPN7_TILES * 16];
     static int done;                                       /* 1 made, -1 a picture is missing */
+    if (!mm6_rm7_ready()) return NULL;
     for (int i = 0; i < WPN7_TILES && !done; ++i) {
         const Wpn7Tile *t = &k_wpn7_tile[i];
         int w, h;

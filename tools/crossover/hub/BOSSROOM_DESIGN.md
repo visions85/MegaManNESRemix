@@ -42,7 +42,7 @@ reached from the centre of the stage select's SPECIAL page (its own page, BOSS R
   (bits 1-7).
 
 ## MM7's Robot Masters (user, 2026-12-28)
-- Its eight (rm 66-73, stages 189-196) are always in the hall, as its files are in the program. The table under MM10 is how it was before.
+- Its eight (rm 66-73, stages 189-196) are always in the hall, as Rockman 7 FC is needed to play (a headless run in the hall wants `--mm7-dir`). The table under MM10 is how it was before.
 
 | installed | Robot Masters | order |
 |---|---|---|

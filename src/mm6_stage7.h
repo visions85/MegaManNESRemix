@@ -1,4 +1,4 @@
-/* [MM7] Mega Man 7's stages from Rockman 7 FC (mm6_rm7fc.h, rockman7fc/): a part of mm6_crossover9.c, whose pages, scroll
+/* [MM7] Mega Man 7's stages from Rockman 7 FC (mm6_rm7fc.h): a part of mm6_crossover9.c, whose pages, scroll
  * objects and palette rows they use; stage index s = MM7 + i. What is not MM9's:
  *
  * - The map is one picture of chips, not blocks; rooms are 16 x 14 cells there too. The colours are NES colours already.

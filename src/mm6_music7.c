@@ -1,7 +1,7 @@
 /* [MM7] The Mega Man 7 stages' music and sound effects (mm6_music7.h): Rockman 7 FC's own files.
  *
  * bgm/NAME.pttune is a tune of pxtone (Studio Pixel), all of them with sampled voices alone. What follows is the part of its
- * format and of its mixer that they use, after the library as published (MIT licence: rockman7fc/CREDITS.md):
+ * format and of its mixer that they use, after the library as published (MIT licence: docs/ROCKMAN7FC.md):
  * - 16 bytes of version ("PTTUNE--20060115", or the later "PTTUNE--20060930"), u16 of the program, u16; then blocks: 8 bytes of
  *   name, i32 size, data. Numbers there are little-endian, "v": 7 bits a byte, the low ones first, bit 7: more follow.
  * - evenMAST: u16 3, u16 0, u32 n, then n of v kind, v clocks after the one before, v value: 7 clocks a beat, 8 beats a minute (a
@@ -171,7 +171,7 @@ static int read_tune(Tune *t, const uint8_t *d, size_t n)
 }
 static Tune *tune(int song)
 {
-    if (song < 0 || song >= M7_NSONGS) return NULL;
+    if (song < 0 || song >= M7_NSONGS || !mm6_rm7_ready()) return NULL;
     Tune *t = &s_tune[song];
     if (!t->state) {
         char name[40];
@@ -187,7 +187,7 @@ static Tune *tune(int song)
 }
 static Effect *effect(int id)
 {
-    if (id < 0 || id >= SE7_COUNT) return NULL;
+    if (id < 0 || id >= SE7_COUNT || !mm6_rm7_ready()) return NULL;
     Effect *e = &s_effect[id];
     if (e->state) return e->state > 0 ? e : NULL;
     char name[40];
@@ -222,9 +222,7 @@ static Effect *effect(int id)
 }
 int mm6_music7_ready(void)
 {
-    static int8_t s_there;
-    if (!s_there) { s_there = -1; for (int i = 0; i < mm6_rm7_nfiles; ++i) if (!strncmp(mm6_rm7_files[i].name, "bgm/", 4)) s_there = 1; }
-    return s_there > 0;
+    return mm6_rm7_ready();
 }
 
 /* ---- a song ------------------------------------------------------------------ */

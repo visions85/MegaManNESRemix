@@ -1,4 +1,4 @@
-/* [SL] [MM7] MM7's page: Rockman 7 FC's own stage select (rockman7fc/image/select.bmp; rm7fc.exe's TSelCursor $4D4550-$4D5608). The picture is
+/* [SL] [MM7] MM7's page: Rockman 7 FC's own stage select (its image/select.bmp; rm7fc.exe's TSelCursor $4D4550-$4D5608). The picture is
  * 256 x 224, its first line our first: its blocks of 16 px lie on ours, the two rows it lacks at the bottom are its wall again. Outside the
  * portraits it has four colours, one palette. The portraits and the W in the centre have more than NES tiles can: mm6_select.c's fit of them.
  * PRESS START makes room for MEGA MAN 7, in its letters (text.bmp). The cursor: 10 frames pale, 10 none, 10 red, where the frame is thickest.

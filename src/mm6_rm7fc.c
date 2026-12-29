@@ -7,10 +7,12 @@
  * - stg/scenedata.dat, stg/enemydata.dat: text (Shift-JIS, CR LF), every byte ^ $13.
  * - pc/NAME.pc: text, a palette cycle: its frames, then a line per colour with what it becomes. */
 #include "mm6_rm7fc.h"
+#include "mm6_net.h"
+#include "mm6_versions.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-/* (its zlib reader, for this file alone) */
+/* (its inflate, for this file alone) */
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -33,21 +35,93 @@ static Rm7Map s_map[NSTAGE];
 static unsigned le16(const uint8_t *p) { return p[0] | (unsigned)p[1] << 8; }
 static uint32_t le32(const uint8_t *p) { return le16(p) | (uint32_t)le16(p + 2) << 16; }
 
+/* ---- the player's files ------------------------------------------------------ */
+static const struct { const char *name; uint32_t size, fnv; } k_file[] = {
+#include "mm6_rm7fc.inc"
+};
+enum { NFILE = sizeof k_file / sizeof k_file[0] };
+static uint8_t *s_data[NFILE];                           /* each with a 0 behind it */
+static int s_have, s_packed, s_looks;
+
+int mm6_rm7_ready(void) { return s_have == NFILE; }
+static int wanted(uint32_t size) { for (int i = 0; i < NFILE; ++i) if (k_file[i].size == size && !s_data[i]) return 1; return 0; }
+static void take(const uint8_t *d, uint32_t size)        /* (two names may hold the same) */
+{
+    uint32_t h = 2166136261u;
+    for (uint32_t k = 0; k < size; ++k) h = (h ^ d[k]) * 16777619u;
+    for (int i = 0; i < NFILE; ++i) {
+        if (k_file[i].size != size || k_file[i].fnv != h || s_data[i] || !(s_data[i] = malloc(size + 1u))) continue;
+        memcpy(s_data[i], d, size); s_data[i][size] = 0;
+        ++s_have;
+    }
+}
+static uint8_t *part(FILE *f, uint32_t at, uint32_t n)
+{
+    uint8_t *d = at < 0x7FFFFFFF && n && n < 0x4000000 ? malloc(n) : NULL;
+    if (d && (fseek(f, (long)at, SEEK_SET) || fread(d, 1, n, f) != n)) { free(d); d = NULL; }
+    return d;
+}
+/* A .zip: the end record (22 bytes, then a comment) names the list, 46 bytes and the names for each file, that the place of its own record */
+static void zip(FILE *f, uint32_t size)
+{
+    const uint32_t tail = size < 0xFFFF + 22 ? size : 0xFFFF + 22;
+    uint8_t *e = tail >= 22 ? part(f, size - tail, tail) : NULL, *list = NULL;
+    uint32_t n = 0;
+    for (uint32_t k = e ? tail - 22 + 1 : 0; k-- > 0;)
+        if (le32(e + k) == 0x06054B50u) { n = le32(e + k + 12); list = part(f, le32(e + k + 16), n); break; }
+    free(e);
+    for (uint32_t p = 0; list && p + 46 <= n && le32(list + p) == 0x02014B50u; p += 46 + le16(list + p + 28) + le16(list + p + 30) + le16(list + p + 32)) {
+        const unsigned how = le16(list + p + 10);
+        const uint32_t in = le32(list + p + 20), out = le32(list + p + 24), at = le32(list + p + 42);
+        if ((how && how != 8) || le16(list + p + 8) & 1 || !wanted(out) || (!how && in != out)) continue;
+        uint8_t *head = part(f, at, 30), *raw = head && le32(head) == 0x04034B50u ? part(f, at + 30 + le16(head + 26) + le16(head + 28), in) : NULL;
+        uint8_t *d = raw && how ? malloc(out) : NULL;
+        if (raw && !how) take(raw, out);
+        else if (d && stbi_zlib_decode_noheader_buffer((char *)d, (int)out, (const char *)raw, (int)in) == (int)out) take(d, out);
+        free(head); free(raw); free(d);
+    }
+    free(list);
+}
+static void look(void *ctx, const char *path, const char *name, uint32_t size)
+{
+    uint8_t head[8] = {0};
+    (void)ctx; (void)name;
+    FILE *f = mm6_rm7_ready() ? NULL : fopen(path, "rb");
+    if (!f) return;
+    if (fread(head, 1, sizeof head, f) == sizeof head && !memcmp(head, "PK\3\4", 4)) zip(f, size);
+    else if (!memcmp(head, "7z\xBC\xAF", 4) || !memcmp(head, "Rar!", 4) || !memcmp(head + 2, "-lh", 3)) ++s_packed;
+    else if (wanted(size)) { uint8_t *d = part(f, 0, size); if (d) take(d, size); free(d); }
+    fclose(f);
+}
+int mm6_rm7_set_dir(const char *dir)
+{
+    for (int i = 0; i < NFILE; ++i) { free(s_data[i]); s_data[i] = NULL; }
+    s_have = s_packed = s_looks = 0;
+    mm6_files_walk(dir, 0, &s_looks, look, NULL);
+    if (mm6_rm7_ready()) {
+        uint32_t h = 2166136261u;
+        for (int i = 0; i < NFILE; ++i) h = (h ^ k_file[i].fnv) * 16777619u;
+        mm6_net_file(h);
+        return 1;
+    }
+    fprintf(stderr, "[crossover] %d of Rockman 7 FC's %d files are in %s\n", s_have, NFILE, dir);
+    for (int i = 0, told = 0; s_have && i < NFILE && told < 8; ++i) if (!s_data[i]) { fprintf(stderr, "[crossover]   missing or changed: %s\n", k_file[i].name); ++told; }
+    return 0;
+}
+int mm6_rm7_found(void) { return s_have ? RM7_PART : s_packed ? RM7_PACKED : s_looks >= 20000 ? RM7_HUGE : RM7_NOTHING; }
+
 uint8_t *mm6_rm7_file(const char *name, size_t *size)
 {
-    for (int i = 0; i < mm6_rm7_nfiles; ++i) {
-        if (strcmp(mm6_rm7_files[i].name, name)) continue;
-        const uint32_t n = mm6_rm7_files[i].size;
-        uint8_t *d = malloc(n + 1u);
-        if (d && stbi_zlib_decode_buffer((char *)d, (int)n, (const char *)mm6_rm7_pack + mm6_rm7_files[i].at, (int)mm6_rm7_files[i].packed) == (int)n) {
-            d[n] = 0;
-            if (size) *size = n;
-            return d;
-        }
-        free(d);
-        break;
+    if (!mm6_rm7_ready()) return NULL;
+    for (int i = 0; i < NFILE; ++i) {
+        if (strcmp(k_file[i].name, name)) continue;
+        uint8_t *d = malloc(k_file[i].size + 1u);
+        if (!d) return NULL;
+        memcpy(d, s_data[i], k_file[i].size + 1u);
+        if (size) *size = k_file[i].size;
+        return d;
     }
-    fprintf(stderr, "[crossover] Rockman 7 FC's %s is not in this program\n", name);
+    fprintf(stderr, "[crossover] Rockman 7 FC's %s is not in the list (tools/crossover/mm7/files.py)\n", name);
     return NULL;
 }
 
@@ -165,17 +239,68 @@ void mm6_rm7_cell(const Rm7Map *m, int x, int y, int frame, int chip, uint8_t px
 }
 
 /* ---- pictures ----------------------------------------------------------------- */
+enum { SHEETS = NFILE + 16 };                            /* (no picture is without a place) */
+static uint8_t *cut(const uint8_t *p, int pitch, int x, int y, int w, int h)
+{
+    uint8_t *d = malloc((size_t)w * (size_t)h);
+    for (int j = 0; d && j < h; ++j) memcpy(d + j * w, p + (y + j) * pitch + x, (size_t)w);
+    return d;
+}
+/* The pictures the remix puts together from its own: a pose out of rockman.bmp, one link of the chain, the ice half of the fire bars; the robot on its
+ * tyres as the game draws it ($478D3C): cells of 32 x 80, in rows with 3, 2 and 1 tyres (the part's middle picture, 14 px apart), its pictures 0-2;
+ * Beat behind the cage's bars, then the same with him turned round. 0: NAME is none of them */
+static int made(const char *name, uint8_t **px, int *w, int *h)
+{
+    static const struct { const char *name, *of; int x, y, w, h; } k_cut[] = {
+        {"rockman_ice", "rockman", 224, 1984, 64, 32}, {"rockman_fire", "rockman", 224, 2016, 96, 32}, {"jail_link", "jail_chain", 4, 3, 8, 8}, {"firebar_i", "firebar", 0, 64, 96, 64}};
+    static const char *const k_tyre[][2] = {{"twheel_3", "twheel"}, {"twheel_a_3", "twheel_a"}, {"twheel_b_3", "twheel_b"}};
+    int W, H, W2, H2;
+    *px = NULL;
+    for (size_t i = 0; i < sizeof k_cut / sizeof k_cut[0]; ++i) {
+        if (strcmp(k_cut[i].name, name)) continue;
+        const uint8_t *p = mm6_rm7_sheet(k_cut[i].of, &W, &H);
+        *w = k_cut[i].w; *h = k_cut[i].h;
+        if (p && k_cut[i].x + *w <= W && k_cut[i].y + *h <= H) *px = cut(p, W, k_cut[i].x, k_cut[i].y, *w, *h);
+        return 1;
+    }
+    for (size_t i = 0; i < sizeof k_tyre / sizeof k_tyre[0]; ++i) {
+        if (strcmp(k_tyre[i][0], name)) continue;
+        const uint8_t *p = mm6_rm7_sheet(k_tyre[i][1], &W, &H), *tyre = mm6_rm7_sheet("twheel_part", &W2, &H2);
+        *w = 96; *h = 240;
+        if (!p || !tyre || W != 96 || H < 32 || W2 != 96 || H2 != 16 || !(*px = malloc(96 * 240))) return 1;
+        memset(*px, 255, 96 * 240);
+        for (int r = 0; r < 3; ++r) {
+            for (int y = 0; y < 32; ++y) memcpy(*px + (r * 80 + y) * 96, p + y * 96, 96);
+            for (int k = 0; k < 3 - r; ++k)
+                for (int y = 0; y < 16; ++y)
+                    for (int x = 0; x < 96; ++x) { const uint8_t v = tyre[y * 96 + 32 + x % 32]; if (v != 255) (*px)[(r * 80 + 24 + 14 * k + y) * 96 + x] = v; }
+        }
+        return 1;
+    }
+    if (strcmp(name, "beat_jail")) return 0;
+    const uint8_t *p = mm6_rm7_sheet("beat", &W, &H), *jail = mm6_rm7_sheet("jail", &W2, &H2);
+    *w = 256; *h = 32;
+    if (!p || !jail || W != 128 || H != 32 || W2 != 64 || H2 != 48 || !(*px = malloc(256 * 32))) return 1;
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 256; ++x) {
+            const int c = x / 32 % 4, i = x % 32;
+            (*px)[y * 256 + x] = jail[(8 + y) * 64 + 16 + i] == 255 ? p[y * 128 + c * 32 + (x < 128 ? i : 31 - i)] : 255;
+        }
+    return 1;
+}
 const uint8_t *mm6_rm7_sheet(const char *name, int *w, int *h)
 {
-    static struct { char name[40]; uint8_t *px; int w, h; } got[256];
+    static struct { char name[40]; uint8_t *px; int w, h; } got[SHEETS];
     int i = 0;
-    while (i < 256 && got[i].name[0] && strcmp(got[i].name, name)) ++i;
-    if (i == 256) return NULL;
+    if (!mm6_rm7_ready()) return NULL;
+    while (i < SHEETS && got[i].name[0] && strcmp(got[i].name, name)) ++i;
+    if (i == SHEETS) return NULL;
     if (!got[i].name[0]) {
         char file[64];
         snprintf(got[i].name, sizeof got[i].name, "%s", name);
         snprintf(file, sizeof file, "image/%s.bmp", name);
-        if (!picture(file, &got[i].px, &got[i].w, &got[i].h)) got[i].px = NULL;
+        /* (made() asks for others here, into places of their own: this one has its name already) */
+        if (!made(name, &got[i].px, &got[i].w, &got[i].h) && !picture(file, &got[i].px, &got[i].w, &got[i].h)) got[i].px = NULL;
     }
     *w = got[i].w; *h = got[i].h;
     return got[i].px;
@@ -209,7 +334,7 @@ int mm6_rm7_cycle(const char *name, Rm7Cycle *c)
 static void load(void)
 {
     static int done;
-    if (done) return;
+    if (done || !mm6_rm7_ready()) return;
     done = 1;
     if (!load_text(0) || !load_text(1)) return;
     for (int i = 0; i < NSTAGE; ++i) load_map(i);

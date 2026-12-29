@@ -21,23 +21,24 @@ Version 0.98.12 provides optional Proto Man, local and online co-op, and adaptiv
 
 ## Where the games come from
 
-The remix needs Mega Man 1 to 6, and Mega Man 9 and 10 with their downloads. The launcher's Games card has a row for each, with a Browse button: a file for the NES games, a folder for the other two. In a window each game is looked up in this order (`src/mm6_files.c`):
+The remix needs Mega Man 1 to 6, Mega Man 9 and 10 with their downloads, and the fan game Rockman 7 FC for its Mega Man 7 stages. The launcher's Games card has a row for each, with a Browse button: a file for the NES games, a folder for the other three. In a window each game is looked up in this order (`src/mm6_files.c`):
 
 1. The file the command line names: the image itself for Mega Man 6, `--mm1-rom` to `--mm5-rom` for the others. If that file is another game, the row is marked; nothing else is tried.
-2. The file or folder picked in the launcher, kept in `config.ini` under `[Game]` as `MegaMan1` to `MegaMan6`, `MegaMan9` and `MegaMan10`. A pick that is gone or has changed stays there, and the next step looks for the game.
-3. The folders of `--mm-rom-dir`, `--mm9-dir` and `--mm10-dir`; without those, `roms`, `mm9` and `mm10` beside the program.
+2. The file or folder picked in the launcher, kept in `config.ini` under `[Game]` as `MegaMan1` to `MegaMan6`, `MegaMan7` (Rockman 7 FC), `MegaMan9` and `MegaMan10`. A pick that is gone or has changed stays there, and the next step looks for the game.
+3. The folders of `--mm-rom-dir`, `--mm7-dir`, `--mm9-dir` and `--mm10-dir`; without those, `roms`, `mm7`, `mm9` and `mm10` beside the program.
 
 Files are known by their contents (`src/mm6_versions.c`), never by their names:
 
 - **NES games:** only the program and picture data count. The header may be any (iNES, NES 2.0, with junk in it) or missing, and more data may follow. The USA versions of the Virtual Console and the Legacy Collection differ in 2 to 35 bytes; they are put back to the USA bytes as they are read. The European and Japanese versions are recognized by name and refused.
 - **Mega Man 9 and 10:** the folder is searched up to six folders deep, for the files on their own and inside U8 archives (the `.app` files of an unpacked `.wad`). The files of Europe and Japan are nearly all the same as the USA ones; the seven that are not are put back to the USA bytes too. `.wad` files are not read: that needs the Wii's common key.
+- **Rockman 7 FC** (`src/mm6_rm7fc.c`): the folder is searched in the same way, for the files on their own and inside a `.zip`. All 406 that the remix reads have to be there, each with the size and checksum in `src/mm6_rm7fc.inc` (`tools/crossover/mm7/files.py` writes it), which only version final2 has. They are kept in memory. Eight pictures that Rockman 7 FC does not have as files are put together from its own (`made()`).
 - **Mega Man 6** goes to the engine as a file. When it is not the plain USA image, a plain copy (`Mega Man 6 (USA).nes`) is written in the `saves` folder and used instead.
 
 So nothing else in the program knows about other versions, and in an online match both computers have the same data whatever files the players have. The differences are in `src/mm6_versions.inc`, written by `tools/crossover/versions/versions.py` (1.4 KB, no whole piece of a game).
 
-A pick is checked at once and refused with a reason when it is another game or version, a changed file, still packed or encrypted, or a folder without all the game's files and downloads. The four downloads of each game that the remix uses are checked one by one, every file of each, and the missing ones are named: Hero Mode, Superhero Mode, Endless Attack and Fake Man's stage for 9 (packages 2 to 5); Endless Attack and the stages of Enker, Punk and Ballade for 10 (packages 2 to 5). Package 1, Proto Man's or Bass's mode, is not used, so it isn't asked for. A folder with everything shows "+ DLC" beside it. PLAY and NETPLAY wait until all eight are there, and the launcher opens even when it is set to be skipped. With `NESRECOMP_NO_LAUNCHER=1` a message lists what is missing and the program ends with status 2. After the game has started, its files can only be changed by starting the program again.
+A pick is checked at once and refused with a reason when it is another game or version, a changed file, still packed or encrypted, or a folder without all the game's files and downloads. The four downloads of each game that the remix uses are checked one by one, every file of each, and the missing ones are named: Hero Mode, Superhero Mode, Endless Attack and Fake Man's stage for 9 (packages 2 to 5); Endless Attack and the stages of Enker, Punk and Ballade for 10 (packages 2 to 5). Package 1, Proto Man's or Bass's mode, is not used, so it isn't asked for. A folder with everything shows "+ DLC" beside it. PLAY and NETPLAY wait until all nine are there, and the launcher opens even when it is set to be skipped. With `NESRECOMP_NO_LAUNCHER=1` a message lists what is missing and the program ends with status 2. After the game has started, its files can only be changed by starting the program again.
 
-A headless run uses what the command line names, looks for Mega Man 6 in the folders when no image is named, and does not ask for Mega Man 9 and 10.
+A headless run uses what the command line names, looks for Mega Man 6 in the folders when no image is named, and does not ask for Rockman 7 FC and Mega Man 9 and 10. Without `--mm7-dir` it has no Mega Man 7 stages; for older test scripts the environment variable `MM6_MM7_DIR` names the folder too.
 
 ## Launcher selections and online sessions
 

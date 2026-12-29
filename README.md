@@ -5,14 +5,14 @@ and use it everywhere else.
 
 <p align="center"><img src="docs/images/title.png" width="384" alt="The Mega Man NES Remix title screen"></p>
 
-This is a free fan project that runs as its own program on your computer. It contains none of the official
+This is a free fan project that runs as its own program on your computer. It contains none of the
 games: you need your own copies.
 
 ## What's in it
 
 - **Mega Man 1 to 7, 9 and 10, all together.** Every Robot Master stage and every castle, including the Doc Robots, Dr. Cossack and
   Dark Man, with their own enemies, bosses, music and sounds. The special stages and harder versions once sold as downloads for 9 and
-  10 are in too. Mega Man 7 looks like an NES game here: its stages come from the fan game Rockman 7 FC by Mend and are included.
+  10 are in too. Mega Man 7 looks like an NES game here: its stages come from Rockman 7 FC, a free fan game by Mend that you [download yourself](#rockman-7-fc).
 - **One big set of weapons.** Every weapon you win works in every game. Every Robot Master has weaknesses from all over the series, so
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
@@ -129,9 +129,9 @@ games: you need your own copies.
   ones from the Virtual Console (USA) and the Mega Man Legacy Collection. The European and Japanese NES versions don't.
 - Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
   Japan all work. The game can't read `.wad` files, so you [unpack them first](#mega-man-9-and-10).
+- **Rockman 7 FC**, version final2, for the Mega Man 7 stages. It is a free fan game: [where to get it](#rockman-7-fc).
 
-Please don't ask for game files here. None of the official games are included, and none can be shared. The one thing that comes with it is art,
-maps, music and sounds from Rockman 7 FC, a free fan game ([more about that](rockman7fc/CREDITS.md)).
+Please don't ask for game files here. No games are included, and none can be shared.
 
 ## Getting started
 
@@ -142,11 +142,25 @@ Download the version for your computer or phone from the [releases page](https:/
 - **Mac:** open the disk image and drag the game to Applications. The app is not signed with an Apple developer account, so macOS stops it
   the first time: allow it in System Settings, under Privacy & Security.
 - **Android:** open the `.apk` on your device
-  and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked. [Step by step](docs/ANDROID.md#playing).
+  and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked, and Rockman 7 FC. [Step by step](docs/ANDROID.md#playing).
 
-**Show it your games.** The window that opens lists all eight. Click **Browse** beside each one: pick the `.nes` file for Mega Man 1 to 6,
-and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and remembers it. On Linux and Windows you can also
-put them in the folders `roms`, `mm9` and `mm10` next to the game, and it finds them by itself. The `.nes` files can have any name.
+**Show it your games.** The window that opens lists all nine. Click **Browse** beside each one: pick the `.nes` file for Mega Man 1 to 6, the
+folder with your download for Rockman 7 FC, and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and
+remembers it. On Linux and Windows you can also put them in the folders `roms`, `mm7`, `mm9` and `mm10` next to the game, and it finds them by itself. The `.nes` files can have any name.
+
+### Rockman 7 FC
+
+The Mega Man 7 stages are made from **Rockman 7 FC**, a free fan game by **Mend** that redraws Mega Man 7 in the style of the NES. It isn't
+part of this download, so get it yourself:
+
+1. Download `Rockman7FC.zip` (4 MB) from the [Internet Archive](https://archive.org/details/rockman-7-fc). Take the ZIP under "Download
+   Options".
+2. Put it in a folder of its own. You don't need to unpack it or install anything, but an unpacked copy works too.
+3. In the launcher, click **Browse** beside Rockman 7 FC and pick that folder. Folder windows often don't show the files inside, so it can look
+   empty.
+
+It has to be the version called **final2**, the last one, which is what that page has. The remix only reads its pictures, maps, music and
+sounds. It never starts the fan game.
 
 ### Mega Man 9 and 10
 
@@ -181,6 +195,8 @@ The launcher says why when you pick it:
 | The folder holds .wad files | Unpack them as above. |
 | The files are still encrypted | They are the Wii shop's raw files. Unpack the `.wad` with WiiPy, which also decrypts it. |
 | Not all of its DLC | Put the missing downloads it names in the same folder. |
+| Files are missing or changed, or not version final2 | Only Rockman 7 FC says this. [Download it again](#rockman-7-fc). |
+| Still packed | Only Rockman 7 FC says this. Unpack the `.7z`, `.rar` or `.lzh`, or use the `.zip`, which can stay as it is. |
 
 If that doesn't help, open an [issue](https://github.com/visions85/MegaManNESRemix/issues) with a picture of the launcher's message, the
 exact size of the file or a list of what is in the folder, and where the version is from. Please don't attach the game itself.
@@ -220,7 +236,7 @@ build/MegaManNESRemix
 You can also name your folders when you start it:
 
 ```bash
-build/MegaManNESRemix --mm-rom-dir "/path/to/your/games" --mm9-dir "/path/to/mm9" --mm10-dir "/path/to/mm10"
+build/MegaManNESRemix --mm-rom-dir "/path/to/your/games" --mm7-dir "/path/to/mm7" --mm9-dir "/path/to/mm9" --mm10-dir "/path/to/mm10"
 ```
 
 **For Android**, see [here](docs/ANDROID.md#building).
@@ -280,7 +296,7 @@ Mega Man, castles and endings included. Two players, Proto Man and Bass have bee
 - **Matthew Stanley (mstan)** for [MegaMan6NESRecomp](https://github.com/mstan/MegaMan6NESRecomp), which this project grew from, and
   [NESRecomp](https://github.com/mstan/nesrecomp), the engine that runs it.
 - **[RetroPortingToolKit](https://github.com/RetroPortingToolKit)** for the launcher and the online play library.
-- **Mend** for Rockman 7 FC, the fan game that the Mega Man 7 stages are made from.
+- **Mend** for [Rockman 7 FC](docs/ROCKMAN7FC.md), the fan game that the Mega Man 7 stages are made from.
 - **Mister Man** for the Proto Man sprites, from [The Spriters Resource](https://www.spriters-resource.com/wii/mm9/asset/68438/).
 - The people who took the original games apart and wrote down how they work: [plasticsmoke](https://github.com/plasticsmoke),
   [lsmmega](https://github.com/lsmmega), [refreshing-lemonade](https://github.com/refreshing-lemonade) and
@@ -291,7 +307,5 @@ Mega Man, castles and endings included. Two players, Proto Man and Bass have bee
 
 The code is free for noncommercial use under the [PolyForm Noncommercial License](LICENSE), with some
 [extra permissions](PERMISSIONS.md).
-
-The files in [rockman7fc](rockman7fc/CREDITS.md) are Mend's and are not covered by that license.
 
 Mega Man and its characters, art and music belong to Capcom. This project is not made, approved or supported by Capcom.

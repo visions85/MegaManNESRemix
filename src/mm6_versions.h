@@ -18,4 +18,6 @@ void mm6_wii_close(int game);
 uint8_t *mm6_wii_file(int game, uint32_t size, uint32_t fnv, uint32_t *got);   /* malloc'd, the USA file's bytes; NULL not there. size 0: any */
 enum { MM6_WII_NOTHING, MM6_WII_PART, MM6_WII_SWAPPED, MM6_WII_WAD, MM6_WII_ZIP, MM6_WII_CRYPT, MM6_WII_HUGE };
 int mm6_wii_found(int game);                           /* why the game is not complete: some of its files or changed ones, the other game's, still packed, still encrypted, too many files to look through */
+/* Every file in a folder and the folders in it (six deep, 20000 entries: *looks counts them on) */
+void mm6_files_walk(const char *dir, int depth, int *looks, void (*file)(void *ctx, const char *path, const char *name, uint32_t size), void *ctx);
 #endif

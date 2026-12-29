@@ -583,6 +583,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--mm3-rom",true,"FILE: Mega Man 3 (USA) for the crossover banks"},
         {"--mm4-rom",true,"FILE: Mega Man 4 (USA) (Rev 1 or Rev 0) for the crossover banks"},
         {"--mm5-rom",true,"FILE: Mega Man 5 (USA) for the crossover banks and the stage select"},
+        {"--mm7-dir",true,"DIR: the fan game Rockman 7 FC (version final2), its .zip or its files, in any folders inside DIR; needed to play"},
         {"--mm9-dir",true,"DIR: unpacked Mega Man 9 (WiiWare) files with the DLC, in any folders inside DIR; needed to play"},
         {"--mm10-dir",true,"DIR: unpacked Mega Man 10 (WiiWare) files, as --mm9-dir; needed to play"},
         {"--mm-rom-dir",true,"DIR: find the Mega Man 1-6 (USA) ROMs in DIR by their contents (default: roms beside the program)"},

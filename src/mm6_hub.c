@@ -69,7 +69,7 @@ enum { T_AIR = 0, T_WALL = 1, T_LTOP = 3, T_LADDER = 4 };
 /* the first hall's 46 Robot Masters in slot order (0-37 crossover k, 38-45 MM6 $51 0-7): a fixed shuffle. The save's won bits are by it (bit_of) */
 static const uint8_t k_order[MM6_HUB_RMS] = {29, 13, 24, 4, 26, 38, 17, 40, 14, 36, 0, 41, 19, 25, 16, 5, 30, 37, 8, 22, 32, 21, 35, 43,
                                              12, 3, 27, 9, 45, 6, 33, 42, 23, 1, 10, 20, 15, 31, 7, 18, 39, 2, 44, 34, 28, 11};
-/* [MM7] the hall as it is since MM7's are in it (66-73, always: its files are in the program): with MM1-6 alone, [MM9] with MM9's (46-53, 54 Fake Man),
+/* [MM7] the hall as it is since MM7's are in it (66-73, always: its files are needed to play; a headless run in the hall wants --mm7-dir): with MM1-6 alone, [MM9] with MM9's (46-53, 54 Fake Man),
  * [MM10] with MM10's (55-62, 63-65 Enker, Punk, Ballade), with both: the same kind of shuffle */
 static const uint8_t k_order7[MM6_HUB_RMS7] = {67, 35, 24, 21, 26, 41, 15, 68, 45, 4, 14, 34, 28, 17, 27, 66, 36, 7, 30, 42, 37, 13, 71, 31, 6, 18,
                                                73, 40, 70, 19, 72, 2, 10, 22, 8, 29, 23, 33, 25, 12, 16, 38, 3, 43, 11, 5, 69, 1, 9, 44, 0, 39, 32,
