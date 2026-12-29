@@ -1,0 +1,50 @@
+# A quick look at every push and pull request, without any game files: is the repository in order, and does the code
+# compile for Linux and for Windows? The game itself is built and tested by hand, because that takes the players' own ROMs.
+# The same on your own computer: tools/crossover/ci_check.py
+name: Check
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo:
+    name: Repository in order
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/crossover/ci_check.py repo
+
+  compile:
+    name: Compiles for ${{ matrix.system }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux, packages: libsdl2-dev pkg-config }
+          - { system: windows, packages: gcc-mingw-w64-x86-64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the engine and the launcher
+        run: git submodule update --init --recursive --depth 1
+      - name: Install the compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ${{ matrix.packages }}
+      - run: python3 tools/crossover/ci_check.py ${{ matrix.system }}

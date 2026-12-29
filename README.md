@@ -251,6 +251,10 @@ You can also name your folders when you start it:
 build/MegaManNESRemix --mm-rom-dir "/path/to/your/games" --mm7-dir "/path/to/mm7" --mm9-dir "/path/to/mm9" --mm10-dir "/path/to/mm10"
 ```
 
+**If you change the code:** GitHub checks every push and pull request by itself. It makes sure the code compiles for Linux and Windows and
+that no game files got in. `python3 tools/crossover/ci_check.py` does the same on your computer. It doesn't start the game, so play what you
+changed too.
+
 **For Android**, see [here](docs/ANDROID.md#building).
 
 **On a Mac** you can also turn your build into a normal app in your Applications folder:
