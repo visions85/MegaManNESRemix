@@ -1292,18 +1292,16 @@ static uint8_t font(char c)
 static int plate(int k, uint8_t px[16][16])
 {
     static const struct { uint8_t k; char t[3]; } k_plate[] = {{17, "RC"}, {18, "RJ"}, {19, "RM"}, {20, "I1"}, {21, "I2"}, {22, "I3"}, {31, "WI"}, {32, "BA"}, {41, "SA"}, {42, "BT"}};
-    size_t len = 0;
-    const uint8_t *chr = cyc_chr_ram(&len);
     const char *t = NULL;
     for (unsigned i = 0; i < sizeof k_plate / sizeof k_plate[0]; ++i) if (k_plate[i].k == k) t = k_plate[i].t;
     if (k == MM6_BASS_TREBLE && mm6_bass_treble()) t = "TB";     /* [BASS] */
-    if (!t || !chr || len < 0x1000) return 0;
+    if (!t) return 0;
     for (int y = 0; y < 15; ++y) for (int x = 0; x < 16; ++x) {
         const int edge = !x || x == 15 || !y || y == 14, corner = (!x || x == 15) && (!y || y == 14);
         px[y][x] = corner ? 0 : edge ? 2 : (x >= 9 && y <= 6) || (x <= 6 && y >= 8) ? 3 : 0;
     }
     for (int g = 0; g < 2; ++g) for (int y = 0; y < 7; ++y) for (int x = 0; x < 7; ++x)
-        if ((chr[font(t[g]) * 16 + y] | chr[font(t[g]) * 16 + 8 + y]) >> (7 - x) & 1) px[1 + 6 * g + y][1 + 7 * g + x] = 1;
+        if ((mm6_controls_prg(0x11, 0x9000u + font(t[g]) * 16u + (unsigned)y) | mm6_controls_prg(0x11, 0x9008u + font(t[g]) * 16u + (unsigned)y)) >> (7 - x) & 1) px[1 + 6 * g + y][1 + 7 * g + x] = 1;
     return 1;
 }
 /* sprite tiles of weapon k's icon frame -> 16x16 of BG tiles ICON_TILE + 4 * cell .. */
@@ -1722,6 +1720,10 @@ int mm6_weapons_menu_strip(Mm6MenuStrip *m)
     m->from = side ? 0 : s_main; m->to = side ? s_main : s_ncols; m->view = s_view; m->mode = s_mode; m->main = s_main;
     for (int c = m->from; c < m->to && c < MM6_MENU_COLS; ++c) {
         m->id[c] = s_colid[c]; m->first[c] = (uint8_t)first_of(c); m->last[c] = (uint8_t)last_of(c);
+        for (int r = 0; r < 5; ++r) {                           /* (the shown cells' energies are in MM6's ten) */
+            const int e = s_strip[c][r], en = c == s_view || c == s_view + 1 ? R(0x0688 + (c - s_view) * 5 + r) : e ? ent_energy(e) : 0x80;
+            if (e && e != NONE && e < SHOP(0) && en != 0x80) m->entry[c][r] = (uint8_t)e;
+        }
         if (c == s_view || c == s_view + 1) continue;           /* (the game's own picture has them) */
         for (int r = 0; r < 5; ++r) {
             const int e = s_strip[c][r];
@@ -2194,6 +2196,65 @@ int mm6_weapons_cycle(int value, int step)
     else if (n < 2) return value;
     int nx = ((cur + (step < 0 ? -1 : 1)) % n + n) % n;
     return list[nx];
+}
+/* ---- the weapon wheel (mm6_wheel.c) ---- */
+int mm6_weapons_entry_buster(void) { return NAT(0); }
+int mm6_weapons_entry_tool(int e)
+{
+    for (int c = COL_ITEMS - 1; e && c <= COL_ITEMS; ++c) for (int r = 0; r < 5; ++r) if (k_strip[c][r] == e) return 1;
+    return 0;
+}
+int mm6_weapons_entries(int tools, uint8_t *out, int cap)
+{
+    int n = 0;
+    for (int o = 0; o < NCOLS; ++o)
+        for (int r = 0; r < 5; ++r) {
+            const int c = k_col_order[o], e = k_strip[c][r];
+            if (e && e != NAT(0) && (c / 2 == COL_ITEMS / 2) == !!tools && n < cap) out[n++] = (uint8_t)e;
+        }
+    return n;
+}
+int mm6_weapons_entry_has(int e, int *value)
+{
+    int en = 0x80, v = 0;
+    if (e == NAT(0)) en = 0x1B;
+    else if (e > NAT(0) && e <= NAT(9)) { v = e - NAT(0); en = R(0x0688 + v); }
+    else if (s_on && ent_cross(e)) { v = is_shared(e) ? VIRT5 + e - 33 : val_of(e); en = en_get(e); }
+    if (en == 0x80) return 0;
+    if (value) *value = v;
+    return en & 0x80 ? 1 : 2;
+}
+const char *mm6_weapons_entry_name(int e) { return IS_NAT(e) || ent_cross(e) ? ent_name(e) : ""; }
+void mm6_weapons_entry_icon(int e, uint8_t px[256])
+{
+    memset(px, 0, 256);
+    if (ent_cross(e)) { uint8_t dots[16][16]; icon_dots(e, dots); memcpy(px, dots, 256); }
+    else if (IS_NAT(e) && e <= NAT(9)) for (int d = 0; d < 256; ++d) {      /* the menu's tiles, 11:9000 */
+        const unsigned a = 0x9000u + k_page1_icon[e - NAT(0)][(d >> 7) * 2 + (d >> 3 & 1)] * 16u + (unsigned)(d >> 4 & 7);
+        px[d] = (uint8_t)((mm6_controls_prg(0x11, a) >> (7 - (d & 7)) & 1) | (mm6_controls_prg(0x11, a + 8) >> (7 - (d & 7)) & 1) << 1);
+    }
+}
+/* the icon in the colours he wears with that weapon: hue[1-3] for the menu's white, light and dark grey */
+void mm6_weapons_entry_colors(int e, uint8_t hue[4])
+{
+    uint8_t c[8] = {0}, light = 0x10, dark = 0x00;
+    if (ent_cross(e)) (void)mm6_weapons_colours(e, &light, &dark);
+    else if (IS_NAT(e) && e <= NAT(9) && mm6_controls_palette_colors(0, e == NAT(0) ? mm6_controls_prg(0x38, 0x96CA) : mm6_controls_prg(0x38, 0x962Fu + (unsigned)(e - NAT(0))), c)) { light = c[2] & 0x3F; dark = c[3] & 0x3F; }
+    const int pale = (light & 0x0F) == 0 ? light >= 0x20 : light == 0x3D, black = (dark & 0x0F) >= 0x0D;
+    if (black && !pale) dark = light >= 0x10 ? (uint8_t)(light - 0x10) : light;      /* (black would be lost on the box) */
+    else if (black) dark = 0x00;
+    if (pale) light = (dark & 0x0F) && dark < 0x30 ? (uint8_t)(dark + 0x10) : 0x10;   /* (white is the first already) */
+    hue[0] = 0x0F; hue[1] = 0x20; hue[2] = light; hue[3] = dark;
+}
+int mm6_weapons_value_now(int current) { return current == VAL5 && s5_cur >= 1 && s5_cur <= SHARED_N ? VIRT5 + s5_cur - 1 : current; }
+int mm6_weapons_value_entry(int value) { return value >= 0 && value <= 9 ? NAT(value) : value_k(value); }
+int mm6_weapons_menu_cursor(void)
+{
+    enum { SECTION = 0x06A4, WEAPONS = 1 };
+    const int here = R(0x0699);
+    if (!s_ncols || s_page || s_scene || R(SECTION) != WEAPONS || here > 9 || R(0x0688 + here) == 0x80) return 0;
+    const int e = cell_entry(here);
+    return e == NONE || e >= SHOP(0) ? 0 : e;
 }
 void mm6_weapons_leave(void)
 {

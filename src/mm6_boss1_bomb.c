@@ -44,6 +44,14 @@ static void windup(Obj *o)                           /* bombman_windup */
     o->timer = 0; o->aux = 0x1F;
 }
 
+/* $44, his bombs in the air: counted anew, as one can be blocked (Proto Man's shield) and never burst */
+static int bombs(const Obj *o)
+{
+    int n = 0;
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) n += k_is_proj(s, R(O_TYPE + o->slot)) && R(O_AUX + s) == BOMB;
+    return n;
+}
+
 static void state(Obj *o)
 {
     uint8_t *r = k_ram();
@@ -111,6 +119,7 @@ static void body(Obj *o)
         o->phase = 5; o->timer = 0; o->aux = 0; o->vx = 0; o->vy = 0x40;   /* row $C4: yvel FF.C0 */
         r[K_ANIM] = (uint8_t)(en1_rd(7, 0xED91u + 2u) - 1); r[K_44] = 0; r[K_3F] = 0; r[K_43] = 0;
     }
+    k_ram()[K_44] = (uint8_t)bombs(o);
     state(o);
     o->cls = (uint8_t)(0x10 | (o->kd->contact & 0x0F));
     k_body_draw(o);

@@ -295,6 +295,12 @@ length = 8
 crc32 = 0xD2CCBEBB
 
 [[mod_function_hook]]
+id = "mm6.wide.room"
+addr = 0xD6F1
+length = 8
+crc32 = 0x94CAE041
+
+[[mod_function_hook]]
 id = "mm6.wide.touch"
 addr = 0xF726
 length = 8
@@ -595,6 +601,18 @@ length = 8
 crc32 = 0x36C53FAD
 
 [[mod_function_hook]]
+id = "mm6.enemy.burst"
+addr = 0xED4C
+length = 8
+crc32 = 0xE60E4620
+
+[[mod_function_hook]]
+id = "mm6.enemy.room"
+addr = 0xD6F1
+length = 8
+crc32 = 0x94CAE041
+
+[[mod_function_hook]]
 id = "mm6.enemy.chr"
 addr = 0x826F
 length = 8
@@ -660,6 +678,12 @@ id = "mm6.controls.buster-entry"
 addr = 0x862C
 length = 8
 crc32 = 0xB7183101
+
+[[mod_function_hook]]
+id = "mm6.controls.stage-loop"
+addr = 0xCD52
+length = 8
+crc32 = 0xF7A89FF0
 
 [[mod_function_hook]]
 id = "mm6.wpn.shot"
@@ -1028,6 +1052,12 @@ crc32 = 0x0EEFD1E5
 
 [[mod_function_hook]]
 id = "mm6.endnes.boss-show"
+addr = 0x80C5
+length = 8
+crc32 = 0x0EEFD1E5
+
+[[mod_function_hook]]
+id = "mm6.wily1.boss-show"
 addr = 0x80C5
 length = 8
 crc32 = 0x0EEFD1E5

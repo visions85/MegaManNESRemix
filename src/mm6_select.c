@@ -1590,6 +1590,7 @@ static int select_input(void)
         return 0;
     }
     if ((press & 0x90) && !step && !playable(S.page, row * 3 + col)) cyc_mod_poke(0x42, (uint8_t)(press &= (uint8_t)~0x90));
+    if ((press & 0x90) && !step) cyc_mod_poke(0x42, press &= (uint8_t)~0x0F);   /* a direction in the same frame: 3F:F13E would move the cursor and never see the A, and the look's effect would wait for ever (issue 39) */
     if ((press & 0x90) && !step && !handed && mm6_sellook_choose(press)) { cyc_mod_poke(0x42, 0); return 0; }   /* [SL] its effect first */
     if (step) cyc_mod_poke(0x42, (uint8_t)(press & ~0x90));
     if (S.page == 4 && !mm6_sellook_up() && mm6_wily4_reveal_step()) cyc_mod_poke(0x42, 0);   /* [S4] MM4's reveal plays: input ignored */

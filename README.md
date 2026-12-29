@@ -152,7 +152,8 @@ put them in the folders `roms`, `mm9` and `mm10` next to the game, and it finds 
 
 The game can't read `.wad` files, so unpack them first. A free tool that does it is
 [WiiPy](https://github.com/NinjaCheetah/WiiPy/releases) (Windows, Mac and Linux; tried with version 1.5.0). On Windows, take
-the `onefile` download. WiiPy has no window: you type its commands in a terminal.
+the `onefile` download. WiiPy is not a program you open with a double-click: it has no window of its own, and you type its commands
+in a terminal, as below.
 
 1. Put `wiipy` and your two Mega Man 9 `.wad` files, the game and its extras, in one folder, and open a terminal there.
 2. Type these commands, with your own files' names in the last two. On Windows write `.\wiipy` instead of `./wiipy`.
@@ -243,11 +244,19 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | V | Slide |
 | A / S | Previous / next weapon |
 | F | Use a tank |
+| 1 to 8 | Your favorite weapons: 1 is up on the wheel, then clockwise |
+| 9 | Your favorite tool; again: back to the weapon you had |
+| 0 | Switch to the Mega Buster |
 | Enter | Start: the weapon menu |
 | \\ | Select |
 | F7 / F8 | Save states / rewind |
 | F11 | Full screen |
 | Esc | Settings menu |
+
+**The weapon wheel.** On a controller, hold the right stick toward one of eight favorite weapons. The action stops while you choose; let go and you have that weapon. Click the right stick for
+the Mega Buster. Click the left stick for your favorite tool, and again to go back. To choose favorites, open the weapon menu, go to a weapon and push
+the right stick the way you want it, or click the left stick on a tool. Weapons you win fill the empty places until you do. Each save slot has its own
+favorites. The wheel doesn't work in online play.
 
 On the stage select, choose a page with Select to change games.
 
@@ -255,7 +264,7 @@ On Android there are buttons on the screen, and Bluetooth and USB controllers wo
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.98.8. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.98.12. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
 
 ## For the curious

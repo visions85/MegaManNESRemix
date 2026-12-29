@@ -17,6 +17,7 @@
 #include "mm6_char.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
+#include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
 #include "mm6_icons.h"
 #include "mm6_music10.h"
@@ -318,7 +319,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
     b->weapon = R(0x699);
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = motion();
-    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 3 & 1)); b->right = 0; return; }   /* (MM6's climbing phase) */
+    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return; }   /* (MM6's climbing phase: 0, then 2) */
     b->pose = (uint8_t)mm6_shop_motion_frame(SET_BASS, m, m == S.motion ? S.tick : 0);
 }
 /* ---- [HAIR] Mega Man without his helmet: the shop's hairstyle, on in play -----------------------------------------
@@ -481,7 +482,7 @@ int mm6_hair_body(Mm6ProtoBody *b)
     b->weapon = R(0x699);
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = hair_motion();
-    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 3 & 1)); b->right = 0; return 1; }
+    if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return 1; }
     const int f = mm6_shop_motion_frame(s_hair_set, m, m == H.motion ? H.tick : 0);
     b->pose = (uint8_t)(f >= 0 && f < HAIR_FRAMES ? f : 0);
     return 1;
@@ -680,6 +681,7 @@ static int half(uint16_t addr)
     cyc_mod_regs(&r);
     const int s = r.y;
     if (s < 8 || s > 0x15 || r.x < 1 || r.x > 4 || !S.shot[r.x - 1] || S.shot[r.x - 1] & PASSES || R(0x583 + r.x) != 0x11) return 0;
+    if (mm6_enemies_shrugs(s)) return 0;            /* guarding, or proof against a buster: no damage to halve, its own sound (issue 35) */
     const uint16_t bit = (uint16_t)(1u << (s - 8));
     S.half ^= bit;
     LOG("hit slot %d type %02X hp %d%s\n", s, R(0x3A0 + s), R(0x3E5 + s), S.half & bit ? " (half)" : "");

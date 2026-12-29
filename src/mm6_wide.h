@@ -9,3 +9,4 @@ void mm6_wide_sides(int *l,int *r);                           /* px of the room 
 void mm6_wide_left(int id);
 void mm6_wide_views_changed(void);
 int mm6_wide_json(char *out,size_t cap);
+int mm6_wide_room_change(void);      /* at 3E:D6F1 (all objects away): 1 = called for another room, 0 = by a script (the boss fight's, 3F:FA3D) */

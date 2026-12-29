@@ -88,6 +88,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_music.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
+#include "cyc_ring.h"
 #include "cyc_render.h"   /* [G1] cyc_render_nametable (en_put_cell) */
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
@@ -900,27 +901,55 @@ static void set_palettes(int stage, int room)
         for (int i = 0; i < 3; ++i) W(0x0379 + p * 4 + i, rm->pal[p][i]);
     W(0x46, 1);
 }
+/* one sprite tile of an MM1 room from the MM1 PRG (bit 31: drawn with MM6's palette 0 / 1, whose colour order is
+ * 0F 0F light dark: MM1 pixels 1 2 3 -> 2 3 1) */
+static void mm1_tile(const Mm2Tile *tl)
+{
+    uint32_t off = tl->off & 0x7FFFFFFFu;
+    if (off + 16u > MM1_PRG_SIZE) return;
+    uint8_t b[16];
+    memcpy(b, s_mm1 + off, 16);
+    if (tl->off >> 31)
+        for (int r = 0; r < 8; ++r) {
+            uint8_t lo = b[r], hi = b[r + 8];
+            /* 1 (lo) -> 2 (hi), 2 (hi) -> 3 (both), 3 (both) -> 1 (lo) */
+            b[r] = hi; b[r + 8] = (uint8_t)(lo ^ hi);
+        }
+    for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + tl->tile * 16 + i), b[i]);
+}
+/* MM1 changes sprite tiles while a corridor scrolls (its type $FF records), so before the camera's page is the next room's: an
+ * enemy just past that line comes in at the picture's edge while this room's tiles are in place (issue 37: Guts Man's first Bunby,
+ * drawn with what his intro had left). So the tiles of the room at each edge come early, where this room has none of its own. */
+static uint8_t s_edge[2];                                 /* the room loaded for the left / right edge, + 1 */
+NES_MOD_CONSTRUCTOR(keep_edge) { MM6_KEEP("enemies.edge-rooms", s_edge); }
+static void edge_rooms(int stage, int page)
+{
+    const M4Layout *L = layout_of(stage);
+    int l, r;
+    if (!L || s_room < 0 || page != R(0x57) || page < 0 || page >= L->pages) return;
+    en_sides(&l, &r);
+    for (int e = 0; e < 2; ++e) {
+        const int x = CAM_X + (e ? 255 + r + 24 : -l - 24), p = x < 0 ? -1 : x >> 8;
+        if (p < 0 || p >= L->pages || L->section[p] != L->section[page]) continue;
+        const int room = room_of(stage, p);
+        if (room < 0 || room == s_room || s_edge[e] == room + 1) continue;
+        const Mm2Room *a = room_def(stage, (unsigned)s_room), *b = room_def(stage, (unsigned)room);
+        for (unsigned t = 0; t < b->ntiles; ++t) {
+            const Mm2Tile *tl = TILE(b->tiles + t);
+            unsigned u = 0;
+            while (u < a->ntiles && TILE(a->tiles + u)->tile != tl->tile) ++u;
+            if (u == a->ntiles) mm1_tile(tl);
+        }
+        s_edge[e] = (uint8_t)(room + 1);
+    }
+}
 static void load_room(int stage, int room)
 {
+    s_edge[0] = s_edge[1] = 0;
     const Mm2Stage *g = stage_def(stage);
     const Mm2Room *rm = room_def(stage, (unsigned)room);
     if (game_of(stage) == 1) {
-        /* MM1: the room's tiles from the MM1 PRG (bit 31: drawn with MM6's palette 0 / 1, whose
-         * colour order is 0F 0F light dark: MM1 pixels 1 2 3 -> 2 3 1). Palettes: mm6_crossover1.c */
-        for (unsigned t = 0; t < rm->ntiles; ++t) {
-            const Mm2Tile *tl = TILE(rm->tiles + t);
-            uint32_t off = tl->off & 0x7FFFFFFFu;
-            if (off + 16u > MM1_PRG_SIZE) continue;
-            uint8_t b[16];
-            memcpy(b, s_mm1 + off, 16);
-            if (tl->off >> 31)
-                for (int r = 0; r < 8; ++r) {
-                    uint8_t lo = b[r], hi = b[r + 8];
-                    /* 1 (lo) -> 2 (hi), 2 (hi) -> 3 (both), 3 (both) -> 1 (lo) */
-                    b[r] = hi; b[r + 8] = (uint8_t)(lo ^ hi);
-                }
-            for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + tl->tile * 16 + i), b[i]);
-        }
+        for (unsigned t = 0; t < rm->ntiles; ++t) mm1_tile(TILE(rm->tiles + t));   /* (palettes: mm6_crossover1.c) */
         s_room = room;
         return;
     }
@@ -980,6 +1009,15 @@ static int on_page_chr(uint16_t addr)
     if (stage_now() < 0 || cyc_mod_isolated()) return 0;
     s_room = -1;
     return 1;
+}
+/* 3E:D6F1 for another room: behind a boss door MM6 keeps in $EF that the door is shut, and draws it again after the pause menu,
+ * at the left edge of whatever room he is in: its own corridors lead to the next door only, but other games' have a ladder
+ * (Bomb Man's shaft, issue 31). (The way through a door sets it after this.) */
+static int on_room_left(uint16_t addr)
+{
+    (void)addr;
+    if (stage_now() >= 0 && !cyc_mod_isolated() && mm6_wide_room_change()) W(0xEF, 0);
+    return 0;
 }
 /* Gemini (crossover 10): a buster shot (types $09-$0F in slots 1-3) inside a
  * breakable block breaks it (MM3: 16 <= screen x < 240), is used up, and lets
@@ -1073,6 +1111,7 @@ static int on_frame(uint16_t addr)
     if (R(0x0370) != R(0x0360)) { W(0x0370, R(0x0360)); W(0x46, 1); }
     int room = room_of(stage, page_now());
     if (room >= 0 && room != s_room) load_room(stage, room);
+    if (game_of(stage) == 1) edge_rooms(stage, page_now());
     if (s_sram_stage != stage) { memset(s_sram, 0, sizeof s_sram); s_sram_stage = (uint8_t)stage; }
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */
@@ -1232,12 +1271,13 @@ static void store(Obj *o)
         for (unsigned i = 0; i < sizeof clr / sizeof clr[0]; ++i) W(clr[i] + s, 0);
         return;
     }
-    if (o->fate == 5 || o->fate == 6 || o->fate == 7) {   /* small explosion, no drop / MM1's (small_explosion) */
+    if (o->fate >= 5 && o->fate <= 8) {                   /* small explosion, no drop / MM1's (small_explosion) */
         W(O_XPAGE + s, (uint8_t)(o->x >> 16)); W(O_X + s, (uint8_t)(o->x >> 8)); W(O_XSUB + s, (uint8_t)o->x);
         W(O_YPAGE + s, (uint8_t)(o->y >> 16)); W(O_Y + s, (uint8_t)(o->y >> 8)); W(O_YSUB + s, (uint8_t)o->y);
         static const uint16_t clr[] = {O_VXSUB, O_VX, O_VYSUB, O_VY, O_PHASE, O_TIMER, O_AUX, O_INBOX};
         for (unsigned i = 0; i < sizeof clr / sizeof clr[0]; ++i) W(clr[i] + s, 0);
-        W(O_PHASE + s, o->fate == 7);                                    /* MM1: roll the drop at its end */
+        W(O_PHASE + s, o->fate >= 7);                                    /* MM1: roll the drop at its end */
+        if (o->fate == 8) W(O_TIMER + s, 0x7F);                          /* (which is now) */
         W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF);                         /* as type $17: the entry may come back */
         W(O_CLASS + s, o->fate == 6 && o->hitbox < 0x69 ? 0x10 : 0); W(O_HITBOX + s, o->hitbox);
         W(O_FLAGS + s, (R(O_FLAGS + s) & 0x20) | (o->right ? 0x40 : 0) | EXPL_FLAG);
@@ -1250,6 +1290,7 @@ static void store(Obj *o)
             W(O_ANIM_PAIR + s, 0xFE); W(O_ANIM_LO + s, s_expl_ptr); W(O_ANIM_HI + s, s_expl_ptr >> 8);
             W(O_ANIM_LEN + s, s_expl_len); W(O_ANIM_TIMER + s, 1);
         } else W(O_FLAGS + s, R(O_FLAGS + s) | 1);
+        if (o->fate == 8) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
         return;
     }
     W(O_XPAGE + s, (uint8_t)(o->x >> 16)); W(O_X + s, (uint8_t)(o->x >> 8)); W(O_XSUB + s, (uint8_t)o->x);
@@ -1521,8 +1562,11 @@ int en1_motion(Obj *o, int flags, int hw, int hh)
     return r;
 }
 /* MM1 guarded_hit_clank (05:$AFA3): a shot that hits while closed is used up, sound $1D */
+static uint32_t s_guards;                                 /* bit = slot: an MM1 kind whose closed pose clanked shots in its last turn */
+NES_MOD_CONSTRUCTOR(keep_guards) { MM6_KEEP("enemies.guards", s_guards); }
 int en1_clank(Obj *o)
 {
+    s_guards |= 1u << o->slot;
     uint8_t v = R(O_INBOX + o->slot);
     W(O_INBOX + o->slot, 0);
     if (!v || v == 0x20 || v == 0x30 || v == 0x40) return 0;
@@ -1685,6 +1729,14 @@ static int drag_kind(const Mm2Kind *kd)
     for (unsigned i = 0; i < k_not[kd->game].n; ++i) if (k_not[kd->game].k[i] == kd->type) return 0;
     for (unsigned i = 0; i < NK_STATIC; ++i) if (k_mm2_kind[i].game == kd->game && k_mm2_kind[i].type == kd->type) return 1;
     return 0;
+}
+int mm6_enemies_shrugs(int s)
+{
+    const int stage = stage_now(), local = s >= FIRST_SLOT && s <= LAST_SLOT ? s_local_of_type[R(O_TYPE + s)] : -1;
+    if (stage < 0 || local < 0 || R(O_BANK + s) != 0x39 || local >= s_st[stage].nkinds || local == s_st[stage].boss) return 0;
+    const Mm2Kind *kd = kind_of(stage, local);
+    if (kd->game == 1) return (s_guards >> s & 1) || !buster1(kd);
+    return kd->game > 2 && kd->hp >= 0x7F ? 1 : kd->game < 6 && !kd->buster;
 }
 /* [MM9] may the Black Hole Bomb drag the object of slot s in (mm6_weapons.c wpn_drag)? */
 int mm6_enemies_drag(int s)
@@ -2288,6 +2340,69 @@ static void init_obj(int s, int stage, int local)
     W(O_CONT_LO + s, 3);                                      /* $8003: still MM6's idle loop */
 }
 
+int en_become(Obj *o, unsigned mm2)
+{
+    const int s = o->slot, stage = o->stage, local = local_of_mm2(stage, mm2);
+    if (local < 0) return 0;
+    const int32_t x = o->x, y = o->y;
+    const uint8_t id = R(O_INDEX + s);
+    static const uint16_t clr[] = {O_VXSUB, O_VX, O_VYSUB, O_VY, O_PHASE, O_TIMER, O_AUX};
+    for (unsigned i = 0; i < sizeof clr / sizeof clr[0]; ++i) W(clr[i] + s, 0);
+    W(O_TYPE + s, k_types[local]); W(O_INDEX + s, 0xFF);
+    init_obj(s, stage, local);
+    W(O_INDEX + s, id);
+    load(o, s, stage, local);
+    o->hp = (int8_t)R(O_HP + s);
+    o->x = x; o->y = y;
+    return 1;
+}
+
+/* 3F:ED4C, the player bursts: 16 orbs, each in any free slot of 1-21, the outer ring second, its lower right last. With more than
+ * five objects about (Bomb Man's bombs and their pieces) MM6 leaves out the rest of them (issue 30). So what is missed least
+ * makes way: first what is out of sight, then explosions, shots, plain enemies, those far from him first. Never a boss, nor
+ * what a castle's scripts may count. With a partner still playing only explosions and what hurts of the enemies' shots go. */
+static int on_burst(uint16_t addr)
+{
+    (void)addr;
+    enum { ORBS = 16 };
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    const int stage = stage_now();
+    if (stage < 0 || r.x || cyc_mod_isolated()) return 0;
+    const int plain = stage < MM6X_WILY2_FIRST || (stage >= MM6X_MM9_FIRST && stage < MM6X_MM9_FIRST + MM6X_MM9_RMS) ||
+                      (stage >= MM6X_MM10_FIRST && stage < MM6X_MM10_FIRST + MM6X_MM10_RMS),
+              alone = !mm6_coop_live(mm6_coop_seat() ^ 1), him = px(en_get_x(0));
+    int room = 0, left, right;
+    en_sides(&left, &right);
+    for (int s = 1; s <= LAST_SLOT; ++s) room += !R(O_TYPE + s);
+    const int had = room;
+    while (room < ORBS) {
+        int best = -1, score = 0;
+        for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) {
+            const int type = R(O_TYPE + s), local = type ? s_local_of_type[type] : -1;
+            if (local < 0 || local >= s_st[stage].nkinds || R(O_BANK + s) != 0x39) continue;   /* (MM6's own: items, the intro) */
+            const int x = px(en_get_x(s)), sx = x - CAM_X, child = R(O_INDEX + s) == 0xFF, boss = local == s_st[stage].boss,
+                      unseen = (R(O_FLAGS + s) & 1) || R(O_YPAGE + s) || sx < -left || sx > 255 + right;
+            int v;                                            /* how little it is missed */
+            if (R(O_FLAGS + s) & EXPL_FLAG) v = 4;
+            else if (!plain || (boss && (s == 8 || !alone))) continue;
+            else if (boss) v = 1;                             /* (his shots, the pieces of his bombs) */
+            else if (child && (alone || (R(O_CLASS + s) & 0x0F))) v = R(O_CLASS + s) ? 3 : 4;
+            else if (alone && !child && side_kind(kind_of(stage, local))) v = 2;
+            else continue;
+            if (unseen) v = 5;
+            v = v * 512 + (abs(x - him) & 511);
+            if (v > score) { score = v; best = s; }
+        }
+        if (best < 0) break;
+        Obj o;
+        memset(&o, 0, sizeof o); o.slot = best; o.fate = 2; store(&o);
+        ++room;
+    }
+    if (s_trace) fprintf(stderr, "[enemies] frame %u he bursts: %d slots free, %d made\n", (unsigned)cyc_ring_frame, had, room - had);
+    return 0;
+}
+
 /* MM6's boss intro object $93 in slot 8 (31:98AA) is about to start: it
  * draws the falling boss and the pose from slot 8's sprite bank (frameset
  * ids F1FC[0] / F204[0], reserved in build_stage) and runs its own frame
@@ -2401,20 +2516,24 @@ static int frozen1_runs(int s)
 static int run_slot(int s);
 /* MM6's fight script (3F:F946) walks him in from a side door, then stops everything for its boss's entrance: he is always
  * on his feet by then. Into an arena entered from above (Bomb Man's) he falls, and hung in the air until the boss's bar was
- * full (issue 21): the script waits at its last step before that (3F:FA4E) until he has landed, the pad off meanwhile. */
-static uint8_t s_landing;                                     /* frames waited; from AIR_MAX on: since he landed */
+ * full (issue 21): the script waits at its last step before that (3F:FA4E) until he has landed, the pad off meanwhile. Down the
+ * ladder he comes in where it ends, and is on his feet up there (y $13) for a frame before he falls (issue 31; $2C is Gravity
+ * Man's ceiling, where he stands); on one that goes on he climbs down (MM1 holds DOWN for him, 05:$9380). Not one who climbs up
+ * into an arena (Elec Man's: its own walk-in). */
+static uint8_t s_landing;                                     /* frames waited; over LAND: since he landed */
 NES_MOD_CONSTRUCTOR(keep_landing) { MM6_KEEP("enemies.landing", s_landing); }
 static int intro_waits(int s)
 {
-    enum { AIR = 7, AIR_MAX = 240, STAND = 8 };               /* (STAND: out of the landing pose) */
+    enum { LADDER = 3, AIR = 7, LAND = 240, STAND = 8, DOWN = 4 };   /* (LAND: the longest wait; STAND: out of the landing pose) */
     if (R(O_CONT_HI + s) != 0xFA || R(O_CONT_LO + s) != 0x4E || stage_now() < 0) return 0;
-    if (s_landing < AIR_MAX && R(0x94) == AIR) ++s_landing;
-    else if (s_landing && s_landing < AIR_MAX + STAND) s_landing = (uint8_t)((s_landing < AIR_MAX ? AIR_MAX : s_landing) + 1);
-    else {
+    const int climbs = R(0x94) == LADDER && R(O_Y) < 0x80, off = climbs || R(0x94) == AIR;
+    if (off) s_landing = (uint8_t)(s_landing > LAND ? 1 : s_landing + 1);
+    else if (s_landing || R(O_Y) < 0x20) s_landing = (uint8_t)((s_landing < LAND ? LAND : s_landing) + 1);
+    if (!s_landing || (off && s_landing == LAND) || s_landing > LAND + STAND) {
         s_landing = 0;
         return 0;
     }
-    if (!mm6_coop_lock()) { W(0x40, 0); W(0x42, 0); W(0x99, 0); }
+    if (!mm6_coop_lock()) { W(0x40, climbs ? DOWN : 0); W(0x42, 0); W(0x99, climbs ? DOWN : 0); }
     return 1;
 }
 static int on_object(uint16_t addr)
@@ -2490,7 +2609,7 @@ static int run_slot(int s)
     load(&o, s, stage, local);
     o.hp = (int8_t)R(O_HP + s);
     int id = R(O_INDEX + s);
-    s_took2 = 0;
+    s_took2 = 0; s_guards &= ~(1u << s);
     if (((stage >= 24 && stage < 32) || mm6x_is_mm5x(stage)) && s != 8 && o.phase == EN5_FALL_UP) fall_up5(&o);   /* Gravity Hold's kill, not the AI */   /* [G4] castle too */
     else kind_ai(o.kd)(&o);
     /* MM5 Robot Master stunned after a hit (1C:82C3 skips contact while the boss slot's stun is
@@ -2513,7 +2632,7 @@ static int run_slot(int s)
         s_list_hp[id] = o.fate == 2 && o.hp >= 0 ? (uint8_t)(o.hp + 1) : 0;
     if (s_trace && (fresh || o.fate))
         fprintf(stderr, "[enemies] slot %02X $%02X %s at %d,%d%s\n", s, o.kd->type, fresh ? "spawned" : "", px(o.x), px(o.y),
-                o.fate == 1 || o.fate == 7 ? " killed" : o.fate == 2 ? " removed" : "");
+                o.fate == 1 || o.fate >= 7 ? " killed" : o.fate == 2 ? " removed" : "");
     store(&o);
     /* frozen MM1 object: MM1's renderer holds its anim; MM6 counts O_ANIM_TIMER down once a
      * frame after the AI (a looping frameset, en_loop_all), so put that frame back */
@@ -2701,6 +2820,8 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.hurt", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.ai", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.chr", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.room", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.burst", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.frame", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.reset", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.wait1", on);
@@ -2751,6 +2872,8 @@ void mm6_enemies_register(void)
     s_force_drop1 = getenv("MM6_MM1_DROP") ? atoi(getenv("MM6_MM1_DROP")) % 100 : -1;
     nes_mod_register_function_entry_plugin("mm6.enemy.ai", 0xE482, on_object);
     nes_mod_register_function_entry_plugin("mm6.enemy.chr", 0x826F, on_page_chr);
+    nes_mod_register_function_entry_plugin("mm6.enemy.room", 0xD6F1, on_room_left);
+    nes_mod_register_function_entry_plugin("mm6.enemy.burst", 0xED4C, on_burst);
     nes_mod_register_function_entry_plugin("mm6.enemy.frame", 0xE41C, on_frame);
     nes_mod_register_function_entry_plugin("mm6.enemy.reset", 0xCE4A, on_stage_reset);
     nes_mod_register_function_entry_plugin("mm6.enemy.oneway", 0x8F96, on_platform);

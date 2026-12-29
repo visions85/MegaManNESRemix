@@ -42,7 +42,7 @@
  *   the waypoints of its path (pointers 05:$BA42, entries screen:x, $FF ends):
  *   passing an even waypoint (a gap in the rail) starts the tilt (slot 1,
  *   then held open at slot 2), an odd one closes it (slot 3, then flat 0).
- *   Rideable only flat and with its x in the camera's $10-$F7 (else hidden):
+ *   Rideable only flat and with its x in the camera's $10-$F7, wider in a wide picture (else hidden):
  *   class 5, 40x16 (MM1: top y - 8, |dx| <= 20), carrying the rider. aux =
  *   bit 7 lift, bit 6 right, bits 0-1 path; phase = leg; timer = anim slot << 4
  *   | tick (3 frames a slot, MM1 rate 2). The framework must not delete a lift
@@ -229,7 +229,9 @@ static void ai_lift(Obj *o)
     int32_t x0 = o->x, y0 = o->y;
     o->x += right ? 0x100 : -0x100;
     int x = px(o->x), sx = x - CAM_X, xs = x + sx0(o);   /* xs: MM1's screen:x */
-    int visible = sx >= 0x10 && sx < 0xF8;
+    int l, r;
+    en_sides(&l, &r);                                               /* a wide picture shows more of the rails (issue 37) */
+    int visible = sx >= 0x10 - l && sx < 0xF8 + r;
     unsigned list = rd(5, 0xBA42u + 2u * (unsigned)path) | (unsigned)rd(5, 0xBA43u + 2u * (unsigned)path) << 8;
     if (!right) {
         if (o->phase) {

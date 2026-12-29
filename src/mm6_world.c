@@ -474,6 +474,10 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
         lo[k]=l[k]=first*256;hi[k]=r[k]=(last+1)*256;if(hi[k]-lo[k]<width)joined(width,lo[k],hi[k],&l[k],&r[k]);
         at[k]=page[k]*256+off-view(width,page[k]*256+off,lo[k],hi[k]);black[k]=ends(r[k]);
     }
+    s_doors_n=0;                                               /* the door he came in by is shut, at its second place, as at rest */
+    for(int k=0;k<2;k++)for(int i=0;i<4;i++)if(s_passed[i].count && s_passed[i].x+16==lo[k]){
+        s_doors[s_doors_n]=s_passed[i];s_doors[s_doors_n].open=s_doors[s_doors_n].shut=s_passed[i].count;s_doors_n++;
+    }
     const int past=cyc_render_line_scroll_y(0);*origin=at[0]+(at[1]-at[0])*(past>240?240:past)/240;
     static uint32_t row[256];static uint8_t solid[256];
     static Mm6WorldTile cells[128];static int known[128];int kept=-1;     /* a row of tiles is read once, not for each line and pixel */
@@ -485,7 +489,12 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
         if((k<<5|sy>>3)!=kept){if(off && (kept<0 || kept>>5!=k))mm6_crossover_part(page[k]);kept=k<<5|sy>>3;memset(known,0,sizeof known);}
         memcpy(row,o+old,sizeof row);memcpy(solid,q+old,sizeof solid);
         for(int x=0;x<width;x++){
-            const int nx=x-*origin;int wx=page[k]*256+off+nx,value=0;
+            const int nx=x-*origin;int wx=page[k]*256+off+nx,value=0;Mm6WorldTile door;
+            if(s_doors_n && nx<16 && show && door_tile(wx,sy,&door)){
+                const int a=cyc_render_line_bg_table(y)+door.tile*16+(sy&7),bit=7-(wx&7);
+                value=((cyc_render_chr((uint16_t)a)>>bit)&1)|(((cyc_render_chr((uint16_t)(a+8))>>bit)&1)<<1);
+                o[x]=color[value?door.palette*4+value:0];q[x]=(uint8_t)(value!=0);continue;
+            }
             if(nx>=(off?16:0) && nx<(off?240:256) && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
             if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
             if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);

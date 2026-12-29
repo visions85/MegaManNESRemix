@@ -26,7 +26,7 @@ plays every game's stages, with MM9's rules added. What differs from MM9 is in `
 | No MM9 version menu while he is chosen (normal version) | `mm6_select.c` `on_input` |
 | His centre on the select pages | `mm6_select.c` (`standing`: MM1's page), `mm6_sellook9.c` (`face_of`: MM9's and MM10's) |
 | `mm6_proto_selected()`: Proto Man plays now (false in Hero / Superhero, special stage) | `mm6_proto.c` |
-| Shield: MM6 pellets reflect (upstream), other shots (spawned in play, hurt, box ≤ 8×8) vanish | `mm6_proto.c` `shield` / `foe_shot`, hook 38:8F72 |
+| Shield: MM6 pellets reflect (upstream), other shots (spawned in play, hurt, box ≤ 8×8) vanish (`mm6_weapons_shot_gone`: Blizzard, Yamato and Knight Man count their shots off, so a blocked one is counted for them) | `mm6_proto.c` `shield` / `foe_shot`, hook 38:8F72 |
 | Knockback ×2 | hook `mm6.proto.knockback` 38:8504 |
 | Shot budget 3/3/6 of 6 | hook `mm6.proto.limit` 3F:E510 |
 | Full shot 7/6 speed (x fraction $049D) | hook `mm6.proto.muzzle` 38:8CA3 |

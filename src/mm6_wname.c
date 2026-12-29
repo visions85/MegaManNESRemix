@@ -114,6 +114,15 @@ void mm6_wname_show(const char *name)
     s.timer = NAME_FRAMES;
 }
 void mm6_wname_hide(void) { stop(); }
+int mm6_wname_clear(void)
+{
+    int up = 0;
+    for (int i = 0; i < 2; ++i) {
+        up |= s_name[i].timer || s_name[i].hold || s_name[i].next[0];
+        mm6_wname_fired(i); s_name[i].next[0] = 0;
+    }
+    return up;
+}
 void mm6_wname_fired(int seat)
 {
     Name *n = &s_name[seat & 1];

@@ -8,6 +8,7 @@
  * the menu's fades hold; what is drawn is kept for the fade out, when the strip is gone. */
 #include "mm6_menu_wide.h"
 #include "mm6_menu_theme.h"
+#include "mm6_wheel.h"
 #include "mm6_coop.h"
 #include "mm6_weapons.h"
 #include "cyc_core.h"
@@ -25,7 +26,7 @@ static int s_opened;
 
 static int on_screen(void)
 {
-    if (mm6_coop_enabled()) return 0;
+    if (mm6_coop_independent()) return 0;                    /* (split views: MM6's own menu) */
     if (mm6_weapons_menu_scene()) return s_opened = 0;       /* (it slides out as the game's own) */
     const int open = mm6_weapons_menu_strip(&s_menu);
     if (open) {
@@ -48,7 +49,7 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
     static uint32_t src[H][256];
     /* where each band of the picture is pulled apart: lines up to `to`, half of the room at a, half at b */
     static const struct { short to, a, b; } k_band[] = {{64, 152, 152}, {176, 104, 104}, {224, 90, 160}, {H, 8, 248}};
-    if (!on_screen()) return 0;
+    if (mm6_coop_enabled() || !on_screen()) return 0;
     if (!out) return 1;
     if (width < MIN_W || width > MAX_W || origin < 0 || origin + 256 > width) return 1;
     for (int y = 0; y < H; ++y) memcpy(src[y], out + y * width + origin, sizeof src[y]);
@@ -80,6 +81,7 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
         tiles(out, width, x + 24, ROW0, label, 8);
         if (own == 0 || own == 1) {
             for (int y = ROW0 + 8; y < ROWS_END; ++y) memcpy(out + y * width + x, src[y] + (own ? 144 : 32), CELL_W * sizeof *out);
+            for (int r = 0; r < 5; ++r) mm6_wheel_mark(out, width, x, ROW0 + 8 + 16 * r, m->entry[c][r]);
             continue;
         }
         for (int r = 0; r < 5; ++r) {
@@ -88,7 +90,17 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
             tiles(out, width, x + 24, y, cell->name, 8);
             tiles(out, width, x + 24, y + 8, cell->line, 8);
             for (int q = 0; q < 256; ++q) if (cell->icon[q]) out[(y + (q >> 4)) * width + x + (q & 15)] = cyc_render_color(cell->icon[q]);
+            mm6_wheel_mark(out, width, x, y, m->entry[c][r]);
         }
     }
+    return 1;
+}
+/* the weapon wheel's marks (mm6_wheel.c) on the menu as the game has it, two columns */
+int mm6_menu_marks_paint(uint32_t *out, int width, int origin)
+{
+    if (!mm6_wheel_marks() || !on_screen()) return 0;
+    if (!out) return 1;
+    for (int i = 0; i < 2; ++i) for (int r = 0; r < 5 && s_menu.view + i < MM6_MENU_COLS; ++r)
+        mm6_wheel_mark(out, width, origin + (i ? 144 : 32), ROW0 + 8 + 16 * r, s_menu.entry[s_menu.view + i][r]);
     return 1;
 }

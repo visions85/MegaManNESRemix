@@ -320,11 +320,43 @@ motion:
 /* ---- respawners: $08 Killer Bomb (ai_sine_flyer 05:$AD77), $0A Mambu ($AE11) -------
  * death_convert_check (05:$AEA6): killed, a hidden husk takes over (a new slot, ctrl
  * $48, hp 20, the record index kept, so the list entry does not spawn again); the
- * Killer Bomb first bursts into 12 $28 pieces (ring_burst_12way, sound $12). Leaving the
+ * Killer Bomb first bursts into 12 $28 pieces (ring_burst_12way, sound $12), its own slot
+ * the first of them. MM1 has 16 slots for 13 objects, MM6 14, and an item to drop as well
+ * (its kills drop here): so its own slot is a piece and then the husk, and the first of
+ * the others drops the item. What finds no slot is one of the slow inner pieces, not the
+ * ring's top (issue 30). Leaving the
  * screen it re-enters at once. respawn_service: the husk waits parked at the player's x
  * (y $D8), then appears at camera x + $F8 facing left (flags 6). Activated (EN1_ACT, a $FE
  * record) they die plainly. Husk = phase bit 7 (MM1 flags bit 5), aux = the record index. */
-enum { HUSK = 0x80 };
+enum { HUSK = 0x80, PIECE_END = 0x0E, PIECE_DROPS = 1, PIECE_HUSK = 2 };   /* (a piece's frames; its O_AUX: what comes of it then) */
+static void ring_piece(int i, int *right, int *vx, int *vy)       /* direction 0-11: 0-3 up, right, down, left, 4-7 between them, 8-11 up, right, down, left, slow */
+{
+    const unsigned k = (unsigned)i;
+    *right = (en1_rd(7, 0xF8BAu + k) & 0x40) != 0;
+    *vx = en1_rd(7, 0xF896u + k) << 8 | en1_rd(7, 0xF88Au + k);
+    *vy = -(int16_t)(en1_rd(7, 0xF8AEu + k) << 8 | en1_rd(7, 0xF8A2u + k));
+}
+/* ring_burst_12way; 0 = no slot for any (the plain death then) */
+static int ring_burst(Obj *o)
+{
+    static const uint8_t k_order[11] = {8, 7, 6, 5, 4, 3, 2, 1, 0, 11, 9};   /* (10 is its own slot's: straight down, slow) */
+    int right, vx, vy, n = 0;
+    for (int k = 0; k < 11; ++k) {
+        ring_piece(k_order[k], &right, &vx, &vy);
+        int s = en_spawn(o->stage, 0x28, px(o->x), px(o->y), right);
+        if (s < 0) break;
+        en_set_speed(s, vx, vy);
+        W(O_PHASE + s, 0x10);                                         /* starts at slot 1 */
+        W(O_AUX + s, k ? 0 : PIECE_DROPS);
+        ++n;
+    }
+    mm6_music_mm1_sfx(0x12);
+    if (!n || !en_become(o, 0x28)) return 0;
+    ring_piece(10, &right, &vx, &vy);
+    o->right = right; o->vx = vx; o->vy = vy;
+    o->phase = 0x10; o->aux = PIECE_HUSK;
+    return 1;
+}
 static void husk_spawn(Obj *o, int idx)
 {
     int s = en_spawn(o->stage, o->kd->type, px(o->x), px(o->y), 0);
@@ -357,20 +389,7 @@ static int husk_check(Obj *o, int idx)
 {
     if (en1_activated(o)) return o->fate != 0 || gone1(o);           /* plain death / despawn */
     if (o->fate && o->fate != 2) {                                    /* killed */
-        husk_spawn(o, idx);
-        if (o->kd->type == 0x08) {                                    /* ring_burst_12way */
-            for (int i = 11; i >= 0; --i) {
-                unsigned k = (unsigned)i;
-                int fl = en1_rd(7, 0xF8BAu + k);
-                int s = en_spawn(o->stage, 0x28, px(o->x), px(o->y), (fl & 0x40) != 0);
-                if (s < 0) break;
-                int xv = en1_rd(7, 0xF896u + k) << 8 | en1_rd(7, 0xF88Au + k);
-                int yv = (int16_t)(en1_rd(7, 0xF8AEu + k) << 8 | en1_rd(7, 0xF8A2u + k));
-                en_set_speed(s, xv, -yv);
-                W(O_PHASE + s, 0x10);                                 /* starts at slot 1 */
-            }
-            mm6_music_mm1_sfx(0x12);
-        }
+        if (o->kd->type != 0x08 || !ring_burst(o)) husk_spawn(o, idx);
         return 1;
     }
     if (gone1(o)) {                                                   /* husk_short_wait: ctrl 1, hp 20 */
@@ -454,15 +473,30 @@ static void ai_mambu(Obj *o)
 
 /* ---- $28 Killer Bomb shrapnel (ai_brief_flash 05:$B898) -----------------------------
  * A ring piece: moves on its ring speeds (a floater), anim from slot 1, gone after $0E
- * frames (anim_ctrl = timer). */
+ * frames (anim_ctrl = timer). One of them then drops the bomb's item where the bomb was, one
+ * (its slot) is the bomb's husk from then on: ring_burst. */
 static void ai_shrapnel(Obj *o)
 {
     W(O_INBOX + o->slot, 0);
     o->timer = (o->timer + 1) & 0xFF;
-    if (o->timer == 0x0E) { o->fate = 2; return; }
-    en1_motion(o, 0, 0, 0);
-    if (o->fate) return;
-    o->phase = en1x_draw(o, o->phase);
+    if (o->timer < PIECE_END) {
+        en1_motion(o, 0, 0, 0);
+        if (o->aux != PIECE_HUSK || !gone1(o)) {
+            if (!o->fate) o->phase = en1x_draw(o, o->phase);
+            return;
+        }
+    }
+    if (o->aux == PIECE_HUSK && en_become(o, 0x08)) {
+        o->phase = HUSK; o->timer = 0x48 - PIECE_END; o->aux = R(O_INDEX + o->slot);
+        o->hidden = 1; o->cls = 0;
+        return;
+    }
+    if (o->aux == PIECE_DROPS) {
+        o->x -= o->vx * (PIECE_END - 1); o->y -= o->vy * (PIECE_END - 1);
+        o->fate = 8;
+        return;
+    }
+    o->fate = 2;
 }
 
 /* ---- $1B explosion (ai_explosion 05:$B6C7) -------------------------------------------

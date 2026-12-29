@@ -56,7 +56,9 @@ A charging hum sounds as long as the button is held, on pulse 2. In the games th
 (user, 2026-12-26) it keeps it. So it does for a blocked shot's clink (user, 2026-12-27, issue 19), which in the games takes the
 melody for a moment, again and again while one fires at a shield: MM1 ($1D) both pulses and the triangle, 4 frames; MM2 ($2D)
 pulse 2 and the triangle, 4; MM3 ($19), MM4 ($2B), MM5 ($1E), MM6 ($27) the same two, 5; MM9 by its table. MM10 mutes nothing.
-Every other effect takes its channels as before.
+An explosion of a stage's own game keeps it whole too (issue 30, Bomb Man's stage, where a bomb goes off every second): MM1 $12,
+MM3 $32, MM4 $28, MM5 $2C, and MM6's own $36 (`k_blast` in `spares_music`). MM2's ($2B: pulse 2 and noise, 20 frames; user,
+2026-12-28) is its hit as well, one sound, so in MM2 every hit keeps the music whole too. Every other effect takes its channels as before.
 
 - Music on another voice than the sound (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
   music is not muted for it (`audible`, `mm6_music9_channels`).
@@ -71,6 +73,13 @@ Every other effect takes its channels as before.
 - Fixed with it: `$CF` was read backwards (bit 0 is pulse 1), so an MM6 effect in an MM1-3 or 9 stage muted the wrong
   channel of the music: the hum and MM6's shots the bass, an explosion both pulses.
 
+## A refill's blip is asked for as often as its game asks
+
+MM6 asks for the refill's and the bars' blip ($31) every 4 frames. MM1's ($18) is two tones over 8 frames, asked for
+every 8th: started anew every 4 frames only its first tone was heard, at twice the speed, and it sounded like two effects at once
+(issue 30). `tick_waits` drops every other one there, and for MM2's items, which ask every 8th too (`music.bar-tick` in states).
+MM2's boss bars, MM3 and MM5 ask every 4 frames as MM6 does; MM4's bars every 8, its items about every 4: left alone.
+
 ## A machine's noise silences no shot
 
 Guts Man's lifts hum without end (MM1 $23, priority E0, pulse 2 and noise; on from screen 1 $FC, off by `$FE` at screen 5 $60). MM1's
@@ -83,6 +92,12 @@ Here (issue 28) the refused ones play on the effects-only instance, over the hum
 `noise_refuses` in src/mm6_music.c, table `k_noise`. They take their channels from the hum and the music as long as they last. What
 the driver would accept still goes to it and ends the hum. MM1 and MM2 have no other endless effect (read from the
 ROMs); MM3-MM5's were not all looked through. The game does not change (`--hash-out` the same).
+
+The pause menu stops the hum (issue 37): `noise_frame` in src/mm6_music.c sends the stop ($FE, Gyro Man's $F1) when the menu
+opens and asks for the noise again when it closes. Gyro Man's was not listened to.
+
+A shot that an enemy's shield turns away makes the shield's sound only: Bass's half-damage shots ask `mm6_enemies_shrugs` first
+(issue 35; before, a guarding Joe or Met gave the hit sound for every other shot).
 
 ## Enemies and bosses (`SFX`)
 

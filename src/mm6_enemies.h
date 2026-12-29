@@ -51,5 +51,6 @@ void mm6_enemies_choose(int k);       /* [F] stage entry: switch the shared $C0-
 int mm6_enemies_placement(int stage, int i, uint8_t *screen, uint8_t *x, uint8_t *y, uint8_t *type);
 /* [WIDE] a list entry's type on a page: -1 not a crossover kind, 1 may come into play at a wide picture's sides, 0 not */
 int mm6_enemies_side(int type, int page);
+int mm6_enemies_shrugs(int slot);             /* a plain buster shot does nothing to it now: it guards, or is proof against one */
 int mm6_enemies_drag(int slot);               /* [MM9] an ordinary enemy, which the Black Hole Bomb drags in */
 #endif

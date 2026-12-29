@@ -24,6 +24,7 @@
 #include "mm6_title2.h"
 #include "mm6_ending2.h"
 #include "mm6_hud.h"
+#include "mm6_wheel.h"
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
@@ -52,6 +53,7 @@ static int s_kept,s_kept_shown;     /* (for the audit: the console shows an olde
 static uint32_t s_bg[256*240];
 static uint8_t s_opaque[864*240],s_claimed[864*240],s_allowed[64][240];
 static uint32_t s_panel[2][256*240];
+static int s_origin;                                           /* this picture's native origin (the engine tells it a frame late); -1: ask the engine */
 int mm6_view_panel_painting(void){return s_panel_drawing;}
 static void panels_build(void){
     int left[2],lo,hi;
@@ -71,7 +73,7 @@ static int begin(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
     memset(&s_build,0,sizeof s_build);memset(s_build.owners,255,sizeof s_build.owners);s_build.owner=255;memset(s_put,0,sizeof s_put);s_behind_build=0;s_kept=0;s_meters_first=!(cyc_mod_peek(0xF3)&1);
     mm6_coop_build();mm6_bass_build();
-    panels_build();
+    panels_build();mm6_wheel_made((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56));
     if(mm6_proto_swapping()){mm6_proto_body(&s_build.body);s_build.valid=1;}
     return 0;
 }
@@ -135,7 +137,7 @@ static void meters_latch(void){
         if(!there)memcpy(s_missing.piece[s_missing.count++],s_meters.piece[i],4);
     }
 }
-static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();}return 0;}
+static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();mm6_wheel_latch();}return 0;}
 static int hud(uint16_t address){(void)address;if(!cyc_mod_isolated())mm6_hud_capture();return 0;}
 static int complete(uint16_t address){
     if(cyc_mod_isolated())return 0;
@@ -290,10 +292,12 @@ static void panel_scene(uint32_t *out,int seat){
     }
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     mm6_sprites_draw(out,256,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,NULL,0);
-    mm6_coop_draw(out,256,origin,s_opaque,s_claimed);mm6_hud_draw(out,256,240,seat);s_panel_drawing=0;
+    mm6_coop_draw(out,256,origin,s_opaque,s_claimed);mm6_hud_draw(out,256,240,seat);mm6_wheel_paint(out,256,origin,seat);s_panel_drawing=0;
 }
+static int s_paneled;                                          /* the picture is the two players' halves: each has its own wheel */
 static int panels(uint32_t *out,int width,int height){
     int mode=mm6_coop_view_mode();if(!mode || !s_frame.panels || width<256 || height!=240)return 0;
+    s_paneled=1;
     if(mode==1){
         panel_scene(s_panel[0],0);panel_scene(s_panel[1],1);int half=width/2;
         for(int y=0;y<240;y++)for(int x=0;x<width;x++){
@@ -335,7 +339,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
      * picture only: the frame is in the savestates. */
     const Mm6ProtoBody taken=s_frame.body;
     if(!s_coop && !cyc_mod_peek(0x48))for(int i=0;i<8;i++)s_frame.body.palette[i]=cyc_render_palette(16+i);
-    s_whole=0;int r=render_view(out,W,H,native_x0,native,ctx);
+    s_whole=0;s_paneled=0;s_origin=-1;int r=render_view(out,W,H,native_x0,native,ctx);
     s_frame.body=taken;
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
@@ -347,8 +351,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
     int intro=(s_overlay&32) && H==240 && mm6_remix_paint(NULL,0,0);
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
+    int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0);
     const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke && !(portraits && mm6_select_whole());   /* a screen of 256 px */
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !wide && !juke && !theme && !options && !beside) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !wide && !juke && !theme && !options && !beside && !wheel && !marks) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -364,10 +369,12 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(won)mm6_wget_bass_paint(out,W,origin);
     if(intro)mm6_remix_paint(out,W,origin);
     if(megal)mm6_megal_paint(out,W,origin);
+    if(wheel)mm6_wheel_paint(out,W,r && s_origin>=0?s_origin:origin,-1);
     if(menu)mm6_bass_menu_paint(out,W,origin);
     if(theme)mm6_menu_theme_paint(out,W,origin);
     if(beside && theme)sides(out,W,origin,native,-1);
     if(wide)mm6_menu_wide_paint(out,W,origin);
+    if(marks)mm6_menu_marks_paint(out,W,origin);
     if(juke)mm6_jukebox_wide_paint(out,W,origin);
     if(options)mm6_options_paint(out,W,origin);
     mm6_skip_draw(out,W,H,origin);
@@ -530,7 +537,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         int full=0;for(int y=0;y<H;y++)full|=counts[y]>8;
         if(!full)mm6_sprites_audit_picture(out,native,oam);
     }
-    cyc_render_set_native_origin(origin);return 1;
+    cyc_render_set_native_origin(origin);s_origin=origin;return 1;
 }
 void mm6_view_power(void) {
     s_meters.count=s_missing.count=0;s_chr_ready=0;memset(s_put,0,sizeof s_put);s_behind=s_behind_build=0;
@@ -563,6 +570,11 @@ void mm6_view_overlay_end9(int on){if(!!(s_overlay&8)!=!!on)overlay(8,on);}   /*
 void mm6_view_overlay_wget(int on){if(!!(s_overlay&16)!=!!on)overlay(16,on);}   /* mm6_wget_bass.c */
 void mm6_view_overlay_megal(int on){if(!!(s_overlay&64)!=!!on)overlay(64,on);}   /* mm6_megal.c */
 void mm6_view_overlay_remix(int on){if(!!(s_overlay&32)!=!!on)overlay(32,on);}   /* mm6_remix.c */
+int mm6_view_player_drawn(void){                               /* he is in the sprites that were made last (not in a blink's dark half) */
+    for(int i=0;i<64;i++)if(s_build.owners[i]==0)return 1;
+    return 0;
+}
+void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}
 void mm6_view_no_flicker(int enabled){s_no_flicker=enabled!=0;refresh();}

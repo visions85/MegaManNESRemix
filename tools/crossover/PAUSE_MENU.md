@@ -5,6 +5,8 @@
   goes to the items, RIGHT from the last item back. L, L1 or L2 opens the items (again: their next page), R the weapons (`mm6_host.c` input).
 - Three orders of the weapons: BY GAME (default; every column, a dashed line for a weapon not owned), A-Z and BY TYPE (owned ones only; the
   types are ours). Set with **SELECT: OPTIONS → PAUSE MENU → WEAPON SORT**. One setting for all slots: `<progress file>.settings`, "weapon-sort N".
+- The right stick (or 1-8) puts the weapon under the cursor on the weapon wheel, the left stick's click (or 9) makes a tool the favorite tool; a
+  blue arrow or ring left of the icon says so: [WEAPON_WHEEL.md](WEAPON_WHEEL.md).
 - A on a piece of gear puts it on or off; A on Eddie, Guard Up (Treble's too) uses one. START with a Rush item in use opens the weapons; START again keeps it.
 - Leaf Shield, Time Stopper and Gravity Hold have icons since 2026-12-22 (`OWN_ICONS` in `weapons/gen_weapon_data.py`; the last is MM5's own menu icon).
 - Rush and tools have letter plates (RC, RJ, RM, WI, BA, I1-I3, SA, BT, TB): drawings of 16x16 were unreadable.

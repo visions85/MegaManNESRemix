@@ -87,6 +87,7 @@
 #include "mm6_wily7.h"   /* [MM7] */
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
+#include "mm6_wheel.h"
 #include "mm6_save.h"
 #include "mm6_net.h"
 #include "mm6_options.h"
@@ -206,6 +207,7 @@ static struct { uint8_t on, newest; uint16_t len[MM6_SAVE_SLOTS]; uint8_t slot[M
 static struct { int host; struct { uint32_t at; uint16_t len, disk_len; uint8_t now[FILE_MAX], disk[FILE_MAX]; } f[MM6_SAVE_SLOTS]; } s_room_disk;   /* (this computer's own) */
 int mm6_save_guest(void) { return s_room.on && !s_room_disk.host; }
 const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
+int mm6_save_slot(void) { return s_slot; }
 static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
 static uint8_t s_cheat_players;   /* OPTIONS' CHEATS: everyone may be chosen */
 int mm6_save_cheat_players(int on)
@@ -241,7 +243,7 @@ void mm6_save_settings_load(void)
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
             for (int i = 0; i < 3; ++i) mm6_menu_theme.rgb[i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
-        } else mm6_jukebox_settings_line(line);
+        } else if (!mm6_wheel_settings_line(line)) mm6_jukebox_settings_line(line);
     }
     fclose(f);
 }
@@ -255,6 +257,7 @@ void mm6_save_settings_store(void)
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
     if (s_cheat_players) fprintf(f, "cheat-players 1\n");
     if (s_intro_seen) fprintf(f, "intro-seen 1\n");
+    mm6_wheel_settings_write(f);
     mm6_jukebox_settings_write(f);
     fclose(f);
 }
@@ -434,6 +437,7 @@ static void write_save(void)
         s_room.newest = (uint8_t)s_slot;
     } else if (!recomp_atomic_file_store(p, b, len)) fprintf(stderr, "[save] cannot write %s\n", p);
     mm6_stats_saved(s_slot);                                                /* [ST] */
+    if (mm6_wheel_unsaved()) mm6_save_settings_store();
 }
 
 /* [NET] the host's: "weapon order", whether the remix's intro was seen, the slot saved last, then each slot's length (16 bits, low first) and file */
@@ -948,6 +952,7 @@ static int on_new_game(uint16_t addr)
         mm6_wily5_set_progress(0, 0, 0);                                    /* [S5] */
         mm6_char_load(NULL);                                                /* [PM] */
         mm6_stats_new();                                                    /* [ST] */
+        mm6_wheel_new_game();
     }
     return 0;
 }

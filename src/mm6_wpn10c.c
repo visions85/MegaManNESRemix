@@ -17,7 +17,7 @@
 #include "mm6_weapons.h"
 int mm6_en9x_mirror(int slot);                         /* mm6_enemies9x.h (its object names clash with ours) */
 
-enum { O_TYPE = 0x03A0, O_HP = 0x03E5, O_INDEX = 0x03FC, O_INBOX = 0x056C, O_CLASS = 0x0583, O_HITBOX = 0x059A };
+enum { O_TYPE = 0x03A0, O_HP = 0x03E5, O_INDEX = 0x03FC, O_BANK = 0x0441, O_INBOX = 0x056C, O_CLASS = 0x0583, O_HITBOX = 0x059A };
 #define K_MIRROR 66
 #define K_SCREW 67
 #define K_CRACKER 68
@@ -72,13 +72,28 @@ static int is_shot(int t)
     if (own >= 0) return own;
     return c == 0xD ? w <= 8 && h <= 8 : c == 1 && w <= 6 && h <= 6 && R(O_INDEX + t) == 0xFF && R(O_HP + t) <= 1;
 }
+/* A boss's or enemy's shot is blocked (this mirror, Proto Man's shield): it is gone. Three of MM6's Robot Masters stand still until their
+ * shots have counted themselves off at their own end ($31:$A2E5, $AA8F, $A6A3), so that is done here. (The crossover's bosses look for
+ * their live shots instead.) */
+void mm6_weapons_shot_gone(int t)
+{
+    static const struct { uint8_t shot, boss; uint16_t count; } own[] = {
+        {0x91, 0x90, 0x0615},                            /* Blizzard Man's four snowballs */
+        {0xB4, 0x98, 0x0615},                            /* Yamato Man's three spear heads */
+        {0x96, 0x95, 0x05FF},                            /* Knight Man's mace: back in his hand */
+    };
+    if (R(O_BANK + t) != 0x39 && R(O_BANK + 8) != 0x39)  /* (39: the crossover's kinds, which use some of these numbers) */
+        for (unsigned i = 0; i < sizeof own / sizeof *own; ++i)
+            if (R(O_TYPE + t) == own[i].shot && R(O_TYPE + 8) == own[i].boss) W(own[i].count, R(own[i].count) + 1);
+    W(O_TYPE + t, 0); W(O_INDEX + t, 0xFF); W(O_HP + t, 0xFF);
+}
 /* those in the mirror's box are gone: how many */
 static int mirror_takes(int x, int y)
 {
     int n = 0;
     for (int t = wpn_target_box(x, y, 4, 9, 0x15, 1); t >= 9; t = wpn_target_box(x, y, 4, 9, t - 1, 1)) {
         if (!is_shot(t)) continue;
-        W(O_TYPE + t, 0); W(O_INDEX + t, 0xFF); W(O_HP + t, 0xFF);
+        mm6_weapons_shot_gone(t);
         ++n;
     }
     return n;

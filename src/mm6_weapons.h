@@ -8,6 +8,7 @@ void mm6_weapons_enable(int on);
 void mm6_weapons_register(void);
 int mm6_weapons_selected(void);               /* weapon 1-49 selected (1-8 MM2, 9-19 MM3, 20-22 MM2 items, 23-32 MM4, 33-42 MM5, 43-49 MM1, 50 MM9's Concrete Shot), else 0 */
 int mm6_weapons_drag(int slot);
+void mm6_weapons_shot_gone(int slot);         /* a boss's or enemy's shot is blocked (Proto Man's shield, the Mirror Buster): takes it away */
 /* after its AI ran: frames since it reached the middle (1 = this one), 0: it did not, or it is dying by itself (a hit killed it) */
 int mm6_weapons_drag_end(int slot, int killed);               /* the slot's turn: 1 = the Black Hole Bomb has it (no AI) */
 int mm6_weapons_freezes(int slot);            /* Time Stopper / Flash Stopper / Ice Slasher: object in that slot is stopped */
@@ -138,6 +139,17 @@ int mm6_weapons_cycle(int value, int step);
 void mm6_weapons_leave(void);
 int mm6_weapons_equip(int value, int fresh);
 int mm6_weapons_value_k(int value);
+/* the weapon wheel (mm6_wheel.c). An entry is the menu's: a crossover weapon 1-68, or mm6_weapons_entry_buster() + MM6's own cell */
+int mm6_weapons_entries(int tools, uint8_t *out, int cap);   /* the menu's weapons, or Rush and the items, in its order: how many */
+int mm6_weapons_entry_buster(void);
+int mm6_weapons_entry_tool(int e);
+int mm6_weapons_entry_has(int e, int *value);                /* 0 not his, 1 empty, 2: and its mm6_weapons_cycle() value */
+const char *mm6_weapons_entry_name(int e);
+void mm6_weapons_entry_icon(int e, uint8_t px[256]);         /* 16x16, colours 0-3 of the menu; at any time */
+void mm6_weapons_entry_colors(int e, uint8_t hue[4]);
+int mm6_weapons_value_now(int current);                      /* $0699 as such a value */
+int mm6_weapons_value_entry(int value);
+int mm6_weapons_menu_cursor(void);                           /* the pause menu's cursor is on this entry, his; 0 none */
 /* the X buster fired MM6's own shot with a crossover weapon equipped: the buster's
  * shot tiles $71-$7F are kept until its shots are gone (mm6_weapons.c) */
 void mm6_weapons_buster_shot(void);
@@ -185,7 +197,7 @@ int mm6_weapons_menu_view(int set);           /* the order SELECT chose (0-2; -1
 enum { MM6_MENU_COLS = 40 };
 typedef struct { uint8_t name[8], line[8], icon[256]; } Mm6MenuCell;
 typedef struct { uint8_t from, to, view;                 /* this side's columns, the first of the two the game shows */
-                 uint8_t mode, main; uint8_t id[MM6_MENU_COLS], first[MM6_MENU_COLS], last[MM6_MENU_COLS]; Mm6MenuCell cell[MM6_MENU_COLS][5]; } Mm6MenuStrip;
+                 uint8_t mode, main; uint8_t id[MM6_MENU_COLS], first[MM6_MENU_COLS], last[MM6_MENU_COLS]; uint8_t entry[MM6_MENU_COLS][5];   /* his weapons */ Mm6MenuCell cell[MM6_MENU_COLS][5]; } Mm6MenuStrip;
 int mm6_weapons_menu_strip(Mm6MenuStrip *m);              /* 0 (and m as it was): not open */
 void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8]);   /* over column c; prev: the column before it shows too */
 int mm6_weapons_menu_open(void);          /* the pause menu is open */

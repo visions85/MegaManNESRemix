@@ -17,7 +17,7 @@ cmake --build build --config Release --parallel 2
 
 Use `NESRECOMP_ROOT` and `NESRECOMP_RECOMP_UI` to select existing engine and launcher checkouts. Runtime tests use isolated configuration and explicit ROM paths.
 
-Version 0.98.8 provides optional Proto Man, local and online co-op, and adaptive widescreen while retaining native slide, charge and Rush adapters. Fresh profiles enable Fit to screen, No sprite flicker, Reduce slowdown, quick weapon switching and VSync; saved choices remain in effect.
+Version 0.98.12 provides optional Proto Man, local and online co-op, and adaptive widescreen while retaining native slide, charge and Rush adapters. Fresh profiles enable Fit to screen, No sprite flicker, Reduce slowdown, quick weapon switching and VSync; saved choices remain in effect.
 
 ## Where the games come from
 
@@ -77,7 +77,7 @@ No screen is 256 pixels wide with black bars: titles, stories, the select, the s
 MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --wide on --aspect fit --no-flicker on
 ```
 
-Ordinary authored enemies in the added horizontal area use their original constructor, AI, projectiles and collision routines. The stage director stays on its native camera. Signed world positions place complete sprite packets without byte-wrapped duplicates in the original viewport. A killed authored enemy stays absent until its spawn position leaves the complete view, including when the native camera later reaches that position. Failed native allocations remain eligible for retry. The original touch test (3F:F726) takes only the low byte of the distance to an object on the right, so one exactly 256 pixels away counts as touching; `far_apart` in `src/mm6_wide.c` answers no there while the picture is wide or two views are open (issue 16).
+Ordinary authored enemies in the added horizontal area use their original constructor, AI, projectiles and collision routines. The stage director stays on its native camera. Signed world positions place complete sprite packets without byte-wrapped duplicates in the original viewport. A killed authored enemy stays absent until its spawn position leaves the complete view, including when the native camera later reaches that position. Failed native allocations remain eligible for retry. The original touch test (3F:F726) takes only the low byte of the distance to an object on the right, so one exactly 256 pixels away counts as touching; `far_apart` in `src/mm6_wide.c` answers no there while the picture is wide or two views are open (issue 16). Going into another room (3E:D6F1) takes every object away, so the list of placed enemies is cleared there as well: before, an enemy left behind in a ladder shaft never came back (issue 31).
 
 Fit has targeted checks at 256, 426, 568 and 854 pixels, with native/interpreter agreement and current-build moving-scene continuation. Terrain conformance retains the original game's edge differences separately: each such pixel must be reproduced from live native CIRAM. An assisted combat route activates six authored actors, damages and kills two margin enemies through original shots, and retains their identities without immediate respawn. The 740-frame cold continuation reproduces the first picture and PCM; the sprite-limit option changes presentation while hardware execution and audio stay identical. Stock width matches the disabled extension. Fresh packaged profiles use adaptive Fit, and saved aspect and mod choices remain in effect.
 
