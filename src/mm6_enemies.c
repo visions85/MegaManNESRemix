@@ -177,7 +177,7 @@ static int mm6_item(int stage, unsigned mm2, uint8_t sub)
     case 0x76: return 0x4A; case 0x77: return 0x49; case 0x78: return 0x37;
     default: return -1;
     }
-    if (game == 4 && mm2 == 0xC2 && sub == 0x52) return 0x1D;
+    if (game == 4 && mm2 == 0xC2 && (sub == 0x51 || sub == 0x52)) return 0x1D;
     if (game == 4) switch (mm2 == 0xC1 ? sub : 0) {
     case 0x1A: return 0x39; case 0x1B: return 0x38; case 0x1C: return 0x4A;
     case 0x1D: return 0x49; case 0x1E: return 0x37; case 0x1F: return 0x1D;
@@ -347,9 +347,9 @@ int mm6_enemies_entries(int stage, uint8_t *page, uint8_t *x, uint8_t *y, uint8_
     const M4Layout *L = layout_of(stage);
     if (laid_out(stage) && !L) return 0;
     int n = 0;
-    static const Mm2Obj balloon = {10, 208, 168, 0xC2, 0x52};   /* Pharaoh Man's: MM4's adaptor item (mm6_tanks.c has it), not in the table */
-    for (unsigned i = 0; i < g->nobj + (stage == 19) && n < cap; ++i) {
-        const Mm2Obj *o = i < g->nobj ? obj_of(stage, i) : &balloon;
+    static const Mm2Obj balloon = {10, 208, 168, 0xC2, 0x52}, wire = {29, 136, 184, 0xC2, 0x51};   /* Pharaoh Man's and Dive Man's: MM4's adaptor items (mm6_tanks.c has them), not in the table */
+    for (unsigned i = 0; i < g->nobj + (stage == 19 || stage == 22) && n < cap; ++i) {
+        const Mm2Obj *o = i < g->nobj ? obj_of(stage, i) : stage == 19 ? &balloon : &wire;
         int pg = o->screen;
         if (L && (pg = page_of_screen(stage, o->screen)) < 0) {           /* MM4 / MM5 screen not converted */
             if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[enemies] stage %d: nothing shows screen %d ($%02X %02X at %d,%d)\n", stage, o->screen, o->type, o->secondary, o->x, o->y);
