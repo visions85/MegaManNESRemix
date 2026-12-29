@@ -101,9 +101,11 @@ static uint32_t s_picture=1;
 static int s_mm7=-1;                                            /* the stage, one of MM7's; -1: another */
 /* [MM7] the pages beside the camera's (two to a side) in their own colours, while its own are as they should be (not in a fade) */
 static uint32_t s_beside[5][16];static int s_beside_at=-9;
+static int s_lit=-1;                                            /* [MM10] the stage, while blocks in it blink white (mm6_en9x_lit); -1: none do */
 static void picture_new(void){
     if(!++s_picture)s_picture=1;
     const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);s_mm7=mm6x_is_mm7(k)?k:-1;s_beside_at=-9;
+    s_lit=mm6x_is_mm10(k) && mm6_en9x_lit(k,-1,0,0,NULL,NULL)?k:-1;
     uint8_t c[16];const int own=s_mm7<0?-1:mm6x7_colours(k,cam,c);if(own<0)return;
     for(int i=0;i<16;i++)if(i&3 && own>>(i>>2)&1 && cyc_render_color(i)!=cyc_render_color_value(c[i]))return;
     for(int p=0;p<5;p++){
@@ -131,6 +133,8 @@ static int picture_tile(int x,int y,Mm6WorldTile *out){
         Mm6WorldTile *t=&seen_[x>>3][y>>3].t;
         seen_[x>>3][y>>3].found=s_mm7>=0 && mm6x7_beyond(s_mm7,x,y,&t->tile,&t->palette)?t->metatile=t->flags=0,1:(uint8_t)stage_tile(x,y,t,PAGES);seen_[x>>3][y>>3].at=s_picture;
         if(seen_[x>>3][y>>3].found)over7(x,y,t);
+        uint8_t q[4],pal;
+        if(seen_[x>>3][y>>3].found && s_lit>=0 && mm6_en9x_lit(s_lit,x>>8,(x>>4)&15,y>>4,q,&pal)){t->tile=q[((y>>3)&1)*2+((x>>3)&1)];t->palette=pal;}
     }
     if(seen_[x>>3][y>>3].found)*out=seen_[x>>3][y>>3].t;
     return seen_[x>>3][y>>3].found;

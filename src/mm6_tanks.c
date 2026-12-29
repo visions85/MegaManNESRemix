@@ -411,6 +411,9 @@ static void oam(int x, int y, int tile, int attr)
     W(0x0200 + i, y); W(0x0201 + i, tile); W(0x0202 + i, attr); W(0x0203 + i, x);
     W(0x8C, i + 4);
 }
+/* the letter's x in the console's picture; a tank beside it (a wide picture's sides) is no reason to show one 256 px away */
+static int plate_x(int s) { return (R(0x046F + s) << 8 | R(O_X + s)) - (R(0x57) << 8 | R(0x56)) - 4; }
+static int in_console(int x) { return x >= 0 && x <= 251; }
 /* 3F:E1E1, before MM6 draws the objects (and advances their animation) */
 static int on_sprites(uint16_t addr)
 {
@@ -424,9 +427,9 @@ static int on_sprites(uint16_t addr)
         if (k < 0 || (f & 2)) continue;
         W(O_PAIR + s, pair); W(O_TIMER + s, 2);                     /* E221 counts it to 1: no advance */
         if (k == K_E || k > K_M || pair || (f & 1) || R(O_YPAGE + s)) continue;
-        int x = (R(O_X + s) - R(0xF7)) & 0xFF, y = (R(O_Y + s) - R(0xF9)) & 0xFF;   /* as E257 / E2A9 */
-        if (x < 4 || y < 4 || y - 4 >= 0xEF) continue;
-        oam(x - 4, y - 4, PLATE, 0);
+        const int x = plate_x(s), y = (R(O_Y + s) - R(0xF9)) & 0xFF;   /* as E257 / E2A9 */
+        if (!in_console(x) || y < 4 || y - 4 >= 0xEF) continue;
+        oam(x, y - 4, PLATE, 0);
     }
     return 0;
 }
@@ -437,6 +440,14 @@ static void plate(int kind, uint8_t t[16])
 }
 /* A W- and an M-tank at once: there is one tile, and it has the W. For the picture (mm6_sprites_item): the letter at x, y of the sprites is
  * the nearest tank's; its tile, where that is the M. */
+int mm6_tanks_aside(int s, Mm6Aside *a, uint8_t t[16])
+{
+    const int k = s_on ? kind_of(s) : -1, x = plate_x(s), y = (R(O_Y + s) - R(0xF9)) & 0xFF;
+    if ((k != K_W && k != K_M) || R(0xF3) >> 3 & 1 || R(O_FLAGS + s) & 3 || R(O_YPAGE + s) || in_console(x) || y < 4 || y - 4 >= 0xEF) return 0;
+    *a = (Mm6Aside){x + (R(0x57) << 8 | R(0x56)), y - 4, PLATE, 0};
+    plate(k, t);
+    return 1;
+}
 int mm6_tanks_two_letters(void) { return s_on && alive(K_W) >= 0 && alive(K_M) >= 0; }
 const uint8_t *mm6_tanks_letter(int x, int y)
 {

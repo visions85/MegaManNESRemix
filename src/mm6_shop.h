@@ -1,6 +1,7 @@
 /* [MM9] Mega Man 9's item shop and its screws (mm6_shop.c): present when the player's MM9 files are. */
 #ifndef MM6_SHOP_H
 #define MM6_SHOP_H
+#include "mm6_tanks.h"
 #include <stdint.h>
 void mm6_shop_register(void);
 void mm6_shop_enable(int on);
@@ -42,6 +43,7 @@ int mm6_shop_item_count(int item);
 int mm6_shop_item_use(int item);                 /* 1 used, 0 not now */
 void mm6_shop_item_icon(int item, uint8_t tile, const uint8_t pal[4]);   /* as four BG tiles of the menu */
 /* [BASS] with him it is Reggae's shop, his seven items at MM10's prices, and Treble comes for Eddie and Beat (mm6_bass.c draws) */
+int mm6_shop_aside(int slot, Mm6Aside a[4]);   /* the sprites of the screw or balloon there that are beside the console's 256 px (Mm6Aside, mm6_tanks.h; 4 at most) */
 typedef struct { int motion, tick, x, y, flip; } Mm6ShopHelper;
 int mm6_shop_helper(Mm6ShopHelper out[2]);       /* the pieces to show now; motions of MM10's set $10F, x on the screen, y = feet */
 int mm6_shop_rescued(void);                      /* he is being carried */

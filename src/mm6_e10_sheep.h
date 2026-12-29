@@ -36,7 +36,7 @@
  * whatever scrolls, until he dies ($800D9668). MM10 has an object a set; here their cells are switch cells of the terrain and this
  * runs them from the stage's tick.
  * Stage RAM: CY_N sets that are on their way: the set + 1, the frames left; then the treadmills' bytes. */
-enum { CY_FRAMES = 90, CY_N = 6 };
+enum { CY_FRAMES = 90, CY_N = 6, CY_GONE = 0xFF };       /* CY_GONE: gone the frame before */
 static int cyber_lit(int n) { const int d = n / 10 - 1 > 3 ? n / 10 - 1 : 3; return n < 5 || n % d == 0; }
 /* the set's cells in the two pages that can be in view: op 0 as they are, 1 white, 2 gone, 3 are any still there? */
 static int cyber_cells(int k, int set, int op)
@@ -57,6 +57,36 @@ static int cyber_cells(int k, int set, int op)
         }
     return any;
 }
+/* The frame after a set has gone its cells' wall once more: a column that came into the picture in that very frame had been made before. */
+static void cyber_behind(int k, int set)
+{
+    const int s = mm6x_x9_stage(k), page = R(0x57);
+    for (int p = page; p < page + 2 && p < mm6_crossover_pages(k); ++p)
+        for (int i = 16; i < 240; ++i) {
+            const int x = p * 256 + (i & 15) * 16, y = i & 0xF0;
+            int on = 0;
+            uint8_t t[4], pal;
+            if (mm6_crossover_cell_at(k, x, y, M10_SW_CYBER + set, &on) >= 0 && on && mm6x9_alt(s, p, i & 15, i >> 4, t, &pal)) en_put_cell(x, y, t, pal);
+        }
+}
+/* For the sides of a wide picture, which come from the stage's data (mm6_world.c): the cell is white now, *pal its colours; page -1: is any? */
+int mm6_en9x_lit(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal)
+{
+    const int s = mm6x_x9_stage(k);
+    if ((s != MM6X_X9_MM10 + 4 && s != MM6X_X9_MM10 + 8) || !s_st[s].ok || !pl_alive() || (s == MM6X_X9_MM10 + 4 && master_alive(T_SHEEP10))) return 0;
+    const uint8_t *m = sram();
+    const int g = page < 0 ? 0 : mm6x9_switch(s, page, x16, y16) - M10_SW_CYBER + 1;
+    for (int i = 0; i < CY_N && g >= 0; ++i) {
+        const int n = m[2 * i + 1] == CY_GONE ? 0 : m[2 * i + 1] + 1;       /* (the console's 256 px show the frame before) */
+        if (!m[2 * i] || (page >= 0 && m[2 * i] != g) || n >= CY_FRAMES || !cyber_lit(n)) continue;
+        if (page < 0) return 1;
+        const int a = mm6x9_cell(s, page, x16, y16, t, pal);
+        if (!(a & 1)) return 0;                          /* (the shadow under it) */
+        memcpy(t, mm6x10_cyber_flash(s, a == M9_SPIKE), 4);
+        return 1;
+    }
+    return 0;
+}
 static void cyber_tick(int k)
 {
     uint8_t *m = sram();
@@ -75,7 +105,8 @@ static void cyber_tick(int k)
         uint8_t *e = &m[2 * i];
         if (!e[0]) continue;
         const int set = e[0] - 1, was = e[1] < CY_FRAMES && cyber_lit(e[1]);
-        if (!e[1]) { cyber_cells(k, set, 0); cyber_cells(k, set, 2); mm6_crossover_switch_group(k, M10_SW_CYBER + set); e[0] = 0; continue; }
+        if (e[1] == CY_GONE) { cyber_behind(k, set); e[0] = e[1] = 0; continue; }
+        if (!e[1]) { cyber_cells(k, set, 0); cyber_cells(k, set, 2); mm6_crossover_switch_group(k, M10_SW_CYBER + set); e[1] = CY_GONE; continue; }
         const int lit = cyber_lit(--e[1]);
         if (lit != was) cyber_cells(k, set, lit);
     }
@@ -126,6 +157,9 @@ static void ai_boone10(Obj *o)
     en_hold(o, t < 5 ? 1 : t < 13 ? 0 : t < 16 ? 2 : t < 22 ? 3 : t < 25 ? 4 : 0);
 }
 
+/* A belt he runs on carries him back as fast as he runs, so that he stays where he is. MM10 has $160 for both; MM6's Mega Man (Proto Man
+ * and Bass too) runs at $14C, and with $160 he slid off the belt's end behind him, 5 px a second. */
+enum { BELT_SPEED = 0x14C };
 /* Treadmill (RUNNER_1-3 01051603-5; class $8030ABE0, set $68) and its fold-out steps (01051600 out to the right, 01 to the left).
  * Mega Man walking on it (within 32 px across, 8 px up or down; $801083A4) runs it: it carries him back at $100, then $160 a frame,
  * from the 6th frame on (at once if he slid onto it; $801085BC), and its picture steps (frames 0-2) every 10 frames, then one
@@ -134,22 +168,25 @@ static void ai_boone10(Obj *o)
  * The area's steps ($80108CE8) hang down (frame 3); while one runs they blink (frame 4, 10 frames each); with power they fold out,
  * solid ($80108D78, sound $BE), and their light shows it: frame $F - 10 * power / $A0, blinking (frame $10) from $C on, and at 0 they
  * hang again. MM10 keeps the power for each area ($8030ABA0); only one is ever near, so here it is one set of bytes.
+ * The belt is in the map as well, of solid blocks: he stands on those, and this is their picture, right over them: RUN_DOWN px lower than
+ * its row in the table above puts it (which is in the cartridge image: another number there, and no older F7 state loads).
  * Treadmill: phase 1 + state; timer the frames; aux the picture | the step's length << 2; hp the step's frames; vx the way he runs; vy the push. */
+enum { RUN_DOWN = 6 };
 static void ai_run10(Obj *o)
 {
     uint8_t *m = sram();
     int x, y; en_player_pos(&x, &y);
-    const int ride = en_rider(o), st = R(0x94), dir = R(O_FLAGS) & 0x40 ? 1 : -1;
-    const int on = pl_alive() && ride && abs(x - px(o->x)) < 32, walk = on && (st == 1 || st == 2);
-    W(O_INBOX + o->slot, 0);
-    solid_box(o, 0x50, 64, 14); o->hidden = 0;
+    if (!o->phase) o->y += RUN_DOWN * 256;
+    const int st = R(0x94), dir = R(O_FLAGS) & 0x40 ? 1 : -1, top = px(o->y) - RUN_DOWN;
+    const int on = pl_alive() && st != 7 && abs(x - px(o->x)) < 32 && abs(y + HEAD - top) <= 3, walk = on && (st == 1 || st == 2);
+    harmless(o); o->hidden = 0;
     if (!o->phase) { o->phase = 1; o->aux = 10 << 2; o->timer = 0; }
     int f = o->aux & 3, len = o->aux >> 2 & 15, n = o->hp & 15;
     if (o->phase == 1 && walk) { o->phase = 2; o->vx = dir; o->vy = 0; o->timer = 0; len = 10; n = 0; }
     else if (o->phase == 2 && (!walk || dir != o->vx)) { o->phase = 3; n = 0; m[RN_ON] = 0; }
     else if (o->phase == 3 && walk && dir == o->vx) { o->phase = 2; o->vy = 0; o->timer = 0; len = 10; n = 0; }
     if (o->phase == 2) {
-        if (o->timer > 5) { o->vy -= 0x100 * o->vx; if (abs(o->vy) > 0x160) o->vy = o->vx > 0 ? -0x160 : 0x160; }
+        if (o->timer > 5) { o->vy -= 0x100 * o->vx; if (abs(o->vy) > BELT_SPEED) o->vy = -BELT_SPEED * o->vx; }
         if (o->vy) en_push_player(o->stage, o->vy);
         if (++n > len) { n = 0; f = (f + 3 + o->vx) % 3; if (len > 3) --len; }
         if (o->timer < 255) ++o->timer;
@@ -162,6 +199,7 @@ static void ai_run10(Obj *o)
         if (len >= 10) { len = 10; o->phase = 1; }
     }
     o->aux = f | len << 2; o->hp = 0x40 | n;
+    o->hidden = o->phase == 1;                           /* at rest the map's own will do: with these 16 sprites he and the belt took turns, a frame each */
     en_hold(o, f);
 }
 /* phase 1 hangs, 2 blinks, 3 is out; aux the picture; timer the blinking */
@@ -262,7 +300,7 @@ static void ride_wave(Obj *o)
     if (o->phase == RW_NEW) { o->hp = 1; o->phase = RW_FLY; o->timer = 0; }
     en_hold(o, 6 + (o->timer++ / 3 & 1));
     if (o->timer >= 12 && o->phase == RW_FLY) o->timer = 0;
-    o->up = o->vy < 0; o->x += o->vx; o->y += o->vy;
+    o->up = o->vy > 0; o->x += o->vx; o->y += o->vy;     /* (drawn for the one that goes up; $800D8C7C turns the other) */
     if (o->phase == RW_FADE) { o->cls = 0; o->hidden = o->timer & 1; if (o->timer >= 30) o->fate = 2; return; }
     box(o, 1, 3, 9, 10);
     if (en_take_hits(o)) { o->fate = 0; o->hp = 1; o->flash = 0; o->phase = RW_FADE; o->timer = 0; return; }

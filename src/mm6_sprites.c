@@ -10,6 +10,7 @@
 #include "mm6_coop.h"
 #include "mm6_hud.h"
 #include "mm6_tanks.h"
+#include "mm6_shop.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_savestate.h"
@@ -86,12 +87,32 @@ drawn:
      * the emitter's full-page return; original animation and hardware stay intact. */
     if(!r.x && !s_failed){r.p&=(uint8_t)~2;cyc_mod_set_regs(&r);}
 }
+/* What the mod adds to an item (mm6_shop.c's screws and balloon, the letter of a W- or M-tank) is in the console's OAM, over the item. For
+ * an item beside the console's 256 px it is here, first as there. */
+static void beside(int slot,const Mm6Aside *a,const uint8_t *t){
+    if(a->y<0 || a->y+1>=240)return;
+    if(B.count==PART_CAP){s_failed=1;return;}
+    Part *p=&B.parts[B.count++];p->x=(int16_t)a->x;p->y=(uint8_t)(a->y+1);p->owner=(uint8_t)slot;p->attr=a->attr;p->tile=a->tile;
+    for(int i=0;i<4;i++)p->colors[i]=R(0x370+(a->attr&3)*4+i)&63;
+    p->colors[0]=!t?LIVE:mm6_proto_item_colors(p->colors)?OWN:SAID;
+    const int table=cyc_render_line_sprite_table(p->y);
+    for(int i=0;i<64;i++){
+        const int y=(a->attr&128)?7-i/8:i/8,bit=(a->attr&64)?i&7:7-(i&7),at=table+a->tile*16+y;
+        p->pixels[i]=(uint8_t)(((t?t[y]:cyc_render_chr((uint16_t)at))>>bit&1)|((t?t[y+8]:cyc_render_chr((uint16_t)(at+8)))>>bit&1)<<1);
+    }
+}
 int mm6_sprites_capture(void){
     memset(&B,0,sizeof B);
     if(!s_active || cyc_mod_isolated() || R(0x3A0)!=4 || (R(0x3B7)&2))return 0;
     B.world=(uint8_t)mm6_wide_drawn();B.camera=(uint16_t)((R(0x57)<<8)|R(0x56));
+    s_failed=0;
+    for(int slot=8;B.world && slot<=21;slot++){
+        Mm6Aside a[4];uint8_t t[16];
+        for(int i=0,n=mm6_shop_aside(slot,a);i<n;i++)beside(slot,a+i,NULL);
+        if(mm6_tanks_aside(slot,a,t))beside(slot,a,t);
+    }
     if(!cyc_mod_isolate_begin())return 0;
-    s_capture=1;s_failed=s_body=0;cyc_mod_allow_isolated_hooks(true);int ok=1;
+    s_capture=1;s_body=0;cyc_mod_allow_isolated_hooks(true);int ok=1;
     for(int order=22;order>=0 && ok && !s_failed;order--){
         int slot=R(0x7D9+order);if(slot>22){s_failed=1;break;}
         if(!R(0x3A0+slot) || (R(0x3B7+slot)&3) || R(0x4B4+slot))continue;

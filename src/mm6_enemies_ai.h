@@ -352,6 +352,7 @@ int en_walk4(Obj *o, int hx, const int8_t *ys, int n);
 int en4_coll(int stage, int x, int y);
 int en4_metatile(int stage, int screen, int x16, int y16, uint8_t tiles[4], uint8_t *pal);
 void en_put_cell(int x, int y, const uint8_t tiles[4], int pal);
+int en_cell_parts(int x); void en_cell_colours(int x, int y, int pal);   /* a nametable that wraps: what it has of the cell; its colours in MM6's copy */
 void en_push_player(int stage, int dx);
 int en_room_scroll(void);                       /* MM6 is scrolling the next room in: nothing else may move him */
 void en4_placers_on(int stage);

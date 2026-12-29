@@ -190,7 +190,7 @@ int mm6_crossover_set_checkpoint(const char *value)
 /* QA: set MM6's checkpoint page ($0684; restart at 3E:CE04 reloads the stage
  * from it) so the next respawn starts on any converted page. */
 static void mm4_beam(int k);
-int en_nt_wraps(const uint8_t *ci);                      /* mm6_enemies.c */
+int en_nt_wraps(const uint8_t *ci); int en_cell_parts(int x); void en_cell_colours(int x, int y, int pal);   /* mm6_enemies.c */
 static void tsa_part(int k);
 int en5_flipped(void);
 static int s_pages[MM6X_STAGES];
@@ -685,6 +685,25 @@ int mm6_crossover_cell_on(int k, int page, int x16, int y16, int *on)   /* [MM7]
     if (i >= 0) *on = sw_on(s_sw[k][i].id);
     return i >= 0;
 }
+/* [MM7], [MM10], MM9's castle: a cell's other picture where the camera's nametable, which wraps, has the cell: each of its two columns
+ * that is the stage's there now and shows the first picture; its colours with it */
+static int wrapped(int k, const uint8_t *ci) { return (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k)) && en_nt_wraps(ci); }
+static void swap_cell(const uint8_t *ci, const SwCell *d, const uint8_t from[4], const uint8_t to[4], int pal_from, int pal_to)
+{
+    const int x = d->page * 256 + d->x16 * 16, parts = en_cell_parts(x);
+    const size_t nt = (size_t)(cyc_mod_peek(0xFA) & 1) * 0x400u, off = nt + (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
+    int done = 0;
+    for (int h = 0; h < 2; ++h)
+        if (parts >> h & 1 && ci[off + h] == from[h] && ci[off + 32 + h] == from[2 + h]) {
+            cyc_mod_ciram_upload(off + h, to + h, 1); cyc_mod_ciram_upload(off + 32 + h, to + 2 + h, 1); done = 1;
+        }
+    if (!done || !(parts & 4) || pal_to == pal_from) return;
+    const size_t at = nt + 0x3C0 + (size_t)(d->y16 / 2) * 8 + (size_t)d->x16 / 2;
+    const int sh = (d->y16 & 1) * 4 + (d->x16 & 1) * 2;
+    const uint8_t v = (uint8_t)((ci[at] & ~(3 << sh)) | pal_to << sh);
+    cyc_mod_ciram_upload(at, &v, 1);
+    en_cell_colours(x, d->y16 * 16, pal_to);
+}
 /* Set the cell's $0340 bit (as MM6's 3E:DB9x) and blank it in whichever
  * nametable shows it now (MM6 redraws it from the alternate entries later). */
 void mm6_crossover_switch(int k, int i)
@@ -702,14 +721,14 @@ void mm6_crossover_switch(int k, int i)
     for (int t = 0; t < 4; ++t) { tl[t] = s_tsa_copy[k][0x100 * t + c->id]; alt[t] = s_tsa_copy[k][0x1B00 + 0x100 * t + c->id]; }
     if (!memcmp(tl, alt, 4)) return;          /* same picture (Crash Bomber walls: the sprite was the wall) */
     const int gem = c->group == 2 && mm6x_game_of(k) == 3;   /* Gemini's blocks: Doc Gemini's ids are shared */
+    const int wraps = wrapped(k, ci);
     for (int j = 0; j < s_nsw[k]; ++j) {      /* every cell with this id (MM4 cells share ids) */
         const SwCell *d = &s_sw[k][j];
         if (d->id != c->id || (j != i && mm23(k) && !gem)) continue;   /* MM2 / MM3: one cell per id */
+        if (wraps) { swap_cell(ci, d, tl, alt, s_tsa_copy[k][0x400 + c->id] & 3, s_tsa_copy[k][0x1B00 + 0x400 + c->id] & 3); continue; }
         size_t off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         int dp = d->page - cyc_mod_peek(0x57);      /* [E3] Ring: ids shared across pages, */
         const int own = c->group == 5 || gem || mm6x_x9_stage(k) >= 0;   /* (MM9, MM10: the two shutters look the same) */
-        if (dp == 0 && (mm6x_is_mm10(k) || mm6x_is_mm7(k)) && en_nt_wraps(ci) && d->x16 * 16 + 15 < cyc_mod_peek(0x56)) continue;   /* (its column shows the next page) */
-        if (dp == 1 && (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k)) && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;   /* (MM6 wraps the next page into the same nametable: en_put_cell) */
         if (own && (dp < 0 || dp > 1)) continue;   /* only the cell's page's nametable */
         for (size_t nt = 0; nt < 0x800; nt += 0x400)
             if (!own || nt == (size_t)((cyc_mod_peek(0xFA) + dp) & 1) * 0x400u)
@@ -752,12 +771,12 @@ void mm6_crossover_unswitch(int k, int i)
     uint8_t tl[4], alt[4];
     for (int t = 0; t < 4; ++t) { tl[t] = s_tsa_copy[k][0x100 * t + c->id]; alt[t] = s_tsa_copy[k][0x1B00 + 0x100 * t + c->id]; }
     if (!memcmp(tl, alt, 4)) return;
+    const int wraps = wrapped(k, ci);
     for (int j = 0; j < s_nsw[k]; ++j) {
         const SwCell *d = &s_sw[k][j];
         if (d->id != c->id || (j != i && mm23(k))) continue;
+        if (wraps) { swap_cell(ci, d, alt, tl, s_tsa_copy[k][0x1B00 + 0x400 + c->id] & 3, s_tsa_copy[k][0x400 + c->id] & 3); continue; }   /* (as mm6_crossover_switch) */
         int dp = d->page - cyc_mod_peek(0x57);
-        if (dp == 0 && mm6x_is_mm7(k) && en_nt_wraps(ci) && d->x16 * 16 + 15 < cyc_mod_peek(0x56)) continue;   /* (as mm6_crossover_switch) */
-        if (dp == 1 && mm6x_is_mm7(k) && en_nt_wraps(ci) && d->x16 * 16 < cyc_mod_peek(0x56)) dp = 0;
         if (dp < 0 || dp > 1) continue;
         size_t nt = (size_t)((cyc_mod_peek(0xFA) + dp) & 1) * 0x400u, off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         if (ci[nt + off] == alt[0] && ci[nt + off + 1] == alt[1] && ci[nt + off + 32] == alt[2] && ci[nt + off + 33] == alt[3]) {

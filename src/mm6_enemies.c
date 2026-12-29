@@ -1627,8 +1627,26 @@ int en_nt_wraps(const uint8_t *ci)
 }
 /* The camera page's nametable is $FA bit 0. Side by side (vertical mirroring), the next page is the other
  * nametable (as mm6_enemies_wood.c). [G1] Wrapping (horizontal mirroring, which MM6's stages use): the cell is
- * written at (x & 255) of the camera's nametable while its column is on screen (cell left edge in cam - 7 ..
- * cam + 248); a cell of the next page went into the other, unseen nametable before (H5, DM3 page 15). */
+ * written at (x & 255) of the camera's nametable, those of its two 8 px columns that are the stage's there now
+ * (en_cell_parts); a cell of the next page went into the other, unseen nametable before (H5, DM3 page 15). */
+/* What of the 16 px cell at stage x a nametable that wraps has: bits 0 and 1 its left and right 8 px, bit 2 its colours. MM6 brings a
+ * column in whenever camera + 4 passes a multiple of 8, to the right the one at camera + 252 (3E:DD10), to the left the one at + 12
+ * (3E:DD7E), and its 16 px of colours with it: the page beside it has lost them by then. ($70: the way it scrolled last, 2 = left) */
+int en_cell_parts(int x)
+{
+    const int q = ((R(0x57) << 8 | R(0x56)) + 4) >> 3, w = (x & ~15) >> 3, first = q + (R(0x70) == 2);
+    int parts = w >= q && w <= q + 31 ? 4 : 0;
+    for (int h = 0; h < 2; ++h) if (w + h >= first && w + h <= first + 31) parts |= 1 << h;
+    return parts;
+}
+/* The colours of the cell at x, y are pal: in MM6's own copy too ($0300, 32 px a byte). It sends that with every column, and the old ones
+ * came back with it: a piece of wall in the colours of the block that had stood there. */
+void en_cell_colours(int x, int y, int pal)
+{
+    const uint16_t at = (uint16_t)(0x0300 + (y >> 5) * 8 + ((x & 255) >> 5));
+    const int sh = (y & 16 ? 4 : 0) | (x & 16 ? 2 : 0);
+    W(at, (R(at) & ~(3 << sh)) | (pal & 3) << sh);
+}
 void en_put_cell(int x, int y, const uint8_t tiles[4], int pal)
 {
     if (cyc_mod_isolated() || (mm6_tall_put(x, y, tiles, pal) && !(mm6_tall_end(1) || mm6_tall_end(0)))) return;
@@ -1636,14 +1654,16 @@ void en_put_cell(int x, int y, const uint8_t tiles[4], int pal)
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
     if (!ci || len < 0x800) return;
-    int page = x >> 8, dp = page - R(0x57), cam = R(0x57) << 8 | R(0x56), cx = x & ~15;
-    if (en_nt_wraps(ci)) { if (cx <= cam - 8 || cx > cam + 248) return; dp = 0; }   /* (the left and right edge part cells */
-                                                              /* share a column: the one not under MM6's 8-px left mask) */
+    int page = x >> 8, dp = page - R(0x57), parts = 7;
+    if (en_nt_wraps(ci)) { parts = en_cell_parts(x); if (!parts) return; dp = 0; if (parts & 4) en_cell_colours(x, y, pal); }
     else if (dp < 0 || dp > 1) return;                        /* not in either nametable now */
     size_t nt = (size_t)((R(0xFA) + dp) & 1) * 0x400u;
     int col = (x & 255) >> 4 << 1, row = y >> 4 << 1;
-    cyc_mod_ciram_upload(nt + (size_t)row * 32 + (size_t)col, tiles, 2);
-    cyc_mod_ciram_upload(nt + (size_t)(row + 1) * 32 + (size_t)col, tiles + 2, 2);
+    for (int h = 0; h < 2; ++h) if (parts >> h & 1) {
+        cyc_mod_ciram_upload(nt + (size_t)row * 32 + (size_t)(col + h), tiles + h, 1);
+        cyc_mod_ciram_upload(nt + (size_t)(row + 1) * 32 + (size_t)(col + h), tiles + 2 + h, 1);
+    }
+    if (!(parts & 4)) return;
     size_t a = nt + 0x3C0u + (size_t)(y >> 5) * 8u + (size_t)((x & 255) >> 5);
     int sh = ((y & 16) ? 4 : 0) | ((x & 16) ? 2 : 0);
     uint8_t v = (uint8_t)((ci[a] & ~(3 << sh)) | (pal & 3) << sh);
@@ -2759,6 +2779,18 @@ static int on_stage_reset(uint16_t addr)
     return 0;
 }
 
+/* 38:8EDF, in Mega Man's pass over the objects (38:8EB9), after the handler of one he touches: on with the next (3F:ECF5), which takes his
+ * own size from $059A,X. X is that object's class >> 4 by then (8ED1; the shots' pass puts it right at 8FFA), so for the rest of the
+ * pass he was as large as the object in slot 1-15. While he blinks after a hit nothing else happens to him there, and a solid thing he was
+ * not even near pushed him: into the belt, in the fight on Sheep Man's belts (issue 72). MM6's own stages keep it. */
+static int on_own_box(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated() || !s_built || stage_now() < 0) return 0;
+    CycModRegs r; cyc_mod_regs(&r);
+    if (r.x) { r.x = 0; cyc_mod_set_regs(&r); }
+    return 0;
+}
 /* [worker T] one-way platforms (CLS_ONEWAY), and CLS_DEFLECT (no contact at all).
  * 38:8F96 is the player's handler
  * for a solid class (5 here), reached from his object pass (38:8EB9: Y = the
@@ -2841,6 +2873,7 @@ void mm6_enemies_enable(int on)
     on = on && s_built;
     nes_mod_set_function_hook_enabled("mm6.enemy.oneway", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.hurt", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.own-box", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.shield", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.ai", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.chr", on);
@@ -2900,6 +2933,7 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.burst", 0xED4C, on_burst);
     nes_mod_register_function_entry_plugin("mm6.enemy.frame", 0xE41C, on_frame);
     nes_mod_register_function_entry_plugin("mm6.enemy.reset", 0xCE4A, on_stage_reset);
+    nes_mod_register_function_entry_plugin("mm6.enemy.own-box", 0x8EDF, on_own_box);
     nes_mod_register_function_entry_plugin("mm6.enemy.oneway", 0x8F96, on_platform);
     nes_mod_register_function_entry_plugin("mm6.enemy.hurt", 0x8F80, on_hurt);
     nes_mod_register_function_entry_plugin("mm6.enemy.shield", 0x90BC, on_shield);

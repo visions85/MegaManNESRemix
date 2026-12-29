@@ -616,19 +616,26 @@ static void bulb_step(Obj *o)                            /* one of them (T_BOONE
     solid_box(o, 0x50, 16, 16);
     en_hold(o, t < 5 ? 1 : t < 13 ? 0 : t < 16 ? 2 : t < 22 ? 3 : t < 25 ? 4 : 0);
 }
-/* both belts: vx the way he runs (0 not), vy its push, timer the frames, hp the picture's, aux: bits 0-1 / 2-3 the pictures, 4-5 the next pipe, 6 the belt */
-static void bulb_belts(Obj *o, int x0)
+/* the belt he stands on: 0 left, 1 right, -1 none */
+static int bulb_belt_of(int x0)
 {
     int x, y; en_player_pos(&x, &y);
     x -= x0;
-    const int side = x > 16 && x < 96 ? 0 : x > 160 && x < 240 ? 1 : -1, on = side >= 0 && pl_alive() && !mm6_controls_hurt() && abs(y + HEAD - 208) <= 3;
-    const int st = R(0x94), dir = R(O_FLAGS) & 0x40 ? 1 : -1, walk = on && (st == 1 || st == 2);
+    return pl_alive() && !mm6_controls_hurt() && abs(y + HEAD - 208) <= 3 ? x > 16 && x < 96 ? 0 : x > 160 && x < 240 ? 1 : -1 : -1;
+}
+/* both belts: vx the way he runs (0 not), vy its push, timer the frames, hp the picture's, aux: bits 0-1 / 2-3 the pictures, 4-5 the next pipe, 6 the belt */
+static void bulb_belts(Obj *o, int x0)
+{
+    int n = o->hp & 15, was = o->aux >> 6 & 1, len = 6, walk = 0, dir = 0, side = -1;
+    MM6_EACH_PLAYER {                                    /* (the object itself sees who is nearer to the middle; if both run, the belt that goes) */
+        const int b = bulb_belt_of(x0), st = R(0x94);
+        if (b >= 0 && (st == 1 || st == 2) && (!walk || b == was)) { walk = 1; side = b; dir = R(O_FLAGS) & 0x40 ? 1 : -1; }
+    }
     harmless(o); o->hidden = 1; en_hold(o, 0);
-    int n = o->hp & 15, was = o->aux >> 6 & 1, len = 6;
     if (o->vx && (!walk || dir != o->vx || side != was)) { o->vx = 0; o->timer = 0; }
     if (walk) {
         if (!o->vx) { o->vx = dir; o->timer = 0; if (side != was) o->vy = 0; o->aux = (o->aux & 0x3F) | side << 6; was = side; }
-        if (++o->timer > 5) { o->vy -= 0x40 * dir; if (abs(o->vy) > 0x160) o->vy = -0x160 * dir; }
+        if (++o->timer > 5) { o->vy -= 0x100 * dir; if (abs(o->vy) > BELT_SPEED) o->vy = -BELT_SPEED * dir; }   /* (as the treadmills': mm6_e10_sheep.h) */
         len = o->timer < 56 ? 10 - o->timer / 8 : 3;
         if (o->timer == 60 || o->timer == 80) {
             const int i = o->aux >> 4 & 3;
@@ -641,7 +648,7 @@ static void bulb_belts(Obj *o, int x0)
         }
     } else if (o->vy) o->vy = abs(o->vy) <= 0x10 ? 0 : o->vy + (o->vy > 0 ? -0x10 : 0x10);
     if (o->vy) {
-        if (on && side == was) en_push_player(o->stage, o->vy);
+        MM6_EACH_PLAYER if (bulb_belt_of(x0) == was) en_push_player(o->stage, o->vy);
         if (++n > len) { const int sh = 2 * was, f = ((o->aux >> sh & 3) + (o->vy < 0 ? 1 : 2)) % 3; n = 0; o->aux = (o->aux & ~(3 << sh)) | f << sh; }
     }
     o->hp = 0x40 | n;

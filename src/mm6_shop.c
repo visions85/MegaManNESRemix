@@ -1083,6 +1083,24 @@ static void show_play(unsigned set, int frame, int x, int y, int mirror, int pal
         oam(x + (mirror ? -sp[i].x - 8 : sp[i].x), y + sp[i].y, T_FIRST + k++, pal | (sp[i].flip ^ (mirror ? 0x40 : 0)));
     }
 }
+/* The screw or balloon in slot s: its sprites, x in the stage. (MM6 keeps the low byte of x alone: in a wide picture one beside the
+ * console's 256 px was shown 256 px away from its place.) */
+static int small_item(int s, Mm6Aside o[4])
+{
+    const int k = mm6_tanks_kind(s), x = R(0x046F + s) << 8 | R(0x0486 + s), y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
+    if (k < MM6_TANK_SCREW_S || R(0x03B7 + s) & 2 || (R(0x03B7 + s) & 1 && !(s_hidden >> s & 1)) || s_want_set >= 0 || R(0x04B4 + s)) return 0;
+    if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 1}; return 1; }
+    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON ? 2 : 1};
+    return 4;
+}
+int mm6_shop_aside(int s, Mm6Aside a[4])
+{
+    Mm6Aside o[4];
+    int n = 0;
+    if (!mm6_shop_ready() || S.open) return 0;
+    for (int i = 0, m = small_item(s, o); i < m; ++i) if ((o[i].x < CAM_X || o[i].x > CAM_X + 248) && o[i].y >= 0 && o[i].y < 0xEF) a[n++] = o[i];
+    return n;
+}
 /* 3F:E1E1, before MM6 draws the objects */
 static int on_sprites(uint16_t addr)
 {
@@ -1104,13 +1122,10 @@ static int on_sprites(uint16_t addr)
     for (int s = 8; s <= 0x15; ++s) {
         int k = mm6_tanks_kind(s), f = R(0x03B7 + s);
         if (k < MM6_TANK_SCREW_S) continue;
-        if (!(f & 3) && s_want_set < 0 && !R(0x04B4 + s)) {
-            int x = (R(0x0486 + s) - R(0xF7)) & 0xFF, y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
-            s_want_small = k == MM6_TANK_BALLOON ? 2 : 1;
-            if (k == MM6_TANK_BALLOON) for (int q = 0; q < 4; ++q) oam(x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, T_FIRST + q, 2);
-            else if (k == MM6_TANK_SCREW_S) oam(x - 4, y - 1, T_FIRST + 4, 1);
-            else for (int q = 0; q < 4; ++q) oam(x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, T_FIRST + q, 1);
-        }
+        Mm6Aside o[4];
+        const int n = small_item(s, o);
+        if (n) s_want_small = k == MM6_TANK_BALLOON ? 2 : 1;
+        for (int q = 0; q < n; ++q) oam(o[q].x - cam, o[q].y, o[q].tile, o[q].attr);
         if (!(f & 1)) { W(0x03B7 + s, f | 1); s_hidden |= 1u << s; }   /* MM6's E-tank picture stays out; back at E41C */
     }
     return 0;

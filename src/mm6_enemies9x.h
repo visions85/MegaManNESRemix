@@ -63,6 +63,7 @@ int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y);   /* MM9 stage s 
 int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
 int mm6_en9x_side(unsigned type);
 int mm6_en9x_cell(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);   /* [MM7] what a cell shows now, 0: as the map (mm6_e7.h, .cell) */
+int mm6_en9x_lit(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);        /* [MM10] a block that is about to vanish shows its white picture now (mm6_e10_sheep.h) */
 void mm6_en9x_fire(int x, int y);                         /* [MM7] a shot of fire is there: Slash Man's trees */
 void mm6_en9x_sent(int k);                                /* [MM7] after the NMI's uploads (mm6_e7.h) */
 int mm6_en9x_pit_cam(void); int mm6_en9x_cam_held(void); int mm6x9_down(int s, int p); int mm6x7_ways(int s, int p);   /* mm6_gimmicks9x.h, mm6_crossover9.c */

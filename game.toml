@@ -893,6 +893,12 @@ length = 8
 crc32 = 0x9D36CCCE
 
 [[mod_function_hook]]
+id = "mm6.enemy.own-box"
+addr = 0x8EDF
+length = 8
+crc32 = 0x7DB085A5
+
+[[mod_function_hook]]
 id = "mm6.enemy.oneway"
 addr = 0x8F96
 length = 8
