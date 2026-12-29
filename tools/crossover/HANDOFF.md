@@ -2269,6 +2269,21 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
   Solar Man's vent flames end at the belts too (the map marks them solid).
 - QA: `--mm2-checkpoint FRAME:PAGE` takes effect at the next death (`POKE 03E5 80` some frames later).
 
+## Issues 40 to 46 and the cut rooms (2026-12-29)
+- **No room is left out any more** (user). Two were, for MM6's 32 pages: Pharaoh Man's way to the Balloon (screens 7-10) and Stone Man's two side rooms
+  (screens 16 and 27). Both stages now have two map parts (`L->split[0]`, `MM6X_PARTS45`; the cartridge is 4 banks longer). `MM6X_LAYOUT=1` prints
+  "dropped 0" for every stage. The Balloon lies at the end of its way (`MM6_TANK_BALLOON`; Pharaoh Man still gives it too), Stone Man's screen 16 holds a
+  seventh M-tank. The Balloon's way can be walked back here, in MM4 it cannot. Saved tank numbers stay valid (`late_page`, keys $70 and up).
+- `mm6_endnes_data.h`: the pages of Pharaoh Man's and Stone Man's Endless pieces were shifted by hand. New traces are needed before `endless_cut.py` is run again.
+- **40** Jewel Man's spiders stuck. **42** a ladder that starts in the top row let him go (Stone Man). **43** Stone Man's walls break under buster shots (`mm6x5_wall`).
+- **41** Bass's bounced shot had MM6's picture: a shot that bounced has class 0 (`mm6_bass_shot_tile`).
+- **44** Galaxy Man's catcher only carries, as in MM9.
+- **45** L / R turn the pages of the options and of the stage select (`mm6_host_page_turn`). The pause menu had them already.
+- **46** The missiles of Ring Man's hippo cleared their inbox before they looked at it. Standing on Spark Man's junk blocks hurt: MM6 stands him 1 px into a
+  solid object, so MM3's contact height 28 has to be 27. The elephant pulled him along a ladder; MM9 moves a climber up and down only (state 6, $800AD920).
+  Not changed: Concrete Man's last blocks and Blade Man's seesaw (as in the originals). Not reproduced: Air Man's garbled "imp" after a charged shot
+  (Petit Goblin and Kaminari Goro tried, 4:3, 16:9, no flicker, Proto Man).
+
 ## Issue 39: the stage select froze after choosing a boss
 
 The slide button (V, B on a controller) is Down + A in one frame, on the select too. 3F:F13E looks at the directions first and never sees an A pressed with one, but the look's choosing effect had begun and then waited for MM6's fade for ever (`C_OUT` in `mm6_sellook.c`). `select_input` (`mm6_select.c`) now drops the direction when a playable cell is confirmed. A direction that turns the page still wins over the A.

@@ -1842,7 +1842,14 @@ static void ai_spider(Obj *o)
         return;
     }
     int x, y, down = 0; en_player_pos(&x, &y);
-    if (o->phase == SP_INIT) { o->phase = SP_WALK; o->vx = -0x80; o->vy = (int16_t)px(o->x); o->aux = 0; }
+    if (o->phase == SP_INIT) {
+        /* onto the ceiling first ($80050484: down out of it or, $800A44BC, up to it, 6 px below): most of Jewel Man's are placed 24 px
+         * under theirs, found none at their side and turned round every frame (issue 40) */
+        int c = feet(o) - 6;
+        while (c >= 0 && !wall(o, px(o->x), c)) c = (c & ~15) - 1;
+        if (c >= 0) { while (wall(o, px(o->x), c)) c = (c | 15) + 1; set_feet(o, (c & ~15) + 6); }
+        o->phase = SP_WALK; o->vx = -0x80; o->vy = (int16_t)px(o->x); o->aux = 0;
+    }
     box(o, 1, 3, 28, 15);
     if (en_take_hits(o) == 2) return;
     switch (o->phase) {
@@ -2339,7 +2346,7 @@ static void ai_elephant(Obj *o)
         break;
     case EL_I1:
         f = 4 + (R(0xF3) >> 2 & 1);
-        MM6_EACH_PLAYER if (en_player_pos(&x, &y), x < cam + ELE_X - 60) en_push_player(o->stage, 0x100);
+        MM6_EACH_PLAYER if (en_player_pos(&x, &y), x < cam + ELE_X - 60 && R(0x94) != 3 && R(0x94) != 4) en_push_player(o->stage, 0x100);   /* (3, 4: on a ladder, where MM9 moves him up and down only: issue 46) */
         if (bx < 0 || cam + ELE_X - bx <= 76) { o->phase = EL_I2; o->timer = 31; }
         break;
     default: if (!--o->timer) { o->phase = EL_A0; o->timer = 9; } break;

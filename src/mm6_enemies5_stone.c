@@ -10,6 +10,10 @@
  * en_rng4 (MM5 runs MM4's LFSR). */
 #include "mm6_enemies_ai.h"
 #include "mm6_enemies5_shots.h"
+#include "mm6_crossover.h"
+#include "mm6_crossover5.h"
+#include "mm6_crossover4.h"
+#include "mm6_cells.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -618,6 +622,32 @@ AiFn mm6_ai5_stone(uint8_t mm5)
 
 /* once per frame while the stage is in play (stage-wide state: en_stage_ram() bytes 0-14;
  * byte 0 = MM5 $5D, Eddie's item given) */
+/* A side room that scrolls as one room with the screen before it (mm6_crossover5.c, 4.c), so that he can walk back out: behind the walls of
+ * Stone Man's screens 5, 15 and 26, and the way to the Balloon from Pharaoh Man's screen 6. The way on is a ladder or a hole of that
+ * screen, and MM6 takes it only with the camera at a page's edge: it stays there, or goes back there at 4 px a frame, until he is
+ * in the passage (x $E0). The camera hook's number (38:8C09, mm6_jetski5.c): 0 as MM6, -1 held, -(n + 1) n px to the left. */
+int mm6_side_cam(void)
+{
+    const int k = mm6_crossover_current();
+    if ((k != 26 && k != 19) || cyc_mod_isolated()) return 0;
+    const M4Layout *l = k == 26 ? mm6x5_layout(2) : mm6x4_layout(3);
+    const int p = R(0x57), off = R(0x56), sc = l && p < l->pages ? l->screen[p] : -1;
+    if (k == 26 ? sc != 5 && sc != 15 && sc != 26 : sc != 6) return 0;
+    if (p + 1 >= l->pages || l->screen[p + 1] != sc + 1 || R(O_XPAGE) != p || R(O_X) >= 0xE0) return 0;
+    return !off ? -1 : -((off < 4 ? off : 4) + 1);
+}
+/* The walls (1D:$AF66): a buster shot (MM6 types $09-$0F) on a cell of tile type $30 breaks that cell and becomes the explosion,
+ * sound $2B. Cells: switch group 2 (mm6x5_wall). Whole again after a restart, as MM5's. */
 void mm6_tick5_stone(void)
 {
+    const int k = mm6_crossover_current();
+    for (int sl = 1; sl <= 3; ++sl) {
+        const uint8_t t = R(O_TYPE + sl);
+        if (t < 0x09 || t > 0x0F) continue;
+        const int x = R(O_XPAGE + sl) << 8 | R(O_X + sl), y = R(O_Y + sl), c = R(O_YPAGE + sl) ? -1 : mm6_crossover_switch_at(k, x, y, 2);
+        if (c < 0) continue;
+        mm6_crossover_switch(k, c);
+        SFX(5, 0x2B);
+        mm6_cells_turn(sl, 0x7A, (x & ~15) + 8, (y & ~15) + 8);
+    }
 }

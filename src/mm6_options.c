@@ -605,6 +605,7 @@ static void draw(void)
     const char *head = S.capture ? k_messages[MSG_PRESS] : S.msg_timer ? k_messages[S.msg] : k_pages[S.page];
     int family = cyc_mod_input_family();
     put_text(nt, HEAD_ROW, (32 - (int)strlen(head)) / 2, head);
+    if (!S.capture && !S.msg_timer) { put_text(nt, HEAD_ROW, (32 - (int)strlen(head)) / 2 - 2, "L"); put_text(nt, HEAD_ROW, (32 - (int)strlen(head)) / 2 + (int)strlen(head) + 1, "R"); }   /* they turn the page */
     set_palette_row(nt, HEAD_ROW, S.row == 0 ? 1 : 2);
     s_glyphs = 0;
     s_glyphs_stale = 0;
@@ -876,7 +877,7 @@ void mm6_options_title_frame(uint8_t pressed)
     if (!S.game) W(CURSOR_Y, 0xF8);                          /* the title's cursor sprite off screen */
     for (int i = 0; i < 64; ++i) W(0x0200 + 4 * i, 0xF8);   /* and every sprite 3F:E1DD just drew (the (R)) */
     if (S.slots) { slot_frame(pressed); return; }
-    int redraw = 0, i = row_index(S.page, S.row);
+    int redraw = 0, i = row_index(S.page, S.row), turn = mm6_host_page_turn();   /* L / R: the page before / after (issue 45) */
     if (S.msg_timer && !--S.msg_timer) redraw = 1;
     if (IS_BUTTONS_PAGE(S.page)) {
         if (s_glyphs_stale) redraw = 1;                          /* a savestate brought the screen */
@@ -893,17 +894,17 @@ void mm6_options_title_frame(uint8_t pressed)
             }
             if (S.capture > 1) --S.capture;
             if (S.capture == 1) cyc_mod_input_capture_cancel();   /* time is up: stop listening, wait for the window */
-            pressed = 0;
+            pressed = 0; turn = 0;
         }
     }
-    if (S.pending_row >= 0) pressed = 0;       /* a change is on its way: wait for it */
+    if (S.pending_row >= 0) pressed = 0, turn = 0;   /* a change is on its way: wait for it */
     if (pressed & (PAD_B | PAD_START) || (pressed & PAD_A && i == OPTION_ROWS)) {
         W(0x00DC, SFX_OK);
         close_screen();
         return;
     }
-    if (pressed & PAD_SELECT || (i < 0 && pressed & (PAD_LEFT | PAD_RIGHT | PAD_A))) {
-        turn_page(pressed & PAD_LEFT ? -1 : 1);
+    if (turn || pressed & PAD_SELECT || (i < 0 && pressed & (PAD_LEFT | PAD_RIGHT | PAD_A))) {
+        turn_page(turn ? turn : pressed & PAD_LEFT ? -1 : 1);
         S.msg_timer = 0;
         W(0x00DC, SFX_CURSOR);
         redraw = 1;

@@ -71,7 +71,7 @@ static int s_on;
 static uint8_t s_w, s_m, s_equip;
 typedef struct { uint8_t active, kind, menu, seat, target, clock; } Refill;
 static Refill s_r;
-static uint8_t s_list[MM6X_STAGES][LIST_MAX];
+static uint8_t s_list[MM6X_STAGES][LIST_MAX], s_key[MM6X_STAGES][LIST_MAX];
 
 static const uint8_t k_glyph[2][8] = {
     {0xC3, 0xC3, 0xC3, 0xDB, 0xDB, 0xFF, 0xE7, 0xC3},   /* W */
@@ -92,8 +92,8 @@ static const uint8_t k_w_spot[][2] = {
     {27, 12},    /* MM5 Gyro Man, screen 5: a large weapon capsule */
 };
 /* M-tanks: six in the game, each off the main path or behind a utility item.
- * MM5 Crystal Man's own $73 (screen 18) is one; MM5 Stone Man's (screen 16)
- * is on a screen the conversion drops. The others replace placed E-tanks:
+ * MM5 Crystal Man's own $73 (screen 18) is one, MM5 Stone Man's (screen 16)
+ * another, a seventh. The others replace placed E-tanks:
  * crossover ones here (stage, source index), MM6's own in k_m_mm6. */
 static const uint8_t k_m_spot[][2] = {
     {5, 25},     /* MM2 Flash Man, screen 16 (200,56): the closed upper corridor, Item-1/2/3 */
@@ -112,6 +112,7 @@ static const uint8_t k_w_mm6[][2] = {
 int mm6_tanks_placed(int stage, int index, uint8_t type, uint8_t sub)
 {
     if (mm6x_is_x9(stage)) return type == 0xE6 ? K_M : type == 0xEB ? K_W : type == 0xE7 ? MM6_TANK_SCREW_S : type == 0xE8 ? MM6_TANK_SCREW_L : K_E;   /* [MM10] $0B W-tank */
+    if (stage == 19 && type == 0xC2) return MM6_TANK_BALLOON;
     if (mm6x_mm5_stage(stage) >= 0 && type == 0xB6 && sub == 0x73) return K_M;   /* MM5's M-tank ([S5] the castle's too) */
     for (unsigned i = 0; i < sizeof k_w_spot / sizeof k_w_spot[0]; ++i)
         if (k_w_spot[i][0] == stage && k_w_spot[i][1] == index) return K_W;
@@ -125,9 +126,9 @@ int mm6_tanks_placed(int stage, int index, uint8_t type, uint8_t sub)
  * stage's stage << 8 | list index. Dropped tanks ($03FC bit 7) are not kept. */
 static uint16_t s_got[MM6_TANKS_GOT_MAX];
 static uint8_t s_ngot;
-void mm6_tanks_list(int stage, int n, int kind)
+void mm6_tanks_list(int stage, int n, int kind, int key)
 {
-    if (stage >= 0 && stage < MM6X_STAGES && n >= 0 && n < LIST_MAX) s_list[stage][n] = (uint8_t)kind;
+    if (stage >= 0 && stage < MM6X_STAGES && n >= 0 && n < LIST_MAX) { s_list[stage][n] = (uint8_t)kind; s_key[stage][n] = (uint8_t)key; }
 }
 /* -1 not a tank, else K_E / K_W / K_M */
 static int kind_of(int s)
@@ -153,12 +154,14 @@ static int key_of(int s)
 {
     if (R(O_TYPE + s) != ETANK) return -1;
     int i = R(O_LIST + s), st = mm6_crossover_current();
-    if (i & 0x80 || kind_of(s) >= MM6_TANK_SCREW_S) return -1;      /* screws come back */
+    if (i & 0x80 || kind_of(s) == MM6_TANK_SCREW_S || kind_of(s) == MM6_TANK_SCREW_L) return -1;      /* screws come back */
     if (st < 0 || R(0x51)) return 0x8000 | (R(0x51) & 0x7F) << 8 | i;
+    if (st < MM6X_STAGES && i < LIST_MAX) i = s_key[st][i];
     if (mm6x_is_mm9(st) && !mm6x_is_spec9(st) && !mm6x_is_end9(st) && mm6_crossover_mm9_mode()) st += 12 + 12 * mm6_crossover_mm9_mode();   /* [MM9] Hero / Superhero Mode: lists of their own (100-123) */
     return st < 128 ? st << 8 | i : -1;
 }
 static int got(int key) { for (int i = 0; i < s_ngot; ++i) if (s_got[i] == key) return 1; return 0; }
+int mm6_tanks_balloon(void) { return got(19 << 8 | 0x70); }          /* (the one tank object of those pages: mm6_crossover.c, late_page) */
 /* a tank collected earlier in this game: gone before MM6 draws it (3F:E1E1) */
 static void remove_collected(void)
 {
@@ -491,6 +494,7 @@ static int on_pickup(uint16_t addr)
     if (key >= 0 && !got(key) && s_ngot < MM6_TANKS_GOT_MAX) s_got[s_ngot++] = (uint16_t)key;
     if (k < K_W) return 0;
     W(0x06A1, R(0x06A1) - 1);                                       /* MM6's INC puts it back (never 10 here) */
+    if (k == MM6_TANK_BALLOON) { mm6_weapons_grant(32); return 0; }
     if (k >= MM6_TANK_SCREW_S) {
         mm6_shop_add_screws(k == MM6_TANK_SCREW_L ? 20 : 2);
         const int m10 = mm6x_is_mm10(mm6_crossover_current()) && mm6_music10_ready();   /* [MM10] its own in its stages */

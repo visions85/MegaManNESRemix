@@ -19,7 +19,8 @@
  *   The boss door section, corridor and boss room go last (MM6's boss room is
  *   the last page); transitions to a page that is not the adjacent one use
  *   the scroll config's explicit page byte (39:82AD, bit 7). Stages longer
- *   than MM6's 32 pages drop dead-end side sections (Pharaoh's Balloon room).
+ *   than MM6's 32 pages drop dead-end side sections; Pharaoh Man's (33, with the
+ *   Balloon's way) is split in two map parts instead, so nothing is dropped now.
  * - BG CHR: MM4 uploads a visual set (bank $28) at the start and a CHR stream
  *   (bank $29) on every section entry; each section's BG CHR is the state
  *   after the sections on its way from the start. The start CHR goes into the
@@ -301,6 +302,7 @@ int mm6x4_sprite_chr(int s, int sect, uint32_t offs[256], uint8_t pal[8])
     return 1;
 }
 
+enum { PHARAOH4 = 3 };
 static int build_stage(int s)
 {
     Sections S; sections(s, &S);
@@ -317,14 +319,16 @@ static int build_stage(int s)
     } else if (d1 < 1 || !S.reach[d1 - 1] || !S.reach[d1 + 1]) return 0;
     int a = boss >= 0 ? -1 : d1 - 1;
     #define LAST(i) ((i) == a || (i) == d1 || (boss < 0 && (i) == d1 + 1) || (i) == boss)
-    /* MM6 has 32 pages: drop side rooms that lead nowhere */
+    /* A map has 32 pages: drop side rooms that lead nowhere. Not Pharaoh Man's (section 1, screens 7-10: the Balloon lies at its end):
+     * his stage has two map parts (M4Layout.split below). */
+    const int most = s == PHARAOH4 ? M4_MAX_PAGES : M4_BANK_PAGES;
     int total = 0;
     for (int i = 0; i < 16; ++i) if (S.keep[i]) total += nscreens(S.desc[i]);
-    for (int i = 15; i >= 0 && total > M4_BANK_PAGES; --i)
+    for (int i = 15; i >= 0 && total > most; --i)
         if (S.keep[i] && !LAST(i) && i != 0 && dead_end(&S, i)) {
             S.keep[i] = 0; total -= nscreens(S.desc[i]); L->dropped += nscreens(S.desc[i]);
         }
-    if (total > M4_BANK_PAGES) return 0;
+    if (total > most) return 0;
     int order[16], no = 0;
     for (int i = 0; i < 16; ++i) if (S.keep[i] && !LAST(i)) order[no++] = i;
     if (boss >= 0) order[no++] = boss;
@@ -379,6 +383,16 @@ static int build_stage(int s)
         if (c < 16 && sc == sect_last(&S, c) && obj_last[sc] >= 0) oi = obj_last[sc];
         if (oi < 0) { fprintf(stderr, "[crossover] MM4 stage %d: warp at screen %d inside a room\n", s, sc); continue; }
         exit_to(&L->obj[oi], dir, L->page_of[sc], L->page_of[dst]);
+    }
+    /* Pharaoh Man: the way to the Balloon goes on to the right of screen 6, whose hole is the way on. In MM4 there is no way back from it
+     * but to lose a life; here both are one room (the camera waits at screen 6: mm6_side_cam). The second map part begins with the
+     * room below screen 17. */
+    if (s == PHARAOH4 && total > M4_BANK_PAGES) {
+        M4Obj *fall = &L->obj[obj_last[6]], *in = &L->obj[obj_first[7]];
+        int n = 0;
+        for (int e = 0; e < fall->n; ++e) if (fall->kind[e] != 5) { fall->kind[n] = fall->kind[e]; fall->dest[n++] = fall->dest[e]; }
+        fall->n = (uint8_t)n; fall->x = 0x80; fall->flags = in->flags = 3;
+        L->split[0] = L->page_of[18];
     }
     /* checkpoints: fixed $C88B[stage*2 + cp] trigger screen, $C8A7 + stage*8 + cp*4 restart */
     for (int cp = 0; cp < 2; ++cp) {

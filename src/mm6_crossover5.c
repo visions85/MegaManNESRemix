@@ -212,6 +212,13 @@ int mm6x5_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal
     if (s < 0 || s >= NST5 || page < 0 || page >= s_lay[s].pages) return -1;
     return mm6x5_screen_cell(s, (uint8_t)s_lay[s].screen[page], x16, y16, tiles, pal);
 }
+/* Stone Man's walls (1D:$AF66, stages with 1D:$B0E1[s] != 0): screens 5, 15 and 26, each into the next screen, a side
+ * room with items. */
+int mm6x5_wall(int s, int page, int x16, int y16)
+{
+    if (mm6x5_cell(s, page, x16, y16, NULL, NULL) != 3 || page + 1 >= s_lay[s].pages) return 0;
+    return s_lay[s].screen[page + 1] == s_lay[s].screen[page] + 1;
+}
 
 static void add_exit(M4Obj *o, int kind, int dest)
 {
@@ -286,6 +293,7 @@ static int build_w3(int s, const Rooms *S, M4Layout *L)
     return 1;
 }
 
+enum { STONE5 = 2 };
 static int build_stage(int s)
 {
     Rooms S;
@@ -305,13 +313,14 @@ static int build_stage(int s)
         for (int k = 0; k < nscreens(S.desc[i]) && k < 32; ++k) scr[i][ns[i]++] = (uint8_t)(S.first[i] + k);
         if (S.keep[i]) total += ns[i];
     }
-    for (int i = S.nrooms - 1; i >= 0 && total > M4_BANK_PAGES; --i)
+    const int most = s == STONE5 ? M4_MAX_PAGES : M4_BANK_PAGES;   /* Stone Man's stage has two map parts: all its side rooms are in (34 pages) */
+    for (int i = S.nrooms - 1; i >= 0 && total > most; --i)
         if (S.keep[i] && i != a && i != d1 && i < boss && i != 0 && dead_end(&S, i)) {
             S.keep[i] = 0; total -= ns[i]; L->dropped += ns[i];
         }
     /* a screen with the layout of the one before it, inside a horizontal room
      * (not its first or last screen), from the room with the most of them */
-    while (total > M4_BANK_PAGES) {
+    while (total > most) {
         int best = -1, bn = 0;
         for (int i = 0; i < S.nrooms; ++i) {
             if (!S.keep[i] || !(S.desc[i] & 0x20) || (d1 >= 0 && i >= d1) || i >= boss) continue;
@@ -384,6 +393,18 @@ static int build_stage(int s)
         if (oi < 0) { fprintf(stderr, "[crossover] MM5 stage %d: warp at screen %d inside a room\n", s, sc); continue; }
         exit_to(&L->obj[oi], dir, page_of[sc], page_of[dst]);
     }
+    /* A side room of one screen that lets him walk back out ($A968 bit 6; Stone's behind the walls of screens 5, 15 and 26, no other here):
+     * it and the screen before it scroll as one room */
+    for (int o = 1; o < no; ++o) {
+        const int c = order[o];
+        if (!(S.parm[c] & 0x40) || order[o - 1] != c - 1 || ns[c] != 1 || ns[c - 1] != 1 || dir_in(S.desc[c]) != 'R' || !dead_end(&S, c)) continue;
+        M4Obj *in = &L->obj[obj_first[scr[c][0]]], *out = &L->obj[obj_last[scr[c - 1][0]]];
+        in->x = 0xC0; in->flags = 2; out->x = 0x40; out->flags = 1;
+        int n = 0;
+        for (int e = 0; e < out->n; ++e) if (out->kind[e] != 5) { out->kind[n] = out->kind[e]; out->dest[n++] = out->dest[e]; }
+        out->n = (uint8_t)n;
+    }
+    if (s == STONE5 && L->pages > M4_BANK_PAGES) L->split[0] = page_of[22];   /* (reached by a ladder from screen 21) */
     /* [J] Wave's jet-ski rooms 8 / 10: their inner pages all show one screen of their layout ($0F)
      * that has no objects (room 8's last, room 10's first); mm6_jetski5.c makes the rooms as long as
      * MM5's by wrapping the camera over them and spawns the inner screens' objects itself */

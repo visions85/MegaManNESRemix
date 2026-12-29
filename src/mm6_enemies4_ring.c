@@ -739,7 +739,7 @@ static void pl_die(Obj *o)
 static void pl_child(Obj *o)
 {
     int role = o->phase & 0xF0;
-    W(O_INBOX + o->slot, 0);
+    if (role != PR_MINION && role != PR_MINION_ON) W(O_INBOX + o->slot, 0);   /* (a missile's hits are looked at below: issue 46) */
     if (role == PR_MINION || role == PR_MINION_ON) {
         static const int16_t k_mag[8] = {0x000, 0x0C3, 0x16A, 0x1D9, 0x200, 0x1D9, 0x16A, 0x0C3};
         int a = o->phase & 15;

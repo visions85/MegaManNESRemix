@@ -69,6 +69,8 @@ _Static_assert(sizeof(Controls)==24 && offsetof(Controls,buster)==CONTROLS_V3,"C
 static Controls s_players[2];
 #define S (s_players[mm6_coop_seat()])
 static int s_on;
+static int s_turn;       /* L / R pressed anew in this frame, for the menus' pages: -1 / 1 (issue 45) */
+int mm6_host_page_turn(void){const int n=s_turn;s_turn=0;return n;}
 static struct {uint32_t at;int free;} s_loop[2];   /* the player's own loop: the frame it last ran in, and whether his weapon could be changed */
 /* The weapon wheel is open: the action stands still. */
 static int s_held;      /* the stage loop was held in this frame */
@@ -301,6 +303,10 @@ static void input(void *ctx,uint8_t buttons[2]) {
         Controls *p=&s_players[i];
         unsigned game=i && !mm6_coop_enabled()?0:nes_input_game_buttons(i+1);
         const int menu=i==mm6_coop_seat() && !(mm6_coop_enabled() && !mm6_coop_ready());           /* co-op: the pause menu is its opener's */
+        if(menu || !i){                                        /* (else player 1: the title, the stage select) */
+            const unsigned lr=game&(CYC_GAME_L|CYC_GAME_R),now=lr&~p->previous;
+            s_turn=now&&lr!=(CYC_GAME_L|CYC_GAME_R)?now&CYC_GAME_R?1:-1:0;
+        }
         if(menu && mm6_options_game_input(&buttons[i])){mm6_weapons_menu_pane(3);buttons[i]|=0x20;}   /* the OPTIONS over the pause menu */
         unsigned held=game&(CYC_GAME_L|CYC_GAME_R),fresh=held&~p->previous,x=game&CYC_GAME_X,y=game&CYC_GAME_Y;
         unsigned slide=y && !(p->previous&CYC_GAME_Y);

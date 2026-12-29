@@ -152,8 +152,9 @@ static void junk_block(Obj *o)
         o->y = 0x70 << 8;
     if (en_take_hits(o) == 2) return;
     /* MM3's contact range is |dx| < 24, |dy| < 28: only a block landing on the player
-     * overlaps him; then hurt + solid for this frame, else solid and shootable */
-    o->cls = touching(o, 0, 24, 28) ? 0x80 | 8 : 0x90 | 8;
+     * overlaps him; then hurt + solid for this frame, else solid and shootable. (27: MM6 stands
+     * him 1 px into a solid object, so 28 hurt him for standing on a block: issue 46) */
+    o->cls = touching(o, 0, 24, 27) ? 0x80 | 8 : 0x90 | 8;
 }
 static void junk_dropper(Obj *o)
 {

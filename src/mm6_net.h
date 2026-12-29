@@ -9,6 +9,7 @@ uint32_t mm6_net_clock(void);
 /* an optional file was accepted (its FNV-1a, or another number of its own): online both peers must have the same ones */
 void mm6_net_file(uint32_t hash);
 void mm6_host_power_again(void);
+int mm6_host_page_turn(void);                  /* L / R pressed anew in this frame: -1 / 1, once; for the menus' pages */
 uint32_t mm6_host_cart_hash(void);
 int mm6_net_view_allowed(int mode);
 int mm6_net_simulation_width(int local_width);

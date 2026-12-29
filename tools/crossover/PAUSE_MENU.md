@@ -17,6 +17,7 @@
 - Without the MM9 files there is no gear; in co-op the menu is MM6's own.
 
 ## Options inside a stage (`src/mm6_options.c`)
+L and R turn the page, as SELECT does (issue 45); on the title too, and on the stage select.
 The title's OPTIONS screen over the menu; MM6 waits. Its pictures and palette are put back on leaving. Rows that switch a mod (co-op,
 L/R weapons, no flicker, slowdown, widescreen) are grey there: switching mods starts them all again. Change those on the title. Proto Man is no longer
 a row (user): he is bought in the shop.

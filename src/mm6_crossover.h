@@ -258,6 +258,8 @@ static inline unsigned mm6x_mm10_chr(int i) { return i >= 16 ? MM6X_END10_CHR * 
 #define MM6X_MM7_ENEMIES(i) (MM6X_MM7_BANK(i) + 21u)
 #define MM6X_WEAPONS7    MM6X_MM7_BANK(MM6X_MM7_STAGES)   /* its weapons (mm6_weapons.c): sprite bank pair, aliases $E8/$E9 */
 #define MM6X_MM7_END     (MM6X_WEAPONS7 + 2u)
+#define MM6X_PARTS45     MM6X_MM7_END                     /* the second TSA / map pairs of Pharaoh Man's (19) and Stone Man's (26) stages: 33 and 34 pages */
+#define MM6X_ALL_END     (MM6X_PARTS45 + 4u)
 #define MM6X_STAGES      201    /* crossover stages: 0-7 MM2, 8-15 MM3, 16-23 MM4, 24-31 MM5, 32-37 MM1, 38-43 MM2 Wily 1-6,
                                   44-54 MM3 Doc 1-4, Break Man, Wily 1-6, 55-62 MM4 Cossack 1-4, Wily 1-4, 63-66 MM1 Wily 1-4,
                                   67 the boss rematch room, [S5] 68-75 MM5 Dark Man 1-4, Wily 1-4, [MM9] 76-83 MM9, 84-87 MM9 Wily 1-4, 88 its special stage,

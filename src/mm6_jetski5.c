@@ -261,15 +261,16 @@ static int scroll_speed(void)
     if (s.wraps < (r.ls - r.fs) - (r.lp - r.fp)) return AUTO_SPEED;
     return cam >= stop ? 0 : stop - cam < AUTO_SPEED ? stop - cam : AUTO_SPEED;
 }
+int mm6_side_cam(void);                                    /* mm6_enemies5_stone.c */
 static int on_cam(uint16_t a)
 {
     (void)a;
     s_fake = 0;
     { int r4 = mm6_set4_cam(); if (r4 >= 0) return r4; }   /* [H4] MM4 Cossack 3's autoscroll (mm6_set4.c) */
-    const int pit = mm6_en9x_pit_cam();                     /* [MM9] */
+    const int st = mm6_side_cam(), pit = st ? st : mm6_en9x_pit_cam();   /* a side room's; [MM9] */
     if (pit > 0) { s_realx = R(O_X); const uint8_t f = (uint8_t)(R(0x56) + 0x81); W(O_X, f); W(0x9F, f - pit); s_fake = 1; return 0; }
     if (pit < -1) { s_realx = R(O_X); const uint8_t f = (uint8_t)(R(0x56) + 0x7F); W(O_X, f); W(0x9F, f - pit - 1); s_fake = 1; return 0; }   /* [MM7] to the left */
-    if (mm6_en9x_cam_held()) { W(0x9F, R(O_X)); return 1; }
+    if (pit == -1 || mm6_en9x_cam_held()) { W(0x9F, R(O_X)); return 1; }
     if (!here() || !autoscroll_room()) return 0;
     int sp = scroll_speed();
     s_realx = R(O_X);

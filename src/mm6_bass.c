@@ -631,13 +631,13 @@ const uint8_t *mm6_bass_life_face(void)
     return made[bass] > 0 ? px[bass] : NULL;
 }
 /* His shot's picture: MM10's (set 0, frame 70: 8 x 8, a white ball with a cream rim and a black edge) where MM6 draws its own (tile $85 of
- * anim $11, in the colours black, white and cream), in all its places. */
+ * anim $11, in the colours black, white and cream), in all its places (class 0: one that bounced off, issue 41). */
 static void ball_dot(void *ctx, int x, int y, int c) { uint8_t (*px)[32] = ctx; if (x >= 0 && x < 32 && y >= 0 && y < 32 && !px[y][x]) px[y][x] = c == 6 ? 2 : c == 7 ? 3 : 1; }
 const uint8_t *mm6_bass_shot_tile(int owner, int tile)
 {
     static uint8_t t[16];
     static int made;                                       /* -1: not in the files */
-    if (owner < 1 || owner > 4 || tile != 0x85 || R(0x583 + owner) != 0x11 || !mm6_bass_selected()) return NULL;
+    if (owner < 1 || owner > 4 || tile != 0x85 || (R(0x583 + owner) && R(0x583 + owner) != 0x11) || !mm6_bass_selected()) return NULL;
     if (!made) {
         uint8_t px[32][32] = {{0}};
         int left = 32, top = 32, right_ = -1, bottom = -1;

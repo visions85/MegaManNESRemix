@@ -18,6 +18,7 @@ const uint8_t *mm6_crossover_mm5(void);    /* 256 KB PRG then 256 KB CHR-ROM, or
 /* Metatile of MM6 page `page` cell (x16, y16) of MM5 stage s: BG tiles (TL TR
  * BL BR), palette; returns the MM5 collision nibble (attr >> 4), -1 outside. */
 int mm6x5_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);
+int mm6x5_wall(int s, int page, int x16, int y16);   /* a wall cell the buster breaks (nibble 3) whose way leads to a room that is here */
 /* [S5] the same by MM5 screen (any screen of the stage, converted or not), and the bank its blocks,
  * metatiles, tiles and attributes come from (F:$D4C2[s]; Wily 3's arenas F:$D793[screen]); -1 none */
 int mm6x5_screen_cell(int s, int screen, int x16, int y16, uint8_t tiles[4], uint8_t *pal);

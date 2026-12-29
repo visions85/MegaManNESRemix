@@ -46,6 +46,7 @@
 #include "mm6_scene1.h"
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_music.h"   /* [SEL] */
+#include "mm6_net.h"
 int mm6_scene4_centre_draw(int state) __attribute__((weak));   /* [S4] C4's (mm6_scene4.c), optional */
 int mm6_scene5_centre_draw(int state) __attribute__((weak));   /* [S5] C5's (mm6_scene5.c), optional */
 void mm6_scene4_centre_sprites(void) __attribute__((weak));    /* [C4] hides MM6's centre face sprites */
@@ -1564,6 +1565,7 @@ static int select_input(void)
     else if (!mm6_sellook_up() && !S.menu && !mm6_shop_is_open() && mm6_select_icon()) draw_page(S.page);   /* Mr. X's icon came over a page without a look of its own */
     uint8_t press = cyc_mod_peek(0x42), col = cyc_mod_peek(0x04), row = cyc_mod_peek(0x05);
     int handed = 0;
+    const int turn = mm6_host_page_turn();
     if (mm6_sellook_input(&press)) {               /* [SL] the look's choosing effect: input held, then the press back */
         cyc_mod_poke(0x42, press);
         if (!press) return 0;
@@ -1571,6 +1573,7 @@ static int select_input(void)
     }
     if (S.page == PAGE_MEGA && press & 0x0C && !mm6_shop_is_open()) cyc_mod_poke(0x42, press &= (uint8_t)~0x0C);   /* [MG] one row */
     int step = S.page == PAGE_END && !mm6_shop_is_open() ? end_input(press) : (press & 0x20) || ((press & 0x01) && col == 2) ? 1 : (press & 0x02) && col == 0 ? -1 : 0;
+    if (turn && !(press & 0xD0)) step = turn;       /* L / R: from any cell (issue 45) */
     if (S.page == PAGE_END && !mm6_shop_is_open()) { col = row = 0; cyc_mod_poke(0x42, press &= (uint8_t)~0x0F); }
     if (mm6_shop_is_open()) {                      /* [MM9] the item shop is over the page (mm6_shop.c) */
         mm6_shop_select_frame(press);

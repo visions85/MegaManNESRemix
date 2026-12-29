@@ -1190,8 +1190,8 @@ static int on_frame(uint16_t addr)
  * Jet with Needle Man (boss 8) or four of MM9's eight, Rush Marine with Shadow Man (boss 15); MM2
  * (boss_beaten_mask_hi $C281): Item-1 with Heat Man (0), Item-2 with Air Man
  * (1), Item-3 with Flash Man (5). MM4 boss j (16 + j) gives weapon 23 + j;
- * MM4's adaptor items lie in Dive Man's (Wire) and Pharaoh Man's (Balloon)
- * stages: here they come with those stages' bosses (22, 19). MM1 (43-49):
+ * MM4's adaptor items: Wire comes with Dive Man (22) here; the Balloon lies in
+ * Pharaoh Man's stage as in MM4, and comes with him (19) too. MM1 (43-49):
  * boss 32 + j gives {43, 45, 46, 47, 48, 44}[j] (mm6_bosses_weapon), the Magnet
  * Beam (49) is the pickup in Elec Man's stage (s1_magnet). */
 static int owned_by(uint64_t beaten, int k)
@@ -1209,7 +1209,7 @@ static int owned_by(uint64_t beaten, int k)
     if (k == 42) return s5_letters == 0xFF;                      /* MM5 Beat: all eight letter plates (M E G A M A N V) */
     if (k >= 33) return beaten >> (24 + k - 33) & 1;
     if (k == 31) return beaten >> 22 & 1;
-    if (k == 32) return beaten >> 19 & 1;
+    if (k == 32) return (beaten >> 19 & 1) || mm6_tanks_balloon();
     if (k >= 23) return beaten >> (16 + k - 23) & 1;
     if (k <= 16) return beaten >> (k - 1) & 1;
     if (k >= 20) return beaten >> (k == 20 ? 0 : k == 21 ? 1 : 5) & 1;

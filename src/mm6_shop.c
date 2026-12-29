@@ -1095,8 +1095,9 @@ static int on_sprites(uint16_t addr)
         if (k < MM6_TANK_SCREW_S) continue;
         if (!(f & 3) && s_want_set < 0 && !R(0x04B4 + s)) {
             int x = (R(0x0486 + s) - R(0xF7)) & 0xFF, y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
-            s_want_small = 1;
-            if (k == MM6_TANK_SCREW_S) oam(x - 4, y - 1, T_FIRST + 4, 1);
+            s_want_small = k == MM6_TANK_BALLOON ? 2 : 1;
+            if (k == MM6_TANK_BALLOON) for (int q = 0; q < 4; ++q) oam(x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, T_FIRST + q, 2);
+            else if (k == MM6_TANK_SCREW_S) oam(x - 4, y - 1, T_FIRST + 4, 1);
             else for (int q = 0; q < 4; ++q) oam(x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, T_FIRST + q, 1);
         }
         if (!(f & 1)) { W(0x03B7 + s, f | 1); s_hidden |= 1u << s; }   /* MM6's E-tank picture stays out; back at E41C */
@@ -1144,6 +1145,9 @@ void mm6_shop_frame(void)
             if (n > max && i == 2) continue;
             convert((unsigned)s_want_set, sp[i].tile, pal, 0, want[k]); have_tile[k++] = 1;
         }
+    } else if (s_want_small == 2 && mm6_crossover_mm4()) {    /* MM4's Balloon item: animation $52 of its bank $0D, two pictures of 7 frames */
+        static const uint16_t at[2][4] = {{0x7940, 0x7950, 0x79C0, 0x79D0}, {0x7960, 0x7970, 0x79E0, 0x79F0}};
+        for (int q = 0; q < 4; ++q) { memcpy(want[q], mm6_crossover_mm4() + at[R(0xF3) / 7 & 1][q], 16); have_tile[q] = 1; }
     } else if (s_want_small) {
         Spr9 sp[4];
         static const uint8_t any[4] = {0x0F, 0x0F, 0x20, 0x37};

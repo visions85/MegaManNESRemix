@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define M4_MAX_PAGES 48                /* a map bank holds 32; a stage of several parts may have more: each part holds its own, page & 31 */
-#define M4_BANK_PAGES 32               /* the most a stage of one part has (MM1, MM4, MM5) */
+#define M4_BANK_PAGES 32               /* the most a stage of one map part has (Pharaoh Man's and Stone Man's have two) */
 #define M4_MAX_OBJS 64
 #define M4_MAX_PARTS 10                /* (the fifth: MM10's and MM7's stages only, the others MM7's: mm9_part_bank) */
 /* One MM6 scroll object: (page, x), scroll flags (1 right, 2 left), door (1 A,
