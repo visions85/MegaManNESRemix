@@ -2,7 +2,7 @@
  * they have elsewhere. Sections as mm6_e7.h's. What the demake's program does and where: tools/crossover/mm7/ENEMIES_shared.md. */
 #ifdef E7_ENUM
        T_CM_GABYB7, T_CM_GABYC7, T_CM_GABYD7, T_CM_GABYE7, T_CM_PROPA7, T_CM_PROPB7, T_CM_FORCEA7, T_CM_FORCEB7, T_CM_CANONA7, T_CM_CANONF7, T_CM_CANONC7,
-       T_CM_JOE7, T_CM_FLIP7, T_CM_FLIPA7, T_CM_SWALLOW7, T_CM_SWALLOWA7, T_CM_GOBO7, T_CM_GOBOA7, T_CM_GOBOB7, T_CM_EDDIE7, T_CM_SHIELD7,
+       T_CM_JOE7, T_CM_FLIP7, T_CM_FLIPA7, T_CM_SWALLOW7, T_CM_SWALLOWA7, T_CM_GOBO7, T_CM_GOBOA7, T_CM_GOBOB7, T_CM_EDDIE7, T_CM_SHIELD7, T_CM_PLATE7,
 #endif
 #ifdef E7_ROWS                                           /* (0x30..: Burst Man's in other colours; 0x40..: the shared ones) */
     {M7(0x3000u), T_CM_GABYB7, 16, 12, 0, "MM7 spinning spike (ice)", 1, 2, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
@@ -26,6 +26,7 @@
     {M7(0x4700u), T_CM_GOBOB7, 14, 22, 0, "MM7 flying helmet (light green)", 1, 2, 0, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},
     {M7(0x4800u), T_CM_EDDIE7, 16, 24, 0, "MM7 Eddie", 0x7F, 0, 0, {0, 0, 2 | OWN, 0}, 0, 0, -1, 0},
     {M7(0x4900u), T_CM_SHIELD7, 28, 24, 0, "MM7 shield attacker", 4, 3, 0, {0, 0, 2 | OWN, 0}, 0, 0, -1, 0},
+    {M7(0x4A00u), T_CM_PLATE7, 16, 16, 0, "MM7 RUSH plate", 0x7F, 0, 0, {0, 0, 0, 0}, 0, 0, -1, 0},
 #endif
 #ifdef E7_CASES
     case T_CM_GABYB7: case T_CM_GABYC7: case T_CM_GABYD7: case T_CM_GABYE7: return ai_gaby7;
@@ -38,6 +39,7 @@
     case T_CM_GOBO7: case T_CM_GOBOA7: case T_CM_GOBOB7: return ai_cm_gobo7;
     case T_CM_EDDIE7: return ai_cm_eddie7;
     case T_CM_SHIELD7: return ai_cm_shield7;
+    case T_CM_PLATE7: return ai_cm_plate7;
 #endif
 #ifdef E7_PICS
     {T_CM_GABYB7, "sgabyoru_b", 32, 16, 0, 4, 16, 10, 1, 12}, {T_CM_GABYB7, "kemuri", 8, 8, 0, 3, 4, 4, 1, 2},
@@ -56,6 +58,7 @@
     {T_CM_SWALLOW7, "turanattori", 32, 32, 0, 5, 16, 12, 1, 4}, {T_CM_SWALLOWA7, "turanattori_a", 32, 32, 0, 5, 16, 12, 1, 4},
     {T_CM_GOBO7, "gobottu", 32, 32, 0, 4, 16, 12, 1, 12}, {T_CM_GOBOA7, "gobottu_a", 32, 32, 0, 4, 16, 12, 1, 12}, {T_CM_GOBOB7, "gobottu_b", 32, 32, 0, 4, 16, 12, 1, 12},
     {T_CM_EDDIE7, "eddie", 32, 32, 0, 9, 16, 20, 1, 4}, {T_CM_SHIELD7, "sattacker", 32, 32, 0, 6, 16, 16, 1, 4},
+    {T_CM_PLATE7, "item", 16, 16, 4, 5, 8, 8, 0, 2},     /* (R U S H, and the dark one they flash with) */
 #endif
 #ifdef E7_COLS
     {T_CM_GABYB7, {{0x0F, 0x30, 0x26}, {0x0F, 0x1A, 0x39}}}, {T_CM_GABYC7, {{0x0F, 0x30, 0x26}, {0x0F, 0x30, 0x22}}},
@@ -89,6 +92,13 @@ static int par_cm_way7(const char *a, int room)
     const int left = x[0] - x[1], right = x[2] - x[0];
     return left < 0 || left > 15 || right < 0 || right > 15 ? -1 : left << 4 | right;
 }
+/* which plate: rplate, uplate, splate, hplate */
+static int par_plate7(const char *a, int room)
+{
+    (void)room;
+    while (a[-1]) --a;
+    return *a == 'r' ? 0 : *a == 'u' ? 1 : *a == 's' ? 2 : 3;
+}
 #endif
 #ifdef E7_SPAWN                                          /* (before Burst Man's, which any stage may have; rooms: their constructors) */
     {"sgabyoru", M7(0x3000u), 8, 16, 10, par_face7, 3}, {"sgabyoru", M7(0x3100u), 13, 16, 10, par_face7, 6},
@@ -100,6 +110,7 @@ static int par_cm_way7(const char *a, int room)
     {"turanattori", M7(0x4400u), 1, 16, 12, NULL, 4}, {"turanattori", M7(0x4300u), 0, 16, 12},
     {"gobottu", M7(0x4700u), 3, 16, 12, par_face7, 4}, {"gobottu", M7(0x4600u), 15, 16, 12, par_face7, 7}, {"gobottu", M7(0x4600u), 17, 16, 12, par_face7, 7},
     {"gobottu", M7(0x4500u), 0, 16, 12, par_face7}, {"eddie", M7(0x4800u), 0, 16, 20}, {"sattacker", M7(0x4900u), 0, 16, 16, par_cm_way7},
+    {"rplate", M7(0x4A00u), 0, 8, 8, par_plate7}, {"uplate", M7(0x4A00u), 0, 8, 8, par_plate7}, {"splate", M7(0x4A00u), 0, 8, 8, par_plate7}, {"hplate", M7(0x4A00u), 0, 8, 8, par_plate7},
 #endif
 #ifdef E7_CODE_OWN
 enum { CM_SHOT7 = 0x90, CM_BIRD7, CM_BIRDTURN7, CM_BIRDON7 };   /* children's phases */
@@ -311,6 +322,18 @@ static void ai_cm_eddie7(Obj *o)
     case CM_ED_UP7: en_hold(o, 0); o->y -= 6 * 256; if (px(o->y) < 8) { o->y = 8 * 256; o->phase = CM_ED_GONE7; } break;
     default: o->hidden = 1; if (!o->aux) o->fate = 2;
     }
+}
+
+/* The letter plates R, U, S, H (TItem $45E990; Burst, Cloud, Junk and Freeze Man's stages): each once a save, for every character (issue 49). The pause menu's
+ * items side shows them (mm6_weapons.c, rush_plates). Not in an Endless, whose rooms are these too. aux: 1 + which */
+static void ai_cm_plate7(Obj *o)
+{
+    harmless(o); o->right = 0;
+    if (!o->aux) { const int i = placed(o); o->aux = i < 0 ? 0 : 1 + param(o, i); }
+    const int n = o->aux - 1;
+    if (n < 0 || n > 3 || mm6_weapons_mm7_plates() >> n & 1 || mm6_endnes_run()) { o->fate = 2; o->hidden = 1; return; }
+    en_hold(o, R(0xF3) / 10 & 1 ? 4 : n);
+    MM6_EACH_PLAYER if (o->fate != 2 && pl_alive() && touches_player(o, 16, 16)) { mm6_weapons_mm7_plate(n); SFX7(oneup, 0x37); o->fate = 2; o->hidden = 1; }
 }
 
 /* The shield attacker (TSAttacker $4A2BEC): 10 frames' rest, then 2 1/2 px a frame to the end of its way ($4CEB23: two cells of its placement), 30

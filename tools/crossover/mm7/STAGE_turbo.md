@@ -35,7 +35,7 @@ $4779BB) and columns 7 and 8 of page 30 down to the lorry's bed (TSisiTruck $47B
 `M10_SW_GOAL`: the one whose other state may be a wall), set each frame from `ram7`.
 
 **The signals** (TNormalSignal $47936C): one lamp after the other, 30 frames each, one of the four steps dark. **The special signal** ($4794CC, page 14) is hit by the Thunder
-Bolt only: it blinks 60 frames, its lights run 120, then it drops what it has. There: a part of the Super Arm. Here: a big screw.
+Bolt only: it blinks 60 frames, its lights run 120, then it drops what it has. There: a part of the Super Arm, its homing. Here: a big screw (the arm homes from the start).
 
 **The fire blocks** (TFireBlock $47A31C, frozen $47A9B4): 17, each with two waits by turns (`k_tb_fire7`), all from the room's start. 108 frames after its wait (its four windows light
 one after the other) the flame grows to 64 px in 16 frames and shrinks again, or stays for 30. 4 bars. The Freeze Cracker freezes all of it for 180 frames:
@@ -47,8 +47,8 @@ the flame is a pillar of ice to stand on. `fireblock_w2` is the same block (whit
 which works since they repeat every 16, 4 and 2 cells. The lorry with its turning wheels is background.
 
 **Proto Man** (TTurboBlues $479D1C). Mega Man walks to x 48 of page 16 and waits; the song stops, the whistle, 240 frames later he lands, says two things, goes; the song begins
-again. There he comes only with an option set, and says that the four RUSH plates will come in handy (the way to the Super Adapter). The remix has none:
-here he says so of the screws. Only the meeting, nothing new. Once he was met he is gone until the stage is begun again.
+again. There he comes only with an option set, and says that the four RUSH plates will come in handy (the way to the Super Adapter). In the remix he
+says so of the screws. Only the meeting, nothing new. Once he was met he is gone until the stage is begun again.
 
 ## Enemies
 

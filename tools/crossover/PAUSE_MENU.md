@@ -12,6 +12,9 @@
 - Rush and tools have letter plates (RC, RJ, RM, WI, BA, I1-I3, SA, BT, TB): drawings of 16x16 were unreadable.
 - MM6's ten cells ($0688-$0691) hold the two shown columns; the strip opens at 38:9363, before the fade in. The BEAT letters (objects type $50,
   sprite tiles $23-$2D) are hidden while the shown columns are not MM6's.
+- With all four letters the top row has a fourth figure, S: the Super Adapter (user; `mm6_adapt.c`, `mm7/SUPER_ADAPTER.md`).
+- The items side's last row has MM7's letter plates R U S H: filled the ones he has, a frame for the others (issue 49, user; `rush_plates`). In MM7's
+  stages they lie; without its files the row is empty.
 - The screws he has are over the lives (issue 14, 2026-12-27; `draw_screws`): the big screw, tiles $90-$93, and three digits. The top box has no room for
   them: Jet and Power Mega Man stand there. Without the MM9 files there is no shop and no count.
 - Without the MM9 files there is no gear; in co-op the menu is MM6's own.

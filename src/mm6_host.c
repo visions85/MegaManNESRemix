@@ -1,4 +1,5 @@
 /* Native MM6 equipment, palette and CHR-RAM descriptors remain authoritative. */
+#include "mm6_adapt.h"
 #include "mm6_jukebox.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
@@ -351,7 +352,7 @@ static void power(void *ctx) {
     }
     if(again)mm6_stats_power();
     again=1;
-    memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_wheel_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
+    memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_wheel_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
     mm6_crossover_power();
     mm6_select_power();
     mm6_psel_power();
@@ -369,7 +370,7 @@ static void state_loaded(void *ctx){(void)ctx;budget();}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
-    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_view_overlay_wheel(mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held)mm6_bass_end();mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
+    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_view_overlay_wheel(mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
     if(!s_held)mm6_crossover_frame(cyc_ring_frame);            /* (the stages' own clocks: colours, appearing blocks, layers) */
     mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_stats_frame();mm6_save_room_frame();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
@@ -501,6 +502,7 @@ int mm6_host_apply_settings(Mm6Settings c,int seat){
 NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     mm6_proto_register();
     mm6_bass_register();
+    mm6_adapt_register();
     mm6_coop_register();
     mm6_wide_register();
     mm6_crossover_register();

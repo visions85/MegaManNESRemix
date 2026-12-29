@@ -119,7 +119,7 @@ static const struct { uint8_t x, y, white, w[2], stay[2], at; } k_tb_fire7[17] =
     {162, 2, 1, {60, 30}, {1, 1}, 30}, {162, 10, 1, {60, 60}, {1, 0}, 30}, {164, 10, 0, {60, 30}, {1, 1}, 45}, {166, 10, 1, {60, 60}, {0, 1}, 0}, {168, 10, 0, {60, 60}, {1, 1}, 15},
     {168, 2, 1, {60, 30}, {1, 1}, 30}, {170, 10, 1, {60, 30}, {1, 1}, 45}};
 enum { TW_LAMP = 1, TW_SPECIAL, TW_TYRE, TW_EYES, TW_MOUTH, TW_STILL, TW_BURN, TW_FIRE = 16, TW_WORDS = 64 };   /* whose step a cell shows: turbo_step7 */
-/* What Proto Man says, at most 24 letters a line. There it is a hint for the four RUSH plates, which the remix does not have ("Are you collecting the RUSH
+/* What Proto Man says, at most 24 letters a line. There it is a hint for the four RUSH plates, which give nothing in the remix yet ("Are you collecting the RUSH
  * plates? They will surely come in handy some day", $479867) */
 #define TB_TALK7 {{"KEEP COLLECTING SCREWS.", "THEY WILL COME IN HANDY", "SOME DAY."}, {"FAREWELL. WE MAY MEET", "AGAIN SOMEWHERE.", ""}}
 enum { TB_TALKX7 = 2, TB_TALKY7 = 8, TB_TALKW7 = 12, TB_BURNT7 = 0x7F00 };   /* its cells on page 16; (OWN7C) the chips of the shaft's trails */

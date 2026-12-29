@@ -2284,6 +2284,16 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
   Not changed: Concrete Man's last blocks and Blade Man's seesaw (as in the originals). Not reproduced: Air Man's garbled "imp" after a charged shot
   (Petit Goblin and Kaminari Goro tried, 4:3, 16:9, no flicker, Proto Man).
 
+## Issues 47 to 49 (2026-12-29)
+- **47** A ladder of two cells (Slash Man's page 5, the only one he climbs from below) let him go: his chest was in its top cell while his feet hung under
+  its end, and MM6 takes any "top" for his feet's. `on_ladder_short` (`mm6_crossover9.c`, hook 38:8391): a top at his chest is a ladder. Every added stage.
+- **48** MM7's tall rooms scroll up and down in Rockman 7 FC; here they are pages, as MM6 changes rooms (15 rooms besides Burst Man's shaft are two to five pages high:
+  Junk, Turbo, Shade (2), Spring (2), Wily 1, Wily 2, Wily 3 (4), Wily 4 (3)). Free scrolling is not built. Changed: Shade Man's page 8 goes up only from under the ladder
+  (x 184 on); hopping up to the ledge's left end changed the room, and he fell back.
+- **49** The letter plates R, U, S, H (user): one object (`T_CM_PLATE7`, `mm6_e7_shared.h`) where the demake has them: Burst page 24, Cloud 20, Junk 9, Freeze 13.
+  Each once a save, shared by all characters, not in an Endless; `mm6_weapons_mm7_plates`, save version 35 (file byte 414). The pause menu's items side shows them
+  on its last row (`rush_plates`, `mm6_weapons.c`; BG tiles $94-$97). All four give the Super Adapter, a fourth figure in the menu's top row: `mm7/SUPER_ADAPTER.md`. QA: `MM6_WPN_PLATES=F` (bits R U S H).
+
 ## Issue 39: the stage select froze after choosing a boss
 
 The slide button (V, B on a controller) is Down + A in one frame, on the select too. 3F:F13E looks at the directions first and never sees an A pressed with one, but the look's choosing effect had begun and then waited for MM6's fade for ever (`C_OUT` in `mm6_sellook.c`). `select_input` (`mm6_select.c`) now drops the direction when a playable cell is confirmed. A direction that turns the page still wins over the A.

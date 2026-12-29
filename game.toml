@@ -1828,6 +1828,49 @@ addr = 0xC5F6
 length = 8
 crc32 = 0x2C0BE165
 
+# [S.ADAPT] Mega Man 7's Super Adapter (mm6_adapt.c)
+[[mod_function_hook]]
+id = "mm6.adapt.input"
+addr = 0xE42C
+length = 8
+crc32 = 0x37E5481F
+
+[[mod_function_hook]]
+id = "mm6.adapt.created"
+addr = 0x81F0
+length = 8
+crc32 = 0x30EBB500
+
+[[mod_function_hook]]
+id = "mm6.adapt.fly"
+addr = 0x8CA3
+length = 8
+crc32 = 0x61B1BA5B
+
+[[mod_function_hook]]
+id = "mm6.adapt.air"
+addr = 0x8BE7
+length = 8
+crc32 = 0x37572FDC
+
+[[mod_function_hook]]
+id = "mm6.adapt.let-go"
+addr = 0x863C
+length = 8
+crc32 = 0x7EABC339
+
+[[mod_function_hook]]
+id = "mm6.adapt.begins"
+addr = 0xDC2E
+length = 8
+crc32 = 0x9E56FD5A
+
+[[mod_function_hook]]
+id = "mm6.adapt.menu-top"
+addr = 0x9389
+length = 8
+crc32 = 0x41966A7E
+
 [[mod_function_hook]]
 id = "mm6.bass.input"
 addr = 0xE42C
@@ -1996,6 +2039,12 @@ id = "mm6.crossover.ladder-ice"
 addr = 0x837A
 length = 8
 crc32 = 0x1E29B3A3
+
+[[mod_function_hook]]
+id = "mm6.crossover.ladder-short"
+addr = 0x8391
+length = 8
+crc32 = 0xC0D1FC25
 
 [[mod_function_hook]]
 id = "mm6.char.slide-jump"

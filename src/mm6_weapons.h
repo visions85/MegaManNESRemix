@@ -103,6 +103,10 @@ void mm6_weapons_set_mm10(int mask);
 #define MM6_WEAPONS_MM7_FIRST 69
 int mm6_weapons_mm7(void);
 void mm6_weapons_set_mm7(int mask);
+/* [MM7] its letter plates R, U, S, H (bits 0-3; issue 49): one picked up, all of them, for the save */
+void mm6_weapons_mm7_plate(int n);
+int mm6_weapons_mm7_plates(void);
+void mm6_weapons_set_mm7_plates(int mask);
 /* MM1 item $42 touched (the Magnet Beam pickup object, mm6_enemies.c): owned
  * from now on and its energy full (MM1: $5D |= $80, $71 = 28) */
 void mm6_weapons_mm1_magnet_pickup(void);

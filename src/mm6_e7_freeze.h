@@ -66,7 +66,7 @@
 #ifdef E7_PARS
 static int par_fzbear7(const char *a, int room) { (void)room; return strstr(a, "true") != NULL; }   /* ($4A213C: it calls the icicles too) */
 #endif
-#ifdef E7_SPAWN                                          /* (left out: hplate, a Rush plate; exit, the Exit unit; csf2, a camera's limit; joe and sattacker: mm6_e7_shared.h) */
+#ifdef E7_SPAWN                                          /* (left out: exit, the Exit unit; csf2, a camera's limit; joe, sattacker and hplate: mm6_e7_shared.h) */
     {"pforce", M7(0x6000u), 0, 24, 33, par_left7, 3}, {"sgabyoru", M7(0x6100u), 0, 16, 10, par_left7, 3},
     {"sirokuma", M7(0x6200u), 0, 32, 29, par_fzbear7, 3}, {"turarateku", M7(0x6400u), 0, 24, 20, NULL, 3},
     {"bombsleigh", M7(0x6600u), 0, 38, 20, NULL, 3}, {"iceasiba", M7(0x6800u), 0, 16, 8, NULL, 3},

@@ -74,4 +74,4 @@ The floor ends on both sides; under it is nothing. Its left end (TCloudAsiba, 48
 - The bolt at Mega Man is three objects, one after the other (8 sprites a line).
 - The falling floor's end is background until he may move, then an object: its blue is one step off then, the room has no colour row to spare.
 - An acorn's rain colours, the doll's and the cloud's are drawn with the two colour rows a room has.
-- `turanattori`, `gobottu`, `joe`, `eddie`: the shared helper's. `uplate` is a letter plate for Rush, left out in this remix.
+- `turanattori`, `gobottu`, `joe`, `eddie`: the shared helper's. `uplate`, the letter plate U, too.

@@ -1993,10 +1993,20 @@ static int on_part9(uint16_t addr)
 /* A ladder that ends one cell above an ice floor (Freeze Man's page 6): the climb (38:837A) takes the higher type of the cells under his feet and at
  * his chest, and only a wall (1) and water (8, put to 0 here) give way to the ladder (4). Ice (5) did not: he was let go, took it again, and again in
  * the same frame, two bytes of the stack each time, until the game broke down. Ice is put to 0 like water. */
+static uint8_t s_feet;                                   /* what is under his feet, for the look at his chest right after (38:8391) */
 static int on_ladder_ice(uint16_t addr)
 {
     (void)addr;
     if (mm6_crossover_current() >= 0 && R(0x11) == 5) W(0x11, 0);
+    s_feet = R(0x11);
+    return 0;
+}
+/* A ladder of two cells (Slash Man's page 5, issue 47): his chest is in its top cell (3) while his feet, 20 px lower, hang under its end. MM6 has no such
+ * ladder and takes the 3 for his feet's: he had climbed out, was let go, fell, took it again. Only his feet can stand on a top: his chest's is a ladder. */
+static int on_ladder_short(uint16_t addr)
+{
+    (void)addr;
+    if (mm6_crossover_current() >= 0 && R(0x11) == 3 && s_feet != 3) W(0x11, 4);
     return 0;
 }
 /* The BG colours of mm6x9_frame go straight to the PPU in MM6's NMI (3E:C02E, before its own uploads). MM6's way ($46) sends all 32 in some 750 cycles;
@@ -2023,6 +2033,8 @@ void mm6x9_register(void)
     static const uint16_t at[4] = {0xE349, 0xE387, 0xE3C6, 0xE40E};
     nes_mod_register_function_entry_plugin("mm6.crossover.ladder-ice", 0x837A, on_ladder_ice);
     nes_mod_set_function_hook_enabled("mm6.crossover.ladder-ice", 1);
+    nes_mod_register_function_entry_plugin("mm6.crossover.ladder-short", 0x8391, on_ladder_short);
+    nes_mod_set_function_hook_enabled("mm6.crossover.ladder-short", 1);
     for (int i = 0; i < 4; ++i) nes_mod_register_function_entry_plugin(k_front_hook[i], at[i], on_part9);
     nes_mod_register_function_entry_plugin(k_front_hook[4], 0xC02E, on_nmi9);
     nes_mod_register_savestate_hook("mm6.mm9.colours", ss_get, ss_set);

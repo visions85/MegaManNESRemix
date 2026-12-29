@@ -34,6 +34,7 @@
  *   MM2 enemies and bosses; MM6 Robot Masters / fortress bosses take 1 (read
  *   overrides of their id-E table entries, installed with the crossover). */
 #include "cyc_render.h"
+#include "mm6_adapt.h"
 #include "mm6_weapons.h"
 #include "mm6_stats.h"
 #include "mm6_weak.h"
@@ -109,7 +110,7 @@ static const uint8_t *s_mm2, *s_mm3, *s_mm4, *s_mm5, *s_mm1;
  * up (bit j = letter j), $0699 kept while a scene reloads gfx (was RAM $06C6,
  * now W5_LIVE), and MM1's Magnet Beam picked up (s1_magnet) */
 #define SHARED_N MM6_WEAPONS_SHARED /* 44 */                             /* (33-76) */
-static uint8_t s5_cur, s5_en[SHARED_N], s5_letters, s_stash, s1_magnet, s9_won, s10_won, s7_won;   /* s9_won: [MM9] bosses whose weapon is won, bit = stage slot (mm6_weapons_mm9); s10_won: [MM10]'s (mm6_weapons_mm10); s7_won: [MM7]'s */
+static uint8_t s5_cur, s5_en[SHARED_N], s5_letters, s_stash, s1_magnet, s9_won, s10_won, s7_won, s7_plates;   /* s9_won: [MM9] bosses whose weapon is won, bit = stage slot (mm6_weapons_mm9); s10_won: [MM10]'s (mm6_weapons_mm10); s7_won: [MM7]'s */
 /* MM1 Ice Slasher (savestate): frames each enemy slot 8-$15 stays frozen, and
  * the object type it was frozen as (a new object in the slot is not frozen) */
 #define FRZ_N 14
@@ -1233,6 +1234,7 @@ static int on_stage_entry(uint16_t addr)
     if (getenv("MM6_WPN_MM9")) s9_won = 0xFF;                    /* QA: [MM9] all eight */
     if (getenv("MM6_WPN_MM10")) s10_won = 0xFF;                  /* QA: [MM10] all its weapons */
     if (getenv("MM6_WPN_MM7")) s7_won = 0xFF;                    /* QA: [MM7] likewise */
+    if ((qa = getenv("MM6_WPN_PLATES")) != NULL) s7_plates |= (uint8_t)(strtoul(qa, NULL, 16) & 15);   /* QA: [MM7] R U S H */
     const int keep = mm6_wily2_keep_ammo() || mm6_wily3_keep_ammo();   /* MM2 / [S3] MM3 Wily chained: energy carried over */
     for (int k = 1; k <= WPN_COUNT && !keep; ++k) en_set(k, owned_by(beaten, k) ? 0x1B : 0x80);
     if (!keep) mm6_char_mm6_weapons();                           /* [PM] MM6's own weapons the other character won (MM6's refill follows) */
@@ -1531,6 +1533,23 @@ static void draw_screws(void)
     snprintf(n, sizeof n, "%03d", mm6_shop_screws());
     text(ROW + 1, COL + 3, n, 3);
 }
+/* [MM7] the items side's last row: the letter plates R U S H he has, and an empty one for each he has not (user, 2026-12-29: issue 49) */
+static void rush_plates(void)
+{
+    enum { ROW = 20, COL = 4, TILE = 0x94 };
+    static const uint8_t k[5][8] = {                     /* light, the letter cut out; the last the frame of none */
+        {0x7E, 0xC3, 0xDB, 0xC7, 0xD3, 0xDB, 0xFF, 0x7E}, {0x7E, 0xDB, 0xDB, 0xDB, 0xDB, 0xC3, 0xFF, 0x7E},
+        {0x7E, 0xC3, 0xDF, 0xC3, 0xFB, 0xC3, 0xFF, 0x7E}, {0x7E, 0xDB, 0xDB, 0xC3, 0xDB, 0xDB, 0xFF, 0x7E},
+        {0x7E, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x7E}};
+    uint8_t t[8] = {0};
+    if (!mm6_rm7_ready()) return;
+    for (int n = 0; n < 4; ++n) {
+        const uint8_t *g = k[s7_plates >> n & 1 ? n : 4];
+        for (int y = 0; y < 8; ++y) { cyc_mod_chr_poke((uint16_t)((TILE + n) * 16 + y), g[y]); cyc_mod_chr_poke((uint16_t)((TILE + n) * 16 + 8 + y), 0); }
+        t[2 * n] = (uint8_t)(TILE + n);
+    }
+    put(ROW, COL, t, 8);
+}
 /* row 9 (blank inside the weapon box): the game, the letters or the kind of each shown column; row 20: where Left / Right lead */
 static void draw_labels(void)
 {
@@ -1545,6 +1564,7 @@ static void draw_labels(void)
     const int side = s_view < s_main;
     text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8);
     text(20, 14, side ? "     WEAPONS >" : "", 14);
+    if (side) rush_plates();
     draw_hint();
     draw_screws();
 }
@@ -1792,7 +1812,7 @@ static int on_menu_scene(uint16_t addr)
 static int on_menu_open(uint16_t addr)
 {
     (void)addr;
-    if (!cyc_mod_isolated()) s_scene = 0;
+    if (!cyc_mod_isolated()) { s_scene = 0; mm6_adapt_menu_open(); }
     if (!menu_ok()) return 0;
     W(W_FROZEN, 0); W(W_COUNTER, 0);
     for (int s = 8; s <= 0x15; ++s) if (is_rush_plat(s)) wpn_plat_kill(s);   /* (924D removed him already) */
@@ -1910,7 +1930,16 @@ void mm6_weapons_menu_select(void)
     else if (s_pane) (void)turn_pane();
     else mm6_options_show_game();
 }
-static int on_menu_forms(uint16_t addr) { (void)addr; if (!cyc_mod_isolated()) mm6_weapons_menu_select(); return 0; }
+static void go(uint16_t addr);
+static int on_menu_forms(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated()) return 0;
+    mm6_weapons_menu_select();
+    const int to = mm6_adapt_menu_top();                       /* [S.ADAPT] a fourth figure in this row */
+    if (to) go((uint16_t)to);
+    return to != 0;
+}
 /* go on at addr when the hook returns 1 (its RTS) */
 static void go(uint16_t addr)
 {
@@ -1957,6 +1986,7 @@ static int on_menu_move(uint16_t addr)
         }
         return 0;
     }
+    if (b & 0x90 && e == NAT(0)) mm6_adapt_wear(0);            /* [S.ADAPT] the buster chosen here: as he is, like MM6's two */
     if (b & 0x90) { s_pick = e == NONE || e >= SHOP(0) ? s_was : (uint8_t)e; return 0; }
     if (!(b & 3)) return 0;
     int col = R(0x06A2) & 1, dir = b & 1 ? 1 : -1, t = s_view + col + dir, v = s_view;
@@ -2124,6 +2154,9 @@ int mm6_weapons_mm10(void) { return s10_won; }
 void mm6_weapons_set_mm10(int mask) { s10_won = (uint8_t)mask; }
 int mm6_weapons_mm7(void) { return s7_won; }
 void mm6_weapons_set_mm7(int mask) { s7_won = (uint8_t)mask; }
+void mm6_weapons_mm7_plate(int n) { if (n >= 0 && n < 4) s7_plates |= (uint8_t)(1 << n); }
+int mm6_weapons_mm7_plates(void) { return s7_plates; }
+void mm6_weapons_set_mm7_plates(int mask) { s7_plates = (uint8_t)(mask & 15); }
 void mm6_weapons_set_mm9(int mask) { s9_won = (uint8_t)mask; }
 void mm6_weapons_mm1_magnet_pickup(void)
 {
@@ -2412,7 +2445,8 @@ static int drag_set(const uint8_t *in, int len)
  * 112: + the energies of weapons 59-65 (105-111);
  * 115: + those of 66-68 (112-114);
  * 124: [MM7] + those of 69-76 (115-122), the mask of MM7 bosses (123). */
-#define SS_LEN 124
+#define SS_LEN 125
+#define SS_LEN124 124
 #define SS_LEN115 115
 #define SS_LEN112 112
 #define SS_LEN105 105
@@ -2434,23 +2468,23 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(out + SS_LEN92, s5_en + 18, 8);           /* (92-99) */
     out[100] = s10_won; memcpy(out + 101, s_cols + NCOLS16, NCOLS20 - NCOLS16);
     memcpy(out + SS_LEN105, s5_en + 26, SHARED_N - 26);
-    out[SS_LEN - 1] = s7_won;
+    out[SS_LEN124 - 1] = s7_won; out[SS_LEN - 1] = s7_plates;
     return SS_LEN;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    if (len == SS_LEN || len == SS_LEN115 || len == SS_LEN112 || len == SS_LEN105 || len == SS_LEN99 || len == SS_LEN92 || len == SS_LEN88) {   /* the strip: known columns, the view inside it */
+    if (len == SS_LEN || len == SS_LEN124 || len == SS_LEN115 || len == SS_LEN112 || len == SS_LEN105 || len == SS_LEN99 || len == SS_LEN92 || len == SS_LEN88) {   /* the strip: known columns, the view inside it */
         const int nc = len >= SS_LEN105 ? NCOLS20 : len != SS_LEN88 ? NCOLS16 : NCOLS14;
         if (!in || in[63] > nc || in[61] > 1 || (in[63] && in[60] + 1 >= in[63])) return 0;
         for (int i = 0; i < in[63]; ++i) if (in[i < NCOLS14 ? 74 + i : i < NCOLS16 ? 76 + i : 85 + i] >= nc) return 0;
         if (len == SS_LEN92 && in[89] > 1) return 0;
     }
-    return !len || (in && (len == 11 || (len == 24 && in[12] <= 10) || ((len == 32 || len == SS_LEN60 || len == SS_LEN88 || len == SS_LEN92 || len == SS_LEN99 || len == SS_LEN105 || len == SS_LEN112 || len == SS_LEN115 || len == SS_LEN) && in[12] <= (len == SS_LEN ? SHARED_N : len == SS_LEN115 ? 36 : len == SS_LEN112 ? 33 : len == SS_LEN105 ? 26 : 25) && in[31] <= 1)) &&
+    return !len || (in && (len == 11 || (len == 24 && in[12] <= 10) || ((len == 32 || len == SS_LEN60 || len == SS_LEN88 || len == SS_LEN92 || len == SS_LEN99 || len == SS_LEN105 || len == SS_LEN112 || len == SS_LEN115 || len == SS_LEN124 || len == SS_LEN) && in[12] <= (len >= SS_LEN124 ? SHARED_N : len == SS_LEN115 ? 36 : len == SS_LEN112 ? 33 : len == SS_LEN105 ? 26 : 25) && in[31] <= 1)) &&
                     in[0] < NPAGES && in[1] <= WPN_COUNT);
 }
 static void reset5(void)
 {
-    s5_cur = 0; memset(s5_en, 0x80, sizeof s5_en); s5_letters = 0; s_stash = 0; s1_magnet = 0; s9_won = 0; s10_won = 0; s7_won = 0;
+    s5_cur = 0; memset(s5_en, 0x80, sizeof s5_en); s5_letters = 0; s_stash = 0; s1_magnet = 0; s9_won = 0; s10_won = 0; s7_won = 0; s7_plates = 0;
     memset(s1_frz, 0, sizeof s1_frz); memset(s1_frz_type, 0, sizeof s1_frz_type);
 }
 static int ss_set(const uint8_t *in, int len)
@@ -2470,8 +2504,9 @@ static int ss_set(const uint8_t *in, int len)
     if (len >= SS_LEN92) { s5_en[17] = in[88]; s9_won = len == SS_LEN92 ? (in[89] ? 0x80 : 0) : in[89]; memcpy(s_cols + NCOLS14, in + 90, NCOLS16 - NCOLS14); }
     if (len >= SS_LEN99) memcpy(s5_en + 18, in + SS_LEN92, 7);
     if (len >= SS_LEN105) { s5_en[25] = in[99]; s10_won = in[100]; memcpy(s_cols + NCOLS16, in + 101, NCOLS20 - NCOLS16); }
-    if (len >= SS_LEN112) memcpy(s5_en + 26, in + SS_LEN105, (size_t)((len == SS_LEN ? len - 1 : len) - SS_LEN105));
-    if (len == SS_LEN) s7_won = in[SS_LEN - 1];
+    if (len >= SS_LEN112) memcpy(s5_en + 26, in + SS_LEN105, (size_t)((len >= SS_LEN124 ? SS_LEN124 - 1 : len) - SS_LEN105));
+    if (len >= SS_LEN124) s7_won = in[SS_LEN124 - 1];
+    if (len == SS_LEN) s7_plates = in[SS_LEN - 1] & 15;
     s_main = 0;                                                /* a state from before the views: its strip, by game */
     for (int c = 0; c < s_ncols; ++c) { s_colid[c] = s_cols[c]; memcpy(s_strip[c], k_strip[s_cols[c]], 5); }
     mm6_coop_loaded();                                         /* ("mm6.coop" is read before this one) */

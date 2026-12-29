@@ -1,6 +1,7 @@
 /* Keep MM6's coroutine, native charge, slide and adapter mechanisms intact.
  * [PM] In the Remix Proto Man is always there: PLAYER SELECT chooses him (mm6_psel.c, mm6_char.c,
  * mm6_select.c), so solo play follows mm6_char_proto() and Select no longer swaps during a stage. */
+#include "mm6_adapt.h"
 #include "mm6_wget.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"
@@ -265,6 +266,7 @@ static int shield(uint16_t address) {
 }
 static void body_of(Mm6ProtoBody *b) {
     if(!mm6_coop_enabled() && mm6_bass_selected()){mm6_bass_body(b);return;}   /* [BASS] */
+    if(!S.teleport && mm6_adapt_body(b))return;   /* [S.ADAPT] */
     if(!S.teleport && mm6_hair_body(b))return;   /* [HAIR] */
     memset(b,0,sizeof *b);
     b->active=(uint8_t)((mm6_proto_selected() || S.teleport) && R(0x3a0)==4 && R(0x3e5)<28);

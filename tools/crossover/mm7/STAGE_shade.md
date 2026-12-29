@@ -35,7 +35,7 @@ go, then it fades in 16 frames (as there).
 who stands at it on the floor (x from $D0) and shuts behind him at x $20 of page 14; it does not open again before a restart. All these cells are in `s_alt`
 (`mm6_crossover9.c`): when that table was full (2048, all eight stages of MM7 in it) the shutter never opened; it has 4096 now.
 
-**Page 8 to 9**: the ladder hangs in the room above, over the ledge at x > 160. He jumps to it (`sh_up7`).
+**Page 8 to 9**: the ladder hangs in the room above, over the ledge at x > 160. He jumps to it (`sh_up7`: from x 184 on; from the ledge's left end he fell back at once, issue 48).
 
 **He is held** (moon, lift, stone, carried; `sh_hold7`, `sh_held7`): the stage's tick comes after his own move, so one player's input is taken by an object that comes before him, two
 players' in the tick. His safe time after a hit is $A2.

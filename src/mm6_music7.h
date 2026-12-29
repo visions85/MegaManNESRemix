@@ -32,7 +32,7 @@
     X(turbocharge, "turbo_charge", 4, 1, 10) X(turborun, "turbo_run", 4, 1, 0) X(wind, "wind", 6, 0, 0) X(wildcoil, "wildcoil", 0, 1, 0) \
     X(wclaw, "claw", 0, 1, 0) X(wfcracker, "fcracker", 0, 1, 0) X(wicebreak, "turara_break", 0, 1, 0) X(wtstrike, "tstrike", 0, 1, 0) \
     X(wcn1, "cn1", 0, 1, 0) X(wcn2, "cn2", 0, 1, 0) X(bwheel, "bwheel", 0, 1, 0) X(wthunder, "thunder", 0, 1, 0) X(wabsorb, "absorb", 0, 1, 0) \
-    X(wchargeloop, "charge_loop", 0, 1, 10) X(wcharge, "charge", 0, 1, 0)
+    X(wchargeloop, "charge_loop", 0, 1, 10) X(wcharge, "charge", 0, 1, 0) X(combine, "combine", -1, 1, 0)
 #define M7_ID(name, loop) M7_##name,
 #define SE7_ID(name, file, chan, force, hold) SE7_##name,
 enum { M7_SONGS(M7_ID) M7_NSONGS };

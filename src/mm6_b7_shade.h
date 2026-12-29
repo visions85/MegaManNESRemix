@@ -824,7 +824,7 @@ static int sh_up7(int s)
 {
     const int p = R(O_XPAGE);
     (void)s;
-    if (p == 8) return R(0x94) == 7 && R(O_X) > 160 && (int8_t)R(O_VX) <= -2;   /* the ladder in the room above hangs over this ledge: he jumps to it (his y speed is there) */
+    if (p == 8) return R(0x94) == 7 && R(O_X) >= 184 && (int8_t)R(O_VX) <= -2;   /* the ladder in the room above (x 192) hangs over this ledge: he jumps to it (his y speed is there). Not from the ledge's left end: who hops up there fell back at once (issue 48) */
     return p >= LIFT7 && p < LIFT7 + 3 && SH(SH_LIFT) == SL_UP && SH(SH_LP) == p && abs(R(O_X) - 128) <= 72 && SH(SH_LY) - R(O_Y) <= 80;
 }
 static int sh_dead7(void) { int n = 0; for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) n += en_slot_kind(i) == T_SH_ZOMBIE7; return n; }

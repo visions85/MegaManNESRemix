@@ -7,6 +7,7 @@
  * others are drawn from mm6_weapons.c's strip, in the colours of a cell that is not chosen. Colours are the PPU's own, so
  * the menu's fades hold; what is drawn is kept for the fade out, when the strip is gone. */
 #include "mm6_menu_wide.h"
+#include "mm6_adapt.h"
 #include "mm6_menu_theme.h"
 #include "mm6_wheel.h"
 #include "mm6_coop.h"
@@ -57,7 +58,8 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
     const uint32_t border = mm6_menu_theme_border();
     for (int y = 0, k = 0; y < H; ++y) {
         if (y == k_band[k].to) ++k;
-        const int a = k_band[k].a, b = k_band[k].b, half = a == b ? more : more / 2;
+        const int split = !k && mm6_adapt_menu_paint(NULL, 0, 0) ? 162 : 0;   /* [S.ADAPT] (a fourth figure in the top box) */
+        const int a = split ? split : k_band[k].a, b = split ? split : k_band[k].b, half = a == b ? more : more / 2;
         uint32_t *o = out + y * width;
         for (int x = 0; x < width; ++x)
             o[x] = src[y][x < a ? x : x < a + half ? a : x < b + half ? x - half : x < b + more ? b : x - more];

@@ -46,6 +46,7 @@
 #include "mm6_boss5w.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
+#include "mm6_endnes.h"
 #include "mm6_tanks.h"
 #include "mm6_keep.h"
 #include <stdio.h>

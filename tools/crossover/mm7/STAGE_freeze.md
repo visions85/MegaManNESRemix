@@ -13,7 +13,7 @@ Pages are the numbers of the route in `k_route[MM7 + 2]`.
 | *0 | 0-3 | penguin (pforce, page 1), polar bear (2) |
 | *2 | 4-6 | polar bear (4), two somersaulters, camera setter |
 | *3 | 7-12 | six icicle walkers, four footholds, two somersaulters, two big capsules |
-| *4 | 13 | two footholds (the letter plate is left out) |
+| *4 | 13 | two footholds, the letter plate H |
 | *6, *7 | 14-20 | joe, three spiked rollers (sgabyoru), two cannons (dcanon), exit item |
 | *8 | 21 | polar bear with "true", energy capsule |
 | *9 | 22-26 | three bomb sleds |
@@ -57,7 +57,7 @@ Different here, and why:
 - The bear and the sled have three colour sets in the demake's pictures. MM6 has two for a room's enemies; the third part (the bear's
   mouth and light, the sled's lamps) takes the player's or the pickups' row (`rows` 14 in `E7_PICS`).
 - Enemies die in MM6's burst and drop MM6's items and the remix's.
-- `exit` (the item that ends a visited stage) and `hplate` (Rush's plate) are left out. `joe` and `sattacker` are the shared ones (`mm6_e7_shared.h`).
+- `exit` (the item that ends a visited stage) is left out. `joe` and `sattacker` are the shared ones (`mm6_e7_shared.h`).
 
 ## Freeze Man (TFreezeMan $4A5338)
 

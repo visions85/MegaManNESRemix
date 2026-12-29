@@ -48,6 +48,7 @@
  * bit 0 is set (MM1's pause flag; MM6 uses $41 for other things): call_driver
  * pokes $41 = 0 inside the isolated call (restored at its end). MM1 never
  * queues the $FD fade, so MM6's fade stops it ($FF). */
+#include "mm6_adapt.h"
 #include "mm6_char.h"
 #include "mm6_proto.h"
 #include "mm6_post.h"
@@ -698,7 +699,7 @@ static int on_request(uint16_t addr)
                 (unsigned)((R(0x100 + ((r.s + 1) & 0xFF)) | R(0x100 + ((r.s + 2) & 0xFF)) << 8) - 2),
                 (unsigned)((R(0x100 + ((r.s + 3) & 0xFF)) | R(0x100 + ((r.s + 4) & 0xFF)) << 8) - 2),
                 (unsigned)((R(0x100 + ((r.s + 5) & 0xFF)) | R(0x100 + ((r.s + 6) & 0xFF)) << 8) - 2), mm6_crossover_current());
-    if (id >= 0x23 && id < 0xF0 && mm6_proto_sound(id)) return 1;   /* [PM] Proto Man's MM9 sounds */
+    if (id >= 0x23 && id < 0xF0 && (mm6_adapt_sound(id) || mm6_proto_sound(id))) return 1;   /* [PM] Proto Man's MM9 sounds */
     int k = mm6_crossover_current();
     if (id < 0x23) X.song = id;
     if (getenv("MM6_MUSIC_DEBUG") && (id < 0x23 || id >= 0xF0)) fprintf(stderr, "[music] frame %u request %02X stage %d\n", (unsigned)cyc_ring_frame, id, k);

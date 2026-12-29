@@ -52,7 +52,7 @@ entrance's are every second one: MM6 has 64 sprites. The scrap on the floor is t
 
 ## Left out
 - `rj` (TRJ 45ED20, page 22, the top of the shaft): the Rush Jet. The remix has MM6's; big weapon energy lies there instead.
-- `splate`: a Rush letter plate. `csj` (TCameraSetterJ): moves the demake's camera limit on page 31, where our pages are screens anyway. `furisuku`: made for all stages together.
+- `splate`: the letter plate S (`mm6_e7_shared.h`). `csj` (TCameraSetterJ): moves the demake's camera limit on page 31, where our pages are screens anyway. `furisuku`: made for all stages together.
 - Rooms no way leads to (3, 10, 16) with a tank and four spikes.
 
 ## Shared machinery this stage added

@@ -1,4 +1,5 @@
 /* Immutable character pixels replace only actor0's actual emitted OAM parts. */
+#include "mm6_adapt.h"
 #include "mm6_keep.h"
 #include "mm6_jukebox.h"
 #include "mm6_menu_wide.h"
@@ -72,7 +73,7 @@ static void panels_build(void){
 static int begin(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
     memset(&s_build,0,sizeof s_build);memset(s_build.owners,255,sizeof s_build.owners);s_build.owner=255;memset(s_put,0,sizeof s_put);s_behind_build=0;s_kept=0;s_meters_first=!(cyc_mod_peek(0xF3)&1);
-    mm6_coop_build();mm6_bass_build();
+    mm6_coop_build();mm6_bass_build();mm6_adapt_build();
     panels_build();mm6_wheel_made((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56));
     if(mm6_proto_swapping()){mm6_proto_body(&s_build.body);s_build.valid=1;}
     return 0;
@@ -137,7 +138,7 @@ static void meters_latch(void){
         if(!there)memcpy(s_missing.piece[s_missing.count++],s_meters.piece[i],4);
     }
 }
-static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();mm6_wheel_latch();}return 0;}
+static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_adapt_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();mm6_wheel_latch();}return 0;}
 static int hud(uint16_t address){(void)address;if(!cyc_mod_isolated())mm6_hud_capture();return 0;}
 static int complete(uint16_t address){
     if(cyc_mod_isolated())return 0;
@@ -173,6 +174,7 @@ static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
 /* [MM9] an octopus' ink (mm6_gimmicks9x.h: ink) is on him: grey outline, all else black. His own art does not ask the palette for most colours. */
 static int inked(const Mm6ProtoBody *b){return b->palette[1]==0 && b->palette[2]==15 && b->palette[3]==15;}
 static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
+    if(b->who==MM6_BODY_ADAPT)return inked(b) || (b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)?cyc_render_color_value(15):mm6_adapt_color(index);
     if(b->who!=MM6_BODY_HAIR && inked(b))return cyc_render_color_value(index==1?0:15);
     if(b->who==MM6_CHAR_BASS)return bass_color(index,b);
     if(b->who==MM6_BODY_HAIR)return cyc_render_color_value(index==MM6_HAIR_BLUE?(b->palette[1]==15?b->palette[3]==15?15:0x11:b->palette[1]):index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
@@ -197,7 +199,7 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {                  /* the
 }
 static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,uint64_t behind) {
     const uint8_t *pixels;int w,h,stride,ox,top;
-    if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR){pixels=b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
+    if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR || b->who==MM6_BODY_ADAPT){pixels=b->who==MM6_BODY_ADAPT?mm6_adapt_picture(b->pose):b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
     else{
         const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
         const CycProtoPose *p=&atlas->poses[b->pose];pixels=p->pixels;w=p->width;h=p->height;stride=32;ox=p->origin_x;top=p->top_y;
@@ -344,7 +346,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
     int count=(s_overlay&8) && H==240 && mm6_end9_paint(NULL,0,0);
-    int menu=H==240 && mm6_bass_menu_paint(NULL,0,0);
+    int menu=H==240 && mm6_bass_menu_paint(NULL,0,0),armor=H==240 && mm6_adapt_menu_paint(NULL,0,0);
     int wide=H==240 && W>256 && mm6_menu_wide_paint(NULL,0,0);        /* [WIDE] the pause menu over the whole picture */
     int juke=H==240 && W>256 && mm6_jukebox_wide_paint(NULL,0,0);     /* [WIDE] and the jukebox */
     int theme=H==240 && mm6_menu_theme_showing(),options=H==240 && mm6_options_paint(NULL,0,0);   /* [THEME] */
@@ -353,7 +355,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
     int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0);
     const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke && !(portraits && mm6_select_whole());   /* a screen of 256 px */
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !wide && !juke && !theme && !options && !beside && !wheel && !marks) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -371,6 +373,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(megal)mm6_megal_paint(out,W,origin);
     if(wheel)mm6_wheel_paint(out,W,r && s_origin>=0?s_origin:origin,-1);
     if(menu)mm6_bass_menu_paint(out,W,origin);
+    if(armor)mm6_adapt_menu_paint(out,W,origin);
     if(theme)mm6_menu_theme_paint(out,W,origin);
     if(beside && theme)sides(out,W,origin,native,-1);
     if(wide)mm6_menu_wide_paint(out,W,origin);
@@ -479,7 +482,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
     int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_bass_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !(mm6_tanks_two_letters() && items()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !(mm6_tanks_two_letters() && items()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2,dx,dy;
     /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
@@ -530,7 +533,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         else if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }
     if(!away && first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body,s_behind);
-    if(!away)mm6_bass_draw(out,W,origin);
+    if(!away){mm6_bass_draw(out,W,origin);mm6_adapt_draw(out,W,origin);}
     mm6_coop_draw(out,W,origin,s_opaque,s_claimed);
     mm6_hud_draw(out,W,H,-1);
     if(W==256 && !replace && !adapter){
@@ -599,7 +602,7 @@ static int valid(const uint8_t *in,int len) {
     for(int i=0;i<2;i++) {
         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
         const Mm6ProtoBody *b=&p[i].body;
-        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR) || b->pose>=(b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
+        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT) || b->pose>=(b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
     }
