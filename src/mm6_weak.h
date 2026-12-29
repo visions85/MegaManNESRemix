@@ -50,4 +50,8 @@ int mm6_weak_mm5x_pick(int boss, int g);
 int mm6_weak_mm5x_dmg(int boss);
 int mm6_weak_mm5x_hit(int boss, uint8_t v);
 
+/* [MM7] The bosses of its castle: the pick for game g, and what the hit (inbox byte v) takes of the 28 bars: 0 it bounces off, -1 no hit */
+enum { C7_FORTE, C7_GUTS, C7_SUPER, C7_KAME, C7_NED, C7_MACHINE, C7_CAPSULE, C7_BOSSES };
+int mm6_weak_castle7_pick(int boss, int g);
+int mm6_weak_castle7_dmg(int boss, uint8_t v);
 #endif

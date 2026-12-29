@@ -375,7 +375,13 @@ static int mm7_song_for(uint8_t id, int k)
     if (k < 0 || !mm6_music7_ready() || !mm6x_is_mm7(k)) return -1;
     if (id == 0x10) s_shade2 = k == MM6X_MM7_FIRST + 7 && R(0x40) & 0x40;
     if (s_shade2 && k == MM6X_MM7_FIRST + 7 && (id <= 0x07 || id == 0x10)) return id == 0x10 ? M7_start_a : R(0x57) ? M7_shade_a : M7_shade_intro;
-    if (id <= 0x07) return k - MM6X_MM7_FIRST < MM6X_MM7_RMS ? M7_burst + k - MM6X_MM7_FIRST : M7_burst;   /* (in the stages' order) */
+    if (id <= 0x07) return k - MM6X_MM7_FIRST < MM6X_MM7_RMS ? M7_burst + k - MM6X_MM7_FIRST : M7_wily1 + k - MM6X_WILY7_FIRST;   /* (in the stages' order) */
+    if (mm6x_is_wily7(k)) switch (id) {                  /* its castle: 0C in the room of a fight ($57), 0D Wily's capsule, 0E after it */
+    case 0x0C: return k == MM6X_WILY7_FIRST && R(0x57) == 22 ? M7_forte : k == MM6X_WILY7_FIRST + 1 && R(0x57) < 12 ? M7_superforte : k == MM6X_WILY7_FIRST + 3 && R(0x57) < 12 ? M7_boss1 : M7_boss2;
+    case 0x0D: return M7_boss3;
+    case 0x0E: return M7_victory2;
+    default: break;
+    }
     switch (id) {
     case 0x0C: return M7_boss1;
     case 0x10: return M7_start;

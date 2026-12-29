@@ -114,8 +114,9 @@ static void rematch(void)
     const int t8 = R(0x03A8);
     switch (S.st) {
     case ST_LAND:
-        if (S.land || !player_free() || !grounded()) return;
-        S.st = ST_FIGHT;
+        if (S.land || !player_free() || !grounded()) { S.wait = 0; return; }
+        if (++S.wait < 8 || (S.wait < 60 && !mm6_wily9h_seen())) return;   /* (MM6's intro stops him in the frame it begins: until he stands he is not drawn) */
+        S.wait = 0; S.st = ST_FIGHT;
         guest(); mm6_wily9h_intro(); SOUND(0x0C);
         TR("rematch with stage %d's\n", mm6_wily10h_guest());
         break;

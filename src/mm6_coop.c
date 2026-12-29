@@ -670,6 +670,17 @@ static int lifted(uint16_t address){
     if((address!=0xD5CD && address!=0xD60E) || C.owner!=C.anchor || !mm6_enemies_rises(address))return 0;
     s_lifted=C.anchor+1;return 1;
 }
+/* The same for the other one: only a look. A change of players hands out the buttons again, and what was newly pressed is spent by then: without this
+ * the leader could not jump or shoot while the other one stood at the picture's top. */
+static int looks_up(int seat,uint16_t address){
+    static const uint16_t in[]={0x40,0x42,0x99,0x9A,0x46};
+    uint8_t ram[5],pend[2]={C.pending[0],C.pending[1]},set[2]={C.pad_set[0],C.pad_set[1]},down[2]={s_down[0],s_down[1]},press[2]={s_pressed[0],s_pressed[1]};
+    for(int i=0;i<5;i++)ram[i]=R(in[i]);
+    C.pending[0]=C.pending[1]=0;promote(seat);const int up=lifted(address);promote(seat^1);s_lifted=0;
+    for(int i=0;i<2;i++){C.pending[i]=pend[i];C.pad_set[i]=set[i];s_down[i]=down[i];s_pressed[i]=press[i];}
+    for(int i=0;i<5;i++)P(in[i],ram[i]);
+    return up;
+}
 static int room_candidate(int seat,uint16_t address){
     if(!mm6_coop_live(seat))return 0;
     int camera=(R(0x57)<<8)|R(0x56),world=(mm6_coop_read(seat,0x46F)<<8)|mm6_coop_read(seat,0x486);
@@ -711,7 +722,8 @@ static int room_check(uint16_t address){
     if(!room_candidate(seat,address)){
         seat^=1;
         if((address==0xD5CD || address==0xD60E) && mm6_coop_live(seat) && !((C.waiting>>seat)&1) && mm6_coop_read(seat,0x4CB)<8 && mm6_coop_read(seat,0x94)!=4){   /* the other one flies up: seen as he sees it */
-            promote(seat);if(!lifted(address)){promote(seat^1);return 0;}
+            if(!looks_up(seat,address))return 0;
+            promote(seat);lifted(address);
         }
         if(!room_candidate(seat,address)){if(C.anchor==seat)promote(seat^1);return 0;}
     }
@@ -999,12 +1011,13 @@ static void parts(int slot,int end,int camera,const uint8_t *patterns){
     }
 }
 void mm6_coop_build(void){
-    if(C.target_active)return;
+    if(C.target_active && C.owner==C.anchor)return;          /* (a boss's entrance runs whole frames in his own turn: the partner's last picture stays, he does not move) */
     memset(&C.build,0,sizeof C.build);
     if(!s_on || !C.initialized || R(0x3A0)!=4 || (R(0x3B7)&2) || C.guest_round)return;
     if(!cyc_mod_isolate_begin())return;
     uint8_t shared[1+MM6_WEAPONS_SHARED];mm6_weapons_shared(shared,0);   /* (not RAM: the isolation does not keep it) */
-    int previous=C.owner,seat=C.anchor^1;C.owner=(uint8_t)seat;project(&C.player[seat]);
+    /* The one MM6 does not draw itself: mostly the anchor's partner, but a Robot Master's entrance may stop the world in the partner's turn. */
+    int previous=C.owner,seat=C.owner^1;C.owner=(uint8_t)seat;project(&C.player[seat]);
     uint8_t patterns[2048];
     int camera=(R(0x57)<<8)|R(0x56),ok=mm6_controls_read_graphics(patterns),shown=0;
     C.build.camera=(uint16_t)camera;C.build.seat=(uint8_t)seat;

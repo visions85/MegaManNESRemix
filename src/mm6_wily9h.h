@@ -12,6 +12,9 @@ int mm6_wily9h_guest(void);
 int mm6_wily9h_guest_page(void);
 /* MM6's intro object $93 in slot 8 (the boss of the stage slot's boss bytes comes down); [E9] the arenas too */
 void mm6_wily9h_intro(void);
+/* MM6's large life $39 there: its slot, -1 none free */
+int mm6_wily9h_drop_life(int page, int x, int y);
+int mm6_wily9h_seen(void);                /* all players who live are drawn */
 /* from mm6_wily9.c */
 void mm6_wily9h_leave(void);
 void mm6_wily9h_result(void);              /* the stage is left or reloaded */

@@ -33,6 +33,33 @@ Weapons of the other games of the same kind as the one in bold stand in for it; 
 
 (Super Arm: in Rockman 7 FC it is 2 to Turbo Man and 4 to Shade Man.) Everything else does the buster's 1.
 
+## The castle's bosses
+
+`k_castle7` in `src/mm6_weak.c`, made 2026-12-28 in the same way: MM7's weapons do a tenth of what they do in Rockman 7 FC, the lesser and the full hit. The buster does 1,
+fully charged 3. (Rockman 7 FC gives the Capsule nothing for a small shot and 1 for a full charge: see `STAGE_wily4.md`.)
+
+| Boss | Danger Wrap | Wild Coil | Freeze Cracker | Slash Claw | Thunder Bolt | Junk Shield | Scorch Wheel | Noise Crush |
+|---|---|---|---|---|---|---|---|---|
+| Bass (Wily 1) | **2** | 1 / 2 | 1 / 2 | 1 | **2 / 2** | 1 | **2** | **2 / 2** |
+| Guts Man's machine (Wily 1) | 0 | 0 | 0 | **2** | 0 | 0 | 0 | 0 |
+| Super Bass (Wily 2) | **2** | 1 / 2 | 1 / 2 | 1 | **2 / 2** | 1 | **2** | **2 / 2** |
+| The turtle (Wily 2) | 1 | **2 / 3** | 0 | 0 | 0 | 0 | 0 | 0 |
+| Hannya Ned (Wily 3) | 0 | 0 | 0 | **3** | 0 | 2 | 0 | 2 / 4 |
+| Wily Machine (Wily 4) | 0 | 0 | 1 / 1 | 0 | **2 / 2** | 0 | **2** | 0 |
+| Wily Capsule (Wily 4) | 0 | **1 / 2** | 1 / 1 | 0 | 0 | 0 | 0 | 0 |
+
+Guts Man's rock, sent back at him by the Slash Claw or a full Noise Crush, takes 4 from him (`mm6_b7_guts.h`).
+
+| Boss | Theme | MM1 | MM2 | MM3 | MM4 | MM5 | MM6 | MM9 | MM10 | Damage |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bass | heavy blows | Super Arm | Crash Bomber | Hard Knuckle | Dust Crusher | Power Stone | Knight Crush | Concrete Shot | Rebound Striker | 3 |
+| Guts Man's machine | blades (Slash Claw) | Rolling Cutter | Metal Blade | Shadow Blade | Ring Boomerang | Gyro Attack | Silver Tomahawk | Hornet Chaser | Triple Blade | 2 |
+| Super Bass | shields and heavy things, as Freeze Man | Super Arm | Leaf Shield | Hard Knuckle | Skull Barrier | Star Crash | Plant Barrier | Jewel Satellite | Water Shield | 2 |
+| The turtle | what bounces, bursts or runs along the ground (Wild Coil) | Hyper Bomb | Crash Bomber | Search Snake | Pharaoh Shot | Charge Kick | Knight Crush | Black Hole Bomb | Commando Bomb | 3 |
+| Hannya Ned | blades (Slash Claw) | Rolling Cutter | Metal Blade | Shadow Blade | Ring Boomerang | Gyro Attack | Silver Tomahawk | Hornet Chaser | Triple Blade | 3 |
+| Wily Machine | current and heat, as Junk Man | Thunder Beam | Metal Blade | Spark Shock | Pharaoh Shot | Gravity Hold | Centaur Flash | Plug Ball | Thunder Wool | 2 |
+| Wily Capsule | what jumps up to it, as Shade Man | Super Arm | Quick Boomerang | Search Snake | Pharaoh Shot | Charge Kick | Knight Crush | Concrete Shot | Rebound Striker | 2 |
+
 ## MM7's weapons against the other games' bosses
 
 One MM7 weapon for each row, from the row's theme (`pick7`): Hyper Bomb -> Danger Wrap; Wind Storm -> Noise Crush; Plant Barrier -> Junk Shield;

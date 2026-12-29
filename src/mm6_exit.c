@@ -47,6 +47,7 @@
 #include "mm6_wily4.h"
 #include "mm6_wily1.h"
 #include "mm6_wily9.h"
+#include "mm6_wily7.h"
 #include "mm6_wily10.h"   /* [MM10] */
 #include "mm6_spec10.h"
 #include "mm6_end9.h"   /* [MM9] */
@@ -278,6 +279,7 @@ static int on_fade_in(uint16_t addr)
     mm6_wily9_leave();                                              /* [MM9] its castle */
     mm6_spec10_leave();
     mm6_wily10_leave();                                             /* [MM10] its castle */
+    mm6_wily7_leave();                                              /* [MM7] its castle */
     mm6_endnes_leave();                                             /* [EN] */
     mm6_end10_leave();
     mm6_end9_leave();                                               /* [E9] Endless Attack: the run ends, its count kept */
@@ -311,6 +313,7 @@ static int on_result(uint16_t addr)
         if (mm6_wily9_result()) return 1;                           /* [MM9] its castle */
         if (mm6_spec10_result()) return 1;                          /* [MM10] its special stages */
         if (mm6_wily10_result()) return 1;                          /* [MM10] its castle */
+        if (mm6_wily7_result()) return 1;                           /* [MM7] its castle */
         if (mm6_wily5_result()) return 1;                           /* [S5] MM5's castle flow (no hooks of its own) */
         return mm6_wily1_result();                                  /* [S1] MM1's castle flow (no hooks of its own) */
     }
@@ -376,6 +379,7 @@ static int on_stage_begin(uint16_t addr)
     mm6_wily9_stage_begin();                                        /* [MM9] */
     mm6_spec10_stage_begin();
     mm6_wily10_stage_begin();                                       /* [MM10] */
+    mm6_wily7_stage_begin();                                        /* [MM7] */
     mm6_end10_stage_begin();                                        /* [E10] */
     mm6_end9_stage_begin();                                         /* [E9] */
     mm6_hub_stage_begin();                                          /* [HUB] the dark capsules */

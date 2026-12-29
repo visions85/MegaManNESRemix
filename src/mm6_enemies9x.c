@@ -38,9 +38,11 @@
 #include "mm6_boss2w.h"
 #include "mm6_wily9.h"
 #include "mm6_wily10.h"
+#include "mm6_wily7.h"
 #include "mm6_wily9h.h"
 #include "mm6_wily10.h"
 #include "mm6_boss4w.h"
+#include "mm6_weak.h"
 #include "mm6_boss5w.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
@@ -81,8 +83,8 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
 #undef E7_ENUM
        T_LAST7 };
 _Static_assert(T_LAST10 < 0xE0, "kind numbers run into the items (T_ITEM)");   /* our kind numbers (Mm2Kind.type) */
-enum { MAXK = 1024, MAXF = 12288, MAXS = 131072, MAXT = 4096,   /* [E10] (were 512, 6144, 65536) */   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
-        MAXO = 128, MAXR = 48, MAXC = 28672, MAXID = 256, MAXV = 3584, MAXMATE = 48 };
+enum { MAXK = 1024, MAXF = 16384, MAXS = 196608, MAXT = 4096,   /* [E10] (were 512, 6144, 65536), [MM7] its castle (12288, 131072) */   /* [E9] (were 192, 2048: Endless Attack has 42 stages more) */
+        MAXO = 128, MAXR = 48, MAXC = 32512, MAXID = 256, MAXV = 3584, MAXMATE = 48 };
 /* w, h: the box both ways (MM6 has one, centred on the object; MM9 a hurt and an attack box with offsets): cy moves
  * the object from MM9's origin to the box's centre. free: frames (projectiles, effects) drawn from their own origin.
  * row[g]: the sprite colour row of colours 4g+1 .. 4g+3 (2 / 3: the room's, 1: MM6's own black / white / skin, | OWN:
@@ -936,7 +938,7 @@ static int place_tile(int s, int id)                     /* its number in the st
 static const uint8_t *placed_tile(int s, unsigned v)
 {
     const M4Layout *L = s_st[s].nvt2 ? mm6x9_layout(s) : NULL;
-    const int late = L && R(0x57) >= L->pages - 1;
+    const int late = L && (R(0x57) >= L->pages - 1 || (mm6_wily7h_guest() >= 0 && s != mm6x_x9_stage(mm6_crossover_current())));   /* (or his rematch in Wily 4) */
     const unsigned i = num_at(v);
     return v < 256 || i >= (late ? s_st[s].nvt2 : s_st[s].nvt) ? NULL : s_chr + (late ? s_st[s].vt2 : s_st[s].vt)[i] * 16;
 }
@@ -1243,7 +1245,7 @@ static int build_(int s)
     s_vpal = s_st[s].vpal;
     Mm2Stage *g = &s_st[s].def;
     static const char *const names[NST] = {"magma", "hornet", "galaxy", "tornado", "jewel", "splash", "plug", "concrete", "wily9-1", "wily9-2", "wily9-3", "wily9-4", "special9",
-        [MM6X_X9_MM7] = "burst7", "spring7", "freeze7", "slash7", "cloud7", "junk7", "turbo7", "shade7", [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5", "special10-1", "special10-2", "special10-3"};
+        [MM6X_X9_MM7] = "burst7", "spring7", "freeze7", "slash7", "cloud7", "junk7", "turbo7", "shade7", "wily7-1", "wily7-2", "wily7-3", "wily7-4", [MM6X_X9_MM10] = "blade", "pump", "chill", "commando", "sheep", "strike", "nitro", "solar", "wily10-1", "wily10-2", "wily10-3", "wily10-4", "wily10-5", "special10-1", "special10-2", "special10-3"};
     g->name = names[s] ? names[s] : is10(s) ? "endless10" : "endless9";   /* [E9] */
     uint32_t n;
     const uint8_t *w = part(F_WSC, (unsigned)s + 1, &n);
@@ -1298,7 +1300,7 @@ static int build_(int s)
             const int pl = s >= MM6X_X9_MM10 + 8 && k_type[t].set ? pal10(k_type[t].set, k_type[t].type == T_BOONE10 && (id & 255) > 4 ? ((id & 255) - 5) / 5 + 3 : w[16 + 12 * ty + 4]) : -1;
             if (pl >= 0 && pl != k_type[t].pal) s_st[s].vpal[t] = (uint8_t)(pl + 1);   /* [MM10] the castle's: other colours than in the Robot Master's stage */
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 || k_type[t].type == T_PRESS10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) return 0;
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 || k_type[t].type == T_PRESS10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) { if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %s not made\n", g->name, k_type[t].name); return 0; }
         }
         kadd(&on[page], t);
     }
@@ -1365,7 +1367,7 @@ static int build_(int s)
     for (int best = row_clashes(s, near, L->pages), go = 1; best && go;) {
         go = 0;
         for (int t = 0; t < NTYPE; ++t) {
-            if (kind_of[t] < 0 || is_ele(t) || is_boss(t) || (k_type[t].type >= T_MISSILE10 && k_type[t].type <= T_VENT10)) continue;   /* ([MM10] Solar Man's have theirs chosen) */
+            if (kind_of[t] < 0 || is_ele(t) || is_boss(t) || (k_type[t].type >= T_MISSILE10 && k_type[t].type <= T_VENT10) || k_type[t].type == T_W3_NED7 || k_type[t].type == T_W3_NEDM7) continue;   /* ([MM10] Solar Man's have theirs chosen; [MM7] Ned's: ned_colours7) */
             s_st[s].flip[t] ^= 1;
             int n2 = row_clashes(s, near, L->pages);
             if (n2 < best) { best = n2; go = 1; } else s_st[s].flip[t] ^= 1;

@@ -246,6 +246,8 @@ static inline unsigned mm6x_mm10_chr(int i) { return i >= 16 ? MM6X_END10_CHR * 
  * sprites (four pairs). A set of one each (MM6X_SET_MM7 + i). */
 #define MM6X_MM7_FIRST   189
 #define MM6X_MM7_STAGES  12
+#define MM6X_WILY7_FIRST (MM6X_MM7_FIRST + 8)   /* [MM7] its castle, Rockman 7 FC's wily1-wily4: 197-200 (mm6_wily7.h) */
+#define MM6X_WILY7_STAGES 4
 #define MM6X_MM7_RMS     8
 #define MM6X_X9_MM7      (MM6X_X9_MM10 + MM6X_MM10_STAGES)
 #define MM6X_MM7_BANKS   29u
@@ -321,6 +323,7 @@ static inline int mm6x_is_end10(int k) { return k >= MM6X_END10_FIRST && k < MM6
 static inline int mm6x_is_wily10(int k) { return k >= MM6X_WILY10_FIRST && k < MM6X_WILY10_FIRST + MM6X_WILY10_STAGES; }
 /* [MM10] the stage index of mm6_crossover9.c (MM9's and MM10's terrain): MM9 0-54 (mm6x_mm9_stage), MM10 55 up (63-67 its castle, 68-70 its special stages); else -1.
  * Only mm6_crossover.c and mm6_crossover9.c take it: the rest of MM9's modules take mm6x_mm9_stage, MM9's alone. */
+static inline int mm6x_is_wily7(int k) { return k >= MM6X_WILY7_FIRST && k < MM6X_WILY7_FIRST + MM6X_WILY7_STAGES; }
 static inline int mm6x_is_mm7(int k) { return k >= MM6X_MM7_FIRST && k < MM6X_MM7_FIRST + MM6X_MM7_STAGES; }   /* [MM7] (113 up) */
 static inline int mm6x_x9_stage(int k) { return mm6x_is_mm7(k) ? MM6X_X9_MM7 + k - MM6X_MM7_FIRST : mm6x_is_mm9(k) ? k - MM6X_MM9_FIRST : mm6x_is_mm10(k) ? MM6X_X9_MM10 + k - MM6X_MM10_FIRST : -1; }
 static inline int mm6x_is_x9(int k) { return mm6x_x9_stage(k) >= 0; }

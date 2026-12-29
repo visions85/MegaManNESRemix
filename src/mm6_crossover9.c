@@ -128,6 +128,27 @@ static Route k_route[NST] = {   /* (13 up, Endless Attack: end9_routes) */
             {11, 3}, {11, 4}, {12, 4}, {13, 4}, {11, 5}, {12, 5}, {12, 6}, {12, 7}, {13, 7}, {14, 7}, {15, 7}, {15, 6}, {15, 5}, {15, 4},
             {12, 3}, {13, 3}, {13, 2}, {14, 2}, {13, 1}, {14, 1}, {13, 0}, {14, 0}, {15, 0}, {15, 1}, {15, 2}, {16, 2}, {16, 3}, {16, 4},
             {17, 4}, {18, 4}, {19, 4}, {20, 4}}, 1ull << 0 | 1ull << 13 | 1ull << 14 | 1ull << 23 | 1ull << 27 | 1ull << 42, 8, {{14, 15}, {14, 28}, {15, 18}, {27, 41}, {30, 32}, {31, 33}, {32, 34}, {40, 41}}, .cpx = {1, 0}},
+    /* [MM7] Wily's castle, Wily 1 (wily1): right, up and right over the roof, down twice, right, up three rooms, right into Bass's room (22: a shutter on each side of it), right to
+     * the boss door. Restarts: scene 5 [Continue] and the corridor */
+    [MM7 + 8] = {1, 28, 25, 6, {21, 26}, {0}, {10, 13, 10},
+           {{0, 2}, {1, 2}, {2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {8, 2}, {8, 1}, {9, 1}, {10, 1}, {11, 1}, {11, 2},
+            {11, 3}, {12, 3}, {13, 3}, {14, 3}, {15, 3}, {15, 2}, {15, 1}, {15, 0}, {16, 0}, {17, 0}, {18, 0}, {19, 0}, {20, 0}, {21, 0}}, 1ull << 21 | 1ull << 22, .col = 7, .cpx = {7, 0}},
+    /* [MM7] Wily 2 (wily2): all the way up, a few screens to the right each time; (5, 7) is where Bass waits with Treble: one screen until he
+     * is gone, as there (4B5665, 4B6D86), and a room of its own here. (1, 11), solid rock, is left out */
+    [MM7 + 9] = {1, 24, 21, 9, {9, 22}, {0}, {12, 8, 13},
+           {{0, 12}, {1, 12}, {2, 12}, {2, 11}, {3, 11}, {3, 10}, {3, 9}, {4, 9}, {4, 8}, {4, 7}, {5, 7}, {6, 7}, {7, 7}, {7, 6},
+            {7, 5}, {8, 5}, {8, 4}, {8, 3}, {8, 2}, {9, 2}, {9, 1}, {9, 0}, {10, 0}, {11, 0}}, 1ull << 9 | 1ull << 10 | 1ull << 11 | 1ull << 14, .col = 7, .cpx = {7, 0}},
+    /* [MM7] Wily 3 (wily3): up, right, up, right, up, right to (8, 2), which has two ways: up and right to the disc's room (21-22) and down to the door hall (35), or down the flooded
+     * shaft, right into the crab's room (29) and up again; they meet at (11, 2) */
+    [MM7 + 10] = {1, 38, 35, 9, {17, 36}, {0}, {12, 9, 13},
+           {{0, 10}, {0, 9}, {0, 8}, {0, 7}, {1, 7}, {2, 7}, {3, 7}, {3, 6}, {3, 5}, {3, 4}, {4, 4}, {5, 4}, {5, 3}, {5, 2},
+            {6, 2}, {7, 2}, {8, 2}, {8, 1}, {8, 0}, {9, 0}, {10, 0}, {10, 1}, {11, 1}, {8, 3}, {8, 4}, {8, 5}, {8, 6}, {8, 7},
+            {9, 7}, {10, 7}, {10, 6}, {10, 5}, {10, 4}, {10, 3}, {10, 2}, {11, 2}, {12, 2}, {13, 2}}, 1ull << 3 | 1ull << 28 | 1ull << 34, 4, {{16, 17}, {16, 23}, {22, 35}, {34, 35}}, .col = 7, .cpx = {11, 0}},
+    /* [MM7] Wily 4 (wily4): down to the first capsule; the hall of the eight capsules (3), a room for each boss (4-11: Freeze, Slash, Junk, Cloud, Turbo, Spring, Shade, Burst); down to
+     * Wily's machine and capsule (15; the empty screen over it is left out). No doors: mm6_wily7h.c sends him through the capsules */
+    [MM7 + 11] = {1, 16, -1, 0, {3, 12}, {0}, {7, 10, 5},
+           {{0, 0}, {0, 1}, {0, 2}, {0, 4}, {1, 4}, {2, 4}, {1, 5}, {2, 5}, {0, 6}, {1, 6}, {1, 7}, {2, 7}, {4, 0}, {4, 1},
+            {4, 2}, {4, 4}}, 0, 3, {{12, 13}, {13, 14}, {14, 15}}, .loose = 3, .col = 7, .cpx = {7, 7}},
     /* Magma Man */
     [0] = {0xed402ea7u, 23, 20, 5, {11, 21}, {9, 16}, {10, 14, 9},
            {{1, 4}, {2, 4}, {3, 4}, {4, 4}, {4, 3}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {7, 3}, {7, 4}, {8, 4}, {9, 4},
@@ -563,7 +584,7 @@ int mm6x9_ntiles(int s) { return s_ntiles[s]; }
 const uint8_t *mm6x9_page_palette(int s, int page) { return s_pal[s][page]; }
 int mm6x9_row_free(int s, int page, int r) { return s_free[s][page] >> r & 1; }
 int mm6x9_row_own(int s, int page, int r) { return s_own[s][page] >> r & 1; }
-void mm6x9_lend_rows(int page, unsigned rows) { s_lent_page = page; s_lent = (uint8_t)rows; }
+void mm6x9_lend_rows(int page, unsigned rows) { s_lent_page = page; s_lent = (uint8_t)rows; }   /* (bit 4: the backdrop too, [MM7] Wily 4) */
 const uint8_t *mm6x9_palette(int s) { return s_pal[s][0]; }
 int mm6x9_grid(int s, int page, int *gx, int *gy)
 {
@@ -2026,11 +2047,11 @@ void mm6x9_frame(int k)
     page_colours(s, page, now);
     if (s >= MM7) tiles7(s, page);                       /* [MM7] */
     const int door = s >= MM7 && page + 1 < L->pages && L->section[page + 1] != L->section[page] && s_near[s][page] >> (page + 1) & 1 && R(0x0486) >= 0xE0;   /* ([MM7] a boss door: the room behind it scrolls in in its own colours) */
-    const unsigned left = (s_free[s][page] & ~(door ? s_own[s][page + 1] : 0u)) | (page == s_lent_page ? s_lent : 0u);   /* (rows lent to an object, [MM10] the fort: for a frame) */
+    const unsigned left = (s_free[s][page] & ~(door ? s_own[s][page + 1] : 0u)) | (page == s_lent_page ? s_lent : 0u) | (s >= MM7 ? stays7(s, page) : 0u);   /* (rows lent to an object, [MM10] the fort: for a frame) */
     s_lent_page = -1;
     for (int i = 0; i < 16; ++i)
-        if (!(left >> (i >> 2) & 1 && i & 3) && (R(0x0360 + i) & 0x3F) != now[i]) { W(0x0360 + i, now[i]); changed = 1; }
-    if (R(0x0370) != now[0]) { W(0x0370, now[0]); changed = 1; }   /* (the same place in the PPU) */
+        if (!(left >> (i >> 2) & 1 && (i & 3 || left & 16)) && (R(0x0360 + i) & 0x3F) != now[i]) { W(0x0360 + i, now[i]); changed = 1; }
+    if (!(left & 16) && R(0x0370) != now[0]) { W(0x0370, now[0]); changed = 1; }   /* (the same place in the PPU) */
     if (changed) s_due = 1;
     /* checkpoints: MM6 restarts at $0684 (0 = the stage start) */
     for (int cp = 0; cp < 2; ++cp)

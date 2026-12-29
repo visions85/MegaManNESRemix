@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""turbo_sheets.py IMAGE-DIR: image/twheel_3.bmp and twheel_a_3.bmp from Rockman 7 FC's twheel, twheel_a and twheel_part: the robot on its tyres in one
+"""turbo_sheets.py IMAGE-DIR: image/twheel_3.bmp, twheel_a_3.bmp and twheel_b_3.bmp from Rockman 7 FC's twheel, twheel_a, twheel_b and twheel_part: the robot on its tyres in one
 picture, as the demake draws it ($478D3C): cells of 32 x 80, in rows with 3, 2 and 1 tyres (the part's middle picture, 14 px apart), its pictures 0-2.
 firebar_i.bmp: the lower half (ice) of firebar."""
 import struct,sys
@@ -13,7 +13,7 @@ def wr(n,out,head):
     struct.pack_into('<I',hd,2,len(hd)+W*H); struct.pack_into('<ii',hd,18,W,H); struct.pack_into('<I',hd,34,W*H)
     open(D+n+'.bmp','wb').write(bytes(hd)+b''.join(bytes(r) for r in reversed(out)))
 _,_,fire,head=rd('firebar'); wr('firebar_i',fire[64:],head)
-for n in ('twheel','twheel_a'):
+for n in ('twheel','twheel_a','twheel_b'):
     w,h,px,head=rd(n); W,H=96,240; out=[bytearray([255])*W for _ in range(H)]
     for r in range(3):
         for c in range(3):

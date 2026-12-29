@@ -389,12 +389,10 @@ int mm6_en7x_melt(int x0, int y0, int x1, int y1)
         }
     return n;
 }
-static void fz_tick7(int k, int s)
+static void fz_shake7(void) { uint8_t *m = ram7(); if (m[FZ7_SHAKE]) { --m[FZ7_SHAKE]; W(SHAKE_Y, m[FZ7_SHAKE] >> 1 & 1); } }
+static void fz_shots7(void)                               /* his shots: a new one is out (Freeze Man leaps); what is hot melts the ice */
 {
-    uint8_t *m = ram7(); (void)s;
-    if (mm6_coop_leading()) return;
-    if (!room_time7()) { mm6_crossover_unswitch_group(k, FZ7_MELT); mm6_crossover_unswitch_group(k, FZ7_FLOOR); }   /* (as the demake's: a room begins anew) */
-    if (m[FZ7_SHAKE]) { --m[FZ7_SHAKE]; W(SHAKE_Y, m[FZ7_SHAKE] >> 1 & 1); }
+    uint8_t *m = ram7();
     int out = 0;
     for (int i = 1; i <= 7; ++i) {
         const int c = R(O_CLASS + i);
@@ -406,10 +404,18 @@ static void fz_tick7(int k, int s)
     }
     m[FZ7_FIRED] = (uint8_t)((out & ~m[FZ7_SHOTS]) != 0); m[FZ7_SHOTS] = (uint8_t)out;
 }
+static void fz_tick7(int k, int s)
+{
+    (void)s;
+    if (mm6_coop_leading()) return;
+    if (!room_time7()) { mm6_crossover_unswitch_group(k, FZ7_MELT); mm6_crossover_unswitch_group(k, FZ7_FLOOR); }   /* (as the demake's: a room begins anew) */
+    fz_shake7(); fz_shots7();
+}
+static void fz_duel7(int k, int s) { (void)k; (void)s; fz_shake7(); fz_shots7(); }
 #include "mm6_b7_freeze.h"
 /* His upper gallery's ladder up is at the left (TCameraSetterF2, 4A2E24): the picture stays there */
 static int fz_cam7(int s) { (void)s; return R(O_XPAGE) == 6 && R(0x57) == 6 && !R(0x56) && !R(O_YPAGE) && R(O_Y) < 96 ? -1 : 0; }
 #endif
 #ifdef E7_STAGES
-    [2] = {fz_tick7, NULL, .draw = fz_draw7, .intro = fz_intro7, .cam = fz_cam7},
+    [2] = {fz_tick7, NULL, .draw = fz_draw7, .intro = fz_intro7, .cam = fz_cam7, .duel = fz_duel7},
 #endif

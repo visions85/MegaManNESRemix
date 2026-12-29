@@ -9,6 +9,11 @@
 #include "mm6_e7_junk.h"
 #include "mm6_e7_turbo.h"
 #include "mm6_e7_shade.h"
+#include "mm6_e7_castle.h"
+#include "mm6_e7_wily1.h"
+#include "mm6_e7_wily2.h"
+#include "mm6_e7_wily3.h"
+#include "mm6_e7_wily4.h"
 #ifdef E7_SPAWN                                          /* (the first line that fits counts: a stage's own before what is every stage's) */
 #include "mm6_e7_shared.h"
 #endif

@@ -28,6 +28,7 @@ int mm6_enemies_door_top(int stage);
  * its sprite palettes 2-3 (6 colours, palette 2 then 3, without colour 0). */
 int mm6_enemies_unseen_wall(int stage, int x, int y);   /* a wall that is not drawn and only keeps him back: shots go through */
 int mm6_enemies_rises(uint16_t address);   /* co-op, at 3E:D5CD / D60E: the player in RAM flies up into the next room without a ladder */
+int mm6_enemies_stage_now(void);                 /* the stage whose kinds are on: a rematch: the Robot Master's own (mm6_crossover_current otherwise) */
 int mm6_enemies_boss_type(int stage);
 void mm6_enemies_boss_intro(void);   /* [H2] slot 8's intro: its boss's sprite bank and CHR now */
 /* MM6 type the boss slot holds for 31:9D43 even before the boss has an AI (MM1 stages:

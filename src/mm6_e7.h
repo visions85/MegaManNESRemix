@@ -393,7 +393,7 @@ static int num7(const char **p)                          /* a cell number with i
 static const uint8_t *list7(int i7, uint32_t *len)
 {
     enum { MOST = 160 };
-    static const char *const name[] = {"burst", "spring", "freeze", "slash", "cloud", "junk", "turbo", "shade"};
+    static const char *const name[] = {"burst", "spring", "freeze", "slash", "cloud", "junk", "turbo", "shade", "wily1", "wily2", "wily3", "wily4"};
     struct { uint32_t id; int x, y; } at[MOST];
     uint32_t id[96]; int n = 0, nid = 0;
     if (i7 < 0 || i7 >= (int)(sizeof name / sizeof name[0])) return NULL;
@@ -447,7 +447,7 @@ static const uint8_t *list7(int i7, uint32_t *len)
 }
 #endif
 #ifdef E7_CODE
-enum { BURST7 = MM6X_X9_MM7 };
+enum { BURST7 = MM6X_X9_MM7, WILY37 = BURST7 + 10 };   /* (Wily 3 has the crab, its room and the liquid once more: mm6_e7_wily3.h) */
 /* stage RAM. L7: the liquid's room (0 none), its y, bits 0-1 a quarter px, bit 7 it rises; P7 the purple; SW7: a player's own: he floats, his speed */
 enum { L7_ROOM, L7_Y, L7_SUB, P7_TIME, SW7_ON, SW7_V, SW7_VF, SW7_PUSH, SW7_END, R7_PAGE = SW7_END, R7_TIME, R7_TIMEH, CR7_SHUT };   /* R7: the frames since he came into the room with first page R7_PAGE - 1 */
 /* A stage's own memory, in every save state, all 0 at its start and at a restart: 0-47 the game's, 48-63 a player's own (the other's are there
@@ -466,6 +466,8 @@ static void own_swap7(void)
         *at = s_own7[i]; s_own7[i] = v;
     }
 }
+static int duel7(void) { return mm6_wily7h_guest() >= 0; }   /* a Robot Master is fought again in Wily 4: his stage's code runs, his room is another */
+static int last7(int s) { const M4Layout *L = mm6x9_layout(s); return duel7() || (L && R(O_XPAGE) == L->pages - 1); }   /* he is in stage s's Robot Master's room */
 static int room_time7(void) { return sram()[R7_TIME] | sram()[R7_TIMEH] << 8; }
 /* that hit (what lay in O_INBOX) was by Mega Man 7's weapon i: 0 Danger Wrap, 1 Wild Coil, 2 Freeze Cracker, 3 Slash Claw, 4 Thunder Bolt, 5 Junk Shield,
  * 6 Scorch Wheel, 7 Noise Crush. QA: MM6_E7_HIT=i: every hit is that one's */
@@ -477,12 +479,17 @@ static int hit7(int v, int i)
 }
 static int wrap7_hit(int v) { return hit7(v, 0); }
 enum { L7_REST = 192, L7_WAY = 112, HIS7 = 19 };
-static int crab_page7(int s) { return s == BURST7 ? 13 : -1; }
+static int crab_page7(int s) { return s == BURST7 ? 13 : s == WILY37 ? 29 : -1; }
 /* the rooms with the liquid that rises and falls ($4D0A5C: 8 and 12), + 1; the shaft over the crab's room is full */
 static int liquid_room7(int s, int p) { return s != BURST7 ? 0 : p >= 15 && p <= 17 ? 1 : p >= 23 && p <= 27 ? 2 : 0; }
-static int shaft7(int s, int p) { return s == BURST7 && (p == 13 || p == 14) && sram()[P7_TIME]; }
+static int shaft7(int s, int p)                          /* 1 full to its top; 2 the liquid ends at SHAFT7_TOP there ($4D118F: 792) */
+{
+    if (!sram()[P7_TIME]) return 0;
+    return s == BURST7 ? p == 13 || p == 14 : s != WILY37 || p < 29 || p > 33 ? 0 : p < 33 ? 1 : 2;
+}
+enum { SHAFT7_TOP = 792 - 3 * 224 + 16 };
 int mm6_e7_liquid(int s) { return s >= MM6X_X9_MM7 && sram()[L7_ROOM] ? sram()[L7_Y] : L7_REST; }
-int mm6_e7_purple(int s) { return s == BURST7 ? sram()[P7_TIME] : 0; }
+int mm6_e7_purple(int s) { return s == BURST7 || s == WILY37 ? sram()[P7_TIME] : 0; }
 /* $4D0AB0: 112 px up and down again without a rest, slower at both ends */
 static void liquid7_tick(int s)
 {
@@ -506,12 +513,12 @@ static void swim7_1(int k, int s)
     const int p = R(O_XPAGE), st = R(0x94), x = p << 8 | R(O_X), shaft = shaft7(s, p);
     if ((!shaft && !liquid_room7(s, p)) || !pl_alive() || R(O_TYPE) == 3 || st == 4) { m[SW7_ON] = 0; return; }   /* (3: the beam; 4: a ladder) */
     if (R(0x58) || R(O_YPAGE)) return;
-    const int top = shaft ? -64 : mm6_e7_liquid(s), y = R(O_Y) - HIS7;
+    const int top = shaft == 2 ? SHAFT7_TOP : shaft ? -64 : mm6_e7_liquid(s), y = R(O_Y) - HIS7;
     int v = (int16_t)(m[SW7_V] << 8 | m[SW7_VF]);
     if (!m[SW7_ON]) {
         if (y < top) return;
         m[SW7_ON] = 1; v = (int16_t)(R(O_VX) << 8 | R(O_VXSUB)) - 0x40;   /* (his y speed is there, the frame's gravity in it) */
-        if (!shaft) SFX7(waterin, 0x22);
+        if (shaft != 1) SFX7(waterin, 0x22);
     }
     if (st <= 2) { v = 0; if (y > top) W(O_Y, R(O_Y) - 1); }          /* off the floor */
     if (y <= top + 1 && v <= 0) {
@@ -526,7 +533,7 @@ static void swim7_1(int k, int s)
     m[SW7_V] = (uint8_t)(v >> 8); m[SW7_VF] = (uint8_t)v;
 }
 static int up_free7(int s);                              /* mm6_e7.h's end: a stage's own */
-static int up7(int s) { return !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && (shaft7(s, R(O_XPAGE)) || up_free7(s)); }
+static int up7(int s) { return !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && (shaft7(s, R(O_XPAGE)) == 1 || up_free7(s)); }
 static int up7_left(int s) { return !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && up_free7(s); }   /* (to an earlier page) */
 static int own_cam7(int s, int p) { return s == MM6X_X9_MM7 + 1 && p >= 17 && p <= 29 && p != 27; }   /* (mm6_e7_spring.h changes rooms between two pages: sp_room7) */
 /* The shutter into the crab's room ($4D6B79) and, once it is beaten, the spikes over it ($4D0F63) */
@@ -1086,6 +1093,8 @@ typedef struct {
     void (*sent)(int k, int s);                          /* the NMI has sent all it had: for what is drawn into the background */
     int (*cell)(int s, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);   /* what a cell of the map shows now, where that is not the map's: 1, 2 when nothing of it is in front of him, 0 as the map */
     void (*fire)(int s, int x, int y);                   /* a shot of fire is at x, y */
+    void (*duel)(int k, int s);                          /* its Robot Master is fought again in Wily 4: his room's rules, once a frame for the game ... */
+    void (*duel1)(int k, int s);                         /* ... and for each player (tick and each are not called there) */
 } Stage7;
 #define E7_CODE_OWN
 #include "mm6_e7_all.h"
@@ -1094,7 +1103,7 @@ static void burst_tick7(int k, int s) { liquid7_tick(s); crab_room7(k, s); }
 static void burst_each7(int k, int s) { swim7_1(k, s); burst_room7_1(k, s); }
 static void burst_sprites7(int k, int s) { (void)k; burst_draw7(s); }
 static const Stage7 k_stage7[MM6X_MM7_STAGES] = {
-    [0] = {burst_tick7, burst_each7, .draw = burst_sprites7, .intro = burst_intro7},
+    [0] = {burst_tick7, burst_each7, .draw = burst_sprites7, .intro = burst_intro7, .duel1 = burst_room7_1},
 #define E7_STAGES
 #include "mm6_e7_all.h"
 #undef E7_STAGES
@@ -1137,9 +1146,11 @@ int mm6_en9x_cell(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal)
     const int s = mm6x_x9_stage(k);
     return is7(s) && stage7(s)->cell ? stage7(s)->cell(s, page, x16, y16, t ? t : t_, pal ? pal : &pal_) : 0;
 }
-void mm6_en9x_fire(int x, int y) { const int s = mm6x_x9_stage(mm6_crossover_current()); if (is7(s) && stage7(s)->fire) stage7(s)->fire(s, x, y); }
+void mm6_en9x_fire(int x, int y) { const int s = mm6x_x9_stage(duel7() ? mm6_wily7h_guest() : mm6_crossover_current()); if (is7(s) && stage7(s)->fire) stage7(s)->fire(s, x, y); }
 static int e7_side(int k) { const int s = mm6x_x9_stage(k); return is7(s) && stage7(s)->side ? stage7(s)->side() : 0; }
-void mm6_en7x_late(int k) { const int s = mm6x_x9_stage(k); if (mm6_en9x_ready(k) && stage7(s)->late) stage7(s)->late(k, s); }
+void mm6_en7x_late(int k) { if (duel7()) k = mm6_wily7h_guest(); const int s = mm6x_x9_stage(k); if (mm6_en9x_ready(k) && stage7(s)->late) stage7(s)->late(k, s); }
+/* a rematch begins: nothing of the stage before, nor of the last fight, is left */
+void mm6_en7x_fresh(void) { memset(sram(), 0, EN_STAGE_RAM); memset(s_ram7, 0, sizeof s_ram7); memset(s_own7, 0, sizeof s_own7); }
 static void e7_draw(int k, int s) { if (stage7(s)->draw) stage7(s)->draw(k, s); }
 static void e7_tick(int k, int s)
 {
@@ -1160,5 +1171,10 @@ static void e7_tick(int k, int s)
     }
     if (stage7(s)->tick) stage7(s)->tick(k, s);
     if (stage7(s)->each) MM6_EACH_PLAYER (own_swap7(), stage7(s)->each(k, s), own_swap7());
+    if (!duel7()) return;
+    k = mm6_wily7h_guest(); s = mm6x_x9_stage(k);
+    if (!mm6_en9x_ready(k)) return;
+    if (stage7(s)->duel && !mm6_coop_leading()) stage7(s)->duel(k, s);
+    if (stage7(s)->duel1) MM6_EACH_PLAYER (own_swap7(), stage7(s)->duel1(k, s), own_swap7());
 }
 #endif

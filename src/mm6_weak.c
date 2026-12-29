@@ -188,6 +188,33 @@ static const Weak k_weak7[8] = {
 static int is_mm7(int stage) { return stage >= MM7_FIRST && stage < MM7_FIRST + (int)(sizeof k_weak7 / sizeof k_weak7[0]); }
 static int row9(int stage) { return stage == SPECIAL9 ? 8 : stage - MM9_FIRST; }
 
+/* [MM7] The bosses of its castle (C7_* in mm6_weak.h), the same idea: themed on what each is weak to in Rockman 7 FC (its classes' Damage), in k_dmg: {the lesser
+ * hit, the full one} of each MM7 weapon, 0 = it bounces off. `dmg` is at most the best of those. */
+static const struct { Weak w; uint8_t dmg7[8][2]; } k_castle7[C7_BOSSES] = {
+    /*                                                          Danger  Coil    Cracker Claw    Bolt    Junk    Wheel   Noise */
+    [C7_FORTE]   = {{{44,  8, 12, 28, 35, 0xA}, 3}, {{2, 2}, {1, 2}, {1, 2}, {1, 1}, {2, 2}, {1, 1}, {2, 2}, {2, 2}}},
+    [C7_GUTS]    = {{{43,  7, 16, 27, 36, 0xB}, 2}, {{0, 0}, {0, 0}, {0, 0}, {2, 2}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},   /* (his rock, sent back by Slash Claw or Noise Crush, takes 4: mm6_b7_guts.h) */
+    [C7_SUPER]   = {{{44,  3, 12, 30, 37, 0x9}, 2}, {{2, 2}, {1, 2}, {1, 2}, {1, 1}, {2, 2}, {1, 1}, {2, 2}, {2, 2}}},   /* (as Freeze Man; the Super Arm 4 there) */
+    [C7_KAME]    = {{{46,  8, 14, 26, 38, 0xA}, 3}, {{1, 1}, {2, 3}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},   /* (what bounces, bursts or runs along the ground; Wild Coil 3) */
+    [C7_NED]     = {{{43,  7, 16, 27, 36, 0xB}, 3}, {{0, 0}, {0, 0}, {0, 0}, {3, 3}, {0, 0}, {2, 2}, {0, 0}, {2, 4}}},   /* ($4BB3F8: the Slash Claw 3; blades) */
+    [C7_MACHINE] = {{{48,  7, 15, 26, 33, 0xC}, 2}, {{0, 0}, {0, 0}, {1, 1}, {0, 0}, {2, 2}, {0, 0}, {2, 2}, {0, 0}}},   /* (current and heat; as Junk Man's) */
+    [C7_CAPSULE] = {{{44,  5, 14, 26, 38, 0xA}, 2}, {{0, 0}, {1, 2}, {1, 1}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}},   /* (what jumps up to it; as Shade Man's) */
+};
+static const uint8_t k_full7[8] = {0, 3, 2, 0, 3, 0, 0, 4};   /* the power that is the full hit (mm6_wpn7.c) */
+int mm6_weak_castle7_pick(int boss, int g) { return boss >= 0 && boss < C7_BOSSES ? pick_of(&k_castle7[boss].w, g) : 0; }
+int mm6_weak_castle7_dmg(int boss, uint8_t v)
+{
+    const int w = v >> 4, k = mm6_weapons_selected();
+    if (boss < 0 || boss >= C7_BOSSES || !v || v == 0x20 || v == 0x30 || v == 0x40) return -1;
+    const Weak *b = &k_castle7[boss].w;
+    if (v == 0x14) return 2;
+    if (w == 1) return (v & 0x0F) >= 3 ? 3 : 1;          /* the buster, a full charge */
+    if (w == 0xE && game_of(k) == 7) { const int i = k - MM6_WEAPONS_MM7_FIRST; return k_castle7[boss].dmg7[i][(v & 0x0F) >= k_full7[i]]; }
+    if (w == 0xE) return pick_of(b, game_of(k)) == k ? b->dmg : 1;
+    if (w >= 5 && w <= 0xC && b->pick[5] == w) return b->dmg;
+    return w == 0x9 || w == 0xC ? 0 : 1;                 /* (Plant Barrier, Centaur Flash: as with the Robot Masters) */
+}
+
 int mm6_weak_hit(int stage, uint8_t v)
 {
     if (stage < 0 || (stage >= MM6_WEAK_MM6 && !is_mm9(stage) && !is_mm10(stage) && !is_mm7(stage))) return -1;
@@ -227,9 +254,8 @@ int mm6_weak_hit(int stage, uint8_t v)
             /* Junk   */ {{1, 1}, {1, 1}, {1, 1}, {2, 2}, {4, 4}, {1, 1}, {0, 0}, {1, 2}},
             /* Turbo  */ {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {0, 0}, {1, 1}, {0, 0}, {3, 6}},
             /* Shade  */ {{1, 1}, {3, 6}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {0, 0}}};
-        static const uint8_t k_full[8] = {0, 3, 2, 0, 3, 0, 0, 4};   /* the power that is the full hit (mm6_wpn7.c) */
         const int k = mm6_weapons_selected() - MM6_WEAPONS_MM7_FIRST;
-        return k_dmg7[stage - MM7_FIRST][k][(v & 0x0F) >= k_full[k]];
+        return k_dmg7[stage - MM7_FIRST][k][(v & 0x0F) >= k_full7[k]];
     }
     if (w == 0xE) {
         int k = mm6_weapons_selected(), g = game_of(k);

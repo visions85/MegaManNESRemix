@@ -79,7 +79,7 @@ static int slot(void) { int k = mm6_crossover_current(); return mm6x_is_wily9(k)
 static int slot10(void) { int k = mm6_crossover_current(); return mm6x_is_mm10(k) && !mm6x_is_wily10(k) && !mm6x_is_spec10(k) && !mm6x_is_end10(k) && mm6_intro10_ready(k - MM6X_MM10_FIRST) ? k - MM6X_MM10_FIRST : -1; }
 
 /* [MM7] likewise: its stage with a screen of its own (mm6_intro7.c) */
-static int slot7(void) { int k = mm6_crossover_current(); return mm6x_is_mm7(k) && mm6_intro7_ready(k - MM6X_MM7_FIRST) ? k - MM6X_MM7_FIRST : -1; }
+static int slot7(void) { int k = mm6_crossover_current(); return mm6x_is_mm7(k) && !mm6x_is_wily7(k) && mm6_intro7_ready(k - MM6X_MM7_FIRST) ? k - MM6X_MM7_FIRST : -1; }
 
 /* ---- the background: every line as MM9 scrolls it, then cut into tiles ----------------------------- */
 static int map_dot(const uint8_t *cell, int x, int y)

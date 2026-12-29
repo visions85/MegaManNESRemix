@@ -41,7 +41,7 @@ static uint8_t own7(int i7, uint8_t v)
 static int col7_of(int s, int p, int col)
 {
     const Route *r = &k_route[s];
-    if (s == MM7 + 4 && p == r->pages - 1 && col >= 8) col += 8;   /* Cloud Man's room is one and a half screens wide there: 8 cells out of the middle of its floor are left out */
+    if (((s == MM7 + 4 && p == r->pages - 1) || (s == MM7 + 11 && p == 7)) && col >= 8) col += 8;   /* Cloud Man's room is one and a half screens wide there: 8 cells out of the middle of its floor are left out (and in Wily 4) */
     return r->at[p].x * 16 + col;
 }
 enum { ANIM7_T = 10 };                                  /* frames a step of ChipAnim ($4CC9F4) */
@@ -61,8 +61,12 @@ static int wet7(const Rm7Map *m, int x, int y)          /* spikes and ladders ha
     }
     return 0;
 }
+/* Wily 2's and 3's belts, chips of the front map ($48F72D): 0.4 px a frame to the left and to the right */
+enum { BELT7_L = 0x4001, BELT7_R = 0x2001 };             /* (as MM10's: mm9_cell_type) */
 static uint16_t attr7(const Rm7Map *m, int x, int y)
 {
+    const int belt = m == mm6_rm7_map(9) ? 718 : m == mm6_rm7_map(10) ? 510 : -2, c = belt < 0 ? 0 : m->chip[1][y * m->w + x];
+    if (belt > 0 && (c == belt || c == belt + 1)) return c == belt ? BELT7_L : BELT7_R;
     switch (hit7(m, x, y)) {
     case RM7_AIR: return M9_AIR;
     case RM7_WATER: return M9_WATER;
@@ -283,10 +287,11 @@ static int parts7(int s)
                     if (i == n32) memcpy(c32[n32++], key, sizeof key);
                 }
             }
-            if (n32 > 256 || n16 + nsw > 252) break;
+            if (n32 > (s >= MM7 + 8 ? 248 : 256) || n16 + nsw > 252) break;   /* (Wily's castle: its gates and doors are a few blocks more there) */
             b = e + 1; t16 = n16; t32 = n32;
         }
         if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM7 stage %d part %d: pages %d to %d, %d 16x16 and %d switches, %d 32x32 blocks\n", s - MM7 + 1, part, a, b - 1, t16, nsw, t32);
+        if (b == a && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM7 stage %d: page %d has too many blocks (%d 16x16, %d switches, %d 32x32)\n", s - MM7 + 1, a, n16, nsw, n32);
         if (b == a || (b < L->pages && part == M4_MAX_PARTS - 1)) return 0;
         if (b < L->pages) L->split[part++] = b;
         a = b;
@@ -295,6 +300,43 @@ static int parts7(int s)
 }
 enum { ROWS7 = 32 };                                     /* a page's cells as they are (rows 0-15) and as they become (16-31) */
 static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t (*pal9)[ROWS7][16], const Pal7 *pal, uint8_t (*slot)[ROWS7][16][4]);
+/* Two rooms that need more than four palettes between them: while the picture goes up or down from the one (from) to the other (to), a row they do not agree on has the colours of
+ * the one that would look worse in the other's. Bit r: the old room's stay in row r until the picture stands */
+static uint8_t s_stay7[MM6X_MM7_STAGES][M4_MAX_PAGES][M4_MAX_PAGES];   /* [to][from] */
+static uint16_t s_often7c[M4_MAX_PAGES][256][4];         /* how many pixels of a cell have colour 0-3 of its palette */
+static void stay7(int s, int pages, const uint64_t near_[M4_MAX_PAGES])
+{
+    static uint32_t n[M4_MAX_PAGES][4][4];
+    memset(n, 0, sizeof n); memset(s_stay7[s - MM7], 0, sizeof s_stay7[0]);
+    for (int p = 0; p < pages; ++p) for (int c = 16; c < 240; ++c) for (int i = 1; i < 4; ++i) n[p][s_cell[s][p][c >> 4][c & 15].pal & 3][i] += s_often7c[p][c][i];
+    for (int to = 0; to < pages; ++to) for (int from = 0; from < pages; ++from) {
+        if (to == from || !(near_[to] >> from & 1)) continue;
+        for (int r = 0; r < 4; ++r) {
+            uint64_t worse[2] = {0, 0};                  /* the old room in the new one's colours, the new one in the old one's */
+            if (!(s_own[s][to] & s_own[s][from] & 1 << r)) continue;
+            for (int i = 1; i < 4; ++i) {
+                const unsigned d = apart7c(s_pal[s][from][r * 4 + i], s_pal[s][to][r * 4 + i]);
+                worse[0] += (uint64_t)n[from][r][i] * d; worse[1] += (uint64_t)n[to][r][i] * d;
+            }
+            if (worse[1] < worse[0]) s_stay7[s - MM7][to][from] |= (uint8_t)(1 << r);
+            if (worse[0] && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM7 stage %d: from page %d to %d row %d: %u or %u\n", s - MM7 + 1, from, to, r, (unsigned)(worse[0] >> 8), (unsigned)(worse[1] >> 8));
+        }
+    }
+}
+/* the rows (bits) that keep what they have now: that is an old room's (nothing else says which room he comes from) */
+static unsigned stays7(int s, int page)
+{
+    unsigned rows = 0;
+    if (!R(0x58)) return 0;
+    for (int from = 0; from < s_lay[s].pages; ++from)
+        for (int r = 0; r < 4; ++r) {
+            if (!(s_stay7[s - MM7][page][from] >> r & 1)) continue;
+            int same = 1;
+            for (int i = 1; i < 4; ++i) same &= (R(0x0360 + r * 4 + i) & 0x3F) == s_pal[s][from][r * 4 + i];
+            rows |= (unsigned)same << r;
+        }
+    return rows;
+}
 static int build_stage7(int s)
 {
     static uint8_t done[MM6X_MM7_STAGES];                /* (asked again whenever another game's files are named) */
@@ -316,6 +358,7 @@ static int build_stage7(int s)
     if (s_liquid7w < 96 || s_liquid7h < 16) s_liquid7 = NULL;
     if (!m || !build_layout(s)) return nofit(s, __LINE__);
     if (i7 == 1 && !sp_dress7((Rm7Map *)m)) return nofit(s, __LINE__);   /* (Spring Man's coils at rest are background: mm6_e7_spring.h) */
+    if (i7 == 9 && !w2_dress7((Rm7Map *)m)) return nofit(s, __LINE__);   /* (mm6_e7_wily2.h) */
     for (int n = 0; n < NCYC7; ++n) if (k_cycle7[n].i7 == i7 && !mm6_rm7_cycle(k_cycle7[n].name, &s_cyc7[n])) return nofit(s, __LINE__);
     forget7();
     memset(s_chr[s], 0, sizeof s_chr[s]);
@@ -429,6 +472,8 @@ static int build_stage7(int s)
             s_who7 = 0;
             PAL7(mine);
             const uint8_t who = s_who7;
+            if (y < 16) memset(s_often7c[p][c], 0, sizeof s_often7c[p][c]);
+            if (y < 16 && q != 0xFF && !wet) for (int j = 0; j < 256; ++j) ++s_often7c[p][c][like7(&pal[q], px[0][j >> 4][j & 15], NULL) & 3];
             if (y < 16) s_cell[s][p][y][x].attr = (uint16_t)(((s_attr7 >= 0 ? s_attr7 : attr7(m, cx, cy)) & ~(rises7(s, p) ? M9_WATER : 0)) | (i7 ? front7(m, cx, cy) : 0));   /* (where it rises: mm6_e7.h) */
             for (int t = 0; t < 4; ++t) {
                 static Tile7 a;
@@ -489,12 +534,13 @@ static int build_stage7(int s)
             if (nalts[i7] == (int)(sizeof alts[0] / sizeof alts[0][0])) return nofit(s, __LINE__);
             alts[i7][nalts[i7]++] = *a;
         }
+    stay7(s, r->pages, near_);
     for (int k = 0; k < T7_SLOTS; ++k) {                 /* (what the stage starts with: tiles7 looks after the rest) */
         const int t = s_slot7[i7][16][k];
         if (t >= 0) memcpy(s_chr[s] + k * 16, s_t7[i7][t].px[0], 16);
     }
     if (!parts7(s)) return nofit(s, __LINE__);
-    if (!i7) mm6_rm7_cycle("yakueki", &s_turn7);
+    if (!i7 || i7 == 10) mm6_rm7_cycle("yakueki", &s_turn7);
     if (getenv("MM6X_LAYOUT")) {
         fprintf(stderr, "[crossover] MM7 stage %d: %d pages, %d tiles, %d palettes\n", i7 + 1, r->pages, s_nt7[i7], npal);
         for (int p = 0; p < r->pages; ++p) {
@@ -551,7 +597,10 @@ static int turn7_at(int s, int at, int p)
 {
     return (!(at & 31) || (big7(s, at >> 5) && big7(s, p))) && p > at >> 5 && (s_near[s][at >> 5] >> p & 1) && s_lay[s].section[p] != s_lay[s].section[at >> 5];
 }
-/* the tiles on it: their number */
+/* Tiles that share a slot though both can be on the screen (Wily's castle): only while rooms change, and then the one of the room the camera is
+ * in shows in both. So neither room has to do with fewer tiles for good. The number of the first of them. */
+static int16_t s_cls7[T7_MAX];
+/* the tiles on it (those that share a slot are one): their number */
 static int seen7(int s, int pages, int16_t (*id)[ROWS7][16][4], int at, int other, uint8_t *on)
 {
     int n = 0;
@@ -562,10 +611,133 @@ static int seen7(int s, int pages, int16_t (*id)[ROWS7][16][4], int at, int othe
         if (col < 0) continue;
         for (int r = 0; r < 2 * ROWS7; ++r) {
             const int t = id[col >> 5][r >> 1][col >> 1 & 15][(r & 1) << 1 | (col & 1)];
-            if (t >= 0) { n += !on[t]; on[t] = 1; }
+            if (t >= 0) { n += !on[s_cls7[t]]; on[s_cls7[t]] = 1; }
         }
     }
     return n;
+}
+/* (Wily's castle) Tile a becomes b for good: how much that is seen, by what the tiles looked like before anything was merged and by how often they are there */
+static int16_t s_with7[T7_MAX];                          /* the next one that became the same, -1 */
+static int s_often7[T7_MAX];
+static int cost7(int i7, int a, int b, const uint16_t *uses, const Pal7 *pal, int32_t *apart, int most)
+{
+    const int nt = s_nt7[i7];
+    int64_t d = 0;
+    for (int m = a; m >= 0 && d < most; m = s_with7[m]) {
+        int32_t *const e = &apart[m * nt + b];
+        if (*e < 0) *e = apart7(&s_t7[i7][m], &s_t7[i7][b], uses[m] | 1u << 16, pal, 1 << 24);
+        d += (int64_t)*e * (8 + (s_often7[m] < 24 ? s_often7[m] : 24)) / 8;
+    }
+    return d < most ? (int)d : most;
+}
+static void join7(int a, int b) { int m = b; while (s_with7[m] >= 0) m = s_with7[m]; s_with7[m] = (int16_t)a; }
+/* Where rooms change and both have more than 256: the most alike of the one and the other, never seen together otherwise, share a slot */
+static int share7(int s, int pages, int16_t (*id)[ROWS7][16][4], const uint16_t *uses, const Pal7 *pal, int32_t *apart)
+{
+    enum { WORDS = POS7 / 64 };
+    const int i7 = s - MM7, n = pages * 32, nt = s_nt7[i7];
+    static uint64_t col[T7_MAX][WORDS], by[T7_MAX][WORDS];   /* the columns with a tile (or one that shares its slot), and those on the screen with them in a room */
+    static uint8_t on[T7_MAX], in[2][T7_MAX];
+    static int16_t next[T7_MAX];                         /* the next one with its slot, -1 */
+    enum { FOR_GOOD = 32 };                               /* how much more a difference counts that stays */
+    int shared = 0, worst = 0, peak = 0, fewer = 0, most = 0;
+    memset(col, 0, sizeof col); memset(by, 0, sizeof by); memset(next, -1, sizeof next);
+    for (int c = 0; c < n; ++c) for (int r = 0; r < 2 * ROWS7; ++r) {
+        const int t = id[c >> 5][r >> 1][c >> 1 & 15][(r & 1) << 1 | (c & 1)];
+        if (t <= 0 || col[t][c >> 6] >> (c & 63) & 1) continue;
+        col[t][c >> 6] |= 1ull << (c & 63);
+        for (int q = c - VIEW7 + 1; q < c + VIEW7; ++q) if (q >= 0 && q < n && s_lay[s].section[q >> 5] == s_lay[s].section[c >> 5]) by[t][q >> 6] |= 1ull << (q & 63);
+    }
+    for (int at = 0; at < n; at += 32) for (int p = 0; p < pages; ++p) {
+        if (!turn7_at(s, at, p)) continue;
+        for (int have; (have = seen7(s, pages, id, at, p, on)) > T7_SLOTS; ) {
+            int from = 0, to = 0, least = 1 << 24;
+            memset(in, 0, sizeof in);
+            for (int i = 0; i < 64; ++i) for (int r = 0; r < 2 * ROWS7; ++r) {
+                const int c = (i < 32 ? at : p * 32) + (i & 31), t = id[c >> 5][r >> 1][c >> 1 & 15][(r & 1) << 1 | (c & 1)];
+                if (t > 0) in[i >> 5][s_cls7[t]] = 1;
+            }
+            for (int a = 1; a < nt; ++a) for (int b = 1; in[0][a] && !in[1][a] && b < nt; ++b) {
+                uint64_t both = 0;
+                int d = 0;
+                if (!in[1][b] || in[0][b] || !s_t7[i7][a].n || !s_t7[i7][b].n) continue;
+                for (int w = 0; w < WORDS; ++w) both |= col[a][w] & by[b][w];
+                if (both) continue;
+                for (int x = a; x >= 0 && d < least; x = next[x]) for (int y = b; y >= 0 && d < least; y = next[y]) {   /* (as far as the two least alike) */
+                    int32_t *const e = &apart[x * nt + y], *const f = &apart[y * nt + x];
+                    if (*e < 0) *e = apart7(&s_t7[i7][x], &s_t7[i7][y], uses[x] | 1u << 16, pal, 1 << 24);
+                    if (*f < 0) *f = apart7(&s_t7[i7][y], &s_t7[i7][x], uses[y] | 1u << 16, pal, 1 << 24);
+                    if (*e > d) d = *e;
+                    if (*f > d) d = *f;
+                }
+                if (d < least) { least = d; from = a; to = b; }
+            }
+            /* .. or two of them become one for good, where that is hardly seen */
+            int one = 0, two = 0, close = least / FOR_GOOD;
+            for (int a = 1; a < nt; ++a) for (int b = 1; on[s_cls7[a]] && s_cls7[a] == a && next[a] < 0 && s_t7[i7][a].n == 1 && b < nt; ++b) {
+                if (a == b || !on[b] || s_cls7[b] != b || next[b] >= 0 || s_t7[i7][b].n != 1 || !(in[0][a] | in[1][a]) || !(in[0][b] | in[1][b])) continue;
+                const int d = cost7(i7, a, b, uses, pal, apart, close);
+                if (d < close) { close = d; one = a; two = b; }
+            }
+            if (one) {
+                for (int i = 0; i < pages * ROWS7 * 64; ++i) { int16_t *t = &id[i / (ROWS7 * 64)][i >> 6 & (ROWS7 - 1)][i >> 2 & 15][i & 3]; if (*t == one) *t = (int16_t)two; }
+                join7(one, two);
+                for (int w = 0; w < WORDS; ++w) { col[two][w] |= col[one][w]; by[two][w] |= by[one][w]; }
+                ++fewer; if (close > most) most = close;
+                continue;
+            }
+            if (!from) return 0;
+            int last = from;
+            for (int x = from; x >= 0; x = next[x]) { s_cls7[x] = (int16_t)to; last = x; }
+            next[last] = next[to]; next[to] = (int16_t)from;
+            for (int w = 0; w < WORDS; ++w) { col[to][w] |= col[from][w]; by[to][w] |= by[from][w]; }
+            ++shared;
+            if (least > worst) worst = least;
+            if (have > peak) peak = have;
+        }
+    }
+    if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM7 stage %d: %d tiles share a slot while rooms change (at most %d on the screen; the least alike %d apart), %d more merged (%d apart)\n", i7 + 1, shared, peak, worst, fewer, most);
+    return 1;
+}
+/* A page and those it changes to have more 16x16 blocks than MM6 has numbers for (Wily's castle): the most alike of them become one, on these pages */
+static void blocks7(int s, int pages, int16_t (*id)[ROWS7][16][4], uint8_t (*pal9)[ROWS7][16], const Pal7 *pal, const uint16_t *uses, int32_t *apart)
+{
+    enum { MOST = 240, ALL = 1024 };
+    typedef struct { int16_t t[4]; uint8_t pal; uint16_t attr; } Block;
+    static Block b[ALL];
+    const int i7 = s - MM7, nt = s_nt7[i7];
+    int fewer = 0, most = 0;
+    for (int p = 0; p < pages; ++p) for (;;) {
+        int n = 0, one = -1, two = -1, least = 1 << 24;
+#define EACH7(q, c) for (int q = 0; q < pages; ++q) if (mm6x9_beside(s, q, p, p + 1)) for (int c = 0; c < 256; ++c)
+#define SAME7(e, q, c) (!memcmp((e).t, id[q][(c) >> 4][(c) & 15], sizeof (e).t) && (e).pal == pal9[q][(c) >> 4][(c) & 15] && (e).attr == s_cell[s][q][(c) >> 4][(c) & 15].attr)
+        EACH7(q, c) {
+            int i = 0;
+            while (i < n && !SAME7(b[i], q, c)) ++i;
+            if (i < n || n == ALL) continue;
+            memcpy(b[n].t, id[q][c >> 4][c & 15], sizeof b[n].t); b[n].pal = pal9[q][c >> 4][c & 15]; b[n++].attr = s_cell[s][q][c >> 4][c & 15].attr;
+        }
+        if (n <= MOST) break;
+        for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) {
+            int d = 0;
+            if (i == j || b[i].pal != b[j].pal || b[i].attr != b[j].attr) continue;
+            for (int k = 0; k < 4 && d < least; ++k) {
+                const int x = b[i].t[k], y = b[j].t[k];
+                if (x == y) continue;
+                if (x < 0 || y < 0 || s_t7[i7][x].n != 1 || s_t7[i7][y].n != 1) { d = 1 << 24; break; }
+                int32_t *const e = &apart[x * nt + y];
+                if (*e < 0) *e = apart7(&s_t7[i7][x], &s_t7[i7][y], uses[x] | 1u << 16, pal, 1 << 24);
+                d += *e;
+            }
+            if (d < least) { least = d; one = i; two = j; }
+        }
+        if (one < 0) break;
+        EACH7(q, c) if (SAME7(b[one], q, c)) memcpy(id[q][c >> 4][c & 15], b[two].t, sizeof b[two].t);
+        ++fewer; if (least > most) most = least;
+#undef EACH7
+#undef SAME7
+    }
+    if (fewer && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM7 stage %d: %d 16x16 blocks merged (the least alike %d apart)\n", i7 + 1, fewer, most);
 }
 static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t (*pal9)[ROWS7][16], const Pal7 *pal, uint8_t (*slot)[ROWS7][16][4])
 {
@@ -582,18 +754,27 @@ static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t 
     memset(uses, 0, sizeof uses);
     for (int p = 0; p < pages; ++p) for (int c = 0; c < ROWS7 * 16; ++c) for (int t = 0; t < 4; ++t)
         if (id[p][c >> 4][c & 15][t] >= 0) { uses[id[p][c >> 4][c & 15][t]] |= (uint16_t)(pal9[p][c >> 4][c & 15] == 0xFF ? 0 : 1u << pal9[p][c >> 4][c & 15]); ++often[id[p][c >> 4][c & 15][t]]; }
+    for (int t = 0; t < T7_MAX; ++t) s_cls7[t] = (int16_t)t;
+    memset(s_with7, -1, sizeof s_with7); memcpy(s_often7, often, sizeof s_often7);
+    if (i7 >= 8) blocks7(s, pages, id, pal9, pal, uses, apart);
     for (int at = 0; at < n; ++at) for (int p = -1; p < pages; ++p) {
-        if (p >= 0 && !turn7_at(s, at, p)) continue;
+        if (p >= 0 && (i7 >= 8 || !turn7_at(s, at, p))) continue;
         for (int have; (have = seen7(s, pages, id, at, p, on)) > MOST; ++merged) {
             int from = 0, to = 0, least = 1 << 24;
             for (int a = 1; a < s_nt7[i7]; ++a) for (int b = 1; on[a] && s_t7[i7][a].n == 1 && b < s_nt7[i7]; ++b) {
                 if (a == b || !on[b] || s_t7[i7][b].n != 1) continue;
+                if (i7 >= 8) {
+                    const int d = cost7(i7, a, b, uses, pal, apart, least);
+                    if (d < least) { least = d; from = a; to = b; }
+                    continue;
+                }
                 int32_t *const d_ = &apart[a * s_nt7[i7] + b];
                 if (*d_ < 0) *d_ = apart7(&s_t7[i7][a], &s_t7[i7][b], uses[a] | (i7 ? 1u << 16 : 0), pal, 1 << 24);
                 const int d = i7 == 1 ? *d_ * (often[a] > 200 ? 8 : often[a] > 24 ? 5 : 1) : *d_;
                 if (d < least) { least = d; from = a; to = b; }
             }
             if (!from) { free(apart); return 0; }
+            if (i7 >= 8) join7(from, to);
             for (int i = 0; i < pages * ROWS7 * 64; ++i) { int16_t *t = &id[i / (ROWS7 * 64)][i >> 6 & (ROWS7 - 1)][i >> 2 & 15][i & 3]; if (*t == from) *t = (int16_t)to; }
             if (uses[to] != (uses[to] | uses[from])) for (int b = 0; b < s_nt7[i7]; ++b) apart[to * s_nt7[i7] + b] = -1;
             uses[to] |= uses[from]; often[to] += often[from];
@@ -601,6 +782,7 @@ static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t 
             if (have > peak) peak = have;
         }
     }
+    if (i7 >= 8 && !share7(s, pages, id, uses, pal, apart)) { free(apart); return 0; }
     free(apart);
     /* the uses of a tile that can be on the screen together are one, with one slot */
     static struct { int16_t tile; uint64_t at[WORDS]; } use[T7_MAX * 2];
@@ -612,7 +794,7 @@ static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t 
     for (int a = 0; a < n; ++a) for (int b = 0; b < n; ++b) if (with7(s, a, b)) view[a][b >> 6] |= 1ull << (b & 63);
     memset(use, 0, sizeof use[0]); of[0] = 0; nuse = 1;  /* (the empty tile: slot 0 everywhere) */
     for (int c = 0; c < n; ++c) for (int r = 0; r < 2 * ROWS7; ++r) {
-        const int t = id[c >> 5][r >> 1][c >> 1 & 15][(r & 1) << 1 | (c & 1)];
+        const int own = id[c >> 5][r >> 1][c >> 1 & 15][(r & 1) << 1 | (c & 1)], t = own < 0 ? own : s_cls7[own];
         int mine = -1;
         if (t < 0) continue;
         for (int u = nuse - 1; t && u >= 0; --u) {
@@ -704,12 +886,16 @@ again:
     static int far_[POS7][T7_SLOTS];
     memset(s_own7[i7], 0, sizeof s_own7[i7]);
     for (int c = 0; c < n; ++c) for (int k = 0; k < T7_SLOTS; ++k) { s_slot7[i7][c][k] = (int16_t)(k ? -1 : 0); far_[c][k] = k ? 1 << 20 : 0; }
-    for (int u = 1; u < nuse; ++u) for (int a = 0; use[u].tile >= 0 && a < n; ++a) {
-        if (!(use[u].at[a >> 6] >> (a & 63) & 1)) continue;
+    for (int a = 0; a < n; ++a) for (int r = 0; r < 2 * ROWS7; ++r) {   /* (the tile of its class that a column has) */
+        const int t = id[a >> 5][r >> 1][a >> 1 & 15][(r & 1) << 1 | (a & 1)];
+        int u = 1;
+        if (t <= 0) continue;
+        while (u < nuse && (use[u].tile != s_cls7[t] || !(use[u].at[a >> 6] >> (a & 63) & 1))) ++u;
+        if (u == nuse) return 0;
         s_own7[i7][a][of[u] >> 6] |= 1ull << (of[u] & 63);
         for (int c = 0; c < n; ++c) {                    /* the nearest: in the room, over the way up or down, elsewhere */
             const int d = s_lay[s].section[a >> 5] == s_lay[s].section[c >> 5] ? abs(a - c) : 64 + abs(a - c);
-            if (d < far_[c][of[u]]) { far_[c][of[u]] = d; s_slot7[i7][c][of[u]] = use[u].tile; }
+            if (d < far_[c][of[u]]) { far_[c][of[u]] = d; s_slot7[i7][c][of[u]] = (int16_t)t; }
         }
     }
     for (int i = 0; i < pages * ROWS7 * 64; ++i) {
@@ -815,7 +1001,7 @@ int mm6x7_lent(void) { return s_lent7.s != 0; }
 /* Burst Man's crab beaten: the orange liquid of its room and the shaft turns purple once (pc/yakueki.pc, rm7fc.exe $4D0F63) */
 static void turn7(int s, int page, uint8_t out[16])
 {
-    const int at = s == MM7 && (page == 13 || page == 14) ? mm6_e7_purple(s) : 0;
+    const int at = (s == MM7 && (page == 13 || page == 14)) || (s == MM7 + 10 && page >= 29 && page <= 33) ? mm6_e7_purple(s) : 0;   /* (and Wily 3's) */
     if (at <= 0 || !s_turn7.rows) return;
     int f = at * s_turn7.n / s_turn7.frames;
     if (f >= s_turn7.n) f = s_turn7.n - 1;

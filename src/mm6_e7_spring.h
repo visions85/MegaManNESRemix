@@ -248,6 +248,7 @@ static void sp_touch7(int k)                             /* one player's frame, 
         en_push_player(k, push * 32); push -= push > 0 ? 1 : -1;
         en_player_pos(&h.x, &h.y);
     }
+    if (duel7()) { *own = (uint8_t)push; return; }       /* (Wily 4: no coils in the walls) */
     static const int8_t ys[3][3] = {{-10, 1, 11}, {-16, -4, 5}, {-4, 3, 11}};
     const int8_t *y3 = ys[h.air ? 1 : h.slide ? 2 : 0];
     for (int i = 0; i < 3 && !dir; ++i) {                /* its sides ($4AB2E0, $4AB224) */
@@ -514,5 +515,5 @@ static void sp_tick7(int k, int s)
 static void sp_each7(int k, int s) { (void)s; sp_touch7(k); }
 #endif
 #ifdef E7_STAGES
-    [1] = {.tick = sp_tick7, .each = sp_each7, .up = sp_up7, .glow = sp_glow7, .draw = sp_draw7, .intro = sp_intro7},
+    [1] = {.tick = sp_tick7, .each = sp_each7, .up = sp_up7, .glow = sp_glow7, .draw = sp_draw7, .intro = sp_intro7, .duel1 = sp_each7},
 #endif

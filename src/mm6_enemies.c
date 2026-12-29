@@ -77,6 +77,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mm6_end10.h"
 #include "mm6_endnes.h"
 #include "mm6_wily9h.h"
+#include "mm6_wily7.h"
 #include "mm6_wily10.h"   /* [MM10] */
 #include "mm6_enemies3x.h"
 #include "mm6_enemies4x.h"
@@ -870,14 +871,16 @@ static int stage_now(void)
     if (g < 0) g = mm6_wily4h_guest();                    /* [H4] MM4 Wily 3's refight arenas */
     if (g < 0) g = mm6_wily9h_guest();                    /* [MM9] Wily 4's rematches */
     if (g < 0) g = mm6_wily10h_guest();                   /* [MM10] likewise */
+    if (g < 0) g = mm6_wily7h_guest();                    /* [MM7] likewise */
     if (g < 0) g = mm6_end9_guest();                      /* [E9] Endless Attack's arenas */
     if (g < 0) g = mm6_end10_guest();                     /* [E10] */
     if (g >= 0 && g < NSTAGES && s_have[g]) return g;
     return k >= 0 && k < NSTAGES && s_have[k] ? k : -1;
 }
+int mm6_enemies_stage_now(void) { const int k = stage_now(); return k < 0 ? mm6_crossover_current() : k; }
 /* the page whose room the camera shows ([H2] the refight arena: its Robot Master's boss room) */
 static int page_now(void) { return mm6_wily2_guest() >= 0 ? mm6_wily2_guest_page() : mm6_wily3h_guest() >= 0 ? mm6_wily3h_guest_page() :
-                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : mm6_wily10h_guest() >= 0 ? mm6_wily10h_guest_page() : mm6_end9_guest() >= 0 ? mm6_end9_guest_page() : mm6_end10_guest() >= 0 ? mm6_end10_guest_page() : R(0x57); }   /* [H4] */
+                                   mm6_wily4h_guest() >= 0 ? mm6_wily4h_guest_page() : mm6_wily9h_guest() >= 0 ? mm6_wily9h_guest_page() : mm6_wily10h_guest() >= 0 ? mm6_wily10h_guest_page() : mm6_wily7h_guest() >= 0 ? mm6_wily7h_guest_page() : mm6_end9_guest() >= 0 ? mm6_end9_guest_page() : mm6_end10_guest() >= 0 ? mm6_end10_guest_page() : R(0x57); }   /* [H4] */
 static int room_of(int stage, int page)
 {
     const Mm2Stage *g = stage_def(stage);
@@ -2568,7 +2571,7 @@ static int on_sent9(uint16_t addr)
 {
     (void)addr;
     const int stage = stage_now();
-    if (mm6x_is_mm7(stage) && !cyc_mod_isolated()) mm6_en9x_sent(stage);
+    if (mm6x_is_mm7(stage) && !cyc_mod_isolated()) mm6_en9x_sent(mm6_crossover_current());
     return 0;
 }
 /* 3E:C5F6 (wait A frames) from MM6's bar fill (3F:EF3F `LDA #$04 / JSR C5F6`, 28 steps):

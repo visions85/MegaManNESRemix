@@ -56,6 +56,7 @@ void b2w_lock_register(void);           /* [M] mm6_boss2w.c: the fortress bosses
 #include "mm6_wily4.h"
 #include "mm6_wily1.h"
 #include "mm6_wily9.h"
+#include "mm6_wily7.h"
 #include "mm6_wily10.h"   /* [MM10] */
 #include "mm6_spec10.h"
 #include "mm6_end9.h"   /* [MM9] */
@@ -244,6 +245,7 @@ void mm6_crossover_frame(uint32_t frame)
     mm6_wily9_frame();                                  /* [MM9] its castle: clears, QA */
     mm6_spec10_frame();
     mm6_wily10_frame();                                 /* [MM10] likewise */
+    mm6_wily7_frame();                                  /* [MM7] likewise */
     mm6_megal_frame();                                  /* [MG] */
     mm6_endnes_frame();                                 /* [EN] MM1-6's */
     mm6_end10_frame();                                  /* [E10] MM10's */
@@ -592,7 +594,7 @@ static int sw_find(int k, int page, int x16, int y16)
 }
 /* MM6's bit order (3E:DB94 / 3E:DAC2, mask table 3E:DFB1 = 01 02 .. 80): bit (id & 7) */
 static int sw_on(uint8_t id) { return (cyc_mod_peek((uint16_t)(0x0340 + (id >> 3))) >> (id & 7)) & 1; }
-/* Stage k's map has belts: [MM5] Napalm, Dark Man 2, Wily 1, 2; [MM10] Solar, Wily 2, Enker, Ballade, Endless Attack. (Not Metal Man's: METAL) */
+/* Stage k's map has belts: [MM5] Napalm, Dark Man 2, Wily 1, 2; [MM10] Solar, Wily 2, Enker, Ballade, Endless Attack; [MM7] Wily 2, 3. (Not Metal Man's: METAL) */
 static int has_belts(int k)
 {
     for (int c = 0; c < s_pages[k] * 240; ++c) {
@@ -608,6 +610,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     else if (stage >= 0 && stage == mm6_wily4h_guest()) stage = MM6X_WILY4_FIRST + 2;   /* [H4] MM4 Wily 3's arenas */
     else if (stage >= 0 && stage == mm6_wily9h_guest()) stage = MM6X_WILY9_FIRST + 3;   /* [MM9] Wily 4's rematches */
     else if (stage >= 0 && stage == mm6_wily10h_guest()) stage = MM6X_WILY10_FIRST + 3;   /* [MM10] likewise */
+    else if (stage >= 0 && stage == mm6_wily7h_guest()) stage = MM6X_WILY7_FIRST + 3;   /* [MM7] likewise */
     else if (stage >= 0 && (stage == mm6_end9_guest() || stage == mm6_end10_guest())) stage = mm6_crossover_current();   /* [E9] Endless Attack's arenas */
     if (stage < 0 || stage >= MM6X_STAGES || !have_game(stage) || x < 0 || y < 0 || y >= 240 || (x >> 8) >= s_pages[stage]) return 0;
     if (s_nsw[stage]) {
@@ -1318,7 +1321,7 @@ static int convert_stage(int stage, Stage *out)
             const M4Obj *o = &L4->obj[i];
             Cfg *c = &out->cfg[i];
             pg[i] = o->page; xs[i] = o->x;
-            c->flags = o->flags; c->door = o->door == 3 && (mm6x_is_mm4x(stage) || mm6x_is_wily1(stage) || mm6x_is_mm5x(stage) || mm6x_is_wily9(stage) || mm6x_is_wily10(stage) || mm6x_is_end10(stage) || stage == MM6X_SPEC10_FIRST) ? 0 : o->door; c->n = o->n;   /* [S4] castle: no MM6 boss room */
+            c->flags = o->flags; c->door = o->door == 3 && (mm6x_is_mm4x(stage) || mm6x_is_wily1(stage) || mm6x_is_mm5x(stage) || mm6x_is_wily9(stage) || mm6x_is_wily10(stage) || mm6x_is_wily7(stage) || mm6x_is_end10(stage) || stage == MM6X_SPEC10_FIRST) ? 0 : o->door; c->n = o->n;   /* [S4] castle: no MM6 boss room */
             memcpy(c->kind, o->kind, 6); memcpy(c->dest, o->dest, 6);
         }
         out->objects = L4->nobj;
@@ -1602,6 +1605,14 @@ static void end9_palette(int k)
     for (int i = 0; i < PAL9E; ++i) if (s_pal9e[pal_high(k)][i] != s_pal9e_stock[i]) cyc_mod_set_prg_read_override(pal9e_off(i), s_pal9e_stock[i], s_pal9e[pal_high(k)][i]);   /* (only what differs: 41 slot bytes + 24 are one more than the 64 there are) */
     s_pal9e_on = 1;
 }
+/* a rematch in a castle of such a stage's: the Robot Master's own seven bytes there (his colours when he has landed); k = the castle's: its own again */
+static void end9_boss_palette(int k)
+{
+    for (int i = 17; s_pal9e_on && pal_high(k) >= 0 && i < PAL9E; ++i) {
+        cyc_mod_remove_prg_read_override(pal9e_off(i));
+        if (s_pal9e[pal_high(k)][i] != s_pal9e_stock[i]) cyc_mod_set_prg_read_override(pal9e_off(i), s_pal9e_stock[i], s_pal9e[pal_high(k)][i]);
+    }
+}
 /* The 24 palette bytes off (lend = 1) and back on: an MM10 or Endless stage takes all 64 read overrides there are, and a
  * foreign sound driver needs up to 10 for its call after the frame (mm6_music.c), when nothing reads the palette. */
 void mm6_crossover_free_palette(void) { end9_palette(-1); }
@@ -1881,6 +1892,7 @@ void mm6_crossover_guest_boss(int g)
         cyc_mod_remove_prg_read_override(s_slot_off[idx[i]]);
         cyc_mod_set_prg_read_override(s_slot_off[idx[i]], s_slot_stock[idx[i]], s_slot_val[k][idx[i]]);
     }
+    end9_boss_palette(k);
 }
 int mm6_crossover_pages(int k) { return k >= 0 && k < MM6X_STAGES && mm6_crossover_stage_ready(k) ? s_pages[k] : 0; }
 const uint8_t *mm6_crossover_mm2_prg(void) { return s_mm2; }
@@ -2237,6 +2249,7 @@ static int install_all(void)
         if (v[38] != stock[38] && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] %s: boss walk-in stops at x $%02X\n", k_names[k], v[38]);
         if (has_belts(k)) v[34] = 2;                    /* belts: at MM6's 0.5 px/f, which is MM5's too */
         if (k == METAL || (mm6x_is_mm10(k) && v[34] == 2) || mm6x_is_end10(k)) {   /* MM2's and MM10's: 1 px/f */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; if (mm6x_is_mm10(k)) v[SLOT_BYTES - 1] = T_ICE; }   /* belts: -1.00 / +1.00 px/f */
+        if (mm6x_is_wily7(k) && v[34] == 2) { v[35] = 0x9A; v[36] = 0x66; v[37] = 0x00; }   /* [MM7] Wily 2 and 3: 0.4 px/f ($48F72D) */
         v[0] = (uint8_t)(tsa_alias(k) + 1); v[1] = 0x00; v[2] = 0xA0;   /* map bank -> $A000, map base */
         v[3] = tsa_alias(k); v[4] = 0x80; v[5] = 0x85;                  /* TSA bank -> $8000, 16x16 / 32x32 pages */
         v[6] = (uint8_t)(k < 24 ? 0xE0 + k : 0xF0 + mm6x_set_index(k));   /* stage CHR set */
@@ -2257,7 +2270,7 @@ static int install_all(void)
         }
         if (mm6x_is_mm10(k) || mm6x_is_mm7(k)) {        /* [MM10] [MM7] MM6's boss room; its Robot Master as MM9's (none yet: MM6's stock boss) */
             v[33] = mm6x9_beam_y(mm6x_x9_stage(k), 0, mm9_floor);   /* restart pages: mm4_beam() */
-            if (mm6x_is_wily10(k) || mm6x_is_end10(k) || k == MM6X_SPEC10_FIRST) { v[19] = 0x00; continue; }   /* its castle: as MM9's */
+            if (mm6x_is_wily10(k) || mm6x_is_wily7(k) || mm6x_is_end10(k) || k == MM6X_SPEC10_FIRST) { v[19] = 0x00; continue; }   /* its castle: as MM9's */
             int boss10 = mm6_enemies_boss_type(k), hx10, hy10;
             if (boss10 < 0) continue;
             mm6_enemies_boss_probe(k, &hx10, &hy10);
@@ -2400,6 +2413,7 @@ static void enable_modules(void)
     mm6_wily9_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_WILY9_FIRST));   /* [MM9] */
     mm6_spec10_enable(s_installed >= 0 && (mm6_crossover_stage_ready(MM6X_SPEC10_FIRST) || mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + 1) || mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + 2)));   /* [MM10] */
     mm6_wily10_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_WILY10_FIRST));   /* [MM10] */
+    mm6_wily7_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_WILY7_FIRST));   /* [MM7] */
     mm6_megal_enable(s_installed >= 0);                 /* [MG] */
     mm6_endnes_enable(s_installed >= 0);                /* [EN] */
     mm6_end10_enable(s_installed >= 0 && mm6_crossover_stage_ready(MM6X_END10_FIRST));   /* [E10] */
@@ -2554,6 +2568,7 @@ void mm6_crossover_register(void)
     mm6_wily9_register();                               /* [MM9] */
     mm6_spec10_register();
     mm6_wily10_register();                              /* [MM10] */
+    mm6_wily7_register();                               /* [MM7] */
     mm6_megal_register();                               /* [MG] */
     mm6_endnes_register();                              /* [EN] */
     mm6_endsup_register();                              /* [ES] */

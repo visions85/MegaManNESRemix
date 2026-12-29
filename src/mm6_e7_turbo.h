@@ -827,6 +827,12 @@ static void turbo_tick7(int k, int s)
     tb_talk7();
     tb_ride7(k);
 }
+static void turbo_duel7(int k, int s)
+{
+    uint8_t *m = ram7(); (void)s;
+    if (m[TB_SHAKE]) { --m[TB_SHAKE]; W(SHAKE_X, m[TB_SHAKE] && R(0xF3) & 2); }
+    tm_enter7(k);
+}
 static void turbo_each7(int k, int s)
 {
     (void)s;
@@ -841,5 +847,5 @@ static void turbo_each7(int k, int s)
 }
 #endif
 #ifdef E7_STAGES
-    [6] = {turbo_tick7, turbo_each7, .step = turbo_step7, .draw = turbo_draw7},
+    [6] = {turbo_tick7, turbo_each7, .step = turbo_step7, .draw = turbo_draw7, .duel = turbo_duel7, .duel1 = tm_room7},
 #endif

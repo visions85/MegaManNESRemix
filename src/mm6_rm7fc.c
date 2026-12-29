@@ -24,7 +24,7 @@
 #pragma GCC diagnostic pop
 #endif
 
-static const char *const k_stage[] = {"burst", "spring", "freeze", "slash", "cloud", "junk", "turbo", "shade"};
+static const char *const k_stage[] = {"burst", "spring", "freeze", "slash", "cloud", "junk", "turbo", "shade", "wily1", "wily2", "wily3", "wily4"};
 enum { NSTAGE = sizeof k_stage / sizeof k_stage[0] };
 
 static char *s_text[2]; static size_t s_len[2];
@@ -122,6 +122,14 @@ static int load_map(int i)
     m->chip[0] = malloc(4 * c); m->chip[1] = m->chip[0] + c; m->hit = malloc(c);
     for (size_t k = 0; k < 2 * c; ++k) m->chip[0][k] = (uint16_t)le16(d + 12 + 2 * k);
     memcpy(m->hit, d + 12 + 4 * c, c);
+    /* A hollow whose floor is only the first line under the picture: there one stands on it, here he would be a page further down. Its last row gets the floor
+     * (columns x0 to x1 of row y as those from (fx, fy) on) */
+    static const struct { uint8_t map; uint16_t x0, x1, y, fx, fy; } k_low[] = {{9, 29, 33, 181, 37, 181}, {11, 70, 77, 27, 70, 28}};
+    for (size_t q = 0; q < sizeof k_low / sizeof k_low[0]; ++q)
+        for (int x = k_low[q].x0; k_low[q].map == i && x <= k_low[q].x1; ++x) {
+            const size_t to = (size_t)k_low[q].y * w + (size_t)x, of = (size_t)k_low[q].fy * w + (size_t)(k_low[q].fx + x - k_low[q].x0);
+            m->chip[0][to] = m->chip[0][of]; m->chip[1][to] = m->chip[1][of]; m->hit[to] = m->hit[of];
+        }
     free(d);
     snprintf(name, sizeof name, "image/stg_%s.bmp", k_stage[i]);
     if (!picture(name, &m->pic, &m->pw, &m->ph) || m->pw != 256) { free(m->chip[0]); free(m->hit); free(m->pic); memset(m, 0, sizeof *m); return 0; }

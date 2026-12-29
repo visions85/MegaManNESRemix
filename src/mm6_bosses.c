@@ -75,7 +75,7 @@ static int on_record(uint16_t addr)
     if (mm6x_is_wily2(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* MM2 Wily: no Robot Master bit, no weapon: $80 = straight to the teleport out (38:9162) [B] */
     if (mm6_wily2_refight() == k) { cyc_mod_poke(0x06A5, 0); return 1; }   /* Wily 5 refight: no bit, no weapon */
     if (k < 64) s_beaten |= 1ull << k;          /* [S5] (stages 64+ have no bit: the rematch room, the castles) */
-    if (mm6x_is_wily9(k) || mm6x_is_end9(k) || mm6x_is_end10(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [MM9] its castle, [E9] Endless Attack: as MM2's Wily stages */
+    if (mm6x_is_wily9(k) || mm6x_is_wily7(k) || mm6x_is_end9(k) || mm6x_is_end10(k)) { cyc_mod_poke(0x06A5, 0x80); return 1; }   /* [MM9] its castle, [E9] Endless Attack: as MM2's Wily stages */
     if (mm6x_is_spec10(k)) {                      /* [MM10] its special stages': the clear is the weapon (mm6_weapons.c owned_by) */
         s_special |= (uint8_t)(2u << (k - MM6X_SPEC10_FIRST));
         mm6_weapons_grant(mm6_bosses_weapon(k));

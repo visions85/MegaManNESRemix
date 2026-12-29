@@ -59,6 +59,8 @@ few frames and plays them again, and the computers compare their states. A small
   (`mm6.wily2.force`, `mm6.wily3h.force`, `mm6.wily4h.force`);
 - `on && set(...)` does not take away what was set. The boss intro's text window stayed after an MM3-MM5 stage, and Wood Man's intro said Needle Man
   (one player too, until 2026-12-24);
+- MM6 runs whole frames inside one object's turn while a Robot Master comes down (`$93`). That turn may be the partner's: his bytes are in RAM then, so MM6 draws him,
+  and the co-op picture must show the other one (`mm6_coop_build`: `owner^1`, not `anchor^1`). Until 2026-12-28 the first player was not to be seen in every entrance;
 - a longer record: its validator must go on taking the old length, or older save states do not load. Raising `MM6_PERSONAL_CAP` or adding a personal
   address changes two records at once ("mm6.coop", "mm6.menu"): `unpack` in both files turns the layout from before 2026-12-24 into today's.
 

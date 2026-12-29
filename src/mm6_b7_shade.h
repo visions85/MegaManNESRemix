@@ -908,6 +908,14 @@ static void sh_shaft7(int k)
 
 /* ---- the stage's rules --------------------------------------------------------- */
 static int sh_glow7(int s, int n, int page, unsigned t) { (void)s; (void)n; (void)t; return page >= 5 && page <= 7 && SH(SH_ARMOR) ? 1 : 0; }
+static void sh_shake7(void)
+{
+    if (!SH(SH_SHAKE)) return;
+    const int on = --SH(SH_SHAKE) & 2 ? 1 : 0;
+    W(SH(SH_SIDEWAYS) ? SHAKE_X : SHAKE_Y, on && SH(SH_SHAKE) ? 1 : 0);
+}
+static void sh_duel7(int k, int s) { (void)k; (void)s; sh_shake7(); }
+static void sh_duel1_7(int k, int s) { (void)k; (void)s; sh_boss_each7(); }
 static void sh_each7(int k, int s) { (void)k; (void)s; sh_boss_each7(); if (mm6_coop_ready()) sh_scene_each7(); }
 /* the green shutter of Proto Man's room: open for who comes to it, shut from the scene until he is gone */
 static void sh_green7(int k)
@@ -945,10 +953,7 @@ static void sh_tick7(int k, int s)
         if (first == 34) { SH(SH_MOON) = 9; SH(SH_CLOUDS) = 1; SH(SH_MOONT) = SH(SH_MOONTH) = 0; SH(SH_DARK) = 0; }
     }
     if (first == 5 && p > 5) SH(SH_ARMOR) = 1;           /* ($4D947B: past its first 256 px, once) */
-    if (SH(SH_SHAKE)) {
-        const int on = --SH(SH_SHAKE) & 2 ? 1 : 0;
-        W(SH(SH_SIDEWAYS) ? SHAKE_X : SHAKE_Y, on && SH(SH_SHAKE) ? 1 : 0);
-    }
+    sh_shake7();
     if (first == 21) sh_cellar7();
     else if (first > 10 && first != 34 && SH(SH_DARK) && R(0xF3) % 8 == 0) --SH(SH_DARK);   /* ($4D8FA2) */
     sh_moon7(k);

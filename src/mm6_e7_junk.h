@@ -1025,8 +1025,10 @@ static void jk_tick7(int k, int s)
     jb_tick7();
     if (R(O_XPAGE) < 23 || R(O_XPAGE) > 26) { if (!R(0x58)) m[JK_STILL7] = 0; } else if (!m[JK_STILL7] && pl_alive()) SFX7(lift, 0);
 }
+static void jk_duel7(int k, int s) { (void)k; (void)s; jb_tick7(); }
+static void jk_duel1_7(int k, int s) { (void)s; jb_each7(k); }
 static void jk_each7(int k, int s) { (void)s; jk_lava_each7(k); jk_crush7(); jk_pull7(k); jb_each7(k); }
 #endif
 #ifdef E7_STAGES
-    [5] = {jk_tick7, jk_each7, .up = jk_up7, .glow = jk_glow7, .draw = jk_draw7, .late = jk_late7, .step = jk_step7, .intro = jb_intro7},
+    [5] = {jk_tick7, jk_each7, .up = jk_up7, .glow = jk_glow7, .draw = jk_draw7, .late = jk_late7, .step = jk_step7, .intro = jb_intro7, .duel = jk_duel7, .duel1 = jk_duel1_7},
 #endif

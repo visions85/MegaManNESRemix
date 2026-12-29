@@ -180,5 +180,5 @@ static int sh_cell7(int x, int y, int chip, int f, uint8_t px[16][16], uint8_t *
 #include "mm6_b7_shade.h"
 #endif
 #ifdef E7_STAGES
-    [7] = {sh_tick7, sh_each7, .up = sh_up7, .glow = sh_glow7, .step = sh_step7, .dark = sh_dark7, .intro = sh_intro7},
+    [7] = {sh_tick7, sh_each7, .up = sh_up7, .glow = sh_glow7, .step = sh_step7, .dark = sh_dark7, .intro = sh_intro7, .duel = sh_duel7, .duel1 = sh_duel1_7},
 #endif

@@ -69,6 +69,7 @@ int mm6_en9x_pit_cam(void); int mm6_en9x_cam_held(void); int mm6x9_down(int s, i
 int mm6_en9x_margin(unsigned type); int mm6_en9x_owned(unsigned type, int slot);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
 void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
 void mm6_en9x_draw(int k, int room);             /* the sprite pass: Mega Man is not drawn in that flight; the colour rows of what is in view */
+void mm6_en7x_fresh(void);                       /* [MM7] a rematch in Wily 4 begins: the memory of the stages' rules is empty */
 void mm6_en7x_late(int k);                       /* [MM7] its end: what a stage draws after the objects */
 AiFn mm6_ai9(unsigned type);
 /* [MM10] an explosion at world px x0-x1, y0-y1 in stage k: how many of Chill Man's ice blocks it broke (mm6_e10_chill.h) */

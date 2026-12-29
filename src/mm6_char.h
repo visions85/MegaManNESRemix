@@ -14,7 +14,7 @@ int mm6_char_any_end(int game);
 int mm6_char_who(void);                   /* MM6_CHAR_*: who plays */
 int mm6_char_proto(void);                 /* 1: Proto Man plays */
 int mm6_char_bass(void);                  /* 1: Bass plays */
-int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, int old_records);   /* [PSEL] a save's bytes: bit n = character n has played in it */
+int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, int old_records);   /* [PSEL] a save's bytes: bit n = character n has played in it */
 void mm6_char_set(int who);               /* swaps the clears when it changes (between stages only) */
 uint64_t mm6_char_other_beaten(void);     /* the other characters' crossover bosses beaten (mm6_bosses mask) */
 uint8_t mm6_char_other_beaten9(void);     /* ...and MM9's, all versions */
@@ -29,6 +29,10 @@ void mm6_char_load3(const uint8_t *in);   /* after mm6_char_load; NULL: nothing 
 #define MM6_CHAR_SAVE_E10 6   /* [E10] save version 27: the other two's records in MM10's Endless Attack */
 void mm6_char_save_e10(uint8_t out[MM6_CHAR_SAVE_E10]);
 void mm6_char_load_e10(const uint8_t *in);   /* after mm6_char_load */
+#define MM6_CHAR_BLOB7 3         /* [MM7] its castle in MM7 (stages cleared, flags, rematches) */
+#define MM6_CHAR_SAVE_7 (2 * MM6_CHAR_BLOB7)   /* [MM7] save version 33: the other two's */
+void mm6_char_save7(uint8_t out[MM6_CHAR_SAVE_7]);
+void mm6_char_load7(const uint8_t *in);
 #define MM6_CHAR_SAVE_HUB10 4 /* [MM10] save version 30: the other two's rematches won against MM10's (mm6_hub_save10) */
 void mm6_char_save_hub10(uint8_t out[MM6_CHAR_SAVE_HUB10]);
 void mm6_char_load_hub10(const uint8_t *in);   /* after mm6_char_load */

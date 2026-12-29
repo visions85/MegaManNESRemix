@@ -196,11 +196,10 @@ static int tm_shove7(int k, int dx)
 static void tm_room7(int k, int s)
 {
     uint8_t *m = ram7();
-    const M4Layout *L = mm6x9_layout(s);
     int v = (int8_t)m[TB_TAKEN];
     const int safe = m[TB_SAFE];
     m[TB_SAFE] = R(0xA2) != 0;
-    if (!L || R(O_XPAGE) != L->pages - 1 || R(0x58) || !pl_alive() || R(O_TYPE) == 3 || en_slot_kind(8) != T_TB_TURBO7) { m[TB_TAKEN] = 0; return; }
+    if (!last7(s) || R(0x58) || !pl_alive() || R(O_TYPE) == 3 || en_slot_kind(8) != T_TB_TURBO7) { m[TB_TAKEN] = 0; return; }
     const int d = R(O_X) - R(O_X + 8);
     if (R(O_PHASE + 8) == (TM_ENGINE << 4 | 1) && !R(0xA2) && d) en_push_player(k, d > 0 ? -512 : 512);
     if (!v && !safe && m[TB_CAR] && abs(d) < 19 + 8 && abs(R(O_Y) - R(O_Y + 8)) < 6 + HEAD && (m[TB_CAR] == 2 ? d > 0 : d < 0)) v = m[TB_CAR] == 2 ? 40 : -40;

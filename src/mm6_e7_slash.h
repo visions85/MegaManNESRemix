@@ -503,20 +503,25 @@ static int slash_glow7(int s, int n, int page, unsigned t)
 /* a shot of fire: the trees, and Slash Man's slime on the floor */
 static void slash_fire7(int s, int x, int y)
 {
-    tr_light7(s, x, y);
+    if (!duel7()) tr_light7(s, x, y);
     for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i)
         if (en_slot_kind(i) == T_SL_BLADE7 && R(O_PHASE + i) == SX7_PUDDLE && abs(px(en_get_x(i)) - x) < 20 && abs(px(en_get_y(i)) - y) < 14) W(O_PHASE + i, SX7_BURN);
+}
+static void slash_flames7(int s)                         /* (MM6's Flame Blast; the other games' fire: mm6_cells_melt) */
+{
+    for (int i = 1; i < 8; ++i) if (R(O_TYPE + i) == 0x84 && !R(O_YPAGE + i)) slash_fire7(s, R(O_XPAGE + i) << 8 | R(O_X + i), R(O_Y + i));
 }
 static void slash_tick7(int k, int s)
 {
     king_tick7(k); king_colours7(s);
-    for (int i = 1; i < 8; ++i) if (R(O_TYPE + i) == 0x84 && !R(O_YPAGE + i)) slash_fire7(s, R(O_XPAGE + i) << 8 | R(O_X + i), R(O_Y + i));   /* (MM6's Flame Blast; the other games' fire: mm6_cells_melt) */
+    slash_flames7(s);
     tr_tick7(k, s);
 }
+static void slash_duel7(int k, int s) { (void)k; slash_flames7(s); }
 static void slash_sent7(int k, int s) { if (R(0x57) >= 23 && R(0x57) <= 28) tr_draw7(k, s); else king_draw7(k, s); }
 static int slash_cell7(int s, int page, int x16, int y16, uint8_t t[4], uint8_t *pal) { return page == 28 ? jl_cell7(page, x16, y16, t, pal) : page > 22 ? tr_cell7(s, page, x16, y16, t, pal) : king_over7(s, page * 16 + x16, y16, t, pal); }
 static void slash_each7(int k, int s) { (void)k; (void)s; king_each7(); }
 #endif
 #ifdef E7_STAGES
-    [3] = {slash_tick7, slash_each7, .sent = slash_sent7, .cell = slash_cell7, .fire = slash_fire7, .cam = slash_cam7, .side = slash_side7, .glow = slash_glow7, .draw = slash_sprites7, .intro = slash_in7},
+    [3] = {slash_tick7, slash_each7, .sent = slash_sent7, .cell = slash_cell7, .fire = slash_fire7, .cam = slash_cam7, .side = slash_side7, .glow = slash_glow7, .draw = slash_sprites7, .intro = slash_in7, .duel = slash_duel7},
 #endif

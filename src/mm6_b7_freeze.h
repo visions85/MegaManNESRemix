@@ -154,7 +154,7 @@ static void fm_player7(Obj *o)
         if (left == 180) o->hp = pad;
         for (int b = pad & ~o->hp; b; b &= b - 1) left -= 5;
         o->hp = pad; --left;
-        if (!there || !master_alive(T_FREEZE7) || R(0xA2) > 0x38) left = 0;
+        if (!there || (!master_alive(T_FREEZE7) && en_slot_kind(8) != T_W4_CAPS7) || R(0xA2) > 0x38) left = 0;   /* (or the Wily Capsule's ball: mm6_b7_capsule.h) */
         if (left > 0) held_input(0); else held_input(1);
         if (own) fm_colours7(o, left > 0);
         o->x = en_get_x(0); o->y = en_get_y(0);
@@ -168,9 +168,9 @@ static void fm_break7(Obj *o) { SFX7(icebreak, 0x3B); fz_pieces7(o, T_FZSHOT7, 0
 static void fm_floor7(const Obj *o, int x, int freeze)   /* the floor's cell at x: ice, or itself again */
 {
     int on = 0;
-    const int i = mm6_crossover_cell_at(o->stage, x, 200, FZ7_FLOOR, &on);
+    const int k = duel7() ? mm6_crossover_current() : o->stage, i = mm6_crossover_cell_at(k, x, duel7() ? 216 : 200, FZ7_FLOOR, &on);   /* (a row lower in Wily 4) */
     if (i < 0 || on == freeze) return;
-    if (freeze) mm6_crossover_switch(o->stage, i); else mm6_crossover_unswitch(o->stage, i);
+    if (freeze) mm6_crossover_switch(k, i); else mm6_crossover_unswitch(k, i);
 }
 static void ai_fzshot7(Obj *o)
 {
@@ -257,15 +257,16 @@ static int fz_intro7(int k, int *pic)
     uint8_t *m = ram7(); (void)k;
     int t = m[FZ7_IN] | m[FZ7_INH] << 8, i = 0;
     if (t == 0xFFFF) return 0;
-    W(O_X + 8, FM7_X); W(O_XSUB + 8, 0); W(O_Y + 8, FM7_Y);
+    const int x7 = FM7_X - (duel7() ? 16 : 0), y7 = FM7_Y + (duel7() ? 16 : 0);   /* (his places: scenedata.txt 27, 65; at home 348, 50) */
+    W(O_X + 8, x7); W(O_XSUB + 8, 0); W(O_Y + 8, y7);
     int left = t++;
     while (i < (int)(sizeof f / sizeof f[0]) && left >= f[i][1]) left -= f[i++][1];
-    if (i == sizeof f / sizeof f[0]) { m[FZ7_IN] = m[FZ7_INH] = 0xFF; m[FZ7_DOWN] = 0; W(O_Y + 8, FM7_Y - 1); return 0; }
+    if (i == sizeof f / sizeof f[0]) { m[FZ7_IN] = m[FZ7_INH] = 0xFF; m[FZ7_DOWN] = 0; W(O_Y + 8, y7 - 1); return 0; }
     *pic = f[i][0];
     if (f[i][0] == 5 && !left) {
         SFX7(icebreak, 0x3B);
         Obj o; memset(&o, 0, sizeof o);
-        o.stage = k; o.slot = 8; o.x = (R(O_XPAGE + 8) * 256 + FM7_X) * 256; o.y = (FM7_Y - 8) * 256;
+        o.stage = k; o.slot = 8; o.x = (R(O_XPAGE + 8) * 256 + x7) * 256; o.y = (y7 - 8) * 256;
         fz_pieces7(&o, T_FZSHOT7, 0, 0, FS7_PIECE);
     }
     m[FZ7_IN] = (uint8_t)t; m[FZ7_INH] = (uint8_t)(t >> 8);

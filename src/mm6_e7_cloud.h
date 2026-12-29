@@ -215,7 +215,7 @@ enum { CL_SKY7, CL_WIND7, CL_WET7, CL_FLASH7, CL_ROOM7, CL_TALKS7, CL_TT7, CL_TT
        CL_SEEN7, CL_SEENEND7 = CL_SEEN7 + CL_GLASS7 / 8 };
 _Static_assert(CL_SEENEND7 <= OWN7, "Cloud Man's stage");
 enum { CL_SUN7, CL_RAINS7, CL_SNOWS7 };                  /* CL_SKY7 ($4D0D5C) */
-static int cl_last7(int p) { return p >= 33; }           /* his room */
+static int cl_last7(int p) { return p >= 33 || duel7(); }   /* his room */
 static int cl_clock7(int at) { return ram7()[at] | ram7()[at + 1] << 8; }
 static void cl_set7(int at, int v) { ram7()[at] = (uint8_t)v; ram7()[at + 1] = (uint8_t)(v >> 8); }
 static void cl_thunder7(void) { SFX7(thunder, 0x61); ram7()[CL_FLASH7] = 16; }   /* the screen white, 2 of 4 frames ($4CC878) */
@@ -710,6 +710,8 @@ static void cl_tick7(int k, int s)
     if (mm6_coop_leading()) return;
     cl_weather7(k, p); cl_seen_tick7(p); cl_talk_tick7(k, p); cl_floor_tick7(k, p);
 }
+static void cl_duel7(int k, int s) { cl_weather7(k, mm6x9_layout(s)->pages - 1); }
+static void cl_duel1_7(int k, int s) { (void)s; cl_wind7(k); }
 static void cl_each7(int k, int s) { (void)s; cl_wind7(k); if (mm6_coop_ready()) cl_talk_each7(); }
 static void cl_draw7(int k, int s)                       /* the flash: 2 frames of 4 everything behind them is white */
 {
@@ -721,5 +723,5 @@ static void cl_draw7(int k, int s)                       /* the flash: 2 frames 
 }
 #endif
 #ifdef E7_STAGES
-    [4] = {.tick = cl_tick7, .each = cl_each7, .glow = cl_glow7, .step = cl_step7, .draw = cl_draw7, .intro = cl_intro7},
+    [4] = {.tick = cl_tick7, .each = cl_each7, .glow = cl_glow7, .step = cl_step7, .draw = cl_draw7, .intro = cl_intro7, .duel = cl_duel7, .duel1 = cl_duel1_7},
 #endif

@@ -3,6 +3,7 @@
 #include "mm6_wide.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
+#include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
 #include "mm6_water.h"
 #include "mm6_bass.h"
@@ -63,10 +64,10 @@ void mm6_sprites_part(void){
             if(rule==MM6X_SPRITE_HIDDEN){B.count--;goto drawn;}
             if(rule==MM6X_SPRITE_BEHIND)p->attr|=32;
             int tile=R(0x201+offset),table=cyc_render_line_sprite_table(top);
-            uint8_t hue[4],each[64];const int extra=mm6_sprites_extra()?mm6_en9x_own(mm6_crossover_current(),s_owner,p->attr,tile,hue,each):0;
-            p->attr=(uint8_t)((p->attr&~3)|mm6_en9x_vrow(mm6_crossover_current(),p->attr,tile));   /* [MM9] */
+            uint8_t hue[4],each[64];const int extra=mm6_sprites_extra()?mm6_en9x_own(mm6_enemies_stage_now(),s_owner,p->attr,tile,hue,each):0;
+            p->attr=(uint8_t)((p->attr&~3)|mm6_en9x_vrow(mm6_enemies_stage_now(),p->attr,tile));   /* [MM9] */
             for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
-            const uint8_t *own=mm6_en9x_vtile(mm6_crossover_current(),&p->attr,tile);   /* [MM9] */
+            const uint8_t *own=mm6_en9x_vtile(mm6_enemies_stage_now(),&p->attr,tile);   /* [MM9] */
             if(!own)own=mm6_water_tile(s_owner,tile);
             if(!own)own=mm6_bass_shot_tile(s_owner,tile);   /* [BASS] */
             p->tile=(uint8_t)tile;p->colors[0]=own?SAID:LIVE;

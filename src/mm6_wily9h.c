@@ -111,8 +111,10 @@ void mm6_wily9h_intro(void)
     }
     if (!ok) fprintf(stderr, "[wily9h] the Robot Master's intro object failed\n");
 }
+/* everyone who lives has his picture ($03B7 bit 6; the beam's end has none) */
+int mm6_wily9h_seen(void) { int n = 1; MM6_EACH_PLAYER if (R(0x03E5) & 0x7F) n &= R(0x03B7) >> 6; return n & 1; }
 /* MM6's large life $39 where he was beaten: its slot, -1 none free */
-static int drop_life(void)
+int mm6_wily9h_drop_life(int page, int x, int y)
 {
     size_t n = 0;
     const uint8_t *img = cyc_mod_prg_data(&n);
@@ -126,9 +128,10 @@ static int drop_life(void)
     W_(0x03B7 + s, 1); W_(0x03FC + s, 0xFF); W_(0x03E5 + s, 0xFF);
     static const uint16_t clr[] = {0x05DF, 0x05F6, 0x060D, 0x0624, 0x0583, 0x056C, 0x04B4, 0x05B1, 0x05C8, 0x049D, 0x04E2};
     for (unsigned c = 0; c < sizeof clr / sizeof clr[0]; ++c) W_(clr[c] + s, 0);
-    W_(0x046F + s, S.bpage); W_(0x0486 + s, S.bx < 24 ? 24 : S.bx > 232 ? 232 : S.bx); W_(0x04CB + s, S.by);
+    W_(0x046F + s, page); W_(0x0486 + s, x < 24 ? 24 : x > 232 ? 232 : x); W_(0x04CB + s, y);
     return s;
 }
+static int drop_life(void) { return mm6_wily9h_drop_life(S.bpage, S.bx, S.by); }
 static int player_free(void)
 {
     const int hp = R(0x03E5);
@@ -140,8 +143,9 @@ static void rematch(void)
     const int t8 = R(0x03A8);
     switch (S.st) {
     case ST_LAND:
-        if (S.land || !player_free() || !grounded()) return;
-        S.st = ST_FIGHT;
+        if (S.land || !player_free() || !grounded()) { S.wait = 0; return; }
+        if (++S.wait < 8 || (S.wait < 60 && !mm6_wily9h_seen())) return;   /* (MM6's intro stops him in the frame it begins: until he stands he is not drawn) */
+        S.wait = 0; S.st = ST_FIGHT;
         guest(); mm6_wily9h_intro(); SOUND(0x0C);
         TR("rematch with stage %d's\n", mm6_wily9h_guest());
         break;

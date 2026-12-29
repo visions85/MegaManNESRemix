@@ -320,13 +320,14 @@ static int jb_intro7(int k, int *pic)
     int t = m[JB_IN7] | m[JB_INH7] << 8;
     if (t == 0xFFFF) return 0;
     ++t;
-    W(O_X + 8, JB_X7); W(O_XSUB + 8, 0); W(O_FLAGS + 8, R(O_FLAGS + 8) & ~0x40);
+    const int x7 = JB_X7 + (duel7() ? 16 : 0);           /* (his places in Wily 4: scenedata.txt 27, 83; at home 298, 39) */
+    W(O_X + 8, x7); W(O_XSUB + 8, 0); W(O_FLAGS + 8, R(O_FLAGS + 8) & ~0x40);
     int up = 0;                                          /* (in quarters of a px) */
     for (int i = 200, v = -37; i < t; ++i) { up += v; if (v < 28) ++v; }
-    const int y = JB_FLOOR7 + 48 + (up >> 2);
+    const int y = JB_FLOOR7 + (duel7() ? 80 : 48) + (up >> 2);
     if (t >= 80 && t <= 210 && t % 10 == 0) {             /* (to 230 there: MM6 would hold the last ones in the air while the bar fills) */
         Obj o; memset(&o, 0, sizeof o);
-        o.stage = k; o.slot = 8; o.x = (R(O_XPAGE + 8) * 256 + JB_X7) * 256; o.y = 200 * 256;
+        o.stage = k; o.slot = 8; o.x = (R(O_XPAGE + 8) * 256 + x7) * 256; o.y = 200 * 256;
         const int s = child_as(&o, T_JK_DUST7, px(o.x), y < 200 && t > 200 ? y : 200, 0, JB7_SPRAY), r = rnd(&o) + t * 13;
         if (s >= 0) { W(O_AUX + s, r & 1); en_set_speed(s, (r % 11 - 5) * 64, (r / 11 % 8 - 22) * 64); }
     }

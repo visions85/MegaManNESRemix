@@ -220,9 +220,8 @@ static void burst_draw7(int s)
 static void burst_room7_1(int k, int s)
 {
     uint8_t *m = sram();
-    const M4Layout *L = mm6x9_layout(s);
     int push = (int8_t)m[SW7_PUSH];
-    if (s != BURST7 || !L || R(O_XPAGE) != L->pages - 1 || R(0x58) || !pl_alive() || R(O_TYPE) == 3 || R(O_YPAGE)) { m[SW7_PUSH] = 0; return; }
+    if (s != BURST7 || !last7(s) || R(0x58) || !pl_alive() || R(O_TYPE) == 3 || R(O_YPAGE)) { m[SW7_PUSH] = 0; return; }
     if (m[BU7_SEAT] == mm6_coop_seat() + 1) {
         for (int i = 9; i <= LAST_SLOT; ++i) {
             if (en_slot_kind(i) != T_BWRAP7 || R(O_PHASE + i) != BW7_BIG) continue;

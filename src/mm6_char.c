@@ -40,6 +40,7 @@
 #include "mm6_wily4.h"
 #include "mm6_wily5.h"
 #include "mm6_wily9.h"
+#include "mm6_wily7.h"
 #include "mm6_wily10.h"   /* [MM10] */
 #include "cyc_mod.h"
 #include "mod_savestate.h"
@@ -53,7 +54,7 @@
 #define RM_BITS 0x03   /* $0692-$0695: bits 0-1 the Robot Masters (3F:F6AF / F6B7), the rest items */
 
 static uint8_t s_who;
-static uint8_t s_blob[MM6_CHARS][MM6_CHAR_BLOB], s_blob10[MM6_CHARS][MM6_CHAR_BLOB10];   /* (the playing one's: not used) */
+static uint8_t s_blob[MM6_CHARS][MM6_CHAR_BLOB], s_blob10[MM6_CHARS][MM6_CHAR_BLOB10], s_blob7[MM6_CHARS][MM6_CHAR_BLOB7];   /* (the playing one's: not used) */
 static uint8_t s_rec10[MM6_CHARS][3];                                                    /* [E10] MM10's Endless records, likewise */
 static uint8_t s_hub10[MM6_CHARS][MM6_HUB_SAVE10];                                       /* [MM10] MM10's in the rematch room, likewise */
 static uint8_t s_old_state;                                                              /* a state from before the records were each his own */
@@ -111,15 +112,16 @@ static void apply(const uint8_t b[MM6_CHAR_BLOB])
  * Both Endless Attacks are everyone's, with a record each (user, 2026-12-23): MM9's in the blob, MM10's in s_rec10. */
 static int shared(int i) { return i == 36 || i == 37 || (i >= 41 && i <= 47); }
 /* a character's clears hold something of his own */
-static int played(const uint8_t *blob, const uint8_t *blob10, const uint8_t *rec10)
+static int played(const uint8_t *blob, const uint8_t *blob10, const uint8_t *rec10, const uint8_t *blob7)
 {
     for (int i = 0; i < MM6_CHAR_BLOB; ++i) if ((!shared(i) && blob[i]) || (i == 47 && blob[i] & 0x0E)) return 1;
     for (int i = 0; i < MM6_CHAR_BLOB10; ++i) if (blob10[i]) return 1;
     for (int i = 0; i < 3; ++i) if (rec10[i]) return 1;
+    for (int i = 0; i < MM6_CHAR_BLOB7; ++i) if (blob7[i]) return 1;
     return 0;
 }
-/* [PSEL] the characters a save has played: bit n; its parts as mm6_char_save, _save10, _save3 and _save_e10 wrote them */
-int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, int old_records)
+/* [PSEL] the characters a save has played: bit n; its parts as mm6_char_save, _save10, _save3, _save_e10 and _save7 wrote them */
+int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, int old_records)
 {
     const int who = save[0] < MM6_CHARS ? save[0] : 0;
     int m = 1 << MM6_CHAR_MEGA | 1 << who;
@@ -128,7 +130,7 @@ int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *s
         uint8_t blob[MM6_CHAR_BLOB];
         memcpy(blob, n ? save3 : save + 1, sizeof blob);
         if (old_records) memset(blob + 48, 0, 3);             /* (Mega Man's then, whoever's place it has) */
-        if (played(blob, n ? save3 + MM6_CHAR_BLOB : save10, save_e10 + 3 * n)) m |= 1 << c;
+        if (played(blob, n ? save3 + MM6_CHAR_BLOB : save10, save_e10 + 3 * n, save7 + MM6_CHAR_BLOB7 * n)) m |= 1 << c;
         ++n;
     }
     return m;
@@ -148,13 +150,14 @@ int mm6_char_completed(int g)
 {
     static const uint8_t at[6] = {0, 24, 12, 19, 22, 33};       /* the castle's byte in a blob, bit 7: cleared (MM9: any version) */
     const int now = g == 1 ? mm6_wily1_cleared() : g == 2 ? mm6_wily2_cleared() : g == 3 ? mm6_wily3_cleared() : g == 4 ? mm6_wily4_cleared() : g == 5 ? mm6_wily5_cleared() :
-                    g == 6 ? mm6_endsup_mm6_completed() : g == 9 ? mm6_wily9_cleared() : g == 10 ? mm6_wily10_cleared() : 0;
+                    g == 6 ? mm6_endsup_mm6_completed() : g == 9 ? mm6_wily9_cleared() : g == 10 ? mm6_wily10_cleared() : g == 7 ? mm6_wily7_cleared() : 0;
     if (now) return 1;
     for (int i = 0; i < 2; ++i) {
         const uint8_t *b = s_blob[other(i)];
         if (g >= 1 && g <= 5 && b[at[g]] & 0x80) return 1;
         if (g == 9 && (b[39] | b[42] | b[45]) & 0x80) return 1;
         if (g == 10 && s_blob10[other(i)][1] & 0x80) return 1;
+        if (g == 7 && s_blob7[other(i)][1] & 0x80) return 1;
     }
     return 0;
 }
@@ -178,6 +181,8 @@ void mm6_char_set(int who)
     live10[0] = mm6_wily10_beaten(); live10[1] = mm6_wily10_flags(); live10[2] = mm6_wily10_refights();   /* [MM10] */
     mm6_wily10_set_progress(s_blob10[who][0], s_blob10[who][1], s_blob10[who][2]);
     mm6_hub_save10(s_hub10[s_who]); mm6_hub_load10(s_hub10[who]);     /* [MM10] */
+    { uint8_t *l7 = s_blob7[s_who]; l7[0] = mm6_wily7_beaten(); l7[1] = mm6_wily7_flags(); l7[2] = mm6_wily7_refights(); }   /* [MM7] */
+    mm6_wily7_set_progress(s_blob7[who][0], s_blob7[who][1], s_blob7[who][2]);
     put24(s_rec10[s_who], mm6_end10_best()); mm6_end10_set_best(get24(s_rec10[who]));   /* [E10] */
     mm6_end9_forget_last(); mm6_end10_forget_last(); mm6_endnes_forget_last(); mm6_endsup_forget_last();
     s_who = (uint8_t)who;
@@ -225,6 +230,7 @@ void mm6_char_load(const uint8_t *in)
 {
     memset(s_blob, 0, sizeof s_blob);
     memset(s_blob10, 0, sizeof s_blob10);
+    memset(s_blob7, 0, sizeof s_blob7);
     memset(s_rec10, 0, sizeof s_rec10);
     memset(s_hub10, 0, sizeof s_hub10);
     s_old_state = 0;
@@ -253,9 +259,12 @@ void mm6_char_load_e10(const uint8_t *in) { memcpy(s_rec10[other(0)], in, 3); me
 void mm6_char_save_hub10(uint8_t out[MM6_CHAR_SAVE_HUB10]) { for (int i = 0; i < 2; ++i) memcpy(out + 2 * i, s_hub10[other(i)], 2); }
 void mm6_char_load_hub10(const uint8_t *in) { for (int i = 0; i < 2; ++i) memcpy(s_hub10[other(i)], in + 2 * i, 2); }
 
+void mm6_char_save7(uint8_t out[MM6_CHAR_SAVE_7]) { for (int i = 0; i < 2; ++i) memcpy(out + MM6_CHAR_BLOB7 * i, s_blob7[other(i)], MM6_CHAR_BLOB7); }
+void mm6_char_load7(const uint8_t *in) { for (int i = 0; i < 2; ++i) memcpy(s_blob7[other(i)], in + MM6_CHAR_BLOB7 * i, MM6_CHAR_BLOB7); }
+
 /* (states from before MM10's castle: MM6_CHAR_SAVE; from before Bass: SS_OLD; from before the Endless records were each his own: SS_3;
- * from before MM10's were in the rematch room: SS_4) */
-enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_3 = SS_OLD + MM6_CHAR_SAVE3, SS_4 = SS_3 + MM6_CHAR_SAVE_E10, SS_LEN = SS_4 + MM6_CHAR_SAVE_HUB10 };
+ * from before MM10's were in the rematch room: SS_4; from before MM7's castle: SS_5) */
+enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_3 = SS_OLD + MM6_CHAR_SAVE3, SS_4 = SS_3 + MM6_CHAR_SAVE_E10, SS_5 = SS_4 + MM6_CHAR_SAVE_HUB10, SS_LEN = SS_5 + MM6_CHAR_SAVE_7 };
 static int ss_get(uint8_t *out, int cap)
 {
     if (cap < SS_LEN) return -1;
@@ -264,11 +273,12 @@ static int ss_get(uint8_t *out, int cap)
     mm6_char_save3(out + SS_OLD);
     mm6_char_save_e10(out + SS_3);
     mm6_char_save_hub10(out + SS_4);
+    mm6_char_save7(out + SS_5);
     return SS_LEN;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || ((len == SS_3 || len == SS_4 || len == SS_LEN) && in[0] < MM6_CHARS)));
+    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || ((len == SS_3 || len == SS_4 || len == SS_5 || len == SS_LEN) && in[0] < MM6_CHARS)));
 }
 static int ss_set(const uint8_t *in, int len)
 {
@@ -277,7 +287,8 @@ static int ss_set(const uint8_t *in, int len)
     if (len >= SS_OLD) mm6_char_load10(in + MM6_CHAR_SAVE);
     if (len >= SS_3) mm6_char_load3(in + SS_OLD);
     if (len >= SS_4) mm6_char_load_e10(in + SS_3);
-    if (len == SS_LEN) mm6_char_load_hub10(in + SS_4);
+    if (len >= SS_5) mm6_char_load_hub10(in + SS_4);
+    if (len >= SS_LEN) mm6_char_load7(in + SS_5);
     s_old_state = len && len < SS_4;
     return 1;
 }

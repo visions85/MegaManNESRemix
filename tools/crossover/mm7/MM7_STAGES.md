@@ -6,7 +6,7 @@ behave is from the program, `rm7fc.exe` (final2), which is not in the repository
 maps, items), `ENEMIES_burst.md`, `ENEMIES_shared.md`, `BOSS_crab.md`, `BOSS_burst.md`, `STAGE_NAME.md` for each of the other seven (rooms, enemies,
 boss, what differs), `MM7_WEAKNESS.md`, `WEAPON_NAME.md`.
 
-MM7 is game 7: crossover stages 189-200 (the eight Robot Masters, then room for Wily 1-4), weapons 69-76, both by this order:
+MM7 is game 7: crossover stages 189-200 (the eight Robot Masters, then Wily 1-4: `CASTLE.md`), weapons 69-76, both by this order:
 Burst, Spring, Freeze, Slash, Cloud, Junk, Turbo, Shade. All eight are done (2026-12-27). Save version 32 keeps the
 bosses beaten and the weapons won in one byte.
 
@@ -31,7 +31,7 @@ bosses beaten and the weapons won in one byte.
 - **Rapid hits**: 60 frames of safety after a hit on Burst Man, as there; MM6's own flashing.
 - **The letter plate R** (`rplate`) is not placed: the four of them make the Rush armour there, which the remix gives in MM6's way.
 - **Select**: "MEGA MAN 7" stands for PRESS START. All eight can be chosen. The mark in the centre
-  leads nowhere yet. (A beaten boss's cell is black, as there; the Rush letter plates it shows in four of them are not in the remix.)
+  leads to the castle once all eight are beaten. (A beaten boss's cell is black, as there; the Rush letter plates it shows in four of them are not in the remix.)
 - **The screen before the stage** begins after MM6's fade, not on the select itself, and its stars have other lengths.
 - **The entrance** of Burst Man in his bubble is the demake's; MM6's lightning is left out.
 
