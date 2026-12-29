@@ -49,6 +49,8 @@ int mm6_wget9_pose(int *feet);          /* [BASS] MM9's: MM10's picture of Bass 
 /* [BASS] mm6_wget_bass.c: Bass in Mega Man's place */
 void mm6_wget_bass_step(int game);      /* after the look's frame; 0: no look, or the demo */
 int mm6_wget_bass_paint(uint32_t *out, int width, int origin);   /* NULL: is he on the screen? */
+int mm6_wget_held(void);                     /* 1: the demo (MM6's own too) is over but for its last picture, he is no object any more */
+int mm6_wget_hidden(void);                   /* 1: the demo over a look has not faded him in yet */
 int mm6_wget_demo_shift(int *dx, int *dy);   /* 1: the demo runs over a look, its sprites moved by this */
 
 /* the host side */

@@ -45,6 +45,7 @@ static const uint16_t k_saved[] = {M_FB, M_FC, M_FA, M_F7, M_F9, M_F8, M_F4, M_S
 #define NSAVED (sizeof k_saved / sizeof k_saved[0])
 
 enum { ST_IDLE, ST_OWN, ST_ARMED, ST_INTRO, ST_DEMO };   /* ST_OWN: MM6's own look (its song) */
+enum { HIDDEN, SHOWN, PLACED };                                     /* show: his sprites in the demo; PLACED: there, his colours still black */
 enum { A_BEGIN = 0xBD5B, A_HOLD = 0xBE0B, A_SHOW = 0xBE60 };     /* return addresses of BD58 JSR C9EF, BE08 / BE5D JSR C5F6 */
 
 typedef struct {
@@ -52,6 +53,7 @@ typedef struct {
     int weapon, extra;
     uint8_t saved[NSAVED];
     uint32_t frames;
+    uint8_t put[256];                                               /* the demo's sprites as demo_present moved them; PLACED: as MM6 wrote them */
     MM6WgetBackdrop bg;
 } Wget;
 static Wget S;
@@ -241,17 +243,19 @@ static int on_palette(uint16_t addr)
     if (dbg()) fprintf(stderr, "[wget] frame %u: the look begins (%s)\n", (unsigned)cyc_ring_frame, s_w.name ? s_w.name : "?");
     return 0;
 }
+void mm6_view_part_moved(int slot);                                 /* mm6_view.c */
 static void demo_begin(void);
 static void demo_present(void);
 /* 3E:C5F6: from BE08 (MM6 typed its text): held while the look runs; from BE5D (Mega Man placed): the sprites show */
 static int on_wait(uint16_t addr)
 {
     (void)addr;
-    if (S.state < ST_INTRO || cyc_mod_isolated()) return 0;
+    if (S.state == ST_IDLE || cyc_mod_isolated()) return 0;
     const uint16_t c = caller();
+    if (S.state < ST_INTRO) { if (S.state == ST_OWN && c == A_SHOW) S.show = SHOWN; return 0; }
     if (c == A_HOLD && S.state == ST_INTRO && !S.done) { S.hold = 1; S.thread = R(0x33); }
     else if (c == A_HOLD && S.state == ST_INTRO) demo_begin();       /* (the look was over first) */
-    else if (c == A_SHOW) { S.show = 1; if (dbg()) fprintf(stderr, "[wget] frame %u: Mega Man placed\n", (unsigned)cyc_ring_frame); }
+    else if (c == A_SHOW) { S.show = PLACED; memset(S.put, 0xF8, sizeof S.put); if (dbg()) fprintf(stderr, "[wget] frame %u: Mega Man placed\n", (unsigned)cyc_ring_frame); }
     if (dbg() > 1 && S.state == ST_DEMO) fprintf(stderr, "[wget] frame %u: wait from %04X\n", (unsigned)cyc_ring_frame, c);
     return 0;
 }
@@ -285,13 +289,30 @@ static void demo_present(void)
         fprintf(stderr, "[wget] frame %u: demo: %d sprites, ctrl %02X mask %02X F8 %02X FA %02X FB %02X 48 %02X spal %02X %02X %02X %02X\n", (unsigned)cyc_ring_frame, n,
                 R(M_FC), R(M_FD), R(M_F8), R(M_FA), R(M_FB), R(0x48), R(0x370), R(0x371), R(0x372), R(0x373));
     }
+    /* MM6 places him, waits 30 frames and fades him in from black: on MM5's green and MM9's blue he stood there as a black shape */
+    if (S.show == PLACED && (R(0x0371) != 0x0F || R(0x0372) != 0x0F || R(0x0373) != 0x0F)) {
+        S.show = SHOWN;
+        for (int i = 0; i < 256; i += 4) if (R(0x0200 + i) >= 0xEF && S.put[i] < 0xEF) for (int k = 0; k < 4; ++k) W(0x0200 + i + k, S.put[i + k]);
+        memset(S.put, 0xF8, sizeof S.put);
+    }
     for (int i = 0; i < 256; i += 4) {
-        if (!S.show) { W(0x0200 + i, 0xF8); continue; }
+        if (S.show != SHOWN) {
+            if (S.show == PLACED && R(0x0200 + i) < 0xEF) for (int k = 0; k < 4; ++k) S.put[i + k] = R(0x0200 + i + k);
+            W(0x0200 + i, 0xF8);
+            continue;
+        }
         const uint8_t y = R(0x0200 + i);
         if (y >= 0xEF) continue;
+        /* MM6 did not write this one since: moved already. It waits some 80 frames after the last shot without a sprite pass, and
+         * he and his shot flew off to the upper left, dx / dy a frame (issue 61) */
+        int same = 1;
+        for (int k = 0; k < 4; ++k) same &= R(0x0200 + i + k) == S.put[i + k];
+        if (same) continue;
         const int ny = y + S.bg.dy, nx = R(0x0203 + i) + S.bg.dx;
         if (ny < 0 || ny >= 0xEF || nx < 0 || nx > 0xFF) { W(0x0200 + i, 0xF8); continue; }
         W(0x0200 + i, (uint8_t)ny); W(0x0203 + i, (uint8_t)nx);
+        for (int k = 0; k < 4; ++k) S.put[i + k] = R(0x0200 + i + k);
+        mm6_view_part_moved(i / 4);                                 /* still its owner's: Proto Man and Bass in his place (issue 66) */
     }
 }
 void mm6_wget_frame_end(void)
@@ -314,6 +335,9 @@ void mm6_wget_frame_end(void)
     demo_present();
     mm6_wget_bass_step(0);
 }
+/* after the last shot MM6 takes him off its list and waits, his last sprites still on the screen: Proto Man and Bass stay too */
+int mm6_wget_held(void) { return S.show == SHOWN && R(0x03A0) != 4; }
+int mm6_wget_hidden(void) { return S.state == ST_DEMO && S.show != SHOWN; }
 int mm6_wget_demo_shift(int *dx, int *dy) { *dx = S.bg.dx; *dy = S.bg.dy; return S.state == ST_DEMO; }
 void mm6_wget_done(void)
 {
