@@ -316,6 +316,7 @@ looks wrong there, please open an issue.
 - The people who took the original games apart and wrote down how they work: [plasticsmoke](https://github.com/plasticsmoke),
   [lsmmega](https://github.com/lsmmega), [refreshing-lemonade](https://github.com/refreshing-lemonade) and
   [arceuss](https://github.com/arceuss).
+- **The players who found bugs and sent ideas and code**: [their names](THANKS.md).
 - **Capcom** and everyone who made these games.
 
 ## License

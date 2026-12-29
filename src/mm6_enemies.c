@@ -2712,11 +2712,27 @@ static int on_sprites9(uint16_t addr)
     mm6_en9x_boss_drawn(f);
     return 0;
 }
+/* MM4 / MM5: MM6's object $93 shows the Robot Master in his intro, and his own AI, which puts a frame's tiles in (show_tiles),
+ * does not run yet: here, with the sprites of the last pass, for the frame it drew (issue 70: all of MM5's but Star Man share places) */
+static void intro_tiles(int stage)
+{
+    const StageSprites *st = &s_st[stage];
+    if (st->boss < 0 || R(O_TYPE + 8) != 0x93 || R(O_SPRBANK + 8) != KIND_ALIAS(stage, st->boss)) return;
+    const int p = R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8);
+    const int pair = R(O_ANIM_PAIR + 8);
+    if (p != st->fall_ptr && p != st->pose_ptr) return;
+    Obj o;
+    memset(&o, 0, sizeof o);
+    o.slot = 8; o.stage = stage; o.local = st->boss; o.kd = kind_of(stage, st->boss);
+    o.fs = st->fs_base[st->boss] + st->boss_f0 + (p == st->fall_ptr ? 0 : pair / 2 < st->boss_n ? pair / 2 : st->boss_n);
+    show_tiles(&o);
+}
 /* [MM9] 3E:C02E, the NMI about to send that OAM: the tiles with it */
 static int on_dma9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now();
+    if (stage >= 0 && !cyc_mod_isolated() && (game_of(stage) == 4 || game_of(stage) == 5)) intro_tiles(stage);
     if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
     if (s_sram_stage == stage && mm6_en9x_boss_tiles(stage) && s_st[stage].boss >= 0) mm6_en9x_boss_dma();
     mm6_en9x_dma(stage, s_room);
@@ -2924,7 +2940,7 @@ void mm6_enemies_enable(int on)
     for (int i = 0; i < MM6X_MM9_STAGES; ++i) boss9 |= s_have[MM6X_MM9_FIRST + i] && s_st[MM6X_MM9_FIRST + i].boss >= 0;
     for (int i = 0; i < MM6X_MM10_STAGES + MM6X_MM7_STAGES; ++i) boss9 |= s_have[MM6X_MM10_FIRST + i] && s_st[MM6X_MM10_FIRST + i].boss >= 0;   /* [MM10] */
     nes_mod_set_function_hook_enabled("mm6.enemy.boss9", on && boss9);
-    nes_mod_set_function_hook_enabled("mm6.enemy.boss9-dma", on && boss9);
+    nes_mod_set_function_hook_enabled("mm6.enemy.boss9-dma", on);          /* (MM4 / MM5: intro_tiles) */
     nes_mod_set_function_hook_enabled("mm6.enemy.sent9", on && boss9);
 }
 /* 3F:E387 (the mirrored sprite path of MM6's object drawer, after a sprite was stored):

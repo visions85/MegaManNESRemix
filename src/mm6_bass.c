@@ -123,6 +123,7 @@ static int load(void)
     return 1;
 }
 int mm6_bass_ready(void) { if (s_loaded != 1) s_loaded = load() ? 1 : -1; return s_loaded == 1; }
+int mm6_bass_jump_frame(void) { return mm6_shop_motion_frame(SET_BASS, 3, 0); }
 const uint8_t *mm6_bass_picture(int frame) { return mm6_bass_ready() && frame >= 0 && frame < MM6_BASS_FRAMES ? s_pic[frame] : NULL; }
 uint32_t mm6_bass_color(int index) { return s_color[index & 15]; }
 

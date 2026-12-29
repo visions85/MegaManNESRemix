@@ -43,7 +43,7 @@
  *   are given back from his form gfxset afterwards).
  * - Proto Man and Bass on it (issue 69): MM5 has only Mega Man. mm6_ski5_picture() puts them together from the ski's own
  *   sprites (MM5's row 3), the head of the character's standing picture and a new body (k_proto, k_bass: made with PixelLab,
- *   then by hand); mm6_view.c draws it in place of the sprites here, which stay in the OAM.
+ *   then by hand); mm6_view.c draws it in place of the sprites here, which stay in the OAM. In the pipe (issue 68): his own jump.
  * State: the savestate record "mm6.jetski5" (s); the fake x lives inside one routine call only. */
 #include "mm6_tall.h"
 #include "mm6_enemies_ai.h"
@@ -194,7 +194,7 @@ static int frame_step(int sub, int st, int t, unsigned *rec)     /* st -1: the s
  * The maps: from (18, 22) of the picture, for MM5's highest frame (its first sprite at y -20; a lower one takes the rider down
  * with it). H: the pixel of his own standing picture that lies there, S: the same, his scarf only, blank: the ski. From the line
  * BEHIND on he is behind the ski: seen where the spray leaves it open. */
-enum { MAP_X = 18, MAP_Y = 22, MAP_W = 24, MAP_H = 25, BEHIND = 22, RIDE_AIR = 16, SIDE = 64 };
+enum { MAP_X = 18, MAP_Y = 22, MAP_W = 24, MAP_H = 25, BEHIND = 22, RIDE_AIR = 16, RIDE_PIPE = 17, SIDE = 64 };
 #define WHOLE "HHHHHHHHHHHHHHHHHHHHHHHH"
 #define SCARF "SSSSSSSHHHHHHHHHHHHHHHHH"
 static const char *const k_proto[MAP_H] = {
@@ -266,7 +266,19 @@ static void rider(uint8_t *px, int bass, int phase, int down, int from, int to)
         }
     }
 }
-/* pose: the step of anim $1D (RIDE_AIR: $1E), + 32 * the scarf's phase, + 128: Bass */
+/* his jump (it faces left, as the sheets do), his place in the middle of the picture as on the ski (mm6_view.c body) */
+static void pipe_picture(uint8_t *px, int bass)
+{
+    const CycProtoPose *p = &mm6_proto_atlas()->poses[CYC_PROTO_JUMP_OPEN];
+    const uint8_t *from = bass ? mm6_bass_picture(mm6_bass_jump_frame()) : p->pixels;
+    const int w = bass ? MM6_BASS_W : p->width, h = bass ? MM6_BASS_W : p->height, stride = bass ? MM6_BASS_W : 32;
+    const int x0 = SIDE / 2 - (bass ? MM6_BASS_OX : p->origin_x), y0 = 40 + (bass ? 9 - MM6_BASS_OY : p->top_y);
+    for (int v = 0; from && v < h; ++v) for (int u = 0; u < w; ++u) {
+        const int x = x0 + u, y = y0 + v;
+        if (from[v * stride + u] && x >= 0 && x < SIDE && y >= 0 && y < SIDE) px[y * SIDE + x] = from[v * stride + u];
+    }
+}
+/* pose: the step of anim $1D (RIDE_AIR: $1E; RIDE_PIPE: none, in the pipe), + 32 * the scarf's phase, + 128: Bass */
 const uint8_t *mm6_ski5_picture(int pose)
 {
     static uint8_t px[SIDE * SIDE];              /* made from files only: no state */
@@ -275,6 +287,7 @@ const uint8_t *mm6_ski5_picture(int pose)
     unsigned r;
     if (pose == made) return px;
     if (!m5() || !mm6_proto_atlas() || (bass && !mm6_bass_picture(0))) return NULL;
+    if (step == RIDE_PIPE) { made = pose; memset(px, 0, sizeof px); pipe_picture(px, bass); return px; }
     if (frame_step(step == RIDE_AIR ? 0x1E : 0x1D, step == RIDE_AIR ? 0 : step, 0, &r) < 0) return NULL;
     made = pose;
     memset(px, 0, sizeof px);
@@ -297,12 +310,13 @@ const uint8_t *mm6_ski5_picture(int pose)
     rider(px, bass, phase, down, 0, BEHIND);
     return px;
 }
-static void ride_body(int sx, int sy, int pose, int from)
+static void ride_body(int sx, int sy, int pose, int from, int right, int behind)
 {
     Mm6ProtoBody b;
     memset(&b, 0, sizeof b);
     b.who = MM6_BODY_RIDE; b.active = 1; b.x = (int16_t)sx; b.y = (int16_t)sy;
     b.pose = (uint8_t)(pose | (mm6_bass_selected() ? 128 : (cyc_ring_frame >> 3 & 3) << 5));
+    b.right = right != 0; b.behind = behind != 0;
     b.weapon = R(0x699); b.charge = R(0x9E);
     for (int i = 0; i < 8; ++i) b.palette[i] = R(0x370 + i);
     mm6_view_ride(&b, from, R(0x8C));
@@ -330,7 +344,7 @@ static void draw_frame(int sub, int t, int right, int behind)
         W(0x0200 + o, y); W(0x0201 + o, TILE0 + c - CHR0); W(0x0202 + o, (at & 0xE3) ^ (right ? 0x40 : 0) ^ (behind ? 0x20 : 0)); W(0x0203 + o, x);
         W(0x8C, o + 4);
     }
-    if (sub != 7 && mm6_bass_guest()) ride_body(sx, sy, sub == 0x1E ? RIDE_AIR : step, o0);
+    if (mm6_bass_guest()) { if (sub == 7) ride_body(sx, sy, RIDE_PIPE, o0, right, behind); else ride_body(sx, sy, sub == 0x1E ? RIDE_AIR : step, o0, 0, 0); }   /* (that picture faces right) */
 }
 
 /* ---- virtual spawning --------------------------------------------------------- */
