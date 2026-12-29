@@ -2356,3 +2356,19 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
   Crazy Razy from the left.
 - **MM1 polish pass, MM5 child damage tables, Gyro Man's blades behind the BG** (e189045): see the commit message.
 - **macOS app** (4e0aadf and later): see "Build, run, test".
+
+## Issues 50, 56, 60, 65, 72 (2026-12-29)
+- **56** Mega Man 2's eight stages, its Wily 1 to 4 and Mega Man 3's eight had no restart pages. They use the games' own lists (MM2 `$BB06`, landing heights `$BB00`; MM3 `$AAF8`).
+- **50, 72 shields** MM6 compares the side a shot comes from with `$03CE`; the other games' enemies keep another value there. Hook `mm6.enemy.shield` (38:90BC) compares with the
+  way they face. **60** MM2's objects that hurt but can't be shot have class `$D` (`en_unshootable`): shots pass them. `MM6_ENEMY_TRACE=1` prints every shield decision.
+- **72, Mega Man's own size** MM6's pass of Mega Man over the objects (38:8EB9) leaves X at the class of the one he touched (8ED1), and 3F:ECF5 reads his size from `$059A,X`: for
+  the rest of the pass he is as large as the object in that slot. Seen only while he blinks: a solid thing he was not near pushed him into the floor. Hook `mm6.enemy.own-box`
+  (38:8EDF) in the imported stages; MM6's own keep it. (`$05C8.$05B1` of slot 0 is his speed up and down, not his running speed; that is `$14C`.)
+- **65 Belts** The belt of a treadmill is in Sheep Man's map, of solid blocks; the object is only its picture, hidden while it stands (16 sprites). A belt carries him at `$14C`, not
+  MM10's `$160`. That he runs on a little after he stops is MM10's own (`$80108AFC`).
+- **65 Cells at the edge** With a nametable that wraps, a 16 px cell can be half the next page's: `en_cell_parts` says what of it is there. MM6 sends the colours in `$0300` with every
+  new column, so a changed cell has to be put there too (`en_cell_colours`).
+- **65 Wide picture** Items the mod puts into the OAM itself (screws, Balloon, Wire, tank letters) only have 8 bits of x: `mm6_shop_aside` / `mm6_tanks_aside` give those beside the
+  console's 256 px to `mm6_sprites_capture`.
+- `k_type` in `mm6_enemies9x.c` (`cy`, `free`, sizes) is part of the cartridge image: a change there makes older F7 states useless, as stage data does.
+- Open: where another block stands right above one that vanished, MM10 shows the wall in shadow (`$130`), we don't (105 places in Sheep Man's stage, 126 in Wily 1).
