@@ -117,6 +117,8 @@ typedef int (*Mm6x4LayerVer)(void);
 void mm6x4_layer_cells(int k, Mm6x4LayerCell cell, Mm6x4LayerVer ver);
 /* 1 while a layer is shown (applied at the last NMI) */
 int mm6x4_layer_shown(void);
+/* [77] the layer goes on beside the console's picture, the same every 256 px */
+int mm6x4_layer_repeats(void);
 /* [D] The probe rule applied to a point outside MM6's probe (e.g. a shot
  * breaking a cell): -1 = air, else the y to look up; y itself while no layer
  * of stage k is shown or it has no rule. */

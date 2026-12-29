@@ -478,6 +478,19 @@ static Rt s_rt;
 
 static int page_now(int s) { int p = R(0x57); return p < s_lay[s].pages ? p : -1; }
 
+/* Issue 77: a way to the right whose page is not the next one (Dive Man's 20 to 26, past the Wire's side room). MM6 scrolls with
+ * the camera on the page before the new one, 25: a page he is not on. The page he comes from then, -1 at any other time. */
+int mm6x4_passage(int k)
+{
+    const int s = mm6x_mm4_stage(k), page = R(0x57);
+    if (s < 0 || s >= NS4 || !s_have[s] || cyc_mod_isolated() || R(0x51) != 0) return -1;
+    const M4Layout *L = &s_lay[s];
+    for (int i = 0; i < L->nobj; ++i)
+        for (int e = 0; e < L->obj[i].n; ++e)
+            if (L->obj[i].kind[e] == 5 && L->obj[i].dest[e] == page && L->obj[i].page != page)
+                return R(0x56) || en_room_scroll() ? L->obj[i].page : -1;
+    return -1;
+}
 static void put_palette(const uint8_t *pal16)
 {
     for (int i = 0; i < 16; ++i) { W(0x0360 + i, pal16[i] & 0x3F); s_rt.pal[i] = pal16[i] & 0x3F; }
@@ -588,8 +601,8 @@ static void command(int s, uint8_t code)
     s_rt.prog[row] = 0;
     put_row(row, m4(0x38, 0x854Eu + 4u * v), row == 0, *m4(0x38, 0x854Du + 4u * v));
 }
-/* spawn-list commands whose (screen, x) entered the camera window [cam, cam + 255] */
-static void commands(int s, int cam_old, int cam_new)
+/* the spawn list's colour commands at positions lo to hi (screen * 256 + x), but for those at lo2 to hi2 */
+static void commands_at(int s, int lo, int hi, int lo2, int hi2)
 {
     for (int i = 0; i < 128; ++i) {
         uint8_t sc = *m4(SB(s), 0xB100 + i);
@@ -597,9 +610,13 @@ static void commands(int s, int cam_old, int cam_new)
         uint8_t code = *m4(SB(s), 0xB280 + i);
         if (code < 0xC0 || sc >= 64 || s_lay[s].page_of[sc] < 0) continue;
         int pos = sc * 256 + *m4(SB(s), 0xB180 + i);
-        int in_new = pos >= cam_new && pos <= cam_new + 255, in_old = cam_old >= 0 && pos >= cam_old && pos <= cam_old + 255;
-        if (in_new && !in_old) command(s, code);
+        if (pos >= lo && pos <= hi && !(pos >= lo2 && pos <= hi2)) command(s, code);
     }
+}
+/* those that entered the camera window [cam, cam + 255] */
+static void commands(int s, int cam_old, int cam_new)
+{
+    commands_at(s, cam_new, cam_new + 255, cam_old >= 0 ? cam_old : 0, cam_old >= 0 ? cam_old + 255 : -1);
 }
 
 /* Stage 2's hidden blocks (type $5B, bank $3D $AD0C; MM4_ENEMIES_0-3.md $5B): the
@@ -662,22 +679,30 @@ void mm6x4_frame(int k)
      * Mobys lie in their room's map, unseen in the water's colour until they appear), and its spawn engine, which runs the list's
      * colour commands, waits until the scroll is over (issue 55). MM6's page is the next one from the start of a scroll up or
      * down, but sideways only at the end: the camera is on its way there. */
-    const int scroll = en_room_scroll();
+    const int scroll = en_room_scroll(), way = mm6x4_passage(k);
     int next = page;
-    if (scroll && s_rt.valid && s_rt.stage == s && R(0x56)) {
+    if (way >= 0) { next = page + 1; page = way; }
+    else if (scroll && s_rt.valid && s_rt.stage == s && R(0x56)) {
         const int from = s_rt.cam_lo | s_rt.cam_hi << 8;
         if (L->screen[page] * 256 + R(0x56) > from && page + 1 < L->pages && L->screen[page + 1] == L->screen[page] + 1) next = page + 1;
     }
     int sect = L->section[next];
     /* (re)start: MM6 loaded the stage palette over ours */
     int fresh = !s_rt.valid || s_rt.stage != s;
-    if (!fresh && !pal_shown()) fresh = 1;
+    if (!fresh && !pal_shown()) {
+        /* the pause menu was up: MM4 goes on with the colours it had, those of the way he came (issue 77); elsewhere now: a restart */
+        if ((s_rt.cam_lo | s_rt.cam_hi << 8) == L->screen[page] * 256 + R(0x56)) put_palette(s_rt.pal);
+        else fresh = 1;
+    }
     if (fresh) {
         memset(&s_rt, 0, sizeof s_rt);
         s_rt.stage = (uint8_t)s; s_rt.valid = 1; s_rt.sect = 0xFF;
         /* the checkpoint's palette set (fixed $C8A7 + 4 cp + 3), else set 0; then the
          * sets of the sections entered from there up to this page (L_CEE1), so a
-         * restart past a section change shows that section's colours */
+         * restart past a section change shows that section's colours, and the colour
+         * commands on the way. Pages are not in the order of the way everywhere: a Robot
+         * Master's side room has later screens than the way past it (Dive Man's Wire,
+         * pages 21-25 with screens 25-29, before page 26 with screen 21) */
         int set = 0, from = 0;
         int w3 = s == 14 ? mm6_wily4h_section(page) : -1;   /* [H4] Wily 3 from the hub on: MM4's section (3C:$8BA3) */
         if (w3 >= 0 && mm6_wily4h_warped() && *m4(SB(s), 0xB550 + (unsigned)w3)) { set = *m4(SB(s), 0xB550 + (unsigned)w3); from = page; }
@@ -685,14 +710,16 @@ void mm6x4_frame(int k)
             if (L->cp_start[cp] >= 0 && R(0x0684) == L->cp_start[cp] && page == L->cp_start[cp]) {
                 set = fixed(0xC8A7 + (unsigned)s * 8 + (unsigned)(cp + 1) * 4 + 3); from = page; break;
             }
-        for (int p = from + 1; p <= page; ++p) {
-            int ps = *m4(SB(s), 0xB550 + (unsigned)(s == 14 && mm6_wily4h_section(p) >= 0 ? mm6_wily4h_section(p) : L->section[p]));   /* [H4] */
-            if (L->section[p] != L->section[p - 1] && ps) set = ps;
-        }
         put_palette(m4(SB(s), 0xB590u + 20u * (unsigned)set));
         for (int r = 0; r < 4; ++r) s_rt.prog[r] = *m4(SB(s), 0xB5A0u + 20u * (unsigned)set + (unsigned)r);
-        s_rt.sect = (uint8_t)sect;
         int cam = L->screen[page] * 256 + R(0x56);
+        for (int p = from, last = L->section[from]; p <= page; ++p) {
+            if (s < 8 && L->screen[p] > L->screen[page]) continue;   /* a side room */
+            if (L->section[p] != last) palette_set(s, *m4(SB(s), 0xB550 + (unsigned)(s == 14 && mm6_wily4h_section(p) >= 0 ? mm6_wily4h_section(p) : L->section[p])));   /* [H4] */
+            last = L->section[p];
+            commands_at(s, L->screen[p] * 256, p < page ? L->screen[p] * 256 + 255 : cam - 1, 0, -1);
+        }
+        s_rt.sect = (uint8_t)sect;
         s_rt.cam_lo = (uint8_t)cam; s_rt.cam_hi = (uint8_t)(cam >> 8);
         commands(s, -1, cam);
     }

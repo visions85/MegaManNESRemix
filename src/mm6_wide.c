@@ -108,12 +108,13 @@ static int emitter(uint16_t address){
 }
 /* Do two objects touch (3F:F726, Mega Man or his shot at $00/$01, the other in slot Y)? With the other one to the right MM6 takes
  * only the low byte of the distance, so one exactly a console screen (256 px) away counts as touching. On the console nothing is
- * that far off; in a wide picture, or with two views, an enemy there hurt him. */
+ * that far off; in a wide picture, or with two views, an enemy there hurt him. As far apart as their half widths together
+ * is a touch too (not so in height), and an enemy walking in passes through that (issue 77). */
 static int far_apart(uint16_t address){
     (void)address;CycModRegs r;cyc_mod_regs(&r);if(r.y>22)return 0;
     int dx=((R(0x46F+r.y)<<8)|R(0x486+r.y))-((R(0x01)<<8)|R(0x00));
     int dy=((R(0x4B4+r.y)<<8)|R(0x4CB+r.y))-((R(0x03)<<8)|R(0x02)),a=R(0x08),b=R(0x0A);   /* a, b: their boxes */
-    if(dx<256 || (dx&255)>=(int)(mm6_controls_prg(0x3F,0xF7DC+a)+mm6_controls_prg(0x3F,0xF7DC+b)))return 0;
+    if(dx<256 || (dx&255)>(int)(mm6_controls_prg(0x3F,0xF7DC+a)+mm6_controls_prg(0x3F,0xF7DC+b)))return 0;
     if((dy<0?-dy:dy&255)>=(int)(mm6_controls_prg(0x3F,0xF845+a)+mm6_controls_prg(0x3F,0xF845+b)))return 0;   /* no touch: MM6's own way, its time kept */
     P(0x11,0);r.a=r.x;cyc_mod_set_regs(&r);return 1;
 }

@@ -2276,7 +2276,7 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
 - **No room is left out any more** (user). Two were, for MM6's 32 pages: Pharaoh Man's way to the Balloon (screens 7-10) and Stone Man's two side rooms
   (screens 16 and 27). Both stages now have two map parts (`L->split[0]`, `MM6X_PARTS45`; the cartridge is 4 banks longer). `MM6X_LAYOUT=1` prints
   "dropped 0" for every stage. The Balloon lies at the end of its way (`MM6_TANK_BALLOON`; Pharaoh Man still gives it too), Stone Man's screen 16 holds a
-  seventh M-tank. The Balloon's way can be walked back here, in MM4 it cannot. Saved tank numbers stay valid (`late_page`, keys $70 and up).
+  seventh M-tank. Who takes the Balloon is sent back (issue 77). Saved tank numbers stay valid (`late_page`, keys $70 and up).
 - `mm6_endnes_data.h`: the pages of Pharaoh Man's and Stone Man's Endless pieces were shifted by hand. New traces are needed before `endless_cut.py` is run again.
 - **40** Jewel Man's spiders stuck. **42** a ladder that starts in the top row let him go (Stone Man). **43** Stone Man's walls break under buster shots (`mm6x5_wall`).
 - **41** Bass's bounced shot had MM6's picture: a shot that bounced has class 0 (`mm6_bass_shot_tile`).
@@ -2322,7 +2322,7 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
 ## Issues 54, 55, 64: Mega Man 4 (2026-12-29)
 - **54** The Wire lies in its room again (Dive Man's page 25, under the pit past the second Moby, page 18): `MM6_TANK_WIRE`, as the Balloon; Dive Man still
   gives it too. Its saved number is $70 (`late_one` in `mm6_crossover.c`), so the numbers of the stage's other tanks stay valid. As in MM4 there is no way
-  back up ($B540 has the drop only): he leaves by the spikes, with a life lost. For that the Wire's hook catches on spikes as MM4's does (they have its
+  back up ($B540 has the drop only): the Wire sends him back to page 14 (issue 77). The Wire's hook catches on spikes as MM4's does (they have its
   solid bit) and pulls him in (`wpn_spike`, `mm6_wpn4_wire.c`); this holds in every stage.
 - **55** Room changes in every MM4 stage: the next section's colours and tiles come before the scroll (MM4's L_CEE1), its list's colour commands after it
   (`mm6x4_frame`, `scroll` / `next`). MM6's page is the next one from the start of a scroll up or down, sideways only at the end. A Moby lies in its room's
@@ -2404,3 +2404,17 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
   Class 1 with damage 0 is still used by Blade Man's fort, the balls of Wily 1, Commando Man's parachutes and Nitro Man's lamp (nobody has reported those).
 - **46 Concrete Man's rising blocks** are as in MM9 (`$800CBCB8`: `$180`, + `$20` a frame, at most `$5C0`, gone 8 px outside the view). Nothing changed. The second to last one overtakes
   a jump made low down; from about half way up the jump reaches the last block.
+
+## Issue 77: Dive Man's stage (2026-12-29)
+- **Hit by nothing** (widescreen) The touch test (3F:F726) looks at the low byte of the x distance, and equal to both half widths together is a touch. `far_apart` (`mm6_wide.c`) kept
+  things a screen away from that, but not one exactly at the limit (274 px: a fish after the second Moby). In x it is `>` now, in y it stays `>=`. `MM6_ENEMY_TRACE=1` prints what hurts him.
+- **Colours, spikes not drawn** They were built anew after the pause menu and a restart, page by page: Dive Man's 21-25 are the Wire's side room (screens 25-29), and its set was carried to
+  26 and 27. The menu now gives back the colours he had; a restart leaves side rooms out and runs the list's colour commands of the way there. In nearly every MM4 stage a pause could change colours.
+- **A way right to a page that is not the next one** (Dive Man 20 to 26, Cossack 4's 17 to 12, Wily 4's 5 to 7) MM6 scrolls there with the camera on the page *before the new one*, where
+  he is not. `mm6x4_passage` gives the page he leaves. Colours go by it, and so does the wide picture, which showed the side room beside him (`s_from`, `s_skip` in `mm6_world.c`: while it
+  draws, the pages go on from the one he leaves). Anything else that takes `$57` for "the page he is on" has to mind that.
+- An exit record in 39:82EB's lists is 3 bytes, or 4 with a page (bit 7 set). `room_at` skips the fourth and takes a way right as "joined" only if it leads to the next page.
+- **Sky over the moving water** (widescreen) Its lines come from a second screen ($1E); the sides took the stage's rows at that height (`mm6x4_layer_repeats`, `sky`).
+- **Balloon and Wire send him back** as in MM4 (3B:BC66, 3C:8775): jingle $3A, 255 frames, beam-out, restart at page 18 / 14 with no life lost (`send_back`, `mm6_tanks.c`; `en_stage_ram`
+  11-13, so in the F7 states). `$F0` = 2 with `$0684` set is that restart. They lie there again on every visit, as in MM4: MM6's mark for a taken item ($0650) is cleared.
+- Tests in 4:3 and wide, Proto Man, Bass, two players, on the MacBook only.

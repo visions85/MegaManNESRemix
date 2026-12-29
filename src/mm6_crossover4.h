@@ -49,6 +49,7 @@ const uint8_t *mm6x4_palette(int s);
 uint8_t mm6x4_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
 int mm6x4_start_x(int s, int page);         /* the x he comes down at on a page, 0 MM6's $80 */
 
+int mm6x4_passage(int k);                       /* the page he leaves while a room scrolls in whose page is not the next one, else -1 */
 void mm6x4_frame(int k);                   /* per frame while crossover stage k (16-23, [S4] 55-62) is chosen */
 /* [S4] MM4 stage s's sections as converted (first MM4 screen, screens; 0 = not converted), and the
  * sprite half of a section's CHR as MM4 loads it: the PRG offset of each sprite tile (PPU $1000 +

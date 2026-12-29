@@ -2897,6 +2897,7 @@ static int on_hurt(uint16_t addr)
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
     if (mm3_out_of_reach(stage, r.y)) return 1;
     uint8_t type = R(O_TYPE + r.y);
+    if (s_trace) fprintf(stderr, "[enemies] frame %u slot %d type $%02X at %d,%d hurts him: class $%02X box $%02X\n", (unsigned)cyc_ring_frame, r.y, type, px(en_get_x(r.y)), px(en_get_y(r.y)), R(O_CLASS + r.y), R(O_HITBOX + r.y));
     for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)
         if (k_types[i] == type) {
             uint8_t c = kind_of(stage, i)->contact;

@@ -47,6 +47,8 @@
 #include "mm6_proto.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
+#include "mm6_music.h"
+#include "mm6_crossover4.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
 #include "cyc_core.h"
@@ -66,6 +68,10 @@ enum { K_E, K_W, K_M, K_ITEM };              /* K_ITEM..: s_equip only, the shop
 enum { ICON_ITEM = 0xD8 };                   /* their BG tiles in the menu, 4 each */
 #define LIST_BASE 0                          /* $03FC = the list index (3A:81DE) */
 #define LIST_MAX 132
+uint8_t *en_stage_ram(void);                 /* mm6_enemies_ai.h (its O_ names are these) */
+int en_trace(void);
+void b2w_lock_input(int on);                 /* mm6_boss2w.h */
+static void send_back(void);
 
 static int s_on;
 static uint8_t s_w, s_m, s_equip;
@@ -164,13 +170,14 @@ static int key_of(int s)
 static int got(int key) { for (int i = 0; i < s_ngot; ++i) if (s_got[i] == key) return 1; return 0; }
 int mm6_tanks_balloon(void) { return got(19 << 8 | 0x70); }          /* (the one tank object of those pages: mm6_crossover.c, late_page) */
 int mm6_tanks_wire(void) { return got(22 << 8 | 0x70); }             /* (late too, on a page that was always there) */
-/* a tank collected earlier in this game: gone before MM6 draws it (3F:E1E1) */
+/* a tank collected earlier in this game: gone before MM6 draws it (3F:E1E1). Not the Wire and the Balloon: MM4 does not
+ * mark them ($C2 at 3B:$BC52), they lie there again on every visit, and nothing else leads out of their rooms */
 static void remove_collected(void)
 {
     if (!s_ngot) return;
     for (int s = 8; s <= 0x15; ++s) {
         int key = key_of(s);
-        if (key >= 0 && got(key)) { W(O_TYPE + s, 0); W(O_LIST + s, 0xFF); }
+        if (key >= 0 && got(key) && kind_of(s) != MM6_TANK_BALLOON && kind_of(s) != MM6_TANK_WIRE) { W(O_TYPE + s, 0); W(O_LIST + s, 0xFF); }
     }
 }
 int mm6_tanks_collected(uint16_t *out, int cap)
@@ -481,6 +488,7 @@ static int body(uint8_t t[16]) { return mm6_tanks_common_tile(PLATE, t); }
 void mm6_tanks_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
+    send_back();
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
     if (!chr || len < 0x2000) return;
@@ -496,6 +504,45 @@ void mm6_tanks_frame(void)
     for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + PLATE * 16 + i), want[i]);
 }
 
+/* ---- the Wire and the Balloon take him back (issue 77) -------------------------------- */
+/* MM4 (3B:$BC66, player state $11 3C:$8775, fixed $C835): the weapon jingle, he stands for 255 frames ($0148) and cannot be hurt
+ * (contact 3A:$81BB: states from 6 on), beams out, and the stage starts again at checkpoint 1 ($1F = 1, whatever it was) with no
+ * life lost. Here MM6's own beam-out, and its $F0 = 1 (won) becomes 2 (start again at page $0684; the life is taken before, at
+ * 38:8E8A, so none is). Kept in the stage's RAM: a savestate goes on with it. */
+enum { BACK_ID = 11, BACK_ST = 12, BACK_N = 13 };                                 /* en_stage_ram() bytes (Pharaoh Man's and Dive Man's use 0-6) */
+enum { BACK_NONE, BACK_POSE, BACK_OUT };
+static void send_back(void)
+{
+    const int k = mm6_crossover_current();
+    if ((k != 19 && k != 22) || R(0x51)) return;
+    uint8_t *r = en_stage_ram();
+    if (r[BACK_ST] == BACK_NONE) return;
+    const int over = R(0xF0);
+    if (over || R(O_TYPE) != 4) {
+        if (over == 1 && r[BACK_ST] == BACK_OUT) {
+            const M4Layout *L = mm6x4_layout(k - 16);
+            const int id = r[BACK_ID] & 0x7F;
+            W(0xF0, 2);
+            W(0x0650 + (id >> 3), R(0x0650 + (id >> 3)) & ~mm6_controls_prg(0x3E, 0xDFB1 + (id & 7)));   /* MM6's own mark (3F:ED21): it comes back */
+            if (L && L->cp_start[0] > 0) { W(0x0684, L->cp_start[0]); W(0x0685, 0); W(0x0686, 0); }
+            if (en_trace()) fprintf(stderr, "[tanks] sent back to page %d, lives %d\n", R(0x0684), R(0xA9));
+        }
+        r[BACK_ST] = BACK_NONE;
+        return;
+    }
+    W(0xA2, 2);                                                     /* no contact; shown (MM6 blinks by bit 1 after it took one off) */
+    if (r[BACK_ST] == BACK_OUT) return;
+    b2w_lock_input(1);
+    if (r[BACK_N]) { --r[BACK_N]; return; }
+    if (R(0x94) == 7) return;                                       /* standing first */
+    b2w_lock_input(0);
+    const int air = R(0x05C8) != 0 || R(0x05B1) != 0 || R(0x94) > 2;
+    W(0x060D, 0); W(0x0624, 0); W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
+    W(0x0441, 0x38); W(0x0413, 0x92); W(0x042A, air ? 0x08 : 0x3A);   /* MM6's teleport out on slot 0 (as mm6_boss4w.c) */
+    mm6_coop_lead();
+    r[BACK_ST] = BACK_OUT;
+}
+
 /* ---- pickups and drops -------------------------------------------------------------- */
 /* 3B:93D7 (LDA $06A1 / CMP #9 / BEQ / INC): X = the tank's slot */
 static int on_pickup(uint16_t addr)
@@ -507,7 +554,12 @@ static int on_pickup(uint16_t addr)
     if (key >= 0 && !got(key) && s_ngot < MM6_TANKS_GOT_MAX) s_got[s_ngot++] = (uint16_t)key;
     if (k < K_W) return 0;
     W(0x06A1, R(0x06A1) - 1);                                       /* MM6's INC puts it back (never 10 here) */
-    if (k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE) { mm6_weapons_grant(k == MM6_TANK_WIRE ? 31 : 32); return 0; }
+    if (k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE) {
+        mm6_weapons_grant(k == MM6_TANK_WIRE ? 31 : 32);
+        en_stage_ram()[BACK_ID] = R(O_LIST + r.x); en_stage_ram()[BACK_ST] = BACK_POSE; en_stage_ram()[BACK_N] = 255;
+        if (mm6_music_fx(4, 0x3A)) W(0xDC, 0xFF);                    /* MM4's jingle, not MM6's $2F */
+        return 0;
+    }
     if (k >= MM6_TANK_SCREW_S) {
         mm6_shop_add_screws(k == MM6_TANK_SCREW_L ? 20 : 2);
         const int m10 = mm6x_is_mm10(mm6_crossover_current()) && mm6_music10_ready();   /* [MM10] its own in its stages */

@@ -8,6 +8,8 @@
 #include "mm6_enemies9x.h"
 #include "mm6_sprites.h"
 #include "mm6_tall.h"
+#include "mm6_layer4.h"
+#include "mm6_crossover4.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "cyc_ring.h"
@@ -35,13 +37,17 @@ int mm6_world_actor(int index,Mm6WorldActor *out){
     out->kind=(uint8_t)stage_byte(types+index);out->y=(uint8_t)stage_byte(ys+index);
     out->x=(uint16_t)(page*256+stage_byte(xs+index));return 1;
 }
+/* A room that scrolls in from the right and whose page is not the next one (mm6x4_passage; issue 77: Dive Man's shaft lay beside the
+ * picture). While it is drawn the pages go on from the one he leaves, s_from, as he sees them: those past it are s_skip further on. */
+static int s_from,s_skip;
+static int real_page(int page){return s_skip && page>s_from?page+s_skip:page;}
 static int on7(void){return mm6x_is_mm7(mm6_crossover_stage_art(NULL,NULL));}   /* in one of MM7's stages: a page in the middle of a row has a record (3) for its way up or down */
 static int bounds(int *left,int *right,int drawing){
     if(!left || !right || R(0x51)>=16 || R(0x58) || R(0x59))return 0;
     int pages=R(0x74)|(R(0x75)<<8),xs=R(0x78)|(R(0x79)<<8);
     int ys=R(0x7C)|(R(0x7D)<<8),types=R(0x7E)|(R(0x7F)<<8),count=xs-pages;
     if(pages<0x8000 || types+count>0xC000 || count<1 || count>128 || ys-xs!=count || types-ys!=count)return 0;
-    int start=-1,page=R(0x57);
+    int start=-1,page=R(0x57)-s_skip;
     for(int i=0;i<count;i++){
         int p=stage_byte(pages+i);if(p>=128)break;
         if(stage_byte(types+i)!=128)continue;
@@ -68,7 +74,7 @@ int mm6_world_room(int *left,int *right){return bounds(left,right,1);}     /* a 
 /* drawing: 1 a column may be pending, 2 and a Robot Master's room counts (the picture only, nothing in play goes by it) */
 static int geometry(int width,int drawing,int *camera,int *left,int *lo,int *hi){
     if(!camera || !left || width<256 || width>864 || (!drawing && R(0x60)) || !bounds(lo,hi,drawing==2))return 0;
-    *camera=(R(0x57)<<8)|R(0x56);*left=*camera-(width-256)/2;
+    *camera=((R(0x57)-s_skip)<<8)|R(0x56);*left=*camera-(width-256)/2;
     if(*hi-*lo<width)*left=*lo-(width-(*hi-*lo))/2;
     else{if(*left<*lo)*left=*lo;if(*left+width>*hi)*left=*hi-width;}
     return 1;
@@ -132,7 +138,7 @@ static int picture_tile(int x,int y,Mm6WorldTile *out){
     if(!out || x<0 || x>=PAGES*256 || y<0 || y>255)return 0;
     if(seen_[x>>3][y>>3].at!=s_picture){
         Mm6WorldTile *t=&seen_[x>>3][y>>3].t;
-        seen_[x>>3][y>>3].found=s_mm7>=0 && mm6x7_beyond(s_mm7,x,y,&t->tile,&t->palette)?t->metatile=t->flags=0,1:(uint8_t)stage_tile(x,y,t,PAGES);seen_[x>>3][y>>3].at=s_picture;
+        seen_[x>>3][y>>3].found=s_mm7>=0 && mm6x7_beyond(s_mm7,x,y,&t->tile,&t->palette)?t->metatile=t->flags=0,1:(uint8_t)stage_tile(real_page(x>>8)<<8|(x&255),y,t,PAGES);seen_[x>>3][y>>3].at=s_picture;
         if(seen_[x>>3][y>>3].found)over7(x,y,t);
         uint8_t q[4],pal;
         if(seen_[x>>3][y>>3].found && s_lit>=0 && mm6_en9x_lit(s_lit,x>>8,(x>>4)&15,y>>4,q,&pal)){t->tile=q[((y>>3)&1)*2+((x>>3)&1)];t->palette=pal;}
@@ -175,7 +181,7 @@ static int in_column(int wx,const Mm6WorldTile *s){
     Mm6WorldTile t;for(int sy=0;sy<240;sy+=8)if(picture_tile(wx,sy,&t) && t.tile==s->tile && t.palette==s->palette)return 1;
     return 0;
 }
-static int line_x(int y,int camera,int span){return camera+((cyc_render_line_scroll_x(y)-camera+span/2)&(span-1))-span/2;}
+static int line_x(int y,int camera,int span){return camera+((cyc_render_line_scroll_x(y)-camera-s_skip*256+span/2)&(span-1))-span/2;}
 /* A room narrower than the picture has the rooms joined to it at its sides (joined below: the boss doors are there). Where there
  * is none its outermost 16 px column of blocks goes on to the picture's edge (only to look at: nothing is there for the game). From the stage's data, so a boss drawn in the background is not in it; from the nametables where the
  * game draws the room itself (MM4's capsule): the stage has nothing there, the picture something nearly all the way down. */
@@ -228,7 +234,7 @@ static int beamed(int y,int sy,int x0,int nx){
  * exit at the right edge; -1 a Robot Master's room). */
 static int s_shaft;                                             /* room_of: that room has a way up or down as well */
 static int s_back;                                              /* [MM7] and one at its left edge */
-static int room_of(int page,int *first,int *last,int *on){
+static int room_at(int page,int *first,int *last,int *on){
     int pages=R(0x74)|(R(0x75)<<8),count=(R(0x78)|(R(0x79)<<8))-pages,ys=R(0x7C)|(R(0x7D)<<8),types=R(0x7E)|(R(0x7F)<<8),start=-1,back=0;
     for(int i=0;i<count;i++){
         int p=stage_byte(pages+i);if(p>=128)break;
@@ -244,13 +250,18 @@ static int room_of(int page,int *first,int *last,int *on){
             if(mm6_controls_prg(0x39,ptr+1)==0x84)*on=2;       /* 39:8480 / 848E: the boss doors */
             for(ptr+=3;ptr<0x9FFD && mm6_controls_prg(0x39,ptr);ptr+=3){
                 const int way=mm6_controls_prg(0x39,ptr);if(way==2 || way==3)s_shaft=1;
-                if(!*on && way==5 && !mm6_controls_prg(0x39,ptr+1) && !mm6_controls_prg(0x39,ptr+2))*on=1;
+                const int to=mm6_controls_prg(0x39,ptr+3);        /* >= 128: one byte more, the page before the one it leads to (Dive Man's 20 to 26: not into the shaft, 21) */
+                if(!*on && way==5 && !mm6_controls_prg(0x39,ptr+1) && !mm6_controls_prg(0x39,ptr+2) && (to<128 || (to&127)==p || (s_skip && p==s_from)))*on=1;
+                if(to>=128)ptr++;
             }
         }
         *first=flags==2 && start>=0?start:p;*last=p;start=-1;s_back=back;back=0;
         if(page>=*first && page<=p)return 1;
     }
     return 0;
+}
+static int room_of(int page,int *first,int *last,int *on){
+    const int by=real_page(page)-page,is=room_at(page+by,first,last,on);if(is){*first-=by;*last-=by;}return is;
 }
 /* A room narrower than the picture: what the stage really has beside it, the rooms joined to it by a door or by walking on. */
 static void joined(int width,int lo,int hi,int *l,int *r){
@@ -612,7 +623,7 @@ int mm6_world_here(void){
     }
     return cells>=40 && alike*10>=cells*8;
 }
-int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
+static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
     /* Drawing ignores $60: a column the NMI has yet to upload is pending after every 8 px of
      * scroll, and the margins come from the stage data, not the nametable (falling back to the
      * 4:3 picture on those frames made the screen jump sideways every few frames). */
@@ -646,11 +657,14 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
     const int black=!side && ends(far_r),dim=dimmed(fight && !side);
     /* (a fight at the end of a longer room, MM2's dragon: what is beside it was drawn with the dragon's tiles, and goes dark too) */
     const int reach=!narrow?0:width<258?1:(width-256)/2<128?(width-256)/2:128,dim_l=narrow?lo:cam,dim_r=narrow?hi:cam+256;
+    const int repeats=mm6x4_layer_repeats();
     int cell_x=-1,cell_y=-1,cell_ok=0;Mm6WorldTile cell={0};   /* the last cell looked for in its column */
     for(int y=0;y<240;y++){
         int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;Mm6WorldTile none;line_tile(-1,0,&none);
         const int at_x=narrow && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
+        /* a line of a second background: Dive Man's sky over the moving water (its sides came from the stage's rows at that height) */
+        const int sky=repeats && cyc_render_line_scroll_y(y)>=240;int cell_sky=0;
         uint32_t edge[2][16],own[16];uint8_t solid[2][16],own_solid[16];
         if(narrow){int l=y<floor?from_l:0,g=y<floor?from_r:240;
             if(l<0 && far_l==lo && at_x==lo && beamed(y,rest?y:sy,lo,0))l=0;
@@ -690,7 +704,8 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
              * line inside the wide picture). */
             int shared=(nx>=0 && nx<16 && camera>lo && late(y,nx,wx,wx+256)) || (nx<256 && nx>=240 && (camera+256<hi || cam>hi-256) && late(y,nx,wx,wx-256));
             /* (a line that scrolls by itself, as a boss drawn in the background: nothing of it outside the room) */
-            int known=door || ((nx<0 || nx>=256 || internal_clip || shared) && at_x+nx>=far_l && at_x+nx<far_r && wx>=far_l && wx<far_r && ((nx<0 || nx>=256 || !one) && door_tile(wx,sy,&t)?1:line_tile(wx,sy,&t)));
+            if(sky && (nx<0 || nx>=256 || internal_clip)){shown(y,nx,&t);cell_sky=1;}else cell_sky=0;
+            int known=door || cell_sky || ((nx<0 || nx>=256 || internal_clip || shared) && at_x+nx>=far_l && at_x+nx<far_r && wx>=far_l && wx<far_r && ((nx<0 || nx>=256 || !one) && door_tile(wx,sy,&t)?1:line_tile(wx,sy,&t)));
             /* the strip has scrolled past the room's end (a door, just before the next room is the current one), or the room is
              * past the stage's map */
             if(internal_clip && !known && (at_x+nx>=far_r || wx>=far_r || wx>=PAGES*256)){shown(y,nx,&t);known=1;}
@@ -723,6 +738,10 @@ int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t 
         }
     }
     return 1;
+}
+int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
+    s_from=mm6x4_passage(mm6_crossover_stage_art(NULL,NULL));s_skip=s_from<0?0:R(0x57)-s_from;
+    const int is=background(out,width,native,opaque,origin);s_skip=0;return is;   /* (nothing in play goes by it) */
 }
 int mm6_world_audit_file(const char *path){
     if(s_audit)fclose(s_audit);s_audit=fopen(path,"w");s_reported=0;

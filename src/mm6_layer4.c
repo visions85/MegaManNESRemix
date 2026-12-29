@@ -88,6 +88,8 @@ static Mm6x4LayerCell s_cell[32];   /* [D5b] */
 static Mm6x4LayerVer s_ver[32];     /* [D5b] */
 void mm6x4_layer_cells(int k, Mm6x4LayerCell cell, Mm6x4LayerVer ver) { if (pix(k) >= 0) { s_cell[pix(k)] = cell; s_ver[pix(k)] = ver; } }   /* [D5b] */
 int mm6x4_layer_shown(void) { return S.shown; }
+/* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E) */
+int mm6x4_layer_repeats(void) { return S.shown && S.k == 22 && S.screen == 0x1E && !cyc_mod_isolated(); }
 /* [D] */
 int mm6x4_layer_y(int k, int x, int y)
 {
