@@ -285,9 +285,9 @@ duck_done:
 }
 
 /* ---- $69 shielded about-face turret (3B:$AC95) ---------------------------
- * The type-$48 shield (L_A436): a shot from the side it faces hurts it, one
- * from behind bounces. GUARD (sub $72): a 64-frame delay; then, the player
- * behind it -> TURN (sub $73; the sprite is never flipped). TURN: at var3 5
+ * The type-$48 shield (L_A436; shape bit 6 = can be hurt, cleared for a shot
+ * from the side it faces): shots from the front bounce, from behind they hurt.
+ * GUARD (sub $72): a 64-frame delay; then, the player behind it -> TURN (sub $73; the sprite is never flipped). TURN: at var3 5
  * of phase 8 it lobs a $6A backward (offset $44 / $45: -+12, -16; speed by
  * range: >= 64 px 2.00 / 5.A9 up, >= 48 2.00 / 2.00, else 1.00 / 2.00), at
  * phase 9 -> GUARD with the delay. Facing from the placement (flags $D0 / $90).
@@ -302,15 +302,7 @@ static void turret(Obj *o)
         if (f >= 0) o->right = (f & 0x40) != 0;
         o->phase = INIT; o->aux = 0; o->timer = 0; o->vx = 0;
     }
-    /* L_A436: vulnerable to shots on its facing side, shielded behind (MM6 has
-     * one class per object: shielded while a shot is on the back side) */
-    int back = 0;
-    for (int s = 1; s <= 7; ++s) {
-        if (!R(O_TYPE + s) || !R(O_CLASS + s)) continue;
-        int sx = px(en_get_x(s)) - px(o->x);
-        if (abs(px(en_get_y(s)) - px(o->y)) < 32 && abs(sx) < 64 && (o->right ? sx < 0 : sx > 0)) back = 1;
-    }
-    o->cls = (back ? 0x60 : 0x10) | 6;
+    o->cls = 0x30 | 6;                                    /* L_A436: shield in front */
     o->hitbox = (uint8_t)en_hitbox(36, 28);
     if (!(o->phase & 1)) {
         if (!o->vx || !--o->vx) {

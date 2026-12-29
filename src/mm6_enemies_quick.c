@@ -202,7 +202,7 @@ static void ai_changkey_maker(Obj *o)
 /* $24 Changkey / $4D Shotman shell: ballistic, gravity, through terrain, not shootable */
 static void ai_lob(Obj *o)
 {
-    W(O_INBOX + o->slot, 0);
+    en_unshootable(o);
     en_move_free(o);
     en_gravity(o);
     en_loop_all(o);

@@ -145,8 +145,8 @@ static void ai_block_a(Obj *o) { appearing_block(o, 125); }
 static void ai_block_b(Obj *o) { appearing_block(o, 187); }
 static void ai_block_c(Obj *o) { appearing_block(o, 250); }
 
-/* $35 generic enemy shot: straight line. */
-static void ai_shot(Obj *o) { en_take_hits(o); en_move_free(o); en_hold(o, 0); }
+/* $35 generic enemy shot: straight line; flags $81: not shootable, shots fly through it. */
+static void ai_shot(Obj *o) { en_unshootable(o); en_move_free(o); en_hold(o, 0); }
 
 /* $4E Sniper Armor: hops at the player; level with him, fires a fan of 5. */
 static void ai_sniper_armor(Obj *o)

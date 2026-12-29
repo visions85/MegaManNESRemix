@@ -133,7 +133,7 @@ static void ai_press(Obj *o)
 /* $52 press shaft collider: invisible, contact only, for `timer` frames. */
 static void ai_press_shaft(Obj *o)
 {
-    ignore_hits(o);
+    en_unshootable(o);                                        /* MM2 flags $A1 */
     o->hidden = 1;
     if (--o->timer <= 0) o->fate = 2;
 }
@@ -255,7 +255,7 @@ static void ai_blocky_block(Obj *o)
         if (--o->timer <= 0) o->phase = 2;
         return;
     }
-    o->cls = (uint8_t)(0x30 | (o->kd->contact & 0x0F));
+    o->cls = (uint8_t)(0x60 | (o->kd->contact & 0x0F));
     o->y -= 0x400;
     if (px(o->y) < px(en_get_y(h))) { W(O_AUX + h, R(O_AUX + h) + 1); o->fate = 2; }
 }

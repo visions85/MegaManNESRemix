@@ -328,6 +328,9 @@ int en_player_placed(void);
 void en_face_player(Obj *o);
 /* shield on every side (class 6), keeping the contact damage */
 static inline void en_shield(Obj *o) { o->cls = (uint8_t)(0x60 | (o->cls & 0x0F)); }
+/* it hurts, and shots fly through it (class $D): MM2's flags without bit 1, i.e. bullets. Clearing the inbox alone is too
+ * late: with class 1 MM6 has used the shot up already (issue 60) */
+static inline void en_unshootable(Obj *o) { o->cls = (uint8_t)(0xD0 | (o->cls & 0x0F)); W(O_INBOX + o->slot, 0); }
 void en_hold(Obj *o, int anim);
 void en_loop_all(Obj *o);
 void en_cycle(Obj *o, int first, int last, int counter);

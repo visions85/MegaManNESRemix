@@ -2811,6 +2811,21 @@ static int on_hurt(uint16_t addr)
     if (lv && R(0x04)) W(0x04, R(0x04) + lv > 0x7F ? 0x7F : R(0x04) + lv);
     return 0;
 }
+/* 38:90BC, a shot met a shield in front (class 3): $11 = 4 (the shot left of the object Y) or $0C (right of it), and MM6 lets it
+ * hurt when that is the object's direction $03CE. Ours keep O_AUX there, so none of theirs ever matched and the shield held
+ * from behind too (issues 50, 72): here the side is compared with the way they face, and $11 made to match or not. */
+static int on_shield(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated()) return 0;
+    CycModRegs r; cyc_mod_regs(&r);
+    if (en_slot_kind(r.y) < 0) return 0;
+    const uint8_t way = R(0x03CE + r.y);
+    const int right = (R(O_FLAGS + r.y) & 0x40) != 0, left_of = R(0x11) == 0x04, behind = right == left_of;
+    W(0x11, behind ? way : (uint8_t)~way);
+    if (s_trace) fprintf(stderr, "[enemies] shield $%02X faces %s, shot from the %s: %s\n", en_slot_kind(r.y), right ? "right" : "left", left_of ? "left" : "right", behind ? "hurts" : "bounces");
+    return 0;
+}
 int en_oneway(Obj *o)
 {
     int x, y; en_player_pos(&x, &y);
@@ -2826,6 +2841,7 @@ void mm6_enemies_enable(int on)
     on = on && s_built;
     nes_mod_set_function_hook_enabled("mm6.enemy.oneway", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.hurt", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.shield", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.ai", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.chr", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.room", on);
@@ -2886,6 +2902,7 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.reset", 0xCE4A, on_stage_reset);
     nes_mod_register_function_entry_plugin("mm6.enemy.oneway", 0x8F96, on_platform);
     nes_mod_register_function_entry_plugin("mm6.enemy.hurt", 0x8F80, on_hurt);
+    nes_mod_register_function_entry_plugin("mm6.enemy.shield", 0x90BC, on_shield);
     nes_mod_register_function_entry_plugin("mm6.enemy.wait1", 0xC5F6, on_wait);
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9", 0xE1E1, on_sprites9);
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9-dma", 0xC02E, on_dma9);

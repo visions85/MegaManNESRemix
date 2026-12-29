@@ -129,7 +129,7 @@ static void ai_robbit(Obj *o)
 
 static void ai_carrot(Obj *o)
 {
-    W(O_INBOX + o->slot, 0);                                  /* not shootable */
+    en_unshootable(o);
     en_move_free(o);
     en_hold(o, 0);
 }
@@ -270,7 +270,7 @@ static void ai_friender_tail(Obj *o)
 static void ai_fireball(Obj *o)
 {
     if (o->phase == 0xEE) { o->fate = 5; return; }            /* Friender death explosion (MM2 $06) */
-    W(O_INBOX + o->slot, 0);
+    en_unshootable(o);
     o->vy -= 0x40;
     en_move_free(o);
     en_loop_all(o);

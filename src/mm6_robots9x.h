@@ -63,6 +63,7 @@ enum { SA_INIT, SA_FLY, SA_TURN };
 static void ai_shield(Obj *o)
 {
     if (o->phase == SA_INIT) {
+        if (!en_player_placed()) { harmless(o); o->hidden = 1; return; }   /* (a restart: he is not there yet) */
         o->y += 8 * 256; en_face_player(o);
         o->vy = px(o->x) + (player_x() >= px(o->x) ? 64 : -64); o->phase = SA_FLY; o->timer = 0;
     }
@@ -180,6 +181,7 @@ static void ai_welder(Obj *o)
     }
     int go = o->aux ? 1 : -1;                             /* (the way it flies in) */
     if (o->phase == WE_INIT) {
+        if (!en_player_placed()) { harmless(o); o->hidden = 1; return; }
         en_face_player(o); o->aux = player_x() >= px(o->x); go = o->aux ? 1 : -1;
         o->vx = 0; o->phase = WE_IN; o->timer = 35;
     }
