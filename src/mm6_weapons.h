@@ -8,6 +8,7 @@ void mm6_weapons_enable(int on);
 void mm6_weapons_register(void);
 int mm6_weapons_selected(void);               /* weapon 1-49 selected (1-8 MM2, 9-19 MM3, 20-22 MM2 items, 23-32 MM4, 33-42 MM5, 43-49 MM1, 50 MM9's Concrete Shot), else 0 */
 int mm6_weapons_drag(int slot);
+void mm6_weapons_drag_moved(int pages, int dy);             /* the objects were moved so, all of them */
 void mm6_weapons_shot_gone(int slot);         /* a boss's or enemy's shot is blocked (Proto Man's shield, the Mirror Buster): takes it away */
 /* after its AI ran: frames since it reached the middle (1 = this one), 0: it did not, or it is dying by itself (a hit killed it) */
 int mm6_weapons_drag_end(int slot, int killed);               /* the slot's turn: 1 = the Black Hole Bomb has it (no AI) */

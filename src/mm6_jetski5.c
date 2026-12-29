@@ -42,6 +42,7 @@
  *   tiles $20-$43 (Mega Man's body tiles; the player's own sprite is hidden meanwhile and the tiles
  *   are given back from his form gfxset afterwards).
  * State: the savestate record "mm6.jetski5" (s); the fake x lives inside one routine call only. */
+#include "mm6_tall.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -270,7 +271,7 @@ static int on_cam(uint16_t a)
     const int st = mm6_side_cam(), pit = st ? st : mm6_en9x_pit_cam();   /* a side room's; [MM9] */
     if (pit > 0) { s_realx = R(O_X); const uint8_t f = (uint8_t)(R(0x56) + 0x81); W(O_X, f); W(0x9F, f - pit); s_fake = 1; return 0; }
     if (pit < -1) { s_realx = R(O_X); const uint8_t f = (uint8_t)(R(0x56) + 0x7F); W(O_X, f); W(0x9F, f - pit - 1); s_fake = 1; return 0; }   /* [MM7] to the left */
-    if (pit == -1 || mm6_en9x_cam_held()) { W(0x9F, R(O_X)); return 1; }
+    if (pit == -1 || mm6_en9x_cam_held() || (mm6_tall_held() && (R(O_XPAGE) << 8 | R(O_X)) < CAM_X + 0x81)) { W(0x9F, R(O_X)); return 1; }
     if (!here() || !autoscroll_room()) return 0;
     int sp = scroll_speed();
     s_realx = R(O_X);

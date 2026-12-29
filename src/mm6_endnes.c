@@ -24,6 +24,8 @@
 #include "mm6_crossover.h"
 #include "mm6_char.h"
 #include "mm6_save.h"
+#include "mm6_tall.h"
+#include "mm6_world.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
@@ -173,28 +175,44 @@ int mm6_endnes_start(int g)
 }
 
 /* ---- the teleporter on screen ------------------------------------------------------------------ */
-static int gate_x(void)                                  /* its x on the 256 px screen, or -1000 */
+static void him(int *page, int *x, int *y)               /* the page he is on and where on it ([MM7] a room higher than the picture: not the window's) */
+{
+    int X = R(0x046F) << 8 | R(0x0486), Y = (int8_t)R(0x04B4) * 256 + R(0x04CB);
+    mm6_tall_at(&X, &Y);
+    *page = X >> 8; *x = X & 255; *y = Y;
+}
+static int gate_x(int *foot)                             /* its x on the 256 px screen, or -1000, and where its floor is */
 {
     if (!s_on || !S.run || !S.live || is_arena(S.at) || R(0x03A0) < 3 || R(0x04B4) || cyc_mod_isolated()) return -1000;
     const Seg *g = seg(S.at);
-    const int page = R(0x046F), cam = R(0x57) << 8 | R(0x56), x = g->last * 256 + g->gx - cam;
+    const int page = R(0x046F), cam = R(0x57) << 8 | R(0x56);
+    int x = g->last * 256 + g->gx, y = g->gy + FEET;
+    if (mm6_tall_on() && mm6_tall_same(mm6x_x9_stage(mm6_crossover_current()), g->last, R(0x57))) {
+        mm6_tall_show(&x, &y); *foot = y; x -= cam;
+        return R(0xFB) && x > -16 && x < 272 ? x : -1000;
+    }
+    *foot = y; x -= cam;
     /* (the page before it may be another room: only while the camera has begun to show the page) */
     return R(0xFB) && (page == g->last || (page == g->last - 1 && (R(0x57) == g->last || R(0x56)))) && x > -16 && x < 272 ? x : -1000;
 }
 int mm6_endnes_paint(uint32_t *out, int width, int origin)
 {
-    const int x0 = gate_x();
+    int foot = 0;
+    const int x0 = gate_x(&foot);
     if (x0 == -1000) return 0;
     if (!out) return 1;
-    static uint32_t bg[256 * 240];
-    const int have = cyc_render_background(bg);           /* he, the enemies and the shots stay in front of it */
-    const int foot = seg(S.at)->gy + FEET, t = R(0xF3);
+    static uint32_t bg[864 * 240];
+    static uint8_t solid[864 * 240];
+    int at = 0, w = width;
+    const int tall = width <= 864 && mm6_world_tall(bg, width, solid, &at), have = tall || cyc_render_background(bg);   /* he, the enemies and the shots stay in front of it */
+    if (!tall) w = 256;
+    const int t = R(0xF3);
     for (int dy = -44; dy < 4; ++dy)
         for (int dx = -12; dx < 12; ++dx) {
             const int sx = x0 + dx, y = foot + dy, px = origin + sx;
             if (y < 0 || y >= 240 || px < 0 || px >= width || sx < 0 || sx >= 256) continue;
             uint32_t *p = &out[y * width + px];
-            if (have && ((*p ^ bg[y * 256 + sx]) & 0xFFFFFF)) continue;
+            if (have && ((*p ^ bg[y * w + (tall ? px : sx)]) & 0xFFFFFF)) continue;
             const int ax = dx < 0 ? -dx - 1 : dx;
             uint32_t c; int a;                            /* the colour, its share of 8 */
             if (dy >= 0) { c = dy == 0 ? 0x20 : ax > 9 ? 0x11 : 0x21; a = 8; }          /* the pad on the floor */
@@ -338,14 +356,17 @@ static int touch(void)                                   /* this player at the s
 {
     const Seg *g = seg(S.at);
     if (R(0x04B4) || !player_alive()) return 0;
-    const int dx = R(0x0486) - g->gx, dy = R(0x04CB) - g->gy, page = R(0x046F);
+    int page, dx, dy;
+    him(&page, &dx, &dy); dx -= g->gx; dy -= g->gy;
     const int past = page > g->last && page < 0x40;       /* (jumped over it: taken all the same) */
     return past || (page == g->last && abs(dx) <= 10 && dy >= -28 && dy <= 8);
 }
 void mm6_endnes_frame(void)
 {
     if (!s_on || cyc_mod_isolated() || !S.run || !S.live || !here() || R(0xF0) != 0) return;
-    const int page = R(0x046F), ar = is_arena(S.at);
+    int page, x_, y_;
+    him(&page, &x_, &y_);
+    const int ar = is_arena(S.at);
     const Seg *g = ar ? NULL : seg(S.at);
     if (S.frames < 0xFFFF) ++S.frames;
     if (S.land && !ar && R(0x03A0) == 0x03 && R(0x04B4) && R(0x04B4) < 0x80) {   /* no floor under the beam: MM6's would fall for ever */

@@ -53,6 +53,7 @@
  * despawn when off the camera's screen; $FE activate records (pseudo kind $FE) set
  * EN1_ACT on the live objects of their type; the Robot Master's bar fills in MM1's 56
  * frames and its hits use dmg1 with MM1's invulnerability (30 / 63 frames). */
+#include "mm6_tall.h"
 #include "mm6_enemies.h"
 #include "mm6_coop.h"
 #include "mm6_wide.h"
@@ -1630,7 +1631,8 @@ int en_nt_wraps(const uint8_t *ci)
  * cam + 248); a cell of the next page went into the other, unseen nametable before (H5, DM3 page 15). */
 void en_put_cell(int x, int y, const uint8_t tiles[4], int pal)
 {
-    if (x < 0 || y < 0 || y >= 240 || cyc_mod_isolated()) return;
+    if (cyc_mod_isolated() || (mm6_tall_put(x, y, tiles, pal) && !(mm6_tall_end(1) || mm6_tall_end(0)))) return;
+    if (x < 0 || y < 0 || y >= 240) return;
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
     if (!ci || len < 0x800) return;
@@ -1780,7 +1782,8 @@ int en_offscreen(const Obj *o)
     }
     if (o->kd->game == 9 && mm6_en9x_owned(o->kd->type, o->slot)) return 0;
     if (o->kd->game == 9) { int g = mm6_en9x_margin(o->kd->type); if (g >= 0) m = g; }
-    return y < 0 || y >= 0xF8 || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
+    const int over = o->kd->game == 7 && mm6_tall_on() ? 48 : 0;   /* [MM7] a room higher than the picture (mm6_tall.h) */
+    return y < -over || y >= 0xF8 + over || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
 }
 
 static int take_hits(Obj *o);
@@ -1928,7 +1931,7 @@ int en_spawn(int stage, unsigned mm2, int x, int y, int right)
         W(O_SPRBANK + s, KIND_ALIAS(stage, local)); W(O_FLAGS + s, 1 | (right ? 0x40 : 0)); W(O_INDEX + s, 0xFF);
         static const uint16_t clr[] = {O_VXSUB, O_VX, O_VYSUB, O_VY, O_PHASE, O_TIMER, O_AUX, O_CLASS, O_INBOX, O_YPAGE, O_XSUB, O_YSUB};
         for (unsigned i = 0; i < sizeof clr / sizeof clr[0]; ++i) W(clr[i] + s, 0);
-        W(O_XPAGE + s, x >> 8); W(O_X + s, x); W(O_Y + s, y);
+        W(O_XPAGE + s, x >> 8); W(O_X + s, x); W(O_Y + s, y); if (mm6_tall_on()) W(O_YPAGE + s, y >> 8);
         return s;
     }
     return -1;

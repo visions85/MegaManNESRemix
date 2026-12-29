@@ -186,24 +186,28 @@ static int sp_coil_at7(int x, int y)                     /* which way the coil a
     const int c = m->chip[0][(gy * 14 + (y >> 4) - 1) * m->w + gx * 16 + (x >> 4 & 15)] - (m->ph - 16);
     return c >= 0 && c < 16 ? c / 4 + 1 : 0;
 }
+static int sp_coil_look7(int x, int y) { mm6_tall_at(&x, &y); return sp_coil_at7(x, y); }
 static void sp_coil_cell7(const uint8_t *c, int rest)    /* its cell in the background: at rest, or without it */
 {
     uint8_t t[4], pal = 0;
     const int p = c[0] - 1, x = c[1] & 15, y = c[1] >> 4;
     if (rest) { if (mm6x9_cell(SP7, p, x, y, t, &pal) < 0) return; }
     else { const int v = mm6x7_bare(SP7, p, x, y, t); if (v < 0) return; pal = (uint8_t)v; }
-    en_put_cell(p * 256 + x * 16, y * 16, t, pal);
+    if (mm6_tall_on()) { int wx = p * 256 + x * 16, wy = y * 16; mm6_tall_from(&wx, &wy); en_put_cell(wx, wy, t, pal); }
+    else en_put_cell(p * 256 + x * 16, y * 16, t, pal);
 }
 static void sp_coil_go7(int k, int x, int y, int dir)    /* the coil at (x, y) begins to move */
 {
     static const int8_t at[4][2] = {{8, 0}, {8, 16}, {16, 8}, {0, 8}};
+    const int wx = x, wy = y;
+    mm6_tall_at(&x, &y);
     const uint8_t p = (uint8_t)((x >> 8) + 1), cell = (uint8_t)((y & 0xF0) | (x >> 4 & 15));
     uint8_t *m = ram7();
     int i = 0;
     while (i < SPR_NCOIL && !(m[i * 4] == p && m[i * 4 + 1] == cell)) ++i;
     if (i < SPR_NCOIL) { m[i * 4 + 2] = 0; return; }
     for (i = 0; i < SPR_NCOIL && m[i * 4]; ++i) {}
-    const int s = i < SPR_NCOIL ? en_spawn(k, T_SP_COIL7, (x & ~15) + at[dir - 1][0], (y & ~15) + at[dir - 1][1], 0) : -1;
+    const int s = i < SPR_NCOIL ? en_spawn(k, T_SP_COIL7, (wx & ~15) + at[dir - 1][0], (wy & ~15) + at[dir - 1][1], 0) : -1;
     if (s < 0) return;                                   /* (it stays at rest to the eye) */
     W(O_PHASE + s, 1); W(O_AUX + s, i);
     m[i * 4] = p; m[i * 4 + 1] = cell; m[i * 4 + 2] = 0;
@@ -227,7 +231,7 @@ static void sp_coils7(int k)                             /* once a frame */
     for (int i = 0; L && i < SPR_NCOIL; ++i) {
         uint8_t *c = m + i * 4;
         if (!c[0]) continue;
-        if (L->section[c[0] - 1] != L->section[R(0x57) < L->pages ? R(0x57) : 0]) { c[0] = 0; continue; }   /* (another room: MM6 draws it anew) */
+        if (L->section[c[0] - 1] != L->section[R(0x57) < L->pages ? R(0x57) : 0] && !mm6_tall_same(SP7, c[0] - 1, R(0x57))) { c[0] = 0; continue; }   /* (another room: MM6 draws it anew) */
         if (++c[2] >= SP_COIL_T) { sp_coil_cell7(c, 1); c[0] = 0; } else sp_coil_cell7(c, 0);
     }
     (void)k;
@@ -253,8 +257,8 @@ static void sp_touch7(int k)                             /* one player's frame, 
     const int8_t *y3 = ys[h.air ? 1 : h.slide ? 2 : 0];
     for (int i = 0; i < 3 && !dir; ++i) {                /* its sides ($4AB2E0, $4AB224) */
         const int xl = h.x - 9, xr = h.x + 8, y = h.y + y3[i];   /* (as near as MM6 lets him to a wall) */
-        if (push <= 0 && sp_coil_at7(xl, y) == SP_RIGHT) { dir = SP_RIGHT; sp_coil_go7(k, xl, y, dir); }
-        else if (push >= 0 && sp_coil_at7(xr, y) == SP_LEFT) { dir = SP_LEFT; sp_coil_go7(k, xr, y, dir); }
+        if (push <= 0 && sp_coil_look7(xl, y) == SP_RIGHT) { dir = SP_RIGHT; sp_coil_go7(k, xl, y, dir); }
+        else if (push >= 0 && sp_coil_look7(xr, y) == SP_LEFT) { dir = SP_LEFT; sp_coil_go7(k, xr, y, dir); }
     }
     if (dir) {
         const int a = mm6_coop_held() & 0x80;
@@ -267,9 +271,9 @@ static void sp_touch7(int k)                             /* one player's frame, 
     }
     *own = (uint8_t)push;
     const int foot = h.y + (h.air ? 6 : 12), head = h.y - (h.air ? 17 : h.slide ? 5 : 11);
-    for (int i = 0; i < 2; ++i) if ((!h.air || h.v <= 0) && sp_coil_at7(h.x - 6 + 11 * i, head) == SP_DOWN) { dir = SP_DOWN; sp_coil_go7(k, h.x - 6 + 11 * i, head, dir); }
+    for (int i = 0; i < 2; ++i) if ((!h.air || h.v <= 0) && sp_coil_look7(h.x - 6 + 11 * i, head) == SP_DOWN) { dir = SP_DOWN; sp_coil_go7(k, h.x - 6 + 11 * i, head, dir); }
     if (dir) { sp_launch7(76); SFX7(coil1, 0x3B); return; }   /* ($4AAF50) */
-    for (int i = 0; i < 2; ++i) if ((!h.air || h.v >= 0) && sp_coil_at7(h.x - 6 + 11 * i, foot) == SP_UP) { dir = SP_UP; sp_coil_go7(k, h.x - 6 + 11 * i, foot, dir); }
+    for (int i = 0; i < 2; ++i) if ((!h.air || h.v >= 0) && sp_coil_look7(h.x - 6 + 11 * i, foot) == SP_UP) { dir = SP_UP; sp_coil_go7(k, h.x - 6 + 11 * i, foot, dir); }
     if (!dir) return;
     /* ($4AAFCC: from 5 px down in the coil with 20/4 or, A held, 30/4: 47 and 111 px over its top. The cell is wall, here he starts on it) */
     sp_launch7(mm6_coop_held() & 0x80 ? -122 : -81);
@@ -427,7 +431,9 @@ static void sp_ai_pblock7(Obj *o)
         if (step == 12 && o->timer == 1) SFX7(byon, 0x3B);
         if (o->aux & 16 && way == 3 && step == 13 && !o->timer && !ram7()[SPR_PILLAR]) {
             ram7()[SPR_PILLAR] = 1; mm6_crossover_switch_group(o->stage, M10_SW_EXIT); SFX7(eq, 0x26);
-            for (int i = 0; i < 4; ++i) child(o, (px(o->x) & ~255) + 16, 48 + 8 + 16 * i, 0, SPB_PILLAR);
+            int x = px(o->x), y = px(o->y);
+            mm6_tall_at(&x, &y);
+            for (int i = 0; i < 4; ++i) { int px_ = (x & ~255) + 16, py = 48 + 8 + 16 * i; mm6_tall_from(&px_, &py); child(o, px_, py, 0, SPB_PILLAR); }
         }
     }
     en_hold(o, (way < 2 ? 12 : 0) + (step >= 30 ? 10 + (step > 30) : f[step]));
@@ -485,7 +491,7 @@ static void sp_ai_tom7(Obj *o)
         if (o->vy < 28 * 64) o->vy += 64;
         y += part >> 8; o->aux = part & 0xFE;
         if (sp_solid7(o->stage, x + (o->right ? 40 : 24), y + 80)) { y = ((y + 80) & ~15) - 80; o->vy = 0; step = 37; o->timer = 0; o->aux = 0; }
-        else if (y > 240) { o->fate = 2; o->hidden = 1; return; }
+        else if (y > (mm6_tall_on() ? 288 : 240)) { o->fate = 2; o->hidden = 1; return; }
     }
     o->aux = (o->aux & 0xFE) | over;
     sp_tom_mid7(f[step], o->right, over, &mx, &my);

@@ -2287,12 +2287,24 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
 ## Issues 47 to 49 (2026-12-29)
 - **47** A ladder of two cells (Slash Man's page 5, the only one he climbs from below) let him go: his chest was in its top cell while his feet hung under
   its end, and MM6 takes any "top" for his feet's. `on_ladder_short` (`mm6_crossover9.c`, hook 38:8391): a top at his chest is a ladder. Every added stage.
-- **48** MM7's tall rooms scroll up and down in Rockman 7 FC; here they are pages, as MM6 changes rooms (15 rooms besides Burst Man's shaft are two to five pages high:
-  Junk, Turbo, Shade (2), Spring (2), Wily 1, Wily 2, Wily 3 (4), Wily 4 (3)). Free scrolling is not built. Changed: Shade Man's page 8 goes up only from under the ladder
-  (x 184 on); hopping up to the ledge's left end changed the room, and he fell back.
+- **48** MM7's tall rooms scroll up and down: "Tall rooms" below. Before that only Shade Man's page 8 was changed (it goes up from under the ladder, x 184 on).
 - **49** The letter plates R, U, S, H (user): one object (`T_CM_PLATE7`, `mm6_e7_shared.h`) where the demake has them: Burst page 24, Cloud 20, Junk 9, Freeze 13.
   Each once a save, shared by all characters, not in an Endless; `mm6_weapons_mm7_plates`, save version 35 (file byte 414). The pause menu's items side shows them
   on its last row (`rush_plates`, `mm6_weapons.c`; BG tiles $94-$97). All four give the Super Adapter, a fourth figure in the menu's top row: `mm7/SUPER_ADAPTER.md`. QA: `MM6_WPN_PLATES=F` (bits R U S H).
+
+## Tall rooms: MM7's rooms that are higher than the picture (issue 48, 2026-12-29)
+They scroll up and down as in Rockman 7 FC, with its rule for the picture ($459094; `mm6_tall.c`, `step`). The table is `k_room` (15 rooms besides Burst Man's shaft).
+- **The window.** While the camera is in such a room, MM6's page is a window on it, 16 rows of cells from any row on. When the picture passes a cell, every object's y moves by 16
+  the other way (and its page), so MM6's code, weapons and enemies go on as they are. The last 0-15 px are only the picture's: the objects stand higher while the sprites are made
+  (3E:D1D4 to D1F2). At the room's top and bottom the window is a page's own rows, and the ways out are MM6's as ever. `mm6_tall.h` says which coordinates are whose.
+- **What has to translate**: whatever compares an object's page and y with a place of the stage (`mm6_tall_at`, `mm6_tall_from`), what remembers a height (`mm6_tall_keep`, `mm6_tall_kept`),
+  and what draws beside the sprites (`mm6_tall_low`, `mm6_tall_look`, `mm6_tall_show`). New code for MM7's stages has to do the same.
+- **The picture** is drawn from the stage's data (`mm6_world_tall`), in 4:3 too; the nametable stays behind. A cell drawn over the map goes through `mm6_tall_put`.
+  Room changes into and out of such a room are drawn the same way (`mm6_world_turn`), each room with its own tiles.
+- **Two players**: the rooms stay pages there, as before (two people can be further apart than the picture is high).
+- **Save states**: record `mm6.tall`, only while such a room is on. Wily 2's list of things grew by one, so older states of that stage do not fit.
+- **Endless**: a teleporter in a tall room (Burst page 13, Turbo 23, Shade 9) is touched and drawn at its place in the room (`him`, `gate_x` in `mm6_endnes.c`).
+- **QA**: `MM6_TALL_TRACE=1` prints page, row and pixels each frame.
 
 ## Issue 39: the stage select froze after choosing a boss
 

@@ -471,6 +471,7 @@ static int last7(int s) { const M4Layout *L = mm6x9_layout(s); return duel7() ||
 static int room_time7(void) { return sram()[R7_TIME] | sram()[R7_TIMEH] << 8; }
 /* that hit (what lay in O_INBOX) was by Mega Man 7's weapon i: 0 Danger Wrap, 1 Wild Coil, 2 Freeze Cracker, 3 Slash Claw, 4 Thunder Bolt, 5 Junk Shield,
  * 6 Scorch Wheel, 7 Noise Crush. QA: MM6_E7_HIT=i: every hit is that one's */
+static int tall_y7(int page, int y) { int x = page << 8; mm6_tall_from(&x, &y); return y; }   /* y of that page as the objects have it: in a tall room (mm6_tall.h) its window's */
 static int hit7(int v, int i)
 {
     static int qa = -2;
@@ -513,7 +514,8 @@ static void swim7_1(int k, int s)
     const int p = R(O_XPAGE), st = R(0x94), x = p << 8 | R(O_X), shaft = shaft7(s, p);
     if ((!shaft && !liquid_room7(s, p)) || !pl_alive() || R(O_TYPE) == 3 || st == 4) { m[SW7_ON] = 0; return; }   /* (3: the beam; 4: a ladder) */
     if (R(0x58) || R(O_YPAGE)) return;
-    const int top = shaft == 2 ? SHAFT7_TOP : shaft ? -64 : mm6_e7_liquid(s), y = R(O_Y) - HIS7;
+    const int tall = shaft && mm6_tall_on();             /* (one room: the liquid ends in its top page, or over it) */
+    const int top = tall ? tall_y7(s == BURST7 ? 14 : 33, s == BURST7 ? -64 : SHAFT7_TOP) : shaft == 2 ? SHAFT7_TOP : shaft ? -64 : mm6_e7_liquid(s), y = R(O_Y) - HIS7;
     int v = (int16_t)(m[SW7_V] << 8 | m[SW7_VF]);
     if (!m[SW7_ON]) {
         if (y < top) return;
@@ -533,8 +535,8 @@ static void swim7_1(int k, int s)
     m[SW7_V] = (uint8_t)(v >> 8); m[SW7_VF] = (uint8_t)v;
 }
 static int up_free7(int s);                              /* mm6_e7.h's end: a stage's own */
-static int up7(int s) { return !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && (shaft7(s, R(O_XPAGE)) == 1 || up_free7(s)); }
-static int up7_left(int s) { return !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && up_free7(s); }   /* (to an earlier page) */
+static int up7(int s) { return mm6_tall_end(1) && !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && (shaft7(s, R(O_XPAGE)) == 1 || up_free7(s)); }
+static int up7_left(int s) { return mm6_tall_end(1) && !R(O_YPAGE) && R(O_Y) < 8 && R(0x94) != 4 && pl_alive() && up_free7(s); }   /* (to an earlier page) */
 static int own_cam7(int s, int p) { return s == MM6X_X9_MM7 + 1 && p >= 17 && p <= 29 && p != 27; }   /* (mm6_e7_spring.h changes rooms between two pages: sp_room7) */
 /* The shutter into the crab's room ($4D6B79) and, once it is beaten, the spikes over it ($4D0F63) */
 static void crab_room7(int k, int s)
@@ -742,7 +744,7 @@ static void ai_gaby7(Obj *o)
 static void ai_prop7(Obj *o)
 {
     if (child7(o)) return;
-    if (!o->phase) { o->phase = 1; o->aux = px(o->y); o->vx = o->vy = 0; en_face_player(o); }
+    if (!o->phase) { o->phase = 1; o->aux = mm6_tall_keep(px(o->y)); o->vx = o->vy = 0; en_face_player(o); }
     box(o, 1, 2, 20, 24);
     if (en_take_hits(o) == 2) { child(o, px(o->x), px(o->y), o->right, C7_BLADES); return; }
     const int d = player_x() - px(o->x), y = his_y7() - (px(o->y) - 17), r = o->right ? 1 : -1;
@@ -758,7 +760,7 @@ static void ai_prop7(Obj *o)
     en_hold(o, R(0xF3) >> 2 & 1);
     if (o->timer < 120) {
         if (abs(d) <= 16 && y > 0 && !(R(0xF3) & 31) && pl_alive()) { o->vx = 1; return; }
-        o->y += o->vy * 256 / 48; o->vy += px(o->y) < o->aux + 24 ? 1 : -1;
+        o->y += o->vy * 256 / 48; o->vy += px(o->y) < mm6_tall_kept(px(o->y), o->aux) + 24 ? 1 : -1;
         if (!(o->timer & 31)) en_face_player(o);
     } else if (o->timer == 120 || o->timer == 150 || o->timer == 180) {
         if (abs(y) >= 64) shoot7(o, r * 8, 15, o->right ? 0x83 : -0x83, 0x169, 2);
@@ -775,7 +777,7 @@ static void ai_mine7(Obj *o)
 {
     if (child7(o)) return;
     const int s = mm6x_x9_stage(o->stage);
-    if (!o->phase) { o->phase = 1; o->timer = px(o->y); o->aux = 0; }
+    if (!o->phase) { o->phase = 1; o->timer = mm6_tall_keep(px(o->y)); o->aux = 0; }
     if (o->aux & 4) { blast7(o, 0); return; }
     o->right = 0; box(o, 1, 3, 20, 22);
     if (en_take_hits(o) == 2) { blast7(o, 2); return; }
@@ -788,8 +790,9 @@ static void ai_mine7(Obj *o)
         if (o->aux & 2) { o->y = (top + 16) * 256; return; }
     }
     o->y += o->aux & 1 ? -0xC0 : 0xC0;
-    if (!(o->aux & 1) && px(o->y) >= o->timer + 32) o->aux |= 1;
-    else if (o->aux & 1 && px(o->y) <= o->timer) o->aux &= ~1;
+    const int at = mm6_tall_kept(px(o->y), o->timer);
+    if (!(o->aux & 1) && px(o->y) >= at + 32) o->aux |= 1;
+    else if (o->aux & 1 && px(o->y) <= at) o->aux &= ~1;
 }
 
 /* The fish (462780): swims 256 px to the left and then right for good, up and down over 64 px; where the liquid moves it stays and leaps out of it,
@@ -797,7 +800,7 @@ static void ai_mine7(Obj *o)
 static void ai_fish7(Obj *o)
 {
     const int s = mm6x_x9_stage(o->stage), hops = liquid_room7(s, px(o->x) >> 8);
-    if (!o->phase) { o->phase = 1; o->aux = hops ? 0 : px(o->y); o->vx = o->vy = 0; o->right = 0; }
+    if (!o->phase) { o->phase = 1; o->aux = hops ? 0 : mm6_tall_keep(px(o->y)); o->vx = o->vy = 0; o->right = 0; }
     box(o, 1, 2, 22, 17);
     if (en_take_hits(o) == 2) return;
     o->timer = (o->timer + 1) % 130;
@@ -810,7 +813,7 @@ static void ai_fish7(Obj *o)
     }
     o->x += o->right ? 0xC0 : -0xC0;
     if (!o->right && ++o->vx >= 342) o->right = 1;
-    o->y += o->vy * 256 / 48; o->vy += px(o->y) < o->aux + 32 ? 1 : -1;
+    o->y += o->vy * 256 / 48; o->vy += px(o->y) < mm6_tall_kept(px(o->y), o->aux) + 32 ? 1 : -1;
 }
 
 /* The Met that dives (4629DC): shut until he is within 112 px and 60 frames are over; then twice: feet out, a leap of 69 px; in the first a shot ahead.
@@ -952,7 +955,7 @@ static int home7(const Obj *o, int *x, int *y)           /* its place in the sta
 {
     const int s = mm6x_x9_stage(o->stage);
     for (int i = 0; i < s_st[s].def.nobj; ++i)
-        if (s_st[s].obj[i].type == o->kd->type) { *x = s_st[s].obj[i].screen << 8 | s_st[s].obj[i].x; *y = s_st[s].obj[i].y; return 1; }
+        if (s_st[s].obj[i].type == o->kd->type) { *x = s_st[s].obj[i].screen << 8 | s_st[s].obj[i].x; *y = s_st[s].obj[i].y; mm6_tall_from(x, y); return 1; }
     return 0;
 }
 static void crab_colours7(int hot)
@@ -1092,6 +1095,7 @@ typedef struct {
     int (*side)(void);                                   /* mm6_en9x_boss_side */
     void (*sent)(int k, int s);                          /* the NMI has sent all it had: for what is drawn into the background */
     int (*cell)(int s, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);   /* what a cell of the map shows now, where that is not the map's: 1, 2 when nothing of it is in front of him, 0 as the map */
+    void (*over)(int s, void (*px)(int page, int x, int y, int colour));   /* a tall room's picture: what is drawn over its background, a px of a page in an NES colour each */
     void (*fire)(int s, int x, int y);                   /* a shot of fire is at x, y */
     void (*duel)(int k, int s);                          /* its Robot Master is fought again in Wily 4: his room's rules, once a frame for the game ... */
     void (*duel1)(int k, int s);                         /* ... and for each player (tick and each are not called there) */
@@ -1120,6 +1124,7 @@ int mm6_e7_dark(int s, int page) { return is7(s) && stage7(s)->dark ? stage7(s)-
 static int ways_cam7(int s)
 {
     const int p = R(O_XPAGE), k = mm6_crossover_current(), y = R(O_Y), pose = R(0x94), ways = own_cam7(s, p) ? 0 : mm6x7_ways(s, p);
+    if (!mm6_tall_end(1) && !mm6_tall_end(0)) return 0;
     if (!ways || (R(0x57) != p && R(0x57) + 1 != p) || R(0x58) || R(O_YPAGE) || !pl_alive()) return 0;
     const int to_left = R(0x57) == p, left = to_left ? R(0x56) : 256 - R(0x56);
     int n = 3;
@@ -1151,6 +1156,7 @@ static int e7_side(int k) { const int s = mm6x_x9_stage(k); return is7(s) && sta
 void mm6_en7x_late(int k) { if (duel7()) k = mm6_wily7h_guest(); const int s = mm6x_x9_stage(k); if (mm6_en9x_ready(k) && stage7(s)->late) stage7(s)->late(k, s); }
 /* a rematch begins: nothing of the stage before, nor of the last fight, is left */
 void mm6_en7x_fresh(void) { memset(sram(), 0, EN_STAGE_RAM); memset(s_ram7, 0, sizeof s_ram7); memset(s_own7, 0, sizeof s_own7); }
+int mm6_en7x_over(int k, void (*px)(int page, int x, int y, int colour)) { const int s = mm6x_x9_stage(k); if (!is7(s) || !stage7(s)->over) return 0; stage7(s)->over(s, px); return 1; }
 static void e7_draw(int k, int s) { if (stage7(s)->draw) stage7(s)->draw(k, s); }
 static void e7_tick(int k, int s)
 {
@@ -1164,7 +1170,8 @@ static void e7_tick(int k, int s)
         uint8_t *m = sram();
         const M4Layout *L = mm6x9_layout(s);
         int p = R(O_XPAGE), t = room_time7();
-        while (L && p && p < L->pages && L->section[p - 1] == L->section[p]) --p;
+        if (mm6_tall_base(s, p) != p || mm6_tall_same(s, p, p)) p = mm6_tall_base(s, p);   /* (one room, whatever the row) */
+        else while (L && p && p < L->pages && L->section[p - 1] == L->section[p]) --p;
         if (m[R7_PAGE] != p + 1) { m[R7_PAGE] = (uint8_t)(p + 1); t = 0; }
         else if (!R(0x58) && ++t >= 240 * 200) t -= 240 * 100;
         m[R7_TIME] = (uint8_t)t; m[R7_TIMEH] = (uint8_t)(t >> 8);

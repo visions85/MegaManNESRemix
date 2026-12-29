@@ -243,13 +243,13 @@ static void ai_cm_swallow7(Obj *o)
 /* The flying helmet (TGobottu $49624C): 3/4 px a frame the way it is placed, up and down 24 px as a sine, 180 frames a round. vy: its height */
 static void ai_cm_gobo7(Obj *o)
 {
-    if (!o->phase) { o->phase = 1; o->timer = 0; o->right = faces7(o); o->vy = px(o->y); o->vx = 0; }
+    if (!o->phase) { o->phase = 1; o->timer = 0; o->right = faces7(o); o->vy = mm6_tall_keep(px(o->y)); o->vx = 0; }
     box(o, 1, 2, 14, 22);
     if (en_take_hits(o) == 2) return;
     en_hold(o, o->timer / 5 & 3);
     o->x += o->right ? 0xC0 : -0xC0;
     const int deg = 180 + 2 * o->timer - 90, c = mm6_cos7(deg / 10 * 10), c2 = mm6_cos7(deg / 10 * 10 + 10);   /* (sin a = cos (a - 90); between the tens a straight line) */
-    o->y = o->vy * 256 + 24 * (c * 10 + (c2 - c) * (deg % 10)) / 10;
+    o->y = mm6_tall_kept(px(o->y), o->vy) * 256 + 24 * (c * 10 + (c2 - c) * (deg % 10)) / 10;
     if (++o->timer >= 180) o->timer = 0;
 }
 

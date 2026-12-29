@@ -9,7 +9,10 @@ static int placed(const Obj *o)
     const int s = mm6x_x9_stage(o->stage);
     for (int i = 0; i < s_st[s].def.nobj; ++i) {
         const Mm2Obj *b = &s_st[s].obj[i];
-        if (b->type == o->kd->type && b->screen == px(o->x) >> 8 && b->x == (px(o->x) & 255) && abs(b->y - px(o->y)) < 2) return i;
+        int x = b->screen << 8 | b->x, y = b->y;
+        if (b->type != o->kd->type) continue;
+        mm6_tall_from(&x, &y);                           /* ([MM7] in a room higher than the picture) */
+        if (x == px(o->x) && abs(y - px(o->y)) < 2) return i;
     }
     return -1;
 }

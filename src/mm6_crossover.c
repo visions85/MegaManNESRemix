@@ -9,6 +9,7 @@
 #include "mm6_scene9.h"   /* [MM9] */
 #include "mm6_stats.h"
 #include "mm6_set1.h"   /* [H1] */
+#include "mm6_tall.h"
 #include "mm6_crossover.h"
 #include "mm6_set3.h"
 #include "mm6_coop.h"
@@ -614,6 +615,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     else if (stage >= 0 && stage == mm6_wily10h_guest()) stage = MM6X_WILY10_FIRST + 3;   /* [MM10] likewise */
     else if (stage >= 0 && stage == mm6_wily7h_guest()) stage = MM6X_WILY7_FIRST + 3;   /* [MM7] likewise */
     else if (stage >= 0 && (stage == mm6_end9_guest() || stage == mm6_end10_guest())) stage = mm6_crossover_current();   /* [E9] Endless Attack's arenas */
+    if (stage == s_current) mm6_tall_at(&x, &y);         /* [MM7] a room higher than the picture (mm6_tall.h) */
     if (stage < 0 || stage >= MM6X_STAGES || !have_game(stage) || x < 0 || y < 0 || y >= 240 || (x >> 8) >= s_pages[stage]) return 0;
     if (s_nsw[stage]) {
         int i = sw_find(stage, x >> 8, (x & 255) >> 4, y >> 4);
@@ -629,6 +631,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
 /* ---- switchable cells at run time ---------------------------------------- */
 int mm6_crossover_switch_at(int k, int x, int y, int group)
 {
+    if (k == s_current) mm6_tall_at(&x, &y);
     if (k < 0 || k >= MM6X_STAGES || !s_nsw[k] || x < 0 || y < 0 || y >= 240) return -1;
     int i = sw_find(k, x >> 8, (x & 255) >> 4, y >> 4);
     return i >= 0 && (!group || s_sw[k][i].group == group) && !sw_on(s_sw[k][i].id) ? i : -1;
@@ -637,11 +640,18 @@ int mm6_crossover_switch_at(int k, int x, int y, int group)
  * *on = its state (1 = switched) */
 int mm6_crossover_cell_at(int k, int x, int y, int group, int *on)
 {
+    if (k == s_current) mm6_tall_at(&x, &y);
     if (k < 0 || k >= MM6X_STAGES || !s_nsw[k] || x < 0 || y < 0 || y >= 240) return -1;
     int i = sw_find(k, x >> 8, (x & 255) >> 4, y >> 4);
     if (i < 0 || (group && s_sw[k][i].group != group)) return -1;
     if (on) *on = sw_on(s_sw[k][i].id);
     return i;
+}
+int mm6_crossover_cell_on(int k, int page, int x16, int y16, int *on)   /* [MM7] the same for a cell of the stage: 1, it can change */
+{
+    const int i = k < 0 || k >= MM6X_STAGES || !s_nsw[k] ? -1 : sw_find(k, page, x16, y16);
+    if (i >= 0) *on = sw_on(s_sw[k][i].id);
+    return i >= 0;
 }
 /* Set the cell's $0340 bit (as MM6's 3E:DB9x) and blank it in whichever
  * nametable shows it now (MM6 redraws it from the alternate entries later). */
@@ -650,6 +660,7 @@ void mm6_crossover_switch(int k, int i)
     if (k < 0 || k >= MM6X_STAGES || i < 0 || i >= s_nsw[k] || cyc_mod_isolated()) return;
     const SwCell *c = &s_sw[k][i];
     uint16_t a = (uint16_t)(0x0340 + (c->id >> 3));
+    mm6_tall_put_at(c->page, c->x16, c->y16, NULL, 0);
     cyc_mod_poke(a, (uint8_t)(cyc_mod_peek(a) | 1 << (c->id & 7)));
     /* the cell's tiles in the TSA bank (alias, mapped while the stage runs) */
     size_t len = 0;

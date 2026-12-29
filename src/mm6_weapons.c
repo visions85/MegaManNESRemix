@@ -531,6 +531,16 @@ int mm6_weapons_drag(int s)
     W(O_XPAGE + s, x >> 16); W(O_X + s, x >> 8); W(O_XSUB + s, x); W(O_Y + s, y >> 8); W(O_YSUB + s, y);
     return 1;
 }
+/* [MM7] the picture went up or down in a room higher than it (mm6_tall.c): the holes stand there with everything else */
+void mm6_weapons_drag_moved(int pages, int dy)
+{
+    for (int i = 0; i < FRZ_N; ++i) {
+        Drag *d = &s_drag[i];
+        if (!d->type || !d->cls) continue;                     /* (else xpage counts) */
+        const int y = d->y + dy;
+        d->xpage = (uint8_t)(d->xpage + pages); d->y = (uint8_t)(y < 0 ? 0 : y > 255 ? 255 : y);
+    }
+}
 int mm6_weapons_drag_end(int s, int killed)
 {
     Drag *d = &s_drag[s - 8];

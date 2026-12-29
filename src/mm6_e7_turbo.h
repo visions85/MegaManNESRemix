@@ -559,11 +559,20 @@ static void ai_tb_shaft7(Obj *o)
     if (R(0x58) || R(O_XPAGE) != page) return;
     if (o->phase == TS_WAIT) {
         o->hidden = 1;
-        if (++o->timer < k_tb_shaft7[o->aux].at) return;
-        SFX7(fire, 0x31);
-        o->phase = TS_BURN; o->timer = 0; o->hidden = 0;
-        const int s = child(o, px(o->x), y, o->right, TS_HEAD);
-        if (s >= 0) W(O_AUX + s, o->slot);
+        int gone = 0;                                    /* how long it burns already when it comes into the picture: then its head is that far */
+        if (mm6_tall_on()) {                             /* (one player: the shaft is one room, as there) */
+            static const uint16_t top[4] = {0, 70, 195, 300};
+            gone = room_time7() - k_tb_shaft7[o->aux].at - top[(k_tb_shaft7[o->aux].y / 14 - 1) & 3];
+            if (gone < 0) return;
+        } else if (++o->timer < k_tb_shaft7[o->aux].at) return;
+        int n = 0;
+        while (n < gone && n < 64 && !solid7(o, (o->right ? 4 : -4) * n, 0)) ++n;
+        if (gone < 8) SFX7(fire, 0x31);
+        o->phase = TS_BURN; o->timer = n; o->hidden = 0;
+        if (n == gone) {
+            const int s = child(o, px(o->x) + (o->right ? 4 : -4) * n, y, o->right, TS_HEAD);
+            if (s >= 0) W(O_AUX + s, o->slot);
+        }
     }
     o->x = (start + (o->right ? 12 : 4)) * 256;
     en_hold(o, 4 + 2 * t);

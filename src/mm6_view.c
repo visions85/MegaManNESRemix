@@ -13,6 +13,7 @@
 #include "mm6_enemies.h"
 #include "mm6_sprites.h"
 #include "mm6_tanks.h"
+#include "mm6_tall.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
 #include "mm6_sides.h"
@@ -477,12 +478,13 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(screen_pieces(out,W,H,native_x0) || beams(out,W,H,native_x0,native))return 1;
     /* no player: a stage all the same, before he comes in and after he is gone (its sprites are the console's then), or a screen */
     const int away=cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2);
-    s_away=away && !mm6_coop_enabled() && mm6_world_here() && items();
+    Mm6TallView tall;const int high=mm6_tall_view(&tall) && W>=256 && W<=864 && H==240,turning=!high && W>=256 && W<=864 && H==240 && mm6_world_turning();   /* [MM7] a room higher than the picture: its background is always drawn here */
+    s_away=away && !mm6_coop_enabled() && mm6_world_here() && (high || items());
     if(away && !s_away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
     int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_bass_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !(mm6_tanks_two_letters() && items()) && !s_wide) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !(mm6_tanks_two_letters() && items()) && !s_wide && !high && !turning) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2,dx,dy;
     /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
@@ -495,7 +497,9 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         memcpy(out+y*W+origin,s_bg+y*256,256*sizeof *out);
         memcpy(s_opaque+y*W+origin,opaque+y*256,256);
     }
-    if(s_wide && W>256){
+    if(high && !demo && mm6_world_tall(out,W,s_opaque,&origin))s_whole=W>256;
+    else if(turning && !demo && mm6_world_turn(out,W,s_opaque,&origin))s_whole=W>256;
+    else if(s_wide && W>256){
         if(demo || (mm6_wget_game()==6 && !mm6_world_here()) || !mm6_world_background(out,W,s_bg,s_opaque,&origin))mm6_sides_paint(out,W,origin,s_bg,view_scene()?MM6_SIDES_SCENE:MM6_SIDES_PAGE,1,s_opaque);
         s_whole=1;
     }
@@ -552,7 +556,7 @@ void mm6_view_power(void) {
     s_capture_policy=s_enabled || s_coop || s_no_flicker || s_wide;cyc_render_capture_background(s_capture_policy!=0);
 }
 /* [EN] the Endless overlay draws its teleporter behind the sprites: it needs the background alone too */
-static void capture(int active){int want=active || (s_overlay&8);if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
+static void capture(int active){int want=active || (s_overlay&(8|256));if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
 static void refresh(void) {
     int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);s_chr_ready&=active;
     static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","tiles","animation","animation-update","complete","complete-full","hud"};
@@ -577,6 +581,7 @@ int mm6_view_player_drawn(void){                               /* he is in the s
     for(int i=0;i<64;i++)if(s_build.owners[i]==0)return 1;
     return 0;
 }
+void mm6_view_overlay_tall(int on){if(!!(s_overlay&256)!=!!on)overlay(256,on);}   /* mm6_tall.c */
 void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}

@@ -1706,6 +1706,50 @@ addr = 0xC5F6
 length = 8
 crc32 = 0x2C0BE165
 
+# mm6_tall.c [MM7]: rooms higher than the picture
+
+[[mod_function_hook]]
+id = "mm6.tall.step"
+addr = 0xD1D4
+length = 8
+crc32 = 0x143D70F5
+
+[[mod_function_hook]]
+id = "mm6.tall.done"
+addr = 0xD1F2
+length = 8
+crc32 = 0xA6468233
+
+[[mod_function_hook]]
+id = "mm6.tall.other"
+addr = 0xE1DD
+length = 8
+crc32 = 0xB8CC757B
+
+[[mod_function_hook]]
+id = "mm6.tall.sent"
+addr = 0xC02E
+length = 8
+crc32 = 0x7B8E9CD9
+
+[[mod_function_hook]]
+id = "mm6.tall.come"
+addr = 0x8120
+length = 8
+crc32 = 0xA9E0F2DC
+
+[[mod_function_hook]]
+id = "mm6.tall.authored"
+addr = 0x81A7
+length = 8
+crc32 = 0x540617F2
+
+[[mod_function_hook]]
+id = "mm6.tall.cull"
+addr = 0xE4A5
+length = 8
+crc32 = 0xDD033AFB
+
 # mm6_select.c [TURN]: 3E:C02E, the NMI about to send the sprites: a page the player turned goes into the
 # picture memory here, not while the picture is drawn.
 [[mod_function_hook]]

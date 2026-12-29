@@ -70,7 +70,7 @@
     }
 #endif
 #ifdef E7_MORE                                           /* (one a page, for its pictures' tiles; the fires' does their work) */
-    {9, 16, M7(0x22000u), 128, 128}, {9, 17, M7(0x22000u), 128, 128}, {9, 20, M7(0x22000u), 128, 128}, {9, 13, M7(0x22100u), 128, 128}, {9, 10, M7(0x22200u), 200, 128}, {9, 23, M7(0x22500u), 200, 128},
+    {9, 15, M7(0x22000u), 128, 128}, {9, 16, M7(0x22000u), 128, 128}, {9, 17, M7(0x22000u), 128, 128}, {9, 20, M7(0x22000u), 128, 128}, {9, 13, M7(0x22100u), 128, 128}, {9, 10, M7(0x22200u), 200, 128}, {9, 23, M7(0x22500u), 200, 128},
 #endif
 #ifdef E7_CYCLES
     {9, "wily2_1"}, {9, "wily2_2"},
@@ -163,8 +163,14 @@ enum { W2_DONE, W2_ROOM,                                 /* Forte is beaten; the
 enum { W2_STANDX = 40, W2_FORTEP = 10, W2_KAMEP = 23 };
 _Static_assert(W2_COMMON_END <= OWN7, "Wily 2: memory");
 #define W2(n) (ram7()[n])
-static int w2_first7(int page) { return page == 17 ? W2_FIRST17 : page == 20 ? W2_FIRST20 : 0; }
-static int w2_count7(int page) { return page == 16 || page == 17 ? 8 : page == 20 ? 4 : 0; }
+/* One player: pages 15-17 are one tall room (mm6_tall.h), whose fires burn all at once: numbers 0-15 of the list, with the room of the memory's coils and of what the bosses keep
+ * for the last 16 bytes. They are drawn into the picture itself then (w2_over7). */
+static int w2_tall7(void) { return mm6_tall_on() && mm6_tall_same(MM6X_X9_MM7 + 9, R(0x57), 17); }
+static uint8_t *w2_cold7(int j) { return ram7() + (j < 8 ? W2_COLD + j : W2_COIL + j - 8); }
+static uint8_t *w2_ice7(int j) { return ram7() + (j < 8 ? W2_ICE + j : W2_COMMON_END + j - 8); }
+static int w2_room7(int page) { return (w2_tall7() ? 17 : page) + 1; }   /* W2_ROOM on that page */
+static int w2_first7(int page) { return w2_tall7() ? 0 : page == 17 ? W2_FIRST17 : page == 20 ? W2_FIRST20 : 0; }
+static int w2_count7(int page) { return w2_tall7() ? 16 : page == 16 || page == 17 ? 8 : page == 20 ? 4 : 0; }
 
 /* ---- pictures in the background -------------------------------------------------
  * The fires, the words and the turtle are too much for sprites. w2_want7 says what the page shall show, w2_paint7 draws that into s_w2can7 (the page, a value 0-3 a
@@ -204,6 +210,7 @@ static W2Key7 w2_want7(int page)
     W2Key7 q;
     memset(&q, 0, sizeof q);
     q.k[1] = page;
+    if (w2_tall7()) return q;
     if (w2_count7(page) && W2(W2_ROOM) == page + 1) {
         for (int j = 0; j < w2_count7(page); ++j) {
             int len;
@@ -398,8 +405,8 @@ static void w2_draw7(int k, int s)                       /* its colours */
  * can stand on it. */
 static int w2_burn7(int i, int *len)
 {
-    const int j = i - w2_first7(k_w2_block7[i].page), here = W2(W2_ROOM) == k_w2_block7[i].page + 1;
-    int t = k_w2_block7[i].at + (here ? room_time7() - 180 * W2(W2_COLD + j) + W2(W2_ICE + j) : 0), half = 0;
+    const int j = i - w2_first7(k_w2_block7[i].page), here = W2(W2_ROOM) == w2_room7(k_w2_block7[i].page);
+    int t = k_w2_block7[i].at + (here ? room_time7() - 180 * *w2_cold7(j) + *w2_ice7(j) : 0), half = 0;
     const int all[2] = {k_w2_block7[i].w[0] + 170, k_w2_block7[i].w[1] + 170};
     if (t > 0) t %= all[0] + all[1];
     if (t >= all[0]) { t -= all[0]; half = 1; }
@@ -410,7 +417,7 @@ static int w2_burn7(int i, int *len)
 /* where a fire hurts (screen px, its edges in): 0 not at all */
 static int w2_flame_at7(int i, int len, int *x0, int *y0, int *x1, int *y1)
 {
-    const int x = k_w2_block7[i].x * 16, y = k_w2_block7[i].y * 16 + 16, d = k_w2_block7[i].dir;
+    const int x = k_w2_block7[i].x * 16, y = tall_y7(k_w2_block7[i].page, k_w2_block7[i].y * 16 + 16), d = k_w2_block7[i].dir;
     if (len <= 9) return 0;
     *x0 = d == W2F_RIGHT ? x + 20 : d == W2F_LEFT ? x + 13 - len : x + 6; *x1 = d == W2F_RIGHT ? x + 23 + len : d == W2F_LEFT ? x - 1 : x + 25;
     *y0 = d == W2F_UP ? y + 13 - len : d == W2F_DOWN ? y + 32 : y + 1; *y1 = d == W2F_UP ? y - 1 : d == W2F_DOWN ? y + 19 + len : y + 30;
@@ -425,12 +432,12 @@ static void ai_w2_fire7(Obj *o)
     int len, x0, y0, x1, y1;
     W(O_INBOX + o->slot, 0); o->cls = 0; o->right = 0; o->up = 0; o->flash = 0;
     if (o->phase == W2P_ICE) {
-        const int i = o->aux & 31, left = W2(W2_ICE + i - first), d = k_w2_block7[i].dir;
-        if (!left || !n || W2(W2_ROOM) != page + 1) { o->fate = 2; o->hidden = 1; return; }
+        const int i = o->aux & 31, left = *w2_ice7(i - first), d = k_w2_block7[i].dir;
+        if (!left || !n || W2(W2_ROOM) != w2_room7(page)) { o->fate = 2; o->hidden = 1; return; }
         w2_burn7(i, &len);
         int q = 3;
         while (q && part[q] > len) --q;
-        const int l = part[q], x = page * 256 + k_w2_block7[i].x * 16, y = k_w2_block7[i].y * 16 + 16;
+        const int l = part[q], x = page * 256 + k_w2_block7[i].x * 16, y = tall_y7(k_w2_block7[i].page, k_w2_block7[i].y * 16 + 16);
         const int lies = d >= W2F_RIGHT, solid = w2_flame_at7(i, len, &x0, &y0, &x1, &y1);
         o->hidden = left < 30 && left % 4 < 2;
         o->x = (d == W2F_RIGHT ? x + 32 + l / 2 : d == W2F_LEFT ? x - l / 2 : x + 16) * 256; o->y = (d == W2F_UP ? y - l / 2 : d == W2F_DOWN ? y + 32 + l / 2 : y + 16) * 256;
@@ -439,17 +446,17 @@ static void ai_w2_fire7(Obj *o)
         return;
     }
     o->hidden = 1; en_hold(o, 0);
-    if (!n || R(0x58) || W2(W2_ROOM) != page + 1) return;
+    if (!n || R(0x58) || W2(W2_ROOM) != w2_room7(page)) return;
     const int hit = o->aux;
     o->aux = 0;
-    if (hit && hit7(v, 2) && !W2(W2_ICE + hit - 1)) {
+    if (hit && hit7(v, 2) && !*w2_ice7(hit - 1)) {
         const int s = child(o, px(o->x), px(o->y), 0, W2P_ICE);
-        if (s >= 0) { W(O_AUX + s, first + hit - 1); ++W2(W2_COLD + hit - 1); W2(W2_ICE + hit - 1) = 180; SFX7(icemake, 0x27); }
+        if (s >= 0) { W(O_AUX + s, first + hit - 1); ++*w2_cold7(hit - 1); *w2_ice7(hit - 1) = 180; SFX7(icemake, 0x27); }
     }
     for (int j = 0; j < n; ++j) {
         w2_burn7(first + j, &len);
-        if (len == 4 && !W2(W2_ICE + j)) SFX7(fire, 0x31);
-        if (W2(W2_ICE + j) || !w2_flame_at7(first + j, len, &x0, &y0, &x1, &y1)) continue;
+        if (len == 4 && !*w2_ice7(j) && abs(tall_y7(k_w2_block7[first + j].page, k_w2_block7[first + j].y * 16 + 16) - 112) < 160) SFX7(fire, 0x31);
+        if (*w2_ice7(j) || !w2_flame_at7(first + j, len, &x0, &y0, &x1, &y1)) continue;
         x0 += page * 256; x1 += page * 256;
         MM6_EACH_PLAYER {
             int x, y;
@@ -461,6 +468,28 @@ static void ai_w2_fire7(Obj *o)
             const int x = px(en_get_x(i)), y = px(en_get_y(i));
             if (!R(O_TYPE + i) || !R(O_CLASS + i) || x + 6 < x0 || x - 6 > x1 || y + 6 < y0 || y - 6 > y1) continue;
             o->x = x * 256; o->y = y * 256; box(o, 1, 4, 24, 24); o->aux = j + 1;
+        }
+    }
+}
+
+/* the tall room's fires, the picture's pixels (their own colours: no tiles and no colour row to share) */
+static void w2_over7(int s, void (*put)(int page, int x, int y, int colour))
+{
+    (void)s;
+    if (!w2_tall7() || W2(W2_ROOM) != w2_room7(17)) return;
+    const int f = room_time7() % 15 / 5;
+    for (int i = 0; i < 16; ++i) {
+        const int d = k_w2_block7[i].dir, up = d == W2F_UP || d == W2F_DOWN, x = k_w2_block7[i].x * 16, y = k_w2_block7[i].y * 16 + 16;
+        int len, w, h;
+        const uint8_t *p = mm6_rm7_sheet(up ? "firebar" : "firebar_a", &w, &h);
+        w2_burn7(i, &len);
+        len = (len + 7) & ~7;
+        if (*w2_ice7(i) || !p || !len || w < (up ? 96 : 192) || h < (up ? 64 : 32)) continue;
+        for (int a = 0; a < len; ++a) for (int b = 0; b < 32; ++b) {   /* a: from its point */
+            const uint8_t v = up ? p[a * w + f * 32 + b] : p[b * w + f * 64 + 64 - len + a];
+            if (v == 255) continue;
+            const int X = d == W2F_RIGHT ? x + 32 + a : d == W2F_LEFT ? x - 1 - a : x + b, Y = d == W2F_UP ? y - len + a : d == W2F_DOWN ? y + 32 + len - 1 - a : y + b;
+            put(k_w2_block7[i].page, X, Y, w2_flame7(v) == 1 ? 0x16 : 0x27);   /* (as w2_colours7) */
         }
     }
 }
@@ -612,13 +641,14 @@ static void w2_tick7(int k, int s)
     uint8_t *m = ram7();
     (void)s;
     if (mm6_coop_leading()) return;
-    if (m[W2_ROOM] != R(O_XPAGE) + 1 && !R(0x58)) {
-        m[W2_ROOM] = (uint8_t)(R(O_XPAGE) + 1); memset(m + W2_FREE, 0, W2_FREE_END - W2_FREE);
+    if (m[W2_ROOM] != w2_room7(R(O_XPAGE)) && !R(0x58)) {
+        if (w2_tall7() || m[W2_ROOM] == 18) memset(m + W2_COMMON_END, 0, 8);
+        m[W2_ROOM] = (uint8_t)w2_room7(R(O_XPAGE)); memset(m + W2_FREE, 0, W2_FREE_END - W2_FREE);
         if (R(O_XPAGE) != W2_FORTEP && R(O_XPAGE) != W2_KAMEP) m[W2_SCENE] = m[W2_TEXT] = 0;
     }
     if (w2_next7()) m[W2_FADE] = 12; else if (m[W2_FADE] && !R(0x58)) --m[W2_FADE];
     if (m[W2_SHAKE]) { --m[W2_SHAKE]; W(SHAKE_X, m[W2_SHAKE] && R(0xF3) & 2 ? 1 : 0); }
-    if (w2_count7(R(O_XPAGE))) for (int j = 0; j < 8; ++j) if (m[W2_ICE + j] && !R(0x58)) --m[W2_ICE + j];
+    if (w2_count7(R(O_XPAGE))) for (int j = 0; j < w2_count7(R(O_XPAGE)); ++j) if (*w2_ice7(j) && !R(0x58)) --*w2_ice7(j);
     if (R(O_XPAGE) == 13) w2_coils7();
     w2_frogs7();
     w2_super_tick7(k);
@@ -642,5 +672,5 @@ static void w2_each7(int k, int s)
 }
 #endif
 #ifdef E7_STAGES
-    [9] = {.tick = w2_tick7, .each = w2_each7, .up = w2_up7, .sent = w2_sent7, .cell = w2_shown7, .glow = w2_glow7, .step = w2_step7, .draw = w2_draw7, .dark = w2_dark7},
+    [9] = {.tick = w2_tick7, .each = w2_each7, .up = w2_up7, .sent = w2_sent7, .cell = w2_shown7, .glow = w2_glow7, .step = w2_step7, .draw = w2_draw7, .dark = w2_dark7, .over = w2_over7},
 #endif

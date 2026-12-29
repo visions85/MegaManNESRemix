@@ -1,6 +1,7 @@
 /* Extend ordinary native actors; the stage director remains on its native camera. */
 #include "mm6_wide.h"
 #include "mm6_world.h"
+#include "mm6_tall.h"
 #include "mm6_enemies.h"
 #include "mm6_proto.h"
 #include "mm6_coop.h"
@@ -38,6 +39,7 @@ void mm6_wide_left(int id){if(id>=0 && id<128 && S.seen[id]==1)S.seen[id]=2;}
 static int room_for_side(void){int n=0;for(int slot=8;slot<=21;slot++)n+=!R(0x3A0+slot);return n>=5;}   /* (their shots need slots too) */
 static int spawn(uint16_t address){
     (void)address;int independent=mm6_coop_independent(),camera,left,lo,hi,width=independent?256:mm6_net_simulation_width(cyc_video_width());
+    if(mm6_tall_on())return 0;                                /* ([MM7] mm6_tall.c brings them, by their heights too) */
     if(!mm6_wide_active() || cyc_mod_isolated() || (independent && mm6_coop_scene_locked()) || !mm6_world_geometry(width,&camera,&left,&lo,&hi))return 0;
     for(int id=0;id<128;id++){
         Mm6WorldActor a;if(!mm6_world_actor(id,&a))break;
@@ -62,7 +64,7 @@ static int spawn(uint16_t address){
     return 0;
 }
 static int authored(uint16_t address){
-    (void)address;if(!mm6_wide_active() || cyc_mod_isolated())return 0;
+    (void)address;if(!mm6_wide_active() || cyc_mod_isolated() || mm6_tall_on())return 0;
     CycModRegs r;cyc_mod_regs(&r);Mm6WorldActor a;
     /* Native directional cursors may subsequently reach a killed margin
      * actor. Retain that authored identity until it leaves the whole view. */

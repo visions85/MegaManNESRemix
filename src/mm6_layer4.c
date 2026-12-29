@@ -18,6 +18,7 @@
  * The request is applied at frame_end (before the NMI) and the probe hook
  * clears $F4 again during the frame, so every NMI (a lag frame's too) sees
  * the split and no probe sees Blizzard's offset. */
+#include "mm6_tall.h"
 #include "mm6_layer4.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"   /* [F5] mm6_crossover_mm5 */
@@ -272,6 +273,7 @@ static const Mm6x4ExtSplit *ext_splits(int *n);   /* [H3] below */
 static int on_probe(uint16_t addr)
 {
     (void)addr;
+    if (mm6_tall_probe()) return 0;   /* [MM7] a room higher than the picture */
     if (mm6_set5_probe()) return 1;   /* [H5] Dark Man 3's snake blocks: solid cells */
     if (mm6_wily5h_probe()) return 1;   /* [G2] Wily 3's open exit capsule: solid cells */
     int en;

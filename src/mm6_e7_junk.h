@@ -546,10 +546,10 @@ static void ai_jk_gaby7(Obj *o)
  * Number 6 is the big one's lower half (unseen). At the picture's upper and lower edge, where MM6 keeps no object, jk_liftpics7 draws them. */
 static const struct { uint8_t left, big; int16_t y; } k_jk_lift7[6] = {{0, 0, 1408}, {1, 0, 1248}, {0, 0, 1088}, {1, 0, 848}, {0, 0, 848}, {1, 1, 576}};   /* (x: 80 or 144) */
 enum { JK_ROUND7 = 1120 + 64 };
-static int jk_lift_y7(int n, int page)                   /* its upper end on that page, screen px */
+static int jk_lift_y7(int n, int page)                   /* its upper end on that page, the objects' px */
 {
     const int way = ram7()[JK_WAY7] << 8 | ram7()[JK_WAY7 + 1], y = k_jk_lift7[n].y - 384 + (k_jk_lift7[n].left ? way : -way);
-    return (y % JK_ROUND7 + JK_ROUND7) % JK_ROUND7 + 384 - (24 - page) * 224 + 16;
+    return tall_y7(page, (y % JK_ROUND7 + JK_ROUND7) % JK_ROUND7 + 384 - (24 - page) * 224 + 16);
 }
 static int jk_lift_c7(int n, int page) { return n == 6 ? jk_lift_y7(5, page) + 40 : jk_lift_y7(n, page) + 19; }   /* (its middle; of the big one, that of a half) */
 static int jk_lift_in7(int n, int page) { const int y = jk_lift_c7(n, page); return y >= 2 && y <= 246; }
@@ -599,14 +599,16 @@ static void jk_crush7(void)
         if ((on && !down && y > 28 && en_solid(en_tile(k, x, y - 11))) || (down && y > foot - 8 && y - HEAD < foot - 2 && R(0x94) != 7 && en_solid(en_tile(k, x, y + HEAD + 2)))) W(O_HP, 0x80);
     }
 }
-/* the shaft's frame: the way goes on; from one page to the next the lift he is on comes along under his feet */
-static void jk_shaft7(void)
+/* the shaft's frame: the way goes on; from one page to the next the lift he is on comes along under his feet (two players; for one the shaft is one tall room, whose
+ * lifts are made here: the placed ones are not always in view) */
+static void jk_shaft7(int k)
 {
     uint8_t *m = ram7();
     const int p = R(O_XPAGE);
     if (R(0x58) || !pl_alive() || R(O_TYPE) == 3) return;
     if (p < 18 || p > 22) { m[JK_POWER7] = m[JK_WAY7] = m[JK_WAY7 + 1] = m[JK_LIFT7] = m[JK_PAGE7] = m[JK_SPIKES7] = 0; return; }
     int way = m[JK_WAY7] << 8 | m[JK_WAY7 + 1];
+    if (m[JK_PAGE7] && mm6_tall_on()) m[JK_PAGE7] = (uint8_t)p;
     if (m[JK_PAGE7] != p) {
         const int n = m[JK_LIFT7] - 1;
         if (R(O_YPAGE) || (m[JK_PAGE7] && (p > m[JK_PAGE7] ? R(O_Y) < 0xB0 : R(O_Y) > 0x50))) return;   /* (still changing) */
@@ -619,6 +621,13 @@ static void jk_shaft7(void)
     m[JK_WAY7] = (uint8_t)(way >> 8); m[JK_WAY7 + 1] = (uint8_t)way;
     if (m[JK_AIR7]) --m[JK_AIR7]; else m[JK_LIFT7] = 0;
     if (m[JK_POWER7]) { m[JK_SPIKES7] = 1; SFX7(lift, 0); }
+    for (int i = 0; mm6_tall_on() && i < 7; ++i) {
+        int there = !jk_lift_in7(i, p);
+        for (int q = FIRST_SLOT; q <= LAST_SLOT && !there; ++q) there = en_slot_kind(q) == T_JK_LIFT7 && R(O_PHASE + q) == JK_FLY7 && R(O_AUX + q) == i;
+        if (there) continue;
+        const int s = en_spawn(k, T_JK_LIFT7, p * 256 + (k_jk_lift7[i % 6 + i / 6 * 5].left ? 96 : 160), jk_lift_c7(i, p), 0);
+        if (s >= 0) { W(O_PHASE + s, JK_FLY7); W(O_AUX + s, i); }
+    }
 }
 static int jk_up7(int s) { (void)s; return ram7()[JK_POWER7] && ram7()[JK_LIFT7] && R(O_XPAGE) >= 18 && R(O_XPAGE) < 22; }
 
@@ -860,7 +869,7 @@ static void jk_liftpics7(int s)
     const int p = R(O_XPAGE);
     if (p < 18 || p > 22 || R(0x58) || ram7()[JK_PAGE7] != p) return;
     for (int n = 0; n < 6; ++n) {
-        const int top = jk_lift_y7(n, p);
+        const int top = jk_lift_y7(n, p) - mm6_tall_low();
         if (top > (k_jk_lift7[n].big ? -52 : -28) && top < 236 && !jk_lift_in7(n, p)) jk_put7(s, T_JK_LIFT7, jk_lift_cell7(n), k_jk_lift7[n].left ? 96 : 160, top + 19, 0);
     }
 }
@@ -1020,7 +1029,7 @@ static void jk_tick7(int k, int s)
     if (!R(0x58) && !m[JK_STILL7]) m[JK_CHAIN7] += 3;
     jk_lava7(k, s);
     jk_lifts7(k);
-    jk_shaft7();
+    jk_shaft7(k);
     jk_dusts7(k);
     jb_tick7();
     if (R(O_XPAGE) < 23 || R(O_XPAGE) > 26) { if (!R(0x58)) m[JK_STILL7] = 0; } else if (!m[JK_STILL7] && pl_alive()) SFX7(lift, 0);

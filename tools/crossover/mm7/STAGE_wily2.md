@@ -53,7 +53,7 @@ half his strength gone the first is a loaded one, 4). He falls, talks, beams off
 In `mm6_e7_castle.h`, the demake's colours for this stage. The bombs on the bomb sled (page 1) are black with white eyes, on a black wall: only the eyes and fuses are to be seen. That is the sheet.
 
 ## Pages 15 to 18: the way up, and the colours
-- **16 -> 17 has no ladder** (one room of three screens there): `w2_up7` lets him leap out of the top from the block at the right (x >= 168), or with more than a leap from anywhere.
+- **15 to 17 are one room of three screens** and scroll, as there. With two players they are pages, and 16 -> 17 has no ladder: `w2_up7` lets him leap out of the top from the block at the right (x >= 168), or with more than a leap from anywhere.
   Two players: either one leads, the other comes along. While one of them only *stood* at the picture's top (y < 8), the leader could not jump: `room_check` (mm6_coop.c) changed
   players to ask whether that one flies up, and the change used up the leader's buttons. `looks_up` puts them back. It holds for every MM7 room that is open at the top.
 - **The ladder of page 17 hangs two cells lower than there** (`w2_dress7`): MM6's leap ends at the ceiling, so he passed 22 px under it.

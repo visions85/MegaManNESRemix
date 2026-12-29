@@ -35,7 +35,7 @@ bosses beaten and the weapons won in one byte.
 - **Rapid hits**: 60 frames of safety after a hit on Burst Man, as there; MM6's own flashing.
 - **The letter plates R, U, S, H** are where they are there (since 2026-12-29, issue 49) and show on the pause menu's items side. There the four make the Rush armour,
   here too: the Super Adapter, S in the pause menu's top row (`SUPER_ADAPTER.md`). Jet and Power stay MM6's way.
-- **Tall rooms** scroll up and down there; here they are pages (issue 48).
+- **Tall rooms** scroll up and down as there (issue 48, `src/mm6_tall.c`). With two players they are pages.
 - **Select**: "MEGA MAN 7" stands for PRESS START. All eight can be chosen. The mark in the centre
   leads to the castle once all eight are beaten. (A beaten boss's cell is black, as there; the Rush letter plates it shows in four of them are not shown.)
 - **The screen before the stage** begins after MM6's fade, not on the select itself, and its stars have other lengths.

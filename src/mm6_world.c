@@ -1,10 +1,12 @@
 /* Native D284/D29B terrain, including the shared metatile replacement bitmap. */
 #include "mm6_world.h"
 #include "mm6_proto.h"
+#include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_enemies9x.h"
 #include "mm6_sprites.h"
+#include "mm6_tall.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "cyc_ring.h"
@@ -451,8 +453,10 @@ static int page_match(int y,int page){                          /* cells of a li
     }
     return n;
 }
+static int s_turn;                                              /* rises: into or out of a room higher than the picture, all of it from the stage's data (mm6_world_turn) */
 static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
-    const int now=R(0x57),olds[3]={s_rested<0?-1:(R(0x56)?s_rested:s_rested+128)>>8,now-1,now+1};int best=-1,down=1,most=R(0x56)?-150:-1;     /* (there the page's tiles may have other numbers by now) */
+    const int now=R(0x57);int gx,gy;const int grid=s_turn && mm6x9_grid(mm6x_x9_stage(s_mm7),now,&gx,&gy);
+    const int olds[3]={s_rested<0?-1:(R(0x56)?s_rested:s_rested+128)>>8,grid?mm6x9_page_of(mm6x_x9_stage(s_mm7),gx,gy-1):now-1,grid?mm6x9_page_of(mm6x_x9_stage(s_mm7),gx,gy+1):now+1};int best=-1,down=1,most=R(0x56)?-150:-1;     /* (there the page's tiles may have other numbers by now) */
     if(!(R(0x58)|R(0x59)) || R(0x51)>=16)return 0;
     int upper[4],lower[4];const int pages[4]={now,olds[0],olds[1],olds[2]};
     for(int k=0;k<4;k++){
@@ -465,7 +469,7 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
         const int score=d?upper[k]+lower[0]:upper[0]+lower[k];if(score>most){most=score;best=olds[k-1];down=d;}
     }
     if(R(0x56))mm6_crossover_part(now);
-    if(best<0)return 0;
+    if(best<0 || (s_turn && !mm6_tall_page(best) && !mm6_tall_page(now)))return 0;
     const int off=R(0x56);                                      /* (0, but in the room of [MM7] Spring Man's stage where he goes up and down at any place) */
                                                                 /* (and there the console's first and last 16 px are the same cells: drawn anew) */
     const int page[2]={down?best:now,down?now:best};int lo[2],hi[2],l[2],r[2],at[2],black[2],first,last,on;   /* the upper one, the lower one */
@@ -495,23 +499,96 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
                 value=((cyc_render_chr((uint16_t)a)>>bit)&1)|(((cyc_render_chr((uint16_t)(a+8))>>bit)&1)<<1);
                 o[x]=color[value?door.palette*4+value:0];q[x]=(uint8_t)(value!=0);continue;
             }
-            if(nx>=(off?16:0) && nx<(off?240:256) && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
+            if(!s_turn && nx>=(off?16:0) && nx<(off?240:256) && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
             if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
             if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);
             const int at=(wx>>3)&127;
             if(show && (wx>>3)!=cell){
                 cell=wx>>3;low=high=0;
-                if(known[at]!=cell+1){known[at]=picture_tile(wx,sy,cells+at)?cell+1:0;}
+                if(known[at]!=cell+1){
+                    uint8_t t[4],pal;known[at]=picture_tile(wx,sy,cells+at)?cell+1:0;
+                    if(s_turn && known[at] && mm6_tall_over(wx>>8,wx>>4&15,sy>>4,t,&pal)){cells[at].tile=t[(sy>>2&2)|(wx>>3&1)];cells[at].palette=pal;}
+                }
                 if(known[at]){low=tile_byte(wx,y,cells[at].tile,sy&7);high=tile_byte(wx,y,cells[at].tile,8+(sy&7));}
             }
-            if(show){const int bit=7-(wx&7);value=((low>>bit)&1)|(((high>>bit)&1)<<1);}
+            if(show && (width>256 || nx>=8 || (cyc_render_line_mask(y)&2))){const int bit=7-(wx&7);value=((low>>bit)&1)|(((high>>bit)&1)<<1);}
             o[x]=color[value?cells[at].palette*4+value:0];q[x]=(uint8_t)(value!=0);
         }
     }
     if(off)mm6_crossover_part(now);
     return 1;
 }
+/* [MM7] A room higher than the picture (mm6_tall.h): the window on it, all of it from the stage's data, in 4:3 as well. Of the page the
+ * camera is on and of the one under it each line has its own room beside it, and the view goes from the one's to the other's. */
+static struct {uint32_t *out;uint8_t *opaque;int width,origin;Mm6TallView v;} s_over;
+static void over_px(int page,int x,int y,int colour){            /* a page's px */
+    const int X=s_over.origin+x-s_over.v.x,Y=y+(page==s_over.v.page?0:page==s_over.v.above?-224:page==s_over.v.below?224:1000)-s_over.v.row*16-s_over.v.fine;
+    if(X<0 || X>=s_over.width || Y<0 || Y>=240)return;
+    s_over.out[Y*s_over.width+X]=cyc_render_color_value((uint8_t)colour);s_over.opaque[Y*s_over.width+X]=1;
+}
+int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
+    Mm6TallView v;if(!mm6_tall_view(&v))return 0;
+    picture_new();if(s_mm7<0)return 0;
+    const int page[2]={v.page,v.below};int l[2],r[2],at[2],black[2],first,last,on;
+    for(int k=0;k<2;k++){
+        l[k]=r[k]=at[k]=black[k]=0;if(page[k]<0)continue;
+        int lo=page[k]*256,hi=lo+256;
+        if(room_of(page[k],&first,&last,&on)){lo=first*256;hi=(last+1)*256;}
+        l[k]=lo;r[k]=hi;if(hi-lo<width)joined(width,lo,hi,l+k,r+k);
+        at[k]=page[k]*256+v.x-view(width,page[k]*256+v.x,lo,hi);black[k]=ends(r[k]);
+    }
+    const int past=v.row*16+v.fine;*origin=page[1]<0?at[0]:at[0]+(at[1]-at[0])*past/224;
+    static uint32_t own[PAGES][16];static uint8_t has[PAGES];memset(has,0,sizeof has);
+    static struct {Mm6WorldTile t[2][2];uint8_t is;} cells[64];static int known[64];int kept=-1;
+    uint32_t color[16];for(int i=0;i<16;i++)color[i]=cyc_render_color(i);
+    for(int y=0;y<240;y++){
+        const int w=y+v.fine,n=v.row+(w>>4),k=n>14 && page[1]>=0,up=!n && v.above>=0;
+        const int from=k?page[1]:page[0],shift=up?(v.above-page[0])*256:0,sy=(k?n-14:up?14:n)*16+(w&15),mask=cyc_render_line_mask(y),show=mask&8,strip=width==256 && !(mask&2)?8:0;   /* (a page's first row is the last of the one above; strip: what the console leaves out at the left) */
+        uint32_t *o=out+y*width;uint8_t *q=opaque+y*width;
+        if(n!=kept){kept=n;memset(known,0,sizeof known);}
+        if(sy>=256)continue;
+        for(int x=0,wx,cell;x<width;x++){
+            wx=from*256+v.x+x-*origin;
+            if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
+            if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);
+            const int p=(wx+shift)>>8,over=shift && mm6_tall_same(mm6x_x9_stage(s_mm7),wx>>8,v.page)?shift:0;
+            cell=(wx>>4)&63;
+            if(known[cell]!=(wx>>4)+1){
+                uint8_t t[4],pal=0;const int sx=wx+over,ry=shift && !over?0:sy>>4,is=mm6_tall_cell(sx>>8,(sx>>4)&15,ry,t,&pal);
+                known[cell]=(wx>>4)+1;cells[cell].is=(uint8_t)is;
+                for(int i=0;is && i<4;i++){cells[cell].t[i>>1][i&1].tile=t[i];cells[cell].t[i>>1][i&1].palette=pal;}
+            }
+            int value=0,entry=0;const int sx=wx+over,sp=sx>>8;(void)p;
+            if(show && x>=strip && cells[cell].is){
+                const Mm6WorldTile *t=&cells[cell].t[(w>>3)&1][(wx>>3)&1];const int bit=7-(wx&7);
+                value=((tile_byte(sx,y,t->tile,w&7)>>bit)&1)|(((tile_byte(sx,y,t->tile,8+(w&7))>>bit)&1)<<1);
+                entry=value?t->palette*4+value:0;
+            }
+            if(s_beside_at>-9 && entry && sp!=v.page && sp>=0 && sp<PAGES){
+                if(!has[sp]){
+                    uint8_t c[16];const int rows=mm6x7_colours(s_mm7,sp,c);has[sp]=1;
+                    for(int i=0;i<16;i++)own[sp][i]=rows>0 && i&3 && rows>>(i>>2)&1?cyc_render_color_value(c[i]):color[i];
+                }
+                o[x]=own[sp][entry];
+            }else o[x]=color[entry];
+            q[x]=(uint8_t)(value!=0);
+        }
+    }
+    s_rested=v.page*256+v.x;
+    s_over.out=out;s_over.opaque=opaque;s_over.width=width;s_over.origin=*origin;s_over.v=v;mm6_en7x_over(s_mm7,over_px);
+    return 1;
+}
+/* [MM7] Rooms change into or out of one that is higher than the picture. Two rooms can have more tiles than the console has slots, and then the one he leaves
+ * showed the other's: here each has its own. */
+int mm6_world_turning(void){
+    picture_new();return s_mm7>=0 && !mm6_coop_enabled() && (R(0x58)|R(0x59)) && R(0x51)<16 && (mm6_tall_page(R(0x57)) || (s_rested>=0 && mm6_tall_page(s_rested>>8)));
+}
+int mm6_world_turn(uint32_t *out,int width,uint8_t *opaque,int *origin){
+    if(!mm6_world_turning())return 0;
+    s_turn=1;const int is=rises(width,out,opaque,origin);s_turn=0;return is;
+}
 int mm6_world_here(void){
+    {Mm6TallView v;if(mm6_tall_view(&v))return 1;}
     int lo,hi,camera,left,cells=0,alike=0;picture_new();if(!geometry(256,2,&camera,&left,&lo,&hi))return 0;
     const int span=ring();Mm6WorldTile s,t;
     for(int y=4;y<240;y+=8){

@@ -104,7 +104,7 @@ static int w1_rail_at7(int n, int32_t t, int p, int *x, int *y, int *turned)
     for (; d >= 16; d -= 16, ++i) { WAY7(16); }
     { WAY7(d); }
     if (!mm6x9_grid(W17, p, &gx, &gy)) gx = p;
-    *x = p * 256 + X - gx * 256; *y = Y - 4 - gy * 224 + 16;
+    *x = p * 256 + X - gx * 256; *y = tall_y7(p, Y - 4 - gy * 224 + 16);
     const int go = way[i % len];
     for (*turned = -1, i += len; *turned < 16 * len && w1_dotted7(X, Y); ++*turned) {   /* (back along the way) */
         if (!d) { d = 16; if (--i < 0) i += len; }
@@ -150,7 +150,7 @@ static void w1_rails7(int k)
     if (R(0x58) || !pl_alive() || R(O_TYPE) == 3) return;
     if (scene != m[W1_SCENE7]) { m[W1_SCENE7] = (uint8_t)scene; m[W1_PAGE7] = (uint8_t)p; m[W1_RIDE7] = 0; w1_set_clock7(0); }
     if (!scene) return;
-    if (p != m[W1_PAGE7] && scene == 5) {
+    if (p != m[W1_PAGE7] && scene == 5 && !mm6_tall_on()) {
         const int n = m[W1_RIDE7] - 1;
         if (R(O_YPAGE) || (p > m[W1_PAGE7] ? R(O_Y) < 0xB0 : R(O_Y) > 0x50)) return;   /* (still changing) */
         if (n >= 0) {
@@ -188,7 +188,7 @@ static void w1_draw7(int k, int s)
         int x, y, turned;
         if (k_w1_rail7[n].scene != 5) continue;
         (void)w1_rail_at7(n, w1_clock7(), p, &x, &y, &turned);
-        if ((y < 2 && y > -20) || (y > 246 && y < 252)) jk_put7(s, w1_kai_type7(n), w1_kai_cell7(turned, 0), x - CAM_X, y, 0);
+        if ((y < 2 && y > -20) || (y > 246 && y < 252)) jk_put7(s, w1_kai_type7(n), w1_kai_cell7(turned, 0), x - CAM_X, y - mm6_tall_low(), 0);
     }
 }
 
@@ -202,6 +202,8 @@ static void w1_plate_each7(void)
     int gx, gy, x, y;
     if (!pl_alive() || R(0x58) || R(O_YPAGE) || R(0x94) == 7 || R(0x94) == 4 || !mm6x9_grid(W17, R(O_XPAGE), &gx, &gy)) return;
     en_player_pos(&x, &y);
+    mm6_tall_at(&x, &y);
+    if (!mm6x9_grid(W17, x >> 8, &gx, &gy)) return;
     x = (x & 255) + gx * 256; y = y + HEAD - 16 + gy * 224;
     for (unsigned i = 0; i < sizeof k_w1_plate7 / sizeof k_w1_plate7[0]; ++i)
         if (abs(y - k_w1_plate7[i][1] * 16) <= 4 && x >= k_w1_plate7[i][0] * 16 - 4 && x < (k_w1_plate7[i][0] + k_w1_plate7[i][2]) * 16 + 4) ram7()[W1_DARK7] = 1;
