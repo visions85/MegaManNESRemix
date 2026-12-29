@@ -1,5 +1,5 @@
 /* [MG] WILY'S MEGALOPOLIS (user, 2026-12-26: "a mode where you go through every wily's / dr x / cossack stage in one go, but the order is
- * randomized"): the 49 castle stages of MM1-6, MM9 and MM10 as one run, shuffled, never the same game twice in a row.
+ * randomized"): the 53 castle stages of MM1-7, MM9 and MM10 as one run, shuffled, never the same game twice in a row.
  *
  * The user's rules: NORMAL, a game over begins the stage again; HARD, a game over ends the run; EXPERT, one life. It opens when every
  * game has been completed (by any character), as the Endless modes do.
@@ -12,8 +12,9 @@
  * castles' maps do; its pictures: mm6_megal_art.c).
  * The player's own castle progress is put aside for the run (mm6_megal_real gives the save file the real one) and put back at its end.
  *
- * Hook: 3E:CE58, back to the select from the card. State: savestate record "mm6.megal"; the runs and records in save version 31.
- * QA: MM6_MEGAL_OPEN=1; MM6_MEGAL_SEED=n; MM6_MEGAL_FIRST=a,b,... these stages (0-48, in k_castle's order) first; MM6_MEGAL_CLEAR=N wins each stage
+ * Hook: 3E:CE58, back to the select from the card. State: savestate record "mm6.megal"; the runs and records in save version 31
+ * ([MM7] version 34: a run's bit 7 of `at`, MM7's stages are in it).
+ * QA: MM6_MEGAL_OPEN=1; MM6_MEGAL_SEED=n; MM6_MEGAL_FIRST=a,b,... these stages (0-52, in k_castle's order) first; MM6_MEGAL_CLEAR=N wins each stage
  * after N frames; MM6_MEGAL_AUTO=1 the cards go on by themselves; MM6_MEGAL_LAST=n the run is n stages long; MM6_MEGAL_TRACE=1. */
 #include "mm6_megal.h"
 #include "mm6_char.h"
@@ -29,6 +30,7 @@
 #include "mm6_wily3.h"
 #include "mm6_wily4.h"
 #include "mm6_wily5.h"
+#include "mm6_wily7.h"
 #include "mm6_wily9.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
@@ -57,7 +59,8 @@ void mm6_view_overlay_megal(int on);                      /* mm6_view.c */
 static const struct { int16_t first; uint8_t count, game; const char *name; } k_castle[] = {
     {MM6X_WILY1_FIRST, 4, 1, "DR.WILY"}, {MM6X_WILY2_FIRST, 6, 2, "DR.WILY"}, {MM6X_WILY3_FIRST, 6, 3, "DR.WILY"},
     {MM6X_COSSACK4_FIRST, 4, 4, "DR.COSSACK"}, {MM6X_WILY4_FIRST, 4, 4, "DR.WILY"}, {MM6X_DARK5_FIRST, 4, 5, "DARK MAN"}, {MM6X_WILY5X_FIRST, 4, 5, "DR.WILY"},
-    {OWN | 8, 4, 6, "MR.X"}, {OWN | 12, 4, 6, "DR.WILY"}, {MM6X_WILY9_FIRST, 4, 9, "DR.WILY"}, {MM6X_WILY10_FIRST, 5, 10, "DR.WILY"}};
+    {OWN | 8, 4, 6, "MR.X"}, {OWN | 12, 4, 6, "DR.WILY"}, {MM6X_WILY9_FIRST, 4, 9, "DR.WILY"}, {MM6X_WILY10_FIRST, 5, 10, "DR.WILY"},
+    {MM6X_WILY7_FIRST, 4, 7, "DR.WILY"}};                 /* (last: the order of a run begun before stays) */
 enum { CASTLES = sizeof k_castle / sizeof k_castle[0] };
 static int castle_of(int i, int *at)
 {
@@ -77,21 +80,21 @@ static const char *name_of(int i)
     snprintf(s, sizeof s, "%s %d", k_castle[c].name, at + 1);
     return s;
 }
-static int total(void)
+/* ---- the state */
+typedef struct {
+    uint8_t at, lives, overs, best;                       /* stages won; lives left (as $A9); game overs; the most stages won (total: cleared) */
+    uint16_t deaths;
+    uint8_t with7, pad;                                   /* MM7's stages are in the run (older runs: no) */
+    uint32_t seed, time, best_time;                       /* the order (24 bits, 0: no run); seconds; the fastest clear, 0 none */
+} Rec;
+static int total_of(const Rec *r)                         /* of a run; NULL: of a new one */
 {
     static int last = -1;
     int n = 0;
     if (last < 0) last = QA("LAST") ? atoi(QA("LAST")) : 0;
-    for (int i = 0; i < N; ++i) n += ready(i);
+    for (int i = 0; i < N; ++i) n += ready(i) && (!r || r->with7 || game_of(i) != 7);
     return last > 0 && last < n ? last : n;
 }
-
-/* ---- the state */
-typedef struct {
-    uint8_t at, lives, overs, best;                       /* stages won; lives left (as $A9); game overs; the most stages won (total: cleared) */
-    uint16_t deaths, pad;
-    uint32_t seed, time, best_time;                       /* the order (24 bits, 0: no run); seconds; the fastest clear, 0 none */
-} Rec;
 typedef struct { uint8_t w1, w2, hub2, w3, r3, w4[3], w5[3], w9[3], w10[3], mode9; } Castles;
 static struct {
     uint8_t version, run, phase, kind;                    /* run: the difficulty + 1 */
@@ -105,6 +108,7 @@ static struct {
     Rec last;                                             /* the run that just ended, for its card */
     Rec rec[CHARS][MEGAL_MODES];
     uint8_t was;                                          /* the difficulty played last + 1: the page opens on it */
+    uint8_t own7[3];                                      /* [MM7] with `own` (older states: 0) */
 } S;
 #define SS_VERSION 1
 static int s_on;
@@ -115,14 +119,14 @@ static const char *const k_mode[MEGAL_MODES] = {"NORMAL", "HARD", "EXPERT"};
 
 /* ---- the order: a function of the seed (and of which stages there are) */
 static uint32_t next(uint32_t *r) { *r ^= *r << 13; *r ^= *r >> 17; *r ^= *r << 5; return *r; }
-static void shuffle(uint32_t seed, uint8_t order[N])
+static void shuffle(uint32_t seed, int with7, uint8_t order[N])
 {
     uint32_t r = seed * 0x9E3779B1u ^ 0x5DEECE66u;
     int left[11] = {0}, n = 0, last = 0;                  /* stages left of each game */
     uint8_t pool[N], used[N] = {0};
     if (!r) r = 1;
     for (int i = 0; i < 8; ++i) next(&r);
-    for (int i = 0; i < N; ++i) if (ready(i)) { pool[n++] = (uint8_t)i; ++left[game_of(i)]; }
+    for (int i = 0; i < N; ++i) if (ready(i) && (with7 || game_of(i) != 7)) { pool[n++] = (uint8_t)i; ++left[game_of(i)]; }
     for (int o = 0; o < n; ++o) {
         const int rest = n - o - 1;
         int may[N], m = 0, any[N], a = 0;
@@ -157,11 +161,11 @@ static const uint8_t *order_of(const Rec *r)
 {
     static uint8_t order[N];                              /* (kept only so as not to work it out every frame) */
     static uint32_t seed;
-    static int n;
-    if (seed != r->seed || n != total() || !seed) { shuffle(r->seed, order); seed = r->seed; n = total(); }
+    static int n, with7;
+    if (seed != r->seed || n != total_of(r) || with7 != r->with7 || !seed) { shuffle(r->seed, r->with7, order); seed = r->seed; n = total_of(r); with7 = r->with7; }
     return order;
 }
-static int stage_at(const Rec *r) { const int i = r->at < total() ? order_of(r)[r->at] : 0xFF; return i < N ? i : 0; }
+static int stage_at(const Rec *r) { const int i = r->at < total_of(r) ? order_of(r)[r->at] : 0xFF; return i < N ? i : 0; }
 
 static void new_run(void)
 {
@@ -169,21 +173,22 @@ static void new_run(void)
     const char *q = QA("SEED");
     r->seed = (q ? (uint32_t)strtoul(q, NULL, 0) : (mm6_net_clock() ^ (uint32_t)R(0x92) << 12 ^ (uint32_t)R(0xF3) << 4)) & 0xFFFFFF;
     if (!r->seed) r->seed = 1;
+    r->with7 = 1;
     r->at = r->overs = 0;
     r->deaths = 0; r->time = 0;
     r->lives = S.run - 1 == MEGAL_EXPERT ? 0 : LIVES;
-    TR("%s: a new run, seed %06X, %d stages\n", k_mode[S.run - 1], (unsigned)r->seed, total());
-    if (trace()) for (int i = 0; i < total(); ++i) { const int s = order_of(r)[i]; fprintf(stderr, "[megal]   %2d. MM%d %s (%d)\n", i + 1, game_of(s), name_of(s), s); }
+    TR("%s: a new run, seed %06X, %d stages\n", k_mode[S.run - 1], (unsigned)r->seed, total_of(r));
+    if (trace()) for (int i = 0; i < total_of(r); ++i) { const int s = order_of(r)[i]; fprintf(stderr, "[megal]   %2d. MM%d %s (%d)\n", i + 1, game_of(s), name_of(s), s); }
 }
 
 /* ---- the select page */
-static const uint8_t k_games[8] = {1, 2, 3, 4, 5, 6, 9, 10};
+static const uint8_t k_games[9] = {1, 2, 3, 4, 5, 6, 7, 9, 10};
 static int game_there(int g) { for (int i = 0; i < N; ++i) if (game_of(i) == g && ready(i)) return 1; return 0; }
 static int games(int *done)
 {
     int n = 0;
     *done = 0;
-    for (int i = 0; i < 8; ++i) if (game_there(k_games[i])) { ++n; *done += mm6_char_completed(k_games[i]); }
+    for (int i = 0; i < 9; ++i) if (game_there(k_games[i])) { ++n; *done += mm6_char_completed(k_games[i]); }
     return n;
 }
 int mm6_megal_there(void) { int d; return s_on && games(&d) > 1; }
@@ -192,6 +197,8 @@ int mm6_megal_open(void)
     static int q = -1;
     int d;
     if (q < 0) q = QA("OPEN") != NULL;
+    for (int c = 0; c < CHARS && mm6_megal_there(); ++c)  /* once open, it stays so (a game that came later does not shut it) */
+        for (int m = 0; m < MEGAL_MODES; ++m) if (S.rec[c][m].best || S.rec[c][m].seed) return 1;
     return mm6_megal_there() && (q || games(&d) == d);
 }
 
@@ -204,6 +211,7 @@ static void put_aside(void)
     c->w5[0] = mm6_wily5_beaten(); c->w5[1] = mm6_wily5_flags(); c->w5[2] = mm6_wily5_refights();
     c->w9[0] = mm6_wily9_beaten(0); c->w9[1] = mm6_wily9_flags(0); c->w9[2] = mm6_wily9_refights_of(0);
     c->w10[0] = mm6_wily10_beaten(); c->w10[1] = mm6_wily10_flags(); c->w10[2] = mm6_wily10_refights();
+    S.own7[0] = mm6_wily7_beaten(); S.own7[1] = mm6_wily7_flags(); S.own7[2] = mm6_wily7_refights();
     c->mode9 = (uint8_t)mm6_crossover_mm9_mode();
     mm6_crossover_set_mm9_mode(0);                        /* MM9's castle as it is, not Hero's */
 }
@@ -215,18 +223,19 @@ static void put_back(void)
     mm6_wily5_set_progress(c->w5[0], c->w5[1], c->w5[2]);
     mm6_wily9_set_progress(0, c->w9[0], c->w9[1], c->w9[2]);
     mm6_wily10_set_progress(c->w10[0], c->w10[1], c->w10[2]);
+    mm6_wily7_set_progress(S.own7[0], S.own7[1], S.own7[2]);
     mm6_crossover_set_mm9_mode(c->mode9);
 }
 static void no_refights(void)                             /* a stage of the run begins: its rematches are all to be fought */
 {
-    mm6_wily2_set_hub(0); mm6_wily3_set_refights(0); mm6_wily4_set_refights(0); mm6_wily5_set_refights(0); mm6_wily9_set_refights(0); mm6_wily10_set_refights(0);
+    mm6_wily2_set_hub(0); mm6_wily3_set_refights(0); mm6_wily4_set_refights(0); mm6_wily5_set_refights(0); mm6_wily9_set_refights(0); mm6_wily10_set_refights(0); mm6_wily7_set_refights(0);
 }
 void mm6_megal_real(uint8_t *b)                           /* mm6_save.c's file bytes */
 {
     const Castles *c = &S.own;
     if (!S.run) return;
     b[19] = c->w2; b[20] = c->hub2; b[27] = c->w3; b[28] = c->r3; b[32] = c->w1;
-    memcpy(b + 29, c->w4, 3); memcpy(b + 40, c->w5, 3); memcpy(b + 51, c->w9, 3); memcpy(b + 117, c->w10, 3);
+    memcpy(b + 29, c->w4, 3); memcpy(b + 40, c->w5, 3); memcpy(b + 51, c->w9, 3); memcpy(b + 117, c->w10, 3); memcpy(b + 393, S.own7, 3);
 }
 
 /* ---- the flow */
@@ -269,7 +278,7 @@ static void end_run(int won)                              /* its card comes; the
     S.last = *r;
     r->seed = 0; r->at = r->overs = 0; r->deaths = 0; r->time = 0; r->lives = 0;
     fprintf(stderr, "[megal] %s: the run ends, %s: %u of %d stages, %u deaths, %u game overs, %u s%s\n", k_mode[S.run - 1], won ? "every stage won" : "lost",
-            S.last.at, total(), S.last.deaths, S.last.overs, (unsigned)S.last.time, S.record ? ", a new record" : "");
+            S.last.at, total_of(&S.last), S.last.deaths, S.last.overs, (unsigned)S.last.time, S.record ? ", a new record" : "");
     card_from_stage(won ? MEGAL_DONE : MEGAL_OVER);
     mm6_save_write();
 }
@@ -281,7 +290,7 @@ int mm6_megal_choose(int mode)
     put_aside();
     Rec *r = rec();
     S.fall = S.record = 0;
-    if (r->seed && r->at >= total()) r->seed = 0;         /* (the run of a build with more stages) */
+    if (r->seed && r->at >= total_of(r)) r->seed = 0;         /* (the run of a build with more stages) */
     const int fresh = !r->seed || (!r->at && !r->time && !r->deaths);
     if (fresh) new_run();
     card(fresh ? MEGAL_NEW : MEGAL_GOON);
@@ -299,7 +308,7 @@ int mm6_megal_clear(void)
     TR("%2d. MM%d %s won (lives %u, deaths %u, %u s)\n", r->at + 1, game_of(i), name_of(i), r->lives, r->deaths, (unsigned)r->time);
     S.fall = (uint8_t)(i + 1);
     ++r->at;
-    if (r->at >= total()) { end_run(1); return 1; }
+    if (r->at >= total_of(r)) { end_run(1); return 1; }
     if (r->at > r->best) r->best = r->at;
     card_from_stage(MEGAL_CLEARED);
     mm6_save_write();
@@ -368,7 +377,7 @@ void mm6_megal_frame(void)
     if (S.run - 1 == MEGAL_EXPERT && R(0xA9)) W(0xA9, 0); /* one life: extra ones do not count */
     S.lives = R(0xA9);
     ++S.frames;
-    if (S.frames == 2) TR("    rematches done: %02X %02X %02X %02X %02X %02X\n", mm6_wily2_hub_done(), mm6_wily3_refights(), mm6_wily4_refights(), mm6_wily5_refights(), mm6_wily9_refights_of(0), mm6_wily10_refights());
+    if (S.frames == 2) TR("    rematches done: %02X %02X %02X %02X %02X %02X\n", mm6_wily2_hub_done(), mm6_wily3_refights(), mm6_wily4_refights(), mm6_wily5_refights(), mm6_wily9_refights_of(0), mm6_wily10_refights() | mm6_wily7_refights());
     if (++S.ticks >= 60) { S.ticks = 0; if (rec()->time < MAX_TIME) ++rec()->time; }
     static int clear_at = -1;
     if (clear_at < 0) clear_at = QA("CLEAR") ? atoi(QA("CLEAR")) : 0;
@@ -477,7 +486,7 @@ int mm6_megal_on_map(void)                                /* 3B:BB4C (as mm6_sce
     W(0x46, 1);
     W(0xDC, S.kind == MEGAL_OVER ? 0x14 : S.kind == MEGAL_DONE ? 0x13 : 0x12);   /* MM6's game over, its victory, its castle map's (its screen asks for that one itself) */
     overlay();
-    TR("card %d: %u of %d won\n", S.kind, S.kind >= MEGAL_OVER ? S.last.at : rec()->at, total());
+    TR("card %d: %u of %d won\n", S.kind, S.kind >= MEGAL_OVER ? S.last.at : rec()->at, total_of(S.kind >= MEGAL_OVER ? &S.last : rec()));
     CycModRegs r;
     cyc_mod_regs(&r);
     const uint8_t s = (uint8_t)(r.s - 2);                 /* push $BB4E: "return" to BB4F */
@@ -513,7 +522,7 @@ int mm6_megal_on_wait(void)                               /* 3E:C5F6, from BB51:
 }
 static void towers(uint8_t down[N], const Rec *r)
 {
-    for (int i = 0; i < N; ++i) down[i] = ready(i) ? 0 : 2;
+    for (int i = 0; i < N; ++i) down[i] = ready(i) && (!r->seed || r->with7 || game_of(i) != 7) ? 0 : 2;
     if (!r->seed) return;
     const uint8_t *o = order_of(r);
     for (int i = 0; i < r->at && i < N; ++i) if (o[i] < N) down[o[i]] = 1;
@@ -530,7 +539,7 @@ int mm6_megal_paint(uint32_t *out, int width, int origin)
     c.kind = S.kind; c.t = (int)S.t;
     c.level = S.phase == PH_FIN ? 4 : S.out ? S.out / 4 : S.t < 16 ? 4 - (int)S.t / 4 : 0;
     if (c.level > 4) c.level = 4;
-    c.mode = S.run - 1; c.at = r->at; c.total = total(); c.lives = r->lives; c.best = over ? rec()->best : r->best;
+    c.mode = S.run - 1; c.at = r->at; c.total = total_of(r); c.lives = r->lives; c.best = over ? rec()->best : r->best;
     c.game = game_of(i); c.name = name_of(i);
     c.deaths = r->deaths; c.overs = r->overs; c.time = r->time; c.best_time = rec()->best_time;
     towers(c.down, r);
@@ -556,12 +565,12 @@ int mm6_megal_page_paint(uint32_t *out, int width, int origin, int level)
     p.level = 4 - level;
     p.open = mm6_megal_open();
     p.games = games(&p.done);
-    p.total = total();
+    p.total = total_of(NULL);
     p.col = R(0x04) < 3 ? R(0x04) : 0;
     for (int m = 0; m < MEGAL_MODES; ++m) {
         const Rec *r = &S.rec[mm6_char_who()][m];
         p.m[m].run = r->seed && (r->at || r->time || r->deaths);
-        p.m[m].at = r->at; p.m[m].best = r->best; p.m[m].best_time = r->best_time;
+        p.m[m].at = r->at; p.m[m].of = total_of(r); p.m[m].best = r->best; p.m[m].best_time = r->best_time;
     }
     towers(p.down, &S.rec[mm6_char_who()][p.col]);
     mm6_megal_art_page(out, width, origin, &p);
@@ -577,7 +586,7 @@ void mm6_megal_save(uint8_t out[MM6_MEGAL_SAVE])
     for (int c = 0; c < CHARS; ++c)
         for (int m = 0; m < MEGAL_MODES; ++m) {
             const Rec *r = &S.rec[c][m];
-            put(&p, r->at, 1); put(&p, r->lives, 1); put(&p, r->seed, 3); put(&p, r->deaths, 2); put(&p, r->overs, 1); put(&p, r->time, 3); put(&p, r->best, 1); put(&p, r->best_time, 3);
+            put(&p, r->at | (r->with7 ? 0x80 : 0), 1); put(&p, r->lives, 1); put(&p, r->seed, 3); put(&p, r->deaths, 2); put(&p, r->overs, 1); put(&p, r->time, 3); put(&p, r->best, 1); put(&p, r->best_time, 3);
         }
 }
 void mm6_megal_load(const uint8_t *in)
@@ -588,7 +597,7 @@ void mm6_megal_load(const uint8_t *in)
     for (int c = 0; in && c < CHARS; ++c)
         for (int m = 0; m < MEGAL_MODES; ++m) {
             Rec *r = &S.rec[c][m];
-            r->at = (uint8_t)get(&in, 1); r->lives = (uint8_t)get(&in, 1); r->seed = get(&in, 3); r->deaths = (uint16_t)get(&in, 2); r->overs = (uint8_t)get(&in, 1);
+            r->at = (uint8_t)get(&in, 1); r->with7 = r->at >> 7; r->at &= 0x7F; r->lives = (uint8_t)get(&in, 1); r->seed = get(&in, 3); r->deaths = (uint16_t)get(&in, 2); r->overs = (uint8_t)get(&in, 1);
             r->time = get(&in, 3); r->best = (uint8_t)get(&in, 1); r->best_time = get(&in, 3);
             if (r->at >= N) r->at = 0, r->seed = 0;
             if (r->best > N) r->best = N;

@@ -1,6 +1,6 @@
 # Mega Man NES Remix
 
-**The classic Mega Man games in one.** Pick a Robot Master from any of the six NES games, or from Mega Man 9 and 10, take his weapon,
+**The classic Mega Man games in one.** Pick a Robot Master from any of the six NES games, or from Mega Man 7, 9 and 10, take his weapon,
 and use it everywhere else.
 
 <p align="center"><img src="docs/images/title.png" width="384" alt="The Mega Man NES Remix title screen"></p>
@@ -10,9 +10,9 @@ games: you need your own copies.
 
 ## What's in it
 
-- **Mega Man 1 to 6, 9 and 10, all together.** Every Robot Master stage and every castle, including the Doc Robots, Dr. Cossack and
+- **Mega Man 1 to 7, 9 and 10, all together.** Every Robot Master stage and every castle, including the Doc Robots, Dr. Cossack and
   Dark Man, with their own enemies, bosses, music and sounds. The special stages and harder versions once sold as downloads for 9 and
-  10 are in too.
+  10 are in too. Mega Man 7 looks like an NES game here: its stages come from the fan game Rockman 7 FC by Mend and are included.
 - **One big set of weapons.** Every weapon you win works in every game. Every Robot Master has weaknesses from all over the series, so
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
@@ -21,11 +21,11 @@ games: you need your own copies.
 - **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
 - **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.
   Play every Endless to unlock **Super Endless**, which mixes all the games.
-- **Wily's Megalopolis.** Finish every game to open it: all 49 castle stages in one run, in a different order every time. On Normal a
+- **Wily's Megalopolis.** Finish every game to open it: all 53 castle stages in one run, in a different order every time. On Normal a
   game over lets you retry the stage, on Hard it ends the run, and on Expert you have one life.
 - **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
   To play online, you both need the same version of the game. You can be on different systems: Windows, Linux, Mac and Android can play together.
-- **A jukebox.** 231 songs from all eight games on the main menu. Shuffle them, repeat them, or line up your own queue.
+- **A jukebox.** 260 songs from all nine games on the main menu. Shuffle them, repeat them, or line up your own queue.
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
 

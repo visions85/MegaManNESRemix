@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Cut the Mega Man 1-6 stages into Endless segments (src/mm6_endnes_data.h) from play-throughs.
+"""Cut the Mega Man 1-7 stages into Endless segments (src/mm6_endnes_data.h) from play-throughs.
 
-usage: endless_cut.py TRACES... > src/mm6_endnes_data.h     (each TRACE: a folder NAME with a file `pos`)
+usage: endless_cut.py [--add] TRACES... > src/mm6_endnes_data.h     (each TRACE: a folder NAME with a file `pos`)
+--add keeps the games of the present src/mm6_endnes_data.h that no TRACE is of.
 
 A trace is a won walk's MM6_POS_LOG, one line a frame: frame page x ypage y hp pose flip [weapon camera].  A segment is a run
 of about five pages of it: he is put down where the walk stood on its first page, and the teleporter stands where the walk
@@ -14,7 +15,8 @@ MM6 = "blizzard wind plant flame yamato tomahawk knight centaur".split()    # $5
 MM6_CORR = [23, 20, 22, 22, 22, 22, 22, 22]                                 # mm6_endnes.c's k_mm6_corr
 ITEMS = {17, 18, 19, 20, 21, 22, 31, 32, 41, 42, 49}                        # weapons that carry him: Rush, items, Balloon, Wire, Arrow, Magnet Beam
 # stages that are not walked through: boss rushes, the alien, Break Man
-NO_STAGE = {"wily5", "wily6", "break3", "wily3-4", "wily3-5", "wily3-6", "wily4-3", "wily4-4", "wily5-3", "wily5-4", "hub"}
+NO_STAGE = {"wily5", "wily6", "break3", "wily3-4", "wily3-5", "wily3-6", "wily4-3", "wily4-4", "wily5-3", "wily5-4", "hub",
+            "wily7-4"}
 
 PAGES = 5                                   # about this many a segment, 3 at least
 BAD = {}                                    # (name, 'start' or 'gate'): {(page, x, y)}, endless_bad.txt
@@ -117,7 +119,7 @@ def names():
 
 
 def game(k):
-    return 6 if k & 0x80 else 2 if k < 8 else 3 if k < 16 else 4 if k < 24 else 5 if k < 32 else 1 if k < 38 else \
+    return 6 if k >= 0xF0 else 7 if k >= 189 else 2 if k < 8 else 3 if k < 16 else 4 if k < 24 else 5 if k < 32 else 1 if k < 38 else \
         2 if k < 44 else 3 if k < 55 else 4 if k < 63 else 1 if k < 67 else 5
 
 
@@ -125,33 +127,41 @@ def main():
     for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "endless_bad.txt")):
         f = l.split()
         if f and f[0][0] != "#": BAD.setdefault((f[0], f[1]), set()).add((int(f[2]), int(f[3], 16), int(f[4], 16)))
-    order, segs, seen = names(), {g: [] for g in range(1, 7)}, set()
+    order, segs, seen = names(), {g: [] for g in range(1, 8)}, set()
+    keep = {g: [] for g in range(1, 8)}
+    if sys.argv[1:2] == ["--add"]:
+        del sys.argv[1]; g = 0
+        for l in open(os.path.join(SRC, "mm6_endnes_data.h")):
+            if m := re.match(r"    /\* MM(\d+) \*/", l): g = int(m[1])
+            elif g and l.startswith("    {0x"): keep[g].append(l.rstrip())
     for d in sys.argv[1:]:
         name = os.path.basename(d.rstrip("/"))
         if name in NO_STAGE or name in seen: continue
         seen.add(name)
         rows, npages = load(os.path.join(d, "pos"))
-        if name.startswith("mm6-"): k = MM6.index(name[4:]) | 0x80
+        if name.startswith("mm6-"): k = MM6.index(name[4:]) | 0xF0
         else: k = order.index(name)
         rows = rows[next((i for i, r in enumerate(rows) if r[1] == 0 and r[6] <= 2 and r[0] > 1200 and 0x24 <= r[4] <= 0xD4), 0):]
         for i in range(1, len(rows)):                      # (some walks go on into the next stage)
             if rows[i][1] == 0 and 4 <= rows[i - 1][1] < 0x40: rows = rows[:i]; break
-        npages = MM6_CORR[k & 7] + 2 if k & 0x80 else \
+        npages = MM6_CORR[k & 7] + 2 if k >= 0xF0 else \
             1 + max(r[1] for r in rows if r[1] < 0x40 and r[3] == 0)
-        got = cut(name, rows, npages, k & 0x80 or k < 38)
+        got = cut(name, rows, npages, k >= 0xF0 or k < 38 or 189 <= k < 197)
         print(f"{name}: {npages} pages, " + " ".join(f"{a}-{b}({fr})" for a, b, *_, fr in got), file=sys.stderr)
         segs[game(k)] += [(k, name) + s for s in got]
     print("/* made by tools/crossover/qa/endless_cut.py: stage, pages, where he lands, where the teleporter is */")
     print("static const Seg k_seg[] = {")
     of = [0]
-    for g in range(1, 7):
+    for g in range(1, 8):
         s = sorted(segs[g])
         print(f"    /* MM{g} */")
+        if keep[g] and not s:
+            print("\n".join(keep[g])); of.append(of[-1] + len(keep[g])); continue
         for i, (k, name, a, b, sx, sy, gx, gy, fr) in enumerate(s):
             print(f"    {{0x{k:02X}, {a:2}, {b:2}, 0x{sx:02X}, 0x{sy:02X}, 0x{gx:02X}, 0x{gy:02X}}},   /* {i:2} {name} */")
         of.append(of[-1] + len(s))
     print("};\nstatic const uint16_t k_seg_of[MM6_ENDNES_GAMES + 1] = {" + ", ".join(map(str, of)) + "};")
-    print("segments:", [of[g] - of[g - 1] for g in range(1, 7)], file=sys.stderr)
+    print("segments:", [of[g] - of[g - 1] for g in range(1, 8)], file=sys.stderr)
 
 
 main()

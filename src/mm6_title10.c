@@ -69,6 +69,7 @@ void mm6_t10_draw(const Ttl10 *t)
 {
     enum { FILL = 7, EDGE = 5, SHADOW = 1 };                         /* the 10's colours */
     mm6_s9_clear();
+    if (mm6_s9_plain_on()) return;                                   /* [WIDE] black beside it: the logo came again there, mirrored */
     mm6_s9_palette(F10_TITLE, 0);
     mm6_s9_colors(F10_TITLE, 0, 5, 1);
     if (t->st >= T_FLASH) mm6_s10_colors(F10_TITLE, 0, 0, t->logo - 1, 1);

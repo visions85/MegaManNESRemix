@@ -1,7 +1,8 @@
 /* The jukebox's songs (mm6_jukebox.c), in the order the lists show them: the game, its own number for the song (MM9: its
- * song ids; MM10: its sound numbers), the length in frames up to the loop and of the loop (0: the song ends), its name (at
+ * song ids; MM10: its sound numbers; MM7: mm6_music7.h's), the length in frames up to the loop and of the loop (0: the song ends), its name (at
  * most 19 characters). The lengths are measured: tools/crossover/jukebox/lengths.py. Left out: MM1 $06 (Fire Man again), MM2 $12 (a
- * hum of 16 frames), MM6 $1A (silence), MM9 $03 (a sound), MM4 $44 (empty) and $3F (one channel; where MM4 plays it was not found). */
+ * hum of 16 frames), MM6 $1A (silence), MM9 $03 (a sound), MM4 $44 (empty) and $3F (one channel; where MM4 plays it was not found);
+ * MM7's superforte (the same file as forte); shade_a is the rest, the loop, of shade_intro. */
 {1, 0x01, 0, 256, "STAGE SELECT"},
 {1, 0x05, 192, 2304, "CUT MAN"},
 {1, 0x0A, 192, 1536, "GUTS MAN"},
@@ -156,6 +157,35 @@
 {6, 0x39, 206, 0, "PROTO MAN'S WHISTLE"},
 {6, 0x17, 301, 0, "DR.WILY DEFEATED"},
 {6, 0x14, 183, 0, "GAME OVER"},
+{7, 0x1A, 2530, 0, "OPENING 1"},
+{7, 0x1B, 2083, 0, "OPENING 2"},
+{7, 0x1C, 811, 0, "TITLE"},
+{7, 0x0C, 0, 1012, "STAGE SELECT"},
+{7, 0x02, 3991, 3942, "FREEZE MAN"},
+{7, 0x00, 0, 2832, "BURST MAN"},
+{7, 0x04, 0, 6195, "CLOUD MAN"},
+{7, 0x05, 729, 3069, "JUNK MAN"},
+{7, 0x06, 88, 2212, "TURBO MAN"},
+{7, 0x03, 412, 2473, "SLASH MAN"},
+{7, 0x07, 1177, 2355, "SHADE MAN"},
+{7, 0x01, 85, 3054, "SPRING MAN"},
+{7, 0x0D, 262, 0, "SHADE MAN: SECRET"},
+{7, 0x19, 638, 0, "CASTLE APPEARS"},
+{7, 0x10, 2094, 3257, "DR.WILY STAGE 1"},
+{7, 0x11, 2799, 3875, "DR.WILY STAGE 2"},
+{7, 0x12, 321, 3205, "DR.WILY STAGE 3"},
+{7, 0x13, 0, 1934, "DR.WILY STAGE 4"},
+{7, 0x08, 801, 2404, "BOSS"},
+{7, 0x16, 519, 2075, "BASS"},
+{7, 0x14, 385, 1539, "DR.WILY BOSS"},
+{7, 0x15, 291, 1603, "DR.WILY'S CAPSULE"},
+{7, 0x0B, 0, 1539, "WEAPON GET"},
+{7, 0x09, 451, 0, "GAME START"},
+{7, 0x0F, 401, 0, "GAME START: SECRET"},
+{7, 0x0A, 209, 0, "STAGE CLEAR"},
+{7, 0x18, 314, 0, "DR.WILY DEFEATED"},
+{7, 0x1D, 4931, 0, "DR.LIGHT'S LAB"},
+{7, 0x1E, 415, 3321, "ENDING"},
 {9, 0x1D, 0, 962, "OPENING 1"},
 {9, 0x1F, 589, 2355, "OPENING 2"},
 {9, 0x20, 26, 824, "OPENING 3"},

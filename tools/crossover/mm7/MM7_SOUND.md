@@ -11,6 +11,8 @@ head has the format and which of the eight channels a sound takes.
 | the screen before the stage | `start` |
 | weapon get | `weapon`, or the song of the game whose screen it is |
 | select page | `select` |
+| the opening and the title | `op1`, `op2`, `title` (`mm6_title7.c`) |
+| jukebox only | `castle`, `labo`, `ending` |
 | game over | MM6's (Rockman 7 FC has none) |
 
 - **Loudness**: songs at 0.33 of full, so that they are as loud as MM6's beside them (measured on `burst` against MM6's stages).

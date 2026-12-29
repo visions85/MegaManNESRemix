@@ -1,4 +1,4 @@
-/* [ES] Super Endless (user, 2026-12-23): one run through the Endless of every game that is there, MM1-6 (mm6_endnes.c), MM9 (mm6_end9.c)
+/* [ES] Super Endless (user, 2026-12-23): one run through the Endless of every game that is there, MM1-7 (mm6_endnes.c), MM9 (mm6_end9.c)
  * and MM10 (mm6_end10.c).
  *
  * The user's rules: every game as likely as another, never the same one twice in a row; five segments, then a Robot Master; none
@@ -9,7 +9,7 @@
  * go of the run (mm6_endsup_next) and the next game's takes it (mm6_*_take).
  *
  * State: savestate record "mm6.endsup"; the records in save version 29.
- * QA: MM6_ENDN_GAME=7 any stage picked starts it; MM6_ENDS_OPEN=1 every Endless is open; MM6_ENDS_SEED=n; MM6_ENDS_FIRST=g.e the first segment (past
+ * QA: MM6_ENDN_GAME=11 any stage picked starts it; MM6_ENDS_OPEN=1 every Endless is open; MM6_ENDS_SEED=n; MM6_ENDS_FIRST=g.e the first segment (past
  * the segments: the arenas); MM6_ENDS_BOSSES=1 arenas only; MM6_ENDS_TRACE=1. The modules' own (MM6_ENDN_*, MM6_END9_*, MM6_END10_*) work too. */
 #include "mm6_endsup.h"
 #include "mm6_net.h"
@@ -52,19 +52,20 @@ static int trace(void) { static int t = -1; if (t < 0) t = QA("TRACE") != NULL; 
 #define TR(...) do { if (trace()) fprintf(stderr, "[endsup] " __VA_ARGS__); } while (0)
 
 /* ---- the games --------------------------------------------------------------------------------- */
-int mm6_endsup_there(int g) { return g == 9 ? mm6_end9_there() : g == 10 ? mm6_end10_there() : g >= 1 && g <= 6 && mm6_endnes_there(g); }
+int mm6_endsup_there(int g) { return g == 9 ? mm6_end9_there() : g == 10 ? mm6_end10_there() : g >= 1 && g <= 7 && mm6_endnes_there(g); }
 static int segs_of(int g) { return g == 9 ? mm6_end9_segs() : g == 10 ? mm6_end10_segs() : mm6_endnes_segs(g); }
-static int arenas_of(int g) { return g > 6 ? 8 : mm6_endnes_arenas(g); }
-static int ready(int g, int e) { return g == 9 ? mm6_end9_ready(e) : g == 10 ? mm6_end10_ready(e) : 1; }   /* (MM1-6: mm6_endnes_there looks at all) */
+static int arenas_of(int g) { return g > 7 ? 8 : mm6_endnes_arenas(g); }
+static int ready(int g, int e) { return g == 9 ? mm6_end9_ready(e) : g == 10 ? mm6_end10_ready(e) : 1; }   /* (MM1-7: mm6_endnes_there looks at all) */
 
 static int all_open(void) { static int q = -1; if (q < 0) q = QA("OPEN") != NULL; return q; }
 void mm6_endsup_mm6_ending(void) { S.mm6_done |= (uint8_t)(1u << mm6_char_who()); }
 int mm6_endsup_mm6_completed(void) { return S.mm6_done != 0; }
 int mm6_endsup_game_open(int g) { return mm6_endsup_there(g) && (all_open() || mm6_char_completed(g)); }
-static int played(int g) { return g <= 6 ? mm6_endnes_any_best(g) : mm6_char_any_end(g); }
+static int played(int g) { return g <= 7 ? mm6_endnes_any_best(g) : mm6_char_any_end(g); }
 int mm6_endsup_total(void) { int n = 0; for (int g = 1; g <= GAMES; ++g) n += mm6_endsup_there(g); return n; }
 int mm6_endsup_played(void) { int n = 0; for (int g = 1; g <= GAMES; ++g) n += mm6_endsup_game_open(g) && played(g); return n; }
-int mm6_endsup_open(void) { const int n = mm6_endsup_total(); return n > 1 && (all_open() || mm6_endsup_played() == n); }
+static int had(void) { for (int c = 0; c < MM6_ENDSUP_CHARS; ++c) if (S.best[c]) return 1; return 0; }   /* (a game that came later does not shut it again) */
+int mm6_endsup_open(void) { const int n = mm6_endsup_total(); return n > 1 && (all_open() || had() || mm6_endsup_played() == n); }
 
 /* ---- the records ------------------------------------------------------------------------------- */
 uint32_t mm6_endsup_best(void) { return S.best[mm6_char_who()]; }

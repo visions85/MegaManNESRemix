@@ -260,6 +260,9 @@ void mm6_s9_black(int x0, int y0, int x1, int y1)
     if (y1 > P9_LINES) y1 = P9_LINES;
     for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) PIX(y, x) = 0xFF000000u;
 }
+void mm6_s9_argb(int x, int y, uint32_t argb) { if (x >= 0 && x < 256 && y >= 0 && y < P9_LINES) PIX(y, x) = argb; }   /* [T7] */
+int mm6_s9_plain_on(void) { return s_no_sprites; }
+int mm6_s9_has(int slot) { return s_file[slot] != NULL; }
 void mm6_s9_dot(int x, int y) { if (x >= 0 && x < 256 && y >= 0 && y < P9_LINES) PIX(y, x) = 0xFFFFFFFFu; }
 void mm6_s9_rect(int x0, int y0, int x1, int y1) { for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) PIX(y, x) = 0xFF000000u; }
 void mm6_s9_fade(int level)

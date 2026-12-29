@@ -7,7 +7,8 @@
 /* its songs, by the names of their files; the second: it is played again and again (BGM.Play $45B948) */
 #define M7_SONGS(X) X(burst, 1) X(spring, 1) X(freeze, 1) X(slash, 1) X(cloud, 1) X(junk, 1) X(turbo, 1) X(shade, 1) \
     X(boss1, 1) X(start, 0) X(victory, 0) X(weapon, 1) X(select, 1) X(shade_intro, 0) X(shade_a, 1) X(start_a, 0) \
-    X(wily1, 1) X(wily2, 1) X(wily3, 1) X(wily4, 1) X(boss2, 1) X(boss3, 1) X(forte, 1) X(superforte, 1) X(victory2, 0)
+    X(wily1, 1) X(wily2, 1) X(wily3, 1) X(wily4, 1) X(boss2, 1) X(boss3, 1) X(forte, 1) X(superforte, 1) X(victory2, 0) X(castle, 0) \
+    X(op1, 0) X(op2, 0) X(title, 0) X(labo, 0) X(ending, 1)
 /* its effects: name, file, the one of its eight channels it plays on (-1: the first free one of 2 to 7; none: not at all),
  * 1: it stops what is there (0: it is not played), and for the two that go on until they are stopped, the frames after
  * their last call (SE.Play $45BC90 and its callers) */

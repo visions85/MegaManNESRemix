@@ -1,9 +1,9 @@
 # Weapon-get screens in every game's look
 
 User's rules:
-- Each time a weapon is won, one game's weapon-get screen is picked at random: MM2, MM3, MM4, MM5, MM6 or MM9 (with its files). MM1 has no such screen, so it is left out.
+- Each time a weapon is won, one game's weapon-get screen is picked at random: MM2 to MM7, or MM9 (with its files). MM1 has no such screen, so it is left out.
 - Any weapon of any game can show on any look: its full name and its colours.
-- Each look plays its own game's weapon-get song: MM2 $17, MM3 $35, MM4 $14, MM5 $14, MM6 $16, MM9 `M9_GETWEAPON`.
+- Each look plays its own game's weapon-get song: MM2 $17, MM3 $35, MM4 $14, MM5 $14, MM6 $16, MM7 `weapon`, MM9 `M9_GETWEAPON`.
 - Every look ends with a firing demo, even MM2-MM5, whose own screens have none.
 - There is no START skip.
 - If Proto Man is playing, the big picture shows his colours until the weapon flash.
@@ -44,6 +44,7 @@ Savestates: the framework's record is "mm6.wget". Each look keeps its own state 
 | MM3 | `mm6_wget3.c` | Q3 | beam-in, pose, slide, "YOU GOT", flash |
 | MM4 | `mm6_wget4.c` | Q4 (`mm6_scene4_wget_*`) | bank 39 L_8CBC: spin, slide, "YOU GOT", 60-frame flash, 60 + 60 frames |
 | MM5 | `mm6_wget5.c` | Q5 | rails, stars, spin-in, typing, flashes |
+| MM7 | `mm6_wget7.c` | its own | `WGET_MM7.md`: frame and big Mega Man slide in, flash, YOU GET, he fades |
 | MM9 | `mm6_wget9.c` | MM9 scene / intro9 | "YOU GOT A NEW WEAPON!", flash, name. MM6's demo replaces MM9's own |
 | MM6 | — | — | MM6's own screen, untouched |
 
@@ -56,7 +57,7 @@ MM4 notes:
 
 ## Testing
 
-`~/mm9-select-test/wget/run/wg.sh NAME GAME ...` uses the Concrete Man route (`concrete.route`, checkpoint `2410:23`).
+`--mm2-stage concrete --mm2-checkpoint 2410:22`, walk right, `MM6_BOSS_HP=1`, fire: the fight is won at once (burst: page 29, air: 20). (`wg.sh` of the older checks is gone.)
 - The weapon get starts at frame 4090; a look begins at 4106.
 - `MM6_WGET_DEBUG=2` traces the demo hand-off.
 - Savestates: use `--save-state F:FILE`, then `--load-state FILE`. Screenshots after loading must match the uninterrupted run. MM4 was checked this way mid-look (4300) and mid-demo (4800).

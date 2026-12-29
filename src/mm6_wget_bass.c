@@ -49,14 +49,17 @@ static void hide(int first, int last, const Box *b)
     }
 }
 static void cut(int x0, int x1, int y0, int y1) { s_next.x0 = (int16_t)x0; s_next.x1 = (int16_t)x1; s_next.y0 = (int16_t)y0; s_next.y1 = (int16_t)y1; }
+enum { FIG7 = 28 };                                      /* Bass's picture in the place of MM7's */
 static void at(int kind, int x, int y) { s_next.kind = (uint8_t)kind; s_next.x = (int16_t)x; s_next.y = (int16_t)y; }
 
 void mm6_wget_bass_step(int game)          /* 0: no big figure now */
 {
     s_show = s_next;
     memset(&s_next, 0, sizeof s_next);
+    mm6_wget7_show(game == 7 && !mm6_bass_selected());
     if (!game) { s_mid = 128; s_seen = 0; if (s_show.kind) mm6_view_overlay_wget(1); else mm6_view_overlay_wget(0); return; }
     const int hair = mm6_hair_on() && game == 5;                     /* [HAIR] the only other small figure (MM9's look draws him itself) */
+    if (game == 7) mm6_view_overlay_wget(1);
     if (!mm6_bass_selected() && !hair) return;
     mm6_view_overlay_wget(1);
     const MM6Wget *w = mm6_wget_current();
@@ -91,6 +94,12 @@ void mm6_wget_bass_step(int game)          /* 0: no big figure now */
         s_next.right = fx >= b.n / 2;
         hide(0, 48, &b);
         at(hair ? HAIR : SMALL, 128, b.y1 + 9); cut(0, 256, 0, 240);
+        return;
+    }
+    case 7: {                                                        /* MM7's is painted, not sprites */
+        int x;
+        if (!mm6_wget7_figure(&x)) return;
+        at(PORTRAIT, x + FIG7, 62); cut(-1000, 256, 40, 200);   /* (not cut at x 0: a wide picture goes on there) */
         return;
     }
     case 9: {
@@ -138,7 +147,7 @@ static uint32_t tint(uint32_t c, int face)
 }
 int mm6_wget_bass_paint(uint32_t *out, int width, int origin)
 {
-    if (!s_show.kind) return 0;
+    if (!s_show.kind) return mm6_wget7_paint(out, width, origin);
     if (!out) return 1;
     unsigned bright = 0;                                             /* the screen's fade: his palette's lightest colour */
     for (int i = 1; i < 8; ++i) {
@@ -148,7 +157,7 @@ int mm6_wget_bass_paint(uint32_t *out, int width, int origin)
     }
     bright = bright >= 192 ? 256 : bright * 256 / 192;
 #define DOT(px, py, c) do { const int X_ = (px), Y_ = (py); \
-    if (X_ >= s_show.x0 && X_ < s_show.x1 && Y_ >= s_show.y0 && Y_ < s_show.y1 && X_ >= 0 && X_ < 256 && Y_ >= 0 && Y_ < 240 && \
+    if (X_ >= s_show.x0 && X_ < s_show.x1 && Y_ >= s_show.y0 && Y_ < s_show.y1 && (X_ >= 0 || s_show.x0 < 0) && X_ < 256 && Y_ >= 0 && Y_ < 240 && \
         origin + X_ >= 0 && origin + X_ < width) { const uint32_t c_ = (c); \
         out[Y_ * width + origin + X_] = 0xFF000000u | (c_ >> 16 & 255) * bright / 256 << 16 | (c_ >> 8 & 255) * bright / 256 << 8 | (c_ & 255) * bright / 256; } } while (0)
     if (s_show.cover) for (int y = s_show.cy0; y < s_show.cy1; ++y) {
@@ -161,9 +170,10 @@ int mm6_wget_bass_paint(uint32_t *out, int width, int origin)
         int pw, ph;
         const uint32_t *p = mm6_bass_portrait(&pw, &ph);
         if (!p) return 1;
+        const int left = s_show.x + (s_show.x0 < 0 ? mm6_wget7_lead(s_show.x - FIG7, origin) : 0);
         for (int y = 0; y < ph; ++y) for (int x = 0; x < pw; ++x) {
             const uint32_t c = p[y * pw + x];
-            if (c) DOT(s_show.x + x, s_show.y + y, tint(c, x >= 36 && x < 60 && y >= 40 && y < 58));
+            if (c) DOT(left + x, s_show.y + y, tint(c, x >= 36 && x < 60 && y >= 40 && y < 58));
         }
         return 1;
     }

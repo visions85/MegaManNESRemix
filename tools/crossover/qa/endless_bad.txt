@@ -197,3 +197,35 @@ dust gate 8 96 B4
 dust start 9 4C 85
 dust gate 8 8A B4
 
+# Mega Man 7
+burst start 26 18 B4
+slash start 10 C1 6A
+slash start 25 3D 94
+junk start 10 3F C4
+turbo start 24 95 74
+burst gate 9 5E A4
+slash gate 9 4E 74
+slash gate 14 4A 85
+junk gate 4 B1 AD
+shade gate 24 4F C1
+shade start 25 9E C1
+burst start 26 24 B4
+slash start 9 47 74
+slash start 14 CE 94
+shade start 25 8F C1
+shade start 25 9A C1
+slash gate 12 96 4E
+junk gate 4 A5 AD
+junk gate 4 99 AD
+shade gate 24 43 C1
+shade gate 24 4B C1
+slash start 9 54 74
+slash start 9 60 74
+slash start 9 6C 74
+slash start 17 6E A4
+slash start 11 CE 3E
+slash start 11 CE 40
+slash start 11 CE 42
+slash start 12 8A 4E
+slash start 12 90 4E
+slash start 12 96 4E

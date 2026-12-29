@@ -1,7 +1,7 @@
 /* [WGET] The weapon-get screen in a random game's look (user, 2026-12-20). Research: tools/crossover/wget/WGET_MM*.md,
  * notes: tools/crossover/wget/WGET.md.
  *
- * Each time a weapon is won (3F:F6FB, mm6_bosses.c) one game is picked among MM2-MM6 and MM9 (with its files): MM1 has
+ * Each time a weapon is won (3F:F6FB, mm6_bosses.c) one game is picked among MM2-MM7 and MM9 (with its files): MM1 has
  * no weapon-get screen (user: then leave it out). MM6's own screen (3B:BD1B) always runs; for another look it runs
  * hidden and silent underneath, the look is drawn over it, and the look's game's weapon-get song plays (mm6_music.c
  * asks mm6_wget_game):
@@ -18,7 +18,7 @@
  *                             "a demo on every look". MM6's fade ($48) darkens the backdrop too.
  *   done     3F:F2B4          (mm6_save.c, the next screen) the look ends.
  *
- * QA: MM6_WGET_GAME=2..6|9 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
+ * QA: MM6_WGET_GAME=2..7|9 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
 #include "mm6_wget.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -114,14 +114,15 @@ static int playable(int g)
     if (g == 4) return mm6_crossover_mm4() != NULL;
     if (g == 5) return mm6_crossover_mm5() != NULL;
     if (g == 9) return mm6_scene9_wanted();
+    if (g == 7) return mm6_wget7_ready();
     return g == 6;
 }
 static int pick(void)
 {
     const char *e = getenv("MM6_WGET_GAME");
-    if (e && ((*e >= '2' && *e <= '6') || *e == '9') && playable(*e - '0')) return *e - '0';
-    static const int k_games[] = {2, 3, 4, 5, 6, 9};
-    int ok[6], n = 0;
+    if (e && ((*e >= '2' && *e <= '7') || *e == '9') && playable(*e - '0')) return *e - '0';
+    static const int k_games[] = {2, 3, 4, 5, 6, 7, 9};
+    int ok[7], n = 0;
     for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) if (playable(k_games[i])) ok[n++] = k_games[i];
     uint32_t h = ((uint32_t)cyc_ring_frame ^ 0x27d4eb2fu) * 0x9E3779B1u;   /* presentation only: no game RAM */
     h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
@@ -136,6 +137,7 @@ static int look_begin(void)
     case 3: return mm6_wget3_begin(&s_w);
     case 4: return mm6_wget4_begin(&s_w);
     case 5: return mm6_wget5_begin(&s_w);
+    case 7: return mm6_wget7_begin(&s_w);
     case 9: return mm6_wget9_begin(&s_w);
     default: return 0;
     }
@@ -147,6 +149,7 @@ static int look_frame(void)
     case 3: return mm6_wget3_frame();
     case 4: return mm6_wget4_frame();
     case 5: return mm6_wget5_frame();
+    case 7: return mm6_wget7_frame();
     case 9: return mm6_wget9_frame();
     default: return 1;
     }
@@ -159,6 +162,7 @@ static void look_backdrop(MM6WgetBackdrop *b)
     case 3: mm6_wget3_backdrop(b); break;
     case 4: mm6_wget4_backdrop(b); break;
     case 5: mm6_wget5_backdrop(b); break;
+    case 7: mm6_wget7_backdrop(b); break;
     case 9: mm6_wget9_backdrop(b); break;
     default: break;
     }
@@ -170,6 +174,7 @@ static void look_end(void)
     case 3: mm6_wget3_end(); break;
     case 4: mm6_wget4_end(); break;
     case 5: mm6_wget5_end(); break;
+    case 7: mm6_wget7_end(); break;
     case 9: mm6_wget9_end(); break;
     default: break;
     }

@@ -26,6 +26,9 @@ void mm6_s9_black(int x0, int y0, int x1, int y1);
 void mm6_s9_clip(int y0, int y1);                                    /* [T9] mm6_s9_screen draws only these lines */                   /* [T9] black, clipped */
 void mm6_s9_dot(int x, int y);                                       /* white */
 void mm6_s9_rect(int x0, int y0, int x1, int y1);                    /* black */
+void mm6_s9_argb(int x, int y, uint32_t argb);                         /* [T7] one px */
+int mm6_s9_plain_on(void);                                            /* [T7] now without figures (mm6_scene9_plain) */
+int mm6_s9_has(int slot);                                            /* [T7] the file is there */
 void mm6_s9_fade(int level);                                         /* 0 black .. 32 full, over the whole picture */
 const uint8_t *mm6_s9_message(int i, int *len);
 int mm6_s9_fade_in(int t);                                           /* MM9's palette fades: the frame 0-3 at tick t */

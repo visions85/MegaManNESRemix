@@ -1,6 +1,6 @@
 /* [HUB] The boss rematch room (see mm6_hub.h).
  *
- * A tower of four floors, each two pages wide (floor f = MM6 pages 2f, 2f + 1), built at install from MM6's
+ * A tower of five or six floors, each two pages wide (floor f = MM6 pages 2f, 2f + 1), built at install from MM6's
  * own Wily 3 capsule hall art (TSA bank $2A: tile planes $9200 + plane * $100, flags $9600; BG CHR = the
  * 4 KB at PRG $33000). A floor is a corridor (rows 5-7, floor row 8) with seven cubicles above it (rows
  * 1-3, floor row 4) and seven below (rows 9-11, floor row 12); each cubicle holds one capsule and is
@@ -21,12 +21,12 @@
  * at every hall load, 3E:CDC3), alternate tiles = the same glass with the light taken out. The exit
  * capsule (top floor, upper right) is dark until every available Robot Master is won; touching it
  * marks the room cleared, clears the won mask and returns to the select (the SPECIAL page shows CLEAR).
- * [MM9] With MM9's stages the hall has a fifth floor and 55 Robot Masters (k_order9; BOSSROOM_DESIGN.md).
- * [MM10] With MM10's: five floors and 57 (k_order10), or with both games six floors and 66 (k_order910).
+ * [MM7] [MM9] [MM10] MM7's are always there: five floors and 54 Robot Masters (k_order7), 63 with MM9's (k_order79), 65 with
+ * MM10's (k_order710); with both six floors and 74 (k_order_all). BOSSROOM_DESIGN.md.
  * QA: MM6_HUB_OPEN=1 opens the room without the bosses beaten; MM6_HUB_TRACE=1 traces; MM6_HUB_FAKE=1 the guests (Fake
  * Man, Enker, Punk, Ballade) beaten, or =m<hex> those of the mask (bit 0 Fake Man);
  * MM6_HUB_WON=<hex mask> sets the won bits at the first hall load; MM6_HUB_GO=<rm> (0-37 crossover k, 38-45
- * MM6 $51 + 38, 46-54 MM9's and Fake Man, 55-65 MM10's; 99 = the exit) beams him into that capsule. */
+ * MM6 $51 + 38, 46-54 MM9's and Fake Man, 55-65 MM10's, 66-73 MM7's; 99 = the exit) beams him into that capsule. */
 #include "mm6_hub.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -44,8 +44,8 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W_(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 #define NONE 0xFF
-/* [MM9] the hall's size: four floors and 46 Robot Masters, or with MM9's stages five floors and 55 (s_mm9) */
-static int s_mm9, s_mm10, s_floors = MM6_HUB_FLOORS, s_nrm = MM6_HUB_RMS, s_slots = MM6_HUB_SLOTS;
+/* the hall's size (plan) */
+static int s_mm9, s_mm10, s_floors = MM6_HUB_FLOORS, s_nrm = MM6_HUB_RMS7, s_slots = MM6_HUB_RMS7 + 1;
 #define EXIT_SLOT (s_slots - 1)
 #define PAGES (2 * s_floors)
 
@@ -66,19 +66,24 @@ static const uint8_t k_used[] = {M_BLACK, M_PIPE_L, M_PIPE_R, M_GIRDER, M_CAP_L,
                                  M_EDGE_L0, M_EDGE_L1, M_EDGE_R0, M_EDGE_R1, 0x04, 0x05, 0x06, 0x07};
 enum { T_AIR = 0, T_WALL = 1, T_LTOP = 3, T_LADDER = 4 };
 
-/* the 46 Robot Masters in slot order (0-37 crossover k, 38-45 MM6 $51 0-7): a fixed shuffle */
+/* the first hall's 46 Robot Masters in slot order (0-37 crossover k, 38-45 MM6 $51 0-7): a fixed shuffle. The save's won bits are by it (bit_of) */
 static const uint8_t k_order[MM6_HUB_RMS] = {29, 13, 24, 4, 26, 38, 17, 40, 14, 36, 0, 41, 19, 25, 16, 5, 30, 37, 8, 22, 32, 21, 35, 43,
                                              12, 3, 27, 9, 45, 6, 33, 42, 23, 1, 10, 20, 15, 31, 7, 18, 39, 2, 44, 34, 28, 11};
-/* [MM9] the five-floor hall's order (the 55 Robot Masters: 46-53 MM9's, 54 Fake Man), the same kind of shuffle */
-static const uint8_t k_order9[MM6_HUB_RMS9] = {6, 33, 43, 35, 12, 37, 1, 22, 31, 9, 5, 45, 47, 19, 15, 41, 26, 51, 4, 44, 18, 3, 39, 7, 36, 30, 10, 32,
-                                               13, 28, 48, 16, 2, 52, 0, 24, 54, 38, 17, 8, 27, 46, 42, 14, 49, 25, 50, 11, 23, 53, 21, 29, 34, 40, 20};
-/* [MM10] the halls with MM10's (55-62 its Robot Masters, 63-65 Enker, Punk, Ballade): without MM9's five floors, with them six */
-static const uint8_t k_order10[MM6_HUB_RMS10] = {36, 41, 22, 37, 44, 10, 18, 56, 2, 24, 42, 15, 5, 27, 58, 26, 33, 21, 32, 55, 45, 62, 19, 34, 8, 43, 11, 0, 20, 35, 7,
-                                                 39, 1, 9, 16, 4, 60, 38, 28, 65, 30, 63, 23, 13, 17, 31, 12, 6, 57, 14, 64, 40, 61, 25, 59, 29, 3};
-static const uint8_t k_order910[MM6_HUB_RMS_MAX] = {6, 8, 59, 14, 24, 41, 16, 56, 39, 9, 18, 61, 22, 1, 52, 4, 58, 43, 23, 33, 40, 57, 11, 5, 62, 46, 13, 47, 55, 31, 12,
-                                                    54, 3, 29, 44, 30, 32, 15, 28, 42, 0, 48, 64, 49, 10, 19, 35, 45, 21, 2, 37, 17, 51, 60, 27, 20, 65, 7, 34, 63, 53,
-                                                    26, 50, 36, 25, 38};
-static const uint8_t *order(void) { return s_mm10 ? s_mm9 ? k_order910 : k_order10 : s_mm9 ? k_order9 : k_order; }
+/* [MM7] the hall as it is since MM7's are in it (66-73, always: its files are in the program): with MM1-6 alone, [MM9] with MM9's (46-53, 54 Fake Man),
+ * [MM10] with MM10's (55-62, 63-65 Enker, Punk, Ballade), with both: the same kind of shuffle */
+static const uint8_t k_order7[MM6_HUB_RMS7] = {67, 35, 24, 21, 26, 41, 15, 68, 45, 4, 14, 34, 28, 17, 27, 66, 36, 7, 30, 42, 37, 13, 71, 31, 6, 18,
+                                               73, 40, 70, 19, 72, 2, 10, 22, 8, 29, 23, 33, 25, 12, 16, 38, 3, 43, 11, 5, 69, 1, 9, 44, 0, 39, 32,
+                                               20};
+static const uint8_t k_order79[MM6_HUB_RMS79] = {33, 70, 46, 68, 25, 49, 12, 37, 3, 72, 2, 34, 17, 35, 18, 41, 5, 31, 53, 45, 15, 30, 7, 42, 50, 26,
+                                                 71, 13, 27, 36, 73, 19, 51, 6, 20, 32, 0, 29, 69, 1, 40, 9, 24, 14, 21, 66, 48, 8, 52, 43, 10, 28,
+                                                 54, 23, 39, 16, 44, 22, 11, 67, 38, 47, 4};
+static const uint8_t k_order710[MM6_HUB_RMS710] = {24, 58, 43, 69, 41, 23, 57, 72, 64, 38, 18, 6, 34, 70, 20, 2, 13, 71, 10, 32, 44, 62, 8, 21, 0,
+                                                   68, 56, 9, 61, 73, 45, 59, 33, 5, 66, 3, 60, 40, 17, 55, 27, 65, 22, 39, 67, 26, 16, 14, 7, 28,
+                                                   12, 63, 31, 1, 25, 4, 37, 19, 29, 11, 36, 30, 42, 15, 35};
+static const uint8_t k_order_all[MM6_HUB_RMS_MAX] = {36, 42, 24, 49, 60, 11, 54, 69, 7, 30, 53, 67, 31, 66, 6, 41, 68, 34, 19, 62, 4, 72, 25, 43, 18,
+                                                     29, 37, 45, 63, 22, 46, 1, 70, 21, 13, 3, 55, 12, 35, 73, 50, 16, 15, 65, 26, 38, 9, 71, 64, 8,
+                                                     2, 47, 58, 0, 61, 32, 52, 20, 10, 28, 17, 51, 33, 59, 48, 5, 44, 27, 23, 39, 56, 40, 14, 57};
+static const uint8_t *order(void) { return s_mm10 ? s_mm9 ? k_order_all : k_order710 : s_mm9 ? k_order79 : k_order7; }
 /* MM6's stages: the page before the boss room (MM6's own restart there, 3F:FA1C $0684 = $57 - 1) */
 static const uint8_t k_mm6_corr[8] = {23, 20, 22, 22, 22, 22, 22, 22};
 
@@ -89,16 +94,16 @@ static struct { uint8_t f, v, j; } s_slot[MM6_HUB_SLOTS_MAX];
 static int cub_kind(int f, int v, int j)
 {
     if (v == 1 && j == 3 && f > 0) return -2;                      /* the shaft from the floor below */
-    static const uint8_t empty[MM6_HUB_FLOORS][2] = {{0x01, 0x40}, {0x08, 0x00}, {0x00, 0x01}, {0x01, 0x40}};   /* bit j */
-    static const uint8_t empty9[MM6_HUB_FLOORS9][2] = {{0x01, 0x40}, {0x08, 0x01}, {0x40, 0x01}, {0x01, 0x40}, {0x01, 0x40}};
-    static const uint8_t empty10[MM6_HUB_FLOORS9][2] = {{0x01, 0x40}, {0x08, 0x01}, {0x40, 0x01}, {0x01, 0x40}, {0x00, 0x00}};
-    static const uint8_t empty910[MM6_HUB_FLOORS_MAX][2] = {{0x01, 0x40}, {0x08, 0x01}, {0x40, 0x01}, {0x01, 0x40}, {0x08, 0x40}, {0x01, 0x40}};
-    return (s_mm10 ? s_mm9 ? empty910 : empty10 : s_mm9 ? empty9 : empty)[f][v] >> j & 1 ? -1 : 0;
+    static const uint8_t empty7[MM6_HUB_FLOORS][2] = {{0x01, 0x40}, {0x08, 0x01}, {0x40, 0x01}, {0x01, 0x40}, {0x09, 0x40}};   /* bit j */
+    static const uint8_t empty79[MM6_HUB_FLOORS][2] = {{0x00, 0x00}, {0x08, 0x00}, {0x00, 0x00}, {0x00, 0x01}, {0x00, 0x00}};
+    static const uint8_t empty_all[MM6_HUB_FLOORS_MAX][2] = {{0x01, 0x00}, {0x00, 0x00}, {0x40, 0x00}, {0x00, 0x01}, {0x00, 0x00}, {0x00, 0x40}};
+    if (s_mm10 && !s_mm9) return 0;                                /* (all of them taken) */
+    return (s_mm10 ? empty_all : s_mm9 ? empty79 : empty7)[f][v] >> j & 1 ? -1 : 0;
 }
 static void plan(void)
 {
-    s_floors = s_mm9 && s_mm10 ? MM6_HUB_FLOORS_MAX : s_mm9 || s_mm10 ? MM6_HUB_FLOORS9 : MM6_HUB_FLOORS;
-    s_nrm = s_mm10 ? s_mm9 ? MM6_HUB_RMS_MAX : MM6_HUB_RMS10 : s_mm9 ? MM6_HUB_RMS9 : MM6_HUB_RMS;
+    s_floors = s_mm9 && s_mm10 ? MM6_HUB_FLOORS_MAX : MM6_HUB_FLOORS;
+    s_nrm = s_mm10 ? s_mm9 ? MM6_HUB_RMS_MAX : MM6_HUB_RMS710 : s_mm9 ? MM6_HUB_RMS79 : MM6_HUB_RMS7;
     s_slots = s_nrm + 1;
     int n = 0;
     for (int f = 0; f < s_floors; ++f)
@@ -119,7 +124,7 @@ static void plan(void)
 /* [MM9] the guests, whose capsules come only once they are beaten in their special stages: 0 Fake Man, [MM10] 1-3 Enker, Punk,
  * Ballade; their slots (-1: not in this hall). While bit g of s_hide is set, guest g's cubicle is drawn as an empty one */
 static int s_guest_slot[MM6_HUB_GUESTS] = {-1, -1, -1, -1}, s_hide;
-static int guest_of(int rm) { return rm == MM6_HUB_FAKE ? 0 : rm >= MM6_HUB_SPEC10 && rm < MM6_HUB_RMS_MAX ? 1 + rm - MM6_HUB_SPEC10 : -1; }
+static int guest_of(int rm) { return rm == MM6_HUB_FAKE ? 0 : rm >= MM6_HUB_SPEC10 && rm < MM6_HUB_MM7 ? 1 + rm - MM6_HUB_SPEC10 : -1; }
 static int kind_of(int f, int v, int j)
 {
     int k = s_cub[f][v][j];
@@ -241,10 +246,9 @@ int mm6_hub_cell(int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal, int
     for (int p = 0; p < 4; ++p) { tiles[p] = s_mt[m][p]; alt[p] = tiles[p]; hid[p] = s_mt[h][p]; }
     *pal = s_mt[m][4] & 3; *hpal = s_mt[h][4] & 3;
     int r = h != m || *htype != *type ? 2 | g << 2 : 0;
-    /* the glass: four switch cells (dark when won); in the five-floor hall three, as the switch ids would not all
-     * fit (the lower right cell keeps its few lit pixels); [MM10] in the halls with MM10's the left two, which hold the light
-     * (the right ones keep the edge's one lit line) */
-    if (m >= M_GLASS_TL && m <= M_GLASS_BR && !(s_mm9 && m == M_GLASS_BR) && !(s_mm10 && (m == M_GLASS_TR || m == M_GLASS_BR))) {
+    /* the glass: switch cells (dark when won), but not all four, as their ids would not fit: without MM9's and MM10's all but the
+     * lower right one (it keeps its few lit pixels), else the left two, which hold the light (the right ones keep the edge's one lit line) */
+    if (m >= M_GLASS_TL && m <= M_GLASS_BR && m != M_GLASS_BR && !((s_mm9 || s_mm10) && m == M_GLASS_TR)) {
         for (int p = 0; p < 4; ++p) alt[p] = s_dark[tiles[p]];
         r |= 1;
     }
@@ -264,9 +268,11 @@ static struct {
     uint8_t left;          /* EXIT STAGE left the room or a rematch */
     uint8_t qa;            /* MM6_HUB_WON applied */
     uint8_t won10[MM6_HUB_SAVE10];   /* [MM10] Robot Master bits 55-65 (version 1 states: none) */
+    uint8_t won7;          /* [MM7] 66-73 (version 2 states: none) */
 } S;
-#define SS_VERSION 2
-#define SS_LEN1 ((int)sizeof S - MM6_HUB_SAVE10)
+#define SS_VERSION 3
+#define SS_LEN2 ((int)sizeof S - 1)
+#define SS_LEN1 (SS_LEN2 - MM6_HUB_SAVE10)
 static int s_on;
 static int trace(void) { static int t = -1; if (t < 0) t = getenv("MM6_HUB_TRACE") != NULL; return t; }
 static int cur(void) { return mm6_crossover_current(); }
@@ -279,6 +285,7 @@ static int bit_of(int rm)
 }
 static uint8_t *bit_at(int b, uint8_t *m)                             /* the byte of bit b, its mask */
 {
+    if (b >= MM6_HUB_MM7) { *m = (uint8_t)(1u << (b - MM6_HUB_MM7)); return &S.won7; }   /* [MM7] */
     if (b >= MM6_HUB_MM10) { b -= MM6_HUB_MM10; *m = (uint8_t)(1u << (b & 7)); return &S.won10[b >> 3]; }   /* [MM10] */
     if (b >= 48) { *m = (uint8_t)(1u << (b - 47)); return &S.flags; }
     *m = (uint8_t)(1u << (b & 7));
@@ -286,7 +293,7 @@ static uint8_t *bit_at(int b, uint8_t *m)                             /* the byt
 }
 static int bit_get(int b) { uint8_t m; const uint8_t *p = bit_at(b, &m); return (*p & m) != 0; }
 static void bit_set(int b) { uint8_t m; uint8_t *p = bit_at(b, &m); *p |= m; }
-static void won_clear(void) { memset(S.won, 0, sizeof S.won); memset(S.won10, 0, sizeof S.won10); S.flags &= 1; }
+static void won_clear(void) { memset(S.won, 0, sizeof S.won); memset(S.won10, 0, sizeof S.won10); S.won7 = 0; S.flags &= 1; }
 static int won(int s) { return s < s_nrm && bit_get(bit_of(order()[s])); }
 
 /* MM6 boss n beaten: $0692 + F6AF[n] & F6B7[n] (3F:F4E7) */
@@ -298,6 +305,7 @@ static int mm6_beaten(int n)
 /* the crossover stage of a Robot Master (-1: MM6's own, $51 = rm - 38) */
 static int stage_of(int rm)
 {
+    if (rm >= MM6_HUB_MM7) return MM6X_MM7_FIRST + rm - MM6_HUB_MM7;   /* [MM7] */
     if (rm >= MM6_HUB_MM10) return rm < MM6_HUB_SPEC10 ? MM6X_MM10_FIRST + rm - MM6_HUB_MM10 : MM6X_SPEC10_FIRST + rm - MM6_HUB_SPEC10;   /* [MM10] */
     return rm < 38 ? rm : rm < MM6_HUB_RMS ? -1 : rm == MM6_HUB_FAKE ? MM6X_SPEC9 : MM6X_MM9_FIRST + rm - MM6_HUB_RMS;
 }
@@ -330,6 +338,7 @@ int mm6_hub_unlocked(void)
     for (int i = 0; i < s_nrm; ++i) {                                /* [MM9] MM9's eight too, [MM10] and MM10's; the guests are not needed */
         const int rm = order()[i];
         if (guest_of(rm) >= 0 || !available(rm)) continue;
+        if (rm >= MM6_HUB_MM7) { if (!(mm6_weapons_mm7() >> (rm - MM6_HUB_MM7) & 1)) return 0; continue; }   /* [MM7] */
         if (rm >= MM6_HUB_MM10) { if (!(mm6_weapons_mm10() >> (rm - MM6_HUB_MM10) & 1)) return 0; continue; }   /* (as the select's page) */
         if (rm < 38 ? !(b >> rm & 1) : rm < MM6_HUB_RMS ? !mm6_beaten(rm - 38) : !(mm6_bosses_beaten9() >> (rm - MM6_HUB_RMS) & 1)) return 0;
     }
@@ -356,6 +365,8 @@ void mm6_hub_save(uint8_t out[7]) { memcpy(out, S.won, 6); out[6] = S.flags; }
 void mm6_hub_load(const uint8_t in[7]) { memcpy(S.won, in, 6); S.flags = in[6]; }
 void mm6_hub_save10(uint8_t out[MM6_HUB_SAVE10]) { memcpy(out, S.won10, MM6_HUB_SAVE10); }
 void mm6_hub_load10(const uint8_t in[MM6_HUB_SAVE10]) { memcpy(S.won10, in, MM6_HUB_SAVE10); }
+int mm6_hub_won7(void) { return S.won7; }
+void mm6_hub_set_won7(int mask) { S.won7 = (uint8_t)mask; }
 
 /* ---- geometry ------------------------------------------------------------------------------------- */
 static int slot_page(int s) { return 2 * s_slot[s].f + ((4 * s_slot[s].j + 3) >> 4); }
@@ -535,8 +546,8 @@ void mm6_hub_frame(void)
     if (S.slot != NONE || R(0xFB) == 0) return;
     static int go = -2;
     if (go == -2) { const char *e = getenv("MM6_HUB_GO"); go = e && *e ? atoi(e) : -1; }
-    if (go >= 0 && player_free()) {                                                   /* QA: straight into one capsule (99, without MM10 also s_nrm: the exit) */
-        int s = go == 99 || (go == s_nrm && !s_mm10) ? EXIT_SLOT : -1;
+    if (go >= 0 && player_free()) {                                                   /* QA: straight into one capsule (99: the exit) */
+        int s = go == 99 ? EXIT_SLOT : -1;
         for (int i = 0; i < s_nrm && s < 0; ++i) if (order()[i] == go) s = i;
         go = -1;
         if (s >= 0 && !dark(s) && !hidden(s)) { beam_out(s); return; }
@@ -559,7 +570,7 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(out, &S, sizeof S);
     return (int)sizeof S;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && ((len == (int)sizeof S && in[0] == SS_VERSION) || (len == SS_LEN1 && in[0] == 1))); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && ((len == (int)sizeof S && in[0] == SS_VERSION) || (len == SS_LEN2 && in[0] == 2) || (len == SS_LEN1 && in[0] == 1))); }
 static void reset(void) { memset(&S, 0, sizeof S); S.rm = S.back = S.slot = NONE; }
 static int ss_set(const uint8_t *in, int len)
 {
@@ -571,9 +582,9 @@ static int ss_set(const uint8_t *in, int len)
 void mm6_hub_enable(int on)
 {
     s_on = on;
-    uint8_t keep[7], keep10[MM6_HUB_SAVE10]; mm6_hub_save(keep); mm6_hub_save10(keep10);
+    uint8_t keep[7], keep10[MM6_HUB_SAVE10], keep7 = S.won7; mm6_hub_save(keep); mm6_hub_save10(keep10);
     reset();
-    mm6_hub_load(keep); mm6_hub_load10(keep10);
+    mm6_hub_load(keep); mm6_hub_load10(keep10); S.won7 = keep7;
     nes_mod_set_function_hook_enabled("mm6.hub.boss-show", on);
 }
 void mm6_hub_register(void)

@@ -3,7 +3,7 @@
 User, 2026-12-26: "a jukebox mode to the main menu. It should allow shuffling and custom play queue". 2026-12-27: "make the jukebox
 support widescreen"; "move press start down where it is too close to menu options" (MM2's title, `src/mm6_title2.c`).
 
-JUKEBOX is a row of every title's menu (CONTINUE when there is a save, NEW GAME, JUKEBOX, OPTIONS). It holds 231 songs of the eight games.
+JUKEBOX is a row of every title's menu (CONTINUE when there is a save, NEW GAME, JUKEBOX, OPTIONS). It holds 260 songs of the nine games ([MM7] since 2026-12-28, 29 songs).
 Not in an online match: like OPTIONS it is one computer's own.
 
 ## Controls

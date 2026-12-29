@@ -46,7 +46,8 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 
 enum { NATIVE = 10, WPN_N = 76, WEAPONS = NATIVE + WPN_N };                 /* $0699 0-9, then weapon k at 9 + k */
-enum { ST_MM6 = MM6X_STAGES, ST_ENDLESS = ST_MM6 + 16, STAGE_N = ST_ENDLESS + 11 };   /* crossover stages, $51, Endless by game */
+enum { ST_MM6 = MM6X_STAGES, ST_ENDLESS = ST_MM6 + 16, ST_SUPER = ST_ENDLESS + 7, ST_ENDLESS7 = ST_ENDLESS + 11, STAGE_N = ST_ENDLESS + 12 };
+/* crossover stages, $51, Endless by game; 7 is Super Endless, as in the files from before MM7's, which is 11 */
 
 typedef struct {
     uint32_t n[STATS_N], death[DEATHS_N], shots[WEAPONS], held[WEAPONS], stage[STAGE_N];
@@ -85,8 +86,8 @@ static void stage_name(int s, char *out, size_t cap)
                                           "KNIGHT MAN", "CENTAUR MAN", "MR. X 1", "MR. X 2", "MR. X 3", "MR. X 4",
                                           "WILY 1", "WILY 2", "WILY 3", "WILY 4"};
     static const char *const k_spec10[3] = {"ENKER", "PUNK", "BALLADE"};
-    if (s == ST_ENDLESS + MM6_ENDSUP) { snprintf(out, cap, "SUPER ENDLESS"); return; }
-    if (s >= ST_ENDLESS) { snprintf(out, cap, "MM%d ENDLESS", s - ST_ENDLESS); return; }
+    if (s == ST_SUPER) { snprintf(out, cap, "SUPER ENDLESS"); return; }
+    if (s >= ST_ENDLESS) { snprintf(out, cap, "MM%d ENDLESS", s == ST_ENDLESS7 ? 7 : s - ST_ENDLESS); return; }
     if (s >= ST_MM6) { snprintf(out, cap, "MM6 %s", k_mm6[s - ST_MM6]); return; }
     const int g = mm6x_game_of(s);
     if (mm6x_is_hub(s)) snprintf(out, cap, "REMATCH ROOM");
@@ -117,8 +118,8 @@ static void stage_name(int s, char *out, size_t cap)
 static int stage_now(void)
 {
     const int k = mm6_crossover_current(), run = mm6_endnes_game();
-    if (mm6_endsup_run()) return ST_ENDLESS + MM6_ENDSUP;
-    if (run) return ST_ENDLESS + run;
+    if (mm6_endsup_run()) return ST_SUPER;
+    if (run) return run == 7 ? ST_ENDLESS7 : ST_ENDLESS + run;
     if (R(0x51)) return ST_MM6 + (R(0x51) & 15);
     if (k < 0) return ST_MM6;
     return mm6x_is_end9(k) ? ST_ENDLESS + 9 : mm6x_is_end10(k) ? ST_ENDLESS + 10 : k;
@@ -155,7 +156,7 @@ static void read_file(int slot, Stats *t)
             const int w = c == 'm' ? i : c == 'x' && i > 0 ? NATIVE - 1 + i : -1;
             if (w >= 0 && w < (c == 'm' ? NATIVE : WEAPONS)) { t->shots[w] = v; t->held[w] = h; }
         } else if (sscanf(line, "stage %c%d %u", &c, &i, &v) == 3) {
-            const int s = i < 0 ? -1 : c == 'x' && i < MM6X_STAGES ? i : c == 'm' && i < 16 ? ST_MM6 + i : c == 'e' && i < 11 ? ST_ENDLESS + i : -1;
+            const int s = i < 0 ? -1 : c == 'x' && i < MM6X_STAGES ? i : c == 'm' && i < 16 ? ST_MM6 + i : c == 'e' && i < STAGE_N - ST_ENDLESS ? ST_ENDLESS + i : -1;
             if (s >= 0) t->stage[s] = v;
         } else if (!strncmp(line, "death ", 6) && sscanf(line + 6, "%39s %u", key, &v) == 2) {
             for (i = 0; i < DEATHS_N; ++i) if (!strcmp(key, k_death[i])) t->death[i] = v;

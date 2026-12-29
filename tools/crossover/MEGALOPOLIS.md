@@ -4,8 +4,8 @@ User, 2026-12-26. Every castle stage of every game in one run, in a random order
 
 ## Rules (the user's choices)
 
-- 49 stages: MM1 Wily 1-4, MM2 Wily 1-6, MM3 Wily 1-6, MM4 Cossack 1-4 and Wily 1-4, MM5 Dark Man 1-4 and Wily 1-4, MM6 Mr. X 1-4 and Wily 1-4,
-  MM9 Wily 1-4, MM10 Wily 1-5. No Doc Robots, no Break Man. Each once; never two of one game in a row while that can be helped.
+- 53 stages: MM1 Wily 1-4, MM2 Wily 1-6, MM3 Wily 1-6, MM4 Cossack 1-4 and Wily 1-4, MM5 Dark Man 1-4 and Wily 1-4, MM6 Mr. X 1-4 and Wily 1-4,
+  MM7 Wily 1-4, MM9 Wily 1-4, MM10 Wily 1-5. No Doc Robots, no Break Man. Each once; never two of one game in a row while that can be helped.
 - It opens when every game has been completed by any of the three characters, as the Endless modes do. (A save that finished MM6 before
   version 29 must reach its ending once more, see `SUPER_ENDLESS.md`.)
 - NORMAL: a game over gives the stage again. HARD: a game over ends the run. EXPERT: one life, the first death ends it.
@@ -42,9 +42,11 @@ Save version 31: file bytes 257-391, 15 for each character and difficulty. Saves
 
 ## QA
 
-`MM6_SELECT_PAGE=13` and `MM6_MEGAL_OPEN=1`, `_SEED=n`, `_FIRST=i,i` (stages 0-48 in the order above, first in the run), `_CLEAR=N` (each stage is won after N frames),
+`MM6_SELECT_PAGE=13` and `MM6_MEGAL_OPEN=1`, `_SEED=n`, `_FIRST=i,i` (stages 0-48 in the order above without MM7's, those are 49-52; first in the run), `_CLEAR=N` (each stage is won after N frames),
 `_AUTO=1` (the cards answer themselves), `_LAST=n` (the run has n stages), `_TRACE=1`.
 
 Checked 2026-12-26: all 49 load and hand over; real wins in MM1 to MM6, among them MM1's and MM6's last fights; both later games by `_CLEAR` only;
 deaths, game over, EXIT STAGE on each difficulty, one and two players; saves of version 29 and 30; states; the step-back check at K = 13.
 Not checked: a whole run by hand, a match between two computers.
+
+[MM7] 2026-12-28: MM7's castle joined, save version 34. A run begun before goes on with its 49 stages. Two players tried in MM7's Wily 1.

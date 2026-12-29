@@ -1,65 +1,13 @@
-/* [MG] The pictures of WILY'S MEGALOPOLIS (mm6_megal.c): a city of 49 towers under one great skull, a tower for each castle stage, in its
+/* [MG] The pictures of WILY'S MEGALOPOLIS (mm6_megal.c): a city of 53 towers under one great skull, a tower for each castle stage, in its
  * game's colours. A stage that was won is a burning stump. All of it is drawn here, in NES colours, from what it is given alone; the
  * letters are MM6's own (the player's cartridge). It paints the whole width: outside MM6's 256 pixels the city goes on, dark. */
 #include "mm6_megal.h"
-#include "cyc_mod.h"
-#include "cyc_render.h"
+#include "mm6_art.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 enum { N = MM6_MEGAL_STAGES, STREET = 150 };
-static uint32_t *O;                                       /* the picture being painted */
-static int OW, OX, LV;                                    /* its width, MM6's left edge in it, the fade: 4 black .. 0 */
-
-static uint8_t faded(uint8_t c)
-{
-    if ((c & 0x0F) >= 0x0D) c = 0x0F;
-    return c == 0x0F || c < LV * 0x10 ? 0x0F : (uint8_t)(c - LV * 0x10);
-}
-static uint32_t nes(uint8_t c) { return cyc_render_color_value(faded(c)) | 0xFF000000u; }
-static void put(int x, int y, uint32_t c) { x += OX; if (x >= 0 && x < OW && y >= 0 && y < 240) O[y * OW + x] = c; }
-static void dot(int x, int y, uint8_t c) { put(x, y, nes(c)); }
-static void rect(int x0, int y0, int x1, int y1, uint8_t c)
-{
-    const uint32_t v = nes(c);
-    x0 += OX; x1 += OX;
-    if (x0 < 0) x0 = 0;
-    if (x1 > OW) x1 = OW;
-    if (y0 < 0) y0 = 0;
-    if (y1 > 240) y1 = 240;
-    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) O[y * OW + x] = v;
-}
-static unsigned mix(unsigned v) { v = (v ^ 61) ^ v >> 16; v *= 9; v ^= v >> 4; v *= 0x27D4EB2Du; return v ^ v >> 15; }
-
-/* ---- letters: MM6's text tiles (file $21010) */
-static const uint8_t *glyph(char c)
-{
-    static const char k_mark[] = ".- ?!  ':,";            /* from $25 */
-    size_t n = 0;
-    const uint8_t *prg = cyc_mod_prg_data(&n);
-    int t = 0;
-    if (c >= '0' && c <= '9') t = 0x01 + c - '0';
-    else if (c >= 'A' && c <= 'Z') t = 0x0B + c - 'A';
-    else if (c > ' ') { const char *m = strchr(k_mark, c); t = m ? 0x25 + (int)(m - k_mark) : 0; }
-    return t && prg && n > 0x21000u + 0x400u ? prg + 0x21000u + (unsigned)t * 16u : NULL;
-}
-static void letters(const char *s, int x, int y, int size, const uint8_t ramp[8], int outline)
-{
-    for (int pass = outline ? 0 : 1; pass < 2; ++pass)
-        for (int i = 0; s[i]; ++i) {
-            const uint8_t *g = glyph(s[i]);
-            for (int b = 0; g && b < 64; ++b) {
-                const int u = b & 7, v = b >> 3;
-                if (!((g[v] | g[8 + v]) >> (7 - u) & 1)) continue;
-                const int px = x + (8 * i + u) * size, py = y + v * size;
-                if (pass) rect(px, py, px + size, py + size, ramp[v]);
-                else rect(px - 1, py - 1, px + size + 1, py + size + (size > 1 ? 2 : 1), 0x0F);
-            }
-        }
-}
-static void text(const char *s, int x, int y, uint8_t c) { const uint8_t r[8] = {c, c, c, c, c, c, c, c}; letters(s, x, y, 1, r, 0); }
-static void centred(const char *s, int x, int y, uint8_t c) { text(s, x - 4 * (int)strlen(s), y, c); }
 static void title(int dawn)
 {
     static const uint8_t fire[8] = {0x38, 0x38, 0x28, 0x28, 0x27, 0x17, 0x16, 0x16}, gold[8] = {0x30, 0x30, 0x38, 0x38, 0x28, 0x28, 0x27, 0x27}, ice[8] = {0x30, 0x30, 0x31, 0x31, 0x21, 0x21, 0x11, 0x11};
@@ -153,11 +101,13 @@ static const Castle k_castle[] = {                        /* in mm6_megal.c's or
     {4, 0x06, 0x16, 0x26, {"##.....##", ".##...##.", "..##.##..", "...###...", "..##.##..", ".##...##.", "##.....##", "#########"}},
     {4, 0x06, 0x16, 0x26, {"..#####..", "#########", "#.#o.o#.#", "..##.##..", "...###...", "...#.#...", "#########"}},
     {4, 0x0A, 0x1A, 0x2A, {"#.......#", "##..o..##", ".##.#.##.", "..#####..", "...###...", "....#....", "..#####.."}},
-    {5, 0x03, 0x13, 0x23, {"....o....", "..#####..", ".#.....#.", ".#..#..#.", ".#.....#.", "..#####..", "....#....", ".#######."}}};
+    {5, 0x03, 0x13, 0x23, {"....o....", "..#####..", ".#.....#.", ".#..#..#.", ".#.....#.", "..#####..", "....#....", ".#######."}},
+    {4, 0x07, 0x17, 0x27, {"#...#...#", "##.###.##", ".#######.", ".#o###o#.", ".###.###.", "..#####..", "..#.#.#..", "#########"}}};
 static const Castle *castle_of(int i) { int c = 0; while (i >= k_castle[c].stages) i -= k_castle[c++].stages; return &k_castle[c]; }
 static int roof_rows(const Castle *c) { int n = 0; while (n < 8 && c->roof[n]) ++n; return n; }
-static int tower_x(int i) { return 3 + i * 5; }           /* its left edge */
-static int tower_back(int i) { return i & 1; }
+static int place(int i) { return i >= 49 ? i - 9 : i >= 40 ? i + 4 : i; }   /* the towers stand in the games' order: MM7's before MM9's */
+static int tower_x(int i) { return 3 + place(i) * 241 / (N - 1); }          /* its left edge */
+static int tower_back(int i) { return place(i) & 1; }
 static int tower_h(int i) { const unsigned h = mix((unsigned)i * 77u + 5u); return tower_back(i) ? 36 + (int)(h % 20) : 18 + (int)(h % 18); }
 static void puff(int x, int y, int r, uint8_t rim, uint8_t core)
 {
@@ -255,22 +205,9 @@ static void city(int t, const uint8_t down[N], int mark, int fall, int fall_t, i
 }
 
 /* ---- the boxes */
-static void box(int x0, int y0, int x1, int y1, uint8_t light, uint8_t dark)
-{
-    rect(x0, y0, x1, y1, 0x0F);
-    rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, light);
-    rect(x0 + 2, y0 + 2, x1 - 1, y1 - 1, dark);
-    rect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, 0x0F);
-}
-static void cursor(int x, int y, int t)                   /* pointing right */
-{
-    static const uint8_t k[7] = {0x40, 0x60, 0x70, 0x78, 0x70, 0x60, 0x40};
-    x += t >> 4 & 1;
-    for (int r = 0; r < 7; ++r) for (int u = 0; u < 8; ++u) if (k[r] >> (7 - u) & 1) dot(x + u, y + r, 0x28);
-}
 static const char *const k_mode[MEGAL_MODES] = {"NORMAL", "HARD", "EXPERT"};
 static const uint8_t k_mode_color[MEGAL_MODES] = {0x2A, 0x27, 0x26};
-static uint8_t game_light(int g) { static const uint8_t k[11] = {0x30, 0x21, 0x2C, 0x25, 0x28, 0x24, 0x26, 0x30, 0x30, 0x2A, 0x23}; return g >= 0 && g < 11 ? k[g] : 0x30; }
+static uint8_t game_light(int g) { static const uint8_t k[11] = {0x30, 0x21, 0x2C, 0x25, 0x28, 0x24, 0x26, 0x27, 0x30, 0x2A, 0x23}; return g >= 0 && g < 11 ? k[g] : 0x30; }
 
 void mm6_megal_art_card(uint32_t *out, int width, int origin, const MegalCard *c)
 {
@@ -347,7 +284,7 @@ void mm6_megal_art_page(uint32_t *out, int width, int origin, const MegalPage *p
         const int x = 8 + 80 * m, here = m == p->col;
         box(x, 156, x + 80, 214, here ? (p->t >> 3 & 1 ? 0x30 : k_mode_color[m]) : 0x10, here ? k_mode_color[m] : 0x00);
         centred(k_mode[m], x + 40, 164, here ? k_mode_color[m] : 0x10);
-        if (p->m[m].run) snprintf(s, sizeof s, "%d OF %d", p->m[m].at, p->total); else snprintf(s, sizeof s, "NEW RUN");
+        if (p->m[m].run) snprintf(s, sizeof s, "%d OF %d", p->m[m].at, p->m[m].of); else snprintf(s, sizeof s, "NEW RUN");
         centred(s, x + 40, 178, here ? 0x30 : 0x10);
         if (p->m[m].best_time) {
             centred("CLEAR", x + 40, 190, 0x28);

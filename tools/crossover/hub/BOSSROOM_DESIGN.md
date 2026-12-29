@@ -41,6 +41,19 @@ reached from the centre of the stage select's SPECIAL page (its own page, BOSS R
   old meaning, so old saves keep their wins in either hall), 46-47 in the mask's sixth byte, 48-54 in the flags byte
   (bits 1-7).
 
+## MM7's Robot Masters (user, 2026-12-28)
+- Its eight (rm 66-73, stages 189-196) are always in the hall, as its files are in the program. The table under MM10 is how it was before.
+
+| installed | Robot Masters | order |
+|---|---|---|
+| MM1-7 | 54 | `k_order7` |
+| + MM9 | 63 | `k_order79` |
+| + MM10 | 65 | `k_order710` |
+| + both | 74 | `k_order_all` |
+
+- The room opens only when MM7's eight are beaten too. Save version 34: byte 402 the won bits, 403-404 the other characters'. Savestate `mm6.hub` version 3; older ones are read.
+- Checked 2026-12-28: every hall's cubicles; the eight fights won; two players; a state in Cloud Man's fight. `MM6_HUB_GO` fires once in each program start: leave it out when a state is loaded.
+
 ## MM10's Robot Masters (user, 2026-12-23)
 - With MM10's stages installed its eight (rm 55-62, stages 131-138) and Enker, Punk and Ballade (rm 63-65, stages 144-146) are in the hall too:
 

@@ -1,6 +1,6 @@
 # Super Endless, and what opens each Endless
 
-User, 2026-12-23. Code: `src/mm6_endsup.c`. The games' own modes: `NES_ENDLESS.md` (MM1-6), `mm9/MM9_STAGES.md`, `mm10/DLC_STAGES.md`.
+User, 2026-12-23. Code: `src/mm6_endsup.c`. The games' own modes: `NES_ENDLESS.md` (MM1-7), `mm9/MM9_STAGES.md`, `mm10/DLC_STAGES.md`.
 
 ## What opens them
 
@@ -11,7 +11,7 @@ User, 2026-12-23. Code: `src/mm6_endsup.c`. The games' own modes: `NES_ENDLESS.m
 ## Rules (the user's choices)
 
 - One run through all the games there are, MM9 and MM10 with their files. Every game as likely as another, never the same one twice in a row.
-- Five segments, then a Robot Master. None of them again before all have been met (62 with every game). No segment that is among the last eight.
+- Five segments, then a Robot Master. None of them again before all have been met (70 with every game). No segment that is among the last eight.
 - The damage he takes rises by 1 after every eighth boss (at most 28).
 - The save's weapons and tanks; one life; a screen counts when it is not among the last eight. Each segment has its own game's music and sounds.
 - A best count for each character. Leaving by the pause menu ends the run, and its count stands.
@@ -26,3 +26,5 @@ Save version 29: file bytes 241-249 the three records, 250 who reached MM6's end
 ## QA
 
 `MM6_ENDN_GAME=7`, `MM6_ENDS_OPEN`, `_SEED`, `_FIRST=g.e`, `_BOSSES`, `_TRACE`: see the head of `src/mm6_endsup.c`. With MM9's files START opens the shop on the select page: routes pick with A.
+
+[MM7] 2026-12-28: MM7 is one of the games, always there. Super Endless's own number in the code was 7; it is 11 now (statistics files are read as before).

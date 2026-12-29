@@ -1,7 +1,7 @@
 /* [JB] The jukebox (user, 2026-12-26: "a jukebox mode to the main menu. It should allow shuffling and custom play queue").
  *
  * The title menu's JUKEBOX row (mm6_save.c) opens it over the title, whichever game's title that is: a list of every song of
- * the eight games, a player, and a queue of the player's own. Notes: tools/crossover/JUKEBOX.md.
+ * the nine games, a player, and a queue of the player's own. Notes: tools/crossover/JUKEBOX.md.
  *
  * Pages (Left / Right): QUEUE, ALL, one per game. A plays the song under the cursor and then the rest of that page (again: pause);
  * START puts it into the queue or takes it out; on the QUEUE page START picks it up to move it (B takes it out). SELECT goes to
@@ -38,14 +38,14 @@ typedef struct { uint8_t game, id; uint16_t intro, loop; const char *name; } Son
 static const Song k_song[] = {
 #include "mm6_jukebox_songs.h"
 };
-enum { SONGS = sizeof k_song / sizeof k_song[0], NONE = 255 };
-_Static_assert(SONGS < NONE, "a song's number is a byte");
+enum { SONGS = sizeof k_song / sizeof k_song[0], NONE = 0xFFFF };
+typedef uint16_t SongNo;                                /* (a byte till MM7's came) */
 
 enum { PAD_RIGHT = 0x01, PAD_LEFT = 0x02, PAD_DOWN = 0x04, PAD_UP = 0x08, PAD_START = 0x10, PAD_SELECT = 0x20, PAD_B = 0x40, PAD_A = 0x80 };
 enum { SFX_CURSOR = 0x32, SFX_OK = 0x33, CURSOR_Y = 0x04CD, PAL_BUF = 0x0360, PAL_DIRTY = 0x46 };
 enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16 };
-enum { T_QUEUE, T_ALL, T_GAMES, TABS = T_GAMES + 8 };
-static const uint8_t k_game[8] = {1, 2, 3, 4, 5, 6, 9, 10};
+enum { T_QUEUE, T_ALL, T_GAMES, TABS = T_GAMES + 9 };
+static const uint8_t k_game[9] = {1, 2, 3, 4, 5, 6, 7, 9, 10};
 enum { F_LIST, F_CARRY, F_BUTTONS };                    /* where the pad goes: the list, a queued song in the hand, the buttons */
 enum { B_PREV, B_PLAY, B_NEXT, B_ALL, B_SHUFFLE, B_REPEAT, BUTTONS };
 enum { REP_OFF, REP_ALL, REP_ONE, REPS };
@@ -56,30 +56,31 @@ enum { LIST_ROW = 8, LIST_ROWS = 11 };
 static struct {
     uint8_t version, open, tab, focus, button;
     uint8_t shuffle, repeat;
-    uint8_t now, paused, src;                           /* the song on (NONE), and the page it was started on */
-    uint8_t n, at;                                      /* order's length, and where in it `now` is */
-    uint8_t queued;                                     /* the queue's length */
+    uint8_t paused, src;                                /* the page the song was started on */
+    SongNo now;                                         /* the song on (NONE) */
+    uint16_t n, at;                                     /* order's length, and where in it `now` is */
+    uint16_t queued;                                    /* the queue's length */
     uint8_t msg, msg_t, dirty;                          /* the help line's message; frames until the settings are written */
     uint8_t hold, pad;                                  /* Up / Down held; the shoulder buttons before */
-    uint8_t cur[TABS];
+    uint16_t cur[TABS];
     uint16_t fade;                                      /* frames left of the fade-out */
     uint32_t t, seed;                                   /* frames since the song began */
-    uint8_t queue[SONGS], order[SONGS];
+    SongNo queue[SONGS], order[SONGS];
     uint8_t pal[PAL_BYTES], nt[NT_BYTES], chr[CHR_BYTES];   /* the title's */
 } S;
-enum { SS_VERSION = 1 };
+enum { SS_VERSION = 2 };
 static int s_loaded;                                    /* the settings were read into S (they stay while it is closed) */
 
 /* ---- the lists ------------------------------------------------------------------------------------------- */
 static int ready(int song) { return mm6_music_juke_ready(k_song[song].game); }
 static int in_queue(int song) { for (int i = 0; i < S.queued; ++i) if (S.queue[i] == song) return i + 1; return 0; }
 static int tab_live(int tab) { return tab < T_GAMES || mm6_music_juke_ready(k_game[tab - T_GAMES]); }
-/* the page's songs into out (SONGS bytes): their number */
-static int page(int tab, uint8_t *out)
+/* the page's songs into out (SONGS of them): their number */
+static int page(int tab, SongNo *out)
 {
     int n = 0;
-    if (tab == T_QUEUE) { memcpy(out, S.queue, S.queued); return S.queued; }
-    for (int i = 0; i < SONGS; ++i) if (ready(i) && (tab == T_ALL || k_song[i].game == k_game[tab - T_GAMES])) out[n++] = (uint8_t)i;
+    if (tab == T_QUEUE) { memcpy(out, S.queue, S.queued * sizeof *out); return S.queued; }
+    for (int i = 0; i < SONGS; ++i) if (ready(i) && (tab == T_ALL || k_song[i].game == k_game[tab - T_GAMES])) out[n++] = (SongNo)i;
     return n;
 }
 static int jingle(int song) { return !k_song[song].loop && k_song[song].intro < JINGLE; }
@@ -98,14 +99,14 @@ static void shuffle_from(int first)                     /* order[first..] */
 {
     for (int i = S.n - 1; i > first; --i) {
         const int j = first + (int)rnd((unsigned)(i - first + 1));
-        const uint8_t v = S.order[i];
+        const SongNo v = S.order[i];
         S.order[i] = S.order[j]; S.order[j] = v;
     }
 }
 /* the order anew from its page, `now` in its place (shuffled: first) */
 static void make_order(void)
 {
-    uint8_t all[SONGS];
+    SongNo all[SONGS];
     const int n = page(S.src, all);
     S.n = 0; S.at = 0;
     for (int i = 0; i < n; ++i) {
@@ -114,7 +115,7 @@ static void make_order(void)
         S.order[S.n++] = all[i];
     }
     if (S.now != NONE && S.n < SONGS && (!S.n || S.order[S.at] != S.now)) {   /* it was taken out of the queue: the rest follows it */
-        memmove(S.order + 1, S.order, S.n);
+        memmove(S.order + 1, S.order, S.n * sizeof *S.order);
         S.order[0] = S.now; ++S.n;
     }
     if (!S.shuffle || S.n < 2) return;
@@ -124,11 +125,11 @@ static void make_order(void)
 }
 static void play(int song)
 {
-    uint8_t list[SONGS];
+    SongNo list[SONGS];
     const int n = page(S.tab, list);
     if (S.focus != F_CARRY && S.now != NONE && S.cur[S.tab] < n && list[S.cur[S.tab]] == S.now)   /* the cursor was on the song before: it goes along */
-        for (int i = 0; i < n; ++i) if (list[i] == song) { S.cur[S.tab] = (uint8_t)i; break; }
-    S.now = (uint8_t)song; S.t = 0; S.fade = 0; S.paused = 0;
+        for (int i = 0; i < n; ++i) if (list[i] == song) { S.cur[S.tab] = (uint16_t)i; break; }
+    S.now = (SongNo)song; S.t = 0; S.fade = 0; S.paused = 0;
     mm6_music_juke_play(k_song[song].game, k_song[song].id);
 }
 static void stop(void) { S.now = NONE; S.t = 0; S.fade = 0; S.paused = 0; S.n = S.at = 0; mm6_music_juke_stop(); }
@@ -147,13 +148,13 @@ static void skip(int step, int by_hand)
     if (at < 0) at = S.n - 1;
     else if (at >= S.n) {
         if (!by_hand && S.repeat == REP_OFF) { stop(); return; }
-        const uint8_t last = S.now;                     /* another round, from the page as it is now */
+        const SongNo last = S.now;                      /* another round, from the page as it is now */
         S.now = NONE; make_order(); S.now = last;
         if (!S.n) { stop(); return; }
         if (S.shuffle && S.n > 1 && S.order[0] == last) { S.order[0] = S.order[S.n - 1]; S.order[S.n - 1] = last; }
         at = 0;
     }
-    S.at = (uint8_t)at;
+    S.at = (uint16_t)at;
     play(S.order[at]);
 }
 static void go_back(void)
@@ -188,25 +189,25 @@ static void say(int msg) { S.msg = (uint8_t)msg; S.msg_t = MSG_FRAMES; }
 static void add(int song)
 {
     if (S.queued >= SONGS || in_queue(song)) return;
-    S.queue[S.queued++] = (uint8_t)song;
+    S.queue[S.queued++] = (SongNo)song;
     changed();
     if (S.now == NONE || S.src != T_QUEUE || !ready(song) || S.n >= SONGS) return;
     int i = S.shuffle ? S.at + 1 + (int)rnd((unsigned)(S.n - S.at)) : S.n;
-    memmove(S.order + i + 1, S.order + i, (size_t)(S.n - i));
-    S.order[i] = (uint8_t)song;
+    memmove(S.order + i + 1, S.order + i, (size_t)(S.n - i) * sizeof *S.order);
+    S.order[i] = (SongNo)song;
     ++S.n;
 }
 static void take_out(int i)                             /* the queue's i-th; if it plays, it plays to its end */
 {
     const int song = S.queue[i];
-    memmove(S.queue + i, S.queue + i + 1, (size_t)(S.queued - i - 1));
+    memmove(S.queue + i, S.queue + i + 1, (size_t)(S.queued - i - 1) * sizeof *S.queue);
     --S.queued;
     if (S.cur[T_QUEUE] >= S.queued && S.cur[T_QUEUE]) --S.cur[T_QUEUE];
     changed();
     if (S.now == NONE || S.src != T_QUEUE || song == S.now) return;
     for (int k = 0; k < S.n; ++k) {
         if (S.order[k] != song) continue;
-        memmove(S.order + k, S.order + k + 1, (size_t)(S.n - k - 1));
+        memmove(S.order + k, S.order + k + 1, (size_t)(S.n - k - 1) * sizeof *S.order);
         --S.n;
         if (k < S.at) --S.at;
         break;
@@ -290,7 +291,7 @@ static const char *help(void)
 }
 static void draw_list(Sheet *c)
 {
-    uint8_t list[SONGS];
+    SongNo list[SONGS];
     char text[24];
     const int n = page(S.tab, list), cur = S.cur[S.tab], shown = LIST_ROWS * c->lists, step = c->list_w + 2;
     const int last = c->x + (c->lists - 1) * step;
@@ -353,8 +354,8 @@ static void draw_player(Sheet *c)
         if (here) put(c, k_at[b].row, mid + k_at[b].col - 1, BRIGHT, ">");
     }
 }
-/* [WIDE] the songs after the one that plays, into out (SONGS bytes): their number. With shuffle the next round is not known yet. */
-static int coming(uint8_t *out)
+/* [WIDE] the songs after the one that plays, into out (SONGS of them): their number. With shuffle the next round is not known yet. */
+static int coming(SongNo *out)
 {
     int n = 0;
     if (S.now == NONE || S.repeat == REP_ONE) return 0;
@@ -365,7 +366,7 @@ static int coming(uint8_t *out)
 }
 static void draw_side(Sheet *c, int x, int what)
 {
-    uint8_t list[SONGS];
+    SongNo list[SONGS];
     char text[24];
     const int n = what == P_QUEUE ? page(T_QUEUE, list) : coming(list);
     put(c, LIST_ROW - 2, x, WHITE, what == P_QUEUE ? "YOUR QUEUE" : "COMING UP");
@@ -394,7 +395,7 @@ static void draw_side(Sheet *c, int x, int what)
 }
 static void draw_sheet(Sheet *c)
 {
-    static const char *const k_tab[2][TABS] = {{"QUEUE", "ALL", "1", "2", "3", "4", "5", "6", "9", "10"}, {"QUEUE", "ALL", "MM1", "MM2", "MM3", "MM4", "MM5", "MM6", "MM9", "MM10"}};
+    static const char *const k_tab[2][TABS] = {{"QUEUE", "ALL", "1", "2", "3", "4", "5", "6", "7", "9", "10"}, {"QUEUE", "ALL", "MM1", "MM2", "MM3", "MM4", "MM5", "MM6", "MM7", "MM9", "MM10"}};
     const char *const *name = k_tab[c->w > 32];
     int col = 0;
     memset(c->t, 0, (size_t)(ROWS * c->w));
@@ -510,13 +511,13 @@ static void turn(int step)
     do S.tab = (uint8_t)((S.tab + step + TABS) % TABS); while (!tab_live(S.tab));
     sound(SFX_CURSOR);
 }
-static void choose(const uint8_t *list, int n)
+static void choose(const SongNo *list, int n)
 {
     const int song = n ? list[S.cur[S.tab]] : NONE;
     if (song == NONE || !ready(song)) return;
     if (song == S.now) pause(!S.paused); else start_page(S.tab, song);
 }
-static void press_button(const uint8_t *list, int n)
+static void press_button(const SongNo *list, int n)
 {
     switch (S.button) {
     case B_PREV: if (S.now != NONE) go_back(); break;
@@ -540,16 +541,16 @@ static void press_button(const uint8_t *list, int n)
     default: S.repeat = (uint8_t)((S.repeat + 1) % REPS); changed(); break;
     }
 }
-static void list_input(uint8_t pressed, int step, const uint8_t *list, int n)
+static void list_input(uint8_t pressed, int step, const SongNo *list, int n)
 {
-    uint8_t *cur = &S.cur[S.tab];
+    uint16_t *cur = &S.cur[S.tab];
     if (S.focus == F_CARRY) {
         if (pressed & PAD_B) { take_out(*cur); say(MSG_TAKEN); S.focus = F_LIST; }
         else if (pressed & (PAD_A | PAD_START | PAD_SELECT)) { S.focus = F_LIST; sound(SFX_OK); }
         else if (step && *cur + step >= 0 && *cur + step < n) {
-            const uint8_t v = S.queue[*cur];
+            const SongNo v = S.queue[*cur];
             S.queue[*cur] = S.queue[*cur + step]; S.queue[*cur + step] = v;
-            *cur = (uint8_t)(*cur + step);
+            *cur = (uint16_t)(*cur + step);
             sound(SFX_CURSOR);
             reorder();
         }
@@ -563,7 +564,7 @@ static void list_input(uint8_t pressed, int step, const uint8_t *list, int n)
         /* a new press goes round at the ends, a held one stops there */
         int to = *cur + step;
         if (to < 0 || to >= n) { if (!(pressed & (PAD_UP | PAD_DOWN))) return; to = to < 0 ? n - 1 : 0; }
-        *cur = (uint8_t)to;
+        *cur = (uint16_t)to;
         sound(SFX_CURSOR);
     } else if (pressed & PAD_A) choose(list, n);
     else if (pressed & PAD_START) {
@@ -574,7 +575,7 @@ static void list_input(uint8_t pressed, int step, const uint8_t *list, int n)
         sound(SFX_OK);
     }
 }
-static void buttons_input(uint8_t pressed, const uint8_t *list, int n)
+static void buttons_input(uint8_t pressed, const SongNo *list, int n)
 {
     if (pressed & (PAD_B | PAD_SELECT)) { S.focus = F_LIST; S.msg_t = 0; sound(SFX_CURSOR); }
     else if (pressed & (PAD_A | PAD_START)) { sound(SFX_OK); press_button(list, n); }
@@ -591,7 +592,7 @@ void mm6_jukebox_title_frame(uint8_t pressed)
     W(CURSOR_Y, 0xF8);
     for (int i = 0; i < 64; ++i) W(0x0200 + 4 * i, 0xF8);
     if (S.msg_t) --S.msg_t;
-    uint8_t list[SONGS];
+    SongNo list[SONGS];
     const int n = page(S.tab, list);
     const uint8_t held = (uint8_t)((R(0x40) | pressed) & (PAD_UP | PAD_DOWN));
     int step = pressed & PAD_UP ? -1 : pressed & PAD_DOWN ? 1 : 0;
@@ -619,7 +620,7 @@ void mm6_jukebox_settings_line(const char *line)
     if (strncmp(line, "jukebox ", 8)) return;
     unsigned id;
     for (line += 8; sscanf(line, "%d:%x%n", &a, &id, &len) == 2; line += len)
-        for (int i = 0; i < SONGS; ++i) if (k_song[i].game == a && k_song[i].id == id && !in_queue(i)) { S.queue[S.queued++] = (uint8_t)i; break; }
+        for (int i = 0; i < SONGS; ++i) if (k_song[i].game == a && k_song[i].id == id && !in_queue(i)) { S.queue[S.queued++] = (SongNo)i; break; }
 }
 void mm6_jukebox_settings_write(FILE *f)
 {

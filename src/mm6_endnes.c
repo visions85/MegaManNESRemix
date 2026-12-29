@@ -1,4 +1,4 @@
-/* [EN] Endless for Mega Man 1-6 (user, 2026-12-23): MM9's Endless Attack (mm6_end9.c) with the NES games' own stages.
+/* [EN] Endless for Mega Man 1-7 (1-6: user, 2026-12-23; [MM7] 2026-12-28): MM9's Endless Attack (mm6_end9.c) with the NES games' own stages.
  *
  * The rules are MM9's: five segments, then a Robot Master; no segment twice between two bosses, nor the last one again; no boss
  * twice in a cycle; each finished cycle adds 1 to the damage he takes (at most 28); a new
@@ -11,7 +11,7 @@
  * (mm6_hub.c); the win takes him on.
  * What the stages do for the save is off while a run is on (mm6_endnes_run).
  *
- * State: savestate record "mm6.endnes"; records in save version 28 (each character his own).
+ * State: savestate record "mm6.endnes"; records in save version 28, [MM7] 34 (each character his own).
  * QA: MM6_ENDN_GAME=g any stage picked starts game g's Endless; MM6_ENDN_SEED=n; MM6_ENDN_SEG=n the first segment (its number; past
  * the segments: the arenas); MM6_ENDN_TOUR=1 from there one after another, a death goes on too; MM6_ENDN_WARP=n take the teleporter n frames into each;
  * MM6_ENDN_STAGES=m die in the m-th; MM6_ENDN_BOSS_HP=n; MM6_ENDN_LEVEL=n; MM6_ENDN_HP=1 nothing hurts him; MM6_ENDN_AT=xxyy where he lands; MM6_ENDN_TRACE=1;
@@ -38,7 +38,8 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W_(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 #define QA(n) getenv("MM6_ENDN_" n)
-#define OWN 0x80                                         /* a stage of MM6's own: OWN | $51 */
+#define OWN 0xF0                                         /* a stage of MM6's own: OWN | $51 (the crossover's stages end below it) */
+#define IS_OWN(s) ((s) >= OWN)
 
 /* pages first - last of a stage; he lands at (sx, sy) on the first, the teleporter is at (gx, gy) on the last: where he stands */
 typedef struct { uint8_t stage, first, last, sx, sy, gx, gy; } Seg;
@@ -47,13 +48,14 @@ typedef struct { uint8_t stage, first, last, sx, sy, gx, gy; } Seg;
 enum { GAMES = MM6_ENDNES_GAMES, MAX_SEGS = 96, RECENT = 8, MAX_LEVEL = 28, MAX_COUNT = 99999, NONE = 0xFF, FEET = 12 };
 /* the arenas: Robot Master i of each game */
 static const uint8_t k_boss[GAMES][8] = {{32, 33, 34, 35, 36, 37, NONE, NONE}, {0, 1, 2, 3, 4, 5, 6, 7}, {8, 9, 10, 11, 12, 13, 14, 15},
-    {16, 17, 18, 19, 20, 21, 22, 23}, {24, 25, 26, 27, 28, 29, 30, 31}, {OWN, OWN + 1, OWN + 2, OWN + 3, OWN + 4, OWN + 5, OWN + 6, OWN + 7}};
+    {16, 17, 18, 19, 20, 21, 22, 23}, {24, 25, 26, 27, 28, 29, 30, 31}, {OWN, OWN + 1, OWN + 2, OWN + 3, OWN + 4, OWN + 5, OWN + 6, OWN + 7},
+    {MM6X_MM7_FIRST, MM6X_MM7_FIRST + 1, MM6X_MM7_FIRST + 2, MM6X_MM7_FIRST + 3, MM6X_MM7_FIRST + 4, MM6X_MM7_FIRST + 5, MM6X_MM7_FIRST + 6, MM6X_MM7_FIRST + 7}};   /* [MM7] */
 /* MM6's stages: the page before the boss room (as mm6_hub.c) */
 static const uint8_t k_mm6_corr[8] = {23, 20, 22, 22, 22, 22, 22, 22};
 
 static struct {
     uint8_t version;
-    uint8_t run;                                         /* a run is on: its game, 1-6 */
+    uint8_t run;                                         /* a run is on: its game, 1-7 */
     uint8_t live;                                        /* its stage is loaded and playing */
     uint8_t load;                                        /* the next load is ours */
     uint8_t warp;                                        /* the $F0 = 2 now is a teleporter */
@@ -71,7 +73,7 @@ static struct {
     int32_t last[GAMES];                                 /* the last run's counts, -1 none */
     uint32_t best[MM6_ENDNES_CHARS][GAMES];
 } S;
-#define SS_VERSION 1
+#define SS_VERSION 2
 static int s_on;
 static int trace(void) { static int t = -1; if (t < 0) t = QA("TRACE") != NULL; return t; }
 #define TR(...) do { if (trace()) fprintf(stderr, "[endnes] " __VA_ARGS__); } while (0)
@@ -83,32 +85,32 @@ static int arenas_of(int g) { return g == 1 ? 6 : 8; }
 static int is_arena(int e) { return e >= segs_of(S.run); }
 static int stage_of(int e) { return is_arena(e) ? k_boss[S.run - 1][e - segs_of(S.run)] : seg(e)->stage; }
 static int at_gate(void) { static int q = -1; if (q < 0) q = QA("GATE") != NULL; return q; }
-static int stage_ready(int s) { return s & OWN ? 1 : mm6_crossover_stage_ready(s); }
+static int stage_ready(int s) { return IS_OWN(s) ? 1 : mm6_crossover_stage_ready(s); }
 /* the stage the run is in is the one loaded */
 static int here(void)
 {
     if (!s_on || !S.run) return 0;
     const int s = stage_of(S.at);
-    return s & OWN ? mm6_crossover_current() < 0 && R(0x51) == (s & 15) : mm6_crossover_current() == s && R(0x51) == 0;
+    return IS_OWN(s) ? mm6_crossover_current() < 0 && R(0x51) == (s & 15) : mm6_crossover_current() == s && R(0x51) == 0;
 }
 
 uint32_t mm6_endnes_best(int g) { return S.best[mm6_char_who()][g - 1]; }
 int32_t mm6_endnes_last(int g) { return S.last[g - 1]; }
 void mm6_endnes_forget_last(void) { for (int g = 0; g < GAMES; ++g) S.last[g] = -1; }
-void mm6_endnes_save(uint8_t out[MM6_ENDNES_SAVE])
+static uint8_t *put(uint8_t *out, uint32_t n) { out[0] = (uint8_t)n; out[1] = (uint8_t)(n >> 8); out[2] = (uint8_t)(n >> 16); return out + 3; }
+static uint32_t get(const uint8_t *in)
 {
-    for (int c = 0; c < MM6_ENDNES_CHARS; ++c)
-        for (int g = 0; g < GAMES; ++g, out += 3) { const uint32_t n = S.best[c][g]; out[0] = (uint8_t)n; out[1] = (uint8_t)(n >> 8); out[2] = (uint8_t)(n >> 16); }
+    const uint32_t n = (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16;
+    return n > MAX_COUNT ? MAX_COUNT : n;
 }
+void mm6_endnes_save(uint8_t out[MM6_ENDNES_SAVE]) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c) for (int g = 0; g < 6; ++g) out = put(out, S.best[c][g]); }
 void mm6_endnes_load(const uint8_t *in)
 {
     memset(S.best, 0, sizeof S.best);
-    for (int c = 0; in && c < MM6_ENDNES_CHARS; ++c)
-        for (int g = 0; g < GAMES; ++g, in += 3) {
-            const uint32_t n = (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16;
-            S.best[c][g] = n > MAX_COUNT ? MAX_COUNT : n;
-        }
+    for (int c = 0; in && c < MM6_ENDNES_CHARS; ++c) for (int g = 0; g < 6; ++g, in += 3) S.best[c][g] = get(in);
 }
+void mm6_endnes_save7(uint8_t out[MM6_ENDNES_SAVE7]) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c) out = put(out, S.best[c][6]); }   /* [MM7] */
+void mm6_endnes_load7(const uint8_t *in) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c, in += 3) S.best[c][6] = get(in); }
 int mm6_endnes_there(int g)
 {
     if (!s_on || g < 1 || g > GAMES || segs_of(g) < 7) return 0;
@@ -167,7 +169,7 @@ int mm6_endnes_start(int g)
     S.load = 1;
     TR("MM%d: a run starts in %d (seed %08X)\n", g, S.at, (unsigned)S.rnd);
     const int s = stage_of(S.at);
-    return s & OWN ? -1 : s;
+    return IS_OWN(s) ? -1 : s;
 }
 
 /* ---- the teleporter on screen ------------------------------------------------------------------ */
@@ -257,8 +259,8 @@ static void load_next(void)                              /* S.at, by MM6's death
 {
     const int s = stage_of(S.at);
     mm6_endnes_new_stage();
-    mm6_crossover_choose(s & OWN ? -1 : s);
-    W_(0x51, s & OWN ? s & 15 : 0);
+    mm6_crossover_choose(IS_OWN(s) ? -1 : s);
+    W_(0x51, IS_OWN(s) ? s & 15 : 0);
     W_(0xF0, 2);
     S.load = 1;
 }
@@ -275,7 +277,7 @@ int mm6_endnes_take(int g, const Mm6EndTake *t)
     S.load = 1;
     if (!t->start) load_next();
     const int s = stage_of(S.at);
-    return s & OWN ? -1 : s;
+    return IS_OWN(s) ? -1 : s;
 }
 int mm6_endnes_result(void)
 {
@@ -310,12 +312,12 @@ void mm6_endnes_stage_begin(void)
     if (!S.load) { end_run("another stage"); return; }
     const int s = stage_of(S.at);
     S.load = 0;
-    W_(0x51, s & OWN ? s & 15 : 0);                      /* (from the select: 0) */
-    W_(0x0684, is_arena(S.at) ? s & OWN ? k_mm6_corr[s & 7] : mm6_crossover_boss_corridor(s) : at_gate() ? seg(S.at)->last : seg(S.at)->first);
+    W_(0x51, IS_OWN(s) ? s & 15 : 0);                      /* (from the select: 0) */
+    W_(0x0684, is_arena(S.at) ? IS_OWN(s) ? k_mm6_corr[s & 7] : mm6_crossover_boss_corridor(s) : at_gate() ? seg(S.at)->last : seg(S.at)->first);
     W_(0x0685, 0); W_(0x0686, 0);
     S.live = 1; S.land = 1; S.body = S.shift = 0; S.frames = 0; ++S.stages;
     TR("%s %d: stage %s%d page %d (count %u, level %u, boss %u, segment %u)\n", is_arena(S.at) ? "arena" : "segment", is_arena(S.at) ? S.at - segs_of(S.run) : S.at,
-       s & OWN ? "$" : "", s & ~OWN, R(0x0684), (unsigned)S.count, S.level, S.bosses, S.segs);
+       IS_OWN(s) ? "$" : "", IS_OWN(s) ? s & 15 : s, R(0x0684), (unsigned)S.count, S.level, S.bosses, S.segs);
 }
 
 static int player_alive(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x04 && hp && !(hp & 0x80); }

@@ -5,22 +5,21 @@
 #include <stddef.h>
 
 #define MM6_HUB_RMS 46          /* Robot Masters: 0-37 crossover stages k, 38-45 MM6's stages $51 0-7 */
-#define MM6_HUB_SLOTS 47        /* their capsules and the exit */
-#define MM6_HUB_FLOORS 4        /* each two pages wide: floor f = pages 2f, 2f + 1 */
-/* [MM9] with MM9's stages installed: 46-53 MM9's Robot Masters (stage MM6X_MM9_FIRST + rm - 46), 54 Fake Man
- * (MM6X_SPEC9), on a fifth floor's worth of cubicles */
-#define MM6_HUB_RMS9 55
-#define MM6_HUB_SLOTS9 56
-#define MM6_HUB_FLOORS9 5
+/* [MM9] with MM9's stages: 46-53 its Robot Masters (stage MM6X_MM9_FIRST + rm - 46), 54 Fake Man (MM6X_SPEC9) */
 #define MM6_HUB_FAKE 54
-/* [MM10] with MM10's stages installed: 55-62 its Robot Masters (stage MM6X_MM10_FIRST + rm - 55), 63-65 Enker, Punk and Ballade
- * (MM6X_SPEC10_FIRST + rm - 63). Five floors without MM9's (57 Robot Masters), six with them (66) */
+/* [MM10] with MM10's: 55-62 its Robot Masters (stage MM6X_MM10_FIRST + rm - 55), 63-65 Enker, Punk and Ballade (MM6X_SPEC10_FIRST + rm - 63) */
 #define MM6_HUB_MM10 55
 #define MM6_HUB_SPEC10 63
-#define MM6_HUB_RMS10 57
-#define MM6_HUB_RMS_MAX 66
-#define MM6_HUB_SLOTS_MAX 67
-#define MM6_HUB_FLOORS_MAX 6
+/* [MM7] 66-73 MM7's (stage MM6X_MM7_FIRST + rm - 66), always there */
+#define MM6_HUB_MM7 66
+/* the hall's Robot Masters: MM1-7, with MM9's, with MM10's, with both */
+#define MM6_HUB_RMS7 54
+#define MM6_HUB_RMS79 63
+#define MM6_HUB_RMS710 65
+#define MM6_HUB_RMS_MAX 74
+#define MM6_HUB_SLOTS_MAX (MM6_HUB_RMS_MAX + 1)   /* their capsules and the exit */
+#define MM6_HUB_FLOORS 5        /* each two pages wide: floor f = pages 2f, 2f + 1 */
+#define MM6_HUB_FLOORS_MAX 6    /* with MM9's and MM10's */
 #define MM6_HUB_GUESTS 4        /* those whose capsule comes once they are beaten in their special stage: Fake Man, MM10's three */
 #define MM6_HUB_BEAM_Y 102      /* slot byte 33: the beam's first floor test (the corridor, row 8) */
 
@@ -54,6 +53,8 @@ void mm6_hub_load(const uint8_t in[7]);
 #define MM6_HUB_SAVE10 2        /* [MM10] save version 30: the won bits of Robot Masters 55-65 */
 void mm6_hub_save10(uint8_t out[MM6_HUB_SAVE10]);
 void mm6_hub_load10(const uint8_t in[MM6_HUB_SAVE10]);
+int mm6_hub_won7(void);        /* [MM7] save version 34: the won bits of Robot Masters 66-73 */
+void mm6_hub_set_won7(int mask);
 void mm6_hub_frame(void);
 void mm6_hub_enable(int on);
 void mm6_hub_register(void);

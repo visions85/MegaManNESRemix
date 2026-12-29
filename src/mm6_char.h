@@ -33,6 +33,9 @@ void mm6_char_load_e10(const uint8_t *in);   /* after mm6_char_load */
 #define MM6_CHAR_SAVE_7 (2 * MM6_CHAR_BLOB7)   /* [MM7] save version 33: the other two's */
 void mm6_char_save7(uint8_t out[MM6_CHAR_SAVE_7]);
 void mm6_char_load7(const uint8_t *in);
+#define MM6_CHAR_SAVE_HUB7 2  /* [MM7] save version 34: the other two's rematches won against MM7's (mm6_hub_won7) */
+void mm6_char_save_hub7(uint8_t out[MM6_CHAR_SAVE_HUB7]);
+void mm6_char_load_hub7(const uint8_t *in);
 #define MM6_CHAR_SAVE_HUB10 4 /* [MM10] save version 30: the other two's rematches won against MM10's (mm6_hub_save10) */
 void mm6_char_save_hub10(uint8_t out[MM6_CHAR_SAVE_HUB10]);
 void mm6_char_load_hub10(const uint8_t *in);   /* after mm6_char_load */

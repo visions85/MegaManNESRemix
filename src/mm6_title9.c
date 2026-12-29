@@ -71,6 +71,7 @@ static int cursor_motion(void) { const char *e = getenv("MM6_T9_CURSOR"); return
 void mm6_t9_draw(const Ttl9 *t)
 {
     mm6_s9_clear();
+    if (mm6_s9_plain_on()) return;                                   /* [WIDE] black beside it: the logo came again there, mirrored */
     mm6_s9_palette(F9_TITLE, 0);
     mm6_s9_colors(F9_TITLE, 0, t->st == T_FLASH ? t->flash : 0, 1);
     const int a = t->a / 16, b = t->b / 16;

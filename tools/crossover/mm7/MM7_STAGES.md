@@ -21,6 +21,9 @@ bosses beaten and the weapons won in one byte.
 | music, sounds | `src/mm6_music7.c`, `MM7_SOUND.md` |
 | select page | `src/mm6_select.c` (page 14, between MM6's and MM9's), `src/mm6_sellook7.c` |
 | the screen before the stage | `src/mm6_intro7.c`, run by `mm6_intro9.c` |
+| the opening and the title | `src/mm6_title7.c`, `../title/TITLE_MM7.md` |
+| the weapon-get screen | `src/mm6_wget7.c`, `../wget/WGET_MM7.md` |
+| rematch room, Endless, Megalopolis, jukebox | `../hub/BOSSROOM_DESIGN.md`, `../NES_ENDLESS.md`, `../MEGALOPOLIS.md`, `../JUKEBOX.md` |
 
 ## Not as in Rockman 7 FC
 

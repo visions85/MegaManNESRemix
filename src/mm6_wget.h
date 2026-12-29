@@ -41,6 +41,10 @@ int mm6_wget4_begin(const MM6Wget *w); int mm6_wget4_frame(void); void mm6_wget4
 int mm6_wget5_begin(const MM6Wget *w); int mm6_wget5_frame(void); void mm6_wget5_backdrop(MM6WgetBackdrop *b); void mm6_wget5_end(void);
 int mm6_wget9_begin(const MM6Wget *w); int mm6_wget9_frame(void); void mm6_wget9_backdrop(MM6WgetBackdrop *b); void mm6_wget9_end(void);
 
+int mm6_wget7_begin(const MM6Wget *w); int mm6_wget7_frame(void); void mm6_wget7_backdrop(MM6WgetBackdrop *b); void mm6_wget7_end(void);
+int mm6_wget7_ready(void);
+int mm6_wget7_figure(int *x); int mm6_wget7_lead(int x, int origin); void mm6_wget7_show(int on); int mm6_wget7_paint(uint32_t *out, int width, int origin);   /* mm6_wget_bass.c: its big Mega Man, painted */
+
 int mm6_wget9_pose(int *feet);          /* [BASS] MM9's: MM10's picture of Bass for this frame, -1 while the beam shows */
 /* [BASS] mm6_wget_bass.c: Bass in Mega Man's place */
 void mm6_wget_bass_step(int game);      /* after the look's frame; 0: no look, or the demo */

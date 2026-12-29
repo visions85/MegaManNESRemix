@@ -3,7 +3,7 @@
 #define MM6_ENDSUP_H
 #include <stdint.h>
 
-enum { MM6_ENDSUP_CHARS = 3, MM6_ENDSUP_SAVE = 3 * MM6_ENDSUP_CHARS + 1, MM6_ENDSUP = 7 };   /* 7: its "game" on the ENDLESS page (8 is no game) */
+enum { MM6_ENDSUP_CHARS = 3, MM6_ENDSUP_SAVE = 3 * MM6_ENDSUP_CHARS + 1, MM6_ENDSUP = 11 };   /* 11: its "game" on the ENDLESS page (7 till MM7 came) */
 
 /* What opens them (user, 2026-12-23): a game's Endless, that game completed; Super Endless, a best count in each that is there. */
 int mm6_endsup_there(int game);                          /* 1-6, 9, 10: its Endless can be played (files) */

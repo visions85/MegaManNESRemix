@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define MM6_MEGAL_PAGE 13       /* its select page */
-#define MM6_MEGAL_STAGES 49
+#define MM6_MEGAL_STAGES 53      /* [MM7] its castle's four came last: runs begun before are of the first 49 */
 #define MM6_MEGAL_CHARS 3       /* mm6_char.h's */
 #define MM6_MEGAL_SAVE 135      /* save version 31: a run and its records, 3 characters x 3 difficulties x 15 bytes */
 enum { MEGAL_NORMAL, MEGAL_HARD, MEGAL_EXPERT, MEGAL_MODES };
@@ -56,9 +56,9 @@ typedef struct {
 void mm6_megal_art_card(uint32_t *out, int width, int origin, const MegalCard *c);
 typedef struct {
     int t, level, open, done, games, col;
-    int total;
+    int total;                             /* of a new run */
     uint8_t down[MM6_MEGAL_STAGES];
-    struct { int run, at, best; uint32_t best_time; } m[MEGAL_MODES];
+    struct { int run, at, of, best; uint32_t best_time; } m[MEGAL_MODES];
 } MegalPage;
 void mm6_megal_art_page(uint32_t *out, int width, int origin, const MegalPage *p);
 enum { MEGAL_ROLL = 66, MEGAL_FALL = 44 }; /* the card's ticks: the lights run over the city; the tower comes down before them */

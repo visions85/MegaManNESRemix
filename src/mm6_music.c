@@ -722,6 +722,17 @@ static int on_request(uint16_t addr)
             cyc_mod_set_regs(&r);
             return 0;
         }
+        if (g == 7 && mm6_music7_ready()) {
+            if (S.track != 0xFF) queue(d->stop);
+            S.track = 0xFF;
+            S.paused = 0;
+            mm6_music9_stop();
+            stop_10_7();
+            mm6_music7_start(M7_weapon);
+            r.a = 0x1A;
+            cyc_mod_set_regs(&r);
+            return 0;
+        }
         const int drv = g >= 2 && g <= 5 ? k_cont_drv[g - 1] : -1;
         if (drv >= 0 && s_ready[drv]) {
             start_track(drv, k_wget_track[g - 2]);
@@ -1338,7 +1349,7 @@ static int juke_drv(int game) { return game == 6 ? MM6_DRV : drv_of(game); }
 int mm6_music_juke_ready(int game)
 {
     const int d = juke_drv(game);
-    return s_on && (game == 9 ? mm6_music9_ready() : game == 10 ? mm6_music10_ready() : d >= 0 && s_ready[d]);
+    return s_on && (game == 9 ? mm6_music9_ready() : game == 10 ? mm6_music10_ready() : game == 7 ? mm6_music7_ready() : d >= 0 && s_ready[d]);
 }
 void mm6_music_juke_open(void)
 {
@@ -1376,8 +1387,8 @@ void mm6_music_juke_play(int game, uint8_t id)
     if (!J.on || !mm6_music_juke_ready(game)) return;
     mm6_music_juke_stop();
     if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u jukebox: game %d song %02X\n", (unsigned)cyc_ring_frame, game, id);
-    if (game == 9 || game == 10) {
-        if (game == 9) mm6_music9_start(id); else mm6_music10_start(id);
+    if (game == 7 || game == 9 || game == 10) {
+        if (game == 9) mm6_music9_start(id); else if (game == 10) mm6_music10_start(id); else mm6_music7_start(id);
         return;                                       /* (the driver before still gets its stop command) */
     }
     memset(J.n.shadow, 0, sizeof J.n.shadow);         /* each song from a clean driver: its length is always the same */
@@ -1451,6 +1462,7 @@ int mm6_music_juke_scan(int game, uint8_t id, unsigned max, unsigned *intro, uns
     *same = -1;
     if (game == 9) return mm6_music9_scan(id, max, intro, loop);
     if (game == 10) return mm6_music10_scan(id, max, intro, loop);
+    if (game == 7) return mm6_music7_scan(id, intro, loop);
     enum { ALL = 4, HEARD = 40000 };
     static Seen seen[5][SEEN];
     static uint16_t note[HEARD][3];
