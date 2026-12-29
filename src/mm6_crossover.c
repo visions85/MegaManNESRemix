@@ -669,6 +669,7 @@ void mm6_crossover_switch(int k, int i)
     uint8_t tl[4], alt[4];                    /* drawn and alternate tiles: TL, TR, BL, BR */
     for (int t = 0; t < 4; ++t) { tl[t] = s_tsa_copy[k][0x100 * t + c->id]; alt[t] = s_tsa_copy[k][0x1B00 + 0x100 * t + c->id]; }
     if (!memcmp(tl, alt, 4)) return;          /* same picture (Crash Bomber walls: the sprite was the wall) */
+    const int proto = c->group == 1 && mm6x_game_of(k) == 3;
     const int gem = c->group == 2 && mm6x_game_of(k) == 3;   /* Gemini's blocks: Doc Gemini's ids are shared */
     for (int j = 0; j < s_nsw[k]; ++j) {      /* every cell with this id (MM4 cells share ids) */
         const SwCell *d = &s_sw[k][j];
@@ -685,7 +686,7 @@ void mm6_crossover_switch(int k, int i)
                 cyc_mod_ciram_upload(nt + off, alt, 2);
                 cyc_mod_ciram_upload(nt + off + 32, alt + 2, 2);
                 const uint8_t was = s_tsa_copy[k][0x400 + c->id] & 3, pal = s_tsa_copy[k][0x1B00 + 0x400 + c->id] & 3;
-                if (mm6x_x9_stage(k) >= 0 && pal != was) {   /* [MM9] the open hatch has colours of its own */
+                if ((mm6x_x9_stage(k) >= 0 || proto) && pal != was) {   /* [MM9] the open hatch has colours of its own; MM3: Proto Man's way */
                     size_t at = nt + 0x3C0 + (size_t)(d->y16 / 2) * 8 + (size_t)d->x16 / 2;
                     int sh = (d->y16 & 1) * 4 + (d->x16 & 1) * 2;
                     uint8_t v = (uint8_t)((ci[at] & ~(3 << sh)) | pal << sh);
@@ -832,7 +833,7 @@ static int mm3_switch_kind(int k, int page, int x16, int y16)
 {
     int s = k >= 8 && k < 16 ? k - 8 : -1;                  /* [S3] the per-stage tables: Robot Master stages only */
     static const struct { uint8_t stage, page, n, blk[8]; } k_proto[3] = {
-        {1, 5, 2, {0x31, 0x39}}, {3, 19, 8, {0x23, 0x24, 0x2B, 0x2C, 0x33, 0x34, 0x3B, 0x3C}}, {7, 5, 1, {0x31}}};
+        {1, 5, 2, {0x31, 0x39}}, {3, 19, 8, {0x23, 0x24, 0x2B, 0x2C, 0x33, 0x34, 0x3B, 0x3C}}, {7, 5, 2, {0x31, 0x32}}};
     for (int i = 0; i < 3; ++i)
         if (k_proto[i].stage == s && k_proto[i].page == page)
             for (int b = 0; b < k_proto[i].n; ++b)
@@ -845,6 +846,31 @@ static int mm3_switch_kind(int k, int page, int x16, int y16)
     int gem = s == 2 || mm6x_mm3_stage(k) == 9;              /* [S3] Doc Gemini's blocks too (COL:393) */
     if (gem && x16 >= 0 && x16 < 16 && y16 >= 0 && y16 < 16 && mm3_nib(k, page, x16, y16) == 7) return 2;
     return 0;
+}
+
+/* What he leaves there (bank 9, $A271: per stage the first entry, then per entry the new 32x32 metatile, its
+ * layout index, and the explosion's y and x on the screen; $FF ends): 1 = the cell's tiles, colours, type */
+#define PROTO_TAB (9 * 0x2000 + 0x271)
+static int mm3_proto_alt(int k, int x16, int y16, uint8_t tiles[4], uint8_t *pal, uint8_t *type)
+{
+    const uint8_t *t = s_mm3 + PROTO_TAB;
+    for (int i = t[k - 8]; i < 22 && t[8 + i] != 0xFF; ++i) {
+        if (t[30 + i] != (y16 >> 1) * 8 + (x16 >> 1)) continue;
+        const unsigned g = mm3_gb(k);
+        const uint8_t sub = mm3_at(g, 0xB700u + t[8 + i] * 4u)[(y16 & 1) * 2 + (x16 & 1)], a = mm3_at(g, 0xBF00)[sub];
+        for (int q = 0; q < 4; ++q) tiles[q] = mm3_at(g, 0xBB00u + 0x100u * (unsigned)q)[sub];
+        *pal = a & 3; *type = (uint8_t)k_mm3_type[a >> 4];
+        return 1;
+    }
+    return 0;
+}
+int mm6x_mm3_proto_block(int k, int i, int *x, int *y)
+{
+    if (!s_mm3 || k < 8 || k > 15) return 0;
+    const uint8_t *t = s_mm3 + PROTO_TAB;
+    if (t[k - 8] == 0xFF || (i += t[k - 8]) >= 22 || t[8 + i] == 0xFF) return 0;
+    *y = t[52 + i]; *x = t[74 + i];
+    return 1;
 }
 
 /* MM2 Crash Bomber walls (Flash Man's stage): $57 is solid on the 16x32 cell
@@ -1281,6 +1307,12 @@ static int convert_stage(int stage, Stage *out)
                             else if (other9 == 6) alt_type = T_ICE;   /* [MM7] a floor that freezes */
                             else if (other9 > 6) alt_type = other9 == 7 ? T_LADDER : T_LTOP;   /* ([MM7] a ladder behind a tree) */
                             else if (other9 >= 4) alt_type = other9 == 4 ? T_CONV_R : T_CONV_L;   /* (a belt turned round) */
+                            for (int t = 0; t < 4; ++t) out->alt[t][id] = other[t];
+                            out->alt[4][id] = (uint8_t)(opal | alt_type << 4);
+                        }
+                        uint8_t ptype;
+                        if (mm3 && sk == 1 && mm3_proto_alt(s3, x16, y16, other, &opal, &ptype)) {   /* Proto Man's way out */
+                            alt_type = ptype;
                             for (int t = 0; t < 4; ++t) out->alt[t][id] = other[t];
                             out->alt[4][id] = (uint8_t)(opal | alt_type << 4);
                         }

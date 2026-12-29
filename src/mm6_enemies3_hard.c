@@ -219,6 +219,7 @@ static void su_bee_bee(Obj *o)
     --o->timer;
     en_move_free(o);
     en_anim(o, 0x41, R(0xF3), 1);
+    en_child_hp(o, 1);
     en_take_hits(o);
 }
 static void su_bee_hive(Obj *o)
@@ -242,7 +243,7 @@ static void su_bee_hive(Obj *o)
         int s = en_spawn(o->stage, 0x1F, px(o->x) + k_off[i][0], px(o->y) + k_off[i][1], 0);
         if (s < 0) break;
         en_set_speed(s, 0, 0x133);                        /* first 8 frames: down at 01.33 */
-        W(O_PHASE + s, SB_BEE); W(O_AUX + s, o->right ? 1 : 2); W(O_TIMER + s, 8); W(O_HP + s, 1);
+        W(O_PHASE + s, SB_BEE); W(O_AUX + s, o->right ? 1 : 2); W(O_TIMER + s, 8);
     }
     o->phase = SB_BOOM; o->timer = 0; o->cls = 0;
     en_anim(o, 0x71, 0, 0);
@@ -275,7 +276,7 @@ static void have_su_bee(Obj *o)
         if (--o->aux <= 0) {
             dir = !dir; st = SB_AWAY;
             int s = en_spawn(o->stage, 0x1F, px(o->x), px(o->y) + 24, dir);
-            if (s >= 0) { W(O_PHASE + s, SB_HIVE); W(O_HP + s, 1); }
+            if (s >= 0) { W(O_PHASE + s, SB_HIVE); }
             break;
         }
         o->y += dir ? -0x80 : 0x80;

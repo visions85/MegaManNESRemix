@@ -1022,7 +1022,16 @@ static int on_page_chr(uint16_t addr)
 static int on_room_left(uint16_t addr)
 {
     (void)addr;
-    if (stage_now() >= 0 && !cyc_mod_isolated() && mm6_wide_room_change()) W(0xEF, 0);
+    if (stage_now() >= 0 && !cyc_mod_isolated() && mm6_wide_room_change()) {
+        W(0xEF, 0);
+        /* Needle Man's door: MM3 gives palette 3 the boss room's colours before the scroll (camera.asm), the
+         * two rooms' walls are drawn with it */
+        if (stage_now() == 8 && R(0x57) >= 16) {
+            const uint8_t *pal = mm6x_mm3_bg_palette(8, 17);
+            for (int i = 12; i < 16; ++i) W(0x0360 + i, pal[i] & 0x3F);
+            W(0x46, 1);
+        }
+    }
     return 0;
 }
 /* Gemini (crossover 10): a buster shot (types $09-$0F in slots 1-3) inside a
@@ -2788,6 +2797,32 @@ static int on_platform(uint16_t addr)
     W(0xEE, (uint8_t)-(pen > 8 ? 8 : pen));
     return 0;
 }
+/* An MM3 enemy's own touch box (check_player_collision): |dx| < width, |dy| < height, 8 less while he
+ * slides, by the shape in the entity's flags (fixed bank $FB3B heights, $FB5B widths; the shape he spawns
+ * with: bank 0, $A200 + type). MM6's box ids only come close, and most are some px too wide: a touch in MM6's
+ * box that MM3 would not count is none. MM3's slide has him 2 px lower than MM6's. 1 = out of reach. */
+static int mm3_out_of_reach(int stage, int s)
+{
+    const uint8_t *r = en_mm3();
+    const int type = R(O_TYPE + s);
+    if (!r) return 0;
+    for (int i = 0; i < s_st[stage].nkinds; ++i) {
+        if (k_types[i] != type) continue;
+        const Mm2Kind *kd = kind_of(stage, i);
+        if (kd->game != 3 || kd->type >= 0x80 || i == s_st[stage].boss) return 0;
+        const int child = R(O_PHASE + s) == 0x80;
+        int shape;
+        if (kd->type == 0x23) { const int st = R(O_AUX + s) / 9; shape = !st ? 0x00 : st == 2 ? 0x0E : 0x04; }   /* Needle Press */
+        else if (child && (kd->type == 0x03 || kd->type == 0x0A)) shape = 0x00;                  /* hammer, cannon shell */
+        else if (child && (kd->type == 0x09 || kd->type == 0x1B)) shape = 0x0B;                  /* Met's bullet, needle */
+        else if (R(O_HITBOX + s) == s_st[stage].hitbox[i]) shape = r[0x0200 + kd->type] & 0x1F;
+        else return 0;
+        const int slide = R(O_HITBOX) == 3;
+        int x, y; en_player_pos(&x, &y);
+        return abs(x - px(en_get_x(s))) >= r[0x3FB5B + shape] || abs(y + (slide ? 2 : 0) - px(en_get_y(s))) >= r[0x3FB3B + shape] - (slide ? 8 : 0);
+    }
+    return 0;
+}
 /* 38:8F80, the player's hurt handler (38:8F72) after `AND #$0F` left the
  * contact damage in $04 (Y = the object's slot): MM6 keeps damage in the
  * class's low nibble, so kinds with more (MM2 Force Beam, MM4 $CF spike mine:
@@ -2800,6 +2835,7 @@ static int on_hurt(uint16_t addr)
     int stage = s_built ? stage_now() : -1;
     if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
+    if (mm3_out_of_reach(stage, r.y)) return 1;
     uint8_t type = R(O_TYPE + r.y);
     for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)
         if (k_types[i] == type) {

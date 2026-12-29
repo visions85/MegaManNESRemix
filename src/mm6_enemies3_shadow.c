@@ -20,7 +20,7 @@ static int weapon_hit(const Obj *o)
 }
 
 /* ---- $37 Walking Bomb ----------------------------------------------------- */
-/* Walks at 1 px/f (sign of vx = direction; the art is never flipped) with
+/* Walks at 1 px/f (sign of vx = direction, the art faces it) with
  * entity gravity. On the ground, a wall makes it hop (anim $52, 5.16 px/f
  * up); the 4th hop in a row turns it round instead; open ground resets the
  * count. Any weapon hit (the shot is used up) turns it into a blast: anim $71
@@ -52,12 +52,12 @@ static void walking_bomb_blast(Obj *o)
 static void walking_bomb(Obj *o)
 {
     if (o->phase >= WB_BLAST) { walking_bomb_blast(o); return; }
-    o->right = 0;
     if (o->phase == WB_INIT) {
         int x, y; en_player_pos(&x, &y);
         o->vx = x > px(o->x) ? 0x100 : -0x100;
         o->phase = WB_WALK; o->timer = 0; o->aux = 0;
     }
+    o->right = o->vx > 0;
     o->cls = 0x10 | 4;                                    /* hitbox $82: contact, its own weapon check */
     if (weapon_hit(o)) {
         SFX(3, 0x18);
@@ -263,11 +263,9 @@ void mm6_shadow_stars_register(void) { nes_mod_register_function_entry_plugin("m
 void mm6_shadow_stars_enable(int on) { nes_mod_set_function_hook_enabled("mm6.shadow.stars", on); }
 
 /* Palette animation $0A (bank $09 palette_anim_update, every room): BG palette 1 colours 1-3 cycle
- * 26 16 06 / 16 06 26 / 06 26 16, one step every 9 frames (tick rate 8). MM3 skips it while a fade
- * is active ($1C) and runs it again once the lights are fully out ($1C cleared at $1D = $50), writing
- * the colours undimmed into both palette buffers ($0600 / $0620), so the next fade starts from them.
- * en_stage_ram: SR_PA_T frame counter, SR_PA_STEP colour set 0-2, SR_PA_LIT = palette 1 was
- * written undimmed in the dark (cleared when the fade moves again). */
+ * 26 16 06 / 16 06 26 / 06 26 16, one step every 9 frames (tick rate 8). MM3 stops it while a fade
+ * is active ($1C) and while the stars are out ($72): the lava is as black as the rest in the dark.
+ * en_stage_ram: SR_PA_T frame counter, SR_PA_STEP colour set 0-2. */
 static const uint8_t k_pa[3][3] = {{0x26, 0x16, 0x06}, {0x16, 0x06, 0x26}, {0x06, 0x26, 0x16}};
 
 /* Lights out (MM3 palette_fade_tick): while a triggered Hologran lives, every
@@ -289,17 +287,15 @@ void mm6_tick3_shadow(void)
     } else r[SR_STARS] = 0;
     int want = r[SR_DARK_KEEP] ? 4 : 0, lv = r[SR_LEVEL], fading = lv != want;
     if (r[SR_DARK_KEEP]) r[SR_DARK_KEEP]--;
-    if (!fading && ++r[SR_PA_T] >= 9) {                   /* palette_anim_tick */
+    if (!fading && !lv && ++r[SR_PA_T] >= 9) {                 /* palette_anim_tick */
         r[SR_PA_T] = 0;
         r[SR_PA_STEP] = (uint8_t)(r[SR_PA_STEP] >= 2 ? 0 : r[SR_PA_STEP] + 1);
-        r[SR_PA_LIT] = (uint8_t)(lv != 0);
         for (int i = 0; i < 3; ++i) W(0x0365 + i, k_pa[r[SR_PA_STEP]][i]);
         W(0x46, 1);
     }
     if (!fading) { r[SR_STEP] = 0; if (!lv) return; }
     else if (++r[SR_STEP] >= 4) {
         r[SR_STEP] = 0;
-        r[SR_PA_LIT] = 0;
         if (want > lv) lv++;
         else lv = lv > 3 ? 3 : lv - 1;                   /* fade-in starts at minus $30 */
         r[SR_LEVEL] = (uint8_t)lv;
@@ -311,7 +307,7 @@ void mm6_tick3_shadow(void)
     int dirty = 0;
     for (int i = 0; i < 16; ++i) {
         int base = i >= 5 && i <= 7 ? k_pa[r[SR_PA_STEP]][i - 5] : pal[i] & 0x3F;
-        int c = i >= 5 && i <= 7 && r[SR_PA_LIT] ? base : base - lv * 0x10;
+        int c = base - lv * 0x10;
         uint8_t v = (uint8_t)(c < 0 ? 0x0F : c);
         if (R(0x0360 + i) != v) { W(0x0360 + i, v); dirty = 1; }
     }

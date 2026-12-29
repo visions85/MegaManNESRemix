@@ -358,6 +358,9 @@ void en_reload_room(void);            /* [MM9] */
 int en_show_burst(Obj *o);             /* [MM9] */
 int en_trace(void);                    /* MM6_ENEMY_TRACE=1 is set */
 int en_take_hits(Obj *o);                     /* 0 none, 1 hurt, 2 killed */
+/* a child with less hp than its kind: init_obj writes the kind's over the parent's `W(O_HP + s, n)` in the
+ * child's first frame, so the child caps it itself, before en_take_hits */
+static inline void en_child_hp(Obj *o, int n) { if (o->hp > n) o->hp = n; }
 int en_boss_hits(Obj *o);                     /* Robot Master body: 0 none, 1 hurt, 2 killed (fate 4) */
 int en_hitbox(int w, int h);                  /* the MM6 hitbox id nearest a w x h px box */
 int en_count(int stage, unsigned mm2);        /* live objects of an MM2 kind */
