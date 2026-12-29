@@ -8,7 +8,7 @@
  * falling foot probe meets one "lands" (can walk and jump) but sinks (yvel FF.DE,
  * 0.13 px/f) and walks 0.50 px/f slower, drawn behind the BG. The stage step made
  * the cells solid (MM6 wall, type 1) for everything else (enemies, items); for the
- * player three hooks in MM6's player physics (bank $38, 86CE) make them quicksand:
+ * player five hooks in MM6's player physics (bank $38, 86CE) make them quicksand:
  * - 38:887E (mm6.mm4.quicksand-land), the landing dispatcher (A = the tile type the
  *   probe at $4D/$4F, $4E met): a wall that is MM4 $C0 does not snap him to its top;
  *   falling (EE >= 0): once a frame he is grounded ($AD), sinks 0.13 px/f (the
@@ -20,6 +20,8 @@
  * - 38:8E62 (mm6.mm4.quicksand-crush): the death MM6's crush check (38:8805, the
  *   point 4-5 px above his y inside a solid cell) jumps to is skipped when that point
  *   is quicksand (MM4 has no crush there; he dies by sinking below the screen).
+ * - 38:8312 / 8329 (mm6.mm4.quicksand-room, -room2), the end of a slide: is there room to stand up? Sand
+ *   over his head is no ceiling (MM4 3C:83C3 tests its solid bit), else he slid on until he sank (issue 83).
  * Stage RAM: 2 = $F3 of the last sink frame, 3 = 1 once a sink frame happened. */
 #include "mm6_enemies_ai.h"
 #include "mm6_crossover.h"
@@ -496,6 +498,13 @@ static int on_wall(uint16_t addr)
     W(0x11, 0);                                           /* the caller tests $11 bit 0 */
     return 1;
 }
+/* 38:8312 and 8329, $11 = the tile type of a head probe at a slide's end */
+static int on_room(uint16_t addr)
+{
+    (void)addr;
+    if (R(0x11) == 1 && qs_here()) W(0x11, 0);
+    return 0;
+}
 /* 38:8E62 reached from the crush check: $11 = the solid type at (x, y - 4 / 5) */
 static int on_crush(uint16_t addr)
 {
@@ -512,6 +521,8 @@ __attribute__((constructor)) static void quicksand_register(void)
         {"mm6.mm4.quicksand-land", 0x887E, on_land},
         {"mm6.mm4.quicksand-wall", 0x8A96, on_wall},
         {"mm6.mm4.quicksand-crush", 0x8E62, on_crush},
+        {"mm6.mm4.quicksand-room", 0x8312, on_room},
+        {"mm6.mm4.quicksand-room2", 0x8329, on_room},
     };
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i)
         if (!nes_mod_register_function_entry_plugin(k_hooks[i].id, k_hooks[i].addr, k_hooks[i].cb) ||

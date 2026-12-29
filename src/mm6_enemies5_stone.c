@@ -621,17 +621,16 @@ AiFn mm6_ai5_stone(uint8_t mm5)
 
 /* once per frame while the stage is in play (stage-wide state: en_stage_ram() bytes 0-14;
  * byte 0 = MM5 $5D, Eddie's item given) */
-/* A side room that scrolls as one room with the screen before it (mm6_crossover5.c, 4.c), so that he can walk back out: behind the walls of
- * Stone Man's screens 5, 15 and 26, and the way to the Balloon from Pharaoh Man's screen 6. The way on is a ladder or a hole of that
- * screen, and MM6 takes it only with the camera at a page's edge: it stays there, or goes back there at 4 px a frame, until he is
- * in the passage (x $E0). The camera hook's number (38:8C09, mm6_jetski5.c): 0 as MM6, -1 held, -(n + 1) n px to the left. */
+/* A side room that scrolls as one room with the screen before it (mm6_crossover5.c), so that he can walk back out: behind the walls of
+ * Stone Man's screens 5, 15 and 26. The way on is a ladder of that screen, and MM6 takes it only with the camera at a page's edge: it
+ * stays there, or goes back there at 4 px a frame, until he is in the passage (x $E0). The camera hook's number (38:8C09, mm6_jetski5.c): 0 as MM6, -1 held, -(n + 1) n px to the left. */
 int mm6_side_cam(void)
 {
     const int k = mm6_crossover_current();
-    if ((k != 26 && k != 19) || cyc_mod_isolated()) return 0;
-    const M4Layout *l = k == 26 ? mm6x5_layout(2) : mm6x4_layout(3);
+    if (k != 26 || cyc_mod_isolated()) return 0;
+    const M4Layout *l = mm6x5_layout(2);
     const int p = R(0x57), off = R(0x56), sc = l && p < l->pages ? l->screen[p] : -1;
-    if (k == 26 ? sc != 5 && sc != 15 && sc != 26 : sc != 6) return 0;
+    if (sc != 5 && sc != 15 && sc != 26) return 0;
     if (p + 1 >= l->pages || l->screen[p + 1] != sc + 1 || R(O_XPAGE) != p || R(O_X) >= 0xE0) return 0;
     return !off ? -1 : -((off < 4 ? off : 4) + 1);
 }

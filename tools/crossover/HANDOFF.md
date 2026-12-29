@@ -2276,7 +2276,7 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
 - **No room is left out any more** (user). Two were, for MM6's 32 pages: Pharaoh Man's way to the Balloon (screens 7-10) and Stone Man's two side rooms
   (screens 16 and 27). Both stages now have two map parts (`L->split[0]`, `MM6X_PARTS45`; the cartridge is 4 banks longer). `MM6X_LAYOUT=1` prints
   "dropped 0" for every stage. The Balloon lies at the end of its way (`MM6_TANK_BALLOON`; Pharaoh Man still gives it too), Stone Man's screen 16 holds a
-  seventh M-tank. Who takes the Balloon is sent back (issue 77). Saved tank numbers stay valid (`late_page`, keys $70 and up).
+  seventh M-tank. Who takes the Balloon is sent back (issue 77). The way there is one-way again, as in MM4 (issue 84, last section). Saved tank numbers stay valid (`late_page`, keys $70 and up).
 - `mm6_endnes_data.h`: the pages of Pharaoh Man's and Stone Man's Endless pieces were shifted by hand. New traces are needed before `endless_cut.py` is run again.
 - **40** Jewel Man's spiders stuck. **42** a ladder that starts in the top row let him go (Stone Man). **43** Stone Man's walls break under buster shots (`mm6x5_wall`).
 - **41** Bass's bounced shot had MM6's picture: a shot that bounced has class 0 (`mm6_bass_shot_tile`).
@@ -2425,3 +2425,19 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
 - **Balloon and Wire send him back** as in MM4 (3B:BC66, 3C:8775): jingle $3A, 255 frames, beam-out, restart at page 18 / 14 with no life lost (`send_back`, `mm6_tanks.c`; `en_stage_ram`
   11-13, so in the F7 states). `$F0` = 2 with `$0684` set is that restart. They lie there again on every visit, as in MM4: MM6's mark for a taken item ($0650) is cleared.
 - Tests in 4:3 and wide, Proto Man, Bass, two players, on the MacBook only.
+
+## Issues 83 and 84: Pharaoh Man's stage (2026-12-29)
+- **83, slide without end:** quicksand is a solid cell, and at a slide's end MM6 looks for a ceiling over his head (38:8312, 38:8329): sunk in deep enough he
+  had one, and slid until he died. `on_room` (`mm6_enemies4_pharaoh.c`) takes sand out of that probe. MM10's Commando Man had the same (`cm_room`; not read
+  from MM10's code). Works for Proto Man, Bass and two players.
+- **83, doubled blocks beside the picture (widescreen) and 84, the odd way to the Balloon:** 0.99.1 joined the Balloon's way (pages 7-10) to the first room
+  so that he could walk back. A page with flags 3 in the middle of a room makes `bounds()` (`mm6_world.c`) fail, and the sides repeated the middle picture. Now
+  MM4's own one-way screen change (exit kind 5 on page 6); the Balloon sends him back. `mm6_side_cam` is for Stone Man only.
+- **84, the Balloon as a platform:** he stood 7 px above it. Its frames are drawn 6 px under the object (was 13; `DY` in `gen_weapon_data.py` **and** in
+  `mm6_wpn4_balloon.c`), so his feet are on it as in MM4 while he rides.
+- **Endless:** the Balloon and Dive Man's Wire ended the run (their restart counted as a death); now they take him on to the next piece
+  (`mm6_endnes_go_on`). And the camera stood still in every piece that begins in the middle of a room, when it was a run's first: MM6 sets $71
+  (1 right, 2 left) at a room's first and last page only. `mm6_endnes_stage_begin` sets it to 1; the room's own objects still set theirs.
+  21 such pieces in the Robot Master stages of MM1, MM4 and MM5 alone, all run in old and new.
+- F7 states of 0.99.4 do not load (the cartridge image changed).
+- `gen_weapon_data.py` needs `mm7fc-files` beside the repository's folder.

@@ -333,6 +333,9 @@ void mm6_endnes_stage_begin(void)
     W_(0x51, IS_OWN(s) ? s & 15 : 0);                      /* (from the select: 0) */
     W_(0x0684, is_arena(S.at) ? IS_OWN(s) ? k_mm6_corr[s & 7] : mm6_crossover_boss_corridor(s) : at_gate() ? seg(S.at)->last : seg(S.at)->first);
     W_(0x0685, 0); W_(0x0686, 0);
+    W_(0x71, 1);                                           /* the camera may go right, as on a room's first page. MM6 sets this at a room's first and last page
+                                                            * only (39:8264): a piece that begins between them had the last stage's, or 0 (from the select), and
+                                                            * the camera stood still */
     S.live = 1; S.land = 1; S.body = S.shift = 0; S.frames = 0; ++S.stages;
     TR("%s %d: stage %s%d page %d (count %u, level %u, boss %u, segment %u)\n", is_arena(S.at) ? "arena" : "segment", is_arena(S.at) ? S.at - segs_of(S.run) : S.at,
        IS_OWN(s) ? "$" : "", IS_OWN(s) ? s & 15 : s, R(0x0684), (unsigned)S.count, S.level, S.bosses, S.segs);
@@ -360,6 +363,12 @@ static int touch(void)                                   /* this player at the s
     him(&page, &dx, &dy); dx -= g->gx; dy -= g->gy;
     const int past = page > g->last && page < 0x40;       /* (jumped over it: taken all the same) */
     return past || (page == g->last && abs(dx) <= 10 && dy >= -28 && dy <= 8);
+}
+static void go_on(void)                                  /* to the next piece */
+{
+    if (!mm6_endsup_run()) S.at = (uint8_t)choose();     /* ([ES] chooses in mm6_endnes_result) */
+    S.hp = (uint8_t)(0x80 | (QA("TOUR") ? 27 : mm6_coop_warp()));
+    S.live = 0; S.warp = 1;
 }
 void mm6_endnes_frame(void)
 {
@@ -410,10 +419,16 @@ void mm6_endnes_frame(void)
         if (ar || at_gate() || !mm6_coop_touch(touch)) return;
     }
     TR("teleporter of %d at page %d %02X,%02X (frame %u)\n", S.at, page, R(0x0486), R(0x04CB), S.frames);
-    if (!mm6_endsup_run()) S.at = (uint8_t)choose();     /* ([ES] chooses in mm6_endnes_result) */
-    S.hp = (uint8_t)(0x80 | (QA("TOUR") ? 27 : mm6_coop_warp()));
-    S.live = 0; S.warp = 1;
+    go_on();
     W_(0xF0, 2);
+}
+/* The Balloon or the Wire (mm6_tanks.c), which send him back in the stage itself: here they are the piece's end, as its teleporter. The
+ * caller sets $F0 = 2. */
+void mm6_endnes_go_on(void)
+{
+    if (!s_on || !S.run || !S.live || is_arena(S.at)) return;
+    TR("sent on from %d\n", S.at);
+    go_on();
 }
 
 /* ---- no boss intro screen before the first stage (3C:80C5, far call from 3F:F1A8) ------------- */

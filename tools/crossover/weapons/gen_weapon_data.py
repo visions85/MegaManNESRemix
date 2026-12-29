@@ -47,7 +47,7 @@ Fitting MM4 into $71-$7F (15 tiles):
   Flash Stopper: the buster pellet (weapon 0's type $18), fired during the stop.
   Wire: the hook only (the first 2 sprites); the rope ($95 rising, $92
     hooked) is drawn by C (WPN4_ROPE_TILE, WPN4_ROPE_HOOKED_TILE).
-  Balloon: the pop (sub $35) is MM6's small explosion; DY 13 (platform).
+  Balloon: the pop (sub $35) is MM6's small explosion; DY 6 (platform: his feet touch it, as in MM4 while he rides it; issue 84).
 
 MM5 weapons 33-42 (../mm5/mm5_weapons.json; MM5 is CHR-ROM: tile offsets index
 the player's MM5 PRG + CHR, no header): 33 Gravity Hold, 34 Water Wave, 35
@@ -200,7 +200,7 @@ WEAPONS1 = {
 MM5_CURSOR = {0x1: 1, 0x2: 2, 0x3: 3, 0x4: 4, 0x5: 5, 0x6: 8, 0x7: 9, 0x8: 10, 0x9: 11, 0xC: 6}
 MM5_PAL = 0x254B                    # 01:$854B in the headerless PRG
 # sprite type -> y offset of its frames (see the docstring)
-DY = {"20": -1, "3E": 13, "3F": 13, "D7": 1, "D8": 1, "D9": 1, "38": 1, "39": 2, "3A": 5, "DA": -15, "DB": -15, "DC": -15}
+DY = {"20": -1, "3E": 6, "3F": 6, "D7": 1, "D8": 1, "D9": 1, "38": 1, "39": 2, "3A": 5, "DA": -15, "DB": -15, "DC": -15}
 RIDE = ("DA", "DB", "DC")
 RIDE_FIRST, RIDE_MAX = 0x10, 0x40
 

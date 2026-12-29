@@ -10,8 +10,9 @@
  *   shows sub $3F while ridden.
  * - It never hits anything; it goes off screen, when another weapon is
  *   selected or when the menu opens (MM4 clears slots 1-4).
- * The object's y is MM4's minus 13 (the frames are drawn 13 px lower,
- * gen_weapon_data.py), hitbox $4A. State: timer $0624 = life, $05DF = sag
+ * The object's y is MM4's minus 6 (the frames are drawn 6 px lower,
+ * gen_weapon_data.py), hitbox $4A: his feet are on it, where MM4 has him while he
+ * rides (3A:8C65 settles him 3 px into it, then its lower shape $1E holds him; issue 84). State: timer $0624 = life, $05DF = sag
  * frames left, $05F6 = ridden last frame. */
 #include "mm6_weapons_ai.h"
 
@@ -19,7 +20,7 @@ enum { O_FLAGS = 0x03B7, O_XPAGE = 0x046F, O_X = 0x0486, O_YPAGE = 0x04B4, O_Y =
        O_INBOX = 0x056C, O_HITBOX = 0x059A, O_SAG = 0x05DF, O_RIDDEN = 0x05F6, O_TIMER = 0x0624 };
 enum { K_BALLOON = 0, K_SAG = 1 };
 #define LIFE 200
-#define DY 13
+#define DY 6
 #define HITBOX 0x4A
 
 static int fire(int k)
@@ -52,14 +53,14 @@ static void platform(int s)
     int on = R(O_INBOX + s) == 0x20 && py < top;              /* stood on it in the last frame */
     W(O_INBOX + s, 0);
     int life = R(O_TIMER + s) - 1;
-    if (life <= 0 || ((int)(y >> 8) < 8)) { pop(s, x, (int)(y >> 8)); return; }
+    if (life <= 0 || ((int)(y >> 8) < 15)) { pop(s, x, (int)(y >> 8)); return; }
     W(O_TIMER + s, life);
     int sag = R(O_SAG + s);
     if (on && !R(O_RIDDEN + s)) sag = 8;
     W(O_RIDDEN + s, on);
     int vy = sag ? 0x80 : -0x33;
     if (sag) W(O_SAG + s, sag - 1);
-    if (vy < 0 && wpn_solid(x, (int)(y >> 8) - 8)) { pop(s, x, (int)(y >> 8)); return; }
+    if (vy < 0 && wpn_solid(x, (int)(y >> 8) - 15)) { pop(s, x, (int)(y >> 8)); return; }
     int32_t ny = y + vy;
     W(O_YPAGE + s, (uint8_t)(ny >> 16)); W(O_Y + s, (uint8_t)(ny >> 8)); W(O_YSUB + s, (uint8_t)ny);
     W(O_HITBOX + s, HITBOX);

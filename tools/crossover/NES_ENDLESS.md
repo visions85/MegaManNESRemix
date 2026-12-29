@@ -37,3 +37,5 @@ The stages are the real ones, so `mm6_endnes_run()` turns off what they do for t
 ## Found on the way
 
 - Flash Man's boss room (his own stage too, older than Endless): MM6 walks him in until x >= $40 before the intro. Jumping through the door so that he came in at y $56-$6D, he fell past the ledge at x $30, stood in the gap and the boss never came. `mm6.boss.walk-in` (3F:FA39, `src/mm6_bosses.c`): standing right before a wall, he has arrived. For every converted stage.
+
+2026-12-29: a piece may begin in the middle of a room: `mm6_endnes_stage_begin` lets the camera go right ($71 = 1). The Balloon and the Wire end a piece as its teleporter does (HANDOFF.md, issues 83 and 84).

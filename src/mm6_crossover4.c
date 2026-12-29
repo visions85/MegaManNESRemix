@@ -385,16 +385,9 @@ static int build_stage(int s)
         if (oi < 0) { fprintf(stderr, "[crossover] MM4 stage %d: warp at screen %d inside a room\n", s, sc); continue; }
         exit_to(&L->obj[oi], dir, L->page_of[sc], L->page_of[dst]);
     }
-    /* Pharaoh Man: the way to the Balloon goes on to the right of screen 6, whose hole is the way on. In MM4 there is no way back from it
-     * but to lose a life; here both are one room (the camera waits at screen 6: mm6_side_cam). The second map part begins with the
-     * room below screen 17. */
-    if (s == PHARAOH4 && total > M4_BANK_PAGES) {
-        M4Obj *fall = &L->obj[obj_last[6]], *in = &L->obj[obj_first[7]];
-        int n = 0;
-        for (int e = 0; e < fall->n; ++e) if (fall->kind[e] != 5) { fall->kind[n] = fall->kind[e]; fall->dest[n++] = fall->dest[e]; }
-        fall->n = (uint8_t)n; fall->x = 0x80; fall->flags = in->flags = 3;
-        L->split[0] = L->page_of[18];
-    }
+    /* Pharaoh Man: the second map part begins with the room below screen 17. The way to the Balloon goes on to the right of screen 6, whose
+     * hole is the way on: a room of its own that he cannot walk back from, as in MM4. The Balloon sends him back (mm6_tanks.c). */
+    if (s == PHARAOH4 && total > M4_BANK_PAGES) L->split[0] = L->page_of[18];
     /* checkpoints: fixed $C88B[stage*2 + cp] trigger screen, $C8A7 + stage*8 + cp*4 restart */
     for (int cp = 0; cp < 2; ++cp) {
         int trig = fixed(0xC88B + (unsigned)s * 2 + (unsigned)cp), start = fixed(0xC8A7 + (unsigned)s * 8 + (unsigned)(cp + 1) * 4);

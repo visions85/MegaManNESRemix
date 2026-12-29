@@ -953,6 +953,18 @@ length = 8
 crc32 = 0x1891EAA3
 
 [[mod_function_hook]]
+id = "mm6.mm4.quicksand-room"
+addr = 0x8312
+length = 8
+crc32 = 0x19DC1532
+
+[[mod_function_hook]]
+id = "mm6.mm4.quicksand-room2"
+addr = 0x8329
+length = 8
+crc32 = 0xC560CA3B
+
+[[mod_function_hook]]
 id = "mm6.mm10.sand-land"
 addr = 0x887E
 length = 8
@@ -969,6 +981,18 @@ id = "mm6.mm10.sand-crush"
 addr = 0x8E62
 length = 8
 crc32 = 0x1891EAA3
+
+[[mod_function_hook]]
+id = "mm6.mm10.sand-room"
+addr = 0x8312
+length = 8
+crc32 = 0x19DC1532
+
+[[mod_function_hook]]
+id = "mm6.mm10.sand-room2"
+addr = 0x8329
+length = 8
+crc32 = 0xC560CA3B
 
 [[mod_function_hook]]
 id = "mm6.crossover.beam-floor"

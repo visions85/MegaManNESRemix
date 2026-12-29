@@ -39,6 +39,7 @@ void mm6_endnes_leave(void);
 int mm6_endnes_take_left(void);                          /* EXIT STAGE left a run (once) */
 /* from mm6_crossover.c */
 void mm6_endnes_frame(void);
+void mm6_endnes_go_on(void);                            /* the piece is done without its teleporter (the Balloon, the Wire) */
 void mm6_endnes_enable(int on);
 void mm6_endnes_register(void);
 #endif

@@ -457,7 +457,7 @@ static void ai_storm10(Obj *o)
 /* The sand (map attribute $604: solid, in front of him, and $400): he stands on it as on a floor, but it does not hold him up:
  * $80071724 moves him $20 / 256 px down in every frame on the ground, and the floor probe ($800770F4) and the wall probe
  * ($800772D4) leave a $400 cell out when they push him back. So he sinks, walks and jumps as ever, and drowns under
- * the picture after about 500 frames. All else has it as a floor. Three hooks in MM6's player physics, as Pharaoh Man's
+ * the picture after about 500 frames. All else has it as a floor. Five hooks in MM6's player physics, as Pharaoh Man's
  * quicksand (mm6_enemies4_pharaoh.c, which tells what each is). */
 static int cm_probe(int *px_)                            /* the cell MM6 probes is sand */
 {
@@ -498,6 +498,7 @@ static int cm_wall(uint16_t addr)
     W(0x11, 0);
     return 1;
 }
+static int cm_room(uint16_t addr) { int p; (void)addr; if (R(0x11) == 1 && cm_probe(&p)) W(0x11, 0); return 0; }   /* a slide's end (issue 83) */
 static int cm_crush(uint16_t addr)
 {
     (void)addr;
@@ -508,8 +509,9 @@ static int cm_crush(uint16_t addr)
 __attribute__((constructor)) static void commando_register(void)
 {
     static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback cb; } h[] = {
-        {"mm6.mm10.sand-land", 0x887E, cm_land}, {"mm6.mm10.sand-wall", 0x8A96, cm_wall}, {"mm6.mm10.sand-crush", 0x8E62, cm_crush}};
-    for (int i = 0; i < 3; ++i)
+        {"mm6.mm10.sand-land", 0x887E, cm_land}, {"mm6.mm10.sand-wall", 0x8A96, cm_wall}, {"mm6.mm10.sand-crush", 0x8E62, cm_crush},
+        {"mm6.mm10.sand-room", 0x8312, cm_room}, {"mm6.mm10.sand-room2", 0x8329, cm_room}};
+    for (int i = 0; i < 5; ++i)
         if (!nes_mod_register_function_entry_plugin(h[i].id, h[i].addr, h[i].cb) || !nes_mod_set_function_hook_enabled(h[i].id, 1))
             fprintf(stderr, "[mm10] hook %s not registered\n", h[i].id);
 }

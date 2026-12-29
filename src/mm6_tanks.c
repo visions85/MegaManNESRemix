@@ -41,6 +41,7 @@
  * State: counts, equipped tank and the running refill are C state with a
  * savestate record ("mm6.tanks"); the stage-list marks are built at install. */
 #include "mm6_tanks.h"
+#include "mm6_endnes.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
 #include "mm6_exit.h"
@@ -523,6 +524,7 @@ static void send_back(void)
             const M4Layout *L = mm6x4_layout(k - 16);
             const int id = r[BACK_ID] & 0x7F;
             W(0xF0, 2);
+            mm6_endnes_go_on();                                     /* [EN] Endless: on to the next piece (a restart would end the run) */
             W(0x0650 + (id >> 3), R(0x0650 + (id >> 3)) & ~mm6_controls_prg(0x3E, 0xDFB1 + (id & 7)));   /* MM6's own mark (3F:ED21): it comes back */
             if (L && L->cp_start[0] > 0) { W(0x0684, L->cp_start[0]); W(0x0685, 0); W(0x0686, 0); }
             if (en_trace()) fprintf(stderr, "[tanks] sent back to page %d, lives %d\n", R(0x0684), R(0xA9));
