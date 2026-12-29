@@ -2269,6 +2269,10 @@ games (`saves`, the CONTINUE slots) are not touched. Say so in the release notes
   Solar Man's vent flames end at the belts too (the map marks them solid).
 - QA: `--mm2-checkpoint FRAME:PAGE` takes effect at the next death (`POKE 03E5 80` some frames later).
 
+## Issue 39: the stage select froze after choosing a boss
+
+The slide button (V, B on a controller) is Down + A in one frame, on the select too. 3F:F13E looks at the directions first and never sees an A pressed with one, but the look's choosing effect had begun and then waited for MM6's fade for ever (`C_OUT` in `mm6_sellook.c`). `select_input` (`mm6_select.c`) now drops the direction when a playable cell is confirmed. A direction that turns the page still wins over the A.
+
 ## Issues 35 to 37 (2026-12-28)
 - Widescreen shows up to 85 px of the next room at each side, but MM1's enemy tiles were loaded only when the camera's own room changed: Guts Man's Bunbys
   came in garbled. `edge_rooms` (`mm6_enemies.c`) loads the edge rooms' tiles early, only where the current room has none of its own in that place.
