@@ -1,0 +1,126 @@
+/* [WPOSE] A weapon's own pose (issues 87, 89 and 95). MM6 has one picture for all of them, the buster's; the games the weapons are from:
+ *
+ *  - throw, an open hand: MM2's fire_weapon_finish with weapon_fire_dir 3 (Metal Blade, Time Stopper, Items 1-3), MM3's Shadow Blade
+ *    (its pose + 2), MM4's $33 = 2 (Rain Flush, Pharaoh Shot, Balloon), MM1's anim $6E / $6F (Rolling Cutter, Super Arm, Hyper Bomb) and
+ *    MM10's pose rows 14 15 16 17 (Rebound Striker, Screw Crusher, Ballade Cracker). MM5, MM9 and MM10's others only shoot.
+ *    The pictures are one and the same in MM2, MM3 and MM4 (MM1's standing one differs by 4 dots), and MM9's set $140 has them dot for
+ *    dot as frames 12-14: so they come from there, with its running ones, 15-17. (MM1-4 show the standing one on his run, and MM2 stops him.)
+ *    Without his helmet and as Bass he has the same frames in his own set (mm6_bass.c), Proto Man in his sheet (mm6_proto.c).
+ *  - punch: MM3's Hard Knuckle, anims $AA ground, $AB air, $AD ladder: an arm without its hand, which is what flies.
+ *  - spin: MM3's Top Spin, anim $A3: four pictures of 3 frames; the second and fourth have lines around him.
+ *  MM3's two are of Mega Man alone. The others punch with their open hand, and spin as they did, mirrored, with MM3's lines.
+ *
+ * MM3's pictures are read from the player's ROM by its own tables: anim -> count, ticks, frame ids ($8000 / $8080); id -> pieces - 1 and
+ * layout, tile and attribute each ($8100 / $8200); layout -> y, x each ($BE00 / $BF00). MM6 has him a dot lower in the air: down. */
+#include "mm6_wpose.h"
+#include "mm6_bass.h"
+#include "mm6_coop.h"
+#include "mm6_crossover.h"
+#include "mm6_enemies_ai.h"
+#include "mm6_keep.h"
+#include "mod_runtime.h"
+#include <string.h>
+
+enum { STATE = 0x94, POSE_LEFT = 0x97, POSING = 0x98, ADAPTOR = 0x9B };
+static struct { uint8_t type, left; } S[2];    /* by seat: whose pose it is, and $97 as it was last seen */
+NES_MOD_CONSTRUCTOR(keep_wpose) { MM6_KEEP("mm6.wpose", S); }
+
+static int type_of(int k)
+{
+    switch (k) {
+    case 12: return MM6_WPOSE_FIST;
+    case 6: case 7: case 20: case 21: case 22:                 /* MM2 */
+    case 16:                                                   /* MM3 */
+    case 24: case 26: case 32:                                 /* MM4 */
+    case 43: case 44: case 46:                                 /* MM1 */
+    case 63: case 67: case 68:                                 /* MM10 */
+        return MM6_WPOSE_THROW;
+    default: return MM6_WPOSE_NONE;
+    }
+}
+void mm6_wpose_fired(int k)
+{
+    const int seat = mm6_coop_seat() & 1;
+    S[seat].type = (uint8_t)type_of(k); S[seat].left = 0x10;
+}
+/* $97 counts down from $10. It went up with no word from mm6_wpose_fired: MM6 fired a weapon of its own, or the buster (the X button) */
+int mm6_wpose_now(void)
+{
+    const int seat = mm6_coop_seat() & 1, left = R(POSE_LEFT);
+    if (!R(POSING) || left > S[seat].left) S[seat].type = MM6_WPOSE_NONE;
+    S[seat].left = (uint8_t)left;
+    return S[seat].type;
+}
+
+/* ---- the pictures ---- */
+static uint8_t s_pic[MM6_WPOSE_COUNT][MM6_BASS_W * MM6_BASS_W];
+static int s_loaded;                           /* 0 not tried, 1 there, -1 no MM9 or MM3 files */
+static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, uint8_t *pic)
+{
+#define PRG(b, a) d[(b) * 0x2000 + ((a) & 0x1FFF)]
+#define ANIM(a) PRG((a) < 0xA000 ? 0x1B : 0x19, a)
+    const int seq = ANIM(0x8000 + (anim & 0x7F)) | ANIM(0x8080 + (anim & 0x7F)) << 8, id = ANIM(seq + 2 + at);
+    const int fr = ANIM(0x8100 + id) | ANIM(0x8200 + id) << 8, n = ANIM(fr), set = n & 0x80 ? 0x14 : 0x19;
+    const int lay = PRG(set, 0xBE00 + ANIM(fr + 1)) | PRG(set, 0xBF00 + ANIM(fr + 1)) << 8;
+    int dots = 0;
+    for (int i = n & 0x7F; i >= 0; --i) {                      /* (the first is in front) */
+        const int t = ANIM(fr + 2 + 2 * i), a = ANIM(fr + 3 + 2 * i), y = (int8_t)PRG(set, lay + 2 * i), x = (int8_t)PRG(set, lay + 2 * i + 1);
+        const uint8_t *c = d + 0x40000 + (t < 0x40 ? t * 16 : t < 0x80 ? bank * 0x400 + (t - 0x40) * 16 : 0x2000 + (t - 0x80) * 16);
+        for (int b = 0; b < 64; ++b) {
+            const int u = b & 7, v = b >> 3, sv = a & 0x80 ? 7 - v : v, su = a & 0x40 ? u : 7 - u;
+            const int col = (c[sv] >> su & 1) | (c[sv + 8] >> su & 1) << 1, px = MM6_BASS_OX + x + u, py = MM6_BASS_OY - 10 + down + y + v;
+            if (!col || px < 0 || px >= MM6_BASS_W || py < 0 || py >= MM6_BASS_W) continue;
+            pic[py * MM6_BASS_W + px] = (uint8_t)(a & 3 && col > 1 ? col + 4 : col);   /* his face: white 6, skin 7 */
+            ++dots;
+        }
+    }
+    return dots;
+#undef ANIM
+#undef PRG
+}
+static int load(void)
+{
+    const uint8_t *d = en_mm3();
+    if (!d || !mm6_bass_pictures(0x140, MM6_WPOSE_FRAMES, s_pic)) return 0;
+    static const uint8_t punch[3] = {0xAA, 0xAB, 0xAD};
+    for (int i = 0; i < 3; ++i) if (!mm3_picture(d, punch[i], 0, 3, i == 1, s_pic[MM6_WPOSE_PUNCH + i])) return 0;
+    for (int i = 0; i < 4; ++i) if (!mm3_picture(d, 0xA3, i, 7, 1, s_pic[MM6_WPOSE_SPIN + i])) return 0;
+    /* the lines: the light dots beside him in the second */
+    for (int i = 0; i < MM6_BASS_W * MM6_BASS_W; ++i) {
+        const int x = i % MM6_BASS_W - MM6_BASS_OX;
+        if (s_pic[MM6_WPOSE_SPIN + 1][i] == 2 && (x < -5 || x > 4)) s_pic[MM6_WPOSE_SWIRL][i] = 2;
+    }
+    return 1;
+}
+const uint8_t *mm6_wpose_picture(int pose)
+{
+    if (!s_loaded) s_loaded = load() ? 1 : -1;
+    return s_loaded == 1 && pose >= 0 && pose < MM6_WPOSE_COUNT ? s_pic[pose] : NULL;
+}
+
+/* ---- which one ---- */
+int mm6_wpose_body(Mm6ProtoBody *b)
+{
+    static const uint8_t run[4] = {15, 16, 17, 16};
+    const int type = mm6_wpose_now(), spin = mm6_wpn3_top_phase(), kind = R(STATE);
+    int pose;
+    if (R(ADAPTOR) || mm6_proto_beaming() || mm6_controls_hurt() || R(0x03A0) != 4 || R(0x03E5) >= 28) return 0;
+    if (spin >= 0) pose = MM6_WPOSE_SPIN + spin;
+    else if (type == MM6_WPOSE_NONE || kind == 3) return 0;    /* (3: the slide) */
+    else if (type == MM6_WPOSE_FIST) pose = MM6_WPOSE_PUNCH + (kind == 7 ? 1 : kind == 4 || kind == 5 ? 2 : 0);
+    else pose = kind == 7 ? 13 : kind == 4 || kind == 5 ? 14 : kind == 2 ? run[R(0x0510) >> 1 & 3] : 12;
+    if (!mm6_wpose_picture(pose)) return 0;
+    memset(b, 0, sizeof *b);
+    b->who = MM6_BODY_POSE; b->active = 1; b->pose = (uint8_t)pose;
+    b->x = (uint8_t)(R(0x0486) - R(0xF7)); b->y = (uint8_t)(R(0x04CB) - R(0xF9));
+    b->right = (uint8_t)(spin >= 0 ? mm6_wpn3_top_right() : (R(0x03B7) & 0x40) != 0);
+    b->flipped = (R(0x03B7) & 0x80) != 0 || mm6x_player_upside(); b->behind = (R(0x03B7) & 0x20) != 0;
+    b->weapon = R(0x0699);
+    for (int i = 0; i < 8; ++i) b->palette[i] = R(0x0370 + i);
+    return 1;
+}
+void mm6_wpose_swirl(Mm6ProtoBody *b)
+{
+    const int spin = b->active == 1 && b->who != MM6_BODY_POSE ? mm6_wpn3_top_phase() : -1;
+    if (spin >= 0 && spin & 1 && mm6_wpose_picture(MM6_WPOSE_SWIRL)) b->native_palette |= MM6_BODY_SWIRL;
+}

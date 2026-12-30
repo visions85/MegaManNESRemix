@@ -1,7 +1,7 @@
 /* MM1's Rolling Cutter (weapon 43, MM1 id 1; MM1_WEAPONS.md 3.1: fire_cutter
  * 05:$A76D, cutter_flight 05:$A393, shotcoll_cutter 05:$A2AB).
  * - New B press, no cutter out (one at a time), energy left: cost 1. Record
- *   14: x +12, y -4, 2.00 forward and 2.00 up, MM6's shooting pose.
+ *   14: x +12, y -4, 2.00 forward and 2.00 up, MM1's throwing pose (mm6_wpose.c).
  * - Outbound for $2A frames: the y speed falls by 00.1A a frame (up +).
  * - Then it homes on Mega Man: speed 2.80 + 00.08 a frame on the dominant
  *   axis, the other axis in proportion (proportional_velocity F:$F8C6); the

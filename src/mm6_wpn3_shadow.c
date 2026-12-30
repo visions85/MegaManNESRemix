@@ -7,8 +7,7 @@
  * (16x16, 2 frames looped). Every hit deletes it (MM3 has no piercing): the
  * nibble is lowered to 1 near a target that nibble 2 would pierce.
  * Shot.phase = direction bits (1 right, 2 left, 4 down, 8 up) | $10 coming
- * back; Shot.timer = MM3's timer. MM6's shooting pose is used for MM3's
- * throwing pose. */
+ * back; Shot.timer = MM3's timer. MM3's throwing pose: mm6_wpose.c. */
 #include "mm6_weapons_ai.h"
 #include "mm6_proto.h"
 

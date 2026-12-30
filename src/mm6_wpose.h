@@ -1,0 +1,17 @@
+#pragma once
+/* [WPOSE] The pictures of a weapon's own pose (mm6_wpose.c; issues 87, 89 and 95): the open hand of a throw, Hard Knuckle's punch,
+ * Top Spin's spin. MM6 has only its shooting pose for a weapon. */
+#include "mm6_proto.h"
+#define MM6_BODY_POSE 6                        /* Mm6ProtoBody.who: Mega Man with his helmet, drawn over MM6's sprite; pose is one of these: */
+enum { MM6_WPOSE_FRAMES = 29,                  /* 0-28: a frame of MM9's set $140 */
+       MM6_WPOSE_PUNCH = 29, MM6_WPOSE_SPIN = 32, MM6_WPOSE_SWIRL = 36,   /* MM3's: ground, air, ladder; four; the spin's lines alone */
+       MM6_WPOSE_COUNT = 37 };
+#define MM6_BODY_SWIRL 2                       /* a bit of Mm6ProtoBody.native_palette: the lines are drawn around him (whoever he is) */
+enum { MM6_WPOSE_NONE, MM6_WPOSE_THROW, MM6_WPOSE_FIST };
+void mm6_wpose_fired(int k);                   /* the player in RAM fired crossover weapon k, with a pose (mm6_weapons.c) */
+int mm6_wpose_now(void);                       /* what his shooting pose ($98) is of */
+int mm6_wpose_body(Mm6ProtoBody *b);           /* Mega Man with his helmet: 1, he is drawn so now */
+void mm6_wpose_swirl(Mm6ProtoBody *b);         /* the others in Top Spin: the lines, every other picture */
+const uint8_t *mm6_wpose_picture(int pose);    /* laid out as mm6_bass_picture; colours as mm6_hair_picture */
+int mm6_wpn3_top_phase(void);                  /* mm6_wpn3_top.c: which of the spin's four pictures it is at; -1: no spin */
+int mm6_wpn3_top_right(void);                  /* ...and which way he really faces */

@@ -10,7 +10,7 @@
  *   is held 26 px above Mega Man (no cost, MM1's sound $17, no pose; MM1's carrying
  *   pose has no MM6 counterpart).
  * - B again with 2 units left throws it: x +16, y -16, 3.A0 forward and 3.00
- *   up, gravity 00.40 (cost 2, the shooting pose, no sound as in MM1). A wall ahead, the floor
+ *   up, gravity 00.40 (cost 2, MM1's throwing pose (mm6_wpose.c), no sound as in MM1). A wall ahead, the floor
  *   under it while falling, or an enemy it hits (one hit, shot byte $E3: MM1
  *   enemies take MM1's Super Arm table, others 3) shatter it into MM1's 4
  *   quarters (F:$F826-$F835): from the block's quadrants, 4.00 / 3.00 forward,
