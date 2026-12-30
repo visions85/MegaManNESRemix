@@ -317,6 +317,9 @@ Mega Man, castles and endings included. Two players, Proto Man and Bass have bee
 The Mega Man 7 stages are new in 0.99. All eight and the castle have been won in recorded test runs, but hardly played by hand yet. If something
 looks wrong there, please open an issue.
 
+**Next: Mega Man 8.** It is on the roadmap for after the current bugs are ironed out. Its stages will come from Rockman 8 FC, a free fan game by
+βの人 (BETA), as the Mega Man 7 stages come from Rockman 7 FC. Work on it hasn't started, and there is no date yet.
+
 ## For the curious
 
 - [Notes on how the remix is made](tools/crossover/HANDOFF.md)

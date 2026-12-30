@@ -39,7 +39,9 @@ each game's song request, savestates mid-screen (MM2 599 frames, MM9 199 frames 
 - MM6's lines (`mm6_save.c` on_menu_text) move up a row (22 / 24) and the third goes to row 26; the text rewrite is
   armed for 900 frames now (after a real game over MM6 shows GAME OVER in its box for ~300 frames first: the old
   120-frame window missed it and the menu read STAGE SELECT / CONTINUE). Other looks: MM3 rows 22-26 from column 9
-  (and row 26 takes row 24's attribute palette), MM4 / MM5 rows 21-25, MM2 row 16 from column 10, MM1 row 20.
+  (row 26 keeps the palette of the box's edge, which it shares attribute cells with: the letters' colour 3 becomes 0,
+  black in both; issue 121), MM4 / MM5 rows 21-25 (MM5's box grows by a row at the top and one at the bottom,
+  `mm5_box`; issue 109), MM2 row 16 from column 10, MM1 row 20.
 - The row is `mm6_post.c`'s: hook `mm6.post.menu` at 3C:8079 (bank $3C's menu at $801D, where MM6 has just placed
   its cursor: menu opened or UP / DOWN), cursor Y $B2 / $C2 / $D2, `$05B1` = 0 for CONTINUE, 1 otherwise.
   START / A is seen at the frame's end.
