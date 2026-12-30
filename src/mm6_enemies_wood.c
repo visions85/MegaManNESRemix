@@ -371,17 +371,23 @@ static void ai_kukku_spawner(Obj *o)
     o->timer--;
 }
 
-/* $1F: runs left at 1.66 px/f; hops every 19 grounded frames (timer). */
+/* $1F: runs left at 1.66 px/f; hops every 19 grounded frames (timer). In MM2's order ($A446): the tiles where he is (at his
+ * feet while he falls, else over his head), the hop, the move, and gravity last. With gravity first he hopped 5 px lower and
+ * was down 2 frames early, on the head of a player who had stopped for him (issue 78; his touch box: mm6_enemies.c). */
 static void ai_kukku(Obj *o)
 {
     if (en_take_hits(o) == 2) return;
+    const int x = px(o->x), falls = o->vy > 0, at = px(o->y) + (falls ? 20 : -20);
     o->vx = -0x1A9;
-    en_gravity(o);
-    if (move_vert(o, 8, 20)) {
+    if ((en_tile(o->stage, x - 8, at) | en_tile(o->stage, x + 8, at)) & 1) {
+        o->y = (int32_t)(falls ? (at & ~15) - 20 : (at | 15) + 1 + 20) << 8;
+        o->vy = 0x40;
         if (o->timer == 0x13) { o->vy = -0x478; o->timer = 0; }
         o->timer++;
         en_cycle(o, 0, 3, o->aux++);
     } else en_hold(o, 2);
+    en_move_free(o);
+    en_gravity(o);
 }
 
 /* $20: lives two frames so every $1E sees it, then goes. */

@@ -2452,6 +2452,23 @@ The slide button (V, B on a controller) is Down + A in one frame, on the select 
 - **As in MM1, left alone:** the Sniper Joe that leaps after him into a gap (05:$B054), the title without music.
 - **Not reproduced:** the large pellet's doubled sound (one blip every 8 frames, as 05:$947F), states that do not load in Bomb Man's fight, a state's late picture.
 
+## Issues 78, 79, 81, 82: Mega Man 2's stages (2026-12-29)
+Measured in the original (fceux) first; the two reports about jumping and shooting are right only in part.
+- **78, Atomic Chicken:** in MM2 it reads the tiles, hops, moves, and gravity comes last. Ours had gravity first: a hop of 46 px instead of 50, down 2 frames
+  early, and MM6's touch box is wider than MM2's (now its own, `mm2_out_of_reach`). A player who walks and stops for it is cleared if he stops within
+  a window of 16 frames, as in MM2 (was 7). One who stands still from before it appears is hit in MM2 as well: left alone.
+- **79, Fly Boys:** lava and spikes are solid for MM2's enemies (`stops` in `en_move_terrain`, every MM2 stage): they land on the lava and take off again.
+- **79, Springer:** the buster does 0 to it, and MM2 reflects such a shot. `on_meets` (hook `mm6.enemy.meets`, 38:8FE9) shows MM6 a shield for shots of
+  class $11-$13. MM2's own 0-damage weapons bounced already (`mm2_deflect`).
+- **79, appearing blocks:** no more push to the side. His feet in the cell while he falls: he lands on top. Only his body in it: he stays there and it is not
+  solid for him until he is out (`block_meets`; `O_AUX` holds a bit for each player, read in `on_platform`). In MM2 he can only walk out; here he can jump out too.
+- **81, Anko:** its body is background, so the wide sides showed it before its eye, lantern and colours were there; those three kinds now come with it
+  (`side_kind`). Its body (kind $10) is a shield for every weapon; the lantern ($0F) takes damage as before.
+- **82, Bubble Man:** MM2 asks "is he level with me?" after his move, ours asked before it: a burst of four at every start. Now only when Mega Man is about
+  137 px or more away, as in MM2. **The one shot just before he lands is MM2's own**: 2 frames before the floor, every time Mega Man stands on it.
+- `MM6_ENEMY_TRACE=2` logs every object in every frame (place, speed, phase, timer).
+- F7 states made since issues 83 and 84 load; those of 0.99.4 do not (see there).
+
 ## Issues 86, 90 and 91: Mega Man 3's Met, junk block and Shadow Blade (2026-12-29)
 - **91, the junk block shut him in** (`junk_contact` in `mm6_enemies.c`, called from the existing hook `mm6.enemy.oneway`, 38:8F96): MM6's handler for solid things pushes
   him down when the block's centre is above him, into the floor, and there he stayed. MM3 lifts him through it, 8 px a frame (`check_platform_vertical`,

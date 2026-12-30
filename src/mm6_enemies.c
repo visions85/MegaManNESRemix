@@ -248,7 +248,7 @@ static uint8_t s_expl_len;
  * setup (3E:CE4A, which also clears its "gone" bits $0650-$066F). */
 static uint8_t s_list_hp[128];
 static uint32_t s_keep_hp[MM6X_STAGES];
-static int s_trace;                  /* MM6_ENEMY_TRACE=1: log spawns and removals */           /* type $17 / $25: AI lo, hi, bank, sprite bank */
+static int s_trace;                  /* MM6_ENEMY_TRACE=1: log spawns and removals; 2: every object in every frame too */           /* type $17 / $25: AI lo, hi, bank, sprite bank */
 
 /* ---- MM2 Wily stages (crossover 38-43) -------------------------------------
  * Not in the generated data: built at install from the player's MM2 PRG. A Wily stage's data
@@ -1416,24 +1416,25 @@ int en_solid(int t) { return t == 1 || t == 5 || t == 3; }   /* 3: MM3 ladder to
 
 /* MM2's check_horiz_tile_collision + physics: move by the speeds; walls in the
  * direction of travel stop x, floors/ceilings stop y. Returns 1 on landing. */
+static int stops(const Obj *o, int t) { return en_solid(t) || (t == 15 && o->kd->game == 2); }   /* MM2: spikes and lava too (issue 79) */
 int en_move_terrain(Obj *o, int hx, int hy)
 {
     int landed = 0;
     int32_t nx = o->x + o->vx;
     if (o->vx) {
         int edge = px(nx) + (o->vx > 0 ? hx : -hx);
-        if (en_solid(en_tile(o->stage, edge, px(o->y))) || en_solid(en_tile(o->stage, edge, px(o->y) - hy + 4)))
+        if (stops(o, en_tile(o->stage, edge, px(o->y))) || stops(o, en_tile(o->stage, edge, px(o->y) - hy + 4)))
             nx = o->x;
     }
     o->x = nx;
     int32_t ny = o->y + o->vy;
     if (o->vy > 0) {
         int foot = px(ny) + hy;
-        if (en_solid(en_tile(o->stage, px(o->x), foot))) {
+        if (stops(o, en_tile(o->stage, px(o->x), foot))) {
             ny = (int32_t)((foot & ~15) - hy) << 8;
             o->vy = 0; landed = 1;
         }
-    } else if (o->vy < 0 && en_solid(en_tile(o->stage, px(o->x), px(ny) - hy))) {
+    } else if (o->vy < 0 && stops(o, en_tile(o->stage, px(o->x), px(ny) - hy))) {
         ny = o->y; o->vy = 0;
     }
     o->y = ny;
@@ -1737,11 +1738,12 @@ void en_sides(int *l, int *r) { mm6_wide_sides(l, r); }
 /* [WIDE] The kinds that may come into play in a wide picture's sides, before the camera's 256 px reach them, as MM6's own do
  * (mm6_wide.c): what walks, flies, shoots or carries. Not here, so on the original game's cue: what is unseen (spawners,
  * triggers, lights, palettes, solid blocks), the timed blocks and beams, mid-bosses, bosses and their pieces, and the
- * castles' kinds without a name. */
+ * castles' kinds without a name. MM2's Anko is drawn in the background: its eye, its lantern ($10, $0F) and its colours ($11)
+ * come with it, or it swims in without them (issue 81). */
 static int side_kind(const Mm2Kind *kd)
 {
     static const uint8_t k1[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x12, 0x13, 0x15, 0x16, 0x17, 0x1C, 0x21, 0x22, 0x23, 0x31},
-        k2[] = {0x00, 0x0A, 0x0C, 0x12, 0x13, 0x16, 0x17, 0x1D, 0x29, 0x2D, 0x30, 0x31, 0x34, 0x36, 0x3E, 0x46, 0x4B, 0x4C, 0x4E, 0x4F, 0x50, 0x57, 0x72, 0x73},
+        k2[] = {0x00, 0x0A, 0x0C, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x16, 0x17, 0x1D, 0x29, 0x2D, 0x30, 0x31, 0x34, 0x36, 0x3E, 0x46, 0x4B, 0x4C, 0x4E, 0x4F, 0x50, 0x57, 0x72, 0x73},
         k3[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0F, 0x12, 0x13, 0x18, 0x1A, 0x1B, 0x1D, 0x1F, 0x20, 0x21, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x31, 0x36, 0x37, 0x38, 0x3B, 0x56, 0x5C, 0x60, 0x61, 0x62, 0x64, 0x65},
         k4[] = {0x10, 0x12, 0x16, 0x18, 0x1A, 0x1C, 0x1F, 0x2F, 0x33, 0x35, 0x37, 0x3D, 0x3E, 0x42, 0x46, 0x48, 0x4E, 0x50, 0x56, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x64, 0x65, 0x69, 0x6D, 0x70, 0x8E, 0x91, 0x9A, 0x9C, 0xA1, 0xA7, 0xB0, 0xB6, 0xB7, 0xC9},
         k5[] = {0x10, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1B, 0x1D, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x2A, 0x2B, 0x2E, 0x31, 0x33, 0x36, 0x3A, 0x3B, 0x3D, 0x3E, 0x50, 0x53, 0x54, 0x56, 0x59, 0x5D, 0x5F, 0x60, 0x63, 0x64, 0x66, 0x67, 0x68, 0x9C, 0xB6, 0xBD};
@@ -2682,6 +2684,7 @@ static int run_slot(int s)
     if (s_trace && (fresh || o.fate))
         fprintf(stderr, "[enemies] slot %02X $%02X %s at %d,%d%s\n", s, o.kd->type, fresh ? "spawned" : "", px(o.x), px(o.y),
                 o.fate == 1 || o.fate >= 7 ? " killed" : o.fate == 2 ? " removed" : "");
+    if (s_trace > 1) fprintf(stderr, "[obj] %02X $%02X %d,%d v %d,%d ph %d t %d a %d cls %02X hid %d fs %d\n", s, o.kd->type, px(o.x), px(o.y), o.vx, o.vy, o.phase, o.timer, o.aux, o.cls, o.hidden, o.fs);
     store(&o);
     /* frozen MM1 object: MM1's renderer holds its anim; MM6 counts O_ANIM_TIMER down once a
      * frame after the AI (a looping frameset, en_loop_all), so put that frame back */
@@ -2828,6 +2831,15 @@ static int on_own_box(uint16_t addr)
     if (r.x) { r.x = 0; cyc_mod_set_regs(&r); }
     return 0;
 }
+/* the MM2 kind in an object slot, or none */
+static const Mm2Kind *mm2_kind_at(int slot)
+{
+    const int stage = s_built ? stage_now() : -1;
+    if (stage < 0 || slot < FIRST_SLOT || slot > LAST_SLOT || !R(O_TYPE + slot)) return NULL;
+    for (int i = 0; i < s_st[stage].nkinds; ++i)
+        if (k_types[i] == R(O_TYPE + slot)) return kind_of(stage, i)->game == 2 ? kind_of(stage, i) : NULL;
+    return NULL;
+}
 /* 38:8F96 for the things that are solid and can be shot (class 9: MM3's junk block and Surprise Box). 1 = done here, the handler's RTS.
  * - The shots' pass comes before his: a shot that hit this frame has left its byte in the inbox, and MM6 writes "he touches it" ($20 / $40)
  *   over it. Nothing thrown while he stood against the block did anything (issue 90). The byte stays, he is only pushed out.
@@ -2885,6 +2897,10 @@ static int on_platform(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     if (r.y >= 1 && r.y <= LAST_SLOT && R(O_CLASS + r.y) == CLS_DEFLECT) return 1;   /* no contact */
+    if (r.y >= FIRST_SLOT && r.y <= LAST_SLOT && (R(O_AUX + r.y) >> mm6_coop_seat() & 1)) {
+        const Mm2Kind *kd = mm2_kind_at(r.y);
+        if (kd && kd->type >= 0x53 && kd->type <= 0x55) return 1;   /* MM2's block that appeared around him (mm6_enemies_heat.c) */
+    }
     if (junk_contact(r.y)) return 1;
     if (r.y >= 1 && r.y <= LAST_SLOT && mm6x_is_x9(stage_now()) && en_slot_kind(r.y) >= 0 && mm6_en9x_lands((unsigned)en_slot_kind(r.y))) {
         /* MM9 lands him whenever his feet were over it a frame ago ($800B8794), by however little; MM6 pushes him off its edge when that is less than he
@@ -2934,6 +2950,31 @@ static int mm3_out_of_reach(int stage, int s)
     }
     return 0;
 }
+/* MM2's chicken: its own touch box ($D4E4 / $D584, 14 x 24 px from his middle to its own), not MM6's 16 x 28: a player who
+ * stands still for it is cleared by a few px (issue 78) */
+static int mm2_out_of_reach(int s)
+{
+    const Mm2Kind *kd = mm2_kind_at(s);
+    if (!kd || kd->type != 0x1F) return 0;
+    int x, y; en_player_pos(&x, &y);
+    return abs(x - px(en_get_x(s))) >= 14 || abs(y - px(en_get_y(s))) >= (R(O_HITBOX) == 3 ? 16 : 24);
+}
+/* 38:8FE9, a shot (slot $8F) touches the object Y, A = that one's class: a plain or charged buster shot on an enemy of MM2 that the
+ * buster does nothing to, but other weapons do, meets a shield there, as in MM2 ($2D and back it flies; issue 79). */
+static int on_meets(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated()) return 0;
+    CycModRegs r; cyc_mod_regs(&r);
+    const int s = R(0x8F), v = s >= 1 && s <= 7 ? R(O_CLASS + s) : 0;
+    if ((v >> 4) != 1 || v == 0x14 || (r.a >> 4) != 1 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
+    const Mm2Kind *kd = mm2_kind_at(r.y);
+    if (!kd || kd->type != 0x46) return 0;                    /* the Springer; what no weapon hurts has class 6 */
+    r.a = (uint8_t)(0x60 | (r.a & 0x0F));
+    cyc_mod_set_regs(&r);
+    if (s_trace) fprintf(stderr, "[enemies] shot $%02X bounces off $%02X\n", v, kd->type);
+    return 0;
+}
 /* 38:8F80, the player's hurt handler (38:8F72) after `AND #$0F` left the
  * contact damage in $04 (Y = the object's slot): MM6 keeps damage in the
  * class's low nibble, so kinds with more (MM2 Force Beam, MM4 $CF spike mine:
@@ -2946,7 +2987,7 @@ static int on_hurt(uint16_t addr)
     int stage = s_built ? stage_now() : -1;
     if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
-    if (mm3_out_of_reach(stage, r.y)) return 1;
+    if (mm3_out_of_reach(stage, r.y) || mm2_out_of_reach(r.y)) return 1;
     if (mm6x_is_x9(stage) && en_slot_kind(r.y) >= 0 && mm6_en9x_no_hurt((unsigned)en_slot_kind(r.y))) return 1;   /* [MM9] (0 damage alone would still throw him back) */
     uint8_t type = R(O_TYPE + r.y);
     if (s_trace) fprintf(stderr, "[enemies] frame %u slot %d type $%02X at %d,%d hurts him: class $%02X box $%02X\n", (unsigned)cyc_ring_frame, r.y, type, px(en_get_x(r.y)), px(en_get_y(r.y)), R(O_CLASS + r.y), R(O_HITBOX + r.y));
@@ -2993,6 +3034,7 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.own-box", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.backdrop", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.shield", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.meets", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.ai", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.chr", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.room", on);
@@ -3040,7 +3082,7 @@ static int on_hflip_part(uint16_t addr)
 
 void mm6_enemies_register(void)
 {
-    s_trace = getenv("MM6_ENEMY_TRACE") != NULL;
+    s_trace = getenv("MM6_ENEMY_TRACE") ? getenv("MM6_ENEMY_TRACE")[0] == '2' ? 2 : 1 : 0;
     s_idle4 = getenv("MM6_MM4_IDLE") != NULL;
     s_idle5 = getenv("MM6_MM5_IDLE") != NULL;
     s_idle1 = getenv("MM6_MM1_IDLE") != NULL;
@@ -3056,6 +3098,7 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.oneway", 0x8F96, on_platform);
     nes_mod_register_function_entry_plugin("mm6.enemy.hurt", 0x8F80, on_hurt);
     nes_mod_register_function_entry_plugin("mm6.enemy.shield", 0x90BC, on_shield);
+    nes_mod_register_function_entry_plugin("mm6.enemy.meets", 0x8FE9, on_meets);
     nes_mod_register_function_entry_plugin("mm6.enemy.wait1", 0xC5F6, on_wait);
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9", 0xE1E1, on_sprites9);
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9-dma", 0xC02E, on_dma9);

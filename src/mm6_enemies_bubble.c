@@ -252,12 +252,14 @@ static void ai_anko_mouth(Obj *o)
     o->timer--;
 }
 
-/* $10 eye / teeth: anims 1-3 then 4 held, every 112 frames; immune to the buster. */
+/* $10 eye / teeth, and the box of the whole body: anims 1-3 then 4 held, every 112 frames; every weapon of MM2 does 0 to
+ * it, and such a shot bounces off (issue 81). */
 static void ai_anko_part(Obj *o)
 {
     int id = R(O_INDEX + o->slot);
     if (gone(id)) { o->fate = 2; return; }
-    if (en_take_hits(o) == 2) { set_gone(id); return; }
+    en_shield(o);
+    W(O_INBOX + o->slot, 0);
     if (o->timer == 0) { o->aux = 0; o->timer = 112; }
     o->timer--;
     en_hold(o, o->aux < 27 ? 1 + o->aux / 9 : 4);
