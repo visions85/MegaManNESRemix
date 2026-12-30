@@ -177,7 +177,7 @@ public class GameActivity extends SDLActivity {
         f.delete();
     }
 
-    // ---- the network (mm6_android.c, for mm6_update.c) ----
+    // ---- the network (mm6_android.c, for mm6_update.c and mm6_bug_post.c) ----
 
     /** Called on a thread of the program that may wait: what an https address answers, at most 64 KB of it, or null. */
     public String fetch(String url) {
@@ -196,6 +196,40 @@ public class GameActivity extends SDLActivity {
             return out.toString("UTF-8");
         } catch (Exception e) {                               // no network, mostly
             Log.i(TAG, "no answer from " + url + ": " + e);
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** Called on a thread of the program that may wait: posts a ZIP. "200 " and the answer's first line, or null without an answer. */
+    public String post(String url, String zip) {
+        HttpURLConnection c = null;
+        try {
+            File from = new File(zip);
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(from.length());
+            c.setRequestProperty("Content-Type", "application/zip");
+            c.setRequestProperty("User-Agent", TAG);          // Android's own names the phone
+            try (InputStream in = new FileInputStream(from); OutputStream out = c.getOutputStream()) {
+                byte[] b = new byte[1 << 16];
+                for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            }
+            int status = c.getResponseCode();
+            if (status != 200) return String.valueOf(status);
+            byte[] text = new byte[100];
+            int all = 0;
+            try (InputStream in = c.getInputStream()) {
+                for (int n; all < text.length && (n = in.read(text, all, text.length - all)) > 0; ) all += n;
+            }
+            return status + " " + new String(text, 0, all, "UTF-8").trim();
+        } catch (Exception e) {                               // no network, mostly
+            Log.i(TAG, "nothing sent to " + url + ": " + e);
             return null;
         } finally {
             if (c != null) c.disconnect();

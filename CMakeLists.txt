@@ -72,7 +72,7 @@ endif()
 nesrecomp_add_cycle_game(MegaManNESRemix ROM "${NESRECOMP_ROM}"
     GAME_CONFIG "${CMAKE_SOURCE_DIR}/game.toml" SEED_FILE "${CMAKE_SOURCE_DIR}/cyc_seeds_usa.txt" GAME_ID "mega-man-6-usa"
     PLAYERS 2 GAME_BUTTONS 15 REGION NTSC BOXART "${CMAKE_SOURCE_DIR}/boxart.tga" WIDESCREEN
-    HOST_EXTRAS "${CMAKE_SOURCE_DIR}/src/mm6_host.c" "${CMAKE_SOURCE_DIR}/src/mm6_files.c" "${CMAKE_SOURCE_DIR}/src/mm6_update.c" "${CMAKE_SOURCE_DIR}/src/mm6_net.c" "${CMAKE_SOURCE_DIR}/src/mm6_proto.c"
+    HOST_EXTRAS "${CMAKE_SOURCE_DIR}/src/mm6_host.c" "${CMAKE_SOURCE_DIR}/src/mm6_files.c" "${CMAKE_SOURCE_DIR}/src/mm6_update.c" "${CMAKE_SOURCE_DIR}/src/mm6_bug_post.c" "${CMAKE_SOURCE_DIR}/src/mm6_net.c" "${CMAKE_SOURCE_DIR}/src/mm6_proto.c"
         "${CMAKE_SOURCE_DIR}/src/mm6_enemies5x.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_dark.c"   # [D5a] MM5 castle kinds, boss base, Dark Man 1 / 2
         "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_d5b.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_dark3.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_dark4.c" "${CMAKE_SOURCE_DIR}/src/mm6_set5_crusher.c"   # [D5b] Dark Man 3 / 4, the scene, the crusher
         "${CMAKE_SOURCE_DIR}/src/mm6_set5w.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_ad.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_pets.c" "${CMAKE_SOURCE_DIR}/src/mm6_boss5w_circ.c"   # [W5a] Wily 1 / 2: Big Pets, Circring Q9, $AD, set pieces

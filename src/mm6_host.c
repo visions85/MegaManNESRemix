@@ -19,6 +19,7 @@
 #include "mm6_crossover.h"
 #include "mm6_files.h"
 #include "mm6_update.h"
+#include "mm6_bug_post.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
 #include "mm6_wname.h"
@@ -619,7 +620,7 @@ const CycHostExtras *cyc_host_extras(void) {
     static const CycHostExtras extras={.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=mm6_files_find,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
-        .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,
+        .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,.post_bug_report=mm6_bug_post,
 #ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
         .menu_netplay_value_allowed=menu_netplay_allowed,
 #endif

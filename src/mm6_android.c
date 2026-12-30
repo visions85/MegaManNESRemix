@@ -106,6 +106,35 @@ bool mm6_android_fetch(const char *url, char *out, size_t cap)
     return got;
 }
 
+/* GameActivity.post() returns "200 the answer's text" (mm6_bug_post.c). */
+int mm6_android_post(const char *url, const char *zip, char *out, size_t cap)
+{
+    JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+    jobject activity = (jobject)SDL_AndroidGetActivity();
+    if (!env || !activity) return -1;
+    int status = 0;
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    jmethodID id = (*env)->GetMethodID(env, cls, "post", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
+    jstring where = (*env)->NewStringUTF(env, url), file = (*env)->NewStringUTF(env, zip);
+    jstring text = id && where && file ? (jstring)(*env)->CallObjectMethod(env, activity, id, where, file) : NULL;
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionDescribe(env); (*env)->ExceptionClear(env); text = NULL; }
+    if (text) {
+        const char *s = (*env)->GetStringUTFChars(env, text, NULL);
+        if (s) {
+            char *rest;
+            status = (int)strtol(s, &rest, 10);
+            snprintf(out, cap, "%s", *rest == ' ' ? rest + 1 : rest);
+            (*env)->ReleaseStringUTFChars(env, text, s);
+        }
+        (*env)->DeleteLocalRef(env, text);
+    }
+    if (where) (*env)->DeleteLocalRef(env, where);
+    if (file) (*env)->DeleteLocalRef(env, file);
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return status;
+}
+
 /* ---- the start -------------------------------------------------------------------------------------------------------------------- */
 /* exit() anywhere in the program: at once. Android's own drawing threads still run in this process, and the C library's clean-up of what they
  * use crashes them. The program's handlers are registered later than this one and have run by now. */

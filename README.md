@@ -216,6 +216,18 @@ The launcher says why when you pick it:
 If that doesn't help, open an [issue](https://github.com/visions85/MegaManNESRemix/issues) with a picture of the launcher's message, the
 exact size of the file or a list of what is in the folder, and where the version is from. Please don't attach the game itself.
 
+## Found a bug?
+
+Press **F9** in the game (Back + Y on a controller, or the menu's System > **Report a bug**), write what went wrong and choose **Send report**.
+With your text go a picture of that moment, save states of the last two minutes, what you pressed in them, and your settings. With those I can
+play your bug back. Your account's name is taken out of the folder names first. The game's own files are never sent.
+
+No report is sent unless you do that. To keep a report for yourself, take away the tick at **Send it to the developer**. Either way it is in the
+folder `bug-reports` beside the game. Without a connection it is sent the next time you play.
+
+When it has arrived, the game shows its number. If you open an [issue](https://github.com/visions85/MegaManNESRemix/issues) too, put the number
+in it.
+
 ## Building it yourself
 
 It takes a few commands.

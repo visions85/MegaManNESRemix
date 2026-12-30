@@ -9,4 +9,6 @@ bool mm6_android_keep(const char *path, const char *place, const char *name, cha
 void mm6_android_clean(void);   /* deletes the picker's copy, if it was not kept */
 /* What an https address answers, as text (its start, if CAP is too small). Waits for the network: not for the program's own thread. False: no answer. */
 bool mm6_android_fetch(const char *url, char *out, size_t cap);
+/* Posts a ZIP to an https address: the status with the start of the answer's text in OUT, 0 without an answer. Waits, as above. */
+int mm6_android_post(const char *url, const char *zip, char *out, size_t cap);
 #endif

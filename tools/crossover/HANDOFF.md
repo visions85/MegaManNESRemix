@@ -2620,3 +2620,9 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   Seen, with the build before beside it: Air, Dive and Ring Man, Proto Man, Bass, player 1 of two. Not run: the weapon wheel (the same `equip`).
 - **The save screen counts every game's bosses** (`slot_line` in `mm6_save.c`; issue 104, a suggestion): it said "of 46" and left out MM7, MM9 and MM10. The same rule as the rematch room (`mm6_hub_total`): 70 with all
   files, 54 with MM7's alone, and Fake Man, Enker, Punk and Ballade are added once beaten. The save file is unchanged. MM7's and MM10's wins are every character's, as on the select's pages.
+
+## Bug reports go to the maker's server (2026-12-30)
+- User: "can we have the bug report command upload the report to my server automatically". F9's box has a tick, "Send it to the developer", on by default. `src/mm6_bug_post.c` (address, curl or Java), engine
+  `cyc_bug_upload.cpp` (thread, another try at the next start) and `cyc_bug_pack.cpp` (ZIP without the player's name), recomp-ui `launcher_cover_send_curl`. The server's own source is not in this repository.
+- **A recording's header holds full paths** (`SESSION`, `OPTION`), and so does `config.ini`: Windows account names are often real names. Whoever adds a path to a report has to look at `clean()` in `cyc_bug_pack.cpp`.
+- A report replays only with the mods the window had: a test that gives the window an empty `--mods-root` makes states the replay tool refuses ("mod state 'mm6.controls' is incompatible"). No fault of the report.
