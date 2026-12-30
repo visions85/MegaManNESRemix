@@ -304,7 +304,7 @@ static void panel_scene(uint32_t *out,int seat){
             int a=cyc_render_line_bg_table(y)+s_frame.tiles[seat][sy/8][cell]*16+(sy&7);
             value=((cyc_render_chr((uint16_t)a)>>bit)&1)|(((cyc_render_chr((uint16_t)(a+8))>>bit)&1)<<1);
         }
-        out[at]=cyc_render_color(value?s_frame.palettes[seat][sy/8][cell]*4+value:0);s_opaque[at]=(uint8_t)(value!=0);
+        out[at]=mm6_world_color(left+x,value?s_frame.palettes[seat][sy/8][cell]*4+value:0);s_opaque[at]=(uint8_t)(value!=0);
     }
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,256,origin,&s_frame.body,s_behind);
@@ -325,7 +325,7 @@ static void panel_scene(uint32_t *out,int seat){
 static int s_paneled;                                          /* the picture is the two players' halves: each has its own wheel */
 static int panels(uint32_t *out,int width,int height){
     int mode=mm6_coop_view_mode();if(!mode || !s_frame.panels || width<256 || height!=240)return 0;
-    s_paneled=1;
+    s_paneled=1;mm6_world_colors();
     if(mode==1){
         panel_scene(s_panel[0],0);panel_scene(s_panel[1],1);int half=width/2;
         for(int y=0;y<240;y++)for(int x=0;x<width;x++){

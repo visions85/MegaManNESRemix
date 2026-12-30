@@ -1217,6 +1217,37 @@ static void show_tiles(const Obj *o)
     }
 }
 
+/* The list the wide picture and the second player's are made from (mm6_sprites.c, mm6_coop.c) can hold two objects that are never together
+ * in the console's picture, with other tiles under the same id (Napalm Man's Yudons, issue 85): the 16 bytes of the tile of slot's frame
+ * at x, y from the object, where CHR-RAM now holds another one; NULL: it holds the right one. */
+const uint8_t *mm6_enemies_tile(int slot, int tile, int x, int y)
+{
+    const int stage = s_built && slot >= FIRST_SLOT && slot <= LAST_SLOT ? stage_now() : -1, g = stage < 0 ? 0 : game_of(stage);
+    const int local = g == 4 || g == 5 ? s_local_of_type[R(O_TYPE + slot)] : -1;
+    const uint8_t *rom = g == 5 ? s_mm5 : s_mm4;
+    if (local < 0 || local >= s_st[stage].nkinds || !rom || R(O_SPRBANK + slot) != (uint8_t)KIND_ALIAS(stage, local)) return NULL;
+    const StageSprites *st = &s_st[stage];
+    const Mm2Kind *kd = kind_of(stage, local);
+    if (kd->game != g) return NULL;
+    const uint16_t p = (uint16_t)(R(O_ANIM_HI + slot) << 8 | R(O_ANIM_LO + slot));
+    int a = 0;
+    while (a < kd->frames && st->fs_ptr[st->fs_base[local] + a] != p) ++a;
+    size_t len = 0;
+    const uint8_t *chr = cyc_chr_ram(&len), *src = NULL;
+    if (a == kd->frames || !chr || len < 0x2000) return NULL;
+    const Mm2Frame *fr = FRAME(kd->frame + a);
+    for (unsigned i = 0; i < fr->n; ++i) {
+        const unsigned sp = fr->spr + i;
+        const Mm2Spr *q = SPR(sp);
+        if (q->chr != tile) continue;
+        if (sp < MM4_SPR0 || (sp >= NS_STATIC && sp < MM6_EN4X_SBASE)) return NULL;
+        const int here = q->y == y && (q->x == x || -8 - q->x == x);
+        if (!src || here) src = rom + (sp >= MM6_EN5X_SBASE ? mm6_en5x_spr_off(sp) : sp >= MM6_EN4X_SBASE ? mm6_en4x_spr_off(sp) : k_mm4_spr_off[sp - MM4_SPR0]);
+        if (here) break;
+    }
+    return src && memcmp(chr + 0x1000 + tile * 16, src, 16) ? src : NULL;
+}
+
 /* [S1] MM1 Wily rooms that need more than 96 sprite tiles (mm6_enemies1x.c: the refight Robot Masters): the
  * frame's tiles written again where CHR-RAM holds another tile (MM1's palette 0 / 1 pixel order as load_room) */
 static void show_tiles1(const Obj *o)
@@ -1327,7 +1358,8 @@ static void store(Obj *o)
     W(O_PHASE + s, o->phase); W(O_TIMER + s, o->timer); W(O_AUX + s, o->aux); W(O_HP + s, o->hp);
     W(O_CLASS + s, o->cls); W(O_HITBOX + s, o->hitbox);
     if (o->fs >= 0) set_frameset(s, o->stage, o->fs);
-    if (o->fs >= 0 && (o->kd->game == 4 || o->kd->game == 5)) show_tiles(o);
+    const int from = px(o->x) - CAM_X;                       /* (one beside the console's picture leaves CHR-RAM to those in it) */
+    if (o->fs >= 0 && (o->kd->game == 4 || o->kd->game == 5) && from > -48 && from < 304) show_tiles(o);
     if (o->fs >= 0 && o->kd->game == 3 && mm6x_is_mm3x(o->stage)) show_tiles3(o);   /* [W3b] */
     if (o->fs >= 0 && o->kd->game == 1 && mm6x_is_wily1(o->stage)) show_tiles1(o);   /* [S1] */
     int empty = o->fs >= 0 && s_st[o->stage].fs_empty[o->fs];
@@ -2931,6 +2963,26 @@ static int on_meets(uint16_t addr)
     if (s_trace) fprintf(stderr, "[enemies] shot $%02X bounces off $%02X\n", v, kd->type);
     return 0;
 }
+/* 38:8737, Mega Man has moved by $ED.$EB / $EE.$EC and MM6 now looks for walls, then for floors. MM5 looks for the floor first, where
+ * he was before the step to the side: who falls past an opening while he pushes into it lands on its floor. MM6 finds that floor's edge
+ * in front of his feet first and pushes him out again, into the spikes of Napalm Man's drop (issue 85). So he lands here. */
+static int on_step(uint16_t addr)
+{
+    (void)addr;
+    const int stage = s_built && !cyc_mod_isolated() ? stage_now() : -1;
+    const int fall = (int16_t)(R(0xEE) << 8 | R(0xEC)), side = (int16_t)(R(0xED) << 8 | R(0xEB));
+    if (!mm6x_is_game(stage, 5) || fall <= 0 || !side || R(O_YPAGE) || en5_flipped() || mm6_tall_on()) return 0;
+    const int x = px(en_get_x(0)), x0 = px(en_get_x(0) - side), y = R(O_Y), top = (y + 12) & ~15;
+    const int y0 = ((y << 8 | R(O_YSUB)) - fall) >> 8;
+    if (y0 + 12 >= top || top >= 240) return 0;
+    int was = 0, is = 0;
+    for (int d = -7; d <= 7; d += 14) {
+        was |= mm6_crossover_mm2_tile(stage, x0 + d, top) == 1 && mm6_crossover_mm2_tile(stage, x0 + d, top - 1) != 1;
+        is |= mm6_crossover_mm2_tile(stage, x + d, top) == 1;
+    }
+    if (was && is) W(O_Y, (uint8_t)(top - 12));
+    return 0;
+}
 /* 38:8F80, the player's hurt handler (38:8F72) after `AND #$0F` left the
  * contact damage in $04 (Y = the object's slot): MM6 keeps damage in the
  * class's low nibble, so kinds with more (MM2 Force Beam, MM4 $CF spike mine:
@@ -2991,6 +3043,7 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.backdrop", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.shield", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.meets", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.step", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.ai", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.chr", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.room", on);
@@ -3055,6 +3108,7 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.hurt", 0x8F80, on_hurt);
     nes_mod_register_function_entry_plugin("mm6.enemy.shield", 0x90BC, on_shield);
     nes_mod_register_function_entry_plugin("mm6.enemy.meets", 0x8FE9, on_meets);
+    nes_mod_register_function_entry_plugin("mm6.enemy.step", 0x8737, on_step);
     nes_mod_register_function_entry_plugin("mm6.enemy.wait1", 0xC5F6, on_wait);
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9", 0xE1E1, on_sprites9);
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9-dma", 0xC02E, on_dma9);

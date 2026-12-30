@@ -510,13 +510,15 @@ def mm5_data():
                     continue
                 users = {}                        # tile -> {(owner, anim or None for small)}
                 ri = len(need) - 1
-                count = {x: sum(1 for o in objs if o[3] == x and rooms[ri][0] <= o[0] <= rooms[ri][1]) for x in rk}
+                def apart(x):                     # never two of them in one picture (Napalm Man's Yudons, issue 85)
+                    at = sorted(o[0] * 256 + o[1] for o in objs if o[3] == x and rooms[ri][0] <= o[0] <= rooms[ri][1])
+                    return all(b - a >= 288 for a, b in zip(at, at[1:]))
                 for x in rk:
-                    fw = FRAMEWISE if x == btype or count[x] <= 1 else 1 << 16   # frame by frame: one object only
+                    fw = FRAMEWISE if x == btype or apart(x) else 1 << 16   # frame by frame: one object only
                     for an, fr in anims[x]:
                         ts = {sp["tile"] - MM5_HDR for _, spr in fr for sp in spr}
                         for fi, (_, spr) in enumerate(fr):
-                            # an anim of more than FRAMEWISE tiles of a type placed once in the room
+                            # an anim of more than FRAMEWISE tiles of a type with one in the picture at most
                             # (big bodies: Star's crawling cannon, the missile heavy) shares ids frame by frame
                             key = (x, owner[x][an], None if len(ts) <= SMALL else (an, fi) if len(ts) > fw else an)
                             for t in {sp["tile"] - MM5_HDR for sp in spr}:

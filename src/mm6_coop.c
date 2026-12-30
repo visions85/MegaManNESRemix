@@ -1006,6 +1006,7 @@ static void parts(int slot,int end,int camera,const uint8_t *patterns){
         const int rule=mm6x_sprite_rule(slot,R(0x203+offset),top);if(rule==MM6X_SPRITE_HIDDEN)continue;
         Part *p=&C.build.parts[C.build.count++];p->x=(int16_t)(camera+R(0x203+offset));p->y=(int16_t)top;
         p->owner=(uint8_t)slot;p->attr=R(0x202+offset);if(rule==MM6X_SPRITE_BEHIND)p->attr|=32;int tile=R(0x201+offset);const uint8_t *own=mm6_water_tile(slot,tile);
+        if(!own)own=mm6_enemies_tile(slot,tile,(int8_t)(R(0x203+offset)-(uint8_t)(R(0x486+slot)-R(0xF7))),(int8_t)(R(0x200+offset)-R(0x4CB+slot)));
         for(int i=0;i<4;i++)p->colors[i]=R(0x370+(p->attr&3)*4+i)&63;
         for(int y=0;y<8;y++){
             int row=(p->attr&128)?7-y:y,address=0x1000+tile*16+row;

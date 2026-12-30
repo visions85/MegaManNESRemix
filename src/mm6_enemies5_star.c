@@ -486,7 +486,8 @@ static void roller(Obj *o)
     if (!o->phase) { en_face_player(o); o->phase = 1; }
     o->cls = 0x10 | 6;
     o->hitbox = (uint8_t)en_hitbox(30, 12);
-    en_anim(o, 0x7E, frame_ctr(), 1);
+    en_anim(o, 0x7E, o->timer, 1);                        /* its own count: Napalm Man's stage has no tick (issue 85) */
+    o->timer = (o->timer + 1) % (tick_of(o, 0x7E) * en_anim_frames(o, 0x7E));
     o->vx = o->right ? 0x200 : -0x200;
     if (en_walk4(o, 6, k_ys, 2)) {
         int a = aim16(o);
