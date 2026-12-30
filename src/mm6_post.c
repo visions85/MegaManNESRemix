@@ -110,6 +110,14 @@ static void draw_mm3(void)
         const uint8_t *p = m3_chr1k(s < 2 ? (banks[s] & 0xFE) : banks[s]);
         for (unsigned i = 0; i < n; ++i) cyc_mod_chr_poke((uint16_t)(at + i), p[i]);
     }
+    /* the letters $0A-$23: colour 3, black in the box's palette and blue in its edge's, becomes 0, black in both: the
+     * third line shares its attribute cells with the edge, which needs its own palette (issue 121: a black bar below it) */
+    for (unsigned t = 0x0A; t <= 0x23; ++t)
+        for (unsigned y = 0; y < 8; ++y) {
+            const uint8_t *q = m3_chr1k(banks[0] & 0xFE) + t * 16 + y;
+            const uint8_t both = q[0] & q[8];
+            cyc_mod_chr_poke((uint16_t)(t * 16 + y), q[0] & ~both); cyc_mod_chr_poke((uint16_t)(t * 16 + y + 8), q[8] & ~both);
+        }
     static const uint8_t off[4] = {0x00, 0x02, 0x08, 0x0A};
     for (unsigned c = 0; c < 64; ++c) {                             /* layout 2: metatile_to_chr_tiles */
         unsigned mt = A3_META + (unsigned)m3(0x13, A3_LAYOUT + 2 * 64 + c) * 4;
@@ -283,6 +291,14 @@ static void text(unsigned row, unsigned col, const char *s)
         nt(row, col, t);
     }
 }
+/* MM5's box has three rows inside (22-24), for one line; three lines need five: its top goes a row up, its bottom a row
+ * down, and row 24's sides fill in (issue 109: the first and last line stood on the pipes) */
+static void mm5_box(void)
+{
+    static const uint8_t k_move[6][2] = {{19, 20}, {20, 21}, {21, 24}, {27, 26}, {26, 25}, {25, 24}};   /* to, from */
+    for (unsigned i = 0; i < 6; ++i)
+        for (unsigned c = 0; c < 32; ++c) nt(k_move[i][0], c, nt_get(k_move[i][1], c));
+}
 static void lines(void)
 {
     switch (S.game) {
@@ -291,16 +307,9 @@ static void lines(void)
         text(16, 12, "CONTINUE"); text(18, 12, "RETRY STAGE"); text(20, 12, "SAVE AND QUIT"); break;
     case 2: text(12, 10, "CONTINUE"); text(14, 10, "RETRY STAGE"); text(16, 10, "SAVE AND QUIT"); break;
     case 3:                                                         /* a row up, a column left: three in its box */
-        text(22, 9, "CONTINUE"); text(24, 9, "RETRY STAGE"); text(26, 9, "SAVE AND QUIT");
-        for (unsigned b = 2; b < 6; ++b) {                          /* row 26: the palette of row 24 (not the box edge's) */
-            size_t len = 0;
-            const uint8_t *ci = cyc_ppu_ciram(&len);
-            if (!ci || len < 0x400) break;
-            const uint8_t a = ci[0x3C0 + 6 * 8 + b];
-            ppu((uint16_t)(0x23C0 + 6 * 8 + b), (uint8_t)((a & 0x0F) | (a & 0x0F) << 4));
-        }
-        break;
-    case 4: case 5: text(21, 11, "CONTINUE"); text(23, 11, "RETRY STAGE"); text(25, 11, "SAVE AND QUIT"); break;   /* (one row up) */
+        text(22, 9, "CONTINUE"); text(24, 9, "RETRY STAGE"); text(26, 9, "SAVE AND QUIT"); break;
+    case 5: mm5_box();                                              /* fall through */
+    case 4: text(21, 11, "CONTINUE"); text(23, 11, "RETRY STAGE"); text(25, 11, "SAVE AND QUIT"); break;   /* (one row up) */
     default: break;
     }
 }

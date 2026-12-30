@@ -2626,3 +2626,13 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   `cyc_bug_upload.cpp` (thread, another try at the next start) and `cyc_bug_pack.cpp` (ZIP without the player's name), recomp-ui `launcher_cover_send_curl`. The server's own source is not in this repository.
 - **A recording's header holds full paths** (`SESSION`, `OPTION`), and so does `config.ini`: Windows account names are often real names. Whoever adds a path to a report has to look at `clean()` in `cyc_bug_pack.cpp`.
 - A report replays only with the mods the window had: a test that gives the window an empty `--mods-root` makes states the replay tool refuses ("mod state 'mm6.controls' is incompatible"). No fault of the report.
+
+## Issues 109 and 121: the after-stage screen, and Ring Man's yellow bridges again (2026-12-30)
+- **MM5's look (109)**: its box has three rows inside, for one line; CONTINUE and SAVE AND QUIT stood on the pipes. `mm5_box` (`mm6_post.c`) moves the top a row up and the bottom a row down. The GAME OVER after
+  SAVE AND QUIT has one line and keeps MM5's own box.
+- **MM3's look (121)**: row 26 had been given the letters' palette, and row 27, the box's lower edge, is in the same attribute cells: its blue turned black for 128 px. The attributes stay now; the letters'
+  colour 3 (black in their palette, blue in the edge's) is made 0, black in both.
+- Seen: all nine looks against the build before (only these two differ, and only there), widescreen and 4:3, the cursor on each row, SAVE AND QUIT with MM3's, MM4's and MM5's GAME OVER, and MM3's and MM5's after a won boss.
+- **Ring Man's yellow bridges (104): no fault found, nothing changed.** Compared with MM4's own port, which reaches the checkpoint with `POKE 001F 01`, `0133 02`, `0134 00`, `0030 07` in the stage: they stand
+  still there too, vanish from the far end as he lands and come back. From landing to falling on the lower one of screen 14 (x 122 / 160 / 198): MM4 52 / 35 / 15 frames; here 17 at x 198 (an enemy pushed him in
+  the other two). Tried: all eight past the checkpoint at three places each, both pictures, on foot from the checkpoint, after a death, Proto Man and Bass. Not run: two players, the whole stage from its start.
