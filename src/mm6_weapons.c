@@ -907,8 +907,12 @@ static int mm2_deflect(int s, int k, const Shot *o)
             int m = mm6_enemies_mm4_type(t);
             if (m < 0 || mm6_weapons_mm4_damage(m, o->shot) != 0) return 0;
         } else if (k <= 8) {
-            int m = mm6_enemies_mm2_type(t);
-            if (m < 0 || mm6_weapons_mm2_damage(m, -1, o->shot) != 0) return 0;   /* 8FDF hits it normally */
+            int m = mm6_enemies_mm2_type(t), d = m < 0 ? -1 : mm6_weapons_mm2_damage(m, -1, o->shot);
+            if (d) {                                            /* 8FDF hits it normally */
+                /* (8FDF lets a shot go on when its nibble > hp + 1: one that this enemy lives through is used up; not Atomic, its nibble is the charge) */
+                if (k != 1 && mm6_enemies_mm2_shakes(t, d)) W(O_CLASS + s, 0xE1);
+                return 0;
+            }
         } else {                                                /* MM3: 0 = tink; $58 (freeze) is Spark's */
             int rt = mm6_boss3w_routine(t);                     /* [D3] an MM3 endgame boss: its live routine */
             if (rt >= 0) { if (k > 16 || b3w_row(2 + k - 9, rt) != 0) return 0; }   /* (b3w tables 2-9: Needle-Shadow) */

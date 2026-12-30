@@ -42,6 +42,7 @@ void mm6_enemies_boss_probe(int stage, int *x, int *y);    /* MM3 boss: floor pr
 /* MM2 type of the C-driven MM2 enemy in object slot `slot` (not the stage's
  * Robot Master), -1 otherwise. */
 int mm6_enemies_mm2_type(int slot);
+int mm6_enemies_mm2_shakes(int slot, int damage);   /* it lives through this hit of an MM2 weapon and loses no hp */
 int mm6_enemies_mm2_kind_type(int slot);   /* [A] fortress boss kinds too (mm6_boss2w.c b2w_slot_boss) */
 int mm6_enemies_mm3_kind_type(int slot);   /* [D3] MM3 type of the slot's kind (children, bosses too), -1 = none */
 int mm6_enemies_mm3_type(int slot);   /* MM3 global enemy id in that slot, -1 = none (bosses excluded) */

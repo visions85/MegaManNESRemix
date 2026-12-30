@@ -415,35 +415,8 @@ static int same_frame(const Mm2Frame *a, const Mm2Frame *b)
     }
     return 1;
 }
-/* Crossover balance (not from the games): MM1 and MM2 have more enemies that die to one plain
- * shot than MM3-MM5 (about 50% against 30%), so the full charge rarely mattered there. These
- * kinds take this many plain buster shots instead (a full charge still kills them in one).
- * MM2: the kind's hp (its MM2 weapons keep MM2's hit counts); MM1: the buster's damage
- * ceil(20 / hits), so MM1's weapons keep their table damage. Fodder (Bunby Heli, Telly,
- * Batton, Mets, swarms, Petit Goblins) stays at one shot. */
-static const struct { uint8_t game, type, hits; } k_buster_hits[] = {
-    {1, 0x0A, 2},                                                  /* Mambu */
-    {1, 0x0B, 2}, {1, 0x17, 2}, {1, 0x22, 2}, {1, 0x23, 2},        /* Blaster (each facing) */
-    {1, 0x07, 2},                                                  /* Pepe */
-    {1, 0x31, 2},                                                  /* Changkey */
-    {1, 0x06, 2}, {1, 0x2A, 2},                                    /* Watcher (closed, open) */
-    {2, 0x0A, 2},                                                  /* Tanishi (shelled) */
-    {2, 0x2A, 2},                                                  /* Pierobot */
-    {2, 0x31, 3},                                                  /* Blocky */
-    {2, 0x38, 2},                                                  /* Pipi */
-};
-static int buster_hits(const Mm2Kind *kd)
-{
-    for (unsigned i = 0; i < sizeof k_buster_hits / sizeof k_buster_hits[0]; ++i)
-        if (k_buster_hits[i].game == kd->game && k_buster_hits[i].type == kd->type) return k_buster_hits[i].hits;
-    return 0;
-}
-/* MM1: the buster's damage to a kind (its dmg1[0], or the balance above) */
-static int buster1(const Mm2Kind *kd)
-{
-    int n = buster_hits(kd);
-    return n && kd->dmg1[0] ? (kd->hp + n - 1) / n : kd->dmg1[0];
-}
+/* MM2: the hits a damage table entry needs (20 hp, damage doubled on Normal) */
+static int hits2(int d) { return (20 + 2 * d - 1) / (2 * d); }
 
 static int build_stage(uint8_t *img, unsigned k)
 {
@@ -465,9 +438,7 @@ static int build_stage(uint8_t *img, unsigned k)
         st->hitbox[local] = (uint8_t)nearest_hitbox(img, kd->hit_w, kd->hit_h);
         if (kd->game >= 3 || kd->game == 1) st->hp[local] = kd->hp >= 0x7F ? 0x7F : kd->hp;   /* MM3-MM5 hp; $7F: cannot be hurt; MM1 20 */
         else {
-            unsigned hits = kd->buster ? (20u + 2u * kd->buster - 1u) / (2u * kd->buster) : 4u;
-            if (kd->buster && buster_hits(kd)) hits = (unsigned)buster_hits(kd);   /* crossover balance */
-            st->hp[local] = (uint8_t)(hits ? hits - 1 : 0);
+            st->hp[local] = (uint8_t)(kd->buster ? hits2(kd->buster) - 1 : 3);   /* MM2: the plain shots it takes, less 1 */
         }
         int dup = -1;                     /* MM4: a kind with the same frames (Ring's bridges) shares them */
         for (int l = 0; l < local && kd->game == 4; ++l)
@@ -1424,7 +1395,7 @@ static void store(Obj *o)
     if (o->fs >= 0 && o->kd->game == 3 && mm6x_is_mm3x(o->stage)) show_tiles3(o);   /* [W3b] */
     if (o->fs >= 0 && o->kd->game == 1 && mm6x_is_wily1(o->stage)) show_tiles1(o);   /* [S1] */
     int empty = o->fs >= 0 && s_st[o->stage].fs_empty[o->fs];
-    uint8_t keep = o->kd->game == 5 ? 0x20 | EN5_STUN : o->kd->game == 1 ? 0x20 | EN1_ACT : 0x20;   /* MM5: the hit stun; MM1: activated */
+    uint8_t keep = o->kd->game == 5 ? 0x20 | EN5_STUN : o->kd->game == 1 ? 0x20 | EN1_ACT : o->kd->game == 2 ? 0x20 | EN2_SHAKEN : 0x20;   /* MM5: the hit stun; MM1: activated; MM2: EN2_SHAKEN */
     /* MM6's drawer (3F:E24B) takes only the low byte of x - camera, with no page check: an
      * object MM3 / MM4 / MM5 keep alive off the screen (en_offscreen's 72 / 48 px margins,
      * e.g. MM3's Pickelman Bull) drew wrapped onto the other side, where shots can't reach it.
@@ -1903,7 +1874,7 @@ int mm6_enemies_shrugs(int s)
     const int stage = stage_now(), local = s >= FIRST_SLOT && s <= LAST_SLOT ? s_local_of_type[R(O_TYPE + s)] : -1;
     if (stage < 0 || local < 0 || R(O_BANK + s) != 0x39 || local >= s_st[stage].nkinds || local == s_st[stage].boss) return 0;
     const Mm2Kind *kd = kind_of(stage, local);
-    if (kd->game == 1) return (s_guards >> s & 1) || !buster1(kd);
+    if (kd->game == 1) return (s_guards >> s & 1) || !kd->dmg1[0];
     return kd->game > 2 && kd->hp >= 0x7F ? 1 : kd->game < 6 && !kd->buster;
 }
 /* [MM9] may the Black Hole Bomb drag the object of slot s in (mm6_weapons.c wpn_drag)? */
@@ -1947,6 +1918,13 @@ int en_offscreen(const Obj *o)
     return y < -over || y >= 0xF8 + over || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
 }
 
+static int shaken2(int s) { return (R(O_FLAGS + s) & EN2_SHAKEN) >> 2; }
+/* does the MM2 enemy in slot s live through a hit of table damage d without losing hp? */
+int mm6_enemies_mm2_shakes(int s, int d)
+{
+    if (d <= 0 || mm6_enemies_mm2_type(s) < 0) return 0;
+    return shaken2(s) < hits2(d) - (s_st[stage_now()].hp[s_local_of_type[R(O_TYPE + s)]] + 1);
+}
 static int take_hits(Obj *o);
 /* Weapon hits from MM6's shots ($056C = weapon << 4 | damage). 1 = hurt, 2 = killed.
  * MM6_ENEMY_TRACE logs each hit: the shot byte and the hp before / after. */
@@ -1998,7 +1976,7 @@ static int take_hits(Obj *o)
          * MM1 weapons: their table (W's mm6_weapons_mm1_damage; the Ice Slasher's is all 0,
          * its freeze is W's); MM6 / MM2-MM5 weapons their damage in buster-shot units (the
          * smallest MM1 weapon damage when the buster does 0; 0 when every entry is 0). */
-        int w = v >> 4, dmg, d1, b1 = buster1(o->kd), unit = b1;   /* (b1: the crossover balance) */
+        int w = v >> 4, dmg, d1, b1 = o->kd->dmg1[0], unit = b1;
         for (int i = 1; i < 7 && !unit; ++i) if (o->kd->dmg1[i] && (!unit || o->kd->dmg1[i] < unit)) unit = o->kd->dmg1[i];
         if (v == 0x14) dmg = 2 * b1;
         else if (w == 1) dmg = b1 * (v & 0x0F);
@@ -2079,8 +2057,14 @@ static int take_hits(Obj *o)
     if (d2 == 0) return 0;                                    /* MM2 weapon that does nothing to it */
     if (d2 > 0) {
         /* MM2: 20 hp, damage doubled on Normal; ours: the buster hits it takes
-         * (hp + 1 of them). As many hits as in MM2, rounded up. */
-        int hits = (20 + 2 * d2 - 1) / (2 * d2), full = s_st[o->stage].hp[o->local] + 1;
+         * (hp + 1 of them). As many hits as in MM2: a weapon weaker than the buster (Quick
+         * Boomerang on a Tanishi) takes no hp with its first ones (counted in EN2_SHAKEN). */
+        int hits = hits2(d2), full = s_st[o->stage].hp[o->local] + 1;
+        if (shaken2(o->slot) < hits - full) {
+            W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) + 0x04);
+            o->flash = 1; SOUND(0x35);
+            return 1;
+        }
         dmg = (full + hits - 1) / hits;
     }
     o->flash = 1; SOUND(0x35);
@@ -2504,6 +2488,7 @@ static void init_obj(int s, int stage, int local)
     int id = R(O_INDEX + s);
     if ((s_keep_hp[stage] >> local & 1) && id < 128 && s_list_hp[id]) W(O_HP + s, s_list_hp[id] - 1);   /* MM2: child hp */
     W(O_CLASS + s, kd->contact ? 0x10 | (kd->contact > 15 ? 15 : kd->contact) : 0);
+    if (kd->game == 2) W(O_FLAGS + s, R(O_FLAGS + s) & ~EN2_SHAKEN);
     if (kd->game == 1 && local != st->boss) {
         /* MM1 (spawn_from_record F:$D9AD): flags 06:$A380 (bit2 shootable, bit1 contact; bit6 facing
          * right), velocity row 06:$A3C6, anim_ctrl 06:$A40C (here O_TIMER), hp 20. A child

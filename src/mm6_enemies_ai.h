@@ -539,6 +539,8 @@ void en1_set_activated(Obj *o, int on);
 /* ---- MM5 set-piece API (see MM6_OBJECT_NOTES.md section 11) ----------------
  * MM5's 8-frame hit stun of ordinary enemies: O_FLAGS bits 2-3 (MM6 ignores them) */
 #define EN5_STUN 0x0C
+/* MM2 kinds: the same O_FLAGS bits 2-3 count the hits that took no hp (mm6_enemies.c take_hits) */
+#define EN2_SHAKEN 0x0C
 /* Phase value the framework reserves on MM5 stages: an enemy Gravity Hold killed (W's
  * mm6_weapons_mm5_gravity_kill) is given it by en_take_hits (which returns 2) and from then on
  * falls up off the screen without its AI being called. AIs never use phase $FF. */

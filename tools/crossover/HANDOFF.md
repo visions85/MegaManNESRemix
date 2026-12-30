@@ -203,18 +203,19 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
 - **Deliberate limits (keep unless the user says otherwise):** the full charge does 3x the buster on every
   game's enemies; Guts Man's downward shake is shown as upward (MM6's mirroring blanks the screen otherwise).
   **Crossover balance (2026-12-10, user's call)** so the charge matters in MM1-MM3 as in MM4/MM5, in
-  `src/mm6_enemies.c`: `k_buster_hits` makes some MM1/MM2 one-shot enemies take 2-3 plain shots (Mambu, Blasters,
-  Pepe, Changkey, Watchers; Tanishi, Pierobot, Blocky 3, Pipi (Petit Goblin too until issue 94); fodder stays 1; MM3 already matched),
-  and MM1-MM3 Robot Masters take 1 per plain shot (`BB`: 28 shots, 10 charged, as MM4/MM5). Weapons unchanged.
+  `src/mm6_enemies.c`: MM1-MM3 Robot Masters take 1 per plain shot (`BB`: 28 shots, 10 charged, as MM4/MM5). Weapons unchanged.
   `MM6_ENEMY_TRACE=1` now also logs every hit (shot byte, hp before/after). Checked: Heat Man 1/3 per plain/charged
-  shot; Pepe, Blasters, Changkey, Tanishi two shots (QA trick: `POKE 056C+slot 11` drops a shot into a slot's
-  inbox). Play-checked 2026-12-10 with `tools/crossover/qa/hit_probe.py`: every listed MM1/MM2 enemy takes
-  its 2 (Blocky 3, one per reassembly) plain shots and dies to one full charge; MM1 bosses 28 plain shots;
+  shot (QA trick: `POKE 056C+slot 11` drops a shot into a slot's
+  inbox). Play-checked 2026-12-10 with `tools/crossover/qa/hit_probe.py`: MM1 bosses 28 plain shots;
   MM3 bosses 28 plain / 10 charged (Needle, Magnet, Gemini, Top, Shadow; Snake / Spark 1 per shot until the
   x $80 respawn dies; Hard's "page-24 respawn loop" was a QA error: the stage has pages 0-23, and
   `--mm2-checkpoint` now refuses a page past the last one instead of hanging on READY). **Fixed then:** MM3 bosses died one shot early (O_HP is
   MM3 hp - 1 for MM6's bar, but the death check was `<= 0`): now `< 0` like MM1/MM4/MM5, and Gemini's
   split `hp >= 14` (MM3: below 15); Gemini now splits after 14 hits, as in MM3.
+  **MM1 / MM2 enemies have their own games' HP again (2026-12-30, user's call; issues 108, 117):** the balance above had also
+  made 13 one-shot kinds take 2-3 plain shots (`k_buster_hits`, removed). MM1: 20 hp less the table's damage; MM2: the hits
+  of Normal (damage doubled). An MM2 weapon weaker than the buster needs MM2's number of hits too: its first ones take no hp
+  (`EN2_SHAKEN`), and the shot is used up (`mm2_deflect` sets its nibble to 1, or a Metal Blade would hit in every frame).
 
 # Done, newest first
 The sections below record finished work: what was built, where, and how it was checked.
