@@ -41,6 +41,7 @@
 typedef struct { char name[MAX_CHARS + 1], next[MAX_CHARS + 1]; uint8_t timer, hold; } Name;
 static Name s_name[2];                          /* (each player's in co-op; else the first) */
 #define s s_name[mm6_coop_seat()]
+static int s_at, s_end;                       /* OAM indices of the letters drawn last (for the frame they are drawn in) */
 static uint8_t *s_out;                          /* (within mm6_wname_guest: the glyphs go there) */
 
 static unsigned prg(unsigned bank, unsigned addr) { return mm6_controls_prg(bank, addr); }
@@ -137,6 +138,7 @@ static void draw_name(const uint8_t tile[MAX_CHARS])
     if (x < 0) x = 0;
     if (x + 8 * n > 256) x = 256 - 8 * n;
     if (y < 8) y = py + 18;                                      /* no room above: below him */
+    s_at = R(0x8C);
     for (int i = 0; i < n; ++i) {
         if (!tile[i]) continue;
         int o = R(0x8C);
@@ -144,11 +146,16 @@ static void draw_name(const uint8_t tile[MAX_CHARS])
         W(0x0200 + o, y); W(0x0201 + o, tile[i]); W(0x0202 + o, 0); W(0x0203 + o, x + 8 * i);
         W(0x8C, o + 4);
     }
+    s_end = R(0x8C);
 }
+/* the sprite at OAM index i is one of this frame's letters (they are no part of the scene: mm6_crossover.c's clouds leave them) */
+int mm6_wname_letter(int i) { return i >= s_at && i < s_end; }
 static int on_draw(uint16_t addr)
 {
     (void)addr;
-    if (cyc_mod_isolated() || (!s.timer && !s.hold)) return 0;
+    if (cyc_mod_isolated()) return 0;
+    s_at = s_end = 0;
+    if (!s.timer && !s.hold) return 0;
     uint8_t tile[MAX_CHARS];
     if (s.hold) {
         poke_name(tile);

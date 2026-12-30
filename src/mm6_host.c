@@ -66,6 +66,7 @@ static void audio_mix(void *ctx,int16_t *s,size_t n){(void)ctx;mm6_music_mix(s,n
  * equipped tank is used at the next dispatch (mm6_tanks.c). wheel: what the weapon
  * wheel asks for at the next dispatch, with held its state (mm6_wheel.c: E1-E10), back: the
  * weapon before the favorite tool, + 1. Offline only: all but L and R read 0 in a netplay room. */
+enum {LR=CYC_GAME_L|CYC_GAME_R};     /* pending: both held is the Mega Buster (issue 107), whatever the first of the two has changed to */
 enum {BUSTER_IDLE,BUSTER_WANT,BUSTER_ON,BUSTER_RELEASED,BUSTER_RESTORE};
 typedef struct {char magic[4];uint8_t on,previous,pending,hurt;uint64_t changes;uint8_t buster,stash,slide,tank,tank_held,wheel,back,held;} Controls;
 #define CONTROLS_V3 16   /* "M6W3" states: no buster fields */
@@ -231,8 +232,9 @@ static int dispatch(uint16_t address) {
         if(to>=0 && to!=now && equip(to,1))mm6_wname_show(weapon_name(to));
         return 0;
     }
-    if(S.buster || (fresh!=CYC_GAME_L && fresh!=CYC_GAME_R) || mm6_weapons_busy())return 0;
-    int current=R(0x699),next=mm6_weapons_cycle(current,fresh==CYC_GAME_L?-1:1);
+    if(fresh==LR && (S.buster || mm6_weapons_busy())){S.pending=LR;return 0;}   /* as soon as it can be */
+    if(S.buster || !fresh || mm6_weapons_busy())return 0;
+    int current=R(0x699),next=fresh==LR?0:mm6_weapons_cycle(current,fresh==CYC_GAME_L?-1:1);
     if(next!=current && equip(next,1))mm6_wname_show(weapon_name(next));
     return 0;
 }
@@ -324,8 +326,8 @@ static void input(void *ctx,uint8_t buttons[2]) {
         if(still){                                             /* the wheel is open: no other button does anything (the X buster stays as it is) */
             p->pending=p->tank=p->slide=0;p->previous=(uint8_t)(held|x|y);p->tank_held=(game&CYC_GAME_Z)?1:0;continue;
         }
-        if(!s_on || held==(CYC_GAME_L|CYC_GAME_R) || !safe_for(i) || mm6_tanks_busy())p->pending=0;
-        else if(fresh)p->pending=(uint8_t)fresh;
+        if(!s_on || !safe_for(i) || mm6_tanks_busy())p->pending=0;
+        else if(fresh)p->pending=(uint8_t)(held==LR?LR:fresh);
         p->previous=(uint8_t)(held|x|y);
         if(!s_on || !safe_for(i) || mm6_tanks_busy())p->tank=0;
         else if((game&CYC_GAME_Z) && !p->tank_held)p->tank=1;
@@ -588,7 +590,7 @@ const CycHostExtras *cyc_host_extras(void) {
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
             "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
         .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
-    static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, X fires the Mega Buster, Y slides"},
+    static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, L + R is the Mega Buster, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},
         {"--proto-mode",true,"protoman|megaman: character traits or reskin"},

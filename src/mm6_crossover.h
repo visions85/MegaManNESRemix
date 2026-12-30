@@ -457,6 +457,8 @@ const char *mm6_crossover_stage_name(int k);   /* "wood", "wily3-1" (as --mm2-st
 int mm6_crossover_menu(void);               /* the pause menu's colours are loaded: the stages' own wait (mm6x*_frame) */
 /* 1 while MM6's stage slot holds an MM1 or MM2 crossover stage: those games show the left 8 px, MM3-MM6 clip them */
 int mm6_crossover_left_column(void);
+void mm6x2_air_sprites(void);   /* the object pass ended: its sprites behind Air Man's clouds */
+int mm6x2_air_behind(int x, int y);   /* that rule for one sprite (its left column and top line on the screen) */
 /* what a stage does to an object's sprite after MM6's sprite pass (mm6_crossover4.c): 0 or one of these */
 enum { MM6X_SPRITE_BEHIND = 1, MM6X_SPRITE_HIDDEN = 2 };
 int mm6x_sprite_rule(int slot, int x, int y);

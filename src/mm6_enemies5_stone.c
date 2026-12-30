@@ -14,6 +14,8 @@
 #include "mm6_crossover5.h"
 #include "mm6_crossover4.h"
 #include "mm6_cells.h"
+#include "mm6_shop.h"
+#include "mm6_tanks.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -228,7 +230,9 @@ static void walker17(Obj *o)
  * was given: no more Eddie until the stage is entered again).
  * The item ($57) flies with gravity (probe $23 = y+8, x+-7) and its walk (1.00, walls stop
  * it); landed (or touched by the player) it becomes MM6's own item (E-tank $1D, health $39,
- * weapon $4A, 1-UP $37), which MM6 collects. */
+ * weapon $4A, 1-UP $37), which MM6 collects.
+ * One time in 5 it is a big screw: then as often as a large life, 2 of the 8 (issue 106). MM5 has no picture of one in the air: it falls
+ * before him, as the one of the shop's Eddie. */
 enum { ED_WALK = 1, ED_OPEN, ED_WAIT, ED_FLY, ED_LEAVE, ED_ITEM = 0x80 };
 static void become_mm6_item(Obj *o, int t)
 {
@@ -283,6 +287,10 @@ static void eddie(Obj *o)
         en_anim_hold(o, 0x08, t / d);
         if (t == 3 * d + 8) {                                /* 1D:AD2C: the item */
             int r = en_rng4_mix(1, 3, 3) & 7;               /* $E7 = $E5 + $E7 */
+            if (mm6_shop_gift_roll(1, 5) && mm6_tanks_make_item(-1, 0x1D, MM6_TANK_SCREW_L, px(o->x) + (o->right ? 16 : -16), px(o->y) - 20)) {
+                en_stage_ram()[0] = 1;
+                break;
+            }
             int s = spawn_child(o, ED_ITEM, px(o->x), px(o->y) - 12, o->right);
             if (s >= 0) { en_set_speed(s, o->right ? 0x100 : -0x100, -0x400); W(O_AUX + s, bank5(0x1D, 0xADC4 + (unsigned)r)); }   /* 1D:$ADC4: the item */
         }

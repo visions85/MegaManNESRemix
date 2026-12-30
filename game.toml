@@ -728,6 +728,12 @@ length = 8
 crc32 = 0xC3AB279B
 
 [[mod_function_hook]]
+id = "mm6.wpn.stage-begin"
+addr = 0xCDC3
+length = 8
+crc32 = 0xD9B03B3C
+
+[[mod_function_hook]]
 id = "mm6.wpn.stage-entry"
 addr = 0xBA3F
 length = 8

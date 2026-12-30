@@ -1263,6 +1263,15 @@ static int owned_by(uint64_t beaten, int k)
     }
     return k == 17 ? 1 : k == 18 ? 1 : beaten >> 15 & 1;
 }
+/* 3E:CDC3, a stage begins (after a death too): MM6 loads the buster's tiles here, but takes the weapon off only at its end (CE32). In
+ * between poke_tiles put the weapon's tiles over the fresh ones: the charged shots then were made of them
+ * until the next weapon change (issue 114: the Super Arm's block, just won). So a crossover weapon goes first. */
+static int on_stage_begin(uint16_t addr)
+{
+    (void)addr;
+    if (!cyc_mod_isolated() && sel()) W(0x0699, 0);
+    return 0;
+}
 static int on_stage_entry(uint16_t addr)
 {
     (void)addr;
@@ -2591,7 +2600,7 @@ static int strip_set(const uint8_t *in, int len)
 
 /* ---- enable / register ----------------------------------------------------- */
 static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.punch", "mm6.wpn.palette", "mm6.wpn.frame",
-    "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
+    "mm6.wpn.stage-begin", "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
     "mm6.wpn.scene", "mm6.wpn.scene-end", "mm6.wpn.get-demo",
     "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.fort-hit", "mm6.wpn.draw", "mm6.wpn.sprites", "mm6.wpn.late"};
 /* MM6's own bosses read damage by weapon id from tables with no sane id-E
@@ -2650,6 +2659,7 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.punch", 0x8D4F, on_punch);
     nes_mod_register_function_entry_plugin("mm6.wpn.palette", 0xC9EF, on_palette);
     nes_mod_register_function_entry_plugin("mm6.wpn.frame", 0xE41C, on_frame);
+    nes_mod_register_function_entry_plugin("mm6.wpn.stage-begin", 0xCDC3, on_stage_begin);
     nes_mod_register_function_entry_plugin("mm6.wpn.stage-entry", 0xBA3F, on_stage_entry);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-open", 0x9363, on_menu_open);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-move", 0x9477, on_menu_move);

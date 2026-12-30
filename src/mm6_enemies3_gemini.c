@@ -8,6 +8,7 @@
  * ROM). Children are spawned as their parent's type with phase >= $80. */
 #include "mm6_enemies_ai.h"
 #include "mm6_tanks.h"
+#include "mm6_shop.h"
 #include "mm6_layer4.h"
 #include "mm6_crossover.h"
 int mm6x_group_on(int k, int group);          /* mm6_crossover.c */
@@ -388,7 +389,8 @@ static void bomber_pepe(Obj *o)
 /* ---- $56 Surprise box ------------------------------------------------------- */
 /* A shot breaks it ($71 where the stage has it) and it becomes a random MM6
  * item: < 5 E-tank, < 15 1-up, < 25 small weapon, < 35 small life, < 65 large
- * life, else large weapon (MM3's thresholds; MM6's own item objects). The
+ * life, else large weapon (MM3's thresholds; MM6's own item objects). First 3
+ * in 13 for a big screw: then as often as a large life (issue 106). The
  * break is remembered in MM6's killed bits ($0650) like a collected item.
  * phase 0 whole, 1 breaking; timer anim counter. */
 static void become_item(Obj *o)
@@ -400,11 +402,12 @@ static void become_item(Obj *o)
     if (!prg || n < 0x7E000) { o->fate = 2; return; }
     int r = (R(0xF3) * 7 + o->slot * 13 + R(0x56)) % 100, i = 0;
     while (r >= thr[i]) ++i;
-    int t = item[i], s = o->slot;
+    const int screw = mm6_shop_gift_roll(3, 13);
+    int t = screw ? 0x1D : item[i], s = o->slot;
     W(O_TYPE + s, t);
     W(O_CONT_LO + s, prg[0x742C9 + t]); W(O_CONT_HI + s, prg[0x743C9 + t]);
     W(O_BANK + s, prg[0x744C9 + t]); W(O_SPRBANK + s, prg[0x745C9 + (t >> 4)]);
-    W(O_INDEX + s, t == 0x1D ? MM6_TANKS_DROP_E : 0xFF); W(O_INBOX + s, 0);
+    W(O_INDEX + s, screw ? MM6_TANKS_DROP_SCREW_L : t == 0x1D ? MM6_TANKS_DROP_E : 0xFF); W(O_INBOX + s, 0);
     o->cls = 0; o->hitbox = 0; o->phase = o->timer = o->aux = 0; o->vx = o->vy = 0;
     o->hidden = 1; o->right = 0; o->fs = -1; o->hp = 0;
 }

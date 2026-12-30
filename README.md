@@ -293,7 +293,7 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | F | Use a tank |
 | 1 to 8 | Your favorite weapons: 1 is up on the wheel, then clockwise |
 | 9 | Your favorite tool; again: back to the weapon you had |
-| 0 | Switch to the Mega Buster |
+| 0, or A and S together | Switch to the Mega Buster |
 | Enter | Start: the weapon menu |
 | \\ | Select |
 | F7 / F8 | Save states / rewind |
@@ -301,7 +301,7 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | Esc | Settings menu |
 
 **The weapon wheel.** On a controller, hold the right stick toward one of eight favorite weapons. The action stops while you choose; let go and you have that weapon. Click the right stick for
-the Mega Buster. Click the left stick for your favorite tool, and again to go back. To choose favorites, open the weapon menu, go to a weapon and push
+the Mega Buster (L and R together do the same). Click the left stick for your favorite tool, and again to go back. To choose favorites, open the weapon menu, go to a weapon and push
 the right stick the way you want it, or click the left stick on a tool. Weapons you win fill the empty places until you do. Each save slot has its own
 favorites. The wheel doesn't work in online play.
 

@@ -34,8 +34,9 @@ int mm6_shop_costume(void);                      /* Roll's costume is bought */
 /* pickups and drops (mm6_tanks.c, mm6_enemies.c) */
 void mm6_shop_add_screws(int n);
 void mm6_shop_beat_calls(void);                  /* [MM7] all three Beat calls: Slash Man's stage, the cage */
-int mm6_shop_drop_roll(unsigned r);              /* 1: a kill that gave nothing (r random, 16 bits) leaves a small screw */
-void mm6_shop_kill_roll(int x, int y);          /* a kill without any item roll (world px): MM9's 24 in 256 for a small screw */
+int mm6_shop_drop_roll(unsigned r);              /* a kill that gave nothing (r random, 16 bits) leaves a screw: MM6_TANK_SCREW_S or _L (mm6_tanks.h), else 0 */
+int mm6_shop_gift_roll(unsigned n, unsigned of); /* n in of: a big screw among what MM3's Surprise Box and MM5's Eddie give (never without screws) */
+void mm6_shop_kill_roll(int x, int y);          /* a kill without any item roll (world px): MM9's 24 in 256 for a screw */
 int mm6_shop_plate_busy(void);                   /* Eddie is out: tile $9E is his (no W-tank drop) */
 /* the pause menu's items beside the tanks: Eddie call, guard power up */
 enum { MM6_SHOP_EDDIE, MM6_SHOP_GUARD };

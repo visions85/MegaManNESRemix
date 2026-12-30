@@ -2542,8 +2542,9 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
 - **94, Lightning Lords out of step in widescreen** (`mm6_enemies_air.c`): they come into play up to 85 px early there and set off at once. `kaminari_waits`: a cloud stands where it
   starts until it is where 4:3 lets it in. Same frames as 4:3 now (3211, 3434, 3484, 3668 in the test run).
 - **94, their clouds are one-way** (`en_oneway`): from below he goes through and lands on them. (MM2 lets him land from above only.)
-- **94, he stands in front of the clouds, as in MM2** (the user's decision, 2026-12-29; until then clouds hid him, the user's wish of 2026-12-15). `mm6x2_air_sprites`, `mm6x2_air_behind` and
-  `air_cloud_at` are gone. The enemies stay behind them: MM2 does that too ($CCE5).
+- **94, 115, the clouds hide him, as in MM2.** They did by the user's wish of 2026-12-15; from 2026-12-29 (0.99.7) he stood in front, because this note said MM2 draws him so. **It does not:** bank $0F's `render_priority_fix`
+  sets the behind-BG bit on every sprite of stage 1 but the energy bars. Since 2026-12-30 all sprites of the object pass go behind (`mm6x2_air_sprites`, `mm6x2_air_behind`, `air_cloud_at` in `mm6_crossover.c`), his shots and the
+  items too; the weapon's name after L / R stays in front (`mm6_wname_letter`). The floors of screens 7-11 that are drawn as cloud count as cloud.
 - **94, the arena went black for the boss's intro** (`intro_sky` in `mm6_enemies.c`): MM6 fades the room (3E:DE59) and its flash ends on $0F. In MM1-MM5 rooms whose backdrop is not
   black the 16 BG colours stay as they are. Also seen in Bubble Man's and Dive Man's rooms; the other 44 boss rooms of the regress routes are the same as before (Gyro Man's fans turn 2 frames apart).
 - **94, a Petit Goblin dies in one shot, as in MM2** (the user's decision): it is out of `k_buster_hits`; the other kinds there stay.
@@ -2627,3 +2628,14 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   `cyc_bug_upload.cpp` (thread, another try at the next start) and `cyc_bug_pack.cpp` (ZIP without the player's name), recomp-ui `launcher_cover_send_curl`. The server's own source is not in this repository.
 - **A recording's header holds full paths** (`SESSION`, `OPTION`), and so does `config.ini`: Windows account names are often real names. Whoever adds a path to a report has to look at `clean()` in `cyc_bug_pack.cpp`.
 - A report replays only with the mods the window had: a test that gives the window an empty `--mods-root` makes states the replay tool refuses ("mod state 'mm6.controls' is incompatible"). No fault of the report.
+
+## Issues 106, 107, 114, 115 and 119 (2026-12-30)
+- **119, cleared controls came back at the next start** (engine, `cyc_ui_launcher.c`): in the launcher's action rows (L..Z and the shortcuts) 0 means "never set" and gets the default, and 0 is what Backspace writes. The host hands a cleared
+  one over as -1 now and takes it back as 0. `config.ini` is as before. The test is in `ui_launcher_test.c`. The issue also names `e9` and `e10` (the stick clicks): the launcher does not have them, and `none` stays `none` in the file; not reproduced.
+- **114, the charged shot was made of a won weapon's pieces** (`on_stage_begin` in `mm6_weapons.c`): the weapon-get scene leaves the new weapon in `$0699`. 3E:CDC3 loads the buster's tiles, and CE32 clears `$0699` only later: `poke_tiles`
+  put the weapon's tiles over the fresh ones in between. The weapon goes before the tiles now. Seen with the Super Arm; it was no matter of MM1's weapons alone.
+- **107, L + R is the Mega Buster** (`mm6_host.c`, `LR`): also when the first of the two has changed the weapon already, and as soon as it can be while X is held or a weapon is busy. Online L and R are sent, so it should work there; not run. `docs/TECHNICAL.md` said both cancel.
+- **106, big screws**: as often as a large life energy from the same source. Enemies: 3 of the 24 in 256 kills that leave a screw (the small ones are 21 now), which about doubles what a kill is worth (from 48 to 102 in 256). MM3's Surprise Box: 3 in 13.
+  MM5's Eddie: 1 in 5; it falls before him, MM5 has no picture of one in the air. The numbers: `DROP_BIG` in `mm6_shop.c`, `mm6_shop_gift_roll`'s callers. QA: `MM6_SCREW_DROP=2` makes them all big. MM4's and MM7's Eddies give none.
+- Checked against the build before: the MM6 stages 168 of 168 pictures, the crossover routes 253 of 254; the other is one picture of Air Man's fight, a tornado of his behind the cloud (115). `cyc_input_test` and its two sisters fail in this
+  checkout without the disk-system files (`fds_hle`), with or without these changes.

@@ -471,7 +471,8 @@ Page 9 of `src/mm6_select.c`, between MM6's page and the rematch room's; there o
 `src/mm6_shop.c`. There only when `shp.bin`, `obj_dat.bin` and `obj_fnt.bin` are; without `--mm9-dir` nothing changes.
 
 - Screws: small 2, large 20, at most 999. Placed ones as in MM9; in **every** stage a kill that MM6 leaves without an item
-  drops a small one in 24 of 224 (MM9's 24/256 of all kills; MM6's own drop rates stay).
+  drops one in 24 of 224 (MM9's 24/256 of all kills; MM6's own drop rates stay). 3 of the 24 are large (issue 106, 2026-12-30: as often as MM6's
+  large life energy; MM9's enemies drop none). MM3's Surprise Box and MM5's Eddie give large ones too.
 - **Every enemy can drop one (user, 2026-12-26: at the same rate).** Deaths without that roll have one of 24 in 256 of their own,
   for a screw only: MM6's big explosions (`big_kill` in `mm6_shop.c`), and in the converted games `en_screw()` at the end of the
   death: MM3's Bolton, Penpen Maker, Big Snakey and Tama; MM4's two lights-out enemies, hive, pillar, Escaroo and whale; MM5's
@@ -495,7 +496,7 @@ Page 9 of `src/mm6_select.c`, between MM6's page and the rematch room's; there o
   His hair is black: on a black background only the face shows (MM10's ending, MM9's last screen).
 - Trap: 3E:D9CD (MM6's terrain probe) takes its object from $8F, not X.
 - Trap: sprite set 1 (common items) ends inside its last tile and has no palette.
-- QA: `MM6_SHOP=screws,eddie,beat,guard+2*charge,shock,on,has`, `MM6_SHOP_TRACE=1`, `MM6_SCREW_DROP=1`, `MM6_EDDIE_GIFT=0-6`.
+- QA: `MM6_SHOP=screws,eddie,beat,guard+2*charge,shock,on,has`, `MM6_SHOP_TRACE=1`, `MM6_SCREW_DROP=1` (2: large ones), `MM6_EDDIE_GIFT=0-6`.
 
 ## Fitting MM6
 

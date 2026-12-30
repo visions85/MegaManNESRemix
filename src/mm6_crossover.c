@@ -48,6 +48,7 @@ void b2w_lock_register(void);           /* [M] mm6_boss2w.c: the fortress bosses
 #include "mm6_enemies9x.h"
 #include "mm6_bosses.h"
 #include "mm6_weapons.h"
+#include "mm6_wname.h"
 #include "mm6_scene2.h"
 #include "mm6_exit.h"
 #include "mm6_wily2.h"
@@ -354,6 +355,46 @@ static int mm2_cell_class(int k, int page, int x16, int y16)
     uint8_t q = mm2_at(b, 0x8000 + mt * 4)[(x16 & 1) * 2 + (y16 & 1)];   /* TL, BL, TR, BR */
     return q >> 6;
 }
+/* Air Man's clouds. MM2 puts every sprite but the meters behind the BG in this stage (bank $0F, render_priority_fix: stage 1), so a
+ * cloud's pixels cover Mega Man, his shots, Rush and the items; the sky (colour 0) covers nothing. The enemies have that bit from
+ * air_prio (mm6_enemies_air.c). Here a sprite goes behind where it touches a cloud cell: a quadrant of collision class 0 whose tile
+ * group is one of the stage's cloud groups (bank 1: $01 fill, $25-$27 / $2D-$2F / $35-$36 edges).
+ * A sprite that also touches a cell that is not air (a platform) stays in front, unless that cell is drawn as cloud too: the floors that
+ * lead through a cloud (screens 7-11) left only his feet to be seen (issue 94). (Issues 94 and 115.) */
+static int air_cloud_at(int k, int pages, int wx, int wy)   /* 1 cloud, 0 air, -1 not air */
+{
+    if (wx < 0 || wy < 0 || wy >= 240 || (wx >> 8) >= pages) return 0;
+    int page = wx >> 8, x16 = (wx & 255) >> 4, y16 = wy >> 4;
+    unsigned b = mm2_bank(k);
+    uint8_t mt = mm2_at(b, 0x8500 + (unsigned)mm2_screen(k, page) * 0x40)[(x16 >> 1) * 8 + (y16 >> 1)];
+    uint8_t q = mm2_at(b, 0x8000 + mt * 4)[(x16 & 1) * 2 + (y16 & 1)];
+    switch (q & 0x3F) {
+    case 0x01: case 0x25: case 0x26: case 0x27: case 0x2D: case 0x2E: case 0x2F: case 0x35: case 0x36: return 1;
+    default: return q >> 6 ? -1 : 0;
+    }
+}
+int mm6x2_air_behind(int x, int y)
+{
+    int k = s_current;
+    if (!s_mm2 || mm6x_mm2_stage(k) != 1 || cyc_mod_peek(0x51) != 0 || y >= 240) return 0;
+    int cam = cyc_mod_peek(0x57) << 8 | cyc_mod_peek(0x56), cloud = 0;
+    for (int dy = 0; dy <= 7; dy += 7)
+        for (int dx = 0; dx <= 7; dx += 7) {
+            int c = air_cloud_at(k, s_pages[k], cam + x + dx, y + dy);
+            if (c < 0) return 0;
+            cloud |= c;
+        }
+    return cloud;
+}
+/* The object pass ended (mm6_crossover4.c on_split): its sprites, from $06F1 on. The meters are not among them: MM6 draws them before
+ * $06F1 or after this. */
+void mm6x2_air_sprites(void)
+{
+    if (cyc_mod_isolated()) return;
+    for (int i = cyc_mod_peek(0x06F1) & 0xFC; i < 256; i += 4)
+        if (!mm6_wname_letter(i) && mm6x2_air_behind(cyc_mod_peek(0x0203 + i), cyc_mod_peek(0x0200 + i) + 1)) cyc_mod_poke(0x0202 + i, (uint8_t)(cyc_mod_peek(0x0202 + i) | 0x20));
+}
+
 /* 16x16 collision of MM2 world cell (page, x16, y16); -1 outside the page. */
 static int mm2_cell_type(int k, int page, int x16, int y16)
 {

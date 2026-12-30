@@ -8,7 +8,8 @@
  *
  * Screws are MM6's E-tank object with two more kinds (mm6_tanks.c: placed ones come back with each visit, as in MM9,
  * dropped ones time out). In every stage a kill that MM6 leaves without an item (7/8) drops a small screw with
- * 24/224, which makes MM9's 24/256 of all kills; MM6's own items stay as frequent as they were. Enemies whose death has no item
+ * 24/224, which makes MM9's 24/256 of all kills; MM6's own items stay as frequent as they were. 3 of these 24 are big ones: as often as
+ * MM6 leaves a large life energy (24 of 256 in 1/8 of the kills, 30:8214; issue 106. MM9's enemies drop none). Enemies whose death has no item
  * roll at all (big explosions, falling apart, mid-bosses: big_kill below, en_screw in mm6_enemies.c) have MM9's 24/256 too, and
  * still nothing else (user, 2026-12-26: every enemy can drop screws, at this rate).
  *
@@ -275,8 +276,11 @@ static int trace(void) { static int on = -1; if (on < 0) on = getenv("MM6_SHOP_T
 int mm6_shop_screws(void) { return S.own.screws; }
 void mm6_shop_add_screws(int n) { mm6_stats_add(STAT_SCREWS, n); int v = S.own.screws + n; S.own.screws = (uint16_t)(v > SCREWS_MAX ? SCREWS_MAX : v); TRACE("screws %d\n", S.own.screws); }
 void mm6_shop_beat_calls(void) { S.own.beat = 3; TRACE("beat calls %d\n", S.own.beat); }   /* [MM7] */
-static int drop_forced(void) { static int force = -1; if (force < 0) force = getenv("MM6_SCREW_DROP") != NULL; return force; }   /* QA */
-int mm6_shop_drop_roll(unsigned r) { return active() && (drop_forced() || r % 224 < 24); }
+static int drop_forced(void) { static int force = -1; if (force < 0) { const char *e = getenv("MM6_SCREW_DROP"); force = !e ? 0 : atoi(e) == 2 ? MM6_TANK_SCREW_L : MM6_TANK_SCREW_S; } return force; }   /* QA: 2 big ones */
+enum { DROP_ANY = 24, DROP_BIG = 3 };                    /* of 256 kills */
+static int screw_of(unsigned r) { return !active() ? 0 : drop_forced() ? drop_forced() : r < DROP_BIG ? MM6_TANK_SCREW_L : r < DROP_ANY ? MM6_TANK_SCREW_S : 0; }
+int mm6_shop_drop_roll(unsigned r) { return screw_of(r % 224); }
+int mm6_shop_gift_roll(unsigned n, unsigned of) { return active() && (drop_forced() == MM6_TANK_SCREW_L || mm6_tanks_random() % of < n); }
 void mm6_shop_save(uint8_t b[MM6_SHOP_SAVE])
 {
     const Own *o = &S.own;
@@ -914,11 +918,12 @@ static void unhide(void)
 static int on_no_drop(uint16_t addr)
 {
     (void)addr;
-    if (cyc_mod_isolated() || !mm6_shop_drop_roll(mm6_tanks_random())) return 0;
+    const int kind = cyc_mod_isolated() ? 0 : mm6_shop_drop_roll(mm6_tanks_random());
+    if (!kind) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
-    W(0x03FC + r.x, 0xFE);
-    TRACE("drop slot %d\n", r.x);
+    W(0x03FC + r.x, kind == MM6_TANK_SCREW_L ? MM6_TANKS_DROP_SCREW_L : MM6_TANKS_DROP_SCREW_S);
+    TRACE("%s drop slot %d\n", kind == MM6_TANK_SCREW_L ? "big" : "small", r.x);
     r.y = 0x1D;
     W(0x0100 + r.s, 0x82); W(0x0100 + (uint8_t)(r.s - 1), 0x07);   /* the hook's RTS goes to $8208 */
     r.s = (uint8_t)(r.s - 2);
@@ -926,17 +931,18 @@ static int on_no_drop(uint16_t addr)
     return 1;
 }
 /* A screw won by mm6_shop_kill_roll: made at once, or (every slot taken: Big Snakey's body and its explosions) when one is free */
-static struct { uint16_t x; uint8_t y, t; } s_due;       /* t: frames it still waits */
+static struct { uint16_t x; uint8_t y, t, kind; } s_due; /* t: frames it still waits */
 static void due_screw(void)
 {
     if (!s_due.t) return;
-    if (mm6_tanks_make_item(-1, 0x1D, MM6_TANK_SCREW_S, s_due.x, s_due.y)) { TRACE("screw at %d,%d\n", s_due.x, s_due.y); s_due.t = 0; }
+    if (mm6_tanks_make_item(-1, 0x1D, s_due.kind, s_due.x, s_due.y)) { TRACE("screw at %d,%d\n", s_due.x, s_due.y); s_due.t = 0; }
     else --s_due.t;
 }
 void mm6_shop_kill_roll(int x, int y)
 {
-    if (!active() || !(drop_forced() || mm6_tanks_random() % 256 < 24)) return;
-    s_due.x = (uint16_t)x; s_due.y = (uint8_t)y; s_due.t = 60;
+    const int kind = screw_of(mm6_tanks_random() % 256);
+    if (!kind) return;
+    s_due.kind = (uint8_t)kind; s_due.x = (uint16_t)x; s_due.y = (uint8_t)y; s_due.t = 60;
     due_screw();
 }
 /* MM6's own enemies that go in the big explosion (type $25, no item roll; the Gorilla Tank's gun: $7F): seen in the next

@@ -92,7 +92,7 @@ A picture looks up each stage tile once (`picture_tile` in `src/mm6_world.c`): t
 
 ## Quick weapon switching
 
-The default-on optional package maps L/R (LB/RB) to the previous/next acquired weapon or Beat in normal form. It wraps, skips locked equipment and includes empty weapons. Held presses change once; simultaneous shoulders cancel. The native inventory chooses Jet and Power adapters, whose native weapon restrictions are retained. Native graphics, palettes and personal shot cleanup come from the supplied cartridge's own tables.
+The default-on optional package maps L/R (LB/RB) to the previous/next acquired weapon or Beat in normal form. It wraps, skips locked equipment and includes empty weapons. Held presses change once; L and R together return to the Mega Buster. The native inventory chooses Jet and Power adapters, whose native weapon restrictions are retained. Native graphics, palettes and personal shot cleanup come from the supplied cartridge's own tables.
 
 Presses during recoil are discarded. A new press after recovery works normally, including at the native life meter's last unit.
 
