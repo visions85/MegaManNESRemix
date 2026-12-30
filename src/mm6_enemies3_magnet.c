@@ -7,6 +7,7 @@
  * bit5 deflects, low 5 bits the shape (MM3's weapon range table, read from the
  * ROM). Children are spawned as their parent's type with phase >= $80. */
 #include "mm6_enemies_ai.h"
+int mm6x_group_on(int k, int group);                         /* mm6_crossover.c */
 #include "mm6_crossover.h"
 #include "mm6_coop.h"
 #include "mm6_enemies3x.h"
@@ -223,7 +224,7 @@ static int player_ready_done(void)
     unsigned c = (unsigned)R(0x0413) << 8 | R(0x042A);
     return R(O_TYPE) == 0x04 || (R(O_TYPE) == 0x03 && c != 0x8DFD && c != 0x8DE2);
 }
-enum { PM_WHISTLE, PM_DROP, PM_WALK, PM_ATTACK, PM_DOWN, PM_BEAM, PM_RISE, PM_GONE, PM_OPEN, PM_SHOT = 0x80, PM_BOOM };
+enum { PM_WHISTLE, PM_DROP, PM_WALK, PM_ATTACK, PM_DOWN, PM_BEAM, PM_RISE, PM_GONE, PM_OPEN, PM_STAND, PM_SHOT = 0x80, PM_BOOM };
 static int pm_anim(Obj *o, int id)               /* switch anim (restart its counter) */
 {
     id = pm_id(o, id);
@@ -265,14 +266,43 @@ static void break_guard(Obj *o)
     uint8_t v = R(O_INBOX + o->slot);
     if (v && (v >> 4) != 1 && v != 0x20 && v != 0x30 && v != 0x40) W(O_INBOX + o->slot, 0);
 }
+/* Gemini Man's barrier (main_proto_man_gemini_cutscene, $78, issue 92): he only comes, stands and goes, and nothing can touch him. He
+ * whistles (as proto_man), beams down to y $9C (gravity, no terrain), stands there for 255 frames and is off again; then the six
+ * blocks go (PM_OPEN). Mega Man is held all the while. 1 = this frame is done. */
+static int proto_scene(Obj *o)
+{
+    if (o->phase == PM_WHISTLE || o->phase == PM_OPEN) return 0;
+    o->cls = 0; o->hidden = 0;
+    W(O_INBOX + o->slot, 0);
+    if (player_grounded()) stun_input(0);
+    if (o->phase == PM_DROP) {
+        if (px(o->y) < 0x9C) {
+            o->y += o->vy; en_gravity3(o);
+            if (px(o->y) >= 0x9C) o->y = 0x9C << 8;
+            en_anim_hold(o, 0x99, 0);
+            return 1;
+        }
+        en_anim(o, 0x99, o->aux++, 1);
+        if (o->aux >= 12) { o->phase = PM_STAND; o->aux = 0; o->timer = 255; }
+        return 1;
+    }
+    if (o->phase == PM_STAND) {
+        en_anim(o, 0x88, 0, 1);                               /* (its first picture: MM3 holds the frame count at 0) */
+        if (--o->timer <= 0) { o->phase = PM_BEAM; o->aux = 3; o->vy = 0; }
+        return 1;
+    }
+    return 0;
+}
 static void proto_man(Obj *o)
 {
     if (o->phase == PM_SHOT) { proto_shot(o); return; }
     if (o->phase == PM_BOOM) { o->hidden = 1; o->cls = 0; o->fate = 5; return; }
-    const int brk = is_break(o);
+    const int brk = is_break(o), scene = o->kd->type == 0x78;
     int sx = px(o->x) & 0xFF;
+    if (scene && proto_scene(o)) return;
     if (o->phase == PM_WHISTLE) {
         o->hidden = 1; o->cls = 0;
+        if (scene && mm6x_group_on(o->stage, 1)) { o->fate = 2; return; }   /* (the way is open) */
         /* cutscene_init: from the beam's start (MM3 runs it while the player state is non-zero); MM6
          * runs no objects (nor its frame count $F3) during the beam (after its first frame), so the
          * beam's 34 frames (in this arena, measured) count as whistled */
@@ -285,9 +315,10 @@ static void proto_man(Obj *o)
         }
         if (!o->aux && player_grounded()) o->aux = 1;
         if (--o->timer > 0) { if (o->aux) stun_input(0); return; }
-        if (o->aux) stun_input(1);
+        if (o->aux) stun_input(scene ? 0 : 1);
         mm6_music_mm3(brk ? 0x0C : (uint8_t)(1 + o->stage - 8));
         o->phase = PM_DROP; o->vy = 0x55; o->vx = 0x99; o->aux = 0;
+        if (scene) return;
     }
     if (o->phase >= PM_DOWN) {                                /* defeated */
         o->cls = 0;
@@ -315,6 +346,7 @@ static void proto_man(Obj *o)
         if (o->vy <= -0xC00) o->vy = -0xC00;
         o->y += o->vy;
         if (px(o->y) < 8) {
+            if (scene) stun_input(1);
             if (!brk) { en_open_proto_walls(o->stage); o->phase = PM_OPEN; o->aux = 0; o->hidden = 1; o->y = 16 << 8; return; }   /* (on the screen: he is kept) */
             o->phase = PM_GONE; o->hidden = 1;                /* (kept: no respawn from the list) */
             break_beam_out();
@@ -586,7 +618,7 @@ AiFn mm6_ai3_magnet(uint8_t mm3)
     case 0x16: case 0x3D: return magnet_force;
     case 0x25: case 0x31: return wall_magnet;
     case 0x36: return peterchy;
-    case 0x3E: case MM6_EN3X_BREAK: return proto_man;   /* [H3] Break Man: the $53 variant */
+    case 0x3E: case 0x78: case MM6_EN3X_BREAK: return proto_man;   /* [H3] Break Man: the $53 variant */
     case 0x5C: return giant_springer;
     case 0xA2: return magnet_block;
     default: return NULL;

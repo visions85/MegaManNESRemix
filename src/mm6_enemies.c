@@ -949,6 +949,69 @@ static void edge_rooms(int stage, int page)
         s_edge[e] = (uint8_t)(room + 1);
     }
 }
+/* An MM3 room's BG colours now: 16 colours and four animation slots ($AA82 + 20 * its data index; $AA60 byte 1).
+ * A slot (bit 7: in use, bits 0-6: the animation) is bank 9's palette_anim_update ($A600 offsets, $A60E headers: last frame, ticks - 1,
+ * first BG colour, then a colour set per frame; $A58E sets of 3): the blocks and webs of Gemini Man's caves, the lights of
+ * Spark Man's stage (issues 88, 92), the Doc Robots' there. One counter runs them all (once a frame, back to 0 after a common
+ * multiple of their lengths). Top, Snake and Shadow Man's stages have theirs in their own ticks; Wily 4's rematch rooms stand still. */
+static uint8_t s_pal3;
+NES_MOD_CONSTRUCTOR(keep_pal3) { MM6_KEEP("enemies.mm3-colours", s_pal3); }
+#define MM3_PAL_SETS (9u * 0x2000u + 0x058Eu)
+#define MM3_PAL_OFFS (9u * 0x2000u + 0x0600u)
+#define MM3_PAL_HEAD (9u * 0x2000u + 0x060Eu)
+static const uint8_t *mm3_slot(int stage, const uint8_t *pal, int i)   /* the header of slot i, NULL: not in use */
+{
+    if (stage == 12 || stage == 13 || stage == 15 || stage == mm6_wily3h_guest() || mm6x_is_break3(stage) || !(pal[16 + i] & 0x80) || (pal[16 + i] & 0x7F) >= 14) return NULL;
+    return s_mm3 + MM3_PAL_HEAD + s_mm3[MM3_PAL_OFFS + (pal[16 + i] & 0x7F)];
+}
+static const uint8_t *mm3_room_pal(int stage, int room)
+{
+    if (stage == mm6_wily3h_guest()) return mm6x_mm3_bg_palette(MM6X_WILY3_FIRST + 3, R(0x57));   /* [H3] a refight: Wily 4's room */
+    if (stage >= 16) return mm6x_mm3_bg_palette(stage, room_def(stage, (unsigned)room)->first);     /* [S3] endgame: its table bank */
+    const uint8_t *bank = s_mm3 + (uint32_t)(stage - 8) * 0x2000u;
+    /* Gemini Man's barrier: once it is gone the room has the colours of the cave below it, its ice still blue (bank 9: $AABE), until the
+     * scroll down there is over */
+    const int data = stage == 10 && mm6x_group_on(stage, 1) && (R(0x57) == 9 || (R(0x57) == 10 && R(0x51))) ? 3 : bank[0x0A60 + 2 * room + 1];
+    return bank + 0x0A82 + 20u * (unsigned)data;
+}
+static void mm3_colours(int stage, const uint8_t *pal, uint8_t c[16])
+{
+    memcpy(c, pal, 16);
+    for (int i = 0; i < 4; ++i) {
+        const uint8_t *h = mm3_slot(stage, pal, i);
+        if (!h || h[2] > 13) continue;
+        const uint8_t *set = s_mm3 + MM3_PAL_SETS + 3u * h[3 + s_pal3 / (h[1] + 1) % (h[0] + 1)];
+        memcpy(c + h[2], set, 3);
+    }
+}
+static void mm3_pal_anim(int stage, int room)
+{
+    const uint8_t *pal = mm3_room_pal(stage, room);
+    unsigned all = 1;
+    int step = 0;
+    for (int i = 0; i < 4; ++i) {
+        const uint8_t *h = mm3_slot(stage, pal, i);
+        if (!h) continue;
+        unsigned len = (h[1] + 1u) * (h[0] + 1u), a = all;
+        while (a % len) a += all;
+        all = a;
+    }
+    if (stage == 10 && R(0x57) == 10 && !R(0x51) && memcmp(pal + 13, "\x31\x21\x11", 3) && R(0x036D) == 0x31 && R(0x036E) == 0x21 && R(0x036F) == 0x11) {
+        for (int q = 13; q < 16; ++q) W(0x0360 + q, pal[q]);          /* the scroll from the barrier is over: this room's own */
+        W(0x46, 1);
+    }
+    if (all == 1 || all > 255) return;
+    s_pal3 = (uint8_t)((s_pal3 + 1u) % all);
+    for (int i = 0; i < 4; ++i) { const uint8_t *h = mm3_slot(stage, pal, i); step |= h && s_pal3 % (h[1] + 1u) == 0; }
+    if (!step) return;
+    uint8_t c[16];
+    mm3_colours(stage, pal, c);
+    for (int i = 0; i < 4; ++i) {                         /* the animated colours only: the others may be a boss's or the maker's */
+        const uint8_t *h = mm3_slot(stage, pal, i);
+        for (int q = 0; h && h[2] <= 13 && q < 3; ++q)
+            if (R(0x0360 + h[2] + q) != c[h[2] + q]) { W(0x0360 + h[2] + q, c[h[2] + q]); W(0x46, 1); }
+    }
+}
 static void load_room(int stage, int room)
 {
     s_edge[0] = s_edge[1] = 0;
@@ -980,12 +1043,9 @@ static void load_room(int stage, int room)
         return;
     }
     if (game_of(stage) == 3) {
-        /* MM3 rooms bring their own BG palette ($AA60 byte 1 = room data index,
-         * 16 colours at $AA82 + 20 * index of the stage bank) */
-        const uint8_t *bank = s_mm3 + (uint32_t)(stage - 8) * 0x2000u;
-        const uint8_t *pal = stage == mm6_wily3h_guest() ? mm6x_mm3_bg_palette(MM6X_WILY3_FIRST + 3, R(0x57))   /* [H3] a refight: Wily 4's room */
-                           : stage < 16 ? bank + 0x0A82 + 20u * bank[0x0A60 + 2 * room + 1]
-                                        : mm6x_mm3_bg_palette(stage, rm->first);   /* [S3] endgame: its table bank */
+        /* MM3 rooms bring their own BG palette */
+        uint8_t pal[16];
+        mm3_colours(stage, mm3_room_pal(stage, room), pal);
         int change = 0;
         for (int i = 0; i < 16; ++i)
             if (R(0x0360 + i) != pal[i]) { W(0x0360 + i, pal[i]); change = 1; }
@@ -1143,6 +1203,8 @@ static int on_frame(uint16_t addr)
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */
     if (game_of(stage) == 2) mm2_pal_anim(stage);
+    if (game_of(stage) == 3 && room >= 0) mm3_pal_anim(stage, room);
+    if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) mm6_gemini3_sky(stage);
     if (game_of(stage) == 1) {
         rng1_step();
         static void (*const k_tick1[6])(void) = {mm6_tick1_cut, mm6_tick1_ice, mm6_tick1_bomb, mm6_tick1_fire,
@@ -2942,6 +3004,7 @@ static int mm3_out_of_reach(int stage, int s)
         if (kd->type == 0x23) { const int st = R(O_AUX + s) / 9; shape = !st ? 0x00 : st == 2 ? 0x0E : 0x04; }   /* Needle Press */
         else if (child && (kd->type == 0x03 || kd->type == 0x0A)) shape = 0x00;                  /* hammer, cannon shell */
         else if (child && (kd->type == 0x09 || kd->type == 0x1B)) shape = 0x0B;                  /* Met's bullet, needle */
+        else if (R(O_PHASE + s) >= 0x80 && R(O_PHASE + s) <= 0x82 && kd->type == 0x18) shape = 0x13;   /* Nitron's bomb and its fire (issue 92) */
         else if (R(O_HITBOX + s) == s_st[stage].hitbox[i]) shape = r[0x0200 + kd->type] & 0x1F;
         else return 0;
         const int slide = R(O_HITBOX) == 3;

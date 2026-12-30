@@ -433,6 +433,7 @@ AiFn mm6_ai3_shadow(uint8_t mm3);
 void mm6_tick3_needle(void);
 void mm6_tick3_magnet(void);
 void mm6_tick3_gemini(void);
+void mm6_gemini3_sky(int stage);               /* Gemini Man's and Doc Gemini's stars, a layer of their own */
 void mm6_tick3_hard(void);
 void mm6_tick3_top(void);
 void mm6_tick3_snake(void);

@@ -8,6 +8,9 @@
  * ROM). Children are spawned as their parent's type with phase >= $80. */
 #include "mm6_enemies_ai.h"
 #include "mm6_tanks.h"
+#include "mm6_layer4.h"
+#include "mm6_crossover.h"
+int mm6x_group_on(int k, int group);          /* mm6_crossover.c */
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -117,7 +120,7 @@ static void nitron_bomb(Obj *o)
         return;
     }
     en_anim(o, 0x80, o->timer, 0);
-    if (++o->timer >= en_anim_len(o, 0x80)) o->fate = 2;
+    if (++o->timer >= en_anim_len(o, 0x80) - 6) o->fate = 2;    /* MM3: gone 75 frames after it landed, before the last, empty picture (issue 92) */
 }
 static void nitron(Obj *o)
 {
@@ -216,6 +219,20 @@ static void set_bg3(int c1, int c2, int c3)
 {
     W(0x036D, c1); W(0x036E, c2); W(0x036F, c3); W(0x46, 1);
 }
+/* The body is background in palette 3. MM3 only blackens that palette when it dies, and whatever loads it again (the second maker, the
+ * room's colours) showed the dead one, without a hitbox (issue 92); eggs and ladders have the same palette. Here its cells (switch group
+ * 3, mm3_switch_kind) go when it is gone, and are back when it is made again. */
+static void maker_cells(const Obj *o, int gone)
+{
+    const int page = px(o->x) >> 8;
+    for (int y = 7 * 16 + 8; y < 192; y += 16)
+        for (int x = page * 256 + 8; x < (page + 1) * 256; x += 16) {
+            int on = 0;
+            const int c = mm6_crossover_cell_at(o->stage, x, y, 3, &on);
+            if (c < 0 || on == gone) continue;
+            if (gone) mm6_crossover_switch(o->stage, c); else mm6_crossover_unswitch(o->stage, c);
+        }
+}
 static void penpen_maker_child(Obj *o)
 {
     if (o->phase == PMK_EXPL) { o->fate = 5; return; }   /* $71 */
@@ -247,14 +264,14 @@ static void penpen_maker(Obj *o)
             int s = en_spawn(o->stage, o->kd->type, px(o->x) + ex[i], px(o->y) + ey[i], 0);
             if (s >= 0) { W(O_PHASE + s, PMK_EXPL); SFX(3, 0x27); }
             set_bg3(pal[i][0], pal[i][1], pal[i][2]);
-            if (i == 3) { o->fate = 2; en_screw(px(o->x), px(o->y)); return; }
+            if (i == 3) { maker_cells(o, 1); set_bg3(0x20, 0x10, 0x17); o->fate = 2; en_screw(px(o->x), px(o->y)); return; }
         }
         ++o->timer;
         return;
     }
     if (!o->phase) {
         o->phase = PMK_LIVE; en_face_player(o); o->aux = 0;
-        set_bg3(0x20, 0x10, 0x17);
+        set_bg3(0x20, 0x10, 0x17); maker_cells(o, 0);
         o->timer = rand_timer(o);
     }
     hb3(o, 0x98, o->kd->contact);
@@ -432,9 +449,20 @@ static void block_bug(Obj *o)
     en_anim(o, 0x92, frame_t(), 1);
 }
 
+/* ---- $74 the lights on the barrier ----------------------------------------- */
+/* Routine 0: anim $A8, no hitbox. They go with it (MM3 clears every object then). */
+static void barrier_lights(Obj *o)
+{
+    o->cls = 0;
+    W(O_INBOX + o->slot, 0);
+    if (mm6x_group_on(o->stage, 1)) { o->fate = 2; return; }
+    en_anim(o, 0xA8, frame_t(), 1);
+}
+
 AiFn mm6_ai3_gemini(uint8_t mm3)
 {
     switch (mm3) {
+    case 0x74: return barrier_lights;
     case 0x18: return nitron;
     case 0x1A: return gyoraibo;
     case 0x1C: return penpen_maker;
@@ -446,3 +474,14 @@ AiFn mm6_ai3_gemini(uint8_t mm3)
     }
 }
 void mm6_tick3_gemini(void) {}
+
+/* The first room of Gemini Man's stage and Doc Gemini's (screens 0-8): MM3's game mode 2 shows screen 0's sky above line $A0, the same
+ * every 256 px, scrolled by a quarter of the camera's x (nmi.asm, $5F), and the ground below it (issue 92: it ended with screen 2, and
+ * screen 1 had a planet that MM3 never shows). At rest and while rooms change the map's own sky, the same stars, is there. */
+void mm6_gemini3_sky(int stage)
+{
+    if (R(0x57) >= MM6X_GEMINI_SKY || R(0x51)) return;
+    Mm6x4Layer l = {.top = 1, .y = 0, .screen = 0, .topx = 1, .top_x = (uint8_t)(CAM_X >> 2),
+                    .nsplit = 1, .split = {{.line = MM6X_GEMINI_LINE, .layer = 0, .y = MM6X_GEMINI_LINE, .cam = 1}}};
+    mm6x4_layer(stage, &l);
+}

@@ -71,7 +71,7 @@ def frames_of(t):
 MM3_HDR = 16
 # MM3 placed items -> drawn by MM6 (mm6_enemies.c maps them to MM6's items); boss intro objects: later
 MM3_ITEMS = {"50", "51", "52", "53", "54", "55"}
-MM3_SKIP = MM3_ITEMS | {"47", "48", "49", "4A", "4B", "4C", "4D", "4E", "74", "78"}
+MM3_SKIP = MM3_ITEMS | {"47", "48", "49", "4A", "4B", "4C", "4D", "4E"}
 # kinds that appear without a list entry: crossover stage -> {type: screens}
 MM3_LOOSE = {9: {"A2": range(0x0C, 0x10)}, 10: {"A1": range(0x0B, 0x0F)}}
 

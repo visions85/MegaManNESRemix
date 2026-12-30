@@ -63,7 +63,7 @@ static LayerT S4;
 
 void mm6x4_layer(int k, const Mm6x4Layer *l)
 {
-    if (((k < 16 || k > 31) && !mm6x_is_mm4x(k) && !mm6x_is_mm5x(k) && !mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_doc3(k) && !mm6x_is_wily1(k) && !mm6x_is_mm7(k)) || !l || cyc_mod_isolated()) return;   /* [B1c] MM1 Wily 4's machine */   /* [H3] Docs: the Giant Met */   /* [F5] 24-31: MM5; [B] MM2 Wily (screen -1); [W3b] MM3 Wily */
+    if (((k < 16 || k > 31) && !mm6x_gemini_stars(k) && !mm6x_is_mm4x(k) && !mm6x_is_mm5x(k) && !mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_doc3(k) && !mm6x_is_wily1(k) && !mm6x_is_mm7(k)) || !l || cyc_mod_isolated()) return;   /* [B1c] MM1 Wily 4's machine */   /* [H3] Docs: the Giant Met */   /* [F5] 24-31: MM5; [B] MM2 Wily (screen -1); [W3b] MM3 Wily */
     S.asked = 1; S.ask_k = (uint8_t)k;
     S.top = l->top ? 1 : 0; S.y = l->y; S.irq = l->irq; S.line = l->line; S.snd = l->snd ? 1 : 0; S.screen = l->screen;
     S2.row = l->row; S2.irq2 = l->irq2; S2.next = l->next; S2.head_rows = l->head_rows; S2.head = l->head;
@@ -88,8 +88,8 @@ static Mm6x4LayerCell s_cell[32];   /* [D5b] */
 static Mm6x4LayerVer s_ver[32];     /* [D5b] */
 void mm6x4_layer_cells(int k, Mm6x4LayerCell cell, Mm6x4LayerVer ver) { if (pix(k) >= 0) { s_cell[pix(k)] = cell; s_ver[pix(k)] = ver; } }   /* [D5b] */
 int mm6x4_layer_shown(void) { return S.shown; }
-/* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E) */
-int mm6x4_layer_repeats(void) { return S.shown && S.k == 22 && S.screen == 0x1E && !cyc_mod_isolated(); }
+/* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E; Gemini's stars) */
+int mm6x4_layer_repeats(void) { return S.shown && ((S.k == 22 && S.screen == 0x1E) || mm6x_gemini_stars(S.k)) && !cyc_mod_isolated(); }
 /* [D] */
 int mm6x4_layer_y(int k, int x, int y)
 {
@@ -109,6 +109,7 @@ static int screen_nt(int s, int screen, int row, int head_rows, int head, uint8_
     int mm5 = (s >= 8 && s < 16) || (s >= 24 && s < 32);   /* [S4] s 16-23: MM4 stage s - 8 (the endgame); [S5] 24-31: MM5 stage s - 16 */
     const uint8_t *p = mm5 ? mm6_crossover_mm5() : mm6_crossover_mm4();
     int last = mm5 ? 95 : 63, s5 = s >= 24 ? s - 16 : s - 8;
+    if (s >= 100) return mm6x_mm3_sky_nt(s - 100, nt);   /* MM3: Gemini's stars, 100 + the stage */
     if (!p || s < 0 || s > 31 || screen < 0 || screen > last || head < 0 || head > last) return 0;
     const uint8_t *b = p + (mm5 ? (unsigned)s5 : (unsigned)(0x20 | (s >= 16 ? s - 8 : s))) * 0x2000u;
     /* [S5] MM5: the layout from the stage bank, the rest from its block bank (F:$D4C2; W3's arenas F:$D793) */
@@ -252,7 +253,7 @@ void mm6x4_layer_frame(int k)
     if (!ok && getenv("MM6_LAYER_TRACE")) fprintf(stderr, "[layer4] off: ring %u asked %d k %d cur %d 51=%02X FA=%02X F9=%02X\n", (unsigned)cyc_ring_frame, asked, k, mm6_crossover_current(), R(0x51), R(0xFA), R(0xF9));
     S.asked = 0;
     if (!ok) { release(); return; }
-    draw(mm6x_is_mm4x(k) || mm6x_is_mm5x(k) ? pix(k) : k - 16, S.screen, S2.row, S2.head_rows, S2.head);   /* [S4] */
+    draw(mm6x_gemini_stars(k) ? 100 + k : mm6x_is_mm4x(k) || mm6x_is_mm5x(k) ? pix(k) : k - 16, S.screen, S2.row, S2.head_rows, S2.head);   /* [S4] */
     W(0xF8, S.top ? 2 : 0);
     W(0x069C, S.y);
     W(0x0677, S.irq);

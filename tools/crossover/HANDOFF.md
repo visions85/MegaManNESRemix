@@ -2481,3 +2481,22 @@ Measured in the original (fceux) first; the two reports about jumping and shooti
   are routine $00, damage 0 in every table: shots bounce off. Class 6 now, for every weapon.
 - **86, the Met's bullets stopped his shots:** MM3's flags $8B hurt him and let shots pass; ours was shootable. `en_unshootable` now. All other parts MM3's enemies throw were compared
   with `ent_hitbox` in the disassembly: right already.
+
+## Issues 88, 92 and 93: Mega Man 3's Spark Man, Gemini Man and Hard Man (2026-12-29)
+Measured in the original (its headless port on the gaming PC) first; every fault below was seen in the old
+build and is gone in the new one, except the next room's colours after the barrier: there only the new build was compared, with MM3.
+- **88 and 92, the colours stood still** (`mm3_pal_anim` in `mm6_enemies.c`): after a room's 16 colours MM3 has four animation slots (`palette_anim_update`, bank 9: offsets $A600, headers
+  $A60E, colour sets $A58E). One counter for all four (`s_pal3`, in the save states as `enemies.mm3-colours`). Gemini Man, Spark Man and their Doc Robot stages. Top, Snake and Shadow
+  Man have theirs in their own ticks. **Spark Man's lights change every 3 frames, as in MM3**; there is no slower option.
+- **92, the stars** (`mm6_gemini3_sky`): MM3's game mode 2 shows only screen 0's sky, every 256 px, at a quarter of the camera's speed, above line $A0, on screens 0-8. It is a layer of
+  `mm6_layer4.c` now (4:3 and widescreen, Doc Gemini too), and the map has the same stars there (`mm3_pic`). The planet on screen 1 is never seen in MM3: gone.
+- **92, the barrier** (page 9): it has its own tiles (CHR $42, `gemini_tiles`). Proto Man ($78, `proto_scene`) whistles, comes down, stands for 255 frames and goes; then the six blocks go
+  (switch group 1). $74 is the lights on top. Until the scroll down is over the room keeps the colours of $AABE (blue ice). The orange strip at the top in the last frames of that scroll is MM3's.
+- **92, eggs of the next page stayed on the screen:** the nametable wraps, and they were looked for in the other one (`wrapped`).
+- **92, a dead Penpen Maker came back without a hitbox:** its body is background, only blackened by its palette when it dies, and the second maker lit that palette again. Its cells are a switch
+  group now (3, as Big Snakey's head) and go with it.
+- **92, Nitron's fire:** gone 75 frames after it lands (was 80), and its touch box is MM3's shape $13, 28 px up (was 46): `mm3_out_of_reach`.
+- **92, Rush Marine rode through the air:** the last line of `update()` (`mm6_wpn3_coil.c`) made him a support again after `mm6_rush_marine_ride` had said no. For every stage with water.
+- **93, the Monking:** its picture follows each step (`move_right_collide` / `move_left_collide`), not only at the start.
+- **Stage data of Gemini Man and Doc Gemini changed: older F7 states made there do not load.**
+- Tried as Mega Man; the barrier also as Proto Man, as Bass in widescreen, and with two players. Magnet Man's Proto Man fight (same code) runs exactly as before.

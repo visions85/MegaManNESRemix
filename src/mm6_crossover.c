@@ -196,6 +196,7 @@ int en5_flipped(void);
 static int s_pages[MM6X_STAGES];
 static void door_put(int k);
 static void own_restarts(int k);
+static void gemini_tiles(void);
 void mm6_crossover_frame(uint32_t frame)
 {
     /* QA: MM6_POS_LOG=1 prints the player each frame on a crossover stage (frame, x page:x,
@@ -233,6 +234,8 @@ void mm6_crossover_frame(uint32_t frame)
         if (mm6x_is_mm3x(s_current)) mm6_boss3w_frame(s_current);       /* [W3a] MM3 endgame bosses (RNG, lock, BG art) */
         if (mm6x_is_doc3(s_current)) mm6_boss3d_frame(s_current);        /* [D3] Doc Robots (exits, stars, wind) */
         if (mm6x_is_wily3(s_current)) mm6x4_layer_frame(s_current);      /* [W3a] the split layer the castle bosses ask for */
+        if (mm6x_gemini_stars(s_current)) mm6x4_layer_frame(s_current);  /* the stars */
+        if (s_current == 10) gemini_tiles();
         own_restarts(s_current);
         break;
     case 2:
@@ -485,6 +488,17 @@ static int mm3_restart(int k, int page)
     for (int i = 0; i < 8 && scr[i] != 0xFF; ++i) if (scr[i] == page) return 1;
     return 0;
 }
+/* Gemini Man's barrier (page 9) has tiles of its own: MM3 puts CHR $42 in the upper half of the background before that screen scrolls in, and
+ * $4E back when Proto Man has opened the way (camera.asm, bank 9; issue 92). The ice of pages 8 and 9 looks the same in both. */
+static void gemini_tiles(void)
+{
+    size_t len = 0;
+    const uint8_t *ram = cyc_chr_ram(&len), *chr = s_mm3 + MM3_PRG_SIZE;
+    const int page = R(0x57), shut = (page == 8 || page == 9) && !mm6x_group_on(10, 1);
+    const uint8_t *want = chr + (shut ? 0x42u : 0x4Eu) * 0x400u, *other = chr + (shut ? 0x4Eu : 0x42u) * 0x400u;
+    if (!s_mm3 || !ram || len < 0x1000 || cyc_mod_isolated() || memcmp(ram + 0x800, other, 0x800)) return;
+    for (int i = 0; i < 0x800; ++i) if (other[i] != want[i]) cyc_mod_chr_poke((uint16_t)(0x800 + i), want[i]);
+}
 static void own_restarts(int k)
 {
     const int page = R(0x57);
@@ -500,6 +514,25 @@ static int mm3_sub(int k, int page, int x16, int y16)
     uint8_t layout = mm3_at(mm3_tb(k), 0xAA00)[page + mm3_scr0(k)];
     uint8_t mt = mm3_at(g, 0xAF00u + layout * 64u)[(y16 >> 1) * 8 + (x16 >> 1)];
     return mm3_at(g, 0xB700u + mt * 4u)[(y16 & 1) * 2 + (x16 & 1)];
+}
+/* The picture of a cell: over all of the first room of Gemini Man's stage and Doc Gemini's the stars of screen 0 (mm6_gemini3_sky; MM3
+ * shows nothing else of the sky, screen 1's planet neither). */
+static int mm3_pic(int k, int page, int x16, int y16)
+{
+    return mm3_sub(k, mm6x_gemini_stars(k) && page < MM6X_GEMINI_SKY && y16 * 16 < MM6X_GEMINI_LINE ? 0 : page, x16, y16);
+}
+int mm6x_mm3_sky_nt(int k, uint8_t nt[0x400])
+{
+    if (!s_mm3 || !mm6x_gemini_stars(k)) return 0;
+    const unsigned g = mm3_gb(k);
+    memset(nt, 0, 0x400);
+    for (int y = 0; y < 15; ++y)
+        for (int x = 0; x < 16; ++x) {
+            const int sub = mm3_sub(k, 0, x, y);
+            for (int t = 0; t < 4; ++t) nt[(y * 2 + (t >> 1)) * 32 + x * 2 + (t & 1)] = mm3_at(g, 0xBB00u + 0x100u * (unsigned)t)[sub];
+            nt[0x3C0 + (y >> 1) * 8 + (x >> 1)] |= (uint8_t)((mm3_at(g, 0xBF00)[sub] & 3) << ((y & 1) * 4 + (x & 1) * 2));
+        }
+    return 1;
 }
 static int mm3_nib(int k, int page, int x16, int y16) { return mm3_at(mm3_gb(k), 0xBF00)[mm3_sub(k, page, x16, y16)] >> 4; }
 static int mm3_cell_type(int k, int page, int x16, int y16)
@@ -685,9 +718,9 @@ int mm6_crossover_cell_on(int k, int page, int x16, int y16, int *on)   /* [MM7]
     if (i >= 0) *on = sw_on(s_sw[k][i].id);
     return i >= 0;
 }
-/* [MM7], [MM10], MM9's castle: a cell's other picture where the camera's nametable, which wraps, has the cell: each of its two columns
+/* [MM7], [MM10], MM9's castle, Gemini's eggs (issue 92: those of the next page stayed): a cell's other picture where the camera's nametable, which wraps, has the cell: each of its two columns
  * that is the stage's there now and shows the first picture; its colours with it */
-static int wrapped(int k, const uint8_t *ci) { return (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k)) && en_nt_wraps(ci); }
+static int wrapped(int k, const uint8_t *ci) { return (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k) || mm6x_gemini_stars(k)) && en_nt_wraps(ci); }
 static void swap_cell(const uint8_t *ci, const SwCell *d, const uint8_t from[4], const uint8_t to[4], int pal_from, int pal_to)
 {
     const int x = d->page * 256 + d->x16 * 16, parts = en_cell_parts(x);
@@ -883,9 +916,10 @@ static int gem3x_key(int page, int x16, int y16)
 static int mm3_switch_kind(int k, int page, int x16, int y16)
 {
     int s = k >= 8 && k < 16 ? k - 8 : -1;                  /* [S3] the per-stage tables: Robot Master stages only */
-    static const struct { uint8_t stage, page, n, blk[8]; } k_proto[3] = {
-        {1, 5, 2, {0x31, 0x39}}, {3, 19, 8, {0x23, 0x24, 0x2B, 0x2C, 0x33, 0x34, 0x3B, 0x3C}}, {7, 5, 2, {0x31, 0x32}}};
-    for (int i = 0; i < 3; ++i)
+    static const struct { uint8_t stage, page, n, blk[8]; } k_proto[4] = {
+        {1, 5, 2, {0x31, 0x39}}, {2, 9, 6, {0x2B, 0x2C, 0x33, 0x34, 0x3B, 0x3C}},
+        {3, 19, 8, {0x23, 0x24, 0x2B, 0x2C, 0x33, 0x34, 0x3B, 0x3C}}, {7, 5, 2, {0x31, 0x32}}};
+    for (int i = 0; i < 4; ++i)
         if (k_proto[i].stage == s && k_proto[i].page == page)
             for (int b = 0; b < k_proto[i].n; ++b)
                 if ((k_proto[i].blk[b] & 7) == x16 / 2 && (k_proto[i].blk[b] >> 3) == y16 / 2) return 1;
@@ -894,6 +928,9 @@ static int mm3_switch_kind(int k, int page, int x16, int y16)
     if (s == 5 && (page == 5 || page == 0x0E))
         for (int b = 0; b < 8; ++b)
             if ((k_snakey[b] & 7) == x16 / 2 && (k_snakey[b] >> 3) == y16 / 2) return 3;
+    /* Gemini Man's two Penpen Makers (also group 3): their bodies, background in palette 3, go when they die (issue 92) */
+    if (s == 2 && (page == 16 || page == 18) && y16 >= 7 && y16 <= 11 && x16 >= 0 && x16 < 16 && (mm3_at(mm3_gb(k), 0xBF00)[mm3_sub(k, page, x16, y16)] & 3) == 3)
+        return mm3_sub(k, page, x16, y16) ? 3 : 0;
     int gem = s == 2 || mm6x_mm3_stage(k) == 9;              /* [S3] Doc Gemini's blocks too (COL:393) */
     if (gem && x16 >= 0 && x16 < 16 && y16 >= 0 && y16 < 16 && mm3_nib(k, page, x16, y16) == 7) return 2;
     return 0;
@@ -1242,7 +1279,7 @@ static int convert_stage(int stage, Stage *out)
                     } else if (mm4) {
                         mm6x4_cell(s4, page, x16, y16, tiles, &pal);
                     } else if (mm3) {
-                        int sub = mm3_sub(s3, page, x16, y16);
+                        int sub = mm3_pic(s3, page, x16, y16);
                         for (int t = 0; t < 4; ++t) tiles[t] = mm3_at(mm3_gb(s3), 0xBB00u + 0x100u * (unsigned)t)[sub];
                         pal = mm3_at(mm3_gb(s3), 0xBF00)[sub] & 3;
                     } else {

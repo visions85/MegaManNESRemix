@@ -86,6 +86,11 @@
  * Aliases: two game-switched sets ($B0+2j TSA/map, $C0+2j enemies): set 7 = the Docs and Break Man (j 0-4),
  * set 8 = Wily 1-6 (j 0-5). */
 #define MM6X_DOC3_FIRST  44
+/* Gemini Man's stage (10) and Doc Gemini's: pages 0 .. MM6X_GEMINI_SKY - 1 are under MM3's scrolling stars (game mode 2) */
+#define MM6X_GEMINI_SKY  9
+#define MM6X_GEMINI_LINE 0xA0
+static inline int mm6x_gemini_stars(int k) { return k == 10 || k == MM6X_DOC3_FIRST + 1; }
+int mm6x_mm3_sky_nt(int k, uint8_t nt[0x400]);   /* mm6_crossover.c: screen 0 as a nametable, 0 without the ROM */
 #define MM6X_DOC3_STAGES 4
 #define MM6X_BREAK3      48
 #define MM6X_WILY3_FIRST 49

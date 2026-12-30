@@ -282,6 +282,7 @@ static void update(int s)
         if (R(O_TYPE + s) != 0x81) { W(ON_RUSH, 0); return; }
     }
     /* one-way platform: solid for a Mega Man above him and not rising */
+    if (phase == RIDE && k == 19) return;                       /* Marine's own rule: only in water (issue 92: he rode on through the air) */
     wpn_plat_solid(s, (phase == WAIT && !(k == 17 && R(O_DIR + s))) || phase == RIDE);
 }
 /* platform() of all three Rush weapons */

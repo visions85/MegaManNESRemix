@@ -116,8 +116,8 @@ static void pickelman_bull(Obj *o)
  * |dx| < 40, drops, then hops toward the player (06.BB, x 01.B3, walls +-20).
  * Once, when its hp is exactly 4, it jumps back to the ceiling, hangs 90
  * frames and drops again. Terrain: floor +16, ceiling -24 (probes $15/$16).
- * MM3 sets the hflip only at spawn (face_player later turns its movement,
- * not its sprite). phase: state | 0x10 moving right | 0x20 dropped (var1) |
+ * Its picture turns with every step (move_right_collide / move_left_collide set and clear the
+ * hflip, issue 93), so when it hops back over him. phase: state | 0x10 moving right | 0x20 dropped (var1) |
  * 0x40 retreated (var2); aux = current anim id; timer = waits. */
 enum { MK_INIT, MK_JUMP, MK_GROUND, MK_RETREAT, MK_RIGHT = 0x10, MK_ATK = 0x20, MK_RET = 0x40 };
 static int mk_move_y(Obj *o) { return move_y_gravity(o, 16, -24, 7); }
@@ -151,6 +151,7 @@ static void monking(Obj *o)
         }
         static const int8_t k_wall[3] = {-11, 0, 11};
         o->vx = (fl & MK_RIGHT) ? 0x1B3 : -0x1B3;
+        o->right = (fl & MK_RIGHT) != 0;
         move_x_walls(o, 20, k_wall, 3);
         o->vx = 0;
         if (o->aux == 0x43) { o->aux = 0x46; break; }
