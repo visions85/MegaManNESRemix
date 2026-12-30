@@ -160,6 +160,9 @@ Download the version for your computer or phone from the [releases page](https:/
 folder with your download for Rockman 7 FC, and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and
 remembers it. On Linux and Windows you can also put them in the folders `roms`, `mm7`, `mm9` and `mm10` next to the game, and it finds them by itself. The `.nes` files can have any name.
 
+**New versions.** When the launcher opens, it asks GitHub whether there is a newer version. If there is, a line at the top says so, with a
+button to the download page. It downloads nothing by itself, and you can switch it off in the launcher's settings (**Check for updates**).
+
 ### Rockman 7 FC
 
 The Mega Man 7 stages are made from **Rockman 7 FC**, a free fan game by **Mend** that redraws Mega Man 7 in the style of the NES. It isn't

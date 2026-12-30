@@ -40,6 +40,12 @@ A pick is checked at once and refused with a reason when it is another game or v
 
 A headless run uses what the command line names, looks for Mega Man 6 in the folders when no image is named, and does not ask for Rockman 7 FC and Mega Man 9 and 10. Without `--mm7-dir` it has no Mega Man 7 stages; for older test scripts the environment variable `MM6_MM7_DIR` names the folder too.
 
+## Update check
+
+When the launcher shows its first page, a thread asks `api.github.com` for the latest release, once a run (`src/mm6_update.c`). Only the release's name is read, and only when it is all numbers; the button opens a fixed address. On Windows, macOS and Linux the system's own `curl` makes the request (the launcher's `launcher_cover_fetch_curl`), on Android `GameActivity.fetch()`. Without a network, without `curl` (Windows before 10 version 1803, some Linux systems) or with an unexpected answer the launcher says nothing. A start without the launcher asks nothing.
+
+`config.ini` keeps two values under `[Game]`: `UpdateCheck = off`, the box on the Settings page, and `UpdateSkip`, the version the player skipped. A build whose version isn't a number (`NESRECOMP_GAME_VERSION`) never asks. To see the line, build with an older one: `-DNESRECOMP_GAME_VERSION=0.99.5`.
+
 ## Launcher selections and online sessions
 
 The launcher exposes Proto Man, co-op, adaptive widescreen and slowdown reduction alongside weapon switching and complete sprite presentation. Fit to screen, weapon switching, complete sprites and slowdown reduction are enabled in a fresh catalog. Proto Man and co-op are optional. Both characters retain native charge, slide and Rush adapter restrictions.

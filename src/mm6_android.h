@@ -7,4 +7,6 @@
  * (name NULL): <app folder>/<place>, in place of what was there. out: where it is now. A path that is not the picker's copy stays as it is. */
 bool mm6_android_keep(const char *path, const char *place, const char *name, char *out, size_t cap);
 void mm6_android_clean(void);   /* deletes the picker's copy, if it was not kept */
+/* What an https address answers, as text (its start, if CAP is too small). Waits for the network: not for the program's own thread. False: no answer. */
+bool mm6_android_fetch(const char *url, char *out, size_t cap);
 #endif

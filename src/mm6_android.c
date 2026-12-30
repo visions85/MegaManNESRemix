@@ -83,6 +83,29 @@ void mm6_android_clean(void)
     remove_tree(picked);
 }
 
+/* ---- the network: GameActivity.fetch(), which needs no library of ours for https (mm6_update.c) ------------------------------------- */
+bool mm6_android_fetch(const char *url, char *out, size_t cap)
+{
+    JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();      /* (this thread's own: SDL lets go of it when the thread ends) */
+    jobject activity = (jobject)SDL_AndroidGetActivity();
+    if (!env || !activity) return false;
+    bool got = false;
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    jmethodID id = (*env)->GetMethodID(env, cls, "fetch", "(Ljava/lang/String;)Ljava/lang/String;");
+    jstring ask = (*env)->NewStringUTF(env, url);
+    jstring text = id && ask ? (jstring)(*env)->CallObjectMethod(env, activity, id, ask) : NULL;
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionDescribe(env); (*env)->ExceptionClear(env); text = NULL; }
+    if (text) {
+        const char *s = (*env)->GetStringUTFChars(env, text, NULL);
+        if (s) { snprintf(out, cap, "%s", s); got = out[0] != 0; (*env)->ReleaseStringUTFChars(env, text, s); }
+        (*env)->DeleteLocalRef(env, text);
+    }
+    if (ask) (*env)->DeleteLocalRef(env, ask);
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return got;
+}
+
 /* ---- the start -------------------------------------------------------------------------------------------------------------------- */
 /* exit() anywhere in the program: at once. Android's own drawing threads still run in this process, and the C library's clean-up of what they
  * use crashes them. The program's handlers are registered later than this one and have run by now. */

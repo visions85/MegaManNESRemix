@@ -18,6 +18,7 @@
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
 #include "mm6_files.h"
+#include "mm6_update.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
 #include "mm6_wname.h"
@@ -579,6 +580,8 @@ static const RecompRuntimeUiItem menu_items[]={
 };
 static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
 #endif
+static void load_setting(void *ctx,const char *key,const char *value) { mm6_files_load_setting(ctx,key,value); mm6_update_load_setting(key,value); }
+static void save_settings(void *ctx,FILE *f) { mm6_files_save_settings(ctx,f); mm6_update_save_settings(f); }
 const CycHostExtras *cyc_host_extras(void) {
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
             "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
@@ -612,10 +615,10 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
         {"--mm6-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"}};
-    static const CycHostExtras extras={.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=mm6_files_find,.files_ready=mm6_files_ready,.load_setting=mm6_files_load_setting,.save_settings=mm6_files_save_settings,
+    static const CycHostExtras extras={.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=mm6_files_find,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
-        .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,
+        .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,
 #ifdef CYC_HOST_EXTRAS_HAS_NETPLAY_VALUE_POLICY
         .menu_netplay_value_allowed=menu_netplay_allowed,
 #endif

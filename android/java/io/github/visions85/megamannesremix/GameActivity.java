@@ -23,12 +23,15 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import org.libsdl.app.SDLActivity;
 
 /** SDL's activity with the app's folder set up and Android's file pickers (docs/ANDROID.md). */
@@ -172,6 +175,31 @@ public class GameActivity extends SDLActivity {
         File[] in = f.listFiles();
         if (in != null) for (File x : in) remove(x);
         f.delete();
+    }
+
+    // ---- the network (mm6_android.c, for mm6_update.c) ----
+
+    /** Called on a thread of the program that may wait: what an https address answers, at most 64 KB of it, or null. */
+    public String fetch(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(10000);
+            c.setRequestProperty("User-Agent", TAG);          // Android's own names the phone
+            if (c.getResponseCode() != 200) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] part = new byte[8192];
+            try (InputStream in = c.getInputStream()) {
+                for (int n; out.size() < 1 << 16 && (n = in.read(part)) > 0; ) out.write(part, 0, n);
+            }
+            return out.toString("UTF-8");
+        } catch (Exception e) {                               // no network, mostly
+            Log.i(TAG, "no answer from " + url + ": " + e);
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     // ---- the pickers (mm6_android.c) ----
