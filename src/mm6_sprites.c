@@ -71,6 +71,7 @@ void mm6_sprites_part(void){
             const uint8_t *own=mm6_en9x_vtile(mm6_enemies_stage_now(),&p->attr,tile);   /* [MM9] */
             if(!own)own=mm6_water_tile(s_owner,tile);
             if(!own)own=mm6_bass_shot_tile(s_owner,tile);   /* [BASS] */
+            if(!own)own=mm6_enemies_tile(s_owner,tile,(int8_t)(R(0x203+offset)-(uint8_t)(R(0x486+s_owner)-R(0xF7))),(int8_t)(R(0x200+offset)-R(0x4CB+s_owner)));
             p->tile=(uint8_t)tile;p->colors[0]=own?SAID:LIVE;
             if(extra && own){p->colors[0]=OWN;for(int i=1;i<4;i++)p->colors[i]=hue[i];}
             for(int y=0;y<8;y++){

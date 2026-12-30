@@ -308,7 +308,7 @@ static void mh_missile(Obj *o)
     }
     if (o->timer & 0x40) { o->right = (k_flags[a] & 0x20) != 0; o->up = (k_flags[a] & 0x40) != 0; }
     else { o->right = o->vx > 0; o->up = 0; }             /* before its first turn: level, its way */
-    en_anim(o, o->timer & 0x40 ? k_anim[a] : 0x87, en_stage_ram()[CR_FRAME], 1);
+    en_anim(o, o->timer & 0x40 ? k_anim[a] : 0x87, R(0xF3), 1);   /* MM6's frame count: Yudon also lives in Napalm Man's stage (issue 85) */
     if (px(o->y) >= 0xF0) o->fate = 2;
 }
 static void heavy(Obj *o)

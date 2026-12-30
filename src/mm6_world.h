@@ -13,6 +13,7 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin);   /* [M
 int mm6_world_turning(void);                                    /* ... rooms change into or out of it */
 int mm6_world_turn(uint32_t *out,int width,uint8_t *opaque,int *origin);
 int mm6_world_background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin);
+void mm6_world_colors(void);uint32_t mm6_world_color(int wx,int entry);   /* a split picture: colours at stage x wx, after mm6_world_colors() */
 int mm6_world_here(void);                                       /* the nametables show the stage at the camera (no scene, no page) */
 int mm6_world_audit_file(const char *path);
 void mm6_world_audit(const uint32_t *background);

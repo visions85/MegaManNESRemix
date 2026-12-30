@@ -3,6 +3,7 @@
 #include "mm6_proto.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover5.h"
 #include "mm6_crossover9.h"
 #include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
@@ -109,10 +110,27 @@ static int s_mm7=-1;                                            /* the stage, on
 /* [MM7] the pages beside the camera's (two to a side) in their own colours, while its own are as they should be (not in a fade) */
 static uint32_t s_beside[5][16];static int s_beside_at=-9;
 static int s_lit=-1;                                            /* [MM10] the stage, while blocks in it blink white (mm6_en9x_lit); -1: none do */
+/* MM5: a room that changes its colours on the way (Napalm Man's cave: the ground on its first screen went dark with the last one's, issue 85) */
+static uint32_t faded5(uint8_t c,int fade){const int d=c-fade;return cyc_render_color_value(d<0?15:d&63);}
+static void beside5(int k,int cam){
+    uint8_t c[5][16];int rows[5],any=0,fade=0;
+    const int still=mm6x5_colours(k,cam,0,c[2]);if(still<0)return;
+    for(int p=0;p<5;p++)if(p!=2){rows[p]=mm6x5_colours(k,cam-2+p,p-2,c[p]);if(rows[p]>0)any|=rows[p];}
+    if(!any)return;
+    rows[2]=any;                                                /* (the console's own colours come a frame after the camera) */
+    for(;fade<=0x40;fade+=16){                                  /* as dark as the rows that never change are now, in a fade */
+        int same=1;for(int i=0;i<16;i++)same&=!(i&3) || !(still>>(i>>2)&~any>>(i>>2)&1) || cyc_render_color(i)==faded5(c[2][i],fade);
+        if(same)break;
+    }
+    if(fade>0x40)return;                                        /* the menu's */
+    for(int p=0;p<5;p++)for(int i=0;i<16;i++)s_beside[p][i]=i&3 && rows[p]>0 && rows[p]>>(i>>2)&1?faded5(c[p][i],fade):cyc_render_color(i);
+    s_beside_at=cam-2;
+}
 static void picture_new(void){
     if(!++s_picture)s_picture=1;
     const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);s_mm7=mm6x_is_mm7(k)?k:-1;s_beside_at=-9;
     s_lit=mm6x_is_mm10(k) && mm6_en9x_lit(k,-1,0,0,NULL,NULL)?k:-1;
+    if(mm6x_is_game(k,5)){beside5(k,cam);return;}
     uint8_t c[16];const int own=s_mm7<0?-1:mm6x7_colours(k,cam,c);if(own<0)return;
     for(int i=0;i<16;i++)if(i&3 && own>>(i>>2)&1 && cyc_render_color(i)!=cyc_render_color_value(c[i]))return;
     for(int p=0;p<5;p++){
@@ -126,6 +144,9 @@ static uint32_t side_color(int wx,int entry){
     const int p=(wx>>8)-s_beside_at;
     return s_beside_at>-9 && p>=0 && p<5?s_beside[p][entry]:cyc_render_color(entry);
 }
+/* the same for the two players' halves (mm6_view.c): each of them may be on another page than the console's camera */
+void mm6_world_colors(void){picture_new();}
+uint32_t mm6_world_color(int wx,int entry){return entry?side_color(wx,entry):cyc_render_color(0);}
 /* [MM7] what the stage draws into its background over the map (mm6_en9x_cell): its tiles are in the console's own slots */
 static int over7(int x,int y,Mm6WorldTile *t){
     uint8_t q[4],pal;

@@ -2482,6 +2482,26 @@ Measured in the original (fceux) first; the two reports about jumping and shooti
 - **86, the Met's bullets stopped his shots:** MM3's flags $8B hurt him and let shots pass; ours was shootable. `en_unshootable` now. All other parts MM3's enemies throw were compared
   with `ent_hitbox` in the disassembly: right already.
 
+## Issue 85: Napalm Man's stage (2026-12-29)
+Six points; the garbled Napalm Man (issue 70) and the demo's bombs flying up (issue 61) were fixed in v0.99.4 already and are right in this build too. The other four:
+- **Yudon ($59)** The cave's first room (screens 16-18) needs 119 sprite tiles, 96 fit, and only a kind placed once in a room shared ids frame by frame.
+  `gen_enemy_data.py` now does that for kinds whose places are 288 px or more apart too (`apart`): 69 at once. Only Napalm Man's data changed. In a wide picture both
+  Yudons show together, with other tiles under the same ids: the sprite list takes each part's tile from the ROM where CHR-RAM holds another one
+  (`mm6_enemies_tile`, called in `mm6_sprites_part` and the second player's `parts`), and one beside the console's picture no longer writes to CHR-RAM. This also puts
+  the garbled train enemies in Charge Man's stage (screens 20-25, 144 tiles) right.
+- **Ground colour** MM5 runs the list's colour commands on the way back too (1B:$988A: the camera's left edge, from the list's end); ours ran them forward only
+  (`commands_back`). In a wide picture the first screen's ground went dark with the last screen's colours, and the water at its right was magenta after a restart: pages beside
+  the camera's now have the colours they have in the console's picture (`mm6x5_colours`, `beside5`; also in a fade, after his death, and in the two players' halves:
+  `mm6_world_color`). Wave Man's water (screen 6) is light again on the way back for the same reason; that one follows from MM5's code, it was not watched in fceux.
+- **Jet Bombs ($5A)** and the Yudon's missiles took their frame from a counter that only Star Man's and Charge Man's stages advance. Now their own / MM6's `$F3`.
+- **Spike drop (screen 23)** Measured in fceux: from the lower ledge, holding left always gets through in both games. After a jump MM5 can miss too, but MM6 did far more often:
+  it looks for walls before floors, found the edge of the pipe in front of his feet and pushed him out. MM5 lands him first, at the x he had before the step.
+  `on_step` (hook `mm6.enemy.step`, 38:8737) does that in MM5's stages. Of 18 jumps of 6 frames with left held, 11 ended in the floor's spikes before,
+  2 do now. (MM5: 2 of 12 jumps of 4 frames miss the same way; longer ones hit the ceiling's spikes, which ours clear.) From the upper ledge holding left kills him on the ceiling's spikes in MM5; here it does not always.
+- Tests, old build against new: 19 rooms of MM4 and MM5 and 8 boss fights move alike in every frame, and their pictures differ only where said above.
+- NO FLICKER off keeps the console's limit of 64 sprites and 8 to a line: Yudons lose parts there, as on the console.
+- F7 states: see issues 83 and 84; the cartridge changed again, so states made between those and this do not load either.
+
 ## Issues 88, 92 and 93: Mega Man 3's Spark Man, Gemini Man and Hard Man (2026-12-29)
 Measured in the original (its headless port on the gaming PC) first; every fault below was seen in the old
 build and is gone in the new one, except the next room's colours after the barrier: there only the new build was compared, with MM3.
@@ -2498,5 +2518,5 @@ build and is gone in the new one, except the next room's colours after the barri
 - **92, Nitron's fire:** gone 75 frames after it lands (was 80), and its touch box is MM3's shape $13, 28 px up (was 46): `mm3_out_of_reach`.
 - **92, Rush Marine rode through the air:** the last line of `update()` (`mm6_wpn3_coil.c`) made him a support again after `mm6_rush_marine_ride` had said no. For every stage with water.
 - **93, the Monking:** its picture follows each step (`move_right_collide` / `move_left_collide`), not only at the start.
-- **Stage data of Gemini Man and Doc Gemini changed: older F7 states made there do not load.**
+- **F7 states: the cartridge image changed (stage data of Gemini Man and Doc Gemini), so older ones do not load, in any stage.**
 - Tried as Mega Man; the barrier also as Proto Man, as Bass in widescreen, and with two players. Magnet Man's Proto Man fight (same code) runs exactly as before.

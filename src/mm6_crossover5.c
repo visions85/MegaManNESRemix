@@ -628,6 +628,17 @@ static void commands_on(int s, int sc, int x0, int x1)
         if (code >= 0xC0 && esc == sc && ex >= x0 && ex <= x1) command(code);
     }
 }
+/* 1B:$988A, the way back: the camera's left edge passes the list's entries from the last to the first, and each one's command runs again */
+static void commands_back(int s, int from, int to)
+{
+    int n = 0;
+    while (n < 128 && *m5(SB(s), 0xAA00u + (unsigned)n) != 0xFF) ++n;
+    while (n--) {
+        const uint8_t esc = *m5(SB(s), 0xAA00u + (unsigned)n), code = *m5(SB(s), 0xAB80u + (unsigned)n);
+        const int at = esc << 8 | *m5(SB(s), 0xAA80u + (unsigned)n);
+        if (code >= 0xC0 && at >= to && at < from && esc < NSCR && s_page_of[s][esc] >= 0) command(code);
+    }
+}
 /* fixed $DBD1: one step of pal-anim slot r */
 static void pal_anim(int r)
 {
@@ -680,6 +691,30 @@ static int pal_shown(void)
 }
 
 static int room_key(int s, int page) { return s_lay[s].section[page]; }
+/* A page beside the camera's in a wide picture (side < 0: to its left): the BG rows that the list's commands gave other colours when that
+ * page was last in the console's picture on its left, or will be when it comes in on its right. The rows in out, 0 = none; -1 while other
+ * colours than the stage's are up. side 0: the colours now, the rows that stand still. */
+int mm6x5_colours(int k, int page, int side, uint8_t out[16])
+{
+    const int s = mm6x_mm5_stage(k);
+    if (s < 0 || s >= NST5 || !s_have[s] || s_rt.stage != s || cyc_mod_isolated() || !pal_shown()) return -1;   /* (also after his death, when s_rt.valid is 0) */
+    memcpy(out, s_rt.pal, 16);
+    const M4Layout *L = &s_lay[s];
+    if (!side) return !(s_rt.prog[0] & 0x80) | !(s_rt.prog[1] & 0x80) << 1 | !(s_rt.prog[2] & 0x80) << 2 | !(s_rt.prog[3] & 0x80) << 3;
+    if (page < 0 || page >= L->pages || room_key(s, page) != s_rt.room) return 0;
+    const int last = L->screen[page] + (side < 0);
+    int rows = 0;
+    for (int i = 0; i < 128; ++i) {
+        const uint8_t esc = *m5(SB(s), 0xAA00u + (unsigned)i), code = *m5(SB(s), 0xAB80u + (unsigned)i);
+        if (esc == 0xFF) break;
+        if (code < 0xC0 || esc > last || esc >= NSCR || s_page_of[s][esc] < 0 || room_key(s, s_page_of[s][esc]) != s_rt.room) continue;
+        const uint8_t x = *m5(0x1B, 0x9DB2u + (code & 0x3F)), a = *m5(0x1B, 0x9DE2u + (code & 0x3F));
+        if (x >= 0x10 || (x & 3) || (a & 0x80) || (s_rt.prog[x >> 2] & 0x80)) continue;
+        for (int c = 1; c < 4; ++c) out[x + c] = *m5(0x1B, 0x9E12u + 4u * a + (unsigned)c) & 0x3F;
+        rows |= 1 << (x >> 2);
+    }
+    return rows;
+}
 void mm6x5_frame(int k)
 {
     int s = mm6x_mm5_stage(k);            /* [S5] 0-15 */
@@ -751,7 +786,7 @@ void mm6x5_frame(int k)
                 int lo = sc == sc0 ? (e0 & 255) + 1 : 0, hi = sc == sc1 ? (e1 & 255) : 255;
                 if (lo <= hi && sc < NSCR && s_page_of[s][sc] >= 0) commands_on(s, sc, lo, hi);
             }
-        }
+        } else if (old - cam <= 256) commands_back(s, old, cam);
         s_rt.cam_lo = (uint8_t)cam; s_rt.cam_hi = (uint8_t)(cam >> 8);
     }
     for (int r = 3; r >= 0; --r) if (s_rt.prog[r] & 0x80) pal_anim(r);
