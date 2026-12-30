@@ -1306,7 +1306,7 @@ static void store(Obj *o)
         W(O_PHASE + s, o->fate >= 7);                                    /* MM1: roll the drop at its end */
         if (o->fate == 8) W(O_TIMER + s, 0x7F);                          /* (which is now) */
         W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF);                         /* as type $17: the entry may come back */
-        W(O_CLASS + s, o->fate == 6 && o->hitbox < 0x69 ? 0x10 : 0); W(O_HITBOX + s, o->hitbox);
+        W(O_CLASS + s, o->fate == 6 && o->hitbox < 0x69 ? 0x60 : 0); W(O_HITBOX + s, o->hitbox);   /* (6, MM3's routine $00: damage 0 in all its tables, so shots bounce off; class 1 with hp $FF let them through, issue 90) */
         W(O_FLAGS + s, (R(O_FLAGS + s) & 0x20) | (o->right ? 0x40 : 0) | EXPL_FLAG);
         if (o->kd->game == 3 && anim_of(o, 0x71)) {
             Obj e = *o;
@@ -2828,6 +2828,49 @@ static int on_own_box(uint16_t addr)
     if (r.x) { r.x = 0; cyc_mod_set_regs(&r); }
     return 0;
 }
+/* 38:8F96 for the things that are solid and can be shot (class 9: MM3's junk block and Surprise Box). 1 = done here, the handler's RTS.
+ * - The shots' pass comes before his: a shot that hit this frame has left its byte in the inbox, and MM6 writes "he touches it" ($20 / $40)
+ *   over it. Nothing thrown while he stood against the block did anything (issue 90). The byte stays, he is only pushed out.
+ * - The junk block (class 8 while it lands on him): MM6 pushes him down, into the floor, and he lay in there for good (issue 91).
+ *   MM3 pushes him aside by 8 px at most and else lifts him through the block, 8 px a frame, until he stands on it, unless he is
+ *   rising (check_platform_vertical, platform_push_y_up: the overlap, at most 8, off his y, above the block's centre or below).
+ *   Not MM3: on the second block of a stack his head would be in the chute, where MM6 lets him neither walk nor live through a jump.
+ *   Without room to stand on it he goes aside, 8 px a frame. */
+static int junk_contact(int s)
+{
+    if (s < FIRST_SLOT || s > LAST_SLOT) return 0;
+    const int cls = R(O_CLASS + s) >> 4, stage = stage_now(), junk = en_slot_kind(s) == 0x63 && mm6x_is_game(stage, 3);
+    if (!(cls == 9 && en_slot_kind(s) >= 0) && !(cls == 8 && junk)) return 0;
+    const int in_x = R(0xEB), in_y = R(0xEC), v = R(O_INBOX + s), shot = v && v != 0x20 && v != 0x30 && v != 0x40;
+    int dx = (int8_t)R(0xED), dy = (int8_t)R(0xEE), aside = in_x < in_y, x, y;
+    if (!junk && !shot) return 0;
+    en_player_pos(&x, &y);
+    if (junk) {
+        #define FREE(d) (!en_solid(en_tile(stage, x + (d) + ((d) > 0 ? 7 : -8), y - 4)) && !en_solid(en_tile(stage, x + (d) + ((d) > 0 ? 7 : -8), y + 11)))
+        const int top = px(en_get_y(s)) - 40;                 /* his head when he stands on it */
+        aside = aside && in_x <= 8 && FREE(dx);
+        if (!aside && (int8_t)R(0x05C8) >= 0) {               /* (down only in a jump) */
+            dy = -(in_y > 8 ? 8 : in_y);
+            if (en_solid(en_tile(stage, x - 7, top)) || en_solid(en_tile(stage, x + 7, top))) {
+                const int d = in_x > 8 ? 8 : in_x, way = dx < 0 ? -d : d;
+                if (FREE(way)) aside = 1, dx = way;
+                else if (FREE(-way)) aside = 1, dx = -way;
+            }
+        }
+        #undef FREE
+    }
+    if (aside) {
+        const int32_t nx = en_get_x(0) + (dx << 8);
+        W(O_XPAGE, (uint8_t)(nx >> 16)); W(O_X, (uint8_t)(nx >> 8));
+    } else {
+        if ((int8_t)R(0x05C8) >= 0) W(0x05B1, 0);
+        W(0x05C8, 0);
+        const int32_t ny = en_get_y(0) + ((dy + 1) << 8);     /* + 1: he stays in touch with it */
+        W(O_YPAGE, (uint8_t)(ny >> 16)); W(O_Y, (uint8_t)(ny >> 8));
+    }
+    if (!shot) W(O_INBOX + s, aside ? 0x40 : 0x20);
+    return 1;
+}
 /* [worker T] one-way platforms (CLS_ONEWAY), and CLS_DEFLECT (no contact at all).
  * 38:8F96 is the player's handler
  * for a solid class (5 here), reached from his object pass (38:8EB9: Y = the
@@ -2842,6 +2885,7 @@ static int on_platform(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     if (r.y >= 1 && r.y <= LAST_SLOT && R(O_CLASS + r.y) == CLS_DEFLECT) return 1;   /* no contact */
+    if (junk_contact(r.y)) return 1;
     if (r.y >= 1 && r.y <= LAST_SLOT && mm6x_is_x9(stage_now()) && en_slot_kind(r.y) >= 0 && mm6_en9x_lands((unsigned)en_slot_kind(r.y))) {
         /* MM9 lands him whenever his feet were over it a frame ago ($800B8794), by however little; MM6 pushes him off its edge when that is less than he
          * has fallen into it */

@@ -59,8 +59,9 @@ static int rnd(const Obj *o) { return R(0xF3) + o->slot + (int)(o->x >> 8); }
 enum { MET_INIT, MET_HIDE, MET_OPEN, MET_WALK, MET_BULLET = 0x80 };
 static void met_bullet(Obj *o)
 {
-    /* linear: speeds set by the parent; despawns off screen (framework) */
-    o->cls = 0x10 | 2; o->hitbox = (uint8_t)en_hitbox(10, 8);
+    /* linear: speeds set by the parent; despawns off screen (framework). Flags $8B: hurts, and shots pass through it (issue 86) */
+    o->cls = 2; o->hitbox = (uint8_t)en_hitbox(10, 8);
+    en_unshootable(o);
     en_anim(o, 0x73, o->timer++ & 0xFF, 1);
     en_move_free(o);
 }
