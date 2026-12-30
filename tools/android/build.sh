@@ -13,7 +13,7 @@ NDK="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}"; BT="$ANDROID_HOME/bu
 export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}$PATH"
 STRIP="$(echo "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip)"; API=26; JOBS="${JOBS:-$(nproc)}"
 VERSION="$(sed -n 's/^set(NESRECOMP_GAME_VERSION "\([^"]*\)".*/\1/p' "$ROOT/CMakeLists.txt")"
-IFS=. read -r a b c <<< "$VERSION.0"; CODE=$(( (a * 1000000 + b * 1000 + ${c%%.*}) * 10 + ${ANDROID_BUILD_NUMBER:-0} ))
+IFS=. read -r a b c d <<< "$VERSION.0.0"; CODE=$(( (a * 1000000 + b * 1000 + c) * 10 + ${ANDROID_BUILD_NUMBER:-${d%%.*}} ))   # (a fourth number, 0.99.6.1: 1 to 9)
 
 # ---- SDL, the release the app's Java half comes from ----
 SDLV=2.32.10; SDLSUM=5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165; SDL="$WORK/SDL2-$SDLV"
