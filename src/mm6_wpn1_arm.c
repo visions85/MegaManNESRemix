@@ -7,8 +7,9 @@
  * - With nothing out, the block in front (probe x +8 facing right / -9 left,
  *   at Mega Man's y) blinks (its sprite over it every other 4 frames, record
  *   x +16, y +15). B with energy left lifts it: its cells become air and it
- *   is held 26 px above Mega Man (no cost, MM1's sound $17, no pose; MM1's carrying
- *   pose has no MM6 counterpart).
+ *   is held 26 px above Mega Man (no cost, MM1's sound $17). While he has it he
+ *   keeps the throwing pose (guts_flight: ctrl $2F), and gets on no ladder and
+ *   does not slide (issue 117; mm6_wpn1_arm_holds, mm6_weapons.c).
  * - B again with 2 units left throws it: x +16, y -16, 3.A0 forward and 3.00
  *   up, gravity 00.40 (cost 2, MM1's throwing pose (mm6_wpose.c), no sound as in MM1). A wall ahead, the floor
  *   under it while falling, or an enemy it hits (one hit, shot byte $E3: MM1
@@ -18,6 +19,8 @@
  *   once, shot byte $E2), lost off the screen.
  * - Sprites: the Cut stage's block page (kinds 0, 1: Mega Man's palette 1),
  *   Guts Man's stage the boulder page with the room's palette 3 (kinds 2, 3);
+ *   Elec Man's, Wily 1 and Wily 4 have pages of their own (6:$B2E1 high byte,
+ *   6:$B2EC bank, by stage): block_page, drawn as the boxes below are;
  *   tileset(): the block and the quarters never show together.
  * In MM6's own stages it takes the boxes Power Mega Man breaks (below); elsewhere it does nothing. State: Shot.phase (held /
  * thrown / quarter); W_TIMER = frame count (the blink), W_MISC 0-1 = the
@@ -28,6 +31,7 @@
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
 #include "mm6_cells.h"
+#include "mm6_wpose.h"
 #include <string.h>
 
 #define K 44
@@ -136,14 +140,28 @@ static int in_front(int *bx, int *by)
     return wpn1_guts_block(x + (r ? 8 : -9), y, bx, by) || wpn1_guts_block(x + (r ? 12 : -12), y, bx, by);
 }
 
+int mm6_wpn1_arm_holds(void) { return wpn_sel_k() == K && wpn_find(K, -1, HELD) >= 0; }
+/* the stage's own block tiles, NULL: Cut Man's (the sheet's set 0) or Guts Man's (set 1) */
+static const uint8_t *block_page(void)
+{
+    const uint8_t *p = mm6_crossover_mm1();
+    const int s = mm1_stage() < 0 ? -1 : mm6x_mm1_stage(mm6_crossover_current());
+    if (!p || s < 0 || s > 9 || s == 5) return NULL;
+    const unsigned at = (p[6u * 0x4000u + 0x32ECu + (unsigned)s] & 7u) * 0x4000u + (p[6u * 0x4000u + 0x32E1u + (unsigned)s] & 0x3Fu) * 0x100u;
+    return at == 0x5600u ? NULL : p + at;
+}
 static int fire(int k)
 {
     W(W_TIMER, R(W_TIMER) + 1);
     if (R(SINCE) != 0xFF) W(SINCE, R(SINCE) + 1);
+    int held = wpn_find(k, -1, HELD);
+    if (held >= 0) {                                               /* his arms stay up */
+        if (R(0x97)) { W(0x97, 0x10); mm6_wpose_fired(k); }
+        else if (!(wpn_buttons_new() & 0x40) && wpn_can_shoot()) return 2;
+    }
     if (!(wpn_buttons_new() & 0x40) || !wpn_can_shoot()) return 0;
     int x, y, right = wpn_player_right();
     wpn_player_pos(&x, &y);
-    int held = wpn_find(k, -1, HELD);
     if (held >= 0) {                                               /* superarm_throw */
         if (wpn_energy(k) < 1) return 0;
         const int box = R(0x03E5 + held) & BOXED ? box_no() : -1;
@@ -166,14 +184,14 @@ static int fire(int k)
         int s = wpn_spawn(k, 0, x, y - 10 - half_h(box), right, 0, wpn_hitbox(2 * half_w(box), 2 * half_h(box)), 1, 7);
         if (s >= 0) { W(0x060D + s, HELD); W(0x03E5 + s, BOXED); }
         WSOUND(1, 0x17, 0);
-        return 0;
+        return s >= 0 ? 2 : 0;
     }
     if (!in_front(&bx, &by)) return 0;
     wpn1_guts_take(bx, by);                                        /* lift: no cost */
     int s = wpn_spawn(k, block_kind(), x, y - 26, right, 0, wpn_hitbox(32, 32), 1, 7);
     if (s >= 0) W(0x060D + s, HELD);
     WSOUND(1, 0x17, 0);                                            /* guts_block_pickup */
-    return 0;
+    return s >= 0 ? 2 : 0;
 }
 
 static void shatter(Shot *o)
@@ -198,7 +216,7 @@ static int wall(int x, int y) { return wpn_solid(x, y) || mm6_cells_solid(x, y);
 static void shot(Shot *o)
 {
     const int box = o->aux & BOXED ? box_no() : -1, hw = box < 0 ? 16 : half_w(box), hh = box < 0 ? 16 : half_h(box);
-    o->anim = 0; o->nohit = 1; o->hidden = box >= 0;              /* (draw() shows it) */
+    o->anim = 0; o->nohit = 1; o->hidden = box >= 0 || (o->phase != QUARTER && block_page());   /* (draw() shows it) */
     if (o->phase == HELD) {                                       /* guts_flight: 26 px above him */
         int px, py;
         wpn_player_pos(&px, &py);
@@ -236,6 +254,13 @@ static void draw(void)
         }
         return;
     }
+    const uint8_t *page = block_page();
+    if (page && wpn_count(K, -1)) {
+        mm6_cells_block_art(page, 1, &a);
+        for (int s = 1; s <= 7; ++s)
+            if (wpn_has(K, s) && R(0x060D + s) != QUARTER) box_whole(&a, 0, (R(0x046F + s) << 8 | R(0x0486 + s)) - 16, R(0x04CB + s) - 16);
+        return;
+    }
     if (wpn_count(K, -1) || (R(W_TIMER) & 4) || R(SINCE) < LABEL_FRAMES) return;
     if ((box = box_in_front(&bx, &by)) >= 0) {                    /* the marker: the box in the arm's colours */
         mm6_cells_box_art(box, 0, &a);
@@ -243,6 +268,7 @@ static void draw(void)
         return;
     }
     if (!in_front(&bx, &by)) return;
+    if (page) { mm6_cells_block_art(page, 1, &a); box_whole(&a, 0, bx, by - 1); return; }
     wpn_draw_frame(K, block_kind(), 0, bx + 16, by + 15, 0);       /* the blinking marker */
 }
 
@@ -251,6 +277,12 @@ static int tiles(uint8_t *out)
 {
     Mm6BoxArt a;
     int bx, by, box = boxed() ? box_no() : -1, pal = -1;
+    const uint8_t *page = box < 0 && wpn_find(K, -1, QUARTER) < 0 ? block_page() : NULL;
+    if (page && (R(SINCE) >= LABEL_FRAMES || wpn_count(K, -1))) {
+        mm6_cells_block_art(page, 1, &a);
+        memcpy(out, a.chr, (size_t)a.n * 16);
+        return a.n;
+    }
     if (box < 0) {
         if (R(SINCE) < LABEL_FRAMES || wpn_count(K, -1) || (box = box_in_front(&bx, &by)) < 0) return 0;
         pal = 0;

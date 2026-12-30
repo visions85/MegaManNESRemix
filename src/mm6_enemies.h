@@ -56,6 +56,7 @@ int mm6_enemies_placement(int stage, int i, uint8_t *screen, uint8_t *x, uint8_t
 /* [WIDE] a list entry's type on a page: -1 not a crossover kind, 1 may come into play at a wide picture's sides, 0 not */
 int mm6_enemies_side(int type, int page);
 void mm6_enemies_pierce(int slot);            /* the shot it gets now goes through a shield it holds: the Laser Trident (mm6_enemies_ai.h en_pierce) */
+int mm6_enemies_guards(int slot);             /* an MM1 enemy that is closed now (a Met): shots clank off it */
 int mm6_enemies_shrugs(int slot);             /* a plain buster shot does nothing to it now: it guards, or is proof against one */
 int mm6_enemies_drag(int slot);               /* [MM9] an ordinary enemy, which the Black Hole Bomb drags in */
 #endif

@@ -214,6 +214,7 @@ enum { MM6_WEAPONS_SHARED = 44 };                         /* weapons 33-76: one 
 void mm6_weapons_shared(uint8_t *kept, int load);         /* 1 + MM6_WEAPONS_SHARED bytes: which one is live, the others' energies */
 int mm6_weapons_plat(int slot);                           /* a weapon's platform (Rush, Items, ...) */
 void mm6_weapons_solids(uint32_t mask);
+void mm6_weapons_player_stands(void);          /* the player in RAM gets his standing picture (as 3F:E0FD with 0) */
 void mm6_weapons_hitting(int k);                          /* MM6's bosses look up the damage of weapon k */
 int mm6_weapons_flash_stopped(void);                      /* a Flash Stopper runs */
 int wpn_sel_k(void);

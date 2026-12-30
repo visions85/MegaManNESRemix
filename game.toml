@@ -953,6 +953,12 @@ length = 8
 crc32 = 0xAA2F7EDD
 
 [[mod_function_hook]]
+id = "mm6.mm1.block-crush"
+addr = 0x8E62
+length = 8
+crc32 = 0x1891EAA3
+
+[[mod_function_hook]]
 id = "mm6.mm4.quicksand-crush"
 addr = 0x8E62
 length = 8
@@ -2163,6 +2169,18 @@ id = "mm6.crossover.ladder-ice"
 addr = 0x837A
 length = 8
 crc32 = 0x1E29B3A3
+
+[[mod_function_hook]]
+id = "mm6.crossover.door-redrawn"
+addr = 0xDCBA
+length = 8
+crc32 = 0x3F360138
+
+[[mod_function_hook]]
+id = "mm6.crossover.ladder-turn"
+addr = 0x83BC
+length = 8
+crc32 = 0xF120755F
 
 [[mod_function_hook]]
 id = "mm6.crossover.ladder-short"

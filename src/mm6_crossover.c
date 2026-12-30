@@ -11,6 +11,7 @@
 #include "mm6_set1.h"   /* [H1] */
 #include "mm6_tall.h"
 #include "mm6_crossover.h"
+#include "mm6_proto.h"                                         /* mm6_controls_prg */
 #include "mm6_set3.h"
 #include "mm6_coop.h"
 #include "mm6_char.h"
@@ -639,6 +640,7 @@ static int cell_type(int k, int page, int x16, int y16)
 #define MAX_ENTRIES 128               /* MM6 keeps one "collected" bit per index in $0650-$065F */
 static int s_pages[MM6X_STAGES];
 static int8_t s_corr[MM6X_STAGES];    /* [HUB] the page before the boss room (door B's corridor), -1 none */
+static int16_t s_doors[MM6X_STAGES][2];   /* the pages with door A and door B at their right edge, -1 none */
 
 /* MM2 collision at world pixel (x, y) of stage k, for the MM2 enemy AIs:
  * 0 air, 1 solid, 4 ladder, 5 ice, 8 water, 15 spikes. */
@@ -1488,7 +1490,11 @@ static int convert_stage(int stage, Stage *out)
         #undef CFG
     }
     s_corr[stage] = -1;                                  /* [HUB] the boss corridor: door B's room */
-    for (int i = 0; i < out->objects; ++i) if (out->cfg[i].door == 2) s_corr[stage] = (int8_t)pg[i];
+    s_doors[stage][0] = s_doors[stage][1] = -1;
+    for (int i = 0; i < out->objects; ++i) {
+        if (out->cfg[i].door == 2) s_corr[stage] = (int8_t)pg[i];
+        if (out->cfg[i].door == 1 || out->cfg[i].door == 2) s_doors[stage][out->cfg[i].door - 1] = pg[i];
+    }
     /* Door graphics: closed = MM2's shutter cell (door A page, column 15, its
      * second cell), open = a blank cell (an all-zero BG tile). */
     {
@@ -1555,6 +1561,7 @@ static int convert_hub(int stage, Stage *out)
     out->pages = pages;
     s_pages[stage] = pages;
     s_corr[stage] = -1;
+    s_doors[stage][0] = s_doors[stage][1] = -1;
     memcpy(out->chr, mm6_hub_chr(), 0x1000);
     memcpy(out->palette, mm6_hub_palette(), 16);
     out->sw_low = 0xFF;
@@ -2685,8 +2692,37 @@ static int on_beam_floor(uint16_t addr)
     return 0;
 }
 
+/* 3E:DCBA, the room is drawn anew (a restart, the way back from the menu) and he has come through a door ($EF): MM6 draws it shut in the
+ * first column of the page the camera is on. MM6's corridors have one page; on a later page of a longer one, or in a room he came into from
+ * above, there is no door (issues 108, 111, 112). 1 = the routine's RTS. */
+static int on_door_redrawn(uint16_t addr)
+{
+    (void)addr;
+    const int k = mm6_crossover_current(), before = R(0x57) - 1;
+    return !cyc_mod_isolated() && k >= 0 && k < MM6X_STAGES && s_doors[k][0] >= 0 && before != s_doors[k][0] && before != s_doors[k][1];
+}
+
+/* 38:83BC, on a ladder, a shot may just have gone. MM6 turns him to the side that is held (38:8531) only in the loop he is in while neither
+ * up nor down is held (38:83F7); climbing, he shot the way he faced (issue 117). MM1-MM5 turn him then too (MM1: ladder_fire 05:$9857).
+ * MM6's own stages stay as they are. */
+static int on_ladder_shot(uint16_t addr)
+{
+    (void)addr;
+    const int side = R(0x99);
+    if (cyc_mod_isolated() || mm6_crossover_current() < 0 || R(0x97) != 0x10 || !side || side == R(0x03CE)) return 0;
+    cyc_mod_poke(0x03CE, (uint8_t)side);
+    cyc_mod_poke(0x03B7, (uint8_t)((R(0x03B7) & 0xBF) | mm6_controls_prg(0x38, 0x8000 + side)));
+    return 0;
+}
+
 void mm6_crossover_register(void)
 {
+    if (!nes_mod_register_function_entry_plugin("mm6.crossover.ladder-turn", 0x83BC, on_ladder_shot) ||
+        !nes_mod_set_function_hook_enabled("mm6.crossover.ladder-turn", 1))
+        fprintf(stderr, "[crossover] hook mm6.crossover.ladder-turn not registered\n");
+    if (!nes_mod_register_function_entry_plugin("mm6.crossover.door-redrawn", 0xDCBA, on_door_redrawn) ||
+        !nes_mod_set_function_hook_enabled("mm6.crossover.door-redrawn", 1))
+        fprintf(stderr, "[crossover] hook mm6.crossover.door-redrawn not registered\n");
     nes_mod_register_savestate_hook("mm6.crossover", ss_get, ss_set);
     nes_mod_register_savestate_hook("mm6.crossover.menu", menu_ss_get, menu_ss_set);
     nes_mod_register_savestate_validator("mm6.crossover.menu", menu_ss_valid);

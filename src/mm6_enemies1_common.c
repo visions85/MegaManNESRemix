@@ -110,7 +110,7 @@ static void bunby_spawner(Obj *o)
     unsigned list = en1_rd(7, 0xDB57u + 2u * (unsigned)y) | (unsigned)en1_rd(7, 0xDB58u + 2u * (unsigned)y) << 8;
     unsigned a = list + (unsigned)o->aux;
     int delay = en1_rd(7, a), xo = en1_rd(7, a + 1), yy = en1_rd(7, a + 2);
-    int s = en_spawn(o->stage, o->kd->type, CAM_X + xo, yy, 0);
+    int s = en_spawn(o->stage, o->kd->type, en_edge_kind_x(o->kd, xo), yy, 0);
     if (s < 0) return;                                                /* no free slot: $91 stays 0 */
     W(O_AUX + s, 0x80);
     o->aux = (o->aux + 3) & 0xFF;
@@ -381,7 +381,7 @@ static int husk_service(Obj *o)
     o->hidden = 0;
     o->cls = (uint8_t)(0x10 | en1x_contact(o));
     o->right = 0;
-    o->x = (int32_t)(CAM_X + 0xF8) << 8 | (o->x & 0xFF);
+    o->x = (int32_t)en_edge_x(0xF8) << 8 | (o->x & 0xFF);
     return 0;
 }
 /* the killed / despawned cases of death_convert_check; 1 = the caller stops */

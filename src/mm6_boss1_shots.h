@@ -184,11 +184,12 @@ static inline int b1_proj(Obj *o, B1React react)
     if ((flags & F1_ONESHOT) && o->timer == 0) reason = R1_DONE;
     else {
         int hw = b1_hw(o->aux), hh = b1_hh(o->aux), wall = 0;
-        /* move_right / move_left: the wall probe with flags bit 0 */
+        /* move_right / move_left: the wall probe with flags bit 0, at its top and its bottom row as en1_motion's
+         * (its middle alone: a boulder whose lower half met a ledge hung there, for good when it flew level; issue 112) */
         int32_t nx = o->right ? o->x + o->vx : o->x - o->vx;
         if (flags & F1_TILE) {
             int y = px(o->y), e = o->right ? px(nx) + hw : px(nx) - hw;
-            if (en1_class(o->stage, e, y) == 1) {
+            if (en1_class(o->stage, e, y - hh) == 1 || en1_class(o->stage, e, y + hh - 1) == 1) {
                 int ex = o->right ? (e & ~15) - hw : (e & ~15) + 16 + hw;
                 nx = (int32_t)ex << 8 | (nx & 0xFF);
                 wall = 1;

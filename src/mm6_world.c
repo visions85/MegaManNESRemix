@@ -86,6 +86,10 @@ void mm6_world_sides(int width,int *l,int *r){                 /* px of the room
     int camera,left,lo,hi;*l=*r=0;if(!geometry(width,1,&camera,&left,&lo,&hi))return;
     int a=left>lo?left:lo,b=left+width<hi?left+width:hi;if(a<camera)*l=camera-a;if(b>camera+256)*r=b-camera-256;
 }
+void mm6_world_margins(int width,int *l,int *r){               /* px of the picture left / right of them, the walls beside a narrow room too */
+    int camera,left,lo,hi;*l=*r=0;if(!geometry(width,1,&camera,&left,&lo,&hi))return;
+    if(left<camera)*l=camera-left;if(left+width>camera+256)*r=left+width-camera-256;
+}
 /* pages: MM6 has 32; MM10's longest stages go on in the maps of their last parts, where those pages are the first ones again */
 static int stage_tile(int x,int y,Mm6WorldTile *out,int pages){
     int stage=R(0x51),art=R(0x6E),map=R(0x6F),base=R(0x52)|(R(0x53)<<8);

@@ -30,10 +30,12 @@ int mm6_wide_drawn(void){
     int independent=mm6_coop_independent(),width=independent?256:mm6_net_simulation_width(cyc_video_width());
     return (independent || (s_on && width>256)) && R(0x3A0)==4 && !(R(0x3B7)&2) && mm6_world_drawn(width);
 }
-void mm6_wide_sides(int *l,int *r){
-    *l=*r=0;if(!s_on || mm6_coop_independent() || R(0x3A0)!=4 || (R(0x3B7)&2))return;
-    int width=mm6_net_simulation_width(cyc_video_width());if(width>256)mm6_world_sides(width,l,r);
+static int one_wide(void){                                      /* the width of the one wide picture in play, or 0 */
+    if(!s_on || mm6_coop_independent() || R(0x3A0)!=4 || (R(0x3B7)&2))return 0;
+    int width=mm6_net_simulation_width(cyc_video_width());return width>256?width:0;
 }
+void mm6_wide_sides(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_world_sides(width,l,r);}
+void mm6_wide_margins(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_world_margins(width,l,r);}
 /* An enemy that took itself away (not killed): from here the original director brings it back, as it does in the 256 px. */
 void mm6_wide_left(int id){if(id>=0 && id<128 && S.seen[id]==1)S.seen[id]=2;}
 static int room_for_side(void){int n=0;for(int slot=8;slot<=21;slot++)n+=!R(0x3A0+slot);return n>=5;}   /* (their shots need slots too) */

@@ -9,18 +9,23 @@
  * - Fuse: at $92 frames (146) it bursts (MM1's sound $12) into 12
  *   flames (anim $5F) flying out at MM1's spread rows (F:$F88A-$F8BA: 2.00
  *   orthogonal, 1.60 diagonal, 0.C0 / 0.E0 slow). They hit until $A0 (14
- *   frames), each consumed by its first hit (MM1: flames do not pierce); shot
- *   byte $E3: MM1 enemies take MM1's Bomb table, others 3.
+ *   frames), each consumed by a hit that counts (MM1: flames do not pierce); shot
+ *   byte $E3: MM1 enemies take MM1's Bomb table, others 3. As in MM1 they fly on
+ *   through what cannot be hit just then (issue 112): a shield or a closed enemy
+ *   (F:$C8B2 leaves those without flag bit 2 out), one hit already in this frame
+ *   (its damage is pending), a boss that still blinks ($56 here $0640).
  * MM6 has 7 shot slots, MM1 used 12 for the flames: here the bomb's slot
  * carries the burst (Shot.phase 1) and the flames are positions computed from
  * the burst's age, drawn as extra sprites (draw) and hit-tested by the file.
  * State: Shot.timer = $61 (fuse), Shot.aux = bounces left; W_MISC 0-1 = the
- * flames still alive (bit i = row i). */
+ * flames still alive (bit i = row i), W_MISC 2 = a shield has rung for this burst. */
 #include "mm6_weapons_ai.h"
 #include "mm6_crossover.h"                                     /* MM2 Crash Bomber walls */
+#include "mm6_enemies.h"                                       /* mm6_enemies_guards */
 
 #define K 46
 #define ALIVE W_MISC
+#define RANG (W_MISC + 2)
 enum { BOMB, BURST };
 enum { BURST_AT = 0x92, CLEAN_AT = 0xA0 };
 
@@ -72,10 +77,23 @@ static void bomb(Shot *o)
     if (wpn1_off(o)) { o->fate = 2; return; }
     if (++o->timer >= BURST_AT) {                                  /* bomb_burst */
         o->phase = BURST; o->hidden = 1; o->vx = o->vy = 0;
-        W(ALIVE, 0xFF); W(ALIVE + 1, 0x0F);
+        W(ALIVE, 0xFF); W(ALIVE + 1, 0x0F); W(RANG, 0);
         WSOUND(1, 0x12, 0x36);
         mm6_crossover_crash_blast(x - 12, y - 12, x + 12, y + 12);   /* MM2 Crash Bomber walls: any explosion */
     }
+}
+
+/* flame on target t: 1 = it is used up */
+static int flame_hit(int t)
+{
+    if (wpn_foe()) return wpn_hit(t, 0xE3);
+    const int c = R(0x0583 + t) >> 4;
+    if (c == 2 || c == 3 || c == 6 || c == 8 || mm6_enemies_guards(t)) {
+        if (!R(RANG)) { W(RANG, 1); wpn_hit(t, 0xE3); }           /* its clank, once a burst */
+        return 0;
+    }
+    if (R(0x056C + t) >= 0x50 || (t == 8 && R(0x0642) && R(0x0640))) return 0;   /* hit in this frame already; a blinking boss */
+    return wpn_hit(t, 0xE3);
 }
 
 static void burst(Shot *o)
@@ -89,10 +107,10 @@ static void burst(Shot *o)
         int fx, fy;
         flame_pos(x, y, i, t, &fx, &fy);
         int sx = fx - wpn_cam_x();
-        if (sx < 0 || sx > 255 || fy < 0 || fy >= 0xF0) { alive &= ~(1 << i); continue; }
+        if (wpn1_off_x(sx) || fy < 0 || fy >= 0xF0) { alive &= ~(1 << i); continue; }
         mm6_crossover_crash_blast(fx - 4, fy - 4, fx + 4, fy + 4);
         int h = wpn_target_box(fx, fy, 8, 8, 0x15, 0);
-        if (h >= 0) { wpn_hit(h, 0xE3); alive &= ~(1 << i); }   /* not piercing: consumed */
+        if (h >= 0 && flame_hit(h)) alive &= ~(1 << i);        /* not piercing: consumed */
     }
     W(ALIVE, alive); W(ALIVE + 1, alive >> 8);
 }

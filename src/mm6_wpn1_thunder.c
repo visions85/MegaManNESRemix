@@ -41,6 +41,7 @@ static int fire(int k)
     int x, y, right = wpn_player_right(), n = 0;
     wpn_player_pos(&x, &y);
     wpn_mask_clear(MASK);
+    if (R(0x03A0 + 6) == 0x40) W(0x03A0 + 6, 0);                  /* MM6's air bubble (38:89DC: always slot 6): the last piece found no slot under water, issue 120 */
     for (int i = 0; i < 7; ++i) {
         int s = wpn_spawn(k, rec[i].kind, x + (right ? rec[i].dx : -rec[i].dx), y + rec[i].dy, right, 0xE2,
                           wpn_hitbox(rec[i].kind >= 8 ? 16 : 8, rec[i].kind >= 8 ? 32 : 16), 1, 7);

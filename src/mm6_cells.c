@@ -163,6 +163,49 @@ static int diff(const uint8_t a[64], const uint8_t b[64], int flip)   /* px that
     for (int i = 0; i < 64; ++i) n += a[i] != b[i ^ (flip & 0x40 ? 7 : 0) ^ (flip & 0x80 ? 56 : 0)];
     return n;
 }
+/* 16 tiles of sprite colours -> at most MM6_BOX_TILES different ones */
+static void pack(uint8_t px[16][64], int pal, Mm6BoxArt *a)
+{
+    memset(a, 0, sizeof *a);
+    uint8_t kept[16][64];
+    int n = 0;
+    for (int i = 0; i < 16; ++i) {
+        int at = -1, flip = 0;
+        for (int k = 0; k < n && at < 0; ++k) for (int f = 0; f < 4 && at < 0; ++f) if (!diff(px[i], kept[k], f << 6)) { at = k; flip = f << 6; }
+        if (at < 0) { at = n; memcpy(kept[n++], px[i], 64); }
+        a->tile[i] = (uint8_t)at; a->attr[i] = (uint8_t)(flip | pal);
+    }
+    while (n > MM6_BOX_TILES) {                                 /* one too many: the two most alike become one */
+        int x = 0, y = 1, f = 0, d = 65;
+        for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j) for (int t = 0; t < 4; ++t) {
+            const int e = diff(kept[j], kept[i], t << 6);
+            if (e < d) { d = e; x = i; y = j; f = t << 6; }
+        }
+        for (int i = 0; i < 16; ++i) {
+            if (a->tile[i] == y) { a->tile[i] = (uint8_t)x; a->attr[i] ^= (uint8_t)f; }
+            if (a->tile[i] == n - 1 && y != n - 1) a->tile[i] = (uint8_t)y;
+        }
+        if (y != n - 1) memcpy(kept[y], kept[n - 1], 64);
+        --n;
+        if (trace()) { static int said; if (!said++) fprintf(stderr, "[cells] 16 tiles, two of them %d dots apart made one\n", d); }
+    }
+    a->n = n;
+    for (int k = 0; k < n; ++k) for (int i = 0; i < 64; ++i) {
+        const int bit = 0x80 >> (i & 7);
+        if (kept[k][i] & 1) a->chr[k][i >> 3] |= (uint8_t)bit;
+        if (kept[k][i] & 2) a->chr[k][8 + (i >> 3)] |= (uint8_t)bit;
+    }
+}
+void mm6_cells_block_art(const uint8_t *tiles, int pal, Mm6BoxArt *a)
+{
+    static const uint8_t to[4] = {0, 2, 3, 1}, order[4] = {0, 2, 1, 3};   /* MM1's colour order (tile_bytes, mm6_weapons.c); its tiles go down */
+    uint8_t px[16][64];
+    for (int i = 0; i < 16; ++i) {
+        const uint8_t *t = tiles + 16 * ((i & ~3) + order[i & 3]);
+        for (int c = 0; c < 64; ++c) px[i][c] = to[(t[c >> 3] >> (7 - (c & 7)) & 1) | (t[8 + (c >> 3)] >> (7 - (c & 7)) & 1) << 1];
+    }
+    pack(px, pal, a);
+}
 void mm6_cells_box_art(int box, int pal, Mm6BoxArt *a)
 {
     uint8_t px[16][64];                                         /* background palette * 4 + colour, then the sprite's colour */
@@ -194,34 +237,6 @@ void mm6_cells_box_art(int box, int pal, Mm6BoxArt *a)
         }
         if (best < 0 || sum < best) { best = sum; pal = p; memcpy(to, m, sizeof to); }
     }
-    memset(a, 0, sizeof *a);
-    uint8_t kept[16][64];
-    int n = 0;
-    for (int i = 0; i < 16; ++i) {
-        for (int c = 0; c < 64; ++c) px[i][c] = to[px[i][c]];
-        int at = -1, flip = 0;
-        for (int k = 0; k < n && at < 0; ++k) for (int f = 0; f < 4 && at < 0; ++f) if (!diff(px[i], kept[k], f << 6)) { at = k; flip = f << 6; }
-        if (at < 0) { at = n; memcpy(kept[n++], px[i], 64); }
-        a->tile[i] = (uint8_t)at; a->attr[i] = (uint8_t)(flip | pal);
-    }
-    while (n > MM6_BOX_TILES) {                                 /* one too many: the two most alike become one */
-        int x = 0, y = 1, f = 0, d = 65;
-        for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j) for (int t = 0; t < 4; ++t) {
-            const int e = diff(kept[j], kept[i], t << 6);
-            if (e < d) { d = e; x = i; y = j; f = t << 6; }
-        }
-        for (int i = 0; i < 16; ++i) {
-            if (a->tile[i] == y) { a->tile[i] = (uint8_t)x; a->attr[i] ^= (uint8_t)f; }
-            if (a->tile[i] == n - 1 && y != n - 1) a->tile[i] = (uint8_t)y;
-        }
-        if (y != n - 1) memcpy(kept[y], kept[n - 1], 64);
-        --n;
-        if (trace()) { static int said; if (!said++) fprintf(stderr, "[cells] box %03X: 16 tiles, two of them %d dots apart made one\n", box, d); }
-    }
-    a->n = n;
-    for (int k = 0; k < n; ++k) for (int i = 0; i < 64; ++i) {
-        const int bit = 0x80 >> (i & 7);
-        if (kept[k][i] & 1) a->chr[k][i >> 3] |= (uint8_t)bit;
-        if (kept[k][i] & 2) a->chr[k][8 + (i >> 3)] |= (uint8_t)bit;
-    }
+    for (int i = 0; i < 16; ++i) for (int c = 0; c < 64; ++c) px[i][c] = to[px[i][c]];
+    pack(px, pal, a);
 }

@@ -50,6 +50,8 @@ void mm6x1_frame(int k);                   /* per frame while crossover stage k 
  * standing block covering world px (x, y), else -1; _box = its world px box
  * x0 y0 x1 y1 (exclusive); _lift = remove it (cells blank and passable, MM1's
  * record type 4 + redraw; kept until the stage is entered again), 1 if done. */
+int mm6x1_block_solid(int x, int y);         /* world px: in an appearing block that is out */
+int mm6x1_low_floor(void);                   /* the tile probe (3E:DA11): solid in the row under the picture */
 int mm6x1_block_on(int rec, int life, int *x, int *y);
 int mm6x1_guts_block_at(int x, int y);
 int mm6x1_guts_block_box(int rec, int box[4]);

@@ -18,3 +18,4 @@ void mm6_cells_turn(int s, int t, int x, int y);               /* slot s (a shot
 enum { MM6_BOX_TILES = 15 };
 typedef struct { int n; uint8_t chr[MM6_BOX_TILES][16], tile[16], attr[16]; } Mm6BoxArt;
 void mm6_cells_box_art(int box, int pal, Mm6BoxArt *a);
+void mm6_cells_block_art(const uint8_t *tiles, int pal, Mm6BoxArt *a);   /* the same of 16 tiles of MM1's (a Guts block: 4 quarters, each down, then right) */

@@ -33,6 +33,8 @@
  * start, drifting 0.125 px/f along his facing). */
 #include "mm6_boss1_shots.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
+#include "mm6_wpose.h"
 #include "mm6_crossover.h"   /* [B1c] mm6x_mm1_stage */
 
 static const uint8_t k_anims[] = {0x25, 0x2D, 0x2E, 0x30};
@@ -73,7 +75,21 @@ static void stun_input(int release)
     if (mm6_coop_stun(release)) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (release) return;
-    W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
+    /* a charge goes on while B is held: nothing hit him. (It was gone, but he still glowed: issue 112.) Let go, it is lost, and its glow, as
+     * when MM6 has him hit (38:84C0): its task, its count, his colours */
+    const int hold = R(0x9E) && !R(0x0699) && (R(0x40) & 0x40);
+    if (!hold && R(0x9E)) {
+        const int glow = R(0x9E) >= 0x24;
+        W(0x9E, 0); W(0xA5, 0xFF);
+        if (glow && !R(0x0699)) { W(0x22, 0); mm6_controls_restore_palette(); }
+    }
+    W(0x40, hold ? 0x40 : 0); W(0x41, 0); W(0x99, 0);
+}
+int mm6_boss1_guts_stunned(void)
+{
+    if (mm6x_mm1_stage(mm6_crossover_current()) < 0) return 0;
+    const int s = quake_slot();                                /* (the only MM1 boss with a helper) */
+    return s >= 0 && R(O_AUX + s) && player_alive() && mm6_coop_stunned();
 }
 static void quake(Obj *o)
 {

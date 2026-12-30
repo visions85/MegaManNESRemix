@@ -77,7 +77,7 @@ static void ai_pipi_spawner(Obj *o)
         o->timer = 187;
         if (!en_count(o->stage, 0x38) && en_count(o->stage, 0x3C) < 2) {
             int r = !player_right();                          /* comes toward the player's face */
-            int j = en_spawn(o->stage, 0x38, CAM_X + (r ? 8 : 248), px(o->y), r);
+            int j = en_spawn(o->stage, 0x38, en_edge_x(r ? 8 : 248), px(o->y), r);
             if (j >= 0) en_set_speed(j, r ? 0x20C : -0x20C, 0);
         }
     }

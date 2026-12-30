@@ -210,6 +210,7 @@ typedef struct {
     uint8_t pair[30];                 /* the sprite bank pair the kind is in (PAIRS) */
     int boss;                         /* stage-local kind of the Robot Master's body, -1 none */
     uint16_t fall_ptr, pose_ptr;      /* the intro's framesets: frame boss_f0; boss_f0 .. + boss_n, held */
+    uint8_t pose_n, pose_fr[16];      /* MM1: the pose's pictures, 0 .. pose_n: the entrance, then he stands (0: as above) */
     uint8_t boss_f0, boss_n;
 } StageSprites;
 static StageSprites s_st[NSTAGES];
@@ -372,6 +373,9 @@ int mm6_enemies_entries(int stage, uint8_t *page, uint8_t *x, uint8_t *y, uint8_
             --j;
         }
         page[j] = (uint8_t)pg; x[j] = o->x; y[j] = o->y; type[j] = (uint8_t)t;
+        /* MM1's small pickups drop to the floor as they come in (05:$B6AF: motion_tick); MM6's placed ones stay where the list has
+         * them, half a tile up (issue 112): its 8 px high picture goes on the floor of that cell */
+        if (game_of(stage) == 1 && (t == 0x38 || t == 0x49) && (o->y & 15) >= 8 && (o->y & 15) < 12) y[j] = (uint8_t)((o->y & ~15) + 12);
         if (j < 256) s_entry_tank[j] = (uint8_t)tk;
     }
     return n;
@@ -542,9 +546,27 @@ static int build_stage(uint8_t *img, unsigned k)
         st->fall_ptr = fs; st->pose_ptr = (uint16_t)at; st->boss_f0 = (uint8_t)f0; st->boss_n = (uint8_t)n;
         fs = (uint16_t)at;
         *SPR_AT(0x8600 + pose) = (uint8_t)fs; *SPR_AT(0x8700 + pose) = (uint8_t)(fs >> 8);
-        PUT(2 * (n + 2));
-        for (unsigned a = 0; a <= n; ++a) { PUT(SID_OF(f0 + a)); PUT(FRAME(kd->frame + f0 + a)->dur); }
-        PUT(SID_OF(f0 + n)); PUT(255);
+        st->pose_n = 0;
+        if (game_of((int)k) == 1) {
+            /* MM1 (7:DB8C, phases 3 and 4): the entrance once, then the anim before it, his stance, while the bar fills: the entrance's last
+             * picture stayed (issues 117, 122). Enough of them for the bar's 56 frames */
+            const Mm2Anim *stand = NULL;
+            for (unsigned i = 0; i < kd->nanims; ++i) if (ANIM(kd->anim + i)->id == bd->intro - 1) stand = ANIM(kd->anim + i);
+            unsigned m = 0, ticks = 0;
+            for (unsigned a = 0; a <= n && m < sizeof st->pose_fr; ++a) st->pose_fr[m++] = (uint8_t)(f0 + a);
+            for (unsigned a = 0; stand && stand->n && ticks < 56 && m < sizeof st->pose_fr; ++a) {
+                const unsigned fr = stand->first + a % stand->n;
+                st->pose_fr[m++] = (uint8_t)fr; ticks += FRAME(kd->frame + fr)->dur;
+            }
+            st->pose_n = (uint8_t)(m - 1);
+            PUT(2 * (m + 1));
+            for (unsigned a = 0; a < m; ++a) { PUT(SID_OF(st->pose_fr[a])); PUT(FRAME(kd->frame + st->pose_fr[a])->dur); }
+            PUT(SID_OF(st->pose_fr[m - 1])); PUT(255);
+        } else {
+            PUT(2 * (n + 2));
+            for (unsigned a = 0; a <= n; ++a) { PUT(SID_OF(f0 + a)); PUT(FRAME(kd->frame + f0 + a)->dur); }
+            PUT(SID_OF(f0 + n)); PUT(255);
+        }
         #undef SID_OF
         if (at > 0xBF00) { fprintf(stderr, "[enemies] %s: sprite bank full\n", g->name); return 0; }
     }
@@ -1338,6 +1360,13 @@ int en_show_burst(Obj *o)
     o->fs = -1;
     return 1;
 }
+/* [WIDE] en_sides for one kind. Guts Man's Bunby Helis ($00) come in at the side of his shaft, a room one screen wide with its walls
+ * drawn on beside it: they fly over those walls too, from the picture's edge (they appeared well inside it: issue 112). */
+static void kind_sides(const Mm2Kind *kd, int *l, int *r)
+{
+    if (kd->game == 1 && kd->type == 0x00) mm6_wide_margins(l, r);
+    else en_sides(l, r);
+}
 static const Mm2Anim *anim_of(const Obj *o, int id);
 static void store(Obj *o)
 {
@@ -1401,7 +1430,7 @@ static void store(Obj *o)
      * e.g. MM3's Pickelman Bull) drew wrapped onto the other side, where shots can't reach it.
      * An anchor off the camera's 256 px is hidden instead (its part still on the screen is lost). */
     int sx = px(o->x) - CAM_X, l, r, off;
-    en_sides(&l, &r); off = sx < -l || sx > 255 + r;           /* [WIDE] the wide picture draws by world x: no wrapping there */
+    kind_sides(o->kd, &l, &r); off = sx < -l || sx > 255 + r;           /* [WIDE] the wide picture draws by world x: no wrapping there */
     W(O_FLAGS + s, (R(O_FLAGS + s) & keep) | (o->right ? 0x40 : 0) | (o->up ? 0x80 : 0) | (o->hidden || o->flash || empty || off ? 1 : 0));
 }
 
@@ -1824,6 +1853,8 @@ int en_trace(void) { return s_trace; }
 
 /* [WIDE] px of the room shown left / right of the camera's 256 (0 in 4:3) */
 void en_sides(int *l, int *r) { mm6_wide_sides(l, r); }
+int en_edge_kind_x(const Mm2Kind *kd, int sx) { int l, r; kind_sides(kd, &l, &r); return CAM_X + (sx < 128 ? sx - l : sx + r); }
+int en_edge_x(int sx) { int l, r; en_sides(&l, &r); return CAM_X + (sx < 128 ? sx - l : sx + r); }   /* (they appeared in the picture: issues 110, 112, 115) */
 /* [WIDE] The kinds that may come into play in a wide picture's sides, before the camera's 256 px reach them, as MM6's own do
  * (mm6_wide.c): what walks, flies, shoots or carries. Not here, so on the original game's cue: what is unseen (spawners,
  * triggers, lights, palettes, solid blocks), the timed blocks and beams, mid-bosses, bosses and their pieces, and the
@@ -1831,7 +1862,7 @@ void en_sides(int *l, int *r) { mm6_wide_sides(l, r); }
  * come with it, or it swims in without them (issue 81). */
 static int side_kind(const Mm2Kind *kd)
 {
-    static const uint8_t k1[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x12, 0x13, 0x15, 0x16, 0x17, 0x1C, 0x21, 0x22, 0x23, 0x31},
+    static const uint8_t k1[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1C, 0x21, 0x22, 0x23, 0x31},
         k2[] = {0x00, 0x0A, 0x0C, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x16, 0x17, 0x1D, 0x29, 0x2D, 0x30, 0x31, 0x34, 0x36, 0x3E, 0x46, 0x4B, 0x4C, 0x4E, 0x4F, 0x50, 0x57, 0x72, 0x73},
         k3[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0F, 0x12, 0x13, 0x18, 0x1A, 0x1B, 0x1D, 0x1F, 0x20, 0x21, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x31, 0x36, 0x37, 0x38, 0x3B, 0x56, 0x5C, 0x60, 0x61, 0x62, 0x64, 0x65},
         k4[] = {0x10, 0x12, 0x16, 0x18, 0x1A, 0x1C, 0x1F, 0x2F, 0x33, 0x35, 0x37, 0x3D, 0x3E, 0x42, 0x46, 0x48, 0x4E, 0x50, 0x56, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x64, 0x65, 0x69, 0x6D, 0x70, 0x8E, 0x91, 0x9A, 0x9C, 0xA1, 0xA7, 0xB0, 0xB6, 0xB7, 0xC9},
@@ -1869,6 +1900,7 @@ static int drag_kind(const Mm2Kind *kd)
     for (unsigned i = 0; i < NK_STATIC; ++i) if (k_mm2_kind[i].game == kd->game && k_mm2_kind[i].type == kd->type) return 1;
     return 0;
 }
+int mm6_enemies_guards(int s) { return s >= FIRST_SLOT && s <= LAST_SLOT && (s_guards >> s & 1); }
 int mm6_enemies_shrugs(int s)
 {
     const int stage = stage_now(), local = s >= FIRST_SLOT && s <= LAST_SLOT ? s_local_of_type[R(O_TYPE + s)] : -1;
@@ -1898,7 +1930,7 @@ int en_offscreen(const Obj *o)
     /* [H3] MM3 Wily 3's pushers ($8B-$8D, world coordinates) wrap inside their screen: kept */
     if (o->kd->game == 3 && o->kd->type >= 0x8B && o->kd->type <= 0x8D && (px(o->x) >> 8) == R(0x57)) return 0;
     int y = px(o->y), sx = px(o->x) - CAM_X, l = 0, r = 0;
-    if (R(O_INDEX + o->slot) == 0xFF || side_kind(o->kd)) en_sides(&l, &r);   /* [WIDE] (children: shots and pieces) */
+    if (R(O_INDEX + o->slot) == 0xFF || side_kind(o->kd)) kind_sides(o->kd, &l, &r);   /* [WIDE] (children: shots and pieces) */
     /* MM1 (motion_tick): gone when its x screen is not the camera's (the vertical exits are
      * en1_motion's); the Guts lifts ($2C) stay for the whole room (mm6_gimmick1.c) */
     /* [H1] and Wily 3's pushers ($2F / $30, mm6_set1.c: MM1 never culls them; they keep to the camera) */
@@ -2800,7 +2832,7 @@ static int run_slot(int s)
         else if (sunk > 2) { o.fate = o.kd->game == 1 ? 7 : 1; mm6_stats_kill(s); }
     }
     if (!o.fate && en_offscreen(&o)) o.fate = 2;
-    if (o.fate == 2) mm6_wide_left(id);
+    if (o.fate == 2 && !(o.kd->game == 1 && o.kd->type == 0x14)) mm6_wide_left(id);   /* (MM1's Crazy Razy: its entry turns into legs and body, it did not leave) */
     if ((s_keep_hp[stage] >> local & 1) && id < 128 && o.fate)   /* MM2: a secondary entity leaving keeps its hp */
         s_list_hp[id] = o.fate == 2 && o.hp >= 0 ? (uint8_t)(o.hp + 1) : 0;
     if (s_trace && (fresh || o.fate))
@@ -2908,13 +2940,14 @@ static int pose_at(int stage, int step, int wait)
 {
     const StageSprites *st = &s_st[stage];
     const Mm2Kind *kd = kind_of(stage, st->boss);
+    const int last = st->pose_n ? st->pose_n : st->boss_n;
     int ticks = 0, end = 0;
-    for (int i = 0; i < st->boss_n; ++i) {
-        const int to = ((ticks += FRAME(kd->frame + st->boss_f0 + i)->dur) + wait / 2) / wait;
+    for (int i = 0; i < last; ++i) {
+        const int to = ((ticks += FRAME(kd->frame + (st->pose_n ? st->pose_fr[i] : st->boss_f0 + i))->dur) + wait / 2) / wait;
         end = to > end ? to : end + 1;
         if (step < end) return i;
     }
-    return st->boss_n;
+    return last;
 }
 static uint16_t caller_of(const CycModRegs *r)
 {
@@ -3072,6 +3105,15 @@ static int on_platform(uint16_t addr)
     uint8_t pen = R(0xEC);
     int hw, hh, st9 = stage_now(), kt9 = -1;
     if (mm6x_is_x9(st9)) for (int i = 0; i < s_st[st9].nkinds; ++i) if (k_types[i] == R(O_TYPE + r.y)) { kt9 = kind_of(st9, i)->type; break; }
+    if (mm6x_is_game(st9, 1)) {
+        /* MM1 (platform_test 05:$967F, register_platform 05:$B1B2): he lands while his middle is at most 20 px from its middle and his feet cross
+         * its top in this frame, and then stands 24 px above it: 12 px above, not 8. MM6 has him 1 px in: 13. (issue 112) */
+        int x, y; en_player_pos(&x, &y); (void)y;
+        const int fall = (int8_t)R(0x05C8), rise = -(int8_t)R(O_VY + r.y), in = pen - (s_hbh[R(O_HITBOX + r.y)] - 13);
+        if (abs(x - px(en_get_x(r.y))) > 20 || in <= 0 || in > fall + (rise > 0 ? rise : 0) + 3) return 1;
+        pen = (uint8_t)in;
+        if (R(0xA7) == 5) W(0xA7, 1);                         /* no ice up here (05:$9DC8: only on snow, $96); MM6 keeps the last floor's kind ($A7) till the next (issue 122) */
+    }
     if (kt9 >= 0 && mm6_en9x_platform((uint8_t)kt9, r.y, &hw, &hh)) {   /* [MM9] the part of MM6's box it fills */
         int x, y; en_player_pos(&x, &y); (void)y;
         int in = pen - (s_hbh[R(O_HITBOX + r.y)] - hh);
@@ -3106,6 +3148,21 @@ static int mm3_out_of_reach(int stage, int s)
         const int slide = R(O_HITBOX) == 3;
         int x, y; en_player_pos(&x, &y);
         return abs(x - px(en_get_x(s))) >= r[0x3FB5B + shape] || abs(y + (slide ? 2 : 0) - px(en_get_y(s))) >= r[0x3FB3B + shape] - (slide ? 8 : 0);
+    }
+    return 0;
+}
+/* The same for MM1 (player_contact_service 05:$A18B, hitbox_check_class F:$C9C4): his box is 7 px to each side and 11 up and down of his
+ * middle, which is 12 px over the floor as MM6's, and the enemy's its half size by type (F:$FB38, $FC06). MM6's nearest box can be some px
+ * more: Elec Man's long beams hit him from 21 px away, not 15 (issue 117). The slide, which MM1 has not: MM6's lower box. */
+static int mm1_out_of_reach(int stage, int s)
+{
+    for (int i = 0; i < s_st[stage].nkinds; ++i) {
+        if (k_types[i] != R(O_TYPE + s)) continue;
+        const Mm2Kind *kd = kind_of(stage, i);
+        if (kd->game != 1 || kd->type >= 0x80 || i == s_st[stage].boss || R(O_HITBOX + s) != s_st[stage].hitbox[i]) return 0;
+        const int slide = R(O_HITBOX) == 3;
+        int x, y; en_player_pos(&x, &y);
+        return abs(x - px(en_get_x(s))) > kd->hit_w / 2 + 7 || abs(y + (slide ? 3 : 0) - px(en_get_y(s))) > kd->hit_h / 2 + (slide ? 8 : 11);
     }
     return 0;
 }
@@ -3166,7 +3223,7 @@ static int on_hurt(uint16_t addr)
     int stage = s_built ? stage_now() : -1;
     if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
-    if (mm3_out_of_reach(stage, r.y) || mm2_out_of_reach(r.y)) return 1;
+    if (mm3_out_of_reach(stage, r.y) || mm2_out_of_reach(r.y) || mm1_out_of_reach(stage, r.y)) return 1;
     if (mm6x_is_x9(stage) && en_slot_kind(r.y) >= 0 && mm6_en9x_no_hurt((unsigned)en_slot_kind(r.y))) return 1;   /* [MM9] (0 damage alone would still throw him back) */
     uint8_t type = R(O_TYPE + r.y);
     if (s_trace) fprintf(stderr, "[enemies] frame %u slot %d type $%02X at %d,%d hurts him: class $%02X box $%02X\n", (unsigned)cyc_ring_frame, r.y, type, px(en_get_x(r.y)), px(en_get_y(r.y)), R(O_CLASS + r.y), R(O_HITBOX + r.y));

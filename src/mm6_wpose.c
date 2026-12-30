@@ -96,8 +96,41 @@ static int load(void)
     }
     return 1;
 }
+/* MM1's (6:$8000 frame -> pieces, layout, tile and attribute each; $82AA layout -> places; $833A y, $843A x), of the tiles its stage puts in
+ * ($8D00: count, page and pages each): anim $13's one frame, $07 */
+static const uint8_t *sit_picture(void)
+{
+    static uint8_t pic[MM6_BASS_W * MM6_BASS_W], chr[0x1000];  /* ROM cache (no state) */
+    static int have;
+    if (have || !mm6_crossover_mm1()) return have > 0 ? pic : NULL;
+#define W6(a) (unsigned)(en1_rd(6, a) | en1_rd(6, (a) + 1) << 8)
+    unsigned at = 0;
+    for (unsigned k = 0; k < en1_rd(5, 0x8D00) && at < sizeof chr; ++k) {
+        const unsigned ref = en1_rd(5, 0x8D01 + 2 * k), n = en1_rd(5, 0x8D02 + 2 * k) * 256u;
+        for (unsigned i = 0; i < n && at < sizeof chr; ++i) chr[at++] = en1_rd(ref & 3, 0x8000 + (ref >> 2) * 256u + i);
+    }
+    const unsigned fr = W6(0x8000 + 2u * en1_rd(6, W6(0x8186 + 2 * 0x13) + 1));
+    const unsigned lay = W6(0x82AA + 2 * en1_rd(6, fr + 1));
+    int dots = 0;
+    for (int i = en1_rd(6, fr) - 1; i >= 0; --i) {            /* (the first is in front) */
+        const int t = en1_rd(6, fr + 2 + 2 * (unsigned)i), a = en1_rd(6, fr + 3 + 2 * (unsigned)i), c = en1_rd(6, lay + (unsigned)i);
+        const int y = (int8_t)en1_rd(6, 0x833A + (unsigned)c), x = (int8_t)en1_rd(6, 0x843A + (unsigned)c);
+        for (int b = 0; b < 64; ++b) {
+            const int u = b & 7, v = b >> 3, sv = a & 0x80 ? 7 - v : v, su = a & 0x40 ? u : 7 - u;
+            const int col = (chr[t * 16 + sv] >> su & 1) | (chr[t * 16 + sv + 8] >> su & 1) << 1;
+            const int px = MM6_BASS_OX + x + u, py = MM6_BASS_OY - 9 + y + v;
+            if (!col || px < 0 || px >= MM6_BASS_W || py < 0 || py >= MM6_BASS_W) continue;
+            pic[py * MM6_BASS_W + px] = (uint8_t)(col == 3 ? 1 : (a & 3 ? 5 : 1) + col);   /* MM1's colours: light, dark, line; his face: white, skin, line */
+            ++dots;
+        }
+    }
+#undef W6
+    have = dots ? 1 : -1;
+    return dots ? pic : NULL;
+}
 const uint8_t *mm6_wpose_picture(int pose)
 {
+    if (pose == MM6_WPOSE_SIT) return sit_picture();
     if (!s_loaded) s_loaded = load();
     return s_loaded > 0 && pose >= 0 && pose < (s_loaded == 1 ? MM6_WPOSE_COUNT : MM6_WPOSE_FRAMES) ? s_pic[pose] : NULL;
 }
@@ -111,6 +144,7 @@ int mm6_wpose_body(Mm6ProtoBody *b)
     int pose;
     if (R(ADAPTOR) || mm6_proto_beaming() || (mm6_controls_hurt() && !stone) || R(0x03A0) != 4 || R(0x03E5) >= 28) return 0;
     if (stone) pose = 18;
+    else if (mm6_boss1_guts_stunned() && mm6_wpose_picture(MM6_WPOSE_SIT)) pose = MM6_WPOSE_SIT;
     else if (spin >= 0) pose = MM6_WPOSE_SPIN + spin;
     else if (type == MM6_WPOSE_NONE || kind == 3) return 0;    /* (3: the slide) */
     else if (type == MM6_WPOSE_FIST) pose = MM6_WPOSE_PUNCH + (kind == 7 ? 1 : kind == 4 || kind == 5 ? 2 : 0);

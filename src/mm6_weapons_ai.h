@@ -86,6 +86,7 @@
  */
 #ifndef MM6_WEAPONS_AI_H
 #define MM6_WEAPONS_AI_H
+#include "mm6_wide.h"
 #include "mm6_weapons_data.h"
 #include "cyc_mod.h"
 #include <stdint.h>
@@ -240,7 +241,8 @@ int wpn1_quarters(int k, int kind, int bx, int by, int right, uint8_t shot);
 int wpn1_guts_punch(int s);                   /* Power Mega Man's punch, slot s: 1 = it broke a block and is its explosion now */
 int wpn1_guts_stage(void);                    /* 1 in Guts Man's stage (MM1 draws the blocks with palette 3 there) */
 /* off the camera's screen (MM1's shots die there: reaction 1 / 4) */
-static inline int wpn1_off(const Shot *o) { int x = wpx(o->x) - wpn_cam_x(), y = wpx(o->y); return x < 0 || x > 255 || y < 0 || y >= 0xF0; }
+static inline int wpn1_off_x(int sx) { int l, r; mm6_wide_sides(&l, &r); return sx < -l || sx > 255 + r; }   /* (a wide picture's own edges: issue 120) */
+static inline int wpn1_off(const Shot *o) { int y = wpx(o->y); return wpn1_off_x(wpx(o->x) - wpn_cam_x()) || y < 0 || y >= 0xF0; }
 /* Skull Barrier vs an MM4 Robot Master's contact-only (class $D) object overlapping
  * the shot: its slot (-1 none); *destroy = 1 when MM4 deletes it with the barrier,
  * 0 when it only breaks the barrier */

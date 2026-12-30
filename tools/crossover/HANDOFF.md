@@ -2639,3 +2639,28 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   MM5's Eddie: 1 in 5; it falls before him, MM5 has no picture of one in the air. The numbers: `DROP_BIG` in `mm6_shop.c`, `mm6_shop_gift_roll`'s callers. QA: `MM6_SCREW_DROP=2` makes them all big. MM4's and MM7's Eddies give none.
 - Checked against the build before: the MM6 stages 168 of 168 pictures, the crossover routes 253 of 254; the other is one picture of Air Man's fight, a tornado of his behind the cloud (115). `cyc_input_test` and its two sisters fail in this
   checkout without the disk-system files (`fds_hle`), with or without these changes.
+
+## Issues 108, 110-113, 115-118, 120, 122: Mega Man 1's stages and weapons (2026-12-30, branch `crossover/issues-106-119`)
+**The cartridge image changes** (door columns, pickups): older F7 states and players' F9 recordings do not load in this build.
+- **108, 110, 112, 117, the black column before a boss door:** MM1's shutter is two cells wide, MM6's one. The other cell shows the room's backdrop now (`mm6x1_cell`, `s_door_wide`). Seen in all six stages and Wily 4.
+- **108, 111, 112, a boss door that is not there:** MM6 draws the shut door anew after a restart or the menu, in whatever page the camera is on. `on_door_redrawn` (3E:DCBA) lets it only where `s_doors` has one.
+- **112, lifts and Foot Holders:** one-way, and he stands 12 px above their middle as in MM1 (`on_platform`). Guts Man's boulders probe walls with their top and bottom row (they hung on ledges). Small pickups lie on the floor.
+- **112, Guts Man's quake:** he sits, from the player's ROM (`MM6_WPOSE_SIT`); a charge goes on while B is held, and is lost with its glow if it is let go. Not in co-op (`mm6_coop_stun` clears the buttons itself).
+- **110, 112, 115, enemies that appeared inside the wide picture:** Killer Bullets, Flying Shells, Pepes, Pipis come in at its edge (`en_edge_x`: x 248 -> 333 at 16:9). The Bunby Helis' shaft is one screen wide with walls drawn beside it, which
+  `mm6_wide_sides` does not count; for them alone `mm6_wide_margins` does (`kind_sides`), so they fly in over the rock.
+- **112, 120, weapons:** Hyper Bomb's flames pass what cannot be hit just then. The weapon's name keeps its letters at a gate (`poke_tiles` waits for `mm6_wname_up`) and goes when the menu opens. Thunder Beam has its lower bolt under water (the air
+  bubble always takes slot 6) and flies to the wide picture's edges. The Super Arm holds the stage's own block, with his arms up. The Magnet Beam is drawn after him (`late`; co-op's second player too): over 8 sprites a line its halves take turns.
+- **122, 117, a Robot Master's entrance:** the mod held the last picture of MM1's entrance anim. MM1 goes on to the anim before it, his stance, while the bar fills (7:DB8C, phases 3 and 4): `pose_fr` in `build_stage`, for all six.
+- **122, ice where there is none:** MM6 keeps the last floor's kind (`$A7`) while he stands on an object. MM1 slides only on snow (`$96`). `$A7` 5 -> 1 on Foot Holders and other MM1 platforms (`on_platform`) and on the Magnet Beam (`mm6_wpn1_magnet_under`).
+- **122, Crazy Razys in the wide picture:** `$14` was not in `side_kind`'s list. Its entry turns into legs and body, which `mm6_wide_left` took for leaving, so he came twice: left out there. x 254 -> 340 at 16:9.
+- **122, penguins that take two hits:** so in 0.99.7; one again since `e530af7` (original HP), which is in this branch. About 80 shot: one each.
+- **122, the Ice Slasher was silent on other games' enemies:** MM1's hit sound now (`mm6_wpn1_ice.c`).
+- **113, MM2's Wily logo garbled:** the select page has it in the tiles the Super Arm and Thunder Beam draw with. They are left alone while `mm6_sellook_up()`.
+- **116, Fire Man's "hole":** MM1's map has a 16th row under the picture, and there it is solid: one stands in it. The only such place in the ten stages. `mm6x1_low_floor` (3E:DA11), 3 px higher than MM1's, because MM6 scrolls down from y $E3 on.
+- **117, Elec Man:** an appearing block no longer kills (`block_meets`, `on_crush` 38:8E62; also F9 report `20261230-184716-1bc0d3`); enemies' reach is MM1's (`mm1_out_of_reach`: his beams 17 px up and down); on a ladder he turns to the side he shoots to;
+  no brown tiles after a restart; the poses in Elec Man's and Ice Man's intro.
+- **Not reproduced:** 118, Wily 3's third screen kills when he falls (24 drops, walking, sliding, all four screens in one go, 4:3 and wide: none died); 117, the jitter at a ladder's top (35 grabs). MM1 has no pickup on Elec Man's third screen.
+  **Left as in MM1:** the Rolling Cutter's sound goes on when it is caught; the corridor's colours change as Elec Man's room scrolls in.
+- Hooks: `mm6.mm1.block-crush`, `mm6.crossover.door-redrawn`, `mm6.crossover.ladder-turn` (in `game.toml`).
+- Checked against the build before: MM6's stages 168 of 168; MM1's routes 10 of 17, the others differ by the new intro poses or by a hit that lands 1 to 3 frames apart. All other games' routes: identical but for MM1's kinds in Wily castles
+  and one weapon name that is whole now. Issue 122's changes against the build just before them: 252 of 254, the two others by the stance while the bar fills.

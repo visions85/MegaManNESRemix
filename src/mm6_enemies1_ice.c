@@ -30,7 +30,7 @@ int en1x_burst(const Obj *o, int x, int y, int af);   /* mm6_enemies1_common.c: 
 enum { PE_FLY, PE_HUSK_NEW, PE_HUSK };
 static void pepe_enter(Obj *o)                                /* respawn_service + sine_respawn */
 {
-    o->x = (int32_t)(CAM_X + 0xF8) << 8 | (o->x & 0xFF);
+    o->x = (int32_t)en_edge_x(0xF8) << 8 | (o->x & 0xFF);
     o->y = (int32_t)((mm6e2_player_y() - 0x10) & 0xFF) << 8 | (o->y & 0xFF);
     en1_row(o, 0x40);
     o->right = 0;
@@ -123,7 +123,7 @@ static void ai_foot_holder(Obj *o)
     en1_motion(o, 0, 0, 0);
     if (o->fate) return;
     int x, y; en_player_pos(&x, &y); (void)x;
-    if (y < px(o->y) - 8) { o->cls = CLS_ONEWAY; o->hitbox = (uint8_t)en_hitbox(40, 16); }
+    if (y < px(o->y) - 8) { o->cls = CLS_ONEWAY; o->hitbox = (uint8_t)en_hitbox(40, 32); }   /* (its top: on_platform, mm6_enemies.c) */
     else { o->cls = (uint8_t)(0xD0 | (o->kd->contact & 0x0F)); o->hitbox = (uint8_t)en_hitbox(o->kd->hit_w, o->kd->hit_h); }
     en_carry(o, on, x0, y0);
     en_loop_all(o);

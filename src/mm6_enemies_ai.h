@@ -358,6 +358,8 @@ int en_room_scroll(void);                       /* MM6 is scrolling the next roo
 void en4_placers_on(int stage);
 int en_offscreen(const Obj *o);
 void en_sides(int *l, int *r);                /* [WIDE] px of the room shown left / right of the camera's 256 */
+int en_edge_kind_x(const Mm2Kind *kd, int sx);  /* the same for this kind */
+int en_edge_x(int sx);                        /* [WIDE] world x of what comes in at a side of the picture, sx px into the camera's 256 in 4:3 */
 void en_reload_room(void);            /* [MM9] */
 int en_show_burst(Obj *o);             /* [MM9] */
 int en_trace(void);                    /* MM6_ENEMY_TRACE=1 is set */

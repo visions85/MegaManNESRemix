@@ -43,7 +43,7 @@
  *   passing an even waypoint (a gap in the rail) starts the tilt (slot 1,
  *   then held open at slot 2), an odd one closes it (slot 3, then flat 0).
  *   Rideable only flat and with its x in the camera's $10-$F7, wider in a wide picture (else hidden):
- *   class 5, 40x16 (MM1: top y - 8, |dx| <= 20), carrying the rider. aux =
+ *   one-way (MM1: feet at y - 12, |dx| <= 20), carrying the rider. aux =
  *   bit 7 lift, bit 6 right, bits 0-1 path; phase = leg; timer = anim slot << 4
  *   | tick (3 frames a slot, MM1 rate 2). The framework must not delete a lift
  *   off screen (MM1 keeps them for the whole room).
@@ -56,6 +56,9 @@
 #include "mm6_weapons.h"
 #include "mm6_enemies.h"
 #include "mm6_set1.h"
+#include "mm6_coop.h"
+#include "mod_function_hooks.h"
+#include <stdio.h>
 
 static const uint8_t *m1(void) { return mm6_crossover_mm1(); }
 /* MM1 PRG byte: 16 KB bank b at $8000-$BFFF, fixed bank 7 at $C000 */
@@ -68,6 +71,47 @@ static uint8_t init_ctrl(uint8_t type) { return rd(6, 0xA40Cu + type); }   /* 6:
 static void sfx(uint8_t id) { mm6_music_mm1_sfx(id); }
 
 /* ---- $10 / $27 appearing blocks ------------------------------------------- */
+/* The block at x, y (its middle) comes where he is. MM1 puts him out of it (05: wall_probe_right / _left, then vertical_collision): to the
+ * side he does not face when the edge he faces with is in it, else on top when his feet are, and no one dies of it. MM6 has a crush
+ * check, which killed him there (bug report 20261230-184716-1bc0d3). A side with no room for him is not taken: he stays in it and
+ * walks or jumps out (on_crush). */
+enum { HALF_W = 8, FEET = 12 };
+static int room_at(int st, int x, int y)
+{
+    for (int dy = -11; dy <= 11; dy += 11)
+        for (int dx = -(HALF_W - 1); dx <= HALF_W - 1; dx += 2 * (HALF_W - 1)) if (en_solid(en_tile(st, x + dx, y + dy))) return 0;
+    return 1;
+}
+static void block_meets(int st, int bx, int by)
+{
+    MM6_EACH_PLAYER {
+        int x, y;
+        if (!en_player_placed()) continue;
+        en_player_pos(&x, &y);
+        const int left = bx - 8, top = by - 8, right = (R(O_FLAGS) & 0x40) != 0, edge = x + (right ? HALF_W - 1 : -HALF_W);
+        if (x + HALF_W <= left || x - HALF_W >= left + 16 || y + FEET <= top || y - FEET >= top + 16) continue;
+        const int side = right ? left - HALF_W : left + 16 + HALF_W, on = top - FEET;
+        if (edge >= left && edge < left + 16 && y >= top && y < top + 16 && room_at(st, side, y)) {
+            W(O_XPAGE, side >> 8); W(O_X, side); W(O_XSUB, 0);
+        } else if (y + FEET < top + 16 && (int8_t)R(0x05C8) >= 0 && on >= 0 && room_at(st, x, on)) {
+            W(O_Y, on); W(O_YSUB, 0);
+        }
+        if (en_trace()) { int nx, ny; en_player_pos(&nx, &ny); fprintf(stderr, "[mm1g] block at %d,%d came where he is: %d,%d -> %d,%d\n", bx, by, x, y, nx, ny); }
+    }
+}
+/* 38:8E62 from the crush check (38:8836; $11 = what is at his middle, 4 or 5 px up): not in one of these blocks */
+static int on_crush(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated() || R(0x11) != 1 || (R(0x03E5) & 0x80) || !mm6x_is_mm1(mm6_crossover_current())) return 0;
+    int x, y; en_player_pos(&x, &y);
+    return R(0x4E) + 6 >= y && R(0x4E) + 3 <= y && mm6x1_block_solid(x, R(0x4E));
+}
+__attribute__((constructor)) static void block_crush_register(void)
+{
+    if (!nes_mod_register_function_entry_plugin("mm6.mm1.block-crush", 0x8E62, on_crush) || !nes_mod_set_function_hook_enabled("mm6.mm1.block-crush", 1))
+        fprintf(stderr, "[mm1g] hook mm6.mm1.block-crush not registered\n");
+}
 static void ai_block_gen(Obj *o)
 {
     o->hidden = 1; o->cls = 0;
@@ -84,6 +128,7 @@ static void ai_block_gen(Obj *o)
     o->timer = delay;
     int x, y;
     if (!mm6x1_block_on(rec / 6, 0x70, &x, &y)) return;
+    block_meets(o->stage, (x & ~15) + 8, (y & ~15) + 8);
     int k = en_spawn(o->stage, 0x27, x, y, 0);
     if (k >= 0) { W(O_TIMER + k, 0x70); W(O_AUX + k, rec / 6); }
     sfx(0x2C);
@@ -251,7 +296,8 @@ static void ai_lift(Obj *o)
     o->right = 0;                                                   /* MM1 rewrites its flags: never mirrored */
     o->hidden = !visible;
     en_hold(o, anim >> 4);
-    if (flat && visible) { o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(40, 16); }
+    /* landed on from above only, as every platform of MM1; where he lands and stands: on_platform in mm6_enemies.c (issue 112) */
+    if (flat && visible) { o->cls = CLS_ONEWAY; o->hitbox = (uint8_t)en_hitbox(40, 32); }
     else o->cls = 0;
     en_carry(o, flat && visible && en_rider(o), x0, y0);
     W(O_INBOX + o->slot, 0);

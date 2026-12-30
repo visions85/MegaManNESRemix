@@ -16,10 +16,12 @@
  *   applies the 0): an MM1 enemy gets the Ice Slasher in its inbox (en_take_hits:
  *   sound $1B, no damage; a closed pose clanks), every other frame per slot as
  *   MM1 checks half the slots a frame. Not the flame pillars (a gimmick, no AI hit).
+ *   Another game's enemy only has the sound.
  * Hit box 16 x 16 (MM1 half 8 x 8). W_MISC 0-1: the bosses hit this pass. */
 #include "mm6_weapons_ai.h"
 int b2w_slot_boss(int t);   /* [A] mm6_boss2w.c */
 #include "mm6_crossover.h"
+#include "mm6_music.h"
 #include "mm6_enemies.h"
 #include "mm6_weak.h"
 #include "mm6_weapons.h"
@@ -75,7 +77,9 @@ static void shot(Shot *o)
             int t1 = mm6_enemies_mm1_type(t);
             if (t1 == 0x0F) { W(O_AUX + t, 0xFF); continue; }
             mm6_weapons_mm1_freeze(t, 0xFF);
-            if (t1 >= 0 && !((R(0xF3) ^ t) & 1) && wpn_hittable(t)) wpn_hit(t, 0xE1);
+            if (((R(0xF3) ^ t) & 1) || !wpn_hittable(t)) continue;
+            if (t1 >= 0) wpn_hit(t, 0xE1);
+            else mm6_music_mm1_sfx(0x1B);                      /* another game's enemy: MM1's hit sound all the same (issue 122) */
             continue;
         }
         if (!hurts || (m >> (t - 8) & 1) || !wpn_hittable(t)) continue;

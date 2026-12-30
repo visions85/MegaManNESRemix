@@ -55,6 +55,7 @@
 #include "mm6_keep.h"
 #include "cyc_ring.h"
 #include "mm6_crossover.h"
+#include "mm6_weapons.h"
 #include "mm6_crossover1.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
@@ -179,11 +180,11 @@ int mm6x1_open_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t
 int mm6x1_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     if (s < 0 || s >= NST || !s_have[s] || page < 0 || page >= s_lay[s].pages || x16 < 0 || x16 > 15 || y16 < 0 || y16 > 15) return -1;
-    /* door 1's left column: MM6's door is the one cell of column 15, so the
-     * other half of MM1's 2-cell shutter shows the open doorway (blank) */
+    /* door 1's left column: MM6's door is the one cell of column 15, so where the
+     * other half of MM1's 2-cell shutter was, the room's own backdrop goes on (the cell two to the
+     * left: the same half of its metatile), not a black column (issues 108, 110, 112, 117) */
     if (s_door_wide[s] && page == s_lay[s].door_page && x16 == 14 && y16 >= s_door_row[s] && y16 < s_door_row[s] + 4) {
-        if (tiles) memset(tiles, s_blank[s], 4);
-        if (pal) *pal = 0;
+        raw_cell(s, (uint8_t)s_lay[s].screen[page], 12, y16, tiles, pal);
         return 0;
     }
     return raw_cell(s, (uint8_t)s_lay[s].screen[page], x16, y16, tiles, pal);
@@ -489,6 +490,29 @@ int mm6x1_block_on(int rec, int life, int *x, int *y)
     if (y) *y = o[3] | 0x0B;
     return 1;
 }
+int mm6x1_block_solid(int x, int y)
+{
+    int s = cur_stage(), on = 0;
+    return (s == 1 || s == 4) && x >= 0 && y >= 0 && y < 240 && mm6_crossover_cell_at(mm6x_mm1_k(s), x, y, 6, &on) >= 0 && on;
+}
+/* MM1's screens are 16 cells high, the last row ($F0) under the picture, and what stands on that row is on
+ * the floor. MM6 reads every point below the picture as row $E0. In Fire Man's stage a gap over solid cells
+ * of that row (screen 7, x $60-$7F; the only one of the ten stages) was a hole to MM6: he fell into the
+ * next screen's ceiling, and the crush check killed him there (issue 116). Here that floor is 3 px higher: at
+ * its own height he stands at y $E4, and MM6 leaves a screen by the bottom from $E3 on (3E:D53C, D583).
+ * 3E:DA11, X = the slot: 1 = the point is in such a cell, the answer (solid) is given. */
+enum { LOW_FLOOR = 240 - 3 };
+int mm6x1_low_floor(void)
+{
+    const int s = cur_stage();
+    if (s < 0 || R(0x4E) < 0xE8 || cyc_mod_isolated()) return 0;
+    CycModRegs r; cyc_mod_regs(&r);
+    const int y = (int8_t)R(0x04B4 + r.x) * 256 + R(0x04CB + r.x) + (int8_t)R(0x01), page = R(0x4F), col = R(0x4D) >> 4;
+    if (y < LOW_FLOOR || y > 255 || mm6x1_cell(s, page, col, 15, NULL, NULL) != 1 || mm6x1_cell(s, page, col, 14, NULL, NULL) != 0) return 0;
+    if (R(0x11) < 1) W(0x11, 1);
+    W(0x13, 0); W(0x4E, 240 + ((y - LOW_FLOOR) & 15));   /* the landing takes his height over the floor from $4E */
+    return 1;
+}
 static void blocks_off(int s)
 {
     for (int i = 0; i < NBLK; ++i) { rec_cells(s, i, 6, mm6_crossover_unswitch); s_rt.blk[i] = 0; }
@@ -572,11 +596,14 @@ static void guts_paint(int s)
                 if (mm6x1_override(s, pg, x, y, &r) != 2 || r != rec) continue;
                 if (mm6_crossover_cell_at(k, pg * 256 + x * 16, y * 16, 7, &on) < 0 || !on) continue;
                 size_t off = nt + (size_t)(y * 2) * 32 + (size_t)x * 2;
-                if (ci[off] != blank || ci[off + 1] != blank || ci[off + 32] != blank || ci[off + 33] != blank) continue;
                 uint8_t t[4], pal = 0;
                 if (!mm6x1_open_cell(s, pg, x, y, t, &pal)) continue;
-                cyc_mod_ciram_upload(off, t, 2);
-                cyc_mod_ciram_upload(off + 32, t + 2, 2);
+                if (ci[off] == blank && ci[off + 1] == blank && ci[off + 32] == blank && ci[off + 33] == blank) {
+                    cyc_mod_ciram_upload(off, t, 2);
+                    cyc_mod_ciram_upload(off + 32, t + 2, 2);
+                } else if (ci[off] != t[0] || ci[off + 1] != t[1] || ci[off + 32] != t[2] || ci[off + 33] != t[3]) continue;
+                /* the colours also where the tiles are MM1's already: at a restart MM6 draws the screen row by row, and the second row of a
+                 * block brings the block's colours for both again (brown tiles in the Magnet Beam's room, issue 117) */
                 size_t ao = nt + 0x3C0u + (size_t)(y >> 1) * 8u + (size_t)(x >> 1);
                 int sh = ((y & 1) * 2 + (x & 1)) * 2;
                 uint8_t a = (uint8_t)((ci[ao] & ~(3 << sh)) | (pal & 3) << sh);
@@ -675,7 +702,7 @@ static void elec_climb(int s, int page, int w, uint8_t *wy, uint8_t *wysub)
     if (w < 255 && w > 1 && R(0x94) == 4 && y == *wy && ysub == *wysub) {
         int top = climb_top(s, page, R(0x0486), y), v = (y << 8 | ysub) - CLIMB;
         if (top >= 0) {
-            if (((v >> 8) - 4) < top) { v = ((((v >> 8) & 0xF0) - 0x0C) << 8); W(0x94, 0); W(0xAD, 1); }
+            if (((v >> 8) - 4) < top) { v = ((((v >> 8) & 0xF0) - 0x0C) << 8); W(0x94, 0); W(0xAD, 1); mm6_weapons_player_stands(); }
             W(0x04CB, v >> 8); W(0x04E2, v & 0xFF);
         }
     }
@@ -710,9 +737,9 @@ static void elec_room(int s, int page)
     MM6_EACH_PLAYER {
         int y = R(0x04CB), top = climb_top(s, page, R(0x0486), y + 0x0C);
         if (each_ == 2 && w == last && elec_in(bp) && y > FLOOR_Y) {   /* co-op: nor is the follower left under it */
-            W(0x0486, LADDER_X); W(0x04CB, FLOOR_Y); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1);
+            W(0x0486, LADDER_X); W(0x04CB, FLOOR_Y); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1); mm6_weapons_player_stands();
         } else if (top >= 0 && R(0x94) == 4 && y > top - 0x0C && (each_ == 1 || elec_in(bp))) {
-            W(0x04CB, top - 0x0C); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1);
+            W(0x04CB, top - 0x0C); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1); mm6_weapons_player_stands();
             if (each_ == 1) { s_rt.wy = (uint8_t)(top - 0x0C); s_rt.wysub = 0; }
         }
     }

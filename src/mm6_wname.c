@@ -21,6 +21,7 @@
 #include "mm6_wname.h"
 #include "mm6_proto.h"
 #include "mm6_coop.h"
+#include "mm6_weapons.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
 #include "mod_runtime.h"
@@ -115,6 +116,13 @@ void mm6_wname_show(const char *name)
     s.timer = NAME_FRAMES;
 }
 void mm6_wname_hide(void) { stop(); }
+/* the pause menu opens (mm6_weapons.c): the name goes, with the letters already in the sprites, which came up with the menu */
+void mm6_wname_menu(void)
+{
+    (void)mm6_wname_clear();
+    for (int o = s_at; o < s_end; o += 4) W(0x0200 + o, 0xF8);
+    s_at = s_end = 0;
+}
 int mm6_wname_clear(void)
 {
     int up = 0;
@@ -124,6 +132,7 @@ int mm6_wname_clear(void)
     }
     return up;
 }
+int mm6_wname_up(void) { return (s.timer || s.hold) && !mm6_weapons_menu_open(); }
 void mm6_wname_fired(int seat)
 {
     Name *n = &s_name[seat & 1];
@@ -156,6 +165,7 @@ static int on_draw(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     s_at = s_end = 0;
     if (!s.timer && !s.hold) return 0;
+    if (mm6_weapons_menu_open()) { stop(); s.hold = GAP; return 0; }   /* paused: it stood in the menu, over the weapons (issue 112); the tiles go back after it */
     uint8_t tile[MAX_CHARS];
     if (s.hold) {
         poke_name(tile);

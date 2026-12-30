@@ -34,6 +34,8 @@
  *   MM2 enemies and bosses; MM6 Robot Masters / fortress bosses take 1 (read
  *   overrides of their id-E table entries, installed with the crossover). */
 #include "cyc_render.h"
+#include "mm6_sellook.h"
+#include "mm6_wname.h"
 #include "mm6_adapt.h"
 #include "mm6_weapons.h"
 #include "mm6_stats.h"
@@ -839,6 +841,7 @@ static void wpn_fire_sound(int k)
     const int g = k <= 8 || (k >= 20 && k <= 22) ? 2 : k <= 19 ? 3 : k <= 32 ? 4 : k <= 42 ? 5 : 1;
     if (k_fire[k] && !mm6_music_fx(g, k_fire[k])) SOUND(0x23);
 }
+void mm6_weapons_player_stands(void) { player_frameset(mm6_controls_prg(0x3F, 0xE114 + (R(0x9B) << 3 & 0xFF))); }
 static int on_fire(uint16_t addr)
 {
     (void)addr;
@@ -853,7 +856,7 @@ static int on_fire(uint16_t addr)
         for (int s = 1; s <= 7; ++s) if (foe_slot(s)) wpn_kill(s);
         return 0;
     }
-    if (src_of(k) && k < MM6_WEAPONS_MM7_FIRST && R(0x07F8) == R(0x07F9) && !buster_tiles()) poke_tiles(k);   /* ([MM7]: on_frame only, see on_draw) */
+    if (src_of(k) && k < MM6_WEAPONS_MM7_FIRST && R(0x07F8) == R(0x07F9) && !buster_tiles() && !mm6_wname_up()) poke_tiles(k);   /* ([MM7]: on_frame only, see on_draw) */
     const WpnDef *d = def_of(k);
     int hid = 0;                                                /* [B1b] foe shots are hidden from the player's */
     for (int s = 1; s <= 7; ++s) if (foe_slot(s)) { hid |= 1 << s; W(O_TYPE + s, 0); }   /* fire(): his limits as before */
@@ -866,7 +869,7 @@ static int on_fire(uint16_t addr)
     for (int s = 1; s <= 7; ++s)                                /* a slot he took (or killed) stays his */
         if ((hid >> s & 1) && !R(O_TYPE + s) && R(S_KIND + s - 1) && (f_mask >> s & 1)) W(O_TYPE + s, CARRIER);
     if (fired) {                                                /* 38:8615 + E55D */
-        mm6_stats_fired(k);
+        if (fired != 2) mm6_stats_fired(k);                     /* (2: the pose alone) */
         mm6_wpose_fired(k);
         wpn_can_shoot();
         W(0x97, 0x10); W(0x98, 0x18); W(0x9E, 0);
@@ -934,8 +937,12 @@ static int mm2_deflect(int s, int k, const Shot *o)
 /* Mega Man's turn begins: on Rush Jet in flight he stands (issue 80, MM4 3C:$820C), and on the ground he does while he throws one of MM2's weapons
  * (issue 99); he may turn round then, as in MM2. $99 is Left / Right for MM6's walk; $40 stays, a throw is aimed with it. */
 int mm6_rush_jet_rider(void);
+int mm6_wpn1_arm_holds(void);
+void mm6_wpn1_magnet_under(int slot);
 static void stand_still(void)
 {
+    /* a block in his hands (Super Arm): no ladder, and Down and A is a jump (issue 117) */
+    if (R(O_TYPE) == 4 && R(0x94) != 4 && R(0x94) != 5 && mm6_wpn1_arm_holds()) W(0x40, R(0x40) & ~0x0C);
     if (R(O_TYPE) != 4 || R(0x94) > 2 || R(0x03E5) >= 0x80) return;
     if (mm6_rush_jet_rider()) {
         if (R(0x9A)) W(0x40, R(0x40) & ~4);                     /* Down and A: a jump, no slide */
@@ -1182,11 +1189,19 @@ void mm6_weapons_shared(uint8_t *kept, int load)                /* s5_cur and s5
 int mm6_weapons_plat(int slot) { return s_on && is_plat(slot); }
 void mm6_weapons_solids(uint32_t mask)                          /* before a player moves: solid for him when he is over it */
 {
-    for (int s = 8; s <= 0x15; ++s) if ((mask >> s & 1) && is_plat(s)) solid_from_above(s, 1);
+    for (int s = 8; s <= 0x15; ++s) if ((mask >> s & 1) && is_plat(s)) {
+        if (R(0x03E5 + s) == 49) mm6_wpn1_magnet_under(s); else solid_from_above(s, 1);
+    }
 }
 void mm6_weapons_hitting(int k) { if (s_on && k != s_tbl_k) boss_tables_of(k); }
-int mm6_weapons_draws(void) { const WpnDef *d = s_on && sel() ? def_of(sel()) : NULL; return d && d->draw; }
-void mm6_weapons_draw(void) { if (mm6_weapons_draws()) def_of(sel())->draw(); }
+int mm6_weapons_draws(void) { const WpnDef *d = s_on && sel() ? def_of(sel()) : NULL; return d && (d->draw || d->late); }
+void mm6_weapons_draw(void)
+{
+    if (!mm6_weapons_draws()) return;
+    const WpnDef *d = def_of(sel());
+    if (d->draw) d->draw();
+    if (d->late) d->late();
+}
 void wpn_draw_frame(int k, int kind, int anim, int x, int y, int right)
 {
     if (k < 1 || k > WPN_COUNT || !src_of(k) || kind < 0 || kind >= k_wpn[k - 1].nkinds) return;
@@ -1218,7 +1233,7 @@ static int on_frame(uint16_t addr)
     if (s_on && getenv("MM6_WPN_FULL") && R(0x03A0) == 0x04)    /* QA: owned weapons kept full (routes that fire all fight) */
         for (int qk = 1; qk <= WPN_COUNT; ++qk) if (src_of(qk) && (!is_shared(qk) || qk >= 50) && en_get(qk) != 0x80) en_set(qk, 0x1B);
     int k = sel();
-    if (k && src_of(k) && R(0x07F8) == R(0x07F9) && !buster_tiles()) {
+    if (k && src_of(k) && R(0x07F8) == R(0x07F9) && !buster_tiles() && !mm6_wname_up()) {   /* (its name's letters are there: at a gate this comes after they were put, issue 112) */
         poke_tiles(k);
         if (k >= MM6_WEAPONS_MM7_FIRST) mm6_view_chr_changed(0x1710, 15 * 16);   /* (the wide picture took its tiles in the NMI) */
     }
@@ -1863,6 +1878,7 @@ static int on_menu_scene(uint16_t addr)
 static int on_menu_open(uint16_t addr)
 {
     (void)addr;
+    mm6_wname_menu();
     if (!cyc_mod_isolated()) { s_scene = 0; mm6_adapt_menu_open(); }
     if (!menu_ok()) return 0;
     W(W_FROZEN, 0); W(W_COUNTER, 0);
@@ -1918,12 +1934,12 @@ static int mm1_busy(void)
  * Mega Man hidden while he rides Rush Marine (running twice is harmless) ---- */
 static int on_draw(uint16_t addr)
 {
-    if (!s_on || cyc_mod_isolated()) return 0;
+    if (!s_on || cyc_mod_isolated() || mm6_sellook_up()) return 0;   /* (a select page of another game: its picture is in the weapon's tiles, MM2's Wily mark became Super Arm's blocks: issue 113) */
     mm6_rush_draw();
     W(W_OAM0, addr == 0xE1E1 ? R(0x8C) : 0);                    /* where the pass starts (mm6_crossover4.c's split) */
     if (addr == 0xE1E1) {                                       /* $8C = the OAM index here (E1DD clears it after its hook) */
         const WpnDef *d = def_of(sel());
-        if (d && d->tileset && sel() < MM6_WEAPONS_MM7_FIRST && R(0x07F8) == R(0x07F9)) poke_tiles(sel());   /* MM5 tile sets: as the objects left them ([MM7]: a set a frame, so not under the picture still on screen: on_frame) */
+        if (d && d->tileset && sel() < MM6_WEAPONS_MM7_FIRST && R(0x07F8) == R(0x07F9) && !mm6_wname_up()) poke_tiles(sel());   /* MM5 tile sets: as the objects left them ([MM7]: a set a frame, so not under the picture still on screen: on_frame) */
         if (d && d->draw) d->draw();
         if (d && d->draw && mm6_weapons_foe_shots(sel()) > 0) { foe_enter(); d->draw(); foe_leave(); }   /* [B1b] the foe's */
         mm6_wpn4_rain_show_draw();

@@ -107,6 +107,11 @@ def main():
         st = b["sprite_types"][anim if anim in b["sprite_types"] else "0x%02X" % int(anim, 16)]
         seq = [f for f in st["frames"]["sequence"] if f["anim_state"] <= hold]
         assert seq, b["name"]
+        # Ice Man and Elec Man: the anim ends and he stands as he does in the fight (7:DB8C phase 3, the
+        # anim id - 1); held on its last picture Elec Man stood with his arms half way (issue 117).
+        if b["stage"] in (1, 4):
+            idle = intro["idle_anim"]
+            seq.append(b["sprite_types"][idle if idle in b["sprite_types"] else "0x%02X" % int(idle, 16)]["frames"]["sequence"][0])
         f0 = len(frames)
         for f in seq:
             s0 = len(sprites)
