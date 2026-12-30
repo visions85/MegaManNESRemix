@@ -526,6 +526,7 @@ void en1_gravity(Obj *o);                     /* MM1: yvel -= $40 / 256, termina
 int en1_class(int stage, int x, int y);       /* MM1 collision class at a world px */
 int en1_motion(Obj *o, int flags, int hw, int hh);   /* motion_tick: EN1_* bits */
 int en1_clank(Obj *o);                        /* guarded_hit_clank: 1 when a shot was used up */
+int en_pierce(Obj *o);                        /* 1: the shot in the inbox goes through a held shield (Laser Trident); en_take_hits then counts it */
 /* 1 while the Ice Slasher holds it (MM1 ent_timer != 0). MM1 keeps running a frozen enemy's
  * AI (the framework calls it): en1_motion then neither moves it nor reports contacts, and its
  * anim must not advance (MM1's renderer). An AI that starts with MM1's frozen_check (05:$B2FB)

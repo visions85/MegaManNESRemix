@@ -1594,7 +1594,10 @@ void en_carry(const Obj *o, int on, int32_t x0, int32_t y0)
 {
     if (!on || (o->x == x0 && o->y == y0)) return;
     if (o->x != x0) en_push_player(o->stage, (int)(o->x - x0));
-    int32_t ny = en_get_y(0) + (o->y - y0);
+    if (o->y == y0) return;
+    /* its whole pixels, and its fraction: MM6 looks at whole pixels only (38:8F96 leaves him one px deep in it), and with two
+     * fractions the distance changes by one now and then: every such frame he is off it (Splash Woman's bubbles, issue 102) */
+    int32_t ny = ((en_get_y(0) & ~0xFF) + ((o->y & ~0xFF) - (y0 & ~0xFF))) | (o->y & 0xFF);
     W(O_YPAGE, (uint8_t)(ny >> 16)); W(O_Y, (uint8_t)(ny >> 8)); W(O_YSUB, (uint8_t)ny);
 }
 /* the flip flag: en_stage_ram()[EN5_RAM_FLIP] (cleared with the stage RAM and on a restart) */
@@ -1691,6 +1694,22 @@ int en1_motion(Obj *o, int flags, int hw, int hh)
 /* MM1 guarded_hit_clank (05:$AFA3): a shot that hits while closed is used up, sound $1D */
 static uint32_t s_guards;                                 /* bit = slot: an MM1 kind whose closed pose clanked shots in its last turn */
 NES_MOD_CONSTRUCTOR(keep_guards) { MM6_KEEP("enemies.guards", s_guards); }
+/* The Laser Trident goes through a shield that is held (MM9's shields are boxes of their own, which its shots skip: $8009AAF4), not
+ * through a body that guards itself (a Met's helmet). MM6's class 3 needs nothing more than the hit; an AI whose shield is
+ * class 6, or its own test, asks en_pierce before it looks at its inbox. */
+static uint32_t s_pierce;                                 /* bit = slot: the shot in its inbox is such a one */
+NES_MOD_CONSTRUCTOR(keep_pierce) { MM6_KEEP("enemies.pierce", s_pierce); }
+void mm6_enemies_pierce(int s) { if (s >= FIRST_SLOT && s <= LAST_SLOT) s_pierce |= 1u << s; }
+int en_pierce(Obj *o)
+{
+    if (!(s_pierce >> o->slot & 1) || R(O_INBOX + o->slot) >> 4 != 0xE) return 0;
+    if (R(O_CLASS + o->slot) >> 4 == 6) {                  /* (en_take_hits goes by the class the shot met) */
+        W(O_CLASS + o->slot, 0x10 | (R(O_CLASS + o->slot) & 0x0F));
+        if (o->cls >> 4 == 6) o->cls = (uint8_t)(0x10 | (o->cls & 0x0F));
+    }
+    if (o->kd->game == 1) s_guards |= 1u << o->slot;       /* (asked in place of en1_clank: other shots still clank) */
+    return 1;
+}
 int en1_clank(Obj *o)
 {
     s_guards |= 1u << o->slot;
@@ -2754,7 +2773,7 @@ static int run_slot(int s)
         if (fresh) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
         return 1;
     }
-    if (fresh) init_obj(s, stage, local);
+    if (fresh) { init_obj(s, stage, local); s_pierce &= ~(1u << s); }
     if (((stage >= 24 && stage < 32) || mm6x_is_mm5x(stage)) && (R(O_FLAGS + s) & EN5_STUN) && (R(0xF3) & 1))   /* MM5's 8-frame hit stun (~6 here) */   /* [G4] the castle's too (was never counted down: one hit made them unhurtable) */
         W(O_FLAGS + s, R(O_FLAGS + s) - 0x04);
     load(&o, s, stage, local);
@@ -2763,6 +2782,7 @@ static int run_slot(int s)
     s_took2 = 0; s_guards &= ~(1u << s);
     if (((stage >= 24 && stage < 32) || mm6x_is_mm5x(stage)) && s != 8 && o.phase == EN5_FALL_UP) fall_up5(&o);   /* Gravity Hold's kill, not the AI */   /* [G4] castle too */
     else kind_ai(o.kd)(&o);
+    s_pierce &= ~(1u << s);
     /* MM5 Robot Master stunned after a hit (1C:82C3 skips contact while the boss slot's stun is
      * set; here the 48 frames of $0640): no contact with the player. Class 1 -> A (shots still
      * used up, no contact), 6 -> 0 (no contact; shots pass) */

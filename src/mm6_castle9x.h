@@ -24,6 +24,7 @@ static void ai_police(Obj *o)
     }
     const int dir = o->right ? 1 : -1, d = (player_x() - px(o->x)) * dir, front = d > 0, shield = o->phase <= GU_SHAKE;
     const int shot = R(O_INBOX + o->slot), hit = shot && shot != 0x20 && shot != 0x30 && shot != 0x40;
+    en_pierce(o);
     if (en_take_hits(o) == 2) return;
     box(o, shield && front ? 6 : 1, 5, shield ? 36 : 26, 36);
     const int t = ++o->timer;

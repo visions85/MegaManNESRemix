@@ -28,7 +28,7 @@
 static int shield10(Obj *o, int top)
 {
     const uint8_t v = R(O_INBOX + o->slot);
-    if (!v || v == 0x20 || v == 0x30 || v == 0x40 || (player_x() > px(o->x)) != o->right) return 0;
+    if (!v || v == 0x20 || v == 0x30 || v == 0x40 || (player_x() > px(o->x)) != o->right || en_pierce(o)) return 0;
     int low = -1;                                         /* which shot: the lowest beside it (none left: he fired at his own height) */
     for (int s = 1; s < 8; ++s) if (R(O_TYPE + s) && abs(px(en_get_x(s)) - px(o->x)) < 32 && px(en_get_y(s)) > low && px(en_get_y(s)) < feet(o)) low = px(en_get_y(s));
     if (low < 0) low = player_feet() - HEAD;

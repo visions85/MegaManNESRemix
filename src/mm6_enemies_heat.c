@@ -194,7 +194,9 @@ static void ai_sniper_joe(Obj *o)
     en_face_player(o);
     o->cls = (uint8_t)(0x10 | (o->cls & 0x0F));
     if (o->phase == 0) en_shield(o);                          /* guarding: MM2 shield (flags bit 3), every side */
+    en_pierce(o);
     if (en_take_hits(o) == 2) return;
+    if (o->phase == 0) en_shield(o);
     en_gravity(o);
     en_move_terrain(o, 11, 12);
     en_hold(o, o->phase);

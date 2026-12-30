@@ -484,7 +484,7 @@ static void ai_head10(Obj *o)
     if (o->phase == HD_GUN) box(o, 1, 3, 22, 46);
     else if (o->phase == HD_JOIN_A) box(o, 1, 3, 22, 40);
     else if (o->phase == HD_JOIN_B) box(o, 1, 3, 22, 32);
-    else if (o->phase >= HD_HOP) { box(o, 1, 3, 18, 28); if (shot_in_front(o)) en_shield(o); }
+    else if (o->phase >= HD_HOP) { box(o, 1, 3, 18, 28); if (shot_in_front(o)) en_shield(o); en_pierce(o); }
     else box(o, 1, 2, 21, 23);
     if (en_take_hits(o) == 2) return;
     if (o->phase <= HD_DIVE) {

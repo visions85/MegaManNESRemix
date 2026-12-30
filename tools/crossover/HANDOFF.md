@@ -2576,3 +2576,17 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   - **refilling energy plays SE_GAGE in MM9's and MM10's stages** (was the rings of a weapon won);
   - wet concrete holds whom it hurts (`mm6_en9x_hurt`, from `on_hurt`): what fell on him from above hurt and never held. In it he has MM9's own picture and grey, whoever he is (`mm6_wpose_stone`).
 - Eleven other MM5 stages in widescreen are pixel for pixel as before in five pictures each; Gyro Man's differs by one step of a propeller.
+
+## Issues 102 and 103: Splash Woman's bubbles, the Laser Trident and shields (2026-12-30)
+- **102, the large bubble flickered under him and he moved unevenly** (`en_carry` in `mm6_enemies.c`, used by every platform of ours that carries): MM6 tests whole pixels only (38:8F96 leaves him one pixel deep in the
+  platform). He was moved by the platform's exact change and kept his own fraction, so at half a pixel a frame the distance went 21, 22, 21: at 22 he is not on it, is not carried, and the bubble shows its round picture.
+  Now he moves by its whole pixels and takes its fraction. The second player likewise (`carry_end` in `mm6_coop.c`). Seen: 217 frames without a change (102 changes before); two players, 122 frames (46 were off before);
+  Wave Man's large bubble (MM5), 165 frames. The other platforms use the same lines and were not run one by one.
+- **103, the Laser Trident goes through shields and does its 2 damage.** MM9 (DOL): shields are boxes of their own and the routine that tests them ($8009AAF4) skips attacks with flag $80 (Trident, Black Hole Bomb, Tornado
+  Blow); the Trident has no "turned away" flight at all. A body that guards itself (mask $FFFFFF5F: a Met with its helmet down) does turn it away, so Mets and full armour stay as they were.
+  - MM6's class 3 (shield in front): `trident_strike` in `mm6_wpn9.c` puts the shot in the inbox itself (`wpn_hit` turns every weapon away there).
+  - Shields that are class 6 or the AI's own test: `mm6_enemies_pierce` marks the slot (in the save states as `enemies.pierce`), the AI asks `en_pierce(o)` before it looks at its inbox. **A new enemy that holds a shield as
+    class 6 needs that line**: MM1's, MM2's and MM10's shield soldiers, Hammer Joe, MM9's police robot, MM10's shield attacker, pusher and Sheep Man's flier have it.
+  - Seen, with 0.99.3 beside it: MM1's and MM2's Sniper Joe, Hammer Joe, the police robot, MM9's soldier, MM10's shield attacker, and enemies of MM6's own stages with class $34 held on them; closed Mets (MM3) still turn it
+    away. **Not run:** MM10's shield soldier and pusher, Sheep Man's flier, MM4's, MM5's and MM7's shield enemies (class 3, the same lines).
+  - Left alone: MM9's ninja behind its cloak. By reading, `wpn_hit` turns the other crossover weapons away from class 3 from behind too; MM6's own shots hurt there.

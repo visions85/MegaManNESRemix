@@ -19,6 +19,8 @@
  * 54 and 55: their pictures are drawn for Mega Man's side only. */
 #include "mm6_weapons_ai.h"
 #include "mm6_stats.h"
+#include "mm6_enemies.h"
+#include "mm6_coop.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"                                     /* [MM9] MM2 Crash Bomber walls */
 #include <math.h>
@@ -356,6 +358,14 @@ static int trident_fire(int k)
     PLAY(SE9_TRIDENT, 0x23);
     return 1;
 }
+/* a shield an enemy holds, MM6's class 3 or its own (en_pierce), does not stop it (issue 103) */
+static void trident_strike(int t, uint8_t shot)
+{
+    const int c = t >= 8 ? R(O_CLASS + t) >> 4 : 0;
+    if (t >= 8) mm6_enemies_pierce(t);
+    if (c == 3 || c == 6) { W(O_INBOX + t, shot); mm6_coop_hit(t); }
+    else strike(t, shot);
+}
 static void trident_shot(Shot *o)
 {
     uint16_t mask = (uint16_t)(W_MISC + 2 * (o->slot - 1));
@@ -369,7 +379,7 @@ static void trident_shot(Shot *o)
         int b = t >= 8 ? t - 8 : 15, m = R(mask) | R(mask + 1) << 8;
         if (m >> b & 1) continue;
         m |= 1 << b; W(mask, m); W(mask + 1, m >> 8);
-        strike(t, o->shot);
+        trident_strike(t, o->shot);
     }
 }
 

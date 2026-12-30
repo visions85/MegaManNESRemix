@@ -236,6 +236,7 @@ static void ai_shield10(Obj *o)
     const int d = o->right ? 1 : -1;
     if (o->phase == SA10_FLY) {
         const int struck = R(O_INBOX + o->slot), shield = in_front10(o);
+        en_pierce(o);                                    /* (no shot on the shield, then) */
         box(o, shield ? 6 : 1, 3, 18, 30);
         int n = o->aux & 7, gap = o->aux >> 3;
         if (gap > 18) n = 0; else ++gap;

@@ -131,6 +131,7 @@ static void hammer(Obj *o)
 static void hammer_joe(Obj *o)
 {
     if (o->phase == HJ_HAMMER) { hammer(o); return; }
+    en_pierce(o);
     int vul = was_shootable(o);
     switch (o->phase) {
     case HJ_INIT:

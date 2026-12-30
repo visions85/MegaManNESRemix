@@ -156,6 +156,7 @@ static uint32_t carry_position(int seat,int axis){
     const uint16_t *a=carry_fields[axis];
     return (uint32_t)mm6_coop_read(seat,a[0])|((uint32_t)mm6_coop_read(seat,a[1])<<8)|((uint32_t)mm6_coop_read(seat,a[2])<<16);
 }
+static int crossover(void);
 static void carry_end(void){
     if(!C.carry_active || R(0x8F)!=C.carry_actor || cyc_mod_isolated())return;
     /* Include the original script's direct body offsets and fractional
@@ -164,6 +165,11 @@ static void carry_end(void){
         uint32_t delta=(carry_position(C.carry_owner,axis)-C.carry_before[axis])&0xFFFFFF;
         for(int seat=0;seat<2;seat++)if(seat!=C.carry_owner && (C.riders[C.carry_actor]&(1u<<seat)) && mm6_coop_live(seat)){
             uint32_t pos=(carry_position(seat,axis)+delta)&0xFFFFFF;
+            /* en_carry: whole pixels, and the platform's fraction (which the owner has) */
+            if(axis && delta && crossover()){
+                const uint32_t now=carry_position(C.carry_owner,1);
+                pos=(((carry_position(seat,1)&~0xFFu)+(now&~0xFFu)-(C.carry_before[1]&~0xFFu))&0xFFFF00)|(now&0xFF);
+            }
             for(int byte=0;byte<3;byte++)put(&C.player[seat],carry_fields[axis][byte],pos>>(byte*8));
         }
     }
