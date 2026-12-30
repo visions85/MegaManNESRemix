@@ -523,6 +523,64 @@
      "end": true
     }
    ]
+  },
+  {
+   "stage": 3,
+   "root": "12",
+   "type": "0C",
+   "sub": "0x69",
+   "why": "Gyro Man's falling blocks (05:$A190: type $0C sub $69), with the flier of the same rooms",
+   "anim_bank": "0x12",
+   "desc_addr": "$BD4A",
+   "sequence": [
+    {
+     "mm5_anim": "0x69",
+     "state": 0,
+     "duration": 9,
+     "sprites": [
+      {
+       "x": -8,
+       "y": -8,
+       "tile": 303696,
+       "chr": 228,
+       "palette": 3,
+       "hflip": false,
+       "vflip": false,
+       "behind": false
+      },
+      {
+       "x": 0,
+       "y": -8,
+       "tile": 303712,
+       "chr": 229,
+       "palette": 3,
+       "hflip": false,
+       "vflip": false,
+       "behind": false
+      },
+      {
+       "x": -8,
+       "y": 0,
+       "tile": 303728,
+       "chr": 230,
+       "palette": 3,
+       "hflip": false,
+       "vflip": false,
+       "behind": false
+      },
+      {
+       "x": 0,
+       "y": 0,
+       "tile": 303744,
+       "chr": 231,
+       "palette": 3,
+       "hflip": false,
+       "vflip": false,
+       "behind": false
+      }
+     ]
+    }
+   ]
   }
  ]
 }

@@ -540,11 +540,12 @@ static int pump_water(int k, int *wet)                   /* the slime, the curre
     } else v = abs(step) < 0x400 ? step : 0;
     m[SR_VX] = (uint8_t)(v >> 8); m[SR_VXF] = (uint8_t)v;
     const int fl = flow10(k, x, y + HEAD - 11);
-    if (fl && state != 4) en_push_player(k, 0x80 * fl);
+    if (fl && state != 4 && state != 5) en_push_player(k, 0x80 * fl);   /* (4, 5: on a ladder, climbing over its top: pushed off it, he fell; issue 104) */
     m[SR_PPAGE] = R(O_XPAGE); m[SR_PX] = R(O_X); m[SR_PXF] = R(O_XSUB);
     /* the waterfall */
     if (a > 0 && a & 0x200) {
-        if (air) {
+        if (air && (R(O_VX) || R(O_VXSUB))) {            /* not once the floor has stopped him: MM6 looks a frame later whether he has stopped
+                                                          * (38:$8146), and he would never land, nor jump again (issue 104; Toad Man's rain: 64) */
             int vy = (int16_t)(R(O_VX) << 8 | R(O_VXSUB)) + 0x40;
             if (vy > 0x700) vy = 0x700;
             W(O_VX, (uint8_t)(vy >> 8)); W(O_VXSUB, (uint8_t)vy);

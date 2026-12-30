@@ -7,6 +7,8 @@
 #include "mm6_coop.h"
 #include "mm6_enemies5_shots.h"
 #include "mm6_layer4.h"
+#include "mm6_crossover.h"
+#include "mm6_tall.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +54,58 @@ static int count_role(const Obj *o, int role)
 }
 static const int8_t k_x7[2] = {-7, 7}, k_y7[2] = {-7, 7};
 
+/* ---- $0C falling block (1B:$97DF starts it, 05:$A190; issue 104) -------------------
+ * The rows of blocks on screens 16-18 (collision type 3). As soon as he stands with a foot (x - 7, else x + 7) on one, an
+ * object is there: solid, for 42 frames in the block's place; then the picture in the background is gone and it falls
+ * ($40 more each frame), with him if he stands on it. 16 px off the screen it is whole again.
+ * Here the block's own cell (switch group SW_GYRO_FALL) carries him while it waits. The object is one of the flier's kind,
+ * which is in the same rooms and holds its picture (sub $69: gen_mm5_extra_anims.py).
+ * phase: FB_WAIT, FB_FALL; timer = frames. */
+enum { FB_WAIT = 0x80, FB_FALL };
+static void fall_block(Obj *o)
+{
+    const int on = en_rider(o);
+    const int32_t x0 = o->x, y0 = o->y;
+    W(O_INBOX + o->slot, 0);
+    o->right = 0;
+    en_anim_hold(o, 0x69, 0);
+    if (o->phase == FB_WAIT) {
+        o->cls = 0; o->hidden = 1;
+        if (++o->timer < 42) return;
+        const int c = mm6_crossover_switch_at(o->stage, px(o->x), px(o->y), SW_GYRO_FALL);
+        if (c >= 0) mm6_crossover_switch(o->stage, c);
+        o->phase = FB_FALL; o->vx = o->vy = 0;
+    }
+    o->hidden = 0;
+    o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(16, 16);
+    en_move_free(o);
+    o->vy += 0x40; if (o->vy > 0x700) o->vy = 0x700;
+    en_carry(o, on, x0, y0);
+}
+static void fall_blocks_tick(int k)
+{
+    int l, r;
+    en_sides(&l, &r);
+    if (!en_player_placed()) mm6_crossover_unswitch_group(k, SW_GYRO_FALL);   /* (a (re)start: MM5 1E:$D3D4 clears them all) */
+    mm6_crossover_group_back(k, SW_GYRO_FALL, CAM_X - l - 16, CAM_X + 256 + r + 16);
+    if (en_room_scroll()) return;
+    MM6_EACH_PLAYER {
+        const int st = R(0x94);
+        if (st > 3 || R(O_YPAGE)) continue;              /* (he stands, walks or slides) */
+        int x, y; en_player_pos(&x, &y);
+        for (int f = -7; f <= 7; f += 14) {
+            const int cx = ((x + f) & ~15) + 8, cy = ((y + PLAYER_FEET) & ~15) + 8;
+            if ((y + PLAYER_FEET) & 15 || mm6_crossover_switch_at(k, cx, cy, SW_GYRO_FALL) < 0) continue;
+            int there = 0;
+            for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) there |= en_slot_kind(s) == 0x12 && R(O_PHASE + s) == FB_WAIT && (R(O_XPAGE + s) << 8 | R(O_X + s)) == cx;
+            if (there) continue;
+            const int s = en_spawn(k, 0x12, cx, cy, 0);
+            if (s >= 0) { W(O_PHASE + s, FB_WAIT); W(O_TIMER + s, 0); }
+            break;                                       /* (one a frame) */
+        }
+    }
+}
+
 /* ---- $12 diving flier (1C:$901B) ------------------------------------------------
  * FLY (sub $2F): raw horizontal at its spawn speed (index 2: 1.20 px/f), toward the player
  * as it spawned; the 16-way angle to the player 7 or 9 (just below, diagonally) -> STOP
@@ -60,6 +114,7 @@ static const int8_t k_x7[2] = {-7, 7}, k_y7[2] = {-7, 7};
  * hp 1, contact 4. phase: 0 init, 1 fly, 2 stop, 3 drop; timer = frames. */
 static void diver(Obj *o)
 {
+    if (o->phase >= FB_WAIT) { fall_block(o); return; }
     if (en_take_hits(o)) return;
     switch (o->phase) {
     case 0:
@@ -262,7 +317,8 @@ static void lift_a(Obj *o)
  * 3: 240 px wide) under the lift strip that stays at the bottom of the screen, and the BG
  * scrolls down 0.5 px/f through screens $14, $15 (the spiked platforms come down at the
  * player) to $1D (= screen 21 with the lift), where the room becomes screen 21's.
- * MM6 has no continuous vertical scroll, so here the lift moves instead of the BG: a
+ * One player: a tall room (mm6_tall.c, SHAFT): the camera goes with the lift, mm6_world.c draws the shaft and the strip.
+ * Two players, no such room (MM6 has no continuous vertical scroll): the lift moves instead of the BG: a
  * class-5 platform 254 px wide (hitbox $19) rising 0.5 px/f carries the player
  * (en_rider / en_carry) through pages 19 and 20 (their real terrain: spikes kill, the
  * platforms block); its strip (screen 19's rows 192-239) is drawn as a band of the layer
@@ -295,6 +351,13 @@ static void lift_b_picture(const Obj *o, int L, int own_strip)
     l.nsplit = (uint8_t)n;
     mm6x4_layer(o->stage, &l);
 }
+/* the lift is on its way up: 1, and its y in *y */
+int mm6_gyro_ride(int *y)
+{
+    if (en_stage_ram()[LB_STATE] != 1 || !en_player_placed()) return 0;
+    for (int s = 8; s < 0x16; ++s) if (en_slot_kind(s) == 0x0B && R(O_PHASE + s) == 2) { if (y) *y = (int8_t)R(O_YPAGE + s) * 256 + R(O_Y + s); return 1; }
+    return 0;
+}
 static void lift_b(Obj *o)
 {
     uint8_t *r = en_stage_ram();
@@ -319,17 +382,21 @@ static void lift_b(Obj *o)
     int32_t x0 = o->x, y0 = o->y;
     o->cls = 0x50;
     o->hitbox = 0x19;                                     /* 254 x 16 */
-    if (o->phase == 2 && page == LB_SCREEN + 2 && o->y <= 200 << 8) o->phase = 3;
+    if (o->phase == 2 && page == LB_SCREEN + 2 && (mm6_tall_on() ? mm6_tall_end(1) : o->y <= 200 << 8)) {
+        o->phase = 3;
+        if (mm6_tall_on()) { o->y = 200 << 8; r[LB_STATE] = 2; }
+    }
     if (o->phase == 2) {
         o->y -= 0x80;
         en_carry(o, on, x0, y0);
         int x, y; en_player_pos(&x, &y);
-        if (on && y < 11 && R(0x94) != 4) {
+        if (on && y < 11 && R(0x94) != 4 && !mm6_tall_on()) {
             W(0x94, 4);                                   /* MM6's climb exit to the page above */
             if (page == LB_SCREEN + 1 && (x & 255) > 40) W(O_X, 40);   /* see lift_b_tick: page 21 */
             r[LB_WAIT] = 0;
         }
     }
+    if (o->phase == 2 && !mm6_coop_enabled()) return;    /* (mm6_world.c draws the shaft and the strip) */
     int L = px(o->y) - 8;                                /* the strip's top = the platform's */
     lift_b_picture(o, L, page == LB_SCREEN);
 }
@@ -343,6 +410,7 @@ static void lift_b_tick(int stage)
     if (r[LB_STATE] == 0) return;
     int x, y; en_player_pos(&x, &y);
     int page = x >> 8;
+    if (mm6_tall_on()) r[LB_PAGE] = (uint8_t)page;        /* (the camera has gone on with the lift) */
     if (page != r[LB_PAGE]) {
         if (page != r[LB_PAGE] + 1 || page > LB_SCREEN + 2) { r[LB_STATE] = 0; return; }   /* fell back, died, ... */
         r[LB_PAGE] = (uint8_t)page;
@@ -388,5 +456,9 @@ AiFn mm6_ai5_gyro(uint8_t mm5)
 /* once per frame while the stage is in play (stage-wide state: en_stage_ram() bytes 0-14) */
 void mm6_tick5_gyro(void)
 {
+    /* Gyro Man is behind the BG from his entrance on, so nobody sees him in the clouds (1B:$9A42[$64] = $14: $0528 bit 4; issue 104). In
+     * the castle MM5 makes him another way, without it */
+    if (R(O_TYPE + 8) == 0x93 || en_slot_kind(8) == 0x6E) W(O_FLAGS + 8, R(O_FLAGS + 8) | 0x20);
     lift_b_tick(27);
+    fall_blocks_tick(27);
 }

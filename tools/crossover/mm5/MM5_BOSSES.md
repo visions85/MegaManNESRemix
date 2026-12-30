@@ -404,6 +404,8 @@ Hit flash: record $54 (0x2A62F, CHR bank 0x01, tiles $8A-$8E palette 1) replaces
 
 ### Behaviour
 
+He is behind the background from his entrance on (1B:$9A42[$64] = $14: flags $0528 bit 4), so the clouds hide him; in the castle MM5 makes him another way, without it.
+
 Random (E7 - E4) & 1. THROW (sub $13): at phase 1 tick 4 a GYRO BLADE type $6F (shape $91, sub $18, offset $51/$52 = x -28/+28 y -6, flags |= $10 behind BG, speed 3.0); at phase 6 -> sub $12; waits until the blade is gone. FLY: sub $14, at tick 10 -> sub $15 for 20 frames -> sub $16 with vy 3.0 up; after 8 frames a dust puff (type $6D sub $17); flies up with ceiling probe $1D until blocked (off the top), then throws a blade type $80 (speed 4.0) from above; once that is gone: x = player x clamped to [$20, $E0], falls with floor probe $1C, sub $12, t = 30 frames idle.
 
 ### State machine

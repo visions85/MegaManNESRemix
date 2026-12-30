@@ -242,7 +242,8 @@ Commando 37). Belts, water and ice act; the shutters of the mini-boss rooms work
   both doors into the boss's room in all seven.
 - **Colours:** the files' colours are an NES palette's, but not the renderer's; `mm6_select_mm9_color` maps
   them by look (for MM9 too).
-- **Strike Man's rocket balls** (WAVE_NEEDLE / WAVE_LAND, `ai_wave10`): in; the lifts carry Mega Man over the last room's wall.
+- **Strike Man's rocket balls** (WAVE_NEEDLE / WAVE_LAND, `ai_wave10`): in; a shot starts them, not his touch (contacts $800A9580, flag 1); falling they hit him on the
+  head (a second attack box, 5 / 3 damage). The lifts carry Mega Man over the last room's wall.
 - `has_ai_in` (`src/mm6_enemies.c`) looked MM10's kinds up in MM2's table, so a kind whose number MM2 lacks was left out; fixed.
 - **Mini-bosses** (Strike, Sheep, Solar): in, see MINIBOSSES.md.
 

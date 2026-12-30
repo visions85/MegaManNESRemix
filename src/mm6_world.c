@@ -577,8 +577,8 @@ static void over_px(int page,int x,int y,int colour){            /* a page's px 
 }
 int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
     Mm6TallView v;if(!mm6_tall_view(&v))return 0;
-    picture_new();if(s_mm7<0)return 0;
-    const int page[2]={v.page,v.below};int l[2],r[2],at[2],black[2],first,last,on;
+    picture_new();const int shaft=mm6_tall_shaft();if(s_mm7<0 && !shaft)return 0;
+    const int page[2]={v.page,v.below},rows=shaft?15:14;int l[2],r[2],at[2],black[2],first,last,on;
     for(int k=0;k<2;k++){
         l[k]=r[k]=at[k]=black[k]=0;if(page[k]<0)continue;
         int lo=page[k]*256,hi=lo+256;
@@ -586,13 +586,13 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
         l[k]=lo;r[k]=hi;if(hi-lo<width)joined(width,lo,hi,l+k,r+k);
         at[k]=page[k]*256+v.x-view(width,page[k]*256+v.x,lo,hi);black[k]=ends(r[k]);
     }
-    const int past=v.row*16+v.fine;*origin=page[1]<0?at[0]:at[0]+(at[1]-at[0])*past/224;
+    const int past=v.row*16+v.fine;*origin=page[1]<0?at[0]:at[0]+(at[1]-at[0])*past/(rows*16);
     static uint32_t own[PAGES][16];static uint8_t has[PAGES];memset(has,0,sizeof has);
     static struct {Mm6WorldTile t[2][2];uint8_t is;} cells[64];static int known[64];int kept=-1;
     uint32_t color[16];for(int i=0;i<16;i++)color[i]=cyc_render_color(i);
     for(int y=0;y<240;y++){
-        const int w=y+v.fine,n=v.row+(w>>4),k=n>14 && page[1]>=0,up=!n && v.above>=0;
-        const int from=k?page[1]:page[0],shift=up?(v.above-page[0])*256:0,sy=(k?n-14:up?14:n)*16+(w&15),mask=cyc_render_line_mask(y),show=mask&8,strip=width==256 && !(mask&2)?8:0;   /* (a page's first row is the last of the one above; strip: what the console leaves out at the left) */
+        const int w=y+v.fine,n=v.row+(w>>4),k=n>14 && page[1]>=0,up=!n && v.above>=0 && !shaft;
+        const int from=page[k],shift=up?(v.above-page[0])*256:0,sy=(k?n-rows:up?14:n)*16+(w&15),mask=cyc_render_line_mask(y),show=mask&8,strip=width==256 && !(mask&2)?8:0;   /* (a page's first row is the last of the one above; strip: what the console leaves out at the left) */
         uint32_t *o=out+y*width;uint8_t *q=opaque+y*width;
         if(n!=kept){kept=n;memset(known,0,sizeof known);}
         if(sy>=256)continue;
@@ -613,7 +613,7 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
                 value=((tile_byte(sx,y,t->tile,w&7)>>bit)&1)|(((tile_byte(sx,y,t->tile,8+(w&7))>>bit)&1)<<1);
                 entry=value?t->palette*4+value:0;
             }
-            if(s_beside_at>-9 && entry && sp!=v.page && sp>=0 && sp<PAGES){
+            if(s_mm7>=0 && s_beside_at>-9 && entry && sp!=v.page && sp>=0 && sp<PAGES){
                 if(!has[sp]){
                     uint8_t c[16];const int rows=mm6x7_colours(s_mm7,sp,c);has[sp]=1;
                     for(int i=0;i<16;i++)own[sp][i]=rows>0 && i&3 && rows>>(i>>2)&1?cyc_render_color_value(c[i]):color[i];
@@ -623,8 +623,15 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
             q[x]=(uint8_t)(value!=0);
         }
     }
+    if(shaft)for(int y=192;y<240;y++)for(int nx=0,had=-1,is=0;nx<256;nx++){     /* the lift of Gyro Man's shaft, screen 19's last three rows, stays where it is */
+        static uint8_t t[4],pal;const int x=*origin+nx,mask=cyc_render_line_mask(y);
+        if(x<0 || x>=width || (width==256 && nx<8 && !(mask&2)))continue;
+        if(nx>>4!=had){had=nx>>4;is=mm6_tall_cell(19,had,y>>4,t,&pal);}
+        const int tile=t[(y>>2&2)|(nx>>3&1)],bit=7-(nx&7),value=mask&8 && is?((tile_byte(19*256+nx,y,tile,y&7)>>bit)&1)|(((tile_byte(19*256+nx,y,tile,8+(y&7))>>bit)&1)<<1):0;
+        out[y*width+x]=color[value?pal*4+value:0];opaque[y*width+x]=(uint8_t)(value!=0);
+    }
     s_rested=v.page*256+v.x;
-    s_over.out=out;s_over.opaque=opaque;s_over.width=width;s_over.origin=*origin;s_over.v=v;mm6_en7x_over(s_mm7,over_px);
+    s_over.out=out;s_over.opaque=opaque;s_over.width=width;s_over.origin=*origin;s_over.v=v;if(s_mm7>=0)mm6_en7x_over(s_mm7,over_px);
     return 1;
 }
 /* [MM7] Rooms change into or out of one that is higher than the picture. Two rooms can have more tiles than the console has slots, and then the one he leaves

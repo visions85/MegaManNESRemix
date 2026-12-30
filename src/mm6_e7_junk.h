@@ -507,7 +507,11 @@ static int jk_shot7(int electric, int x0, int y0, int x1, int y1)
     static const uint8_t k[2][4] = {{MM6_WEAPONS_MM7_FIRST + 2, 45, 50, 60}, {MM6_WEAPONS_MM7_FIRST + 4, 15, 48, 62}};
     static int qa = -2;
     if (qa == -2) { const char *e = getenv("MM6_E7_HIT"); qa = e && *e ? atoi(e) : -1; }
-    for (int i = 0; i < 4; ++i) { const int s = mm6_wpn_shot_in(k[electric][i], x0, y0, x1, y1); if (s >= 0) { mm6_wpn_shot_end(s); return s; } }
+    for (int i = 0; i < 4; ++i) {
+        const int by = k[electric][i] == 50 ? 8 : 0;     /* (the Concrete Shot stops at the lava's edge and is a block from then on) */
+        const int s = mm6_wpn_shot_in(k[electric][i], x0 - by, y0 - by, x1 + by, y1);
+        if (s >= 0) { mm6_wpn_shot_end(s); return s; }
+    }
     if (qa != (electric ? 4 : 2) && (electric || mm6_weapons_selected() || R(0x0699) != 3)) return -1;
     for (int s = 1; s < 8; ++s) { const int x = R(O_XPAGE + s) << 8 | R(O_X + s), y = R(O_Y + s); if (R(O_TYPE + s) && !R(O_YPAGE + s) && x > x0 - 4 && x < x1 + 4 && y > y0 - 4 && y < y1) return s; }
     return -1;

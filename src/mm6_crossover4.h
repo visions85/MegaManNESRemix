@@ -57,7 +57,7 @@ void mm6x4_frame(int k);                   /* per frame while crossover stage k 
 int mm6x4_sections(int s, uint8_t first[16], uint8_t count[16]);
 int mm6x4_sprite_chr(int s, int sect, uint32_t offs[256], uint8_t pal[8]);
 /* stage 2's $5B touched: its hidden blocks (switch group 4) appear (the $5B AI calls it) */
-void mm6x4_drill_blocks(int k);
+void mm6x4_drill_blocks(int k, int page);
 /* mm6_crossover.c: 1 when a switch cell of the group is switched (MM6's $0340 bit) */
 int mm6x_group_on(int k, int group);
 void mm6x4_register(void);

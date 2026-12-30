@@ -2590,3 +2590,25 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   - Seen, with 0.99.3 beside it: MM1's and MM2's Sniper Joe, Hammer Joe, the police robot, MM9's soldier, MM10's shield attacker, and enemies of MM6's own stages with class $34 held on them; closed Mets (MM3) still turn it
     away. **Not run:** MM10's shield soldier and pusher, Sheep Man's flier, MM4's, MM5's and MM7's shield enemies (class 3, the same lines).
   - Left alone: MM9's ninja behind its cloak. By reading, `wpn_hit` turns the other crossover weapons away from class 3 from behind too; MM6's own shots hurt there.
+
+## Issues 104 and 105: faults in stages of Mega Man 4, 5, 7 and 10 (2026-12-30)
+- **F7 states: the stage data of Gyro Man, Drill Man and Dust Man changed, so older ones do not load.** The release notes must say so.
+- **More block ids by a second map part** (`L->split[0]` in `build_stage`; `split_of`, `mm9_part_bank` and `MM6X_PARTS45` in `mm6_crossover.c`): Gyro Man from screen 15, Drill Man from 11, Dust Man from 12. A switched
+  cell is a bit per 16 x 16 id (`$0340`), so blocks that must change one by one need an id each. `MM6X_LAYOUT=1` prints what the parts use, `MM6X_DEBUG=1` a failed conversion.
+- **Junk Man (MM7), the Freeze Cracker and the Thunder Bolt went through lava and dynamos** (`mm6_wpn_shot_in` in `mm6_weapons.c`): it took a shot whose class byte is 0 for one that is over. MM7's weapons and MM1's Ice Slasher
+  do their own hit test and have 0 always. It had only been run with `MM6_E7_HIT`, which does not ask for the weapon: **test such things with the weapon itself** (`MM6_WPN_MM7=1 MM6_WPN_EQUIP=71`; 73 the bolt). The
+  Concrete Shot stops at the lava's edge, so its box is 8 px larger. Seen: both falls (screens 8, 9), both dynamos (18, 24), widescreen, Proto Man, Bass; Ice Slasher, Concrete Shot, Chill Spike; Spark Shock, Thunder
+  Beam, Thunder Wool (its cloud counts, not its lightning). Not run: the level pools, two players, the walk on to the letter.
+- **Strike Man's balls** (MM10, `ai_wave10`): a shot starts them, not his touch; falling they hurt him on the head. **Pump Man** (`pump_water`): the falls no longer hold him in the air on the floor, nor push him off a ladder's top.
+- **A ladder's top under water** (Pump Man, Star Man; `on_ladder_short` in `mm6_crossover9.c`): the water at his chest counted for more than the ladder at his feet, and he was let go below the top.
+- **Gyro Man** (MM5): the falling blocks of screens 16-18 (`fall_block`, type $0C sub $69, 42 frames, an object of the flier's kind) were missing. The second elevator scrolls as in the original: screens 19-21 are a tall
+  room of `mm6_tall.c` with pages of 240 px (`SHAFT`); with two players it is as before. Gyro Man is behind the background from his entrance on. Not run: the letter on screen 17, walking back, Proto Man, Bass,
+  two players, a save state in the shaft.
+- **Drill Man** (MM4): a switch shows the hidden blocks of its own screen only (`mm6_crossover_switch_page`). MM4's fade ($8E) is not played: it is on the row the next screens' hidden blocks wait in. Not run: the switches of
+  screens 18 and 19, a restart after one.
+- **Dust Man** (MM4): one block a shot under the presses (an id each). The robots out of the gaps can be shot: they used the row of their dropper, which nothing hurts (`en4_take_hits_as`: **a child that is spawned as its
+  parent's kind needs it**). Not run: widescreen, the walls of screens 14-16.
+- **Ring Man's and Dive Man's energy bar was black** (`mm6_boss4w_bar_row`): sprite row 3 is black throughout in those two rooms; now the first row of 3, 2, 1 that can be seen. No other stage has such a room.
+- **Not reproduced:** Sheep Man's belt that stops after three uses (ten runs); Ring Man's bridges "that do not move past the checkpoint" (screens 7, 14, 15, 16, 19, from the checkpoint too: as MM4 itself, which does not carry him
+  either). Ask for the version and the place.
+- MM7's shaft (screens 18-22) is pixel for pixel as in 0.99.6 after the changes to the tall rooms (46 pictures, with scrolling).

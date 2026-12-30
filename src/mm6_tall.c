@@ -3,9 +3,11 @@
 #include "mm6_cells.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover5.h"
 #include "mm6_crossover9.h"
 #include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
+int mm6_gyro_ride(int *y);                               /* mm6_enemies5_gyro.c */
 #include "mm6_proto.h"
 #include "mm6_weapons.h"
 #include "mm6_wide.h"
@@ -23,14 +25,17 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 enum { SCROLL = 0x16 };
-enum { ROOM = 224, ROWS = 14 };                          /* a page's part of the room: its rows 1-14; its rows 0 and 15 are the neighbours' */
+/* A page's part of the room: its rows 1-14; its rows 0 and 15 are the neighbours'. In [MM5] Gyro Man's shaft all 15 of the console's. */
+#define ROWS (S.stage == SHAFT + 1 ? 15 : 14)
+#define ROOM (ROWS * 16)
+enum { SHAFT = MM6X_X9_MM7 + 100, SHAFT_FOOT = 19 };     /* [MM5] the elevator of Gyro Man's stage, screens 19 to 21 (issue 104): the camera goes with the lift (mm6_enemies5_gyro.c) */
 
 /* The demake's rooms (its scenes 7, 2, 7, 12, 12, 4, 15, 4, 10, 0, 7, 11, 13, 0, 5) as places of the stage's grid of screens. Not Wily's last machine's (its
  * upper half is the picture of the machine). */
 typedef struct { uint8_t i7, x, y, w, h; } TallRoom;
 static const TallRoom k_room[] = {
     {0, 8, 4, 1, 2}, {1, 4, 1, 1, 3}, {1, 11, 2, 3, 4}, {5, 8, 2, 1, 5}, {6, 11, 1, 1, 4}, {7, 7, 4, 1, 2}, {7, 13, 1, 2, 2},
-    {8, 15, 1, 1, 2}, {9, 8, 3, 1, 3}, {10, 0, 8, 1, 3}, {10, 3, 5, 1, 2}, {10, 8, 3, 1, 4}, {10, 10, 3, 1, 5}, {11, 0, 0, 1, 3}, {11, 4, 0, 1, 3}};
+    {8, 15, 1, 1, 2}, {9, 8, 3, 1, 3}, {10, 0, 8, 1, 3}, {10, 3, 5, 1, 2}, {10, 8, 3, 1, 4}, {10, 10, 3, 1, 5}, {11, 0, 0, 1, 3}, {11, 4, 0, 1, 3}, {SHAFT - MM6X_X9_MM7, 0, 0, 1, 3}};
 enum { NROOM = sizeof k_room / sizeof k_room[0], NPUT = 160 };
 
 typedef struct { uint8_t on, page, row, rows, fine, camx; } At;   /* row: the page's in the room; rows: the window's first in the page */
@@ -45,31 +50,39 @@ static struct {
     Put put[NPUT];
 } S;
 
-static int stage(void) { const int k = mm6_crossover_current(); return mm6x_is_mm7(k) ? mm6x_x9_stage(k) : -1; }
+static int stage(void) { const int k = mm6_crossover_current(); return mm6x_is_mm7(k) ? mm6x_x9_stage(k) : k == 27 ? SHAFT : -1; }
+static int grid(int s, int page, int *gx, int *gy)
+{
+    if (s != SHAFT) return mm6x9_grid(s, page, gx, gy);
+    *gx = 0; *gy = SHAFT_FOOT + 2 - page;
+    return *gy >= 0 && *gy < 3;
+}
+static int page_of(int s, int gx, int gy) { return s == SHAFT ? SHAFT_FOOT + 2 - gy : mm6x9_page_of(s, gx, gy); }
+int mm6_tall_shaft(void) { return S.stage == SHAFT + 1; }
 static int room_of(int s, int page)
 {
     int gx, gy;
-    if (s < MM6X_X9_MM7 || !mm6x9_grid(s, page, &gx, &gy)) return -1;
+    if (s < MM6X_X9_MM7 || !grid(s, page, &gx, &gy)) return -1;
     for (int i = 0; i < NROOM; ++i) {
         const TallRoom *r = &k_room[i];
         if (r->i7 == s - MM6X_X9_MM7 && gx >= r->x && gx < r->x + r->w && gy >= r->y && gy < r->y + r->h) return i;
     }
     return -1;
 }
-static int row_of(int s, int page) { int gx, gy; return mm6x9_grid(s, page, &gx, &gy) ? gy : 0; }
+static int row_of(int s, int page) { int gx, gy; return grid(s, page, &gx, &gy) ? gy : 0; }
 static int page_at(int s, int page, int dy)              /* the page dy rows under it in the same room, -1 none */
 {
     int gx, gy;
     const int i = room_of(s, page);
-    if (i < 0 || !mm6x9_grid(s, page, &gx, &gy) || gy + dy < k_room[i].y || gy + dy >= k_room[i].y + k_room[i].h) return -1;
-    return mm6x9_page_of(s, gx, gy + dy);
+    if (i < 0 || !grid(s, page, &gx, &gy) || gy + dy < k_room[i].y || gy + dy >= k_room[i].y + k_room[i].h) return -1;
+    return page_of(s, gx, gy + dy);
 }
 int mm6_tall_same(int s, int p, int q) { const int i = room_of(s, p); return i >= 0 && i == room_of(s, q); }
 int mm6_tall_page(int page) { return room_of(stage(), page) >= 0; }
 int mm6_tall_base(int s, int page)
 {
     const int i = room_of(s, page);
-    return i < 0 ? page : mm6x9_page_of(s, k_room[i].x, k_room[i].y);
+    return i < 0 ? page : page_of(s, k_room[i].x, k_room[i].y);
 }
 int mm6_tall_on(void) { return S.a.on && S.a.page == R(0x57) && !R(0x58) && !cyc_mod_isolated() && stage() == S.stage - 1; }
 static int px_of(const At *a) { return a->row * ROOM + a->rows * 16; }
@@ -85,12 +98,12 @@ int mm6_tall_held(void)
 {
     if (!mm6_tall_on() || mm6_tall_end(1)) return 0;
     int gx, gy;
-    return !R(0x56) && mm6x9_grid(stage(), R(0x57), &gx, &gy) && gx == k_room[S.room - 1].x;
+    return !R(0x56) && grid(stage(), R(0x57), &gx, &gy) && gx == k_room[S.room - 1].x;
 }
 static void translate(const At *a, int *x, int *y)
 {
     const int s = S.stage - 1, y0 = px_of(a) + *y, r = y0 >> 4;
-    int row = r <= 0 ? 0 : (r - 1) / ROWS;
+    int row = r <= 0 ? 0 : (r - (s != SHAFT)) / ROWS;
     if (row >= k_room[S.room - 1].h) row = k_room[S.room - 1].h - 1;
     const int q = page_at(s, a->page, row - a->row);
     if (q < 0) return;
@@ -154,6 +167,7 @@ int mm6_tall_cell(int page, int x16, int y16, uint8_t t[4], uint8_t *pal)
 {
     const int k = mm6_crossover_current(), s = mm6x_x9_stage(k);
     int on = 0;
+    if (k == 27) return y16 < 15 && mm6x5_cell(k - 24, page, x16, y16, t, pal) >= 0;
     if (mm6_tall_over(page, x16, y16, t, pal)) return 2;
     if (mm6_en9x_cell(k, page, x16, y16, t, pal)) return 2;
     if (mm6x9_cell(s, page, x16, y16, t, pal) < 0) return 0;
@@ -183,6 +197,7 @@ static int in_room(void)                                 /* the camera's pages a
     const int s = stage(), p = R(0x57);
     if (s < 0 || cyc_mod_isolated() || R(0x51) || R(0x58) || R(0x59) || mm6_coop_enabled()) return -1;
     const int i = room_of(s, p);
+    if (s == SHAFT && (i < 0 || !mm6_gyro_ride(NULL))) return -1;
     if ((s == MM6X_X9_MM7 || s == MM6X_X9_MM7 + 10) && i >= 0 && crab(i) && !mm6_e7_purple(s)) return -1;   /* (the crab's room is one of its own until it is beaten: scenes 6 and 13) */
     return i >= 0 && R(0x56) && room_of(s, p + 1) != i ? -1 : i;
 }
@@ -237,6 +252,7 @@ static int step(uint16_t addr)
         else if (rel < -8) at += rel + 8;                /* (never out of it: he came there another way) */
         else if (rel >= 224) at += rel - 223;
     }
+    if (s == SHAFT && mm6_gyro_ride(&at)) at += was - 200;   /* (the lift stays at MM5's y $C8 of the picture) */
     if (at < 0) at = 0;
     if (at > most()) at = most();
     int row = at / ROOM;
@@ -248,6 +264,7 @@ static int step(uint16_t addr)
         if (!R(O_TYPE + o)) continue;
         set_y(o, obj_y(o) - moved); W(O_XPAGE + o, R(O_XPAGE + o) + turned);
     }
+    if (s == SHAFT && obj_y(0) > 216) set_y(0, 216);     /* (only when he is dead, and the lift does not carry him: MM6 would go to the page below) */
     if (moved || turned) mm6_weapons_drag_moved(turned, -moved);
     if (turned) turn(k, page);
     if (!home && !S.a.rows && !S.a.fine) sync();

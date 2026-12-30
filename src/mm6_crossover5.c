@@ -294,7 +294,7 @@ static int build_w3(int s, const Rooms *S, M4Layout *L)
     return 1;
 }
 
-enum { STONE5 = 2 };
+enum { STONE5 = 2, GYRO5 = 3 };
 static int build_stage(int s)
 {
     Rooms S;
@@ -406,6 +406,7 @@ static int build_stage(int s)
         out->n = (uint8_t)n;
     }
     if (s == STONE5 && L->pages > M4_BANK_PAGES) L->split[0] = page_of[22];   /* (reached by a ladder from screen 21) */
+    if (s == GYRO5) L->split[0] = page_of[15];           /* (likewise from 14: the 33 falling blocks of screens 16-18 have an id each) */
     /* [J] Wave's jet-ski rooms 8 / 10: their inner pages all show one screen of their layout ($0F)
      * that has no objects (room 8's last, room 10's first); mm6_jetski5.c makes the rooms as long as
      * MM5's by wrapping the camera over them and spawns the inner screens' objects itself */

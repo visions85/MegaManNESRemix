@@ -409,12 +409,14 @@ int mm6_boss4x_anim_id(int kind, int type, int sub) { return kind == T_C4 && typ
  * MM6 draws the boss bar with sprite row 3, whose tiles use colour 1 for the gaps and the empty part: black in MM6's rooms,
  * not in all of the other games'. There the bar was a solid block till it had filled, and its gaps stayed that colour (MM4's
  * Wily Machine 4: $20, the Capsule: $16; Bomb Man: $30, issue 21). The games draw theirs with other rows (MM1 and MM4 row 2):
- * so row 2 if its colour 1 is black, else row 1, Mega Man's own bar's. Stateless. */
+ * so row 2 if its colour 1 is black, else row 1, Mega Man's own bar's. A row that is black throughout shows no bar at all (row 3 in
+ * Ring Man's room, issue 104): the next one. Stateless. */
 static int black(uint8_t c) { c &= 0x3F; return (c & 0x0F) >= 0x0E || c == 0x0D || c == 0x1D; }
 int mm6_boss4w_bar_row(void)                  /* also read by mm6_hud.c (HD HUD boss bar colours) */
 {
-    if (mm6_crossover_current() < 0 || black(R(0x037D))) return 3;
-    return black(R(0x0379)) ? 2 : black(R(0x0375)) ? 1 : 3;
+    if (mm6_crossover_current() < 0) return 3;
+    for (int row = 3; row; --row) if (black(R(0x0371 + 4 * row)) && !(black(R(0x0372 + 4 * row)) && black(R(0x0373 + 4 * row)))) return row;
+    return 3;
 }
 static int on_bar(uint16_t addr)
 {

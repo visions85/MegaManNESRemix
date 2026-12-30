@@ -2009,6 +2009,9 @@ static int on_ladder_short(uint16_t addr)
 {
     (void)addr;
     if (mm6_crossover_current() >= 0 && R(0x11) == 3 && s_feet != 3) W(0x11, 4);
+    /* A ladder's top under water (Pump Man's first, Star Man's; issue 104): the higher type of the two is the water's (8) round his chest, not the
+     * ladder's at his feet, and he was let go below the top each time. MM6 puts only the water at his feet to 0; here his chest's too. */
+    if (mm6_crossover_current() >= 0 && R(0x11) == 8 && (s_feet == 3 || s_feet == 4)) W(0x11, s_feet);
     return 0;
 }
 /* The BG colours of mm6x9_frame go straight to the PPU in MM6's NMI (3E:C02E, before its own uploads). MM6's way ($46) sends all 32 in some 750 cycles;

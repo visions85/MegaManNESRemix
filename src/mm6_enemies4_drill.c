@@ -315,16 +315,16 @@ static void dropper(Obj *o)
 /* ---- $5B hidden-block switch (3D:$AD0C) -------------------------------------
  * Anim $71 held at phase 0 until the player touches it (shape $21: |dx| < 16,
  * |dy| < 14), then it runs to phase 2 and holds. No contact damage, shots pass.
- * The touch shows the hidden blocks (collision $70, switch group 4:
- * mm6x4_drill_blocks in mm6_crossover4.c, with the palette fade). */
-void mm6x4_drill_blocks(int k);
+ * The touch shows the hidden blocks of its screen (collision $70, switch group 4:
+ * mm6x4_drill_blocks in mm6_crossover4.c). */
+void mm6x4_drill_blocks(int k, int page);
 static void block_switch(Obj *o)
 {
     o->cls = 0; W(O_INBOX + o->slot, 0);
     if (!o->phase) {
         int x, y; en_player_pos(&x, &y);
         en_anim_hold(o, 0x71, 0);
-        if (abs(x - px(o->x)) < 16 && abs(y - px(o->y)) < 14) { o->phase = 1; o->timer = 0; mm6x4_drill_blocks(o->stage); }
+        if (abs(x - px(o->x)) < 16 && abs(y - px(o->y)) < 14) { o->phase = 1; o->timer = 0; mm6x4_drill_blocks(o->stage, px(o->x) >> 8); }
         return;
     }
     int d = anim_tick(o, 0x71);

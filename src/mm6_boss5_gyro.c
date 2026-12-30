@@ -24,6 +24,7 @@
  *   bit 4 = MM6's O_FLAGS bit 5, kept by the framework); the thrown one clears it when it
  *   turns down (06:A5F6) and stays in front; the one from above stays behind all its life.
  * - Dust puff (1C:8A63 = RTS): anim $17 until its end frames, no contact.
+ * The body is behind the BG as well in his own stage (mm6_enemies5_gyro.c).
  * Body shape $C8 throughout: contact 5, shootable, [20, 20]. */
 #include "mm6_enemies_ai.h"
 #include "mm6_enemies5_shots.h"

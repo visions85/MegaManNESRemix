@@ -366,6 +366,9 @@ Objects (index: screen x,y $type/sub [code]):
 
 ## 6. Stage 3: Gyro Man (bank 0x03, music 0x05)
 
+**Falling blocks** (screens 16-18; no entry in the spawn list): cells of collision type 3. When Mega Man stands on one with a foot (x - 7, else x + 7), 1B:$97DF starts an object, type $0C sub $69 (05:$A190):
+solid, 42 frames in the block's place, then the block is gone from the background and the object falls ($40 more a frame). In the mod: `fall_block` in `src/mm6_enemies5_gyro.c` (issue 104).
+
 Initial BG CHR R0/R1 = 0x8C / 0x8E (stage $A980/$A981; files 0x63010, 0x63810). Sprite palettes at start: 0F 0F 2C 11 / 0F 0F 20 37 / 0F 0F 20 23 / 0F 0F 20 26. Screens: 28. Boss door data: open fixed $D249 (8 bytes, file 0x3D259), close fixed $D2C0 (5 bytes, file 0x3D2D0), no-close screen 0.
 
 | room | screens | desc | scroll | $A968 | door | back | layouts | pal record | BG palette on entry | pal-anim | SP2 / SP3 | R0 / R1 | CHR anim |

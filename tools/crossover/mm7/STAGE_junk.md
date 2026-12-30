@@ -19,7 +19,8 @@ Rooms there -> pages here: 0-2 -> 0-3, 4 | elevator 1: page 5 | the lava: 6-12 |
 ## The rooms
 **Lava** (THLava 49A3C8, TVLava1 49AAD0, TVLava2 49AE98). It kills. Ice (Freeze Cracker 49A440) makes stone of it for 90 frames: a level pool can be walked on, a fall turns to
 stone, breaks from the top down and is gone until he comes back. Here the lava is in the map's cells (`E7_CELLS`), with switched stone cells; the middle of a frozen fall is sprites. Our other ice does it too
-(`jk_shot7`): Ice Slasher, Concrete Shot, Chill Spike, Blizzard Attack, as for MM1's pillars. Colours: the lava's $16/$28/$37 are drawn in the girders' $15/$27/$30, for a view has four palettes. While the fall
+(`jk_shot7`): Ice Slasher, Concrete Shot, Chill Spike, Blizzard Attack, as for MM1's pillars. (`MM6_E7_HIT` takes every shot for ice or current and
+so does not test the weapons: issue 104.) Colours: the lava's $16/$28/$37 are drawn in the girders' $15/$27/$30, for a view has four palettes. While the fall
 on page 8 is stone, the nest beside it is shown in the stone's row.
 
 **Scrap over the lava** (TJunkLava 49D098): 120 frames under the ceiling, falls (v/4, 7 px at most), floats and sinks 1/5 px a frame, breaks on stone. He can stand on it. Shot: gone, here until the page is entered anew.

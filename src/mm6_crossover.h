@@ -263,8 +263,8 @@ static inline unsigned mm6x_mm10_chr(int i) { return i >= 16 ? MM6X_END10_CHR * 
 #define MM6X_MM7_ENEMIES(i) (MM6X_MM7_BANK(i) + 21u)
 #define MM6X_WEAPONS7    MM6X_MM7_BANK(MM6X_MM7_STAGES)   /* its weapons (mm6_weapons.c): sprite bank pair, aliases $E8/$E9 */
 #define MM6X_MM7_END     (MM6X_WEAPONS7 + 2u)
-#define MM6X_PARTS45     MM6X_MM7_END                     /* the second TSA / map pairs of Pharaoh Man's (19) and Stone Man's (26) stages: 33 and 34 pages */
-#define MM6X_ALL_END     (MM6X_PARTS45 + 4u)
+#define MM6X_PARTS45     MM6X_MM7_END                     /* the second TSA / map pairs of Pharaoh Man's (19) and Stone Man's (26) stages, 33 and 34 pages, and of Gyro Man's (27), Drill Man's (18) and Dust Man's (21), whose falling, hidden and breakable blocks need more ids */
+#define MM6X_ALL_END     (MM6X_PARTS45 + 10u)
 #define MM6X_STAGES      201    /* crossover stages: 0-7 MM2, 8-15 MM3, 16-23 MM4, 24-31 MM5, 32-37 MM1, 38-43 MM2 Wily 1-6,
                                   44-54 MM3 Doc 1-4, Break Man, Wily 1-6, 55-62 MM4 Cossack 1-4, Wily 1-4, 63-66 MM1 Wily 1-4,
                                   67 the boss rematch room, [S5] 68-75 MM5 Dark Man 1-4, Wily 1-4, [MM9] 76-83 MM9, 84-87 MM9 Wily 1-4, 88 its special stage,
@@ -489,6 +489,7 @@ void mm6_crossover_hub_hide(int mask);   /* [MM9] the rematch room: guest g's cu
 void mm6_crossover_switch_set(int k, int x, int y, int group, int on);   /* [MM10] the cell's bit alone */
 void mm6_crossover_switch(int k, int cell);
 void mm6_crossover_switch_group(int k, int group);
+int mm6_crossover_switch_page(int k, int group, int page);     /* those of one page: how many were not on yet */
 /* [E3] The inverse of mm6_crossover_switch (MM4 Ring Man's bridges, group 5: cells
  * $09 / $8C, ids shared by (picture, x16, y16) across pages): clear the cell's $0340
  * bit (solid and drawn again) and redraw it where its page is in a nametable now. */
@@ -508,6 +509,9 @@ void mm6_crossover_unswitch_group(int k, int group);
 /* MM4 Ring Man screen $0A: the hive's machine and the floor under it, switched = air and blank once the hive
  * is destroyed (3D:$A877; mm6_enemies4_ring.c) */
 #define SW_RING_HIVE 13
+/* MM5 Gyro Man's falling blocks (collision type 3; 1B:$97DF), switched = air and blank until it is off the screen (mm6_enemies5_gyro.c) */
+#define SW_GYRO_FALL 14
+int mm6_crossover_group_back(int k, int group, int x0, int x1);   /* the group's switched cells left of x0 or right of x1 are whole again; how many */
 int mm6x5_switch_kind(int s, int page, int x16, int y16);   /* [D5b] MM5 switch cells (0 none) */
 /* [E3] The cell of the group (0 = any) at world px (x, y) of stage k, switched or
  * not, or -1; *on (may be NULL) = 1 while it is switched. */

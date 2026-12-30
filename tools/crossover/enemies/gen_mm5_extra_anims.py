@@ -28,6 +28,7 @@ EXTRA = [
     (1, "44", "4E", ["B5"], "$44 Octoper's shot (03:$A61A: type $4E sub $B5, aimed at the player)"),
     (7, "13", "13", ["29"], "$13 bomber's flight after the drop (1C:$8E1A: sub $29)"),
     (7, "13", "01", ["2A"], "$13 bomber's drop effect (1C:$8E49: type $01 sub $2A at the bomber)"),
+    (3, "12", "0C", ["69"], "Gyro Man's falling blocks (05:$A190: type $0C sub $69), with the flier of the same rooms"),
 ]
 
 

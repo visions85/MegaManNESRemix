@@ -638,7 +638,7 @@ int wpn_find(int k, int kind, int phase)
 int mm6_wpn_shot_in(int k, int x0, int y0, int x1, int y1)
 {
     for (int s = 1; s <= 7; ++s) {
-        if (!mine(s) || R(S_AUX + s - 1) == EXPL_MARK || !R(O_CLASS + s)) continue;
+        if (!mine(s) || R(S_AUX + s - 1) == EXPL_MARK || (!R(O_CLASS + s) && k != 45 && k < MM6_WEAPONS_MM7_FIRST)) continue;   /* (Ice Slasher, [MM7]: they hit by themselves, always 0) */
         int ki = R(S_KIND + s - 1) - 1, h = R(O_HITBOX + s), x = R(O_XPAGE + s) << 8 | R(O_X + s), y = R(O_Y + s);
         if (ki < k_wpn[k - 1].kind || ki >= k_wpn[k - 1].kind + k_wpn[k - 1].nkinds || h >= 0x69 || R(O_YPAGE + s)) continue;
         if (x + s_hbw[h] > x0 && x - s_hbw[h] < x1 && y + s_hbh[h] > y0 && y - s_hbh[h] < y1) return s;

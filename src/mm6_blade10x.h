@@ -394,10 +394,12 @@ static void ai_seesaw10(Obj *o)
 }
 
 /* Rocket balls (Strike Man: WAVE_NEEDLE 01050500, a spike on top; WAVE_LAND 01050501, a lift; class $802F47B0, set $16;
- * Normal's numbers, $802F46B0-$802F4794). Solid, 24 x 24, on the floor until Mega Man touches it ($800A9580). Then it rises
+ * Normal's numbers, $802F46B0-$802F4794). Solid, 24 x 24, on the floor until one of his shots hits it (contacts $800A9580, flag 1; his touch does
+ * nothing: issues 104, 105). In the air shots bounce off. Then it rises
  * ($800A9A14): from $40 / $10, x $140 / $120 of 256 a frame up to $1C0 / $280, until 44 / 30 px up; then x $F0 / $F4 a frame down to
  * $80, until 60 px up as well; 10 / 5 frames there; a ceiling 29 px over it ends the rise. It falls ($800A9D58) from $100, + $40 up
- * to $500, or at $180, and rises again at full speed from Mega Man's head. The spike: 8 x 8, 23 px up, 5 damage.
+ * to $500, or at $180. Falling it has a second attack box, 24 x 24, 14 px under the body (5 / 3 damage, $802F4620 / $802F4680): it hits him
+ * on the head and rises again at full speed. The spike: 8 x 8, 23 px up, 5 damage.
  * phase WV_*; vy; aux the floor's y; timer the frames up there, and the animation's; hp counts them. A spike: aux its ball. */
 enum { WV_INIT, WV_REST, WV_RISE, WV_SLOW, WV_TOP, WV_FALL, WV_SPIKE = 0x80 };
 static void ai_wave10(Obj *o)
@@ -418,11 +420,12 @@ static void ai_wave10(Obj *o)
         if (!lift) { const int c = child(o, px(o->x), px(o->y), 0, WV_SPIKE); if (c >= 0) W(O_AUX + c, o->slot); }
     }
     const int32_t x0 = o->x, y0 = o->y;
-    const int ride = en_rider(o), touch = pl_alive() && (ride || touches_player(o, 26, o->phase == WV_FALL ? 32 : 26));   /* (falling: before it is in his head) */
+    const int ride = en_rider(o), in = R(O_INBOX + o->slot), shot = in && in != 0x20 && in != 0x30 && in != 0x40;
     int x, y; en_player_pos(&x, &y);
+    const int under = pl_alive() && !ride && y > px(o->y);
     W(O_INBOX + o->slot, 0);
-    if (o->phase == WV_REST && touch) { o->phase = WV_RISE; o->vy = lift ? -0x10 : -0x40; o->timer = 0; SND10(SE10_WAVE); }
-    else if (o->phase == WV_FALL && touch && !ride && y > px(o->y)) { o->phase = WV_RISE; o->vy = lift ? -0x280 : -0x1C0; o->timer = 0; }
+    if (o->phase == WV_REST && shot) { o->phase = WV_RISE; o->vy = lift ? -0x10 : -0x40; o->timer = 0; SND10(SE10_WAVE); }
+    else if (o->phase == WV_FALL && under && (in == 0x30 || touches_player(o, 24, 52))) { o->phase = WV_RISE; o->vy = lift ? -0x280 : -0x1C0; o->timer = 0; }
     if (o->phase == WV_RISE || o->phase == WV_SLOW) {
         o->y += o->vy;
         if (o->phase == WV_RISE) {
@@ -445,7 +448,9 @@ static void ai_wave10(Obj *o)
     /* motions 0-2, the lift's 3-5: still; a flame; the flame small */
     const int f = lift ? 5 : 0, t = R(0xF3);
     en_hold(o, o->phase == WV_REST ? f : o->phase == WV_FALL ? f + 3 + (t / 5 & 1) : f + 1 + (t / 3 & 3));
-    solid_box(o, 0x50, 24, 24); o->hidden = 0;
+    if (o->phase == WV_FALL && under) box(o, 6, lift ? 3 : 5, 24, 52);
+    else solid_box(o, o->phase == WV_REST ? 0x90 : 0x20, 24, 24);   /* (9: solid, and shots hit it; 2: they bounce) */
+    o->hidden = 0;
     en_carry(o, ride, x0, y0);
 }
 

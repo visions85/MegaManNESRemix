@@ -34,8 +34,7 @@
  *   $0684 when the player reaches the trigger page.
  * - Gimmicks: Dust Man's breakable blocks (switch group 2, broken by a player
  *   shot) and stage 2's hidden blocks (collision $70, switch group 4: solid
- *   once the player touches a $5B switch, mm6x4_drill_blocks, with MM4's
- *   tile art program $8E).
+ *   once the player touches their screen's $5B switch, mm6x4_drill_blocks).
  * - MM4's sprite split line (Toad's rain, Pharaoh's quicksand): on_split.
  * Runtime state is in RAM or in the "mm6.crossover4" savestate record. */
 #include "mm6_versions.h"
@@ -303,7 +302,7 @@ int mm6x4_sprite_chr(int s, int sect, uint32_t offs[256], uint8_t pal[8])
     return 1;
 }
 
-enum { PHARAOH4 = 3 };
+enum { DRILL4 = 2, PHARAOH4 = 3, DUST4 = 5 };
 static int build_stage(int s)
 {
     Sections S; sections(s, &S);
@@ -388,6 +387,8 @@ static int build_stage(int s)
     /* Pharaoh Man: the second map part begins with the room below screen 17. The way to the Balloon goes on to the right of screen 6, whose
      * hole is the way on: a room of its own that he cannot walk back from, as in MM4. The Balloon sends him back (mm6_tanks.c). */
     if (s == PHARAOH4 && total > M4_BANK_PAGES) L->split[0] = L->page_of[18];
+    if (s == DUST4) L->split[0] = L->page_of[12];        /* (the room above screen 11's ladder: the 144 breakable blocks of screens 13 to 16 have an id each) */
+    if (s == DRILL4) L->split[0] = L->page_of[11];       /* (the room below screen 10's ladder; the hidden blocks of screens 16 to 19 have ids of their own on each) */
     /* checkpoints: fixed $C88B[stage*2 + cp] trigger screen, $C8A7 + stage*8 + cp*4 restart */
     for (int cp = 0; cp < 2; ++cp) {
         int trig = fixed(0xC88B + (unsigned)s * 2 + (unsigned)cp), start = fixed(0xC8A7 + (unsigned)s * 8 + (unsigned)(cp + 1) * 4);
@@ -617,14 +618,12 @@ static void commands(int s, int cam_old, int cam_new)
  * cells read solid (fixed $D60E; air before), starts pal-anim program $8E (the
  * blocks' colours fading in) on row 2, and once it ends draws them in palette 1.
  * Here the cells are switch group 4 (mm6_crossover.c: air, then solid in palette
- * 1); MM4 switches per screen, one group here, so the first switch shows them all.
+ * 1 at once: the fade is on row 2, in which those of the next screens wait).
  * Called by the $5B's AI (mm6_enemies4_drill.c). */
-void mm6x4_drill_blocks(int k)
+void mm6x4_drill_blocks(int k, int page)
 {
-    int s = mm6x_mm4_stage(k);
-    if (s != 2 || !s_have[s] || mm6x_group_on(k, 4)) return;   /* already shown (MM6's $0340 bits) */
-    mm6_crossover_switch_group(k, 4);
-    if (s_rt.valid && s_rt.stage == s) { s_rt.prog[2] = 0x8E; s_rt.frame[2] = 0; s_rt.delay[2] = 0; }
+    const int s = mm6x_mm4_stage(k);
+    if (s == 2 && s_have[s]) mm6_crossover_switch_page(k, 4, page);
 }
 /* Dust Man's breakable blocks: a player shot (slots 1-3, types $09-$0F) breaks the cell it touches */
 static void dust_blocks(int k)

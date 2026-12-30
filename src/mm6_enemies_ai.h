@@ -365,6 +365,7 @@ int en_take_hits(Obj *o);                     /* 0 none, 1 hurt, 2 killed */
 /* a child with less hp than its kind: init_obj writes the kind's over the parent's `W(O_HP + s, n)` in the
  * child's first frame, so the child caps it itself, before en_take_hits */
 static inline void en_child_hp(Obj *o, int n) { if (o->hp > n) o->hp = n; }
+int en4_take_hits_as(Obj *o, int type, int buster);   /* the same for an MM4 child spawned as its parent's kind: MM4 type `type`'s damage row, buster damage `buster` */
 int en_boss_hits(Obj *o);                     /* Robot Master body: 0 none, 1 hurt, 2 killed (fate 4) */
 int en_hitbox(int w, int h);                  /* the MM6 hitbox id nearest a w x h px box */
 int en_count(int stage, unsigned mm2);        /* live objects of an MM2 kind */
@@ -479,6 +480,7 @@ void mm6_tick5_gravity(void);
 void mm6_tick5_wave(void);
 void mm6_tick5_stone(void);
 void mm6_tick5_gyro(void);
+int mm6_gyro_ride(int *y);                   /* Gyro Man's elevator goes up: its y (mm6_tall.c) */
 void mm6_tick5_star(void);
 void mm6_tick5_charge(void);
 void mm6_tick5_napalm(void);

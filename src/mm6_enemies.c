@@ -1960,6 +1960,21 @@ int en_take_hits(Obj *o)
         fprintf(stderr, "[enemies] hit %s ($%02X) shot $%02X hp %d -> %d%s\n", o->kd->name, o->kd->type, v, hp, o->hp, r == 2 ? " killed" : "");
     return r;
 }
+int en4_take_hits_as(Obj *o, int type, int buster)
+{
+    const uint8_t v = R(O_INBOX + o->slot);
+    W(O_INBOX + o->slot, 0);
+    if (!v || v == 0x20 || v == 0x30 || v == 0x40 || (R(O_CLASS + o->slot) >> 4) == 6 || R(O_CLASS + o->slot) == CLS_DEFLECT) return 0;
+    const int w = v >> 4, d4 = w == 0xE ? mm6_weapons_mm4_damage(type, v) : -1;
+    const int dmg = v == 0x14 ? 2 * (buster ? buster : 1) : w == 1 ? buster * (v & 0x0F) : d4 >= 0x80 ? 0 : d4 >= 0 ? d4 : (v & 0x0F);
+    if (!dmg) return 0;
+    if (s_trace) fprintf(stderr, "[enemies] hit %s's child ($%02X) shot $%02X hp %d -> %d\n", o->kd->name, type, v, o->hp, o->hp - dmg);
+    o->flash = 1; SOUND(0x35);
+    o->hp -= dmg;
+    if (o->hp > 0) return 1;
+    o->hp = 0; SFX(4, 0x27); o->fate = 1; s_took2 = 1; mm6_stats_kill(o->slot);
+    return 2;
+}
 void en_screw(int x, int y) { if (x >= 0) mm6_shop_kill_roll(x, y < 16 ? 16 : y > 224 ? 224 : y); }
 static int take_hits(Obj *o)
 {
@@ -2583,6 +2598,7 @@ static void boss_intro(void)
     /* (MM1: the boss kind's frames even before its AI exists: the room stays empty after the intro) */
     if (stage < 0 || (game_of(stage) == 1 ? s_st[stage].boss < 0 : mm6_enemies_boss_type(stage) < 0) || R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss)) return;
     W(O_SPRBANK + 8, KIND_ALIAS(stage, s_st[stage].boss));
+    if (stage == 27) W(O_FLAGS + 8, R(O_FLAGS + 8) | 0x20);   /* Gyro Man comes from behind the clouds (mm6_tick5_gyro) */
     if (mm6x_x9_stage(stage) == MM6X_X9_MM10 + 7) W(O_X + 8, 0xE0);   /* [MM10] Solar Man starts on the pillar at the right wall */
     if (mm6x_x9_stage(stage) == MM6X_X9_MM10 + 14) W(O_X + 8, 0xD8);  /* [MM10] Punk comes through the ceiling there ($800FA828) */
     mm6_en10x_intro_form(stage, -1);

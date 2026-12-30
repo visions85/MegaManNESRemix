@@ -527,7 +527,7 @@ static int mm4_cell_type(int s, int page, int x16, int y16)
 }
 /* ---- MM5 stage data (mm6_crossover5.c) ------------------------------------
  * collision nibble (lsmmega constants/tsa.asm) -> MM6: air, solid, ladder,
- * special (3: a few solid-looking cells by Stone's / Gyro's warps; solid),
+ * special (3: Stone's walls, Gyro's falling blocks, switch cells; solid),
  * ladder top, glide right (belt right, MM6's 0.5 px/f), foreground (air; the
  * player is drawn behind it: mm6x5_sprites), glide left, water, unused (solid),
  * spikes. Star Man's stage (s 4) is all water (MM5 1B:$96E5: the player's
@@ -667,7 +667,7 @@ int mm6_crossover_cell_on(int k, int page, int x16, int y16, int *on)   /* [MM7]
 }
 /* [MM7], [MM10], MM9's castle, Gemini's eggs (issue 92: those of the next page stayed): a cell's other picture where the camera's nametable, which wraps, has the cell: each of its two columns
  * that is the stage's there now and shows the first picture; its colours with it */
-static int wrapped(int k, const uint8_t *ci) { return (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k) || mm6x_gemini_stars(k)) && en_nt_wraps(ci); }
+static int wrapped(int k, const uint8_t *ci) { return (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k) || mm6x_gemini_stars(k) || k == 18 || k == 27) && en_nt_wraps(ci); }   /* (18: Drill Man's hidden blocks, 27: Gyro Man's falling ones) */
 static void swap_cell(const uint8_t *ci, const SwCell *d, const uint8_t from[4], const uint8_t to[4], int pal_from, int pal_to)
 {
     const int x = d->page * 256 + d->x16 * 16, parts = en_cell_parts(x);
@@ -699,7 +699,7 @@ void mm6_crossover_switch(int k, int i)
     if (!ci || len < 0x800) return;
     uint8_t tl[4], alt[4];                    /* drawn and alternate tiles: TL, TR, BL, BR */
     for (int t = 0; t < 4; ++t) { tl[t] = s_tsa_copy[k][0x100 * t + c->id]; alt[t] = s_tsa_copy[k][0x1B00 + 0x100 * t + c->id]; }
-    if (!memcmp(tl, alt, 4)) return;          /* same picture (Crash Bomber walls: the sprite was the wall) */
+    if (!memcmp(tl, alt, 4) && k != 18) return;   /* same picture (Crash Bomber walls: the sprite was the wall); Drill Man's hidden blocks get other colours */
     const int proto = c->group == 1 && mm6x_game_of(k) == 3;
     const int gem = c->group == 2 && mm6x_game_of(k) == 3;   /* Gemini's blocks: Doc Gemini's ids are shared */
     const int wraps = wrapped(k, ci);
@@ -717,7 +717,7 @@ void mm6_crossover_switch(int k, int i)
                 cyc_mod_ciram_upload(nt + off, alt, 2);
                 cyc_mod_ciram_upload(nt + off + 32, alt + 2, 2);
                 const uint8_t was = s_tsa_copy[k][0x400 + c->id] & 3, pal = s_tsa_copy[k][0x1B00 + 0x400 + c->id] & 3;
-                if ((mm6x_x9_stage(k) >= 0 || proto) && pal != was) {   /* [MM9] the open hatch has colours of its own; MM3: Proto Man's way */
+                if ((mm6x_x9_stage(k) >= 0 || proto || k == 18) && pal != was) {   /* [MM9] the open hatch has colours of its own; MM3: Proto Man's way */
                     size_t at = nt + 0x3C0 + (size_t)(d->y16 / 2) * 8 + (size_t)d->x16 / 2;
                     int sh = (d->y16 & 1) * 4 + (d->x16 & 1) * 2;
                     uint8_t v = (uint8_t)((ci[at] & ~(3 << sh)) | pal << sh);
@@ -814,6 +814,22 @@ void mm6_crossover_unswitch_group(int k, int group)
 {
     for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i)
         if (s_sw[k][i].group == group && sw_on(s_sw[k][i].id)) mm6_crossover_unswitch(k, i);
+}
+int mm6_crossover_switch_page(int k, int group, int page)
+{
+    int n = 0;
+    for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i)
+        if (s_sw[k][i].group == group && s_sw[k][i].page == page && !sw_on(s_sw[k][i].id)) { mm6_crossover_switch(k, i); ++n; }
+    return n;
+}
+int mm6_crossover_group_back(int k, int group, int x0, int x1)
+{
+    int n = 0;
+    for (int i = 0; k >= 0 && k < MM6X_STAGES && i < s_nsw[k]; ++i) {
+        const int x = s_sw[k][i].page * 256 + s_sw[k][i].x16 * 16 + 8;
+        if (s_sw[k][i].group == group && (x < x0 || x > x1) && sw_on(s_sw[k][i].id)) { mm6_crossover_unswitch(k, i); ++n; }
+    }
+    return n;
 }
 void mm6_crossover_switch_group(int k, int group)
 {
@@ -928,9 +944,9 @@ static int mm2_switch_kind(int stage, int page, int x16, int y16)
 /* MM4 cells that change at run time: 2 = Dust Man's breakable blocks ($90),
  * 4 = stage 2's hidden blocks ($70: air until the player touches a $5B on the
  * screen, MM4 $0670 / fixed $D60E, then solid, drawn in palette 1; MM4 calls
- * them water but nothing reads them as water). MM4 switches per screen; one
- * group here (per-screen groups need more 32x32 blocks than MM6's 256), so
- * the first switch shows them all (mm6x4_drill_blocks). */
+ * them water but nothing reads them as water). Each screen has a switch of its
+ * own (issue 104), so its cells have their own ids; the stage's map has two
+ * parts for that (M4Layout.split). */
 static int mm4_metatile_id(int s, int page, int x16, int y16);
 static int mm4_switch_kind(int s, int page, int x16, int y16)
 {
@@ -1265,7 +1281,7 @@ static int convert_stage(int stage, Stage *out)
                         int c = mm2_cell_class(stage, page, x16, y16);
                         if (c >= 2) type = c == 2 ? T_CONV_R : T_CONV_L;
                     }
-                    int sk = mm9 ? mm6x9_switch(s9, page, x16, y16) : shut3 ? SW_SHUT3 : mm1 && mm1_elec_floor(s1, page, x16, y16, type) ? SW_ELEC_FLOOR : mm1 ? mm1_switch_kind(s1, page, x16, y16) : mm5 ? (s5 == 12 && mm6x5_cell(s5, page, x16, y16, NULL, NULL) == 3 ? 2 : s5 == 2 ? (mm6x5_wall(s5, page, x16, y16) ? 2 : 0) : s5 == 11 ? mm6x5_switch_kind(s5, page, x16, y16) /* [D5b] */ : 0) : mm4 ? mm4_switch_kind(s4, page, x16, y16) : mm3 ? mm3_switch_kind(s3, page, x16, y16) : mm2_switch_kind(stage, page, x16, y16);   /* [W5a] MM5 Wily 1's bricks (nibble 3): group 2 */
+                    int sk = mm9 ? mm6x9_switch(s9, page, x16, y16) : shut3 ? SW_SHUT3 : mm1 && mm1_elec_floor(s1, page, x16, y16, type) ? SW_ELEC_FLOOR : mm1 ? mm1_switch_kind(s1, page, x16, y16) : mm5 ? (s5 == 12 && mm6x5_cell(s5, page, x16, y16, NULL, NULL) == 3 ? 2 : s5 == 2 ? (mm6x5_wall(s5, page, x16, y16) ? 2 : 0) : s5 == 3 && mm6x5_cell(s5, page, x16, y16, NULL, NULL) == 3 ? SW_GYRO_FALL : s5 == 11 ? mm6x5_switch_kind(s5, page, x16, y16) /* [D5b] */ : 0) : mm4 ? mm4_switch_kind(s4, page, x16, y16) : mm3 ? mm3_switch_kind(s3, page, x16, y16) : mm2_switch_kind(stage, page, x16, y16);   /* [W5a] MM5 Wily 1's bricks (nibble 3): group 2 */
                     if (sk && blank >= 0 && out->nsw < MAX_SW) {
                         /* its own id, from the top: alternate = blank and air (a Crash Bomber
                          * wall: drawn solid, alternate = the same picture with its own type;
@@ -1302,9 +1318,8 @@ static int convert_stage(int stage, Stage *out)
                         int lad = (mm1 && sk == SW_ELEC_FLOOR) || sk == SW_SHUT3;   /* a ladder, alternate the same picture solid; [D3] a shutter: same picture */
                         int gone = mm1 && sk == SW_MM1_GONE;   /* [S1] solid, alternate the same picture air */
                         /* MM4: cells with the same picture share an id (one $0340 bit) within a
-                         * group (stage 2's hidden blocks switch per group anyway) and, for Dust's
-                         * breakable blocks, within a 32 px band of a page (a shot breaks the band:
-                         * one id per cell needs more ids and 32x32 blocks than MM6 has) */
+                         * group, stage 2's hidden blocks within a page (a switch shows its own
+                         * page's); Dust's breakable blocks have one each (a shot breaks one) */
                         int shared = -1;
                         uint8_t attr = (uint8_t)(pal | (flood ? T_AIR : sk == 2 || (crash && !mm9) ? T_WALL : type) << 4);
                         const int cyber = sk >= SW_CYBER || (mm9 && s9 >= MM6X_X9_MM10 && (sk == M9_SW_SHUT || sk == M10_SW_EXIT || sk == M10_SW_GOAL));   /* (and the mini-boss rooms' cells) */   /* [MM10] a set vanishes at once: one id per picture (and what is behind) */
@@ -1316,7 +1331,7 @@ static int convert_stage(int stage, Stage *out)
                             if (mm3x && sk == 2) {           /* Doc Gemini: one id per block, as MM3 */
                                 if (o->group != 2 || gem3x_key(o->page, o->x16, o->y16) != gem3x_key(page, x16, y16) || out->tsa[0x400 + o->id] != attr) continue;
                             } else
-                            if (o->group != sk || (sk == 2 && (o->page != page || o->y16 >> 1 != y16 >> 1)) || out->tsa[0x400 + o->id] != attr) continue;
+                            if (o->group != sk || sk == 2 || (stage == 18 && o->page != page) || out->tsa[0x400 + o->id] != attr) continue;
                             if (cyber && (memcmp(behind, (uint8_t[4]){out->alt[0][o->id], out->alt[1][o->id], out->alt[2][o->id], out->alt[3][o->id]}, 4) || (out->alt[4][o->id] & 3) != behind[4])) continue;
                             if (sk == 5 && ring_slot(o->page, o->x16, o->y16) != ring_slot(page, x16, y16)) continue;   /* [E3] Ring */
                             if (out->tsa[o->id] == tiles[0] && out->tsa[0x100 + o->id] == tiles[1] &&
@@ -1660,10 +1675,11 @@ static unsigned tsa_bank(int k) { return mm6x_is_mm7(k) ? MM6X_MM7_TSA(k - MM6X_
                                          k < 24 ? MM6X_MM4_TSA_FIRST + 2u * (unsigned)(k - 16) : k < 32 ? MM6X_MM5_TSA_FIRST + 2u * (unsigned)(k - 24) :
                                          MM6X_MM1_TSA_FIRST + 2u * (unsigned)(k - 32); }
 /* [MM9] the TSA bank of a split stage's part (map: the next one); third and fourth parts have pairs of their own */
+static const int *split_of(int k);
 static unsigned mm9_part_bank(int k, int part)
 {
     static const uint8_t first[MM6X_MM9_RMS] = {0, 0, 1, 2, 0, 0, 4, 0};   /* magma, galaxy, tornado (2), plug */
-    if (part && (k == 19 || k == 26)) return MM6X_PARTS45 + (k == 26 ? 2u : 0u);
+    if (part && k < MM6X_MM9_FIRST && split_of(k)) return MM6X_PARTS45 + (k == 19 ? 0u : k == 26 ? 2u : k == 27 ? 4u : k == 18 ? 6u : 8u);
     if (mm6x_is_mm7(k)) return tsa_bank(k) + 2u * (unsigned)part;   /* [MM7] */
     if (part == 4) return mm6x_mm10_part5(k - MM6X_MM10_FIRST);   /* [MM10] */
     return part < 2 || mm6x_is_wily9(k) || mm6x_is_spec9(k) || mm6x_is_end9(k) || mm6x_is_mm10(k) ? tsa_bank(k) + 2u * (unsigned)part : MM6X_MM9_PARTS + 2u * (first[mm6x_mm9_stage(k)] + (unsigned)part - 2u);
@@ -1839,7 +1855,7 @@ static void tsa_part_at(int k, const int *split, int page)
 }
 static const int *split_of(int k)                       /* NULL: a stage of one part */
 {
-    const M4Layout *l = k < 0 ? NULL : mm6x_is_x9(k) ? mm6x9_layout(mm6x_x9_stage(k)) : k == 19 ? mm6x4_layout(3) : k == 26 ? mm6x5_layout(2) : NULL;
+    const M4Layout *l = k < 0 ? NULL : mm6x_is_x9(k) ? mm6x9_layout(mm6x_x9_stage(k)) : k == 18 || k == 19 || k == 21 ? mm6x4_layout(k - 16) : k == 26 || k == 27 ? mm6x5_layout(k - 24) : NULL;
     return l ? l->split : NULL;
 }
 static void tsa_part(int k) { const int *sp = split_of(k); if (sp) tsa_part_at(k, sp, cyc_mod_peek(0x57)); }

@@ -67,7 +67,8 @@ static void leaf(Obj *o)
             o->vx = k_dir[o->aux] * 0x59;
         }
     }
-    en_take_hits(o);
+    en_child_hp(o, 1);                                    /* its own hp and damage row: the dropper's say "cannot be hurt" (issue 104) */
+    en4_take_hits_as(o, 0xB2, 1);
 }
 static void leaf_dropper(Obj *o)
 {

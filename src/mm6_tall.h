@@ -14,6 +14,7 @@
 #ifndef MM6_TALL_H
 #define MM6_TALL_H
 #include <stdint.h>
+int mm6_tall_shaft(void);                                /* the last such room was [MM5] Gyro Man's elevator: pages of 240 px, the lift's 48 lines at the picture's foot */
 int mm6_tall_on(void);                                   /* the camera is in such a room now */
 int mm6_tall_same(int s, int p, int q);                  /* pages p and q of stage index s are in one tall room */
 int mm6_tall_page(int page);                             /* this page of the stage he is in is one of such a room */
