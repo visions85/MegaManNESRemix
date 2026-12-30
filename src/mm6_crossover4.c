@@ -762,7 +762,6 @@ static int on_split(uint16_t addr)
     if (mm6x_is_mm7(mm6_crossover_current())) { if (addr == 0xE27A) mm6_en7x_late(mm6_crossover_current()); return 0; }   /* [MM7] what a stage draws after the objects (mm6_e7.h) */
     if (mm6_crossover_current() >= 32) return 0;                       /* MM1: no sprite split / foreground cells (step 7 may add one) */
     if (mm6_crossover_current() >= 24) { mm6x5_sprites(); return 0; }   /* MM5's foreground cells (mm6_crossover5.c) */
-    if (mm6x_mm2_stage(mm6_crossover_current()) == 1) { mm6x2_air_sprites(); return 0; }   /* Air Man's clouds (mm6_crossover.c) */
     int y = split_y();
     if (!y) return 0;
     for (int i = R(0x06F1) & 0xFC; i < 256; i += 4)
@@ -784,7 +783,6 @@ int mm6x_sprite_rule(int slot, int x, int y)
     if (mm6x_is_mm1(k)) return mm6_set1_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
     if (mm6x_is_mm5x(k) || (k >= 24 && k < 32)) return mm6x5_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
     if (k >= 32) return 0;
-    if (mm6x_mm2_stage(k) == 1) return mm6x2_air_behind(x, y) ? MM6X_SPRITE_BEHIND : 0;
     return (line = split_y()) && y - 1 > line ? MM6X_SPRITE_BEHIND : 0;
 }
 

@@ -204,7 +204,7 @@ build/MegaManNESRemix "<MM6 ROM>" --mm-rom-dir "/mnt/games/MiSTer/games/NES/1 US
   game's enemies; Guts Man's downward shake is shown as upward (MM6's mirroring blanks the screen otherwise).
   **Crossover balance (2026-12-10, user's call)** so the charge matters in MM1-MM3 as in MM4/MM5, in
   `src/mm6_enemies.c`: `k_buster_hits` makes some MM1/MM2 one-shot enemies take 2-3 plain shots (Mambu, Blasters,
-  Pepe, Changkey, Watchers; Tanishi, Pierobot, Blocky 3, Pipi, Petit Goblin; fodder stays 1; MM3 already matched),
+  Pepe, Changkey, Watchers; Tanishi, Pierobot, Blocky 3, Pipi (Petit Goblin too until issue 94); fodder stays 1; MM3 already matched),
   and MM1-MM3 Robot Masters take 1 per plain shot (`BB`: 28 shots, 10 charged, as MM4/MM5). Weapons unchanged.
   `MM6_ENEMY_TRACE=1` now also logs every hit (shot byte, hp before/after). Checked: Heat Man 1/3 per plain/charged
   shot; Pepe, Blasters, Changkey, Tanishi two shots (QA trick: `POKE 056C+slot 11` drops a shot into a slot's
@@ -2541,11 +2541,11 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
 - **94, Lightning Lords out of step in widescreen** (`mm6_enemies_air.c`): they come into play up to 85 px early there and set off at once. `kaminari_waits`: a cloud stands where it
   starts until it is where 4:3 lets it in. Same frames as 4:3 now (3211, 3434, 3484, 3668 in the test run).
 - **94, their clouds are one-way** (`en_oneway`): from below he goes through and lands on them. (MM2 lets him land from above only.)
-- **94, his feet in front of the clouds** (`air_cloud_at` in `mm6_crossover.c`): the floors of screens 7-11 run through clouds as solid cells drawn as cloud. That clouds hide him at all is
-  the user's wish (2026-12-15); MM2 draws him in front.
+- **94, he stands in front of the clouds, as in MM2** (the user's decision, 2026-12-29; until then clouds hid him, the user's wish of 2026-12-15). `mm6x2_air_sprites`, `mm6x2_air_behind` and
+  `air_cloud_at` are gone. The enemies stay behind them: MM2 does that too ($CCE5).
 - **94, the arena went black for the boss's intro** (`intro_sky` in `mm6_enemies.c`): MM6 fades the room (3E:DE59) and its flash ends on $0F. In MM1-MM5 rooms whose backdrop is not
   black the 16 BG colours stay as they are. Also seen in Bubble Man's and Dive Man's rooms; the other 44 boss rooms of the regress routes are the same as before (Gyro Man's fans turn 2 frames apart).
-- **94, a Petit Goblin takes two shots:** the user's own balance (`k_buster_hits`).
+- **94, a Petit Goblin dies in one shot, as in MM2** (the user's decision): it is out of `k_buster_hits`; the other kinds there stay.
 - **94, greenish yellow and skin: put right for every game** (the user's decision). The numbers were right, the engine's palette was not (`nesrecomp/runner/cyc/hw_palette.c`: **a change in the
   engine**, so the submodule moves). Its hues were off NESdev's 2C02G colours by 14.5 degrees (root mean square); turned back by 3 + 5 * row degrees (the 2C02's differential phase distortion)
   it is 5.6. MM1-MM5: 1052 pictures of the 48 regress routes are the old ones with other colours, nothing else.

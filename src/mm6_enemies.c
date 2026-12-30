@@ -420,7 +420,7 @@ static int same_frame(const Mm2Frame *a, const Mm2Frame *b)
  * kinds take this many plain buster shots instead (a full charge still kills them in one).
  * MM2: the kind's hp (its MM2 weapons keep MM2's hit counts); MM1: the buster's damage
  * ceil(20 / hits), so MM1's weapons keep their table damage. Fodder (Bunby Heli, Telly,
- * Batton, Mets, swarms) stays at one shot. */
+ * Batton, Mets, swarms, Petit Goblins) stays at one shot. */
 static const struct { uint8_t game, type, hits; } k_buster_hits[] = {
     {1, 0x0A, 2},                                                  /* Mambu */
     {1, 0x0B, 2}, {1, 0x17, 2}, {1, 0x22, 2}, {1, 0x23, 2},        /* Blaster (each facing) */
@@ -431,7 +431,6 @@ static const struct { uint8_t game, type, hits; } k_buster_hits[] = {
     {2, 0x2A, 2},                                                  /* Pierobot */
     {2, 0x31, 3},                                                  /* Blocky */
     {2, 0x38, 2},                                                  /* Pipi */
-    {2, 0x45, 2},                                                  /* Petit Goblin */
 };
 static int buster_hits(const Mm2Kind *kd)
 {
