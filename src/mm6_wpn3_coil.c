@@ -33,7 +33,8 @@
  * - Solid only from above for a falling Mega Man (MM3's flag bit 0):
  *   wpn_plat_solid. Box half-size 12 x 4 (hitbox $4A): with Mega Man's 8 x 12
  *   that is MM3's width $14.
- * - Riding Jet / Marine: MM3 walks at 01.30 (MM6 01.4C) and jumps at 04.E5
+ * - The Jet stops in the air at Mega Man's height, waits 300 frames and flies by himself: MM4's (mm6_wpn3_jet.c).
+ * - Riding Marine: MM3 walks at 01.30 (MM6 01.4C) and jumps at 04.E5
  *   (MM6 05.34); fire() (38:856A, called by the move 38:86CE after the walk
  *   speed $ED/$EB and a new jump's $05C8/$05B1 are set, before gravity)
  *   changes MM6's values to MM3's: walk 01.30, jump FB.1C (MM6's jump-cut
@@ -77,6 +78,7 @@ enum { DROP, FALL, LAND, WAIT, RIDE, OUT, RISE };
 void mm6_rush_jet_ride(int s, int on);
 void mm6_rush_marine_ride(int s, int on);
 int mm6_rush_marine_mounted(void);
+int mm6_rush_jet_gone(int sx);
 
 /* ---- helpers shared with jet / marine ------------------------------------ */
 int mm6_rush_tile(int x, int y)                            /* 0 air, 1 solid, 8 water, ... */
@@ -100,11 +102,11 @@ int mm6_rush_floor(int x, int y)
 }
 /* object y standing on the floor found by the probe at y */
 int mm6_rush_land_y(int y) { return ((y + FOOT) & ~15) - FOOT; }
-/* drain 1 unit every 30 calls (MM3 weapon_framerate $1E); 1 = empty now */
-int mm6_rush_drain(int k)
+/* drain 1 unit every `frames` calls (MM3 weapon_framerate $1E; the Jet MM4's $3C); 1 = empty now */
+int mm6_rush_drain(int k, int frames)
 {
     int c = R(DRAIN) + 1;
-    if (c >= 30) { c = 0; wpn_use(k, 1); }
+    if (c >= frames) { c = 0; wpn_use(k, 1); }
     W(DRAIN, c);
     return wpn_energy(k) <= 0;
 }
@@ -169,7 +171,7 @@ static int buster(void)
 /* MM3's walk and jump while riding (see the top) */
 static void ride_speeds(int k)
 {
-    if (!(k == 18 ? R(ON_RUSH) && wpn_plat_find(18, 0) >= 0 : k == 19 && mm6_rush_marine_mounted())) return;
+    if (k != 19 || !mm6_rush_marine_mounted()) return;          /* (from the Jet he jumps as always: MM4) */
     if (R(0xED) == 0x01 && R(0xEB) == 0x4C) W(0xEB, 0x30);       /* 01.4C -> 01.30 */
     else if (R(0xED) == 0xFE && R(0xEB) == 0xB4) W(0xEB, 0xD0);  /* -01.4C -> -01.30 */
     if ((R(P_VY) == 0xFA || R(P_VY) == 0xFB) && R(P_VYSUB) == 0xCC) { W(P_VY, 0xFB); W(P_VYSUB, 0x1C); }
@@ -211,7 +213,7 @@ static void update(int s)
     W(ON_RUSH, 0);
     if (k < 17 || k > 19 || R(0x0699) != 0x27 + k) { kill(s); return; }
     int x = mm6_rush_x(s), cam = R(0x57) << 8 | R(0x56);
-    if (x - cam < 4 || x - cam > 255) { kill(s); return; }      /* as 3F:E485 */
+    if (k == 18 && R(O_PHASE + s) == RIDE ? mm6_rush_jet_gone(x - cam) : x - cam < 4 || x - cam > 255) { kill(s); return; }   /* as 3F:E485 */
     int32_t y = mm6_rush_y(s);
     int vy = (int16_t)(R(O_VYSUB + s) | R(O_VY + s) << 8);
     int px, py;
@@ -225,6 +227,14 @@ static void update(int s)
     switch (phase) {
     case DROP:                                                  /* state 0: no collision */
         y += vy; vy += 0x55;
+        if (k == 18) {                                          /* MM4 3A:$891A: he stops where Mega Man is, in the air too */
+            my = (int)(y >> 8) + 1;
+            if (my > 0xF0) { kill(s); return; }
+            if (my + 12 <= py || mm6_rush_floor(x, my - FOOT) || mm6_rush_floor(x, my - FOOT + 8)) break;
+            vy = 0; phase = LAND; t = 8;
+            set_fs(s, MM6_BANK, MM6_BANK, FS_BEAM_IN);
+            break;
+        }
         if (my + 16 < py) break;
         phase = FALL;
         /* fall through: MM3 runs state 1 in the same frame */
@@ -247,7 +257,7 @@ static void update(int s)
                 return;
             }
         }
-        phase = WAIT; t = 0;
+        phase = WAIT; t = k == 18 ? 150 : 0;
         mm6_rush_frame(s, k, 0);
         break;
     case WAIT:
@@ -256,9 +266,9 @@ static void update(int s)
         else mm6_rush_frame(s, k, 0);
         if (phase == WAIT) {
             t = R(O_TIMER + s);                                 /* coil_wait may have set it */
-            t = (t - 1) & 0xFF;
+            if (k != 18 || (R(0xF3) & 1)) t = (t - 1) & 0xFF;   /* (the Jet: 300 frames, MM4 3A:$89E3) */
             if (!t) { mm6_rush_set_y(s, y); beam_out(s); return; }
-            blink(s, t);
+            if (k != 18) blink(s, t);
         }
         break;
     case OUT:

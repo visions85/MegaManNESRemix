@@ -37,6 +37,7 @@ void mm6x5_frame(int k);                   /* per frame while crossover stage k 
 void mm6x5_sprites(void);                  /* the object pass ended (mm6_crossover4.c on_split): foreground cells */
 int mm6x5_behind(int x, int y);            /* that rule for one sprite (its left column and top line on the screen) */
 int mm6x5_colours(int k, int page, int side, uint8_t out[16]);   /* a page beside the camera's in its own colours (wide picture): the rows */
+int mm6x5_tiles_now(int k); const uint8_t *mm6x5_tile(int k, int page, int side, int tile);   /* and its own tiles (NULL: the console's); the first before each picture, 0 = no such stage is shown */
 void mm6x5_register(void);
 void mm6x5_bg_row(int k, int row, const uint8_t c[3]);
 int mm6x5_bg_chr(int k, int r0, int r1, int chr_prog);   /* [W5b] boss code's BG CHR banks / CHR-anim program (< 0 keep) */

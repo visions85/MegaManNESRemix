@@ -285,7 +285,7 @@ static void body_of(Mm6ProtoBody *b) {
     static const int run[]={0,1,2,1};
     const int open=R(0x98) && mm6_wpose_now()!=MM6_WPOSE_NONE;      /* [WPOSE] his open hand (the fist's punch is Mega Man's alone) */
     if(S.teleport) {b->pose=CYC_PROTO_TELEPORT;b->y-=(S.teleport<=16?S.teleport-1:32-S.teleport)*16;}
-    else if(mm6_controls_hurt())b->pose=CYC_PROTO_HURT;
+    else if(mm6_controls_hurt() || mm6_wpose_stone())b->pose=CYC_PROTO_HURT;
     else if(kind==3)b->pose=CYC_PROTO_SLIDE;
     else if(kind==4 || kind==5) {
         b->pose=open?CYC_PROTO_LADDER_FIRE1:firing?CYC_PROTO_LADDER_FIRE0:kind==5?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;

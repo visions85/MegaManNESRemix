@@ -927,6 +927,21 @@ static int mm2_deflect(int s, int k, const Shot *o)
     }
     return 0;
 }
+/* Mega Man's turn begins: on Rush Jet in flight he stands (issue 80, MM4 3C:$820C), and on the ground he does while he throws one of MM2's weapons
+ * (issue 99); he may turn round then, as in MM2. $99 is Left / Right for MM6's walk; $40 stays, a throw is aimed with it. */
+int mm6_rush_jet_rider(void);
+static void stand_still(void)
+{
+    if (R(O_TYPE) != 4 || R(0x94) > 2 || R(0x03E5) >= 0x80) return;
+    if (mm6_rush_jet_rider()) {
+        if (R(0x9A)) W(0x40, R(0x40) & ~4);                     /* Down and A: a jump, no slide */
+        W(0x99, 0);
+    } else if (mm6_wpose_stops()) {
+        const int to = R(0x99);
+        if (to && to != R(0x03CE)) { W(0x03CE, to); W(O_FLAGS, (R(O_FLAGS) & ~0x40) | (to == 1 ? 0x40 : 0)); }
+        W(0x99, 0);
+    }
+}
 static int on_object(uint16_t addr)
 {
     (void)addr;
@@ -936,6 +951,7 @@ static int on_object(uint16_t addr)
      * continuation) and also 8FDF's hit-handler call with X = the shot. Only the
      * first runs the AI. */
     if (s >= 0 && s <= 0x17 && (R(0x08) != R(O_CONT_LO + s) || R(0x09) != R(O_CONT_HI + s))) return 0;
+    if (!s) { stand_still(); return 0; }
     if (is_plat(s)) {                                           /* Rush, MM2 items */
         int k = R(0x03E5 + s);
         const WpnDef *d = k >= 1 && k <= WPN_COUNT ? def_of(k) : NULL;

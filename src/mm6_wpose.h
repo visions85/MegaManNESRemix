@@ -10,6 +10,10 @@ enum { MM6_WPOSE_FRAMES = 29,                  /* 0-28: a frame of MM9's set $14
 enum { MM6_WPOSE_NONE, MM6_WPOSE_THROW, MM6_WPOSE_FIST };
 void mm6_wpose_fired(int k);                   /* the player in RAM fired crossover weapon k, with a pose (mm6_weapons.c) */
 int mm6_wpose_now(void);                       /* what his shooting pose ($98) is of */
+int mm6_wpose_stops(void);                     /* it is one of MM2's throws, in which he stands still on the ground (issue 99) */
+/* Mega Man in wet concrete (MM9's Concrete Man; issue 96): his row of colours is MM9's set 15, outline light grey, all else dark */
+enum { MM6_STONE_LINE = 0x10, MM6_STONE = 0x00 };
+int mm6_wpose_stone(void);                     /* he is in it now */
 int mm6_wpose_body(Mm6ProtoBody *b);           /* Mega Man with his helmet: 1, he is drawn so now */
 void mm6_wpose_swirl(Mm6ProtoBody *b);         /* the others in Top Spin: the lines, every other picture */
 const uint8_t *mm6_wpose_picture(int pose);    /* laid out as mm6_bass_picture; colours as mm6_hair_picture */

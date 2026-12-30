@@ -302,6 +302,7 @@ int mm6_wave_bubble_lift(int x, int y)      /* x world px, y his screen y after 
  * No AI: anim $35 loops on the water; hp 3, contact 4, shootable. */
 static void buoy(Obj *o)
 {
+    if (!(o->phase & W_INIT)) { o->phase |= W_INIT; en_face_player(o); }   /* the spawner's EC16 / EC30 */
     en_anim(o, 0x35, o->timer, 1);
     o->timer = (o->timer + 1) & 0xFF;
     en_take_hits(o);
@@ -508,7 +509,7 @@ static void reactor(Obj *o)
  * counter low; vx / vy = speeds; hp = horizontal counter high. eye: phase OC_EYE. */
 enum { OC_FADE = 0, OC_MOVE, OC_DEAD, OC_EYE = 0x88, OC_SHOT = 0x89 };
 /* en_stage_ram(): WV_CHR 1 while the Octoper's CHR is in; WV_R0 / WV_R1 the room's BG banks it replaced;
- * WV_POST 1 after its death while the camera is still on its page WV_PAGE (BG rows 0-2 black, as $AE),
+ * WV_PAGE its page; WV_POST 1 after its death while the camera is still there (BG rows 0-2 black, as $AE),
  * 2 for up to WV_WAIT frames after it left that page (until the next room's colours come) */
 enum { WV_CHR = 0, WV_SLOT = 1, WV_TYPE = 2, WV_R0 = 3, WV_R1 = 4, WV_POST = 5, WV_PAGE = 6, WV_WAIT = 7 };   /* 8-10: WV_RIDE.. */
 #define OCT_SCREEN 68
@@ -635,7 +636,7 @@ static void octoper(Obj *o)
     }
     if (!r[WV_CHR]) oct_save_chr(r);
     oct_hold_player();
-    r[WV_CHR] = 1; r[WV_POST] = 0; r[WV_SLOT] = (uint8_t)o->slot; r[WV_TYPE] = R(O_TYPE + o->slot);
+    r[WV_CHR] = 1; r[WV_POST] = 0; r[WV_PAGE] = (uint8_t)(CAM_X >> 8); r[WV_SLOT] = (uint8_t)o->slot; r[WV_TYPE] = R(O_TYPE + o->slot);
     oct_chr(0x7C, 0x7E);
     oct_layer(o);
     if (st == OC_FADE) {                                   /* A51F: 4 steps of 8 frames, -$30 .. 0 */
@@ -735,5 +736,11 @@ void mm6_tick5_wave(void)
     int s = r[WV_SLOT];
     if (s >= FIRST_SLOT && s <= LAST_SLOT && R(O_TYPE + s) == r[WV_TYPE] &&
         (R(O_PHASE + s) == (W_INIT | OC_MOVE) || R(O_PHASE + s) == (W_INIT | OC_FADE))) return;
+    if ((CAM_X >> 8) != r[WV_PAGE]) {                      /* the stage starts again elsewhere (a life lost, a game over; issue 100): as it is there */
+        r[WV_CHR] = 0;
+        oct_chr(r[WV_R0], r[WV_R1]);
+        if (mm6x5_bg_row) mm6x5_bg_row(24 + 1, 0, NULL);
+        return;
+    }
     oct_end(r, 24 + 1);
 }

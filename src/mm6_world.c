@@ -107,6 +107,7 @@ int mm6_world_tile(int x,int y,Mm6WorldTile *out){return stage_tile(x,y,out,32);
  * mods' redirects, and a line asked for them again for every one of its tiles). picture_new() before the first of a picture. */
 static uint32_t s_picture=1;
 static int s_mm7=-1;                                            /* the stage, one of MM7's; -1: another */
+static int s_mm5=-1;                                            /* the same for MM5's */
 /* [MM7] the pages beside the camera's (two to a side) in their own colours, while its own are as they should be (not in a fade) */
 static uint32_t s_beside[5][16];static int s_beside_at=-9;
 static int s_lit=-1;                                            /* [MM10] the stage, while blocks in it blink white (mm6_en9x_lit); -1: none do */
@@ -122,13 +123,18 @@ static void beside5(int k,int cam){
         int same=1;for(int i=0;i<16;i++)same&=!(i&3) || !(still>>(i>>2)&~any>>(i>>2)&1) || cyc_render_color(i)==faded5(c[2][i],fade);
         if(same)break;
     }
+    if(!(still&~any))for(fade=0;fade<=0x40;fade+=16){           /* (every row changes: as dark as they are now) */
+        int same=1;for(int i=0;i<16;i++)same&=!(i&3) || !(still>>(i>>2)&1) || cyc_render_color(i)==faded5(c[2][i],fade);
+        if(same)break;
+        if(fade==0x40){fade=0;break;}
+    }
     if(fade>0x40)return;                                        /* the menu's */
     for(int p=0;p<5;p++)for(int i=0;i<16;i++)s_beside[p][i]=i&3 && rows[p]>0 && rows[p]>>(i>>2)&1?faded5(c[p][i],fade):cyc_render_color(i);
     s_beside_at=cam-2;
 }
 static void picture_new(void){
     if(!++s_picture)s_picture=1;
-    const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);s_mm7=mm6x_is_mm7(k)?k:-1;s_beside_at=-9;
+    const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);s_mm7=mm6x_is_mm7(k)?k:-1;s_mm5=mm6x_is_game(k,5) && mm6x5_tiles_now(k)?k:-1;s_beside_at=-9;
     s_lit=mm6x_is_mm10(k) && mm6_en9x_lit(k,-1,0,0,NULL,NULL)?k:-1;
     if(mm6x_is_game(k,5)){beside5(k,cam);return;}
     uint8_t c[16];const int own=s_mm7<0?-1:mm6x7_colours(k,cam,c);if(own<0)return;
@@ -185,7 +191,7 @@ static int stage_key(void){int k=mm6_crossover_stage_art(NULL,NULL);return k<0?-
 static int door_art(const Mm6WorldTile *t),blank(int y,const Mm6WorldTile *t);
 /* byte i of a tile at stage x wx in line y. [MM7] its stages have more tiles than CHR-RAM: what it has now is for the console's picture. */
 static int tile_byte(int wx,int y,int tile,int i){
-    const uint8_t *own=s_mm7<0 || over7(wx,cyc_render_line_scroll_y(y)%240,NULL)?NULL:mm6x7_tile(s_mm7,wx,tile);
+    const uint8_t *own=s_mm5>=0?mm6x5_tile(s_mm5,wx>>8,(wx>>8)-R(0x57),tile):s_mm7<0 || over7(wx,cyc_render_line_scroll_y(y)%240,NULL)?NULL:mm6x7_tile(s_mm7,wx,tile);
     return own?own[i]:cyc_render_chr((uint16_t)(cyc_render_line_bg_table(y)+tile*16+i));
 }
 /* 1: the cell shows nothing but the stage at wx or the page beside it (other = wx +- 256), so the stage's data may take its
@@ -327,7 +333,7 @@ static void seen(int camera){
 }
 static int boss_tiles(int left,int right,int lo,int hi){
     uint8_t is[256]={0};int cells=0,other=0,first,last,on;Mm6WorldTile t;
-    if(s_mm7>=0)return 0;                                       /* ([MM7] tile_byte has the stage's own) */
+    if(s_mm7>=0 || s_mm5>=0)return 0;                           /* ([MM7], [MM5] tile_byte has the stage's own) */
     if(s_seen_at<lo-256 || s_seen_at>hi || s_seen_stage!=stage_key()){
         if(!room_of(lo>>8,&first,&last,&on) || on<0 || mm6_crossover_stage_art(s_tiles,s_colors)<0)return 0;
         s_seen_at=-1;
@@ -678,7 +684,7 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
     const int black=!side && ends(far_r),dim=dimmed(fight && !side);
     /* (a fight at the end of a longer room, MM2's dragon: what is beside it was drawn with the dragon's tiles, and goes dark too) */
     const int reach=!narrow?0:width<258?1:(width-256)/2<128?(width-256)/2:128,dim_l=narrow?lo:cam,dim_r=narrow?hi:cam+256;
-    const int repeats=mm6x4_layer_repeats();
+    const int repeats=mm6x4_layer_repeats(),rolls=s_mm7>=0 || mm6x4_layer_rolls(),alone=mm6x4_layer_alone();
     int cell_x=-1,cell_y=-1,cell_ok=0;Mm6WorldTile cell={0};   /* the last cell looked for in its column */
     for(int y=0;y<240;y++){
         int actual=line_x(y,camera,span);
@@ -697,6 +703,7 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
             if(nx==16 && !s_doors_n && x+224<=width){          /* (the middle of the console's picture, as it is) */
                 memcpy(out+at,native+y*256+16,224*sizeof *out);memcpy(opaque+at,native_opaque+y*256+16,224);x+=223;continue;
             }
+            if(y<alone && (nx<8 || nx>=256)){out[at]=0xFF000000u;opaque[at]=0;continue;}
             if(narrow && (nx<0 || nx>=256) && (at_x+nx<far_l || at_x+nx>=far_r)){
                 int r=at_x+nx>=far_r,i=(at_x+nx-lo)&15;out[at]=edge[r][i];opaque[at]=solid[r][i];continue;
             }
@@ -717,7 +724,7 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
              * round there. */
             int internal_clip=nx>=0 && nx<8 && !(cyc_render_line_mask(y)&2),one=hi-lo<=256 && camera==lo;
             int wx=actual+nx,value=0;Mm6WorldTile t;uint32_t color=0xFF000000u;
-            if(s_mm7>=0 && span==256 && actual!=cam)wx+=wx<far_l?256:wx>=far_r?-256:0;   /* ([MM7] a band that scrolls by itself, Turbo Man's sky, repeats every screen) */
+            if(rolls && span==256 && actual!=cam)wx+=wx<far_l?256:wx>=far_r?-256:0;   /* (a band that scrolls by itself, Turbo Man's sky or what is behind Charge Man's train, repeats every screen) */
             const int door=nx>=0 && nx<256 && s_doors_n && (actual==camera || (!rest && actual-camera>=-16 && actual-camera<=16)) && door_shown(nx,y,wx,sy,&t);
             if(nx>=0 && nx<8 && one && narrow && actual!=camera && !door){out[at]=own[nx];opaque[at]=own_solid[nx];continue;}   /* (a boss's own scroll comes round) */
             /* The 16 px cells cut by the console picture's left and right edge share one nametable column, and a new one

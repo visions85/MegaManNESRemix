@@ -93,7 +93,9 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Plug | Shadow: after a jump at a wall it presses against the wall again first; MM9's paces on | choice |
 | Concrete | Elephant: its body is drawn in the background and follows one frame late | limit |
 | Concrete | Eggs and small birds drop nothing | choice |
-| Concrete | Pit robot: its shot and rubble have MM6's sounds; no call for MM9's was found | choice |
+| Concrete | Pit robot: its rubble has MM6's sound; no call for MM9's was found (its shot has MM9's since issue 96) | choice |
+| Concrete | Wet concrete: MM6's throw back (about 15 px) comes first, MM9 stops him at once | limit |
+| Concrete | The elephant's ball loses tiles while he stands on the same lines (8 sprites a line; the NO FLICKER option stops it) | limit |
 
 ## Wily's castle
 

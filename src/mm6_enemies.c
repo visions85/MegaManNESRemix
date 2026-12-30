@@ -1547,7 +1547,13 @@ static int solid4_at(int stage, int x, int y)
     if (c < 0 || (mm6_crossover_cell_at(stage, x, y, 0, &on) >= 0 && on)) return en_solid(en_tile(stage, x, y));
     return c & 1;
 }
-static int solid4(const Obj *o, int dx, int dy) { return solid4_at(o->stage, px(o->x) + dx, px(o->y) + dy); }
+/* A Robot Master's room: MM4's and MM5's own data have a hole where MM6 has shut its door, the first column of blocks. Charge Man walked out
+ * through it (issue 98). */
+static int shut4(const Obj *o, int x)
+{
+    return o->slot == 8 && o->stage >= 16 && o->stage < 32 && R(0x0642) && !(CAM_X & 255) && x >> 8 == CAM_X >> 8 && (x & 255) < 16;
+}
+static int solid4(const Obj *o, int dx, int dy) { return shut4(o, px(o->x) + dx) || solid4_at(o->stage, px(o->x) + dx, px(o->y) + dy); }
 /* entity_player_collide ($F0F8, the gravity move): y by vy (+ = down), then the probe
  * row: falling, y + foot at each x; rising, y + head. Contact snaps (the probe row on the
  * tile's edge) and sets vy = +1.00 (entity_stop_y), else gravity. 1 landed, 2 ceiling. */
@@ -1593,7 +1599,7 @@ void en_carry(const Obj *o, int on, int32_t x0, int32_t y0)
 }
 /* the flip flag: en_stage_ram()[EN5_RAM_FLIP] (cleared with the stage RAM and on a restart) */
 static int mm5_now(void) { int k = mm6_crossover_current(); return mm6x_is_game(k, 5); }
-int en5_flipped(void) { return mm5_now() && s_sram[EN5_RAM_FLIP] != 0; }
+int en5_flipped(void) { return mm5_now() && s_sram_stage == mm6_crossover_current() && s_sram[EN5_RAM_FLIP] != 0; }   /* (not the last stage's: Charge Man stood on his head in his introduction, issue 98) */
 void en5_set_flipped(int f) { if (mm5_now()) s_sram[EN5_RAM_FLIP] = f ? 1 : 0; }
 /* MM5 E7B7 (gravity $40 down, landing on floors) / E9E1 + the flipped probes (gravity up,
  * "landing" on ceilings, yvel 01.00 = EA29): head / foot swap roles while o->up */
@@ -2352,6 +2358,7 @@ static void plate5(Obj *o)
     if (!o->aux) o->aux = placed_sub(o);
     int i = o->aux - 0x79;
     if (i < 0 || i > 7 || mm6_weapons_mm5_has_letter(i)) { o->fate = 2; return; }
+    o->right = 0;                                          /* (as MM5's: never turned to him; issue 100: the E was the wrong way round) */
     en_anim(o, o->aux, R(0xF3), 1);
     o->cls = 0;
     int x, y; en_player_pos(&x, &y);
@@ -2800,6 +2807,13 @@ static int on_sprites9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now(), f = -1;
+    /* MM5's bosses fall into the room by its gravity (0A:A2B3 -> E968), MM6's at one slow speed: what is missing, after MM6's own move */
+    if (stage >= 24 && stage < 32 && !cyc_mod_isolated() && R(O_TYPE + 8) == 0x93 && s_st[stage].boss >= 0 && !(R(0x11) & 1) &&
+        (R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8)) == s_st[stage].fall_ptr) {
+        const int t = R(O_TIMER + 8), v = t * 0x40 < 0x700 ? t * 0x40 : 0x700, y = (int8_t)R(O_YPAGE + 8) * 65536 + (R(O_Y + 8) << 8 | R(O_YSUB + 8)) + v - (R(0xED) << 8 | R(0xEC));
+        W(O_YPAGE + 8, y >> 16); W(O_Y + 8, y >> 8); W(O_YSUB + 8, y);
+        if (t < 255) W(O_TIMER + 8, t + 1);
+    }
     if (intro_sky(stage) && R(0x0370) == 0x0F) { W(0x0370, R(0x0380)); W(0x46, 1); }   /* (31:9917, after a flash, and the falling boss's own packet) */
     if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
     mm6_en9x_draw(stage, s_room);
@@ -2865,8 +2879,21 @@ static int on_sent9(uint16_t addr)
 }
 /* 3E:C5F6 (wait A frames) from MM6's bar fill (3F:EF3F `LDA #$04 / JSR C5F6`, 28 steps):
  * an MM1 Robot Master's bar fills in MM1's 56 frames (boss_hp_fill_tick 7:F39B, +1 every
- * 2nd frame), so 2 frames a step. [MM9] The loop draws the sprites once a step, so the pose of a boss would run at a
- * quarter of its speed: the next draw's picture is set here. */
+ * 2nd frame), so 2 frames a step. The loop draws the sprites once a step, so the pose of a boss would run at a quarter of its
+ * speed (issue 98: Charge Man; [MM9]): the next draw's picture is set here. */
+/* the picture of the pose at a step of the bar, `wait` frames each: by the older game's times, each at least once */
+static int pose_at(int stage, int step, int wait)
+{
+    const StageSprites *st = &s_st[stage];
+    const Mm2Kind *kd = kind_of(stage, st->boss);
+    int ticks = 0, end = 0;
+    for (int i = 0; i < st->boss_n; ++i) {
+        const int to = ((ticks += FRAME(kd->frame + st->boss_f0 + i)->dur) + wait / 2) / wait;
+        end = to > end ? to : end + 1;
+        if (step < end) return i;
+    }
+    return st->boss_n;
+}
 static uint16_t caller_of(const CycModRegs *r)
 {
     uint16_t lo = R(0x100 + (uint8_t)(r->s + 1)), hi = R(0x100 + (uint8_t)(r->s + 2));
@@ -2885,8 +2912,9 @@ static int on_wait(uint16_t addr)
         return 0;
     }
     if (r.a != 4 || caller_of(&r) != 0xEF42) return 0;
-    if (mm6x_is_mm9(stage) && s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && (R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8)) == s_st[stage].pose_ptr) {
-        const int at = mm6_en9x_pose(stage, (R(0x3ED) + 1) & 0xFF);
+    const int old = stage >= 0 && !mm6x_is_x9(stage);
+    if ((old || mm6x_is_mm9(stage)) && s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && (R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8)) == s_st[stage].pose_ptr) {
+        const int at = old ? pose_at(stage, (R(0x3ED) + 1) & 0xFF, mm6x_is_game(stage, 1) ? 2 : 4) : mm6_en9x_pose(stage, (R(0x3ED) + 1) & 0xFF);
         if (at > 0) { W(O_ANIM_PAIR + 8, 2 * at - 2); W(O_ANIM_TIMER + 8, 1); }   /* (the draw counts to 0 and takes the next pair) */
     }
     if (!mm6x_is_game(stage, 1)) return 0;
@@ -3120,6 +3148,7 @@ static int on_hurt(uint16_t addr)
     if (mm6x_is_x9(stage) && en_slot_kind(r.y) >= 0 && mm6_en9x_no_hurt((unsigned)en_slot_kind(r.y))) return 1;   /* [MM9] (0 damage alone would still throw him back) */
     uint8_t type = R(O_TYPE + r.y);
     if (s_trace) fprintf(stderr, "[enemies] frame %u slot %d type $%02X at %d,%d hurts him: class $%02X box $%02X\n", (unsigned)cyc_ring_frame, r.y, type, px(en_get_x(r.y)), px(en_get_y(r.y)), R(O_CLASS + r.y), R(O_HITBOX + r.y));
+    if (mm6x_is_x9(stage)) mm6_en9x_hurt(r.y);
     for (int i = 0; R(0x04) == 15 && i < s_st[stage].nkinds; ++i)
         if (k_types[i] == type) {
             uint8_t c = kind_of(stage, i)->contact;

@@ -416,6 +416,8 @@ Code: `init_rush` $D1A6 (file 0x3D1B6); beam-in = routine $80 `item_drop` $86A4 
 - Anim $D8: 2 frames (normal / sprung), the frame is frozen (no anim tick), tiles $70-$7E CHR bank 4.
 
 #### Rush Jet
+(This is Mega Man 3. In the crossover he rides as in Mega Man 4 and later since issue 80: `src/mm6_wpn3_jet.c`.)
+
 
 Handler $CF66 (file 0x3CF76; **mislabelled as dead code** in the disassembly — it is reached through the $CCEF pointer table).
 

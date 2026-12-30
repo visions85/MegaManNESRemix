@@ -192,8 +192,8 @@ static void muscler(Obj *o)
  * flags $C8) and dx $963F[p] (right with hflip, else left) and tests the player against
  * shape $01 (14 x 18), contact 4. Here an invisible child at that point (class $D, contact
  * 4). The arm's hflip starts clear (flags bit 7: no facing at spawn).
- * phase = G_INIT (| $10 upside down); timer = anim clock; aux = tip slot + 1. */
-enum { ARM_TIP = 0x81 };
+ * phase = G_INIT (| $10 upside down, | $20 one swing done); timer = anim clock; aux = tip slot + 1. */
+enum { ARM_TIP = 0x81, ARM_SWUNG = 0x20 };
 static void arm_tip(Obj *o)
 {
     int p = o->aux - 1;
@@ -215,10 +215,11 @@ static void arm(Obj *o)
     o->cls = 0;
     W(O_INBOX + o->slot, 0);
     int d = anim_tick(o, 0x4C), len = 10 * d, t = o->timer;
+    if (!t && (o->phase & ARM_SWUNG)) o->right = !o->right;   /* with phase 0's picture (MM5 flips in the last frame of phase 9, after which its animation steps on) */
     en_anim(o, 0x4C, t, 1);
     int p = (t / d) % 10;
     if (t == 2 * d) SFX(5, 0x38);
-    if (t == len - 1) o->right = !o->right;
+    if (t == len - 1) o->phase |= ARM_SWUNG;
     o->timer = (t + 1) % len;
     /* the tip */
     int s = o->aux - 1;

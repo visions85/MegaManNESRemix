@@ -304,7 +304,7 @@ static int motion(void)
     if (S.fly == F_JOIN) return 49;
     if (S.fly == F_FLY) return fire ? 48 : 47;
     if (mm6_shop_rescued()) return 47;
-    if (mm6_controls_hurt()) return 8;
+    if (mm6_controls_hurt() || mm6_wpose_stone()) return 8;
     if (fire && thrown() && kind != 3) return kind == 4 || kind == 5 ? 24 : kind == 7 ? 23 : kind == 2 ? 22 : 21;
     switch (kind) {
     case 3: return 7;
@@ -327,7 +327,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = motion();
     if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return; }   /* (MM6's climbing phase: 0, then 2) */
-    b->pose = (uint8_t)mm6_shop_motion_frame(SET_BASS, m, m == S.motion ? S.tick : 0);
+    b->pose = (uint8_t)mm6_shop_motion_frame(SET_BASS, m, m == S.motion && !mm6_wpose_stone() ? S.tick : 0);
 }
 /* ---- [HAIR] Mega Man without his helmet: the shop's hairstyle, on in play -----------------------------------------
  * Set $141, laid out as Bass's up to frame 28 (MM9's: the shop is there only with its files), over MM6's sprite. His colours
@@ -467,7 +467,7 @@ static struct { uint8_t motion; uint16_t tick; } H;       /* presentation only *
 static int hair_motion(void)
 {
     const int fire = R(0x98) != 0 || R(0x9D) != 0, open = thrown();
-    if (mm6_controls_hurt()) return 8;
+    if (mm6_controls_hurt() || mm6_wpose_stone()) return 8;
     switch (R(0x94)) {
     case 3: return 7;
     case 4: return fire ? 13 + open : 5;
@@ -490,7 +490,7 @@ int mm6_hair_body(Mm6ProtoBody *b)
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = hair_motion();
     if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return 1; }
-    const int f = mm6_shop_motion_frame(s_hair_set, m, m == H.motion ? H.tick : 0);
+    const int f = mm6_shop_motion_frame(s_hair_set, m, m == H.motion && !mm6_wpose_stone() ? H.tick : 0);
     b->pose = (uint8_t)(f >= 0 && f < HAIR_FRAMES ? f : 0);
     return 1;
 }

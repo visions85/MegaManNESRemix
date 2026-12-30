@@ -92,13 +92,21 @@ found), eggs and small birds drop nothing; shots use MM6's skin colour row.
 Testing: `qa/routes/mm9-concrete.route` was made before the enemies and no longer reaches the boss room (knockback). To reach a room:
 `--mm2-checkpoint 2410:PAGE` with the route line `2450 POKE 04CB EE`.
 
+### Concrete Man's stage: issue 96 (all from MM9's program)
+- **When a placement wakes** (`$800EA2E4`): its x within 144 px of the camera's centre, its y within 128. It sleeps again when it and its object are beyond 152 / 136, and can come once more. A wide picture shows more than
+  that, so a place that makes things (birds: class `$802686A0`, `$8006DF4C`) must ask for itself: -16 to 271 on the screen.
+- **Items** (pool 6, class `$80274B58`, `$8009C4E4`): byte 4 of the type's record is 2: down to the first cell that is neither air nor a ladder, and to that cell's top (`$800A43B4`). All of MM9's; MM10 has a few with 5: they stay.
+- **Gates** (GATE_L) at x 2040, 2296, 2552 and 2808: each elephant has a room of one page and comes when he enters it.
+- **Sounds**: `$17` SE_ENERGY is only the three rings after a Robot Master (`$800423BC`); refilling (`$800B593C`, `$800B5A38`) is `$06` SE_GAGE for each unit. MM10: `$23` and `$34`. Enemy bullets: `$3D` SE_EM_SHOT (`$80072D04`).
+- **Mega Man in concrete** (`$800AF8CC`): motion `$19` of set `$140` (picture 18) in colour set 15. His colour sets are 8 colours each from `$8027EBA8`: 0 blue ... 14 ink, 15 concrete.
+
 ## Concrete Man (boss)
 
 `ai_concrete` in `src/mm6_enemies9x.c` (the numbers are in the comment above `ai_con_body`), MM9 class `$80262CD8`, sprite set
 `$40`. 28 hp, contact 5, concrete 4, 20 frames without damage after a hit. Three moves, picked by distance: concrete (three lobbed
 shots, or one level one close up), a run to the wall, and a leap over Mega Man with a dive that stuns him on the ground for 70 frames.
 
-- Wet concrete holds Mega Man (grey, no input) until 40 new button presses or until the boss strikes. The presses are counted from
+- Wet concrete holds Mega Man (MM9's grey picture, below; no input) until 40 new button presses or until the boss strikes. The presses are counted from
   `$40` against the shot's own copy: `no_input` clears `$40`, so `$42` would show a held button as new every frame.
 - Concrete on a wall or floor becomes a 16x16 block for 121 frames: solid, stops buster shots, broken by his run and landing.
 - The room's two border columns are solid for him and the concrete (`con_solid`): the closed door is not solid in the map.

@@ -459,7 +459,7 @@ static const struct { uint8_t mm6, se9, se10; } k_wii_se[] = {
     {0x27, 0x3E, 0x3E},   /* deflected: SE_REFLECT */
     {0x2F, 0x04, 0x32},   /* 1-up, tank: SE_GET_ITEM */
     {0x30, 0x05, 0x33},   /* boss door: SE_SHUTTER */
-    {0x31, 0x17, 0x23},   /* bar tick: SE_ENERGY (a boss's bar: SE_GAGE, below) */
+    {0x31, 0x06, 0x34},   /* a bar's tick, his own and a boss's: SE_GAGE, each (SE_ENERGY is the three rings of a weapon won: issue 96) */
     {0x35, 0x14, 0x20},   /* enemy hit: SE_HIT */
     {0x36, 0x13, 0x1F},   /* explosion: SE_EXPLOSION */
     {0x37, 0x11, 0x1D},   /* beam in: SE_APPEAR */
@@ -490,13 +490,7 @@ static int wii_stage_sound(uint8_t id, int k)
     if (!ready || song == (g == 9 ? M9_GAMESTART : M10_GAMESTART) || song == (g == 9 ? M9_GETWEAPON : M10_GETWEAPON)) return 0;   /* (its boss intro; a weapon get) */
     for (unsigned i = 0; i < sizeof k_wii_se / sizeof k_wii_se[0]; ++i) {
         if (k_wii_se[i].mm6 != id) continue;
-        int se = g == 9 ? k_wii_se[i].se9 : k_wii_se[i].se10;
-        if (id == 0x31) {
-            const int boss = g == 9 ? song == M9_BOSS || song == M9_LASTBOSS
-                                    : song == M10_BOSS || song == M10_WILYBOSS || song == M10_WILYMACHINE || song == M10_WILYCAPSULE;
-            if (boss) se = g == 9 ? 0x06 : 0x34;          /* SE_GAGE: a tick each (MM10 $8009DC00: every 4 frames, as MM6) */
-            else if (g == 9 ? mm6_music9_sfx_on(se) : mm6_music10_sfx_on(se)) return 1;   /* (SE_ENERGY is 0.7 s: once, not each tick) */
-        }
+        const int se = g == 9 ? k_wii_se[i].se9 : k_wii_se[i].se10;
         return g == 9 ? mm6_music9_sfx(se) : mm6_music10_sfx(se);
     }
     return 0;

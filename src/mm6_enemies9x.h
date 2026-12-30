@@ -61,6 +61,7 @@ int mm6_en9x_vrow(int k, int attr, int tile);    /* the sprite's colour row ther
 void mm6_en9x_boss_dma(void);                    /* the sprite DMA: that frame's tiles into CHR-RAM */
 int mm6_en9x_place(int s, uint32_t id, int n, int *x, int *y);   /* MM9 stage s (0-7): where the n-th object with this id is (stage px); 0 = no more */
 int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh);   /* 1 = a one-way platform with a box of its own */
+void mm6_en9x_hurt(int slot);                       /* it hurts Mega Man now (what it does to him besides) */
 int mm6_en9x_no_hurt(unsigned type);                /* 1 = Mega Man touching it is no hit, shots do hit it */
 int mm6_en9x_lands(unsigned type);                         /* 1 = a solid he lands on by however little of its edge (MM9's moving blocks) */
 int mm6_en9x_side(unsigned type);

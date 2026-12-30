@@ -529,7 +529,8 @@ static Rt s_rt;
 
 static int page_now(int s) { int p = R(0x57); return p < s_lay[s].pages ? p : -1; }
 
-static void put_bg(int i, uint8_t c) { s_rt.pal[i] = c & 0x3F; W(0x0360 + i, c & 0x3F); }
+static int s_dry;                             /* side_state() works out another page's: s_rt only, nothing goes to the console */
+static void put_bg(int i, uint8_t c) { s_rt.pal[i] = c & 0x3F; if (!s_dry) W(0x0360 + i, c & 0x3F); }
 /* An enemy AI's BG palette row (Wave's Octoper, Napalm's drill): colours 1-3 of row `row`, kept in
  * our record (so the per-frame check keeps them), and that row's palette animation stopped (MM5
  * stops it too while it writes the row). c = NULL puts the room's own colours (and animation) back;
@@ -578,7 +579,7 @@ int mm6x5_bg_anim(int k, int row, int prog)
 }
 static void put_spr(void)
 {
-    if (R(0x0642)) return;                      /* not over a boss's colours */
+    if (s_dry || R(0x0642)) return;             /* not over a boss's colours */
     for (int i = 0; i < 3; ++i) { W(0x0379 + i, s_rt.spr[i]); W(0x037D + i, s_rt.spr[3 + i]); }
 }
 /* bank 0 $8000 (via fixed $F32D): room palette record, then fixed $D07F */
@@ -600,7 +601,7 @@ static void room_hook(int s, int room)
         for (int r = 2, p = room == 9 ? 0x8C : 0x8F; r >= 0; --r, --p) { s_rt.prog[r] = (uint8_t)p; s_rt.phase[r] = s_rt.tick[r] = 0; }
     }
     if (s == 6 && room == 4) for (int i = 12; i < 16; ++i) put_bg(i, 0x0F);   /* Napalm: row 3 dark */
-    W(0x46, 1);
+    if (!s_dry) W(0x46, 1);
 }
 /* 1B:$9916: a list command (code >= $C0) */
 static void command(uint8_t code)
@@ -616,7 +617,7 @@ static void command(uint8_t code)
     uint8_t e = rec[0];
     if (e & 0x80) put_bg(0, e & 0x3F);
     else if (e) { s_rt.r0 = *m5(0x1B, 0x9E56u + e); s_rt.r1 = *m5(0x1B, 0x9E57u + e); s_rt.chr_prog = 0; }
-    W(0x46, 1);
+    if (!s_dry) W(0x46, 1);
 }
 /* list commands on screen sc whose x is in [x0, x1] */
 static void commands_on(int s, int sc, int x0, int x1)
@@ -691,29 +692,103 @@ static int pal_shown(void)
 }
 
 static int room_key(int s, int page) { return s_lay[s].section[page]; }
-/* A page beside the camera's in a wide picture (side < 0: to its left): the BG rows that the list's commands gave other colours when that
- * page was last in the console's picture on its left, or will be when it comes in on its right. The rows in out, 0 = none; -1 while other
- * colours than the stage's are up. side 0: the colours now, the rows that stand still. */
+/* A page beside the camera's in a wide picture: the BG tiles, colours and animations it has when he is there (issues 85, 98, 100):
+ * its room's record and the list's commands from the stage's start on, as on the way. side < 0, to the camera's left: as it was
+ * when it was last in the console's picture; else as it will be when all of it has come in. (A command at x 255 is the next
+ * screen's.) A colour program that ends (the ski's sky) has ended. From the player's file only, so it is worked out once. */
+typedef struct { uint8_t have, r[2], chr_prog, pal[16], prog[4]; } Side;
+static void programs_end(void)
+{
+    for (int r = 0; r < 4; ++r) {
+        if (!(s_rt.prog[r] & 0x80)) continue;
+        const unsigned y = fixed(0xDD01u + (s_rt.prog[r] & 0x7F)), n = fixed(0xDD21u + y);
+        for (unsigned i = 0; i <= n; ++i) {
+            if (fixed(0xDD23u + y + i)) continue;
+            for (int c = 0; i && c < 3; ++c) put_bg(r * 4 + 1 + c, fixed(0xDC26u + 3u * fixed(0xDD23u + y + i - 1) + (unsigned)c));
+            s_rt.prog[r] = 0;
+            break;
+        }
+    }
+}
+static const Side *side_state(int s, int page, int left)
+{
+    static Side all[NST5][NSCR][2];
+    const M4Layout *L = &s_lay[s];
+    if (page < 0 || page >= L->pages || page >= NSCR) return NULL;
+    Side *d = &all[s][page][left];
+    if (d->have) return d;
+    const Rt live = s_rt;
+    s_dry = 1;
+    memset(&s_rt, 0, sizeof s_rt);
+    s_rt.r0 = *m5(SB(s), 0xA980); s_rt.r1 = *m5(SB(s), 0xA981);
+    for (int i = 0; i < 16; ++i) s_rt.pal[i] = *m5(SB(s), 0xA988u + (unsigned)i) & 0x3F;
+    for (int r = 0; r < 4; ++r) s_rt.prog[r] = *m5(SB(s), 0xA998u + (unsigned)r);
+    room_hook(s, room_key(s, 0));
+    for (int p = 0; p <= page; ++p) {
+        if (p && room_key(s, p) != room_key(s, p - 1)) room_hook(s, room_key(s, p));
+        programs_end();
+        commands_on(s, (uint8_t)L->screen[p], 0, p < page ? 255 : 254);
+        programs_end();
+    }
+    if (left && page + 1 < L->pages && room_key(s, page + 1) == room_key(s, page)) {
+        commands_on(s, (uint8_t)L->screen[page], 255, 255);
+        commands_on(s, (uint8_t)L->screen[page + 1], 0, 254);
+        programs_end();
+    }
+    d->r[0] = s_rt.r0; d->r[1] = s_rt.r1; d->chr_prog = s_rt.chr_prog; d->have = 1;
+    memcpy(d->pal, s_rt.pal, 16); memcpy(d->prog, s_rt.prog, 4);
+    s_dry = 0;
+    s_rt = live;
+    return d;
+}
+/* The rows of such a page (side as above) that are not as the console's are now, in out; 0 = none; -1 while other colours than the
+ * stage's are up. side 0: the colours now, the rows that stand still. */
 int mm6x5_colours(int k, int page, int side, uint8_t out[16])
 {
     const int s = mm6x_mm5_stage(k);
     if (s < 0 || s >= NST5 || !s_have[s] || s_rt.stage != s || cyc_mod_isolated() || !pal_shown()) return -1;   /* (also after his death, when s_rt.valid is 0) */
     memcpy(out, s_rt.pal, 16);
-    const M4Layout *L = &s_lay[s];
     if (!side) return !(s_rt.prog[0] & 0x80) | !(s_rt.prog[1] & 0x80) << 1 | !(s_rt.prog[2] & 0x80) << 2 | !(s_rt.prog[3] & 0x80) << 3;
-    if (page < 0 || page >= L->pages || room_key(s, page) != s_rt.room) return 0;
-    const int last = L->screen[page] + (side < 0);
-    int rows = 0;
-    for (int i = 0; i < 128; ++i) {
-        const uint8_t esc = *m5(SB(s), 0xAA00u + (unsigned)i), code = *m5(SB(s), 0xAB80u + (unsigned)i);
-        if (esc == 0xFF) break;
-        if (code < 0xC0 || esc > last || esc >= NSCR || s_page_of[s][esc] < 0 || room_key(s, s_page_of[s][esc]) != s_rt.room) continue;
-        const uint8_t x = *m5(0x1B, 0x9DB2u + (code & 0x3F)), a = *m5(0x1B, 0x9DE2u + (code & 0x3F));
-        if (x >= 0x10 || (x & 3) || (a & 0x80) || (s_rt.prog[x >> 2] & 0x80)) continue;
-        for (int c = 1; c < 4; ++c) out[x + c] = *m5(0x1B, 0x9E12u + 4u * a + (unsigned)c) & 0x3F;
-        rows |= 1 << (x >> 2);
+    const Side *d = side_state(s, page, side < 0);
+    int rows = 0, dark = s == 1;                           /* (the Octoper's death: rows 0-2 black till the room is left, beside it too; issue 100) */
+    for (int c = 0; c < 12; ++c) if (c & 3 && (s_rt.pal[c] & 0x3F) != 0x0F) dark = 0;
+    for (int r = 0; d && r < 4; ++r) {
+        uint8_t *o = out + r * 4;
+        if (dark && r < 3) continue;
+        if (d->prog[r] & 0x80) {
+            if (d->prog[r] == s_rt.prog[r]) continue;     /* (it goes with the console's) */
+            const unsigned y = fixed(0xDD01u + (d->prog[r] & 0x7F));
+            const unsigned id = fixed(0xDD23u + y + R(0xF3) / (fixed(0xDD22u + y) + 1u) % (fixed(0xDD21u + y) + 1u));
+            for (int c = 0; c < 3; ++c) o[1 + c] = fixed(0xDC26u + 3u * id + (unsigned)c) & 0x3F;
+        } else {
+            if (!(s_rt.prog[r] & 0x80) && !memcmp(o + 1, d->pal + r * 4 + 1, 3)) continue;
+            memcpy(o + 1, d->pal + r * 4 + 1, 3);
+        }
+        rows |= 1 << r;
     }
     return rows;
+}
+/* Its tiles: the 16 bytes of BG tile `tile`, NULL where the console's are the same (or go with its CHR program). mm6x5_tiles_now
+ * before the first of a picture: are the stage's tiles in the console, or a boss's? 0 = the stage is not shown */
+static uint8_t s_ours[2];
+int mm6x5_tiles_now(int k)
+{
+    const int s = mm6x_mm5_stage(k);
+    size_t len = 0;
+    const uint8_t *ram = cyc_chr_ram(&len);
+    s_ours[0] = s_ours[1] = 0;
+    if (s < 0 || s >= NST5 || !s_have[s] || s_rt.stage != s || !ram || len < 0x1000) return 0;
+    for (int h = 0; h < 2; ++h) s_ours[h] = !memcmp(ram + h * 0x800, chr1k((h ? s_rt.r1 : s_rt.r0) & 0xFE), 0x800);
+    return 1;
+}
+const uint8_t *mm6x5_tile(int k, int page, int side, int tile)
+{
+    const int s = mm6x_mm5_stage(k), h = tile >> 7 & 1;
+    if (s < 0 || s >= NST5 || !side) return NULL;
+    const Side *d = side_state(s, page, side < 0);
+    if (!d) return NULL;
+    if (s_ours[h] && (d->r[h] == (h ? s_rt.r1 : s_rt.r0) || (d->chr_prog && d->chr_prog == s_rt.chr_prog) || (!s && !h))) return NULL;   /* (Gravity Man's R0 turns with the player) */
+    return chr1k(d->r[h] & 0xFE) + (tile & 0x7F) * 16;
 }
 void mm6x5_frame(int k)
 {

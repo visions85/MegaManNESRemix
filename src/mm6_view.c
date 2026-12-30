@@ -183,7 +183,18 @@ static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
 }
 /* [MM9] an octopus' ink (mm6_gimmicks9x.h: ink) is on him: grey outline, all else black. His own art does not ask the palette for most colours. */
 static int inked(const Mm6ProtoBody *b){return b->palette[1]==0 && b->palette[2]==15 && b->palette[3]==15;}
+/* [MM9] wet concrete is on him (mm6_wpose.h): MM9's colour set 15 for every picture: outline, white of the eye, black in it, the rest one grey */
+static uint32_t stone_color(int index,const Mm6ProtoBody *b) {
+    int c=index==1?MM6_STONE_LINE:index==5?15:index==6?0x30:MM6_STONE;
+    if(b->who==0 || b->who==MM6_BODY_ADAPT){
+        const uint32_t v=b->who?mm6_adapt_color(index):mm6_proto_atlas()->colors[index-1];
+        const unsigned red=(v>>16)&255,green=(v>>8)&255,blue=v&255;
+        c=red<32 && green<32 && blue<32?MM6_STONE_LINE:red>224 && green>224 && blue>224?0x30:MM6_STONE;
+    }
+    return cyc_render_color_value((uint8_t)c);
+}
 static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
+    if(b->palette[1]==MM6_STONE_LINE && b->palette[2]==MM6_STONE && b->palette[3]==MM6_STONE)return stone_color(index,b);
     if(b->who==MM6_BODY_ADAPT)return inked(b) || (b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)?cyc_render_color_value(15):mm6_adapt_color(index);
     const int own=b->who==MM6_BODY_HAIR || b->who==MM6_BODY_POSE;   /* in MM6's colours, live */
     if(!own && inked(b))return cyc_render_color_value(index==1?0:15);

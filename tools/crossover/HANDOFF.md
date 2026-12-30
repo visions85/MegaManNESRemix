@@ -2558,3 +2558,21 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
 - The overlay with MM9's own colours (`portrait_on` in `mm6_select.c`) has not shown since that page has its own look: it looks for MM6's tile numbers. Not touched.
 - **97, an NES game's CONTINUE song went on in the stage select** (`sel_wii_start` in `mm6_music.c`): the pages of MM7, MM9 and MM10 start their theme on another player and did not stop it.
 - **F7 states of 0.99.5 do not load any more** ("save state of another program"): MM9's and MM10's colours are stage data. Boss intro tried as Mega Man, Proto Man, Bass and with two players; the clouds and 97 as Mega Man.
+
+## Issues 80, 96, 98, 99 and 100: Rush Jet, Concrete Man, Charge Man, Metal Blade, Wave Man (2026-12-29)
+- **F7 states: the cartridge image changed (items and gates of MM9's and MM10's stages), so older ones do not load, in any stage.** The release notes must say so.
+- **80, Rush Jet rides as in Mega Man 4 and later, everywhere** (the user's decision; MM3's free flight is gone). Numbers and addresses: head of `mm6_wpn3_jet.c`. Seen: Mega Man, Proto Man, widescreen, two
+  players; a wall; nobody on him for 300 frames; off him by an enemy's hit. Bass has Treble Boost instead. Empty on the way: he beams out, Mega Man drops. **Not tried:** a ladder from him.
+- **99, Metal Blade (and MM2's other throws) on the ground:** he stands still while the pose lasts, as MM2's weapon_fire_dir 3 does (`STOPS` in `mm6_wpose.c`, `stand_still` in `mm6_weapons.c`). The blade's colours are MM2's
+  own numbers; since the corrected palette (issue 94) that green is olive. Not touched.
+- **98, Charge Man:** black layers beside the arena, his range (28-192), the fall and the steps of his entrance, the next room's train. Upside-down in his entrance: only seen with Gravity Man's flag left over;
+  `en5_flipped` asks for his stage now (by reasoning, the report was not reproduced).
+- **100, Wave Man:** the mace's one mirrored frame (`ARM_SWUNG`), the buoy faces him, mountains and black strips beside the bubble room and the ski run (`mm6x5_tile`, `mm6x5_colours`), the Octoper in widescreen, retry after it,
+  the light blue of the hallway, the page behind the gate, the letter E. The water's colour was right already (since `7d67179`). **Not reproduced:** the death at the pipe (new, before, 0.99.3).
+- **96, Concrete Man** (facts and addresses: `mm9/MM9_STAGES.md`, "Concrete Man's stage: issue 96"):
+  - birds came at the start in widescreen, their place woke too early; the pit robot's shot sound; elephants stand at the room's edge as he comes in (gates 7-10; `$71` stays 0 after the elephant, or the camera
+    runs on into the next room); no pull on the ladder's top; the grass keeps its colours beside the trunk (`ele_spare`);
+  - **every item of MM9 and MM10 stands on its floor** (`item_floor`): 118 of MM9's and 116 of MM10's moved, most by 2-4 px, a dozen out of the floor they were in;
+  - **refilling energy plays SE_GAGE in MM9's and MM10's stages** (was the rings of a weapon won);
+  - wet concrete holds whom it hurts (`mm6_en9x_hurt`, from `on_hurt`): what fell on him from above hurt and never held. In it he has MM9's own picture and grey, whoever he is (`mm6_wpose_stone`).
+- Eleven other MM5 stages in widescreen are pixel for pixel as before in five pictures each; Gyro Man's differs by one step of a propeller.

@@ -39,7 +39,7 @@ void mm6_rush_set_x(int s, int x);
 void mm6_rush_set_y(int s, int32_t y);
 int32_t mm6_rush_player_y(void);
 void mm6_rush_set_player_y(int32_t y);
-int mm6_rush_drain(int k);
+int mm6_rush_drain(int k, int frames);
 int mm6_rush_tile(int x, int y);
 
 #define O_TYPE 0x03A0
@@ -93,7 +93,7 @@ static void dismount(int s) { wpn_plat_kill(s); W(W_PLAT + 0, 0); }
 
 void mm6_rush_marine_ride(int s, int on)
 {
-    if (R(O_TYPE) != 0x04 || mm6_rush_drain(19)) { dismount(s); return; }
+    if (R(O_TYPE) != 0x04 || mm6_rush_drain(19, 30)) { dismount(s); return; }
     int px, py;
     wpn_player_pos(&px, &py);
     int32_t pl = mm6_rush_player_y();

@@ -86,8 +86,7 @@ screen or the post-stage screen shows: those keep MM6's. MM6's ids by its sound 
 | $27 | a deflected shot (MM6's "enemy_immune") | $3E SE_REFLECT | $3E | $8003D594 |
 | $2F | 1-up, tank | $04 SE_GET_ITEM | $32 | $8007443C |
 | $30 | boss door | $05 SE_SHUTTER | $33 | $8008C920 |
-| $31 | the bar's tick: with a boss song on, a boss's bar | $06 SE_GAGE, each tick | $34, each tick | $8009DC00 (every 4 frames, as MM6) |
-| $31 | the same, else (energy) | $17 SE_ENERGY, once while it plays (0.7 s) | $23 | $800393D0 |
+| $31 | a bar's tick, Mega Man's and a boss's | $06 SE_GAGE, each tick | $34, each tick | $8007412C (his energy), $8009DC00 (a boss's: every 4 frames, as MM6). Not $17 / $23 SE_ENERGY: the rings of a weapon won ($800423BC / $800392B4; issue 96) |
 | $35 | a hit on an enemy, kills too ("enemy_hit") | $14 SE_HIT | $20 | $800937D8 |
 | $36 | explosion | $13 SE_EXPLOSION | $1F | |
 | $37 | beam in | $11 SE_APPEAR | $1D | $800380D0 |

@@ -8,6 +8,7 @@
  *    Without his helmet and as Bass he has the same frames in his own set (mm6_bass.c), Proto Man in his sheet (mm6_proto.c).
  *  - punch: MM3's Hard Knuckle, anims $AA ground, $AB air, $AD ladder: an arm without its hand, which is what flies.
  *  - spin: MM3's Top Spin, anim $A3: four pictures of 3 frames; the second and fourth have lines around him.
+ *  - wet concrete: MM9's $800AF8CC, motion $19 of set $140 (picture 18, the one of his hurt) in colour set 15 ($8027EC98). Issue 96.
  *  MM3's two are of Mega Man alone. The others punch with their open hand, and spin as they did, mirrored, with MM3's lines.
  *
  * MM3's pictures are read from the player's ROM by its own tables: anim -> count, ticks, frame ids ($8000 / $8080); id -> pieces - 1 and
@@ -21,6 +22,7 @@
 #include "mod_runtime.h"
 #include <string.h>
 
+enum { STOPS = 0x80 };                         /* in S[].type: MM2's (player_set_max_speed, 0E:$880D: weapon_fire_dir 3 on the ground = speed 0) */
 enum { STATE = 0x94, POSE_LEFT = 0x97, POSING = 0x98, ADAPTOR = 0x9B };
 static struct { uint8_t type, left; } S[2];    /* by seat: whose pose it is, and $97 as it was last seen */
 NES_MOD_CONSTRUCTOR(keep_wpose) { MM6_KEEP("mm6.wpose", S); }
@@ -41,7 +43,7 @@ static int type_of(int k)
 void mm6_wpose_fired(int k)
 {
     const int seat = mm6_coop_seat() & 1;
-    S[seat].type = (uint8_t)type_of(k); S[seat].left = 0x10;
+    S[seat].type = (uint8_t)(type_of(k) | (k == 6 || k == 7 || (k >= 20 && k <= 22) ? STOPS : 0)); S[seat].left = 0x10;
 }
 /* $97 counts down from $10. It went up with no word from mm6_wpose_fired: MM6 fired a weapon of its own, or the buster (the X button) */
 int mm6_wpose_now(void)
@@ -49,12 +51,13 @@ int mm6_wpose_now(void)
     const int seat = mm6_coop_seat() & 1, left = R(POSE_LEFT);
     if (!R(POSING) || left > S[seat].left) S[seat].type = MM6_WPOSE_NONE;
     S[seat].left = (uint8_t)left;
-    return S[seat].type;
+    return S[seat].type & ~STOPS;
 }
+int mm6_wpose_stops(void) { return mm6_wpose_now() == MM6_WPOSE_THROW && (S[mm6_coop_seat() & 1].type & STOPS); }
 
 /* ---- the pictures ---- */
 static uint8_t s_pic[MM6_WPOSE_COUNT][MM6_BASS_W * MM6_BASS_W];
-static int s_loaded;                           /* 0 not tried, 1 there, -1 no MM9 or MM3 files */
+static int s_loaded;                           /* 0 not tried, 1 there, 2 only MM9's (no MM3), -1 no MM9 files */
 static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, uint8_t *pic)
 {
 #define PRG(b, a) d[(b) * 0x2000 + ((a) & 0x1FFF)]
@@ -81,10 +84,11 @@ static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, u
 static int load(void)
 {
     const uint8_t *d = en_mm3();
-    if (!d || !mm6_bass_pictures(0x140, MM6_WPOSE_FRAMES, s_pic)) return 0;
+    if (!mm6_bass_pictures(0x140, MM6_WPOSE_FRAMES, s_pic)) return -1;
+    if (!d) return 2;
     static const uint8_t punch[3] = {0xAA, 0xAB, 0xAD};
-    for (int i = 0; i < 3; ++i) if (!mm3_picture(d, punch[i], 0, 3, i == 1, s_pic[MM6_WPOSE_PUNCH + i])) return 0;
-    for (int i = 0; i < 4; ++i) if (!mm3_picture(d, 0xA3, i, 7, 1, s_pic[MM6_WPOSE_SPIN + i])) return 0;
+    for (int i = 0; i < 3; ++i) if (!mm3_picture(d, punch[i], 0, 3, i == 1, s_pic[MM6_WPOSE_PUNCH + i])) return 2;
+    for (int i = 0; i < 4; ++i) if (!mm3_picture(d, 0xA3, i, 7, 1, s_pic[MM6_WPOSE_SPIN + i])) return 2;
     /* the lines: the light dots beside him in the second */
     for (int i = 0; i < MM6_BASS_W * MM6_BASS_W; ++i) {
         const int x = i % MM6_BASS_W - MM6_BASS_OX;
@@ -94,18 +98,20 @@ static int load(void)
 }
 const uint8_t *mm6_wpose_picture(int pose)
 {
-    if (!s_loaded) s_loaded = load() ? 1 : -1;
-    return s_loaded == 1 && pose >= 0 && pose < MM6_WPOSE_COUNT ? s_pic[pose] : NULL;
+    if (!s_loaded) s_loaded = load();
+    return s_loaded > 0 && pose >= 0 && pose < (s_loaded == 1 ? MM6_WPOSE_COUNT : MM6_WPOSE_FRAMES) ? s_pic[pose] : NULL;
 }
 
 /* ---- which one ---- */
+int mm6_wpose_stone(void) { return R(0x0371) == MM6_STONE_LINE && R(0x0372) == MM6_STONE && R(0x0373) == MM6_STONE; }
 int mm6_wpose_body(Mm6ProtoBody *b)
 {
     static const uint8_t run[4] = {15, 16, 17, 16};
-    const int type = mm6_wpose_now(), spin = mm6_wpn3_top_phase(), kind = R(STATE);
+    const int type = mm6_wpose_now(), stone = mm6_wpose_stone(), spin = stone ? -1 : mm6_wpn3_top_phase(), kind = R(STATE);
     int pose;
-    if (R(ADAPTOR) || mm6_proto_beaming() || mm6_controls_hurt() || R(0x03A0) != 4 || R(0x03E5) >= 28) return 0;
-    if (spin >= 0) pose = MM6_WPOSE_SPIN + spin;
+    if (R(ADAPTOR) || mm6_proto_beaming() || (mm6_controls_hurt() && !stone) || R(0x03A0) != 4 || R(0x03E5) >= 28) return 0;
+    if (stone) pose = 18;
+    else if (spin >= 0) pose = MM6_WPOSE_SPIN + spin;
     else if (type == MM6_WPOSE_NONE || kind == 3) return 0;    /* (3: the slide) */
     else if (type == MM6_WPOSE_FIST) pose = MM6_WPOSE_PUNCH + (kind == 7 ? 1 : kind == 4 || kind == 5 ? 2 : 0);
     else pose = kind == 7 ? 13 : kind == 4 || kind == 5 ? 14 : kind == 2 ? run[R(0x0510) >> 1 & 3] : 12;

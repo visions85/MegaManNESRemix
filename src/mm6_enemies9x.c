@@ -47,6 +47,7 @@
 #include "mm6_boss5w.h"
 #include "mm6_shop.h"
 #include "mm6_weapons.h"
+#include "mm6_wpose.h"
 #include "mm6_endnes.h"
 #include "mm6_tanks.h"
 #include "mm6_keep.h"
@@ -245,6 +246,19 @@ int mm6_en9x_item(unsigned type)
     case T_ITEM + 7: case T_ITEM + 8: return mm6_shop_loaded() ? 0x1D : -1;
     default: return -1;
     }
+}
+
+/* MM9 stands a placed item (its type's 5th byte is 2; MM10's 5 stays where it is) on the first cell from its place down that is
+ * not air or a ladder ($8009C704, $800A43B4; issue 96). y: ours; returns the item's. */
+static int item_floor(int s, int page, int x, int y, int item)
+{
+    const int h = item == 0 || item == 2 ? 4 : item == 3 ? 6 : 8;   /* (MM6's pickups: from their middle down to their lowest line) */
+    for (int r = y >> 4; r <= 14; ++r) {
+        const int a = mm6x9_cell(s, page, x >> 4, r, NULL, NULL);
+        if (a < 0) break;
+        if (a & 15 && (a & 15) != 2) return r * 16 - h;
+    }
+    return y;
 }
 
 /* ---- the files ------------------------------------------------------------ */
@@ -1311,6 +1325,7 @@ static int build_(int s)
         Mm2Obj *o = &s_st[s].obj[g->nobj++];             /* (an item is drawn by MM6: no kind, no room) */
         o->screen = (uint8_t)page; o->x = (uint8_t)x; o->y = (uint8_t)(y % 224 + 16);
         o->type = item ? (uint8_t)(T_ITEM + id % 256) : k_type[t].type;
+        if (item && w[16 + 12 * ty + 4] == 2) o->y = (uint8_t)item_floor(s, page, o->x, o->y, (int)(id % 256));
         if (item) continue;
         if (kind_of[t] < 0) {
             /* ([E10] the blocks that come and go: 5-9 colours 3, 10-14 colours 4, $800BE038) */
@@ -2092,7 +2107,7 @@ static void ai_hole(Obj *o)
         en_hold(o, o->timer > 8 ? 0 : 1 + (o->timer > 3));
         if (--o->timer) break;
         child(o, px(o->x) - 12, px(o->y), 0, HO_SHOT); child(o, px(o->x) + 12, px(o->y), 0, HO_SHOT | 1);
-        SOUND(0x27); o->phase = HO_SHOOT; o->timer = 8;
+        SFX9(0x3D, 0x23); o->phase = HO_SHOOT; o->timer = 8;   /* (SE_EM_SHOT: $80072D04) */
         break;
     case HO_SHOOT:
         en_hold(o, 1 + (o->timer > 3));
@@ -2107,7 +2122,8 @@ static void ai_hole(Obj *o)
     }
 }
 
-/* Bird: its place sends one in every $C0 frames from the side Mega Man faces. It crosses at $220 on an 8 px wave with an
+/* Bird: its place sends one in every $C0 frames from the side Mega Man faces, while it is no more than 16 px beside MM9's 256 px
+ * (it wakes there and sleeps again 24 px out, $800EA2E4; a wide picture does not wake it sooner: issue 96). It crosses at $220 on an 8 px wave with an
  * egg 10 px below it and lets go when he is within 48 px. The egg falls (gravity $40, at most $700) and breaks on the
  * floor into two chicks and two bits of shell; without its bird it falls too.
  * Bird: vy = the wave's middle (y, 8.8), timer = the wave, aux = frames since the egg left. Egg: aux = the bird's slot. */
@@ -2119,7 +2135,10 @@ static void ai_bard(Obj *o)
     int cam = R(0x57) << 8 | R(0x56);
     if (o->phase == BA_PLACE) {
         W(O_INBOX + o->slot, 0); o->cls = 0; o->hidden = 1; en_hold(o, 0);
+        const int sx = px(o->x) - cam;
+        if (sx < -24 || sx > 280) o->timer = 0;
         if (o->timer) { --o->timer; return; }
+        if (sx < -16 || sx >= 272) return;
         int ahead = (R(O_FLAGS) & 0x40) != 0;
         child(o, cam + (ahead ? 255 : 4), px(o->y), !ahead, BA_BIRD);
         o->timer = 0xC0 - 1;
@@ -2216,6 +2235,30 @@ static int near_body(uint8_t nes, const uint8_t body[3])
     }
     return best;
 }
+/* The body's first colour is black, as the backdrop: its place in the row goes to the commonest colour of the stage where the body
+ * comes (the grass, which was gone in every cell the trunk reached: issue 96), and its black is the backdrop's. 1 = done */
+static int ele_spare(int s, int page, int x, int y, uint8_t body[3])
+{
+    const uint8_t *bg = mm6x9_chr(s), *pal = mm6x9_page_palette(s, page);
+    uint16_t n[64] = {0};
+    int best = 0x0F;
+    if ((body[0] & 0x3F) != 0x0F) return 0;
+    for (int cy = (y - EB_Y) >> 4; cy <= (y - 1) >> 4; ++cy)
+        for (int cx = (x - EB_X) >> 4; cx < 16 * (page + 1); ++cx) {
+            uint8_t tile[4], p;
+            if (cy < 0 || cx < 16 * page || mm6x9_cell(s, page, cx & 15, cy, tile, &p) < 0) continue;
+            for (int i = 0; i < 256; ++i) {
+                const uint8_t *b = bg + tile[(i >> 7) * 2 + (i >> 3 & 1)] * 16;
+                const int yy = i >> 4 & 7, bit = 7 - (i & 7), c = (b[yy] >> bit & 1) | (b[yy + 8] >> bit & 1) << 1;
+                if (c) ++n[pal[p * 4 + c] & 0x3F];
+            }
+        }
+    n[0x0F] = 0;
+    for (int c = 0; c < 64; ++c) if (n[c] > n[best]) best = c;
+    if (!n[best]) return 0;
+    body[0] = (uint8_t)best;
+    return 1;
+}
 /* Body layout f (0-11; -1: the stage again) with MM9's origin at world x, y, into the 16x16 cells right of `left` on
  * page `page`. Its tiles go into the pattern table after the stage's. Drawn again every frame: nothing to remember. */
 static void ele_body(int stage, int page, int x, int y, int f)
@@ -2230,8 +2273,9 @@ static void ele_body(int stage, int page, int x, int y, int f)
     while (row > 0 && !mm6x9_row_free(s, page, row)) --row;
     int kt = 0; while (kt < NTYPE && k_type[kt].type != T_ELE) ++kt;
     if (!set_colours(kt, 2, body)) return;
+    const int spare = ele_spare(s, page, x, y, body);
     if (f >= 0) {
-        static const uint8_t white[3] = {0x20, 0x20, 0x20};
+        const uint8_t white[3] = {spare ? body[0] : 0x20, 0x20, 0x20};
         put_colours(0x0361 + 4 * row, sram()[SR_FLASH] ? white : body);
     }
     for (int cy = (y - EB_Y) >> 4; cy <= (y - 1) >> 4; ++cy)
@@ -2250,7 +2294,7 @@ static void ele_body(int stage, int page, int x, int y, int f)
                             const uint8_t *b = bg + tile[q] * 16;
                             int c = (b[yy] >> (7 - xx) & 1) | (b[yy + 8] >> (7 - xx) & 1) << 1;
                             v = c ? near_body(pal[p * 4 + c], body) : 0;
-                        }
+                        } else if (v == 1 && spare) v = 0;
                         n[yy] |= (uint8_t)((v & 1) << (7 - xx)); n[yy + 8] |= (uint8_t)((v >> 1) << (7 - xx));
                         blank |= (uint8_t)v;
                     }
@@ -2359,7 +2403,7 @@ static void ai_elephant(Obj *o)
         if (o->timer == 8) child(o, px(o->x) + 24, feet(o) - 24, 0, EL_BOOM);
         if (o->timer == 4) child(o, px(o->x), feet(o) - 50, 0, EL_BOOM);
         if (--o->timer) return;
-        W(0x71, 3); m[SR_STATE] = 0; en_reload_room();
+        m[SR_STATE] = 0; en_reload_room();                /* ($71 stays 0: his room is one page between two gates, issue 96) */
         o->x -= 17 * 256; o->y -= 10 * 256;
         o->fate = 1;
         return;
@@ -2389,7 +2433,7 @@ static void ai_elephant(Obj *o)
         break;
     case EL_I1:
         f = 4 + (R(0xF3) >> 2 & 1);
-        MM6_EACH_PLAYER if (en_player_pos(&x, &y), x < cam + ELE_X - 60 && R(0x94) != 3 && R(0x94) != 4) en_push_player(o->stage, 0x100);   /* (3, 4: on a ladder, where MM9 moves him up and down only: issue 46) */
+        MM6_EACH_PLAYER if (en_player_pos(&x, &y), x < cam + ELE_X - 60 && R(0x94) != 4 && R(0x94) != 5) en_push_player(o->stage, 0x100);   /* (4, 5: on a ladder, climbing over its top: MM9 moves him up and down only there; issues 46, 96) */
         if (bx < 0 || cam + ELE_X - bx <= 76) { o->phase = EL_I2; o->timer = 31; }
         break;
     default: if (!--o->timer) { o->phase = EL_A0; o->timer = 9; } break;
@@ -2437,10 +2481,10 @@ static int floor_stun(void)
 }
 /* his room is one page: its two border columns are walls for him and the concrete, the closed door in the left one too */
 static int con_solid(Obj *o, int x, int y) { return (x & 0xFF) < 16 || (x & 0xFF) >= 240 || wall(o, x, y); }
-/* Mega Man in concrete is grey: his colours (sprite row 0) wait in the stage RAM */
+/* Mega Man in concrete is grey (his picture: mm6_wpose.c): his colours (sprite row 0) wait in the stage RAM */
 static void grey(int on)
 {
-    static const uint8_t g[3] = {0x0F, 0x10, 0x00};
+    static const uint8_t g[3] = {MM6_STONE_LINE, MM6_STONE, MM6_STONE};
     uint8_t *m = sram();
     int is = R(0x0371) == g[0] && R(0x0372) == g[1] && R(0x0373) == g[2];
     if (is == on) return;
@@ -2636,11 +2680,6 @@ static void ai_con_shot(Obj *o)
         box(o, 0xD, 4, 14, 10);
         if (++o->timer == 12) o->timer = 0;
         en_hold(o, 13 + (o->timer >= 6));
-        if (touches_player(o, 14, 10) && pl_alive() && !m[SC_HELD] && !R(0xA2)) {
-            m[SC_HELD] = 40; m[SC_STUN] = 0; o->phase = C_HOLD; o->aux = R(0x40);
-            CTRACE("stuck\n");
-            break;                                           /* (this frame's contact does the damage) */
-        }
         int hit = 0, e;
         o->x += o->vx; e = px(o->x) + (o->vx < 0 ? -7 : 7);
         if (o->vx && con_solid(o, e, px(o->y))) { hit = 1; o->x = (int32_t)(o->vx < 0 ? (e & ~15) + 16 + 8 : (e & ~15) - 8) * 256; }
@@ -2678,6 +2717,15 @@ static void ai_con_shot(Obj *o)
         if (o->phase == C_CRACK) { o->phase = C_RUBBLE; o->timer = 4; } else o->fate = 2;
         break;
     }
+}
+/* Wet concrete in the air holds whom it hurts (MM9 reads the hit's own result too, $8001D8A4). MM6 looks for the hit after the shot
+ * has moved: a test of our own before that came too late for all that falls on him from above, which hurt and did not hold (issue 96) */
+void mm6_en9x_hurt(int slot)
+{
+    uint8_t *m = sram();
+    if (en_slot_kind(slot) != T_CONC || R(O_PHASE + slot) != C_AIR || m[SC_HELD] || !pl_alive()) return;
+    m[SC_HELD] = 40; m[SC_STUN] = 0; W(O_PHASE + slot, C_HOLD); W(O_AUX + slot, R(0x40));
+    CTRACE("stuck\n");
 }
 static void ai_concrete(Obj *o)
 {
