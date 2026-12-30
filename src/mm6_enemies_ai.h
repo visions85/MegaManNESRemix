@@ -31,8 +31,8 @@
  *   5 = the small explosion without drop (MM2's death explosion $06, MM3's
  *   anim $71: the kind's own $71 when it has one, else MM6's enemy-death burst
  *   of type $17; harmless), 6 = as 5, but it keeps touching the player for 0
- *   damage with the object's hitbox (MM3 routine $00 with the hitbox kept:
- *   Copipi, Komasaburo's tops).
+ *   damage with the object's hitbox, and shots bounce off it (MM3 routine $00
+ *   with the hitbox kept: Copipi, Komasaburo's tops).
  * - Kinds placed in MM2's secondary ("BG") list that MM2 lets weapons hit
  *   (Anko) keep their hp per list entry when they leave the screen and come
  *   back (MM2's ent_child_hp); the framework does it, until the stage restarts.

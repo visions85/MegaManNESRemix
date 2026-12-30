@@ -2469,6 +2469,19 @@ Measured in the original (fceux) first; the two reports about jumping and shooti
 - `MM6_ENEMY_TRACE=2` logs every object in every frame (place, speed, phase, timer).
 - F7 states made since issues 83 and 84 load; those of 0.99.4 do not (see there).
 
+## Issues 86, 90 and 91: Mega Man 3's Met, junk block and Shadow Blade (2026-12-29)
+- **91, the junk block shut him in** (`junk_contact` in `mm6_enemies.c`, called from the existing hook `mm6.enemy.oneway`, 38:8F96): MM6's handler for solid things pushes
+  him down when the block's centre is above him, into the floor, and there he stayed. MM3 lifts him through it, 8 px a frame (`check_platform_vertical`,
+  `platform_push_y_up`), or puts him aside by 8 px at most. Not as in MM3: on the second block of a stack his head would be in the chute, where MM6 lets him neither walk
+  nor live through a jump; without room above he goes aside. Spark Man pages 16 and 17, Doc Spark pages 21 to 23.
+- **90, nothing hurt the junk block from close by** (same function): the shots' pass comes before the player's, and his contact wrote $20 / $40 over the shot's byte in the
+  inbox (`$056C`). For every weapon, not only the Shadow Blade, and for the other thing that is solid and can be shot (class 9): the Surprise Box. The byte stays now.
+- **90, the Shadow Blade flies on:** its guard (`no_pierce`) held in all of some 280 hits on targets with hp 0 (MM2's enemies and MM6's own), with all three characters, widescreen
+  and two players. What it did fly through: the blasts of Potton's bomb (Copipi) and Komasaburo's tops (fate 6: class 1 with hp $FF, and `hp + 1` wraps to 0). In MM3 they
+  are routine $00, damage 0 in every table: shots bounce off. Class 6 now, for every weapon.
+- **86, the Met's bullets stopped his shots:** MM3's flags $8B hurt him and let shots pass; ours was shootable. `en_unshootable` now. All other parts MM3's enemies throw were compared
+  with `ent_hitbox` in the disassembly: right already.
+
 ## Issue 85: Napalm Man's stage (2026-12-29)
 Six points; the garbled Napalm Man (issue 70) and the demo's bombs flying up (issue 61) were fixed in v0.99.4 already and are right in this build too. The other four:
 - **Yudon ($59)** The cave's first room (screens 16-18) needs 119 sprite tiles, 96 fit, and only a kind placed once in a room shared ids frame by frame.
