@@ -50,7 +50,7 @@
  * [MM9] Version 20 adds one after them (file byte 60): bit 0 Fake Man beaten (the special stage); [MM10] bits 1-3 its special stages' bosses (older files: 0).
  * Save slots: three files, slot 1 the base name (the single save from before slots), slots 2 and 3 with
  * "-2" / "-3" before ".progress". The title's CONTINUE (shown when any slot holds a save) and NEW GAME open
- * mm6_options.c's slot screen: each slot's bosses beaten (of 46) or EMPTY; CONTINUE starts on the newest
+ * mm6_options.c's slot screen: each slot's bosses beaten (of all) or EMPTY; CONTINUE starts on the newest
  * save and skips empty slots, NEW GAME on the first empty slot and asks before overwriting a used one.
  * [PSEL] After the slot MM10's PLAYER SELECT asks who plays (mm6_psel.c); BACK there: the slots again.
  * Headless runs (QA routes) skip both and use slot MM6_SLOT (default 1); MM6_SLOT_SCREEN=1 shows them.
@@ -325,18 +325,25 @@ static int have_save(void)
     for (int n = 1; n <= MM6_SAVE_SLOTS; ++n) if (read_slot(n, b, NULL, NULL)) return 1;
     return 0;
 }
-/* the slot screen's line for slot n: "EMPTY", or the Robot Masters beaten of the 46 (MM6's 8 from the
- * password bytes as 3F:F4E7 reads them, MM1-MM5's 38 from the crossover mask) */
+static uint8_t flip8(uint8_t v) { uint8_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint8_t)((v >> i & 1) << (7 - i)); return r; }
+/* the slot screen's line for slot n: "EMPTY", or the Robot Masters beaten of all there are, counted as the rematch room does
+ * (mm6_hub_total): MM6's 8 (from the password bytes as 3F:F4E7 reads them) and MM1-MM5's 38 (the crossover mask), 8 each of
+ * MM7, MM9 and MM10 where their files are, and Fake Man, Enker, Punk and Ballade once beaten in their special stages (issue 104) */
 static int slot_line(int n, char *out, size_t cap)
 {
     uint8_t b[SAVE_BYTES];
     if (!read_slot(n, b, NULL, NULL)) { snprintf(out, cap, "EMPTY"); return 0; }
     static const uint8_t x[8] = {0, 1, 3, 2, 1, 0, 3, 2}, bit[8] = {1, 1, 1, 1, 2, 2, 2, 2};
-    int count = 0;
+    int count = 0, total = 46;
     for (int i = 0; i < 8; ++i) count += (b[x[i]] & bit[i]) != 0;
     const uint64_t mask = (uint64_t)b[6] | (uint64_t)b[7] << 8 | (uint64_t)b[8] << 16 | (uint64_t)b[9] << 24 | (uint64_t)(b[13] & 0x3F) << 32;
     for (int i = 0; i < 38; ++i) count += (int)(mask >> i & 1);
-    snprintf(out, cap, "%d/46 BOSSES", count);
+    const struct { int first; uint8_t won; } later[3] = {{MM6X_MM7_FIRST, b[387]}, {MM6X_MM9_FIRST, flip8(b[45] | b[49] | b[52])}, {MM6X_MM10_FIRST, b[111]}};
+    for (int g = 0; g < 3; ++g)
+        for (int i = 0; i < 8; ++i) if (mm6_crossover_stage_ready(later[g].first + i)) { ++total; count += later[g].won >> i & 1; }
+    for (int i = 0; i < 4; ++i)                                             /* (b[55]: bit 0 Fake Man, 1-3 MM10's) */
+        if (b[55] >> i & 1 && mm6_crossover_stage_ready(i ? MM6X_SPEC10_FIRST + i - 1 : MM6X_SPEC9)) { ++total; ++count; }
+    snprintf(out, cap, "%d/%d BOSSES", count, total);
     return 1;
 }
 /* [PSEL] Mega Man, and who was bought in the shop or has played in any slot (user, 2026-12-23); kept in the settings, so a
@@ -375,7 +382,6 @@ int mm6_save_newest(void)
         if (read_slot(n, b, NULL, NULL) && slot_mtime(slot_path(n)) > newest) { newest = slot_mtime(slot_path(n)); slot = n; }
     return slot;
 }
-static uint8_t flip8(uint8_t v) { uint8_t r = 0; for (int i = 0; i < 8; ++i) r |= (uint8_t)((v >> i & 1) << (7 - i)); return r; }
 static void write_save(void)
 {
     const char *p = s_room.on ? NULL : path();

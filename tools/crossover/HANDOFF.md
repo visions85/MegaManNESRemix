@@ -2612,3 +2612,11 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
 - **Not reproduced:** Sheep Man's belt that stops after three uses (ten runs); Ring Man's bridges "that do not move past the checkpoint" (screens 7, 14, 15, 16, 19, from the checkpoint too: as MM4 itself, which does not carry him
   either). Ask for the version and the place.
 - MM7's shaft (screens 18-22) is pixel for pixel as in 0.99.6 after the changes to the tall rooms (46 pictures, with scrolling).
+
+## Issue 53 again, and the save screen's boss count (2026-12-30)
+- **53, the sky went black for a frame when L / R changed the weapon** (`equip` in `mm6_host.c`): it writes the buster's and the weapon's colour packets itself, so `mm6.enemy.backdrop` (the end of MM6's own packet
+  loader) never saw them, and sprite colour 0 came out black. Now the stage's backdrop goes in, as in `mm6_controls_restore_palette`. It was every change to the Mega Buster or one of MM6's own weapons; the crossover weapons put
+  it right themselves (`apply_palette`). **Whoever writes a whole packet to `$0360` during play has to ask `mm6_enemies_backdrop()`.**
+  Seen, with the build before beside it: Air, Dive and Ring Man, Proto Man, Bass, player 1 of two. Not run: the weapon wheel (the same `equip`).
+- **The save screen counts every game's bosses** (`slot_line` in `mm6_save.c`; issue 104, a suggestion): it said "of 46" and left out MM7, MM9 and MM10. The same rule as the rematch room (`mm6_hub_total`): 70 with all
+  files, 54 with MM7's alone, and Fake Man, Enker, Punk and Ballade are added once beaten. The save file is unchanged. MM7's and MM10's wins are every character's, as on the select's pages.

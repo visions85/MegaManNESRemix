@@ -195,6 +195,7 @@ static int equip(int next,int cancel) {
     }
     if(current>9)mm6_weapons_leave();
     P(0x699,native);
+    const int c=mm6_enemies_backdrop();if(c>=0)colors[16]=(uint8_t)c;   /* (the packet's is black: a sky went dark for a frame, issue 53) */
     for(int i=0;i<32;i++)P(0x360+i,colors[i]);
     P(0xae,native?weapon_palette:base_palette);P(0x46,R(0x46)+1);
     if(next>9)mm6_weapons_equip(next,cancel);
