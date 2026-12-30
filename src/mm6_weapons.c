@@ -39,6 +39,7 @@
 #include "mm6_stats.h"
 #include "mm6_weak.h"
 #include "mm6_weapons_ai.h"
+#include "mm6_wpose.h"
 #include "mm6_bosses.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -866,6 +867,7 @@ static int on_fire(uint16_t addr)
         if ((hid >> s & 1) && !R(O_TYPE + s) && R(S_KIND + s - 1) && (f_mask >> s & 1)) W(O_TYPE + s, CARRIER);
     if (fired) {                                                /* 38:8615 + E55D */
         mm6_stats_fired(k);
+        mm6_wpose_fired(k);
         wpn_can_shoot();
         W(0x97, 0x10); W(0x98, 0x18); W(0x9E, 0);
         if (R(0x96) < 0x80) player_frameset(R(0x96));

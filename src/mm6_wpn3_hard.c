@@ -6,8 +6,9 @@
  *   and facing are put back and his x ($EB/$ED) and y speeds zeroed (from
  *   fire() and the fist's AI; the fist counts the frames, or fire() once it
  *   is gone). His y speed comes back on the last frame, so a jump goes on as
- *   in MM3. The pose is MM6's own shooting pose (16 frames, like MM3's punch
- *   pose, whose frames are MM3 player sprites).
+ *   in MM3. In the air his y speed is held at a fraction, not at 0: MM6 takes
+ *   0 for standing, and showed him so in mid-air (issue 95). The pose is
+ *   MM3's punch, for the 16 frames of MM6's shooting pose (mm6_wpose.c).
  * - Fist: launch anim $AC ($AE from a ladder) for 8 frames (MM3 waits for the
  *   anim tick, which init starts at 1, to wrap at 9), the opening $71 for 12
  *   frames (MM3 switches at its frame 4, 3 frames each), then the flying fist
@@ -61,7 +62,11 @@ static void hold(int tick)
     W(P_FLAGS, (R(P_FLAGS) & ~0x40) | (R(W_CHARGE) & 0x40));
     W(0xEB, 0); W(0xED, 0);                       /* x speed: 8B0F sets it, then calls 856A, then moves */
     if (tick && n == 1) { W(P_VYSUB, R(W_MISC + 4)); W(P_VY, R(W_MISC + 5)); }
-    else { W(P_VYSUB, 0); W(P_VY, 0); }
+    else {
+        const int air = R(0x94) == 7;
+        W(P_VYSUB, air); W(P_VY, 0);
+        if (air) W(P_YSUB, 0x80);                 /* (MM6 adds its gravity, a quarter, before he is drawn: the same pixel) */
+    }
     if (tick) W(W_TIMER, n - 1);
 }
 
@@ -72,7 +77,7 @@ static int fire(int k)
     if (wpn_energy(k) < 0 || !wpn_can_shoot() || wpn_count(k, -1) > 0) return 0;
     int x, y, face = wpn_player_right();
     wpn_player_pos(&x, &y);
-    int ladder = !wpn_foe() && R(0x94) == 3;      /* [B1b] */
+    int ladder = !wpn_foe() && (R(0x94) == 4 || R(0x94) == 5);      /* [B1b] */
     int s = wpn_spawn(k, ladder ? K_LADDER : K_LAUNCH, x + (face ? 15 : -16), y, face, 0xE2, wpn_hitbox(8, 8), 1, 7);
     if (s < 0) return 0;
     wpn_use(k, 2);

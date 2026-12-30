@@ -2,6 +2,7 @@
  * [PM] In the Remix Proto Man is always there: PLAYER SELECT chooses him (mm6_psel.c, mm6_char.c,
  * mm6_select.c), so solo play follows mm6_char_proto() and Select no longer swaps during a stage. */
 #include "mm6_adapt.h"
+#include "mm6_wpose.h"
 #include "mm6_wget.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"
@@ -268,6 +269,7 @@ static void body_of(Mm6ProtoBody *b) {
     if(!mm6_coop_enabled() && mm6_bass_selected()){mm6_bass_body(b);return;}   /* [BASS] */
     if(!S.teleport && mm6_adapt_body(b))return;   /* [S.ADAPT] */
     if(!S.teleport && mm6_hair_body(b))return;   /* [HAIR] */
+    if(!S.teleport && !mm6_proto_selected() && !mm6_coop_teleport(mm6_coop_seat()) && mm6_wpose_body(b))return;   /* [WPOSE] */
     memset(b,0,sizeof *b);
     b->active=(uint8_t)((mm6_proto_selected() || S.teleport) && R(0x3a0)==4 && R(0x3e5)<28);
     b->x=(uint8_t)(R(0x486)-R(0xf7));b->y=(uint8_t)(R(0x4cb)-R(0xf9));
@@ -281,20 +283,23 @@ static void body_of(Mm6ProtoBody *b) {
     }
     int kind=R(0x94),phase=(R(0x510)/2)&3,firing=R(0x98)!=0 || R(0x9d)!=0;
     static const int run[]={0,1,2,1};
+    const int open=R(0x98) && mm6_wpose_now()!=MM6_WPOSE_NONE;      /* [WPOSE] his open hand (the fist's punch is Mega Man's alone) */
     if(S.teleport) {b->pose=CYC_PROTO_TELEPORT;b->y-=(S.teleport<=16?S.teleport-1:32-S.teleport)*16;}
     else if(mm6_controls_hurt())b->pose=CYC_PROTO_HURT;
     else if(kind==3)b->pose=CYC_PROTO_SLIDE;
     else if(kind==4 || kind==5) {
-        b->pose=firing?CYC_PROTO_LADDER_FIRE0:kind==5?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;
+        b->pose=open?CYC_PROTO_LADDER_FIRE1:firing?CYC_PROTO_LADDER_FIRE0:kind==5?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;
         if(!firing)b->right=(uint8_t)(phase&1);
     }
     else if(kind==7) {
-        b->pose=firing?CYC_PROTO_JUMP_FIRE:shield_up()?CYC_PROTO_JUMP_GUARD:CYC_PROTO_JUMP_OPEN;
+        b->pose=open?CYC_PROTO_THROW_JUMP:firing?CYC_PROTO_JUMP_FIRE:shield_up()?CYC_PROTO_JUMP_GUARD:CYC_PROTO_JUMP_OPEN;
         if(b->pose==CYC_PROTO_JUMP_GUARD)b->y+=b->flipped?-8:8;   /* the atlas has this one 8 px higher than the other two: he dropped when he fired */
+        if(b->pose==CYC_PROTO_THROW_JUMP)b->y+=b->flipped?-6:6;    /* (and this one 6) */
     }
+    else if(kind==2 && open){b->pose=(uint8_t)(CYC_PROTO_THROW_RUN0+run[phase]);b->y+=b->flipped?-1:1;}   /* (these 1) */
     else if(kind==2)b->pose=(uint8_t)((firing?CYC_PROTO_FIRE_RUN0:CYC_PROTO_RUN0)+run[phase]);
     else if(kind==1)b->pose=(uint8_t)(CYC_PROTO_STEP0+(phase&1));
-    else b->pose=(uint8_t)(firing?CYC_PROTO_FIRE_IDLE0:CYC_PROTO_IDLE0+((cyc_ring_frame>>3)&3));
+    else b->pose=(uint8_t)(open?CYC_PROTO_THROW_IDLE:firing?CYC_PROTO_FIRE_IDLE0:CYC_PROTO_IDLE0+((cyc_ring_frame>>3)&3));
     /* Adapter armor and animation remain native. The compositor replaces
      * only the helmet/scarf; unknown base entry/effect poses stay native. */
     if(!S.teleport) {
@@ -307,6 +312,7 @@ static void body_of(Mm6ProtoBody *b) {
 void mm6_proto_body(Mm6ProtoBody *b) {
     int dx,dy;
     body_of(b);
+    mm6_wpose_swirl(b);
     if(mm6_wget_demo_shift(&dx,&dy)){b->x+=dx;b->y+=dy;}   /* a weapon-get demo over another game's look */
 }
 void mm6_proto_power(void) {if(!s_on)mm6_proto_set(1,s_mode,0);memset(s_players,0,sizeof s_players);for(int i=0;i<2;i++){s_players[i].selected=(uint8_t)s_start;s_players[i].native_animation=255;}mm6_view_power();}

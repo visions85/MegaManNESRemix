@@ -2521,6 +2521,22 @@ build and is gone in the new one, except the next room's colours after the barri
 - **F7 states: the cartridge image changed (stage data of Gemini Man and Doc Gemini), so older ones do not load, in any stage.**
 - Tried as Mega Man; the barrier also as Proto Man, as Bass in widescreen, and with two players. Magnet Man's Proto Man fight (same code) runs exactly as before.
 
+## Issues 87, 89 and 95: the weapons' own poses (2026-12-29)
+MM6 has one picture for every weapon, the buster arm. `src/mm6_wpose.c` has the others' poses, drawn over his sprite as the no-helmet look is (`who` 6, `MM6_BODY_POSE`). No new hook, no
+ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (tried with one of v0.99.5).
+- **89, throws (an open hand)**, from each game's fire code: MM1 Rolling Cutter, Super Arm, Hyper Bomb; MM2 Metal Blade, Time Stopper, Items 1-3; MM3 Shadow Blade; MM4 Rain Flush, Pharaoh Shot,
+  Balloon; MM10 Rebound Striker, Screw Crusher, Ballade Cracker. The others only shoot there too (MM9: none throws; MM5: none by its notes, its code was not read for this). The pictures of MM2-MM4 are dot for dot frames 12-14 of MM9's
+  set `$140`, so they are read from there, with its running ones (15-17; MM1-4 show the standing one on his run). No helmet: the same frames of `$141`; Bass: of `$143`; Proto Man: his sheet's.
+- **95, Hard Knuckle:** the 16 frames he hangs in the air had his y speed at 0, which is "standing" for MM6 (`$94` went 7 -> 2 -> 0). It is held at 1/256 now, and he stays in the air. His punch is
+  MM3's (anims `$AA` `$AB` `$AD`), from the player's MM3. The fist's ladder picture never showed: the test was for the slide's state.
+- **87, Top Spin:** MM3's anim `$A3`, with its lines.
+- **The punch and the spin exist for Mega Man with his helmet only.** The other three punch with their open hand, and spin mirrored as before, with MM3's lines around them.
+- Whose pose it is: `mm6_wpose_fired` (from `on_fire`), by seat, in the save states as `mm6.wpose`. It ends with `$98`, or when `$97` goes up without it (MM6's own shot, the X button's buster).
+- Seen (the old build beside it for Mega Man's Metal Blade, Shadow Blade, Hard Knuckle and Top Spin): in the air, standing, running and on a ladder as Mega Man, no helmet, Proto Man and Bass; every other weapon above as
+  Mega Man (the Super Arm with a block of Elec Man's room); two players; Gravity Man's reversed gravity; widescreen; the weapon-get demos of Metal Blade and Hard Knuckle (Top Spin's shows him standing, as before: it only presses B on the ground); save states in the middle of a pose. **Not tried:** the X button's
+  buster right after a throw (headless runs cannot press it; MM6's own shot right after one was, by changing the weapon).
+- Not done: MM1's carrying pose while the Super Arm holds a block; Rockman 7 FC's poses for Wild Coil, Junk Shield, Scorch Wheel and Slash Claw.
+
 ## Issues 94 and 97: Air Man's stage, every game's colours, the CONTINUE screen's song (2026-12-29)
 - **94, Lightning Lords out of step in widescreen** (`mm6_enemies_air.c`): they come into play up to 85 px early there and set off at once. `kaminari_waits`: a cloud stands where it
   starts until it is where 4:3 lets it in. Same frames as 4:3 now (3211, 3434, 3484, 3668 in the test run).

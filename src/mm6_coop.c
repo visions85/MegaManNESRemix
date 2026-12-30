@@ -3,6 +3,7 @@
 #include "mm6_water.h"
 #include "mm6_set4.h"
 #include "mm6_proto.h"
+#include "mm6_wpose.h"
 #include "mm6_charge.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
@@ -1154,7 +1155,7 @@ static int valid(const uint8_t *in,int len){
     for(int i=0;i<23;i++)if(p.damage_owner[i]>2 || p.riders[i]>3 || ((i<8 || i>=22) && p.riders[i]))return 0;
     const Picture *pictures[2]={&p.build,&p.frame};
     for(int k=0;k<2;k++){
-        const Picture *q=pictures[k];if(q->valid>1 || q->seat>1 || q->count>PART_CAP || q->body.pose>=CYC_PROTO_POSE_COUNT || q->body.active>2 || q->body.form>2 || q->body.native_palette>1 || (q->body.active==2 && !q->body.form))return 0;
+        const Picture *q=pictures[k];if(q->valid>1 || q->seat>1 || q->count>PART_CAP || q->body.pose>=(q->body.who==MM6_BODY_POSE?MM6_WPOSE_COUNT:CYC_PROTO_POSE_COUNT) || q->body.active>2 || q->body.form>2 || q->body.native_palette>(1|MM6_BODY_SWIRL) || (q->body.active==2 && !q->body.form))return 0;
         for(int j=0;j<q->count;j++){const Part *part=&q->parts[j];if(part->owner>7)return 0;for(int n=0;n<4;n++)if(part->colors[n]>63)return 0;for(int n=0;n<64;n++)if(part->pixels[n]>3)return 0;}
     }
     return 1;

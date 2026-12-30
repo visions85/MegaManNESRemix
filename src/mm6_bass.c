@@ -26,6 +26,7 @@
 #include "mm6_stats.h"
 #include "mm6_weapons.h"
 #include "mm6_weapons_ai.h"
+#include "mm6_wpose.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
 #include "cyc_render.h"
@@ -122,6 +123,7 @@ static int load(void)
     }
     return 1;
 }
+int mm6_bass_pictures(unsigned set, int frames, uint8_t (*pic)[MM6_BASS_W * MM6_BASS_W]) { return pictures(set, frames, pic); }
 int mm6_bass_ready(void) { if (s_loaded != 1) s_loaded = load() ? 1 : -1; return s_loaded == 1; }
 int mm6_bass_jump_frame(void) { return mm6_shop_motion_frame(SET_BASS, 3, 0); }
 const uint8_t *mm6_bass_picture(int frame) { return mm6_bass_ready() && frame >= 0 && frame < MM6_BASS_FRAMES ? s_pic[frame] : NULL; }
@@ -291,6 +293,9 @@ int mm6_bass_guest(void) { return mm6_proto_selected() || mm6_bass_selected(); }
 
 /* ---- which picture ------------------------------------------------------------------------------ */
 static int right(void) { return (R(0x3B7) & 0x40) != 0; }
+/* [WPOSE] both sets: motions 21-24 are 10-13 (stand, run, air, ladder) with an open hand */
+static int thrown(void) { return mm6_wpose_now() != MM6_WPOSE_NONE ? 11 : 0; }
+static int running(int m) { return m == 2 || m == 11 || m == 22; }
 static int buster(void) { return !R(0x699) || mm6_controls_buster_held(); }
 static int motion(void)
 {
@@ -300,6 +305,7 @@ static int motion(void)
     if (S.fly == F_FLY) return fire ? 48 : 47;
     if (mm6_shop_rescued()) return 47;
     if (mm6_controls_hurt()) return 8;
+    if (fire && thrown() && kind != 3) return kind == 4 || kind == 5 ? 24 : kind == 7 ? 23 : kind == 2 ? 22 : 21;
     switch (kind) {
     case 3: return 7;
     case 4: return fire ? ladder[aim] : 5;
@@ -460,16 +466,16 @@ const uint8_t *mm6_hair_picture(int frame)
 static struct { uint8_t motion; uint16_t tick; } H;       /* presentation only */
 static int hair_motion(void)
 {
-    const int fire = R(0x98) != 0 || R(0x9D) != 0;
+    const int fire = R(0x98) != 0 || R(0x9D) != 0, open = thrown();
     if (mm6_controls_hurt()) return 8;
     switch (R(0x94)) {
     case 3: return 7;
-    case 4: return fire ? 13 : 5;
-    case 5: return fire ? 13 : 6;
-    case 7: return fire ? 12 : 3;
-    case 2: return fire ? 11 : 2;
-    case 1: return fire ? 10 : 1;
-    default: return fire ? 10 : 0;
+    case 4: return fire ? 13 + open : 5;
+    case 5: return fire ? 13 + open : 6;
+    case 7: return fire ? 12 + open : 3;
+    case 2: return fire ? 11 + open : 2;
+    case 1: return fire ? 10 + open : 1;
+    default: return fire ? 10 + open : 0;
     }
 }
 int mm6_hair_body(Mm6ProtoBody *b)
@@ -499,7 +505,7 @@ static int filling(void)
 }
 static void hair_end(void)
 {
-    const int m = hair_motion(), run = (m == 2 || m == 11) && (H.motion == 2 || H.motion == 11);
+    const int m = hair_motion(), run = running(m) && running(H.motion);
     if (m == H.motion || run) ++H.tick; else H.tick = 0;
     H.motion = (uint8_t)m;
 }
@@ -508,7 +514,7 @@ void mm6_bass_end(void)
     if (filling()) return;
     if (!cyc_mod_isolated() && mm6_hair_on()) hair_end();
     if (cyc_mod_isolated() || !mm6_bass_selected()) return;
-    const int m = motion(), run = (m == 2 || m == 11) && (S.motion == 2 || S.motion == 11);
+    const int m = motion(), run = running(m) && running(S.motion);
     if (m == S.motion || run) ++S.tick; else S.tick = 0;
     S.motion = (uint8_t)m;
     if (R(0x3A0) != 4) S.treble = S.fly = 0;    /* dead, warping, the next stage */

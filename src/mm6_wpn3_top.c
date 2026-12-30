@@ -22,10 +22,11 @@
  * - The spin ends when the recoil runs out (MM3: state 0, then airborne with
  *   anim $07), on landing or any other player state, when hurt, or when
  *   fire() was not called on the previous frame (menu, scenes).
- * - Look: MM3's 24 spin tiles don't fit $71-$7F, so it uses MM6's own jump
- *   frame, mirrored every 3 frames (MM3's anim $A3: 4 frames of 3), which
- *   reads as a spin. His real facing is kept in W_TIMER and put back at the
- *   end; left / right held while spinning (not in the recoil) turns it.
+ * - Look: MM3's anim $A3, 4 frames of 3, drawn over MM6's sprite
+ *   (mm6_wpose.c, issue 87). Under it MM6's own jump frame is mirrored every
+ *   3 frames: what Proto Man, Bass and the look without a helmet show, with
+ *   MM3's lines. His real facing is kept in W_TIMER and put back at the end;
+ *   left / right held while spinning (not in the recoil) turns it.
  * RAM: W_MISC [0] spinning, [1] recoil timer, [2] last $F3 (frame counter),
  * [3] spin frame counter, [4-6] recoil x (page, px, sub); W_CHARGE = slot hit
  * last frame | $80; W_TIMER = real facing ($40 = right). */
@@ -33,6 +34,7 @@
 #include "mm6_coop.h"
 #include "mm6_stats.h"
 #include "mm6_proto.h"
+#include "mm6_wpose.h"
 
 enum { O_TYPE = 0x03A0, O_FLAGS = 0x03B7, O_XPAGE = 0x046F, O_X = 0x0486, O_XSUB = 0x049D, O_Y = 0x04CB,
        O_HP = 0x03E5, O_INBOX = 0x056C, O_CLASS = 0x0583, O_HITBOX = 0x059A };
@@ -118,6 +120,9 @@ static int fire(int k)
     W(O_FLAGS, (R(O_FLAGS) & ~0x40) | ((R(W_TIMER) ^ (n / 3 & 1 ? 0x40 : 0)) & 0x40));
     return 0;
 }
+
+int mm6_wpn3_top_phase(void) { return wpn_sel_k() == 13 && R(M_ON) && R(0x94) == 7 ? (R(M_CNT) + 11) % 12 / 3 : -1; }   /* (M_CNT is the next one) */
+int mm6_wpn3_top_right(void) { return (R(W_TIMER) & 0x40) != 0; }
 
 static const WpnDef k_def = {fire, NULL, 1};
 const WpnDef *mm6_wpn3_top(void) { return &k_def; }

@@ -7,6 +7,7 @@
 #include "mm6_options.h"
 #include "mm6_proto.h"
 #include "mm6_bass.h"
+#include "mm6_wpose.h"
 #include "mm6_char.h"
 #include "cyc_ring.h"
 #include "mm6_coop.h"
@@ -184,17 +185,18 @@ static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
 static int inked(const Mm6ProtoBody *b){return b->palette[1]==0 && b->palette[2]==15 && b->palette[3]==15;}
 static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
     if(b->who==MM6_BODY_ADAPT)return inked(b) || (b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)?cyc_render_color_value(15):mm6_adapt_color(index);
-    if(b->who!=MM6_BODY_HAIR && inked(b))return cyc_render_color_value(index==1?0:15);
+    const int own=b->who==MM6_BODY_HAIR || b->who==MM6_BODY_POSE;   /* in MM6's colours, live */
+    if(!own && inked(b))return cyc_render_color_value(index==1?0:15);
     if(b->who==MM6_CHAR_BASS)return bass_color(index,b);
-    if(b->who==MM6_BODY_HAIR)return cyc_render_color_value(index==MM6_HAIR_BLUE?(b->palette[1]==15?b->palette[3]==15?15:0x11:b->palette[1]):index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
+    if(own)return cyc_render_color_value(index==MM6_HAIR_BLUE?(b->palette[1]==15?b->palette[3]==15?15:0x11:b->palette[1]):index==6?0x30:index==7?b->palette[7]:b->palette[index<4?index:1]);   /* [HAIR] MM6's colours */
     const CycProtoAtlas *atlas=mm6_proto_atlas();uint32_t c=atlas->colors[index-1];
     unsigned red=(c>>16)&255,green=(c>>8)&255,blue=c&255;
-    if(!b->native_palette && !b->weapon && b->charge>=0x24 && mm6_proto_selected()) {
+    if(!(b->native_palette&1) && !b->weapon && b->charge>=0x24 && mm6_proto_selected()) {
         /* [PM] charged: his own colours, flashing light every other 2 frames (MM6's charge palette is
          * Mega Man's blue) */
         if((cyc_ring_frame&2) && red+green+blue>96)c=0xff000000u|((red+255)/2)<<16|((green+255)/2)<<8|((blue+255)/2);
     }
-    else if(b->native_palette || b->weapon || b->charge>=0x24) {
+    else if((b->native_palette&1) || b->weapon || b->charge>=0x24) {
         if(!red && !green && !blue)c=cyc_render_color_value(b->palette[1]);
         else if(red==green && green==blue && red>32 && red<240)c=cyc_render_color_value(b->palette[2]);
         else if(red>64 && red>green+blue)c=cyc_render_color_value(b->palette[3]);
@@ -213,7 +215,7 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {                  /* the
 static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,uint64_t behind) {
     const uint8_t *pixels;int w,h,stride,ox,top;
     if(b->who==MM6_BODY_RIDE){pixels=mm6_ski5_picture(b->pose);if(!pixels)return;w=h=stride=64;ox=32;top=-40;}
-    else if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR || b->who==MM6_BODY_ADAPT){pixels=b->who==MM6_BODY_ADAPT?mm6_adapt_picture(b->pose):b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
+    else if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR || b->who==MM6_BODY_ADAPT || b->who==MM6_BODY_POSE){pixels=b->who==MM6_BODY_POSE?mm6_wpose_picture(b->pose):b->who==MM6_BODY_ADAPT?mm6_adapt_picture(b->pose):b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
     else{
         const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
         const CycProtoPose *p=&atlas->poses[b->pose];pixels=p->pixels;w=p->width;h=p->height;stride=32;ox=p->origin_x;top=p->top_y;
@@ -227,6 +229,11 @@ static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,uint64_t b
         int at=py*W+origin+px;if(s_claimed[at])continue;s_claimed[at]=1;
         const int cell=((px-b->x+32)>>3)|((py-b->y+32)>>3)*8,in=px>=b->x-32 && px<b->x+32 && py>=b->y-32 && py<b->y+32;
         if(!s_opaque[at] || !(b->behind || (in && (behind>>cell&1)) || (!cyc_mod_peek(0x58) && mm6x9_front(mm6_sprites_camera((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56))+px-4,py-4))))out[at]=color(index,b);
+    }
+    if(b->native_palette&MM6_BODY_SWIRL){                                 /* [WPOSE] Top Spin's lines, behind him */
+        Mm6ProtoBody lines=*b;lines.who=MM6_BODY_POSE;lines.pose=MM6_WPOSE_SWIRL;lines.native_palette=0;
+        if(!b->who && b->pose==CYC_PROTO_JUMP_GUARD)lines.y-=b->flipped?-8:8;   /* (moved for that picture: mm6_proto.c) */
+        body(out,W,origin,&lines,behind);
     }
 }
 void mm6_view_dot(uint32_t *out,int W,int origin,int x,int y,uint32_t c){   /* [BASS] */
@@ -640,7 +647,7 @@ static int valid(const uint8_t *in,int len) {
     for(int i=0;i<2;i++) {
         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
         const Mm6ProtoBody *b=&p[i].body;
-        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE) || b->pose>=(b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>1 || (b->active==2 && !b->form))return 0;
+        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE && b->who!=MM6_BODY_POSE) || b->pose>=(b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who==MM6_BODY_POSE?MM6_WPOSE_COUNT:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>(1|MM6_BODY_SWIRL) || (b->active==2 && !b->form))return 0;
         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
     }
