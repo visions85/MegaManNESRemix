@@ -34,6 +34,7 @@ void mm6_select_show_game(int g);
 unsigned char mm6_select_nes_color(int r, int g, int b);
 /* the NES code that shows one of MM9's or MM10's colours: 5 bits each of red, green, blue, then a 0 bit */
 unsigned char mm6_select_mm9_color(unsigned v);
+unsigned char mm6_select_mm10_look(unsigned v);    /* the same for the portraits of MM10's select page */
 unsigned mm6_select_nes_rgb(int c);               /* the RGB that uses */
 /* JSON fields (no braces) for the TCP command. */
 int mm6_select_json(char *out, unsigned long cap);

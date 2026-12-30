@@ -278,31 +278,45 @@ uint8_t mm6_select_nes_color(int r, int g, int b)
     }
     return at;
 }
-/* MM9 and MM10 draw with one NES palette, an old emulator's, whose hues are about half a step off the renderer's (hw_palette.c): $28 is
- * sand there and lime here, $22 sky blue and violet. So k tells the code a colour was drawn as and `shown` the code that looks like it
- * here: the nearest in CIELAB, but colours that meet in one palette stay apart ($05, $06 (at $05), $11, $12, $16, $17, $1C, $2C by hand) */
-uint8_t mm6_select_mm9_color(unsigned v)
+/* MM9 and MM10 draw with one NES palette, an old emulator's, which is not the renderer's (hw_palette.c): $28 is gold there and olive
+ * here, $22 sky blue and violet. So k tells the code a colour was drawn as and `shown` the code that looks like it here: by CIEDE2000
+ * over the colours that meet in the two games' palettes; $05 and $06 (at $05), $18, $22 and $38 by eye. (Fitted anew when the renderer's
+ * hues were put right, issue 94.) */
+static int drawn_as(unsigned v)                          /* the code (0-63) a colour of their files was drawn as */
 {
     static const uint16_t k[64] = {
     0x739C, 0x20E2, 0x002A, 0x4026, 0x881C, 0xA804, 0xA000, 0x7840, 0x4140, 0x0200, 0x0280, 0x01C4, 0x19D6, 0x0000, 0x0000, 0x0000,
     0xBDEE, 0x03BA, 0x21FA, 0x803C, 0xB82E, 0xE016, 0xD940, 0xCA42, 0x8B80, 0x0480, 0x0540, 0x048E, 0x0422, 0x0000, 0x0000, 0x0000,
     0xFFFE, 0x3DFE, 0x5CBE, 0xA47E, 0xF3FE, 0xFBAC, 0xFB98, 0xFCCE, 0xF5CE, 0x8684, 0x4ED2, 0x5FE6, 0x0776, 0x0000, 0x0000, 0x0000,
     0xFFFE, 0xAF3E, 0xC6BE, 0xD67E, 0xFE3E, 0xFE36, 0xFDEC, 0xFEEA, 0xFF28, 0xE7E8, 0xAFAE, 0xB7F2, 0x9FFC, 0x0000, 0x0000, 0x0000};
+    static uint8_t known[0x10000];                           /* the answer + 1: loading asks a million times */
+    if (v < 0x10000 && known[v]) return known[v] - 1;
+    int best = 0x0F, e = 1 << 30;                            /* a few colours (FF73EE, 9C0000...) are none of them: the nearest one's */
+    for (int c = 0; c < 64; ++c) {
+        const int r = (int)(v >> 11) - (k[c] >> 11), g = (int)(v >> 6 & 31) - (k[c] >> 6 & 31), b = (int)(v >> 1 & 31) - (k[c] >> 1 & 31);
+        if (r * r + g * g + b * b < e) { e = r * r + g * g + b * b; best = c; }
+    }
+    if (v < 0x10000) known[v] = (uint8_t)(best + 1);
+    return best;
+}
+uint8_t mm6_select_mm9_color(unsigned v)
+{
+    static const uint8_t shown[64] = {
+    0x00, 0x01, 0x01, 0x03, 0x04, 0x05, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x0F, 0x0F, 0x0F,
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x0F, 0x0F, 0x0F,
+    0x20, 0x21, 0x21, 0x22, 0x24, 0x25, 0x26, 0x27, 0x27, 0x29, 0x2A, 0x2B, 0x2C, 0x0F, 0x0F, 0x0F,
+    0x20, 0x31, 0x32, 0x32, 0x34, 0x35, 0x36, 0x37, 0x37, 0x39, 0x3B, 0x3B, 0x3C, 0x0F, 0x0F, 0x0F};
+    return v & 1 ? (uint8_t)(v >> 1 & 63) : shown[drawn_as(v)];   /* bit 0: [MM7] an NES colour as it is (mm6_stage7.h; it is always 0 in MM9's and MM10's) */
+}
+/* [MM10] the select page keeps the look it had until 0.99.5 (the user's choice, 2026-12-29): the code of a colour then */
+uint8_t mm6_select_mm10_look(unsigned v)
+{
     static const uint8_t shown[64] = {
     0x00, 0x01, 0x01, 0x03, 0x04, 0x05, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x0F, 0x0F, 0x0F,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x0F, 0x0F, 0x0F,
     0x20, 0x2C, 0x21, 0x22, 0x23, 0x25, 0x26, 0x26, 0x27, 0x28, 0x2A, 0x2B, 0x2C, 0x0F, 0x0F, 0x0F,
     0x20, 0x3C, 0x31, 0x32, 0x33, 0x35, 0x36, 0x36, 0x37, 0x38, 0x3B, 0x3B, 0x3B, 0x0F, 0x0F, 0x0F};
-    static uint8_t known[0x10000];                           /* the answer + 1: loading asks a million times */
-    if (v & 1) return (uint8_t)(v >> 1 & 63);                /* [MM7] an NES colour as it is (mm6_stage7.h; bit 0 is always 0 in MM9's and MM10's) */
-    if (v < 0x10000 && known[v]) return (uint8_t)(known[v] - 1);
-    int best = 0x0F, e = 1 << 30;                            /* a few colours (FF73EE, 9C0000...) are none of them: the nearest one's */
-    for (int c = 0; c < 64; ++c) {
-        const int r = (int)(v >> 11) - (k[c] >> 11), g = (int)(v >> 6 & 31) - (k[c] >> 6 & 31), b = (int)(v >> 1 & 31) - (k[c] >> 1 & 31);
-        if (r * r + g * g + b * b < e) { e = r * r + g * g + b * b; best = shown[c]; }
-    }
-    if (v < 0x10000) known[v] = (uint8_t)(best + 1);
-    return (uint8_t)best;
+    return shown[drawn_as(v)];
 }
 /* nearest of `n` colors: returns its index, error in *err */
 static int nearest(uint8_t c, const uint8_t *pal, int n, int *err)
@@ -1028,6 +1042,7 @@ static int end_paint(uint32_t *out, int width, int origin, int level)   /* [EN] 
 }
 typedef struct { uint32_t *out; int width, origin; } Paint;
 static void paint_dot(void *ctx, int x, int y, uint32_t c) { const Paint *p = ctx; if (p->origin + x >= 0 && p->origin + x < p->width) p->out[y * p->width + p->origin + x] = c; }
+int mm6_sellook10_paint(uint32_t *out, int width, int origin);   /* mm6_sellook9.c */
 int mm6_select_paint(uint32_t *out, int width, int origin)
 {
     int any = 0, k_, c_, t_;
@@ -1050,6 +1065,7 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
         }
     }
     if (mm6_select_whole()) any |= page_seen() == PAGE_END ? end_paint(out, width, origin, level) : mm6_megal_page_paint(out, width, origin, level);   /* [EN] [MG] */
+    if (page_seen() == PAGE_MM10 && level == 4 && (s_turn.on ? s_turn.spot : mm6_sellook_up()) && !mm6_shop_is_open()) any |= mm6_sellook10_paint(out, width, origin);   /* [MM10] its portraits */
     for (int i = 0; i < 8; ++i) {
         if (!portrait_on(i)) continue;
         any = 1;

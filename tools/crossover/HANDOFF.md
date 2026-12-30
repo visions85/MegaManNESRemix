@@ -2520,3 +2520,25 @@ build and is gone in the new one, except the next room's colours after the barri
 - **93, the Monking:** its picture follows each step (`move_right_collide` / `move_left_collide`), not only at the start.
 - **F7 states: the cartridge image changed (stage data of Gemini Man and Doc Gemini), so older ones do not load, in any stage.**
 - Tried as Mega Man; the barrier also as Proto Man, as Bass in widescreen, and with two players. Magnet Man's Proto Man fight (same code) runs exactly as before.
+
+## Issues 94 and 97: Air Man's stage, every game's colours, the CONTINUE screen's song (2026-12-29)
+- **94, Lightning Lords out of step in widescreen** (`mm6_enemies_air.c`): they come into play up to 85 px early there and set off at once. `kaminari_waits`: a cloud stands where it
+  starts until it is where 4:3 lets it in. Same frames as 4:3 now (3211, 3434, 3484, 3668 in the test run).
+- **94, their clouds are one-way** (`en_oneway`): from below he goes through and lands on them. (MM2 lets him land from above only.)
+- **94, his feet in front of the clouds** (`air_cloud_at` in `mm6_crossover.c`): the floors of screens 7-11 run through clouds as solid cells drawn as cloud. That clouds hide him at all is
+  the user's wish (2026-12-15); MM2 draws him in front.
+- **94, the arena went black for the boss's intro** (`intro_sky` in `mm6_enemies.c`): MM6 fades the room (3E:DE59) and its flash ends on $0F. In MM1-MM5 rooms whose backdrop is not
+  black the 16 BG colours stay as they are. Also seen in Bubble Man's and Dive Man's rooms; the other 44 boss rooms of the regress routes are the same as before (Gyro Man's fans turn 2 frames apart).
+- **94, a Petit Goblin takes two shots:** the user's own balance (`k_buster_hits`).
+- **94, greenish yellow and skin: put right for every game** (the user's decision). The numbers were right, the engine's palette was not (`nesrecomp/runner/cyc/hw_palette.c`: **a change in the
+  engine**, so the submodule moves). Its hues were off NESdev's 2C02G colours by 14.5 degrees (root mean square); turned back by 3 + 5 * row degrees (the 2C02's differential phase distortion)
+  it is 5.6. MM1-MM5: 1052 pictures of the 48 regress routes are the old ones with other colours, nothing else.
+- **MM9 and MM10 fitted anew** (`mm6_select_mm9_color`): their files' colours were moved to neighbours to make up for the old palette. The table `shown` is by CIEDE2000 over the 295 colour groups
+  that meet in the two games (7.45 before, 7.3 now), six by eye. `fake_blue` (Fake Man, Pump Man) is gone. Magma Man's stage takes 205 tiles instead of 189; all other layouts are the same.
+- **The select pages of MM9 and MM10: the user chose from a picture (2026-12-29).** MM9's has the corrected colours; after k-means its three palettes are bettered colour by colour (`fit` in
+  `mm6_sellook9.c`). Galaxy Man is grey there: approved. MM10's portraits look as in 0.99.5: the page is made with the old numbers (`mm6_select_mm10_look`), `now` gives the PPU today's
+  nearest ones, and `mm6_sellook10_paint` paints the eight portraits in their old colours over the picture (not during the fade; not in `--screenshot`, only in `--present-out`). Field and
+  stripes are the corrected ones. All eight are pixel for pixel the old ones.
+- The overlay with MM9's own colours (`portrait_on` in `mm6_select.c`) has not shown since that page has its own look: it looks for MM6's tile numbers. Not touched.
+- **97, an NES game's CONTINUE song went on in the stage select** (`sel_wii_start` in `mm6_music.c`): the pages of MM7, MM9 and MM10 start their theme on another player and did not stop it.
+- **F7 states of 0.99.5 do not load any more** ("save state of another program"): MM9's and MM10's colours are stage data. Boss intro tried as Mega Man, Proto Man, Bass and with two players; the clouds and 97 as Mega Man.

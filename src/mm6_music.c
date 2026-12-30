@@ -300,6 +300,9 @@ static int sel_wii(int page)
 static int sel_wii_there(int page) { return (page == SEL_MM9 && mm6_music9_ready()) || (page == SEL_MM10 && mm6_music10_ready()) || (page == SEL_MM7 && mm6_music7_ready()); }
 static void sel_wii_start(int page)
 {
+    if (S.track != 0xFF) queue(k_drv[S.game].stop);   /* (the CONTINUE screen's song of an NES game played on under them: issue 97) */
+    S.track = 0xFF;
+    S.paused = 0;
     if (page == SEL_MM9) { start9(M9_STAGESELECT); return; }
     mm6_music9_stop();
     stop_10_7();
@@ -310,8 +313,7 @@ void mm6_music_select_page(int old_page, int page)
     if (!s_on || cyc_mod_isolated()) return;
     if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u select page %d -> %d\n", (unsigned)cyc_ring_frame, old_page, page);
     if (sel_wii_there(page)) {                        /* [MM9] [MM10] [MM7] their pages have their select themes */
-        if (sel_ready(old_page)) { if (S.track != 0xFF) queue(k_drv[S.game].stop); S.track = 0xFF; S.paused = 0; }
-        else if (!sel_wii(old_page)) mm6_push(0x1A);
+        if (!sel_ready(old_page) && !sel_wii(old_page)) mm6_push(0x1A);
         sel_wii_start(page);
         return;
     }

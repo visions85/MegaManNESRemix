@@ -1062,8 +1062,6 @@ static int make_master(int s, int t)
 }
 static int is_boss(int t) { return k_type[t].type == T_CONC || master_of(k_type[t].type) >= 0; }
 /* the NES colours of group g of a kind's palette */
-/* (his blues as the screen shows them are nearer to MM9's one hue over) */
-static uint8_t fake_blue(uint8_t c) { return c == 0x12 || c == 0x22 ? (uint8_t)(c - 1) : c; }
 static const uint8_t *s_vpal;                            /* [MM10] vpal[] of the stage being built or shown */
 /* [MM10] the palette of a set for the parameter in a type record: the n-th, the frozen look (0073EE white ACE6FF) not counted */
 static int pal10(unsigned set, unsigned n)
@@ -1109,7 +1107,6 @@ static int set_colours(int t, int g, uint8_t c[3])
             v = at && at + 2 <= n2 ? be16(f2 + at) : 0;
         }
         c[i] = mm6_select_mm9_color(v);
-        if (k_type[t].type == T_FAKE || k_type[t].type == T_PUMP10) c[i] = fake_blue(c[i]);   /* ([MM10] Pump Man's 2039EE too) */
     }
     return 1;
 }
@@ -1122,7 +1119,7 @@ int mm6_en9x_fake_portrait(uint8_t img[32][32])
     const uint8_t *pal = f + 20 + be16(f + 4) * 8u;
     memset(img, 0, 32 * 32);
     if (!layout_put(FAKE_SET, 15, img[0], 32, 32, 17, 38)) return 0;
-    for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) img[y][x] = img[y][x] ? fake_blue(mm6_select_mm9_color(be16(pal + 2 * img[y][x]))) : 0x0F;
+    for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) img[y][x] = img[y][x] ? mm6_select_mm9_color(be16(pal + 2 * img[y][x])) : 0x0F;
     return 1;
 }
 /* [MM10] the special stages' bosses likewise: the picture's top 32 lines, its middle */

@@ -42,6 +42,7 @@
 #include "mm6_music10.h"
 #include "mm6_char.h"
 #include "cyc_mod.h"
+#include "cyc_render.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -159,13 +160,22 @@ static int set_px(int tile, int x, int y)
     const uint32_t at = 20 + (uint32_t)tile * 32 + (uint32_t)(y * 4 + x / 2);
     return tile >= 0 && at < 20 + s_set_tiles ? s_set[at] >> (x & 1 ? 4 : 0) & 15 : 0;
 }
-static uint8_t set_color(int row, int c) { return mm6_select_mm9_color(be16(s_set + 20 + s_set_tiles + 32 * row + 2 * c)); }
+/* [MM10] The page is made with the codes it had until 0.99.5 (mm6_select_mm10_look), when the renderer's hues were others (issue 94). `now` tells the
+ * code that looks like one of them today, for the PPU; the portraits' own colours of then (rgb_then) are painted over (mm6_sellook10_paint). */
+#if SL10
+#define NES_COLOR mm6_select_mm10_look
+static uint8_t now(uint8_t c) { return c == 0x2C ? 0x21 : c == 0x36 ? 0x37 : c == 0x3B ? 0x3C : c; }
+#else
+#define NES_COLOR mm6_select_mm9_color
+static uint8_t now(uint8_t c) { return c; }
+#endif
+static uint8_t set_color(int row, int c) { return NES_COLOR(be16(s_set + 20 + s_set_tiles + 32 * row + 2 * c)); }
 static int cset_px(int tile, int x, int y)                    /* the cursor's set: its tiles, colour row 0 */
 {
     const uint32_t at = 20 + (uint32_t)tile * 32 + (uint32_t)(y * 4 + x / 2);
     return tile >= 0 && at < 20 + s_cset_tiles ? s_cset[at] >> (x & 1 ? 4 : 0) & 15 : 0;
 }
-static uint8_t cset_color(int c) { return mm6_select_mm9_color(be16(s_cset + 20 + s_cset_tiles + 2 * c)); }
+static uint8_t cset_color(int c) { return NES_COLOR(be16(s_cset + 20 + s_cset_tiles + 2 * c)); }
 /* a motion's frame at `tick` drawn into a 64x64 canvas of NES colours + 1 (0: nothing), the object at (32, 32) */
 static void raster(int motion, int row, int tick, uint8_t can[64][64])
 {
@@ -298,6 +308,18 @@ static long tile_gain(const uint8_t img[32][32], const uint8_t shown[32][32], in
         }
     return g;
 }
+#if !SL10
+static long blocks_err(uint16_t hist[32][64], uint8_t pals[4][4])   /* the portraits' 32 blocks, each in the palette that draws it best */
+{
+    long all = 0;
+    for (int b = 0; b < 32; ++b) {
+        long e = -1;
+        for (int q = 0; q < 4; ++q) { const long v = hist_err(hist[b], pals[q]); if (e < 0 || v < e) e = v; }
+        all += e;
+    }
+    return all;
+}
+#endif
 static int over_cmp(const void *a, const void *b)
 {
     const Over *x = a, *y = b;
@@ -311,7 +333,7 @@ static int fit(void)
     dist_init();
     /* BG palette 0: MM9's map colours 1, 2, 4 (blue, light blue, white) */
     F.bg0[0] = BLACK;
-    for (int i = 0; i < 3; ++i) F.bg0[1 + i] = mm6_select_mm9_color(be16(s_bgpal + 2 * (i == 2 ? 4 : i + 1)));
+    for (int i = 0; i < 3; ++i) F.bg0[1 + i] = NES_COLOR(be16(s_bgpal + 2 * (i == 2 ? 4 : i + 1)));
     for (int i = 1; i < 4; ++i) if (F.bg0[i] == 0x12) F.bg0[i] = 0x11;   /* the field: $12 shows violet; $11 is the blue MM6's and MM4's selects use ([MM10]: its colour 2) */
     F.spr[0][0] = F.bg0[3]; F.spr[0][1] = F.bg0[2]; F.spr[0][2] = F.bg0[1];
     /* the skin: the front face's colours that palette 0 has not */
@@ -374,6 +396,22 @@ static int fit(void)
             if (any) best3(hh, pals[p] + 1);
         }
     }
+#if !SL10                                                  /* ([MM10] as it was) */
+    uint8_t used[64] = {0};                                    /* the portraits' own colours */
+    for (int b = 0; b < 32; ++b) for (int c = 0; c < 64; ++c) used[c] |= hist[b][c] != 0;
+    /* k-means rests where the first guess led it: then colour by colour, while that draws the 32 blocks better (as mm6_select.c's fit_list) */
+    long all = blocks_err(hist, pals);
+    for (int pass = 0, better = 1; pass < 4 && better; ++pass) {
+        better = 0;
+        for (int p = 1; p < 4; ++p) for (int j = 1; j < 4; ++j) for (int c = 0; c < 64; ++c) {
+            const uint8_t old = pals[p][j];
+            if (c == old || !used[c]) continue;
+            pals[p][j] = (uint8_t)c;
+            const long e = blocks_err(hist, pals);
+            if (e < all) { all = e; better = 1; } else pals[p][j] = old;
+        }
+    }
+#endif
     for (int b = 0; b < 32; ++b) {
         long e = -1;
         for (int q = 0; q < 4; ++q) { const long v = hist_err(hist[b], pals[q]); if (e < 0 || v < e) { e = v; assign[b] = q; } }
@@ -621,6 +659,7 @@ static int build(SelPic *p, const SelState *st)
     memcpy(p->pal, F.bg0, 4);
     for (int k = 0; k < 3; ++k) { p->pal[4 + 4 * k] = BLACK; memcpy(p->pal + 5 + 4 * k, F.bg[k], 3); }
     for (int k = 0; k < 4; ++k) { p->pal[16 + 4 * k] = BLACK; memcpy(p->pal + 17 + 4 * k, F.spr[k], 3); }
+    for (int i = 0; i < 32; ++i) p->pal[i] = now(p->pal[i]);
     p->ctrl = 0x08;
     p->arrow_tile = S_ARROW; p->arrow_attr = 0; p->arrow_fg = 1; p->arrow_shadow = 0;   /* white, on the plain blue ([MM10] the bar's black) */
     p->arrow_y = TITLE_LINE;
@@ -733,6 +772,33 @@ static int choose(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *
     return t < end;
 }
 #if SL10
+int mm6_sellook10_paint(uint32_t *out, int width, int origin)   /* the eight portraits in the colours they had until 0.99.5; NULL: is there anything to paint */
+{
+    static const uint32_t rgb_then[64] = {
+    0x666666, 0x0020B9, 0x2403D0, 0x5400B9, 0x78007A, 0x840024, 0x780A00, 0x542800, 0x244500, 0x005A00, 0x005F00, 0x005524, 0x003E7A, 0, 0, 0,
+    0xAEAEAE, 0x1751FF, 0x572BFF, 0x9710FF, 0xC609C9, 0xD71657, 0xC63500, 0x975D00, 0x578400, 0x179E00, 0x00A600, 0x009957, 0x007AC9, 0, 0, 0,
+    0xFFFFFF, 0x66A1FF, 0xA77AFF, 0xE85FFF, 0xFF57FF, 0xFF65A7, 0xFF8433, 0xE8AD00, 0xA7D400, 0x66EF00, 0x36F633, 0x25E9A7, 0x36C9FF, 0, 0, 0,
+    0xFFFFFF, 0xC0D8FF, 0xDBC8FF, 0xF5BDFF, 0xFFBAFF, 0xFFBFDB, 0xFFCCAB, 0xF5DD88, 0xDBED7B, 0xC0F888, 0xACFBAB, 0xA5F6DB, 0xACE9FF, 0, 0, 0,
+    };
+    if (!F.ok) return 0;
+    if (!out) return 1;
+    uint32_t from[64], to[64];
+    int n = 0;
+    for (int i = 0; i < 24; ++i) {                          /* BG palettes 0-3, sprite palettes 0-3 */
+        const uint8_t c = i < 3 ? F.bg0[1 + i] : i < 12 ? F.bg[i / 3 - 1][i % 3] : F.spr[i / 3 - 4][i % 3];
+        if (c != BLACK) { from[n] = cyc_render_color_value(now(c)) & 0xFFFFFF; to[n++] = rgb_then[c]; }
+    }
+    for (int cell = 0; cell < 9; ++cell) {
+        if (cell == 4) continue;
+        for (int y = cy(cell) - 16; y < cy(cell) + 16; ++y)
+            for (int x = origin + cx(cell) - 16; x < origin + cx(cell) + 16; ++x) {
+                if (x < 0 || x >= width) continue;
+                uint32_t *p = &out[y * width + x];
+                for (int i = 0; i < n; ++i) if ((*p & 0xFFFFFF) == from[i]) { *p = 0xFF000000u | to[i]; break; }
+            }
+    }
+    return 1;
+}
 const SelLook mm6_sellook10 = {build, sprites, choose, 0, SE10_SELECT, 0};   /* (MM10's select screen: cursor $2E, choose $2F; $80135DE0 on) */
 #else
 const SelLook mm6_sellook9 = {build, sprites, choose, 0, SE9_SELECT, 0};

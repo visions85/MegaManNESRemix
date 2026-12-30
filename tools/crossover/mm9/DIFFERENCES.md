@@ -23,7 +23,7 @@ more.
 | Bushes, waterfalls, clouds and false floors are in front of Mega Man and the other sprites in whole 8 x 8 px parts: a part half in front goes to the side with the larger share | limit |
 | While a room change scrolls, nothing is in front of the sprites | limit |
 | A room is one 16 px row taller: the top row repeats the room above | limit |
-| Colours are the NES ones that look nearest in this renderer (one table for MM9 and MM10, `mm6_select_mm9_color`: their files hold an NES palette whose hues are half a step off ours; user, 2026-12-22: MM9 to match MM10), at most four background palettes in view; where a room needs a fifth, a few cells take the nearest other palette (list below) | limit |
+| Colours are the NES ones that look nearest in this renderer (one table for MM9 and MM10, `mm6_select_mm9_color`: their files hold another NES palette than ours; user, 2026-12-22: MM9 to match MM10), at most four background palettes in view; where a room needs a fifth, a few cells take the nearest other palette (list below) | limit |
 | Enemies that share a room may share one of the console's sprite colour rows (Magma 10 cases, Hornet 8, Plug 9, Jewel 6, Tornado 4, Splash 4, Galaxy 0). The picture has their own colours all the same: "Extra colours" in `MM9_STAGES.md` | limit, not seen in the picture |
 | Mets, birds, plasma balls and the cannons' small parts take a sprite colour row while no enemy in view needs it (`WISH`, `wish_colours` in `mm6_enemies9x.c`; issue 25), else MM6's skin colour; the picture has their own colours in both cases | limit, not seen in the picture |
 | More than 8 sprites on a line flicker (the NO FLICKER option stops it) | limit |

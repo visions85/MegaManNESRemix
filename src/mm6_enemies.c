@@ -2786,6 +2786,14 @@ static int run_slot(int s)
     return 1;
 }
 
+/* MM6 fades the arena to black for the boss's intro (3E:DE59, 3F:FA5F) and lights it again once he has landed (DE7A, 31:992B), but the
+ * backdrop stays black until the fight. The older games leave the room as it is; where it has a sky that one goes on (issue 94: Air Man).
+ * $0380 on are the colours from before the fade. */
+static int intro_sky(int stage)
+{
+    const int game = stage >= 0 && !cyc_mod_isolated() ? game_of(stage) : 0;
+    return game >= 1 && game <= 5 && R(O_TYPE + 8) == 0x93 && (R(0x0380) & 0x3F) != 0x0F;
+}
 /* [MM9] 3F:E1E1, the sprite pass, about to fill the OAM for the next frame (in play and in the boss intro's own loop): the
  * Robot Master's pictures are too many for the sprite tiles together, so each is loaded with its sprites (on_dma9). Which one slot 8 (his body, or MM6's intro object) gets now: the pass first counts $0555 down and steps the
  * frameset at 0. */
@@ -2793,6 +2801,7 @@ static int on_sprites9(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now(), f = -1;
+    if (intro_sky(stage) && R(0x0370) == 0x0F) { W(0x0370, R(0x0380)); W(0x46, 1); }   /* (31:9917, after a flash, and the falling boss's own packet) */
     if (!mm6x_is_x9(stage) || cyc_mod_isolated()) return 0;
     mm6_en9x_draw(stage, s_room);
     if (s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && R(O_SPRBANK + 8) == KIND_ALIAS(stage, s_st[stage].boss) && R(O_ANIM_LEN + 8) == 2) {   /* [MM10] a picture of its own for MM6's falling boss (one held frame) */
@@ -2870,6 +2879,12 @@ static int on_wait(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     int stage = stage_now();
     CycModRegs r; cyc_mod_regs(&r);
+    const int from = r.a == 8 ? caller_of(&r) : 0;
+    if ((from == 0xDE74 || from == 0xDE96) && stage >= 0 && game_of(stage) >= 1 && game_of(stage) <= 5 && (R(0x0380) & 0x3F) != 0x0F) {
+        for (int i = 0; i < 16; ++i) W(0x0360 + i, R(0x0380 + i));   /* a step of the fade, before it is sent: see intro_sky */
+        W(0x0370, R(0x0380));
+        return 0;
+    }
     if (r.a != 4 || caller_of(&r) != 0xEF42) return 0;
     if (mm6x_is_mm9(stage) && s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && (R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8)) == s_st[stage].pose_ptr) {
         const int at = mm6_en9x_pose(stage, (R(0x3ED) + 1) & 0xFF);

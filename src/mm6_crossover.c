@@ -360,7 +360,8 @@ static int mm2_cell_class(int k, int page, int x16, int y16)
  * cell is a quadrant of collision class 0 whose tile group is one of the
  * stage's cloud groups (bank 1: $01 fill, $25-$27 / $2D-$2F / $35-$36 edges).
  * A sprite that also overlaps a non-air cell (a ladder, a platform) stays in
- * front. Called when the object pass ends (mm6_crossover4.c on_split). */
+ * front, unless that cell is drawn as cloud too: the floors that lead through a
+ * cloud (screens 7-11) left only his feet to be seen (issue 94). Called when the object pass ends (mm6_crossover4.c on_split). */
 static int air_cloud_at(int k, int pages, int wx, int wy)   /* 1 cloud, 0 air, -1 not air */
 {
     if (wx < 0 || wy < 0 || wy >= 240 || (wx >> 8) >= pages) return 0;
@@ -368,10 +369,9 @@ static int air_cloud_at(int k, int pages, int wx, int wy)   /* 1 cloud, 0 air, -
     unsigned b = mm2_bank(k);
     uint8_t mt = mm2_at(b, 0x8500 + (unsigned)mm2_screen(k, page) * 0x40)[(x16 >> 1) * 8 + (y16 >> 1)];
     uint8_t q = mm2_at(b, 0x8000 + mt * 4)[(x16 & 1) * 2 + (y16 & 1)];
-    if (q >> 6) return -1;
     switch (q & 0x3F) {
     case 0x01: case 0x25: case 0x26: case 0x27: case 0x2D: case 0x2E: case 0x2F: case 0x35: case 0x36: return 1;
-    default: return 0;
+    default: return q >> 6 ? -1 : 0;
     }
 }
 int mm6x2_air_behind(int x, int y)

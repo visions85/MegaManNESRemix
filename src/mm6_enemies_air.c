@@ -187,8 +187,16 @@ static void ai_copipi(Obj *o)
 
 /* ---- Kaminari Goro ------------------------------------------------------- */
 /* $3E cloud: a platform (half-width 16 + the player's 8, top 8 px above its centre) that
- * moves round a 16-step circle, 42 frames per step, carrying the player.
- * phase 0 = first frame (spawns the rider), aux = step, timer = frames left in the step. */
+ * moves round a 16-step circle, 42 frames per step, carrying the player. Landed on from above only, as every platform of MM2.
+ * phase 0 = first frame (spawns the rider), 1 = waits, 2 = on its way, aux = step, timer = frames left in the step.
+ * [WIDE] MM2 starts it when the camera's 256 px reach it, and the way across is built on when each one sets out. In a wide
+ * picture it is there 85 px earlier: it stays where it starts until then (issue 94). */
+static int kaminari_waits(const Obj *o)
+{
+    int l, r, sx = px(o->x) - CAM_X;
+    en_sides(&l, &r);
+    return (l || r) && (sx < 4 || sx > 254);
+}
 static void ai_kaminari_cloud(Obj *o)
 {
     static const int8_t dir[16][2] = {                         /* x, y (+ = down) in units of the table */
@@ -196,12 +204,18 @@ static void ai_kaminari_cloud(Obj *o)
         {4, 0}, {3, -1}, {2, -2}, {1, -3}, {0, -4}, {-1, -3}, {-2, -2}, {-3, -1}};
     static const int16_t mag[5] = {0, 0x32, 0x5C, 0x79, 0x8B};
     air_prio(o);
-    o->cls = 0x50; o->hitbox = 0x1B;                          /* solid, 16x8 half-size */
+    int on = en_oneway(o);                                    /* (inbox from the previous frame) */
+    o->hitbox = 0x1B;                                         /* 16x8 half-size */
     en_loop_all(o);
     if (o->phase == 0) {
         int j = en_spawn(o->stage, 0x3D, px(o->x), px(o->y) - 20, 0);
         if (j >= 0) { W(O_AUX + j, o->slot); en_set_speed(j, 0, R(O_TYPE + o->slot)); }
         o->phase = 1; o->timer = 0; o->aux = 0;
+    }
+    if (o->phase == 1) {
+        o->vx = o->vy = 0;
+        if (kaminari_waits(o)) return;
+        o->phase = 2;
     }
     if (o->timer == 0) {
         int s = o->aux & 15, dx = dir[s][0], dy = dir[s][1];
@@ -211,15 +225,12 @@ static void ai_kaminari_cloud(Obj *o)
     }
     o->timer--;
     en_move_free(o);
-    /* carry the player when he stands on it (inbox from the previous frame) */
-    uint8_t in = R(O_INBOX + o->slot);
-    W(O_INBOX + o->slot, 0);
-    int x, y; en_player_pos(&x, &y);
-    if (in == 0x20 && y < px(o->y) - 8) move_player(o->vx, o->vy);
+    if (on) move_player(o->vx, o->vy);                        /* carry the player when he stands on it */
 }
 
 /* $3D rider: sits 20 px above its cloud (aux = cloud slot, vy = cloud's type id), faces
- * the player, throws a bolt every 157 frames (timer counts up; phase = throw-pose frames). */
+ * the player, throws a bolt every 157 frames (timer counts up; phase = throw-pose frames).
+ * [WIDE] While the cloud waits he only moves on the spot; vx = 1 once it is on its way. */
 static void ai_kaminari_goro(Obj *o)
 {
     air_prio(o);
@@ -228,6 +239,8 @@ static void ai_kaminari_goro(Obj *o)
     if (en_take_hits(o) == 2) return;
     o->x = en_get_x(c); o->y = en_get_y(c) - (20 << 8);
     en_face_player(o);
+    if (R(O_PHASE + c) < 2) { o->timer = (o->timer + 1) & 0x7F; en_cycle(o, 0, 1, o->timer); return; }
+    if (!o->vx) { o->vx = 1; o->timer = 0; }
     if (++o->timer >= 157) {
         int j = en_spawn(o->stage, 0x3F, px(o->x), px(o->y), o->right);
         if (j >= 0) en_set_speed(j, o->right ? 0x140 : -0x140, -0x400);
