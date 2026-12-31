@@ -2842,3 +2842,17 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - A test's memory: `--mem-out` prints one and the same area each frame; read a save state (RAM from byte 91).
 - Checked, one run each: every point above beside 0.99.9 or 0.99.10, the report's own recording, six of the longer ladders, the pause in 16 stages of MM7, MM9 and MM10, MM6's 168 pictures and eight routes (366 of 366 as 0.99.11), the Windows compile check. Not tried: two players,
   online, macOS, Android, a real window, Dark Man with Proto Man and Bass, the ladders of Pump Man, wily10-3 and Endless.
+
+## The rest of issues 128 and 130: MM5's castle, MM9's Wily 2 (2026-12-31, branch `crossover/castle-rest`)
+- **The Met train's shots (128):** he could not slide under them (Charge Man, Dark Man 2). MM6 measures from his middle and with its own box; MM5 has a reach of its own. `mm5_out_of_reach` (`mm6_enemies.c`, called at 38:8F80 beside MM1's to MM3's) for all MM5 kinds but
+  the stage's boss: 10 x 14 for the shots' box, half the kind's box + 5 / 10 for bodies (castle kinds as before), 7 less in height and 2 px lower in a slide.
+- **Dark Man 2's and 4's barrier (128):** MM5 asks for the boss's hit before the pieces', so a shot that touches both hurts him. MM6 took the piece first. `dark_behind` lets the shot go on when it is over the boss as well.
+  Dark Man 2, 16 moments: full charge MM5 8, before 1, now 7; plain MM5 8, before 1, now 8. Dark Man 4: no difference at 48 moments, and MM5's own lets 1 shot of 16 through; his pieces go in and out beside him and are met first.
+- **MM9's Wily 2, the flower's room (130):** the clock hand went from right to 63 degrees and back. Its count is byte 0 of the stage RAM (`PR_LO`), which is also `SM_ON` of the shark at the stage's end: at $5A (`SM_MAGIC`) `shark_tick` took it for a fight left over and put
+  it to 0, every 90 frames. Hornet Man has no shark. `shark_tick` leaves page 9 alone now, `shark_on` asks for the shark's pages.
+- **Not reproduced:** Dark Man 2's red shield (128): MM5 and the remix have the same colours and the same pictures, with menu, charge, a death, plain, no-flicker and wide. Dark Man 4 is red in his room, from Proto Man's colours, in MM5 too. 70/71 bosses (128): no route
+  and no weapon clears a bit of `$0692-$0695`; the save file would tell. The Hornet Chaser and the 1-up after the dragon (130): fetched from 11 of 12 places, after the fight as well and in Hero Mode; from the left edge, looking left, it leaves the picture first.
+  In the dragon's room the 1-up is one page away and is not there yet. In Superhero Mode MM9 has weapon energy in its place.
+- MM7's double ladder (130) and all of 127 are with another session (branches `crossover/castle-rest-mm7`, `crossover/castle-rest-mm4`), which also changes `mm6_enemies.c` and this file.
+- Checked, beside aed3d59: the train (4 slides each), the barriers, the hand's full turn, the shark's room as before; 65 MM5 routes: 50 the same, 15 part at a hit that comes 1 to 4 frames later or not at all, from MM5's own reach; the 8 MM6 routes and MM9's two the same
+  (232 of 232 pictures); all 171 routes and 79 weapons keep `$0692-$0695`; the Windows compile check passes (325 files). Not tried: the train in Dark Man 2's stage, two players, Proto Man and Bass, a real window, macOS, Android.
