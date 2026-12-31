@@ -3139,6 +3139,18 @@ static int on_platform(uint16_t addr)
         if (fall >= 0 && (int8_t)R(0xEE) < 0 && R(0xEC) <= fall + (rise > 0 ? rise : 0) + 2) W(0xEB, 0xFF);   /* take the vertical case */
         return 0;
     }
+    if (r.y >= FIRST_SLOT && r.y <= LAST_SLOT && mm6x_is_mm4x(stage_now())) {
+        /* MM4's floating platforms ($5D, mm6_set4.c) are 32 px wide, MM6's box for them 44: the part of it they fill. MM4 lands him
+         * up to 23 px off the middle; MM6 pushes him off the edge when he is less far over it than he has fallen into it (issue 127) */
+        const int over = s_hbw[R(O_HITBOX + r.y)] - 16;
+        if (en_slot_kind(r.y) == 0x5D && over > 0) {
+            const int in = R(0xEB) - over;
+            if (in <= 0) return 1;
+            W(0xEB, (uint8_t)in); W(0xED, (uint8_t)((int8_t)R(0xED) < 0 ? -in : in));
+            const int fall = (int8_t)R(0x05C8), rise = -(int8_t)R(O_VY + r.y);
+            if (fall >= 0 && (int8_t)R(0xEE) < 0 && R(0xEC) <= fall + (rise > 0 ? rise : 0) + 3) W(0xEB, 0xFF);   /* the vertical case */
+        }
+    }
     if (r.y < 1 || r.y > LAST_SLOT || R(O_CLASS + r.y) != CLS_ONEWAY) return 0;
     if ((int8_t)R(0x05C8) < 0 || !((int8_t)R(0xEE) < 0)) return 1;
     uint8_t pen = R(0xEC);

@@ -2037,6 +2037,7 @@ static int on_menu_palette(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     if (addr == 0x95F8 || addr == 0xBA3F) s_menu_pal = 0;             /* closed; a stage starts */
+    if (addr == 0xBA3F) mm6x4_layer_forget();                         /* (the layer kept over the menu is the closed menu's) */
     else if (r.a == 0x21) s_menu_pal = 1;
     return 0;
 }

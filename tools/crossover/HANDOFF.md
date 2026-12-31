@@ -2874,6 +2874,20 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - **Not reproduced:** Dark Man 2's red shield (128): MM5 and the remix have the same colours and the same pictures, with menu, charge, a death, plain, no-flicker and wide. Dark Man 4 is red in his room, from Proto Man's colours, in MM5 too. 70/71 bosses (128): no route
   and no weapon clears a bit of `$0692-$0695`; the save file would tell. The Hornet Chaser and the 1-up after the dragon (130): fetched from 11 of 12 places, after the fight as well and in Hero Mode; from the left edge, looking left, it leaves the picture first.
   In the dragon's room the 1-up is one page away and is not there yet. In Superhero Mode MM9 has weapon energy in its place.
-- MM7's double ladder (130) and all of 127 are with another session (branches `crossover/castle-rest-mm7`, `crossover/castle-rest-mm4`), which also changes `mm6_enemies.c` and this file.
+- MM7's double ladder (130) was looked at on the MacBook and not reproduced either; 127 has a section of its own.
 - Checked, beside aed3d59: the train (4 slides each), the barriers, the hand's full turn, the shark's room as before; 65 MM5 routes: 50 the same, 15 part at a hit that comes 1 to 4 frames later or not at all, from MM5's own reach; the 8 MM6 routes and MM9's two the same
   (232 of 232 pictures); all 171 routes and 79 weapons keep `$0692-$0695`; the Windows compile check passes (325 files). Not tried: the train in Dark Man 2's stage, two players, Proto Man and Bass, a real window, macOS, Android.
+
+## The rest of Mega Man 4's castles (2026-12-31, branch `crossover/castle-rest-mm4`, issue 127)
+- **Machines gone after the pause menu (Cossack Catcher, Wily Machine 4 in phase 2, Metall Daddy):** the menu clears both nametables and MM6 draws only the stage's again. A layer its owner draws once (`screen` -1) stayed empty: only the sprites were left. `mm6_layer4.c` keeps
+  `$400` of the CIRAM when the layer goes off, and puts it back when the menu closes (record `mm6.layer4n`, only written while a menu is near). **Any new boss with a layer of its own has this for free.** The report said "after 2 or 3 hits": not seen without the menu, with 76 weapons.
+- **Rain Flush, "the final shot" at Bright Man:** MM4 fires while anything is left on the bar, and the last shot empties it (3C:$8E95, 3F:$FD75). `wpn4_can_pay` asked for the whole cost, on a bar that counts one lower: 6 shots for 7, and Bright Man's 28 hp are 7 x 4. All ten MM4 weapons
+  use it; it matters for those that cost 2 or more. In his own stage too.
+- **Cockroach Twin:** 18 more anims, room for 16 (`mm6_enemies4x.c`): the small and the large shot were left out and showed the boss's first frame. Room for 32 now, and a line on stderr when a kind reaches it.
+- **Spike blocks ($B5):** MM6 stands him 19 px above a block's middle, MM4 20: the one pixel put him in reach of spikes that point sideways. The box is 8 px lower in a slide ($F95D) here and for the Square Machine's lower blocks, which he now slides under.
+- **Floating platforms ($5D):** hold him up to 23 px off the middle as MM4 does (18 before), `on_platform`. A sleeping one is not drawn. **That they come only when he is within `$60` px is MM4's own way**, unchanged.
+- **F7 states: the cartridge image changed (the roach's pictures), so older ones do not load.** The release notes must say so.
+- Checked, one run each, the build before beside it: every point; MM4's own port for the blocks, the platforms and the roach; the Catcher's menu in 16:9, with two players and as Bass, and an F7 state made inside the menu; the platforms in 16:9, with two players and as Bass; the slide as Proto Man and
+  Bass. Not tried: online play, the Catcher's menu during its last dialogue, the other bosses that draw their own layer (MM2's, MM3's, MM5's), Windows, macOS in a window and Android running.
+- **Open: "F9 closes the game" (127, Windows).** Not reproduced, nothing changed. Reports from several other Windows PCs arrive. His 19 MB are a whole report, so it was written before that. The key can be changed (above), and the settings menu's System page has "Report a bug" without any key.
+- Seen, not changed: weapon 45 holds the Catcher still for as long as it is fired, and does no damage; Cossack 1 has 29 sprites without a tile (`MM6X_DEBUG`).
