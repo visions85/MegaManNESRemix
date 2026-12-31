@@ -555,7 +555,7 @@ void mm6_shop_give(int f) { if (f != MM6_SHOP_BALANCER) S.own.has |= (uint16_t)f
 static int full(int i)
 {
     static const uint8_t most[ITEMS] = {[I_1UP] = 9, [I_ETANK] = TANKS_MAX, [I_MTANK] = TANKS_MAX, [I_WTANK] = TANKS_MAX, [I_EDDIE] = 1, [I_BEAT] = 3, [I_GUARD] = 1, [I_SHOCK] = 3};
-    if (flag_of(i) & (F_PROTO | F_BASS) && mm6_save_cheat_players(-1)) return 1;   /* (OPTIONS' cheat: nothing to buy) */
+    if (flag_of(i) & (F_PROTO | F_BASS) && mm6_save_cheat(MM6_CHEAT_PLAYERS, -1)) return 1;   /* (OPTIONS' cheat: nothing to buy) */
     return flag_of(i) ? mm6_shop_has(flag_of(i)) : have(i) >= most[i];
 }
 static int wearable(int i) { return flag_of(i) && flag_of(i) != F_PROTO && flag_of(i) != F_BASS; }

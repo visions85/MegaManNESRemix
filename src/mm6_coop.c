@@ -266,6 +266,8 @@ void mm6_coop_write(int seat,int a,int v){
     if(seat<0 || seat>1 || a<0 || a>=2048)return;
     if(C.initialized && (seat!=C.owner || (C.target_active && !target_field(a))) && s_index[a])put(&C.player[seat],a,v);else P(a,v);
 }
+/* what mm6_weapons_shared keeps for a seat whose turn it is not; NULL: his is the live one */
+uint8_t *mm6_coop_kept(int seat){return C.initialized && seat>=0 && seat<2 && seat!=C.owner?C.player[seat].shared:NULL;}
 void mm6_coop_menu_copy(int seat,uint8_t out[MM6_PERSONAL_CAP]){
     memset(out,0,MM6_PERSONAL_CAP);for(int i=0;i<s_count;i++)out[i]=(uint8_t)mm6_coop_read(seat,s_addr[i]);
 }

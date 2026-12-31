@@ -35,6 +35,7 @@
  *   overrides of their id-E table entries, installed with the crossover). */
 #include "cyc_render.h"
 #include "mm6_sellook.h"
+#include "mm6_cheats.h"
 #include "mm6_wname.h"
 #include "mm6_adapt.h"
 #include "mm6_weapons.h"
@@ -323,9 +324,20 @@ int wpn_energy(int k) { uint8_t e = en_get(k); return e >= 0x80 ? -1 : e; }
 void wpn_use(int k, int units)
 {
     int e = wpn_energy(k);
-    if (e < 0 || s_foe) return;                                 /* [B1b] the foe never spends the player's energy */
+    if (e < 0 || s_foe || mm6_cheats_ammo()) return;            /* [B1b] the foe never spends the player's energy */
     e -= units;
     en_set(k, e < 0 ? 0xFF : e);   /* MM6: negative = empty (9E8E) */
+}
+/* INFINITE AMMO (mm6_cheats.c): every weapon this player has is full (without co-op: seat 0) */
+void mm6_weapons_fill(int seat)
+{
+    uint8_t *kept = mm6_coop_kept(seat);                        /* (s5_cur and s5_en of a player whose turn it is not) */
+    for (int k = 1; k <= WPN_COUNT && s_on; ++k) {
+        const int n = is_shared(k) ? k - 32 : 0;
+        if (!src_of(k)) continue;
+        if (n && n != (kept ? kept[0] : s5_cur)) { uint8_t *e = kept ? kept + n : s5_en + n - 1; if (*e != 0x80) *e = 0x1B; }
+        else if (mm6_coop_read(seat, ea(k)) != 0x80) mm6_coop_write(seat, ea(k), 0x1B);
+    }
 }
 int wpn_use_every(int k, int n)
 {

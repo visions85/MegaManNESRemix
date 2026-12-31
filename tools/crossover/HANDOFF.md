@@ -2733,3 +2733,18 @@ The players' own recordings were played again in the old and the new program (`B
 - **Found on the way: SAVE AND QUIT left the stage running.** After Nitro Man the title had his stage's moving colours, and his traffic drove through the menu. `mm6_title_return` chooses no stage now (`mm6_crossover_choose(-1)`).
 - Checked: with and without a save, back from OPTIONS and the jukebox, SAVE AND QUIT from Nitro Man (then a new game), Star Man, Heat Man and Blade Man; after the fade the pictures are the same as before but for the copyright row.
   Not checked: widescreen, the windowed program.
+
+## Issue 125 and two F9 reports: infinite health and ammo, exits lost after a fall (2026-12-30, branch `crossover/f9-cheats`)
+- **OPTIONS -> CHEATS: INFINITE HEALTH, INFINITE AMMO** (`src/mm6_cheats.c`; `cheat-health 1`, `cheat-ammo 1` in `<progress>.settings`, every slot; off online, where the row now says so). Both players in co-op.
+  - A hit still costs its health, never the last of it, for one frame, and his meter does not show it. Holds and stuns (Metall Daddy, Dark Man 3, Concrete Man, Commando Man, Ballade, co-op's locks) end when his health is lower than
+    a frame before, so it must go down. A new check of that kind works with the cheat as it is; one that compares with an older value does not.
+  - What writes `$80` into `$03E5`, and pits and spikes, still kill. A new weapon has to pay through `wpn_use`, or the ammo cheat does not know of it.
+  - QA: `MM6_CHEATS=6` (2 health, 4 ammo). An F9 report's `report.txt` has a `Cheats:` line; replay such a report with the same value.
+  - Endless Attack counts its best run with the cheats on as well.
+- **`030215-d1b1f4`, Slash Man, screen 26: he fell off the ladder and the ladder and the way right were dead** (0.99.9 too). In the last frame of a change up or down he moves again, but `$71` still said what the old room allowed. A step past the
+  middle of the picture turned `$70` round, and the new room's scroll object, which stands on the other side, was never loaded. `on_room_change` (3E:D7AF, D7EC, D829, D86E) clears `$71` until the new object sets it. Every game's
+  stages use these changes. The player's fall with RIGHT held: 5 of 5 stuck before, 0 of 5 now, and the way right leads on.
+- **`031516-7eb83a`, Elec Man, a big pellet gone after a quick load: no fault, nothing changed.** It lies on screen 1 (x D8, y 58); screen 2 looks almost the same and has none, before the load as after it, and none in MM1 (`06:A754`).
+- Checked: with the cheats off MM6's 168 pictures and the 254 routes are the same as main's (5b2100a). With them on: 17 hits in a row in Hard Man's stage (dead after 10 without), all 76 weapons and MM6's nine fired and none paid, the
+  fights of Concrete Man, Commando Man, Ballade and Dark Man 3, two players in two stages, switched on from the pause menu with an empty weapon in hand, the setting after a restart. Not tried: online play, a real window or controller,
+  Windows, macOS, Android, Metall Daddy's quake, the room change with two players.

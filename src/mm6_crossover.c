@@ -5,6 +5,7 @@
  * the engine's PRG hash covers the whole expanded image. No ROM bytes are
  * shipped with this mod. */
 #include "mm6_jukebox.h"
+#include "mm6_cheats.h"
 #include "mm6_versions.h"
 #include "mm6_scene9.h"   /* [MM9] */
 #include "mm6_stats.h"
@@ -2604,6 +2605,7 @@ static void enable_modules(void)
     mm6_water_enable(s_installed >= 0);
     mm6_exit_enable(s_installed >= 0);
     mm6_stats_enable(s_installed >= 0);                    /* [ST] */
+    mm6_cheats_enable(s_installed >= 0);                   /* (issue 125) */
     mm6_music_enable(mm2, s_installed >= 0 && s_mm3 != NULL);
 }
 
@@ -2715,6 +2717,18 @@ static int on_door_redrawn(uint16_t addr)
     return !cyc_mod_isolated() && k >= 0 && k < MM6X_STAGES && s_doors[k][0] >= 0 && before != s_doors[k][0] && before != s_doors[k][1];
 }
 
+/* 3E:D7AF, D7EC, D829, D86E, the picture goes to the screen under or over this one. In the change's last frame he moves already, and the old
+ * room's object still says which way the camera may go ($71: 1 right, 2 left). One step to that side, past the middle of the picture, turned the
+ * list's direction ($70) round, and the new room's object, which has the ways out, never came: every way was shut and a hole killed (F9 report
+ * 20261231-030215-d1b1f4, Slash Man's screen 26). The camera waits for the new object now, which comes in the next frame. Not with the picture
+ * between two pages (Spring Man's big room: sp_mark7 begins the list anew), where MM6 would pull it onto the page. */
+static int on_room_change(uint16_t addr)
+{
+    (void)addr;
+    if (!cyc_mod_isolated() && !R(0x56)) W(0x71, 0);
+    return 0;
+}
+
 /* 38:83BC, on a ladder, a shot may just have gone. MM6 turns him to the side that is held (38:8531) only in the loop he is in while neither
  * up nor down is held (38:83F7); climbing, he shot the way he faced (issue 117). MM1-MM5 turn him then too (MM1: ladder_fire 05:$9857).
  * MM6's own stages stay as they are. */
@@ -2736,6 +2750,11 @@ void mm6_crossover_register(void)
     if (!nes_mod_register_function_entry_plugin("mm6.crossover.door-redrawn", 0xDCBA, on_door_redrawn) ||
         !nes_mod_set_function_hook_enabled("mm6.crossover.door-redrawn", 1))
         fprintf(stderr, "[crossover] hook mm6.crossover.door-redrawn not registered\n");
+    static const struct { const char *id; uint16_t at; } room[] = {
+        {"mm6.crossover.room-down-next", 0xD7AF}, {"mm6.crossover.room-down-back", 0xD7EC}, {"mm6.crossover.room-up-next", 0xD829}, {"mm6.crossover.room-up-back", 0xD86E}};
+    for (int i = 0; i < 4; ++i)
+        if (!nes_mod_register_function_entry_plugin(room[i].id, room[i].at, on_room_change) || !nes_mod_set_function_hook_enabled(room[i].id, 1))
+            fprintf(stderr, "[crossover] hook %s not registered\n", room[i].id);
     nes_mod_register_savestate_hook("mm6.crossover", ss_get, ss_set);
     nes_mod_register_savestate_hook("mm6.crossover.menu", menu_ss_get, menu_ss_set);
     nes_mod_register_savestate_validator("mm6.crossover.menu", menu_ss_valid);

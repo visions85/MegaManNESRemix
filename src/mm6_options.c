@@ -26,7 +26,7 @@
  *     right stick's directions are the favorites' whatever is set here, unless RIGHT STICK is off (issue 111).
  *   SHORTCUTS: what opens or does which part of the program, only to read: they are changed in the launcher (issue 111).
  *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
- *     slot (mm6_save.c's mm6_save_cheat_players).
+ *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125): mm6_cheats.c. All of them off online.
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
  * A change is queued and applied at the frame's end (mm6_options_frame_end from the host's
  * frame_end). A mod row goes through cyc_mod_change_selection: the same commit the launcher and the
@@ -88,7 +88,10 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define THEME_RGB 103      /* .. its red, green, blue (fallback = which): 0-255 */
 #define CHEAT_PLAYERS 104  /* CHEATS: Proto Man and Bass without the shop (mm6_save.c) */
 #define WHEEL_STICK 105    /* WEAPON WHEEL: the right stick's directions (the engine's setting, config.ini) */
-#define IS_MENU(r) ((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS)   /* the remix's own settings */
+#define CHEAT_HEALTH 106   /* .. INFINITE HEALTH, INFINITE AMMO (mm6_cheats.c) */
+#define CHEAT_AMMO 107
+#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || (r)->video == CHEAT_HEALTH || (r)->video == CHEAT_AMMO)   /* (fallback = MM6_CHEAT_*) */
+#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r))   /* the remix's own settings */
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
 #define STATS_SLOT 112
@@ -167,7 +170,9 @@ static const Row k_rows[] = {
     {F "RIGHT STICK", 0, WHEEL_STICK, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     FAVORITE("UP", 13), FAVORITE("UP RIGHT", 14), FAVORITE("RIGHT", 15), FAVORITE("DOWN RIGHT", 16), FAVORITE("DOWN", 17),
     FAVORITE("DOWN LEFT", 18), FAVORITE("LEFT", 19), FAVORITE("UP LEFT", 20), FAVORITE("TOOL", 21), FAVORITE("BUSTER", 22),
-    {H "ALL CHARACTERS", 0, CHEAT_PLAYERS, NULL, NULL, NULL, 2, 0, {0}, {"OFF", "ON"}},
+    {H "ALL CHARACTERS", 0, CHEAT_PLAYERS, NULL, NULL, NULL, 2, MM6_CHEAT_PLAYERS, {0}, {"OFF", "ON"}},
+    {H "INFINITE HEALTH", 0, CHEAT_HEALTH, NULL, NULL, NULL, 2, MM6_CHEAT_HEALTH, {0}, {"OFF", "ON"}},
+    {H "INFINITE AMMO", 0, CHEAT_AMMO, NULL, NULL, NULL, 2, MM6_CHEAT_AMMO, {0}, {"OFF", "ON"}},
     {D "PAGE", 0, CREDITS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
     SHORT("QUICK SAVE", CYC_SC_QUICK_SAVE), SHORT("QUICK LOAD", CYC_SC_QUICK_LOAD), SHORT("SAVE STATES", CYC_SC_STATE_MENU),
     SHORT("REWIND", CYC_SC_REWIND), SHORT("FAST FWD", CYC_SC_FAST_FORWARD), SHORT("SETTINGS", CYC_SC_MENU),
@@ -191,7 +196,12 @@ static const Row k_rows[] = {
 
 static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >"};
 static const char *const k_shortcut_help[] = {"CHANGE THEM IN THE LAUNCHER,", "ON ITS CONTROLS PAGE."};
-static const char *const k_cheat_help[] = {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."};
+enum { CHEAT_LINES = 4 };
+static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the row the cursor is on */
+    {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."},
+    {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE.", ""},
+    {"WEAPONS NEVER RUN OUT.", "", "", ""},
+};
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET"};
@@ -286,7 +296,7 @@ static void read_values(void)
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
         if (r->video == WHEEL_STICK) { s_value[i] = cyc_mod_input_stick(-1) != 0; continue; }
         if (r->video == SHORTCUT) { s_value[i] = 0; continue; }
-        if (r->video == CHEAT_PLAYERS) { s_value[i] = mm6_save_cheat_players(-1); continue; }
+        if (IS_CHEAT(r)) { s_value[i] = mm6_save_cheat(r->fallback, -1); continue; }
         if (r->video == THEME_RGB) { s_value[i] = mm6_menu_theme.rgb[r->fallback]; continue; }
         if (r->video == VIDEO_SHADER) {
             char path[512];
@@ -749,10 +759,11 @@ static void draw(void)
         if (n == S.row) put_text(nt, row, LABEL_COL - 2, ">");
         set_palette_row(nt, row, n == S.row ? 1 : row_live(i) || (i < OPTION_ROWS && k_rows[i].video == SHORTCUT) ? 0 : 3);
     }
-    if (S.page == PAGE_CHEATS)
-        for (int n = 0; n < (int)(sizeof k_cheat_help / sizeof k_cheat_help[0]); ++n) {
+    const int on = row_index(S.page, S.row);
+    if (S.page == PAGE_CHEATS && on >= 0 && on < OPTION_ROWS)       /* (not on the page's name) */
+        for (int n = 0; n < CHEAT_LINES; ++n) {
             const int row = FIRST_ROW + 2 * page_rows(PAGE_CHEATS) + 2 * n;
-            put_text(nt, row, LABEL_COL, k_cheat_help[n]);
+            put_text(nt, row, LABEL_COL, k_cheat_help[k_rows[on].fallback][n]);
             set_palette_row(nt, row, 2);
         }
     if (S.page == PAGE_SHORTCUTS)
@@ -1077,7 +1088,7 @@ void mm6_options_frame_end(void)
     if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
     else if (r->video == THEME) { mm6_menu_theme.on = (uint8_t)S.pending_value; mm6_save_settings_store(); }
     else if (r->video == WHEEL_STICK) { if (cyc_mod_input_stick(S.pending_value) < 0) msg = MSG_FAILED; }
-    else if (r->video == CHEAT_PLAYERS) { mm6_save_cheat_players(S.pending_value); mm6_save_settings_store(); }
+    else if (IS_CHEAT(r)) { if (mm6_net_locked()) msg = MSG_ONLINE; else { mm6_save_cheat(r->fallback, S.pending_value); mm6_save_settings_store(); } }
     else if (r->video != MOD) msg = apply_video(r, S.pending_value);
     else {
         char err[256];

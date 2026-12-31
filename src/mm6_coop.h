@@ -75,6 +75,7 @@ int mm6_coop_warp(void);
 int mm6_coop_test_poke(const char *value);
 int mm6_coop_read(int seat,int address);
 void mm6_coop_write(int seat,int address,int value);
+uint8_t *mm6_coop_kept(int seat);
 enum { MM6_PERSONAL_CAP=384,MM6_PERSONAL_OLD=320 };   /* _OLD: in save states from before the crossover weapons' bytes were personal */
 /* a player's bytes from such a state: those added since were one set for both, and are in RAM. _loaded: the weapons' own record is in too. */
 void mm6_coop_widen(uint8_t ram[MM6_PERSONAL_CAP]);

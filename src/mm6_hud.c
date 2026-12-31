@@ -1,5 +1,6 @@
 /* Native CFCA meters, captured once for each seat and latched with DMA. */
 #include "mm6_hud.h"
+#include "mm6_cheats.h"
 #include "mm6_weapons.h"
 #include "mm6_coop.h"
 #include "mm6_proto.h"
@@ -36,7 +37,7 @@ void mm6_hud_capture(void){
     for(int seat=0;seat<2 && ok;seat++){
         next.character[seat]=(uint8_t)(mm6_proto_enabled() && mm6_coop_character_for(seat));
         for(int i=0;i<8;i++)next.colors[seat][i]=(uint8_t)mm6_coop_read(seat,0x370+i);
-        ok=meter(next.meters[seat][0],mm6_coop_read(seat,0x3E5),16,1);
+        ok=meter(next.meters[seat][0],mm6_cheats_hp(mm6_coop_read(seat,0x3E5)),16,1);
         int weapon=mm6_coop_read(seat,0x699),form=mm6_coop_read(seat,0x9B);
         if(weapon>0 && weapon<=9)ok=ok && meter(next.meters[seat][1],mm6_coop_read(seat,0x688+weapon),16,0);
         else if(weapon>9)ok=ok && meter(next.meters[seat][1],(mm6_coop_read(seat,0x688+weapon)&128?0:mm6_coop_read(seat,0x688+weapon)),16,0);

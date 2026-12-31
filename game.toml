@@ -2182,6 +2182,55 @@ addr = 0xDCBA
 length = 8
 crc32 = 0x3F360138
 
+# the old room's object has no say in the camera any more once the picture goes up or down (src/mm6_crossover.c, on_room_change)
+[[mod_function_hook]]
+id = "mm6.crossover.room-down-next"
+addr = 0xD7AF
+length = 8
+crc32 = 0x2D0038DF
+
+[[mod_function_hook]]
+id = "mm6.crossover.room-down-back"
+addr = 0xD7EC
+length = 8
+crc32 = 0xD48C513B
+
+[[mod_function_hook]]
+id = "mm6.crossover.room-up-next"
+addr = 0xD829
+length = 8
+crc32 = 0x8859D1F2
+
+[[mod_function_hook]]
+id = "mm6.crossover.room-up-back"
+addr = 0xD86E
+length = 8
+crc32 = 0x2E347C63
+
+[[mod_function_hook]]
+id = "mm6.cheats.hit"
+addr = 0x8F86
+length = 8
+crc32 = 0x36022DC0
+
+[[mod_function_hook]]
+id = "mm6.cheats.meter"
+addr = 0xCF6C
+length = 8
+crc32 = 0x0D7C46A5
+
+[[mod_function_hook]]
+id = "mm6.cheats.shot"
+addr = 0x9E8E
+length = 8
+crc32 = 0xA39532D2
+
+[[mod_function_hook]]
+id = "mm6.cheats.fill"
+addr = 0xE47E
+length = 8
+crc32 = 0x224211F3
+
 [[mod_function_hook]]
 id = "mm6.crossover.ladder-turn"
 addr = 0x83BC

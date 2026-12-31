@@ -14,6 +14,7 @@ void mm6_weapons_shot_gone(int slot);         /* a boss's or enemy's shot is blo
 int mm6_weapons_drag_end(int slot, int killed);               /* the slot's turn: 1 = the Black Hole Bomb has it (no AI) */
 int mm6_weapons_freezes(int slot);            /* Time Stopper / Flash Stopper / Ice Slasher: object in that slot is stopped */
 void mm6_weapons_grant(int k);                /* weapon k: full energy (owned) */
+void mm6_weapons_fill(int seat);              /* all this player has: full (mm6_cheats.c) */
 int mm6_weapons_colours(int k, uint8_t *light, uint8_t *dark);   /* [WGET] Mega Man's colours with weapon k (0 without its ROM) */
 const char *mm6_weapons_name(int k);          /* menu name of weapon k (1-50), NULL without its ROM */
 void mm6_weapons_get(int k);                  /* MM6's weapon-get screen will show weapon k */

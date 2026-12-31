@@ -26,8 +26,10 @@ void mm6_save_write(void);
 /* the settings every slot shares (the pause menu's weapon order) */
 void mm6_save_settings_load(void);
 void mm6_save_settings_store(void);
-/* OPTIONS' cheat: Proto Man and Bass can be chosen in every slot without the shop. on < 0: only asks; always 0 online */
-int mm6_save_cheat_players(int on);
+/* OPTIONS' cheats, for every slot. on < 0: only asks; always 0 online. PLAYERS: Proto Man and Bass can be chosen without
+ * the shop; HEALTH, AMMO: mm6_cheats.c */
+enum { MM6_CHEAT_PLAYERS, MM6_CHEAT_HEALTH, MM6_CHEAT_AMMO, MM6_CHEATS };
+int mm6_save_cheat(int which, int on);
 int mm6_save_intro_seen(void);           /* [INTRO] the remix's intro has played on this install */
 void mm6_save_intro_mark(void);
 #endif

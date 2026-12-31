@@ -17,6 +17,7 @@ games: you need your own copies.
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
 - **Proto Man and Bass.** Play the whole game as either of them, once you have bought them in the shop. To play as them from the start, open OPTIONS, turn to the CHEATS page and switch on ALL CHARACTERS. Bass can also buy a double jump there.
+- **Cheats, if you want them.** The CHEATS page in OPTIONS also has INFINITE HEALTH and INFINITE AMMO, on the title screen and in the pause menu. Pits and spikes still cost a life.
 - **The shop.** The screws you collect buy tanks, helpers and upgrades, as in Mega Man 9.
 - **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
 - **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.

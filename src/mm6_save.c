@@ -212,11 +212,14 @@ int mm6_save_guest(void) { return s_room.on && !s_room_disk.host; }
 const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
 int mm6_save_slot(void) { return s_slot; }
 static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
-static uint8_t s_cheat_players;   /* OPTIONS' CHEATS: everyone may be chosen */
-int mm6_save_cheat_players(int on)
+static uint8_t s_cheat[MM6_CHEATS];   /* OPTIONS' CHEATS */
+static const char *const k_cheat[MM6_CHEATS] = {"cheat-players", "cheat-health", "cheat-ammo"};   /* (in the settings file) */
+int mm6_save_cheat(int which, int on)
 {
-    if (on >= 0) s_cheat_players = on != 0;
-    return s_cheat_players && !s_room.on;                  /* (online the host's saves decide: both computers must agree) */
+    static int qa = -1;                                    /* QA, and the replay of a report made with them: MM6_CHEATS=6 (1 << which) */
+    if (qa < 0) qa = getenv("MM6_CHEATS") ? atoi(getenv("MM6_CHEATS")) : 0;
+    if (on >= 0) s_cheat[which] = on != 0;
+    return (s_cheat[which] || qa >> which & 1) && !s_room.on;                   /* (online the host's saves decide: both computers must agree) */
 }
 /* settings of the remix's own that hold for every slot ("weapon-sort 1", "players 3"), beside the save */
 static const char *settings_path(void)
@@ -241,7 +244,7 @@ void mm6_save_settings_load(void)
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "weapon-sort %d", &v) == 1) { if (s_room_sort < 0) mm6_weapons_menu_view(v < 0 ? 0 : v); }
         else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
-        else if (sscanf(line, "cheat-players %d", &v) == 1) s_cheat_players = v != 0;
+        else if (sscanf(line, "cheat-%*s %d", &v) == 1) { for (int i = 0; i < MM6_CHEATS; ++i) if (!strncmp(line, k_cheat[i], strlen(k_cheat[i]))) s_cheat[i] = v != 0; }
         else if (sscanf(line, "intro-seen %d", &v) == 1) { if (s_room_sort < 0) s_intro_seen = v != 0; }
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
@@ -258,7 +261,7 @@ void mm6_save_settings_store(void)
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
-    if (s_cheat_players) fprintf(f, "cheat-players 1\n");
+    for (int i = 0; i < MM6_CHEATS; ++i) if (s_cheat[i]) fprintf(f, "%s 1\n", k_cheat[i]);
     if (s_intro_seen) fprintf(f, "intro-seen 1\n");
     mm6_wheel_settings_write(f);
     mm6_jukebox_settings_write(f);
@@ -365,7 +368,7 @@ static int players_earned(void)
 static int players_open(void)
 {
     const int all = 1 << MM6_CHAR_PROTO | (mm6_bass_ready() ? 1 << MM6_CHAR_BASS : 0);
-    return players_earned() | (mm6_save_cheat_players(-1) || !mm6_shop_ready() ? all : 0);
+    return players_earned() | (mm6_save_cheat(MM6_CHEAT_PLAYERS, -1) || !mm6_shop_ready() ? all : 0);
 }
 #ifdef _WIN32
 #define slot_mtime(p) 0
