@@ -30,10 +30,12 @@ Eight favorite weapons on the right stick, as in Mega Man 11, and a favorite too
   menu is MM6's own, so favorites are not chosen there.
 - Online the rows carry only L and R, so the wheel does nothing there, like the buster, slide and tank buttons.
 - OPTIONS -> WEAPON WHEEL has the keys, and a controller button for each place for those who want one.
+- RIGHT STICK there (issue 111, 2026-12-30): OFF, the stick does nothing. The keys 1-8 and the two clicks stay. In the player's settings (`[Input] RightStick`
+  in config.ini), not in the save.
 
 The picture is drawn over the finished frame (`mm6_wheel_paint`), so nothing of it is in the console's own sprites. After the switch the weapon's name
 stands over him for a moment, as after L / R.
 
 The chosen icon is in the colours he wears with that weapon, the others in the pause menu's greys (user, 2026-12-28).
 
-QA: `MM6_WHEEL="x5 m3 - .."` gives a new game those favorites; input routes have `X1:E1` .. `X1:E8` (the places), `X1:E9` (tool), `X1:E10` (buster), `X1:-`.
+QA: `MM6_WHEEL="x5 m3 - .."` gives a new game those favorites; it needs `--weapon-cycle on` and owned weapons (`MM6_WPN_BEATEN=FFFFFFFFFFFFFFFF`); input routes have `X1:E1` .. `X1:E8` (the places), `X1:E9` (tool), `X1:E10` (buster), `X1:-`.

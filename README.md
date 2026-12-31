@@ -296,14 +296,16 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | 0, or A and S together | Switch to the Mega Buster |
 | Enter | Start: the weapon menu |
 | \\ | Select |
-| F7 / F8 | Save states / rewind |
+| F5 / F6 | Quick save / quick load: one state, without a menu (Back + RB / Back + LB on a controller) |
+| F7 / F8 | Save states / rewind (Back + left / right stick click) |
+| Tab | Fast forward while held (right trigger) |
 | F11 | Full screen |
 | Esc | Settings menu |
 
 **The weapon wheel.** On a controller, hold the right stick toward one of eight favorite weapons. The action stops while you choose; let go and you have that weapon. Click the right stick for
 the Mega Buster (L and R together do the same). Click the left stick for your favorite tool, and again to go back. To choose favorites, open the weapon menu, go to a weapon and push
 the right stick the way you want it, or click the left stick on a tool. Weapons you win fill the empty places until you do. Each save slot has its own
-favorites. The wheel doesn't work in online play.
+favorites. If you keep bumping the right stick, turn it off: **Options > Weapon wheel > Right stick**. The wheel doesn't work in online play.
 
 On the stage select, choose a page with Select to change games.
 

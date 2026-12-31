@@ -2708,3 +2708,20 @@ The players' own recordings were played again in the old and the new program (`B
   code: Snake Man's clouds, Spark Man's lifts, Crash Man's rail lift, Top Man's tops, Bright Man's hoppers, Pharaoh Man's sand blocks. Each ridden once, old and new.
 - **Not reproduced:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke": the picture moves as Rockman 7 FC's rule says, every frame measured) and `224703-e0f3cc` (Metal Blade slows the game down: no slow frame in the recording).
 - Not run: the whole regression set, two players, Enker's room with the other characters.
+
+## Issue 111, the rest: menu clicks, quick states, the wheel's switch, a lost clink (2026-12-30, branch `crossover/issue-111`, engine `mod/issue-111`)
+- **Save state buttons that needed several clicks:** SDL turns a mouse motion's place into picture pixels (logical size). ImGui asks for the real place itself, but not while a button is down, so a hand that moved
+  2 px during a click put the pointer elsewhere. `cyc_ui_process_event` gives it the window's place for every motion (before: a finger's only). Clicks with a moving hand: 0 of 6 before, 6 of 6 now, in two
+  builds that differ in this alone, with SDL2 and with SDL2 on SDL3.
+- **The states' names:** `mega-man-nes-remix.slotNN.cycstate` instead of the ROM's (`state_name` in `CycHostExtras`). Older files are renamed at the start (`adopt`), never over one with the new name.
+- **Quick save / quick load:** F5 / F6, BACK + RB / BACK + LB, one state of its own (slot 0, "Quick state" in the browser). The chord's buttons do not reach the game. The engine keeps F1-F6 for its dev builds
+  (`input_test.c`), so the keys are in the remix's profile (`shortcut_key`). An older config.ini that has these keys or buttons for something else keeps them.
+- **OPTIONS -> SHORTCUTS** (new page, read only) lists the shortcuts with their keys and buttons; the reporter did not know of fast forward on RT.
+- **OPTIONS -> WEAPON WHEEL -> RIGHT STICK:** see WEAPON_WHEEL.md.
+- **No sound from a charged shot at Cut Man's closed shooters:** the clink was asked for, but the charged shot's own sound had its triangle, most of it. See STAGE_SOUNDS.md. Its three loud frames
+  against the same run without the hit: 1.7 to 1.9 times as loud, before 1.1 to 1.5 (a plain shot 1.3 to 1.5). Plain shots sound as before.
+- **The large pellet: no fault, nothing changed.** Laid beside MM1 itself (`POKE 006A 08`, `00AD 0A` in a stage): the same two tones, a blip every 8 frames, and in MM1 too the last one starts again after 4 frames, the hiccup in the
+  reporter's video. The same for a small one, one that fills him up on the way, and over the lifts' noise.
+- **A state from PLAYER SELECT** loads into the title menu. So it did before, from a slot too; left as it is.
+- `input_test` stops at the FDS settings in this engine, before these changes too (its disk part is a stub). With `CHECK` going on, old and new fail the same five and the new checks pass. Not tried: a real controller, Windows,
+  macOS, Android, online play.
