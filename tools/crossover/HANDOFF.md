@@ -2892,6 +2892,13 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - **Open: "F9 closes the game" (127, Windows).** Not reproduced, nothing changed. Reports from several other Windows PCs arrive. His 19 MB are a whole report, so it was written before that. The key can be changed (above), and the settings menu's System page has "Report a bug" without any key.
 - Seen, not changed: weapon 45 holds the Catcher still for as long as it is fired, and does no damage; Cossack 1 has 29 sprites without a tile (`MM6X_DEBUG`).
 
+## Mega Man 10's Wily 1: the picture ahead of him after the first Archive (2026-12-31, issue 130, F9 `20261231-193919-bc4e47`)
+- After the fight the first room's camera was let go (`$71` 3). Page 4 is a room of its own, where MM6 keeps `$71` 0 (measured as the player walked in): the camera went along for 112 px, then the door scrolled its 256 from there. It ended at `05:78` with him at `05:12`: stuck, and every page after it wrong.
+  The change for the second room (above, "Places where players could not go on") had left this one as it was. Both keep `$71` 0 now (`mm6_c10_archive.h`).
+- Checked: the player's own recording, 0.99.12 beside it: stuck there, now the camera stops at `05:00` and he walks on to page 6. The Windows compile check passes. Not tried: two players, widescreen, Superhero Mode.
+- Not in 0.99.12 (its notes name the fault), released with 0.99.13. A short scene for it: page 4, the balls' energy set to 0, then RIGHT through the door; 0.99.12 is 154 px off behind it every time.
+- `qa/selfupdate_test.py` needs `xvfb-run -a -s "-screen 0 1280x960x24"` (Linux also 1280x720): on the 640x480 that xvfb-run takes by itself the button is elsewhere, and cases that expect a refusal pass without a click. Wine keeps the first screen size it saw: use a fresh prefix.
+
 ## The AppImage (2026-12-31, branch `crossover/appimage`)
 - A second Linux download, one file with everything it needs (user, 2026-12-31). How it works: `docs/TECHNICAL.md`, "The AppImage". The scripts: `tools/appimage/`.
 - **Every release from now on has five files.** After `package_release.sh linux`, in the container of `tools/appimage/Dockerfile` (`docker build -t mmremix-appimage tools/appimage`: the Linux build's packages and three more):
