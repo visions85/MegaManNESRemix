@@ -2842,3 +2842,14 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - A test's memory: `--mem-out` prints one and the same area each frame; read a save state (RAM from byte 91).
 - Checked, one run each: every point above beside 0.99.9 or 0.99.10, the report's own recording, six of the longer ladders, the pause in 16 stages of MM7, MM9 and MM10, MM6's 168 pictures and eight routes (366 of 366 as 0.99.11), the Windows compile check. Not tried: two players,
   online, macOS, Android, a real window, Dark Man with Proto Man and Bass, the ladders of Pump Man, wily10-3 and Endless.
+
+## Update now (2026-12-31, branch `crossover/self-update`)
+- The launcher's line about a new version has a button that downloads it, checks it and puts it in place (user, 2026-12-30). How it works, file by file: `docs/TECHNICAL.md`, "Update now". The code: `src/mm6_selfupdate.c`; the button: `recomp-ui`,
+  `docs/UPDATE_CHECK.md` there.
+- **Every release from now on:** `tools/crossover/sign_release.sh VERSION DIR` over the four finished files, and `SHA256SUMS.txt.sig` goes up with them. Without it players only get the link. The private key is on the maker's computer alone, never in git.
+- **Before a release goes out,** `tools/crossover/qa/selfupdate_test.py` with the version players have and the new, signed files, on Linux and in Wine (own `WINEPREFIX`, with a `curl.exe`), and `qa/update_server.py` for the Mac and Android. A broken updater
+  cannot repair itself. The first release with the button is still downloaded by hand.
+- Found while testing: on Linux and Mac the check itself wrote its answer into the game's folder, so nobody with a read-only folder ever saw the line; it is in the temporary folder now. On Windows, single files were not removed after an update (the next one
+  would have been refused), and a program that `Play.bat` had brought back after a cut could not be put right while it ran.
+- Checked, packed 0.99.11.1 to 0.99.11.2: Linux, the button, every refusal (forged, unsigned, damaged, cut line, stopped, closed, own build, read-only, a program that does not start), and an end, a failure and a cut at each step; Windows in Wine, the same without
+  the last two refusals and with the cuts alone; macOS 27.4 by ssh and with a quarantine mark; Android on the emulator, with "no" first. The download itself also from GitHub. Not tried: a real Windows PC, a real phone, the Mac app in /Applications.

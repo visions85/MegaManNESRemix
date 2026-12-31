@@ -41,6 +41,11 @@ and the touch screen, choose the controller for player 2 in the launcher. A keyb
 They are in the app's folder, which the Files app shows as **Mega Man NES Remix**: copy the folder `saves` to keep them safe. **Removing the
 app removes them.** Installing a newer version over it keeps them. Saves from a computer work here and the other way around.
 
+### New versions
+
+When there is a newer version, the launcher says so. **Update now** downloads it and opens Android's installer, which asks you before it
+installs. The first time Android also wants you to allow the game to install apps: that is only for its own new versions.
+
 ### What is different
 
 - No CRT shaders.

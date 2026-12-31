@@ -106,6 +106,32 @@ bool mm6_android_fetch(const char *url, char *out, size_t cap)
     return got;
 }
 
+/* GameActivity.download(null, null) reads the next piece of what download(url, path) opened. */
+static int call(const char *method, const char *a, const char *b)
+{
+    JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+    jobject activity = (jobject)SDL_AndroidGetActivity();
+    if (!env || !activity) return -1;
+    int result = -1;
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    jmethodID id = (*env)->GetMethodID(env, cls, method, "(Ljava/lang/String;Ljava/lang/String;)I");
+    jstring x = a ? (*env)->NewStringUTF(env, a) : NULL, y = b ? (*env)->NewStringUTF(env, b) : NULL;
+    if (id) result = (*env)->CallIntMethod(env, activity, id, x, y);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionDescribe(env); (*env)->ExceptionClear(env); result = -1; }
+    if (x) (*env)->DeleteLocalRef(env, x);
+    if (y) (*env)->DeleteLocalRef(env, y);
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return result;
+}
+int mm6_android_download(const char *url, const char *path, int (*stop)(void *))
+{
+    int r = call("download", url, path);                /* 1: more to come, 0: all there, -1: no luck, -404 */
+    while (r > 0) r = stop && stop(NULL) ? call("download", NULL, "") : call("download", NULL, NULL);
+    return !r ? 0 : r == -404 ? 1 : 2;
+}
+bool mm6_android_install(const char *path) { return call("install", path, NULL) == 0; }
+
 /* GameActivity.post() returns "200 the answer's text" (mm6_bug_post.c). */
 int mm6_android_post(const char *url, const char *zip, char *out, size_t cap)
 {

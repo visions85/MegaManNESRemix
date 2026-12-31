@@ -9,6 +9,10 @@ bool mm6_android_keep(const char *path, const char *place, const char *name, cha
 void mm6_android_clean(void);   /* deletes the picker's copy, if it was not kept */
 /* What an https address answers, as text (its start, if CAP is too small). Waits for the network: not for the program's own thread. False: no answer. */
 bool mm6_android_fetch(const char *url, char *out, size_t cap);
+/* An https address into a file; asks STOP between two pieces. 0: it is there, 1: the server has no such file, 2: no luck. Waits, as above. */
+int mm6_android_download(const char *url, const char *path, int (*stop)(void *));
+/* Opens Android's installer with an .apk below the app's folder. False: there is none. */
+bool mm6_android_install(const char *path);
 /* Posts a ZIP to an https address: the status with the start of the answer's text in OUT, 0 without an answer. Waits, as above. */
 int mm6_android_post(const char *url, const char *zip, char *out, size_t cap);
 #endif

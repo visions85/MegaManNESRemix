@@ -1,14 +1,19 @@
-/* mm6_update.c - is there a newer release? (issue 101; user, 2026-12-30: a line with a link; the game does not update itself)
+/* mm6_update.c - is there a newer release? (issue 101; user, 2026-12-30: a line with a link first, then a button that puts it in place)
  *
  * When the launcher shows its first page, a thread asks GitHub for the latest release of the remix, once a run. A game started without the
- * launcher asks nothing. Only the name of the release is read from the answer ("tag_name": "v0.99.7"), and only when it is all numbers;
+ * launcher asks nothing. Only the name of the release is read from the answer ("tag_name": "v0.99.7"), and only when it is all numbers, and
+ * whether it has a signed file for this system, with its size;
  * the page the launcher opens is the address below, never one from the answer. No network, no answer, another answer: no line.
+ * "Update now" is mm6_selfupdate.c. It downloads nothing before the player presses it.
+ *
+ * Tests: MM6_UPDATE_TEST=http://127.0.0.1:PORT is asked in GitHub's place (tools/crossover/qa/update_server.py). The signature is checked as ever.
  *
  * On a computer the system's own curl does it (launcher_cover.h, which gets the PlayStation covers of other games that way): nothing to link
  * or to ship. Windows has it since 10 (2018), macOS always, most Linux systems too. Android: GameActivity.fetch(), over Java.
  *
  * config.ini [Game]: UpdateCheck = off (the box on the launcher's Settings page), UpdateSkip = the version the player skipped. */
 #include "mm6_update.h"
+#include "mm6_selfupdate.h"
 #include <string.h>
 
 #ifdef CYC_WITH_RECOMP_UI
@@ -22,6 +27,8 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 #define ASK "https://api.github.com/repos/visions85/MegaManNESRemix/releases/latest"
@@ -30,6 +37,8 @@ enum { IDLE, ASKING, DONE };
 enum { PARTS = 4, VERSION_CAP = 24, ANSWER_CAP = 1 << 16 };   /* (the name stands near the start of the answer, before the notes) */
 static SDL_atomic_t s_state;
 static char s_latest[VERSION_CAP];                      /* the thread's, until s_state is DONE; "": nothing known */
+static int s_can;                                       /* as s_latest: "Update now" works here */
+static double s_size;
 static char s_skip[VERSION_CAP];
 static int s_off;
 
@@ -57,6 +66,25 @@ static int newer_than(const char *a, const char *b)
     for (int i = 0; i < PARTS; ++i) if (x[i] != y[i]) return x[i] > y[i];
     return 0;
 }
+int mm6_update_newer(const char *a, const char *b) { return newer_than(a, b); }
+const char *mm6_update_test(void)
+{
+    const char *s = getenv("MM6_UPDATE_TEST");
+    return s && !strncmp(s, "http://127.0.0.1:", 17) && strlen(s) < 40 ? s : NULL;
+}
+/* The size of the release's file NAME in bytes; 0: it has none. (The files stand before the notes, each with its "name" before its "size".) */
+static double file_size(const char *text, const char *name)
+{
+    static const char key[] = "\"size\"";
+    char quoted[120];
+    snprintf(quoted, sizeof quoted, "\"%s\"", name);
+    const char *p = strstr(text, quoted);
+    p = p ? strstr(p, key) : NULL;
+    if (!p) return 0;
+    p += sizeof key - 1;
+    p += strspn(p, " \t\r\n:");
+    return atof(p);
+}
 /* The release's name out of GitHub's answer, without its "v". In the notes every quote has a backslash before it, so they cannot hold the key. */
 static void read_answer(const char *text, char out[VERSION_CAP])
 {
@@ -80,25 +108,28 @@ static void read_answer(const char *text, char out[VERSION_CAP])
 
 static int ask(char *text, size_t cap)
 {
+    const char *test = mm6_update_test();
+    char url[80];
+    snprintf(url, sizeof url, "%s%s", test ? test : ASK, test ? "/latest" : "");
 #ifdef __ANDROID__
-    return mm6_android_fetch(ASK, text, cap);
+    return mm6_android_fetch(url, text, cap);
 #else
-    /* curl writes a file: in the player's own temporary folder on Windows, else beside config.ini. */
-    static const char name[] = "update-check.tmp";
+    /* curl writes a file: in the temporary folder, for the game's own may be read-only. */
     char path[1024];
 #ifdef _WIN32
     char dir[MAX_PATH + 1];
     const DWORD len = GetTempPathA(sizeof dir, dir);
     if (!len || len >= sizeof dir) return 0;
-    snprintf(path, sizeof path, "%smega-man-nes-remix-%s", dir, name);
+    snprintf(path, sizeof path, "%smega-man-nes-remix-update-check.tmp", dir);
 #else
-    char *base = SDL_GetBasePath();
-    const int len = snprintf(path, sizeof path, "%s%s", base ? base : "./", name);
-    SDL_free(base);
-    if (len < 0 || len >= (int)sizeof path) return 0;
+    const char *dir = getenv("TMPDIR");
+    const int len = snprintf(path, sizeof path, "%s/mega-man-nes-remix-XXXXXX", dir && *dir ? dir : "/tmp");
+    const int fd = len > 0 && len < (int)sizeof path ? mkstemp(path) : -1;   /* (a name nobody else has taken) */
+    if (fd < 0) return 0;
+    close(fd);
 #endif
-    if (launcher_cover_fetch_curl(NULL, ASK, path) != 0) return 0;
-    FILE *f = fopen(path, "rb");
+    const int got = (test ? launcher_cover_download_curl(url, path, NULL, NULL) : launcher_cover_fetch_curl(NULL, url, path)) == 0;
+    FILE *f = got ? fopen(path, "rb") : NULL;
     const size_t n = f ? fread(text, 1, cap - 1, f) : 0;
     if (f) fclose(f);
     remove(path);
@@ -111,6 +142,11 @@ static int SDLCALL look(void *unused)
     (void)unused;
     char *text = malloc(ANSWER_CAP);
     if (text && ask(text, ANSWER_CAP)) read_answer(text, s_latest);
+    char file[100];
+    if (newer_than(s_latest, CYC_BUILD_VERSION) && mm6_selfupdate_file(s_latest, file, sizeof file) && file_size(text, MM6_UPDATE_SIGNED ".sig") > 0) {
+        s_size = file_size(text, file);
+        s_can = s_size > 0 && mm6_selfupdate_possible();
+    }
     free(text);
     SDL_AtomicSet(&s_state, DONE);
     return 0;
@@ -134,7 +170,12 @@ static const char *newer(void *ctx)
 static void skip(void *ctx, const char *version) { (void)ctx; snprintf(s_skip, sizeof s_skip, "%s", version); }
 static int enabled(void *ctx) { (void)ctx; return !s_off; }
 static void enable(void *ctx, int on) { (void)ctx; s_off = !on; }
+static int can_install(void *ctx, const char *version) { (void)ctx; return s_can && !strcmp(version, s_latest); }   /* (after newer(), so the thread is done) */
+static void install(void *ctx, const char *version) { (void)ctx; mm6_selfupdate_run(version, s_size); }
+static void status(void *ctx, RecompLauncherCUpdateStatus *out) { (void)ctx; mm6_selfupdate_status(out); }
+static void stop(void *ctx) { (void)ctx; mm6_selfupdate_stop(); }
 const RecompLauncherCUpdateCheck mm6_update_check = {.newer = newer, .page_url = PAGE, .skip = skip, .enabled_get = enabled, .enabled_set = enable,
+    .can_install = can_install, .install = install, .status = status, .stop = stop,
 #if !defined(__ANDROID__) && !defined(__APPLE__)       /* (there the new one takes the old one's place) */
     .note = "The page says how to keep your saves.",
 #endif

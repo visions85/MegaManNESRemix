@@ -8,6 +8,7 @@
 
 /* DIR is searched, and the folders in it. What an earlier folder had is forgotten. 1: every file is there */
 int mm6_rm7_set_dir(const char *dir);
+int mm6_inflate(const uint8_t *in, size_t n, uint8_t *out, size_t size);   /* a .zip's or .gz's packed bytes; 1: they were SIZE bytes (mm6_selfupdate.c) */
 int mm6_rm7_ready(void);                   /* every file is there; if not, nothing below finds anything */
 enum { RM7_NOTHING, RM7_PART, RM7_PACKED, RM7_HUGE };
 int mm6_rm7_found(void);                   /* why not: some of its files, or changed ones, or another version's; a .7z, .rar or .lzh; too many files to look through */
