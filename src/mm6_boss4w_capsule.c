@@ -200,7 +200,7 @@ static void teleport(Obj *o)                                      /* $B529 */
         int c = child(k, R_ORB, 0, 0);
         if (c < 0) break;
         int y = (int8_t)r35(0xB8C2u + (unsigned)rec) * 240 + r35(0xB8C3u + (unsigned)rec);
-        int x = (int8_t)r35(0xB8C4u + (unsigned)rec) * 256 + r35(0xB8C5u + (unsigned)rec);
+        int x = (r35(0xB8C4u + (unsigned)rec) - 6) * 256 + r35(0xB8C5u + (unsigned)rec);   /* (MM4's own screen, 6 is this room: they flew six screens to the right of it, issue 127) */
         W(O_VY + c, (uint8_t)((unsigned)y >> 8)); W(O_VYSUB + c, (uint8_t)y);
         W(O_VX + c, (uint8_t)((unsigned)x >> 8)); W(O_VXSUB + c, (uint8_t)x);
         W(O_AUX + c, r35(0xB916u + (unsigned)n));

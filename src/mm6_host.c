@@ -354,11 +354,11 @@ static void input(void *ctx,uint8_t buttons[2]) {
         if(!s_on)p->buster=BUSTER_IDLE;
         else if(x){
             if(p->buster>=BUSTER_RELEASED)p->buster=BUSTER_ON;
-            else if(p->buster==BUSTER_IDLE && safe_for(i))p->buster=BUSTER_WANT;
+            else if(p->buster==BUSTER_IDLE && safe_for(i) && !(buttons[i]&0x40))p->buster=BUSTER_WANT;   /* not over B: with both held (or on one button) the weapon in hand goes first; the Pharaoh Shot's ball became a charged shot (issue 127) */
             if(p->buster==BUSTER_ON)buttons[i]|=0x40;           /* NES B */
         }
         else if(p->buster==BUSTER_WANT)p->buster=BUSTER_IDLE;
-        else if(p->buster==BUSTER_ON)p->buster=BUSTER_RELEASED;
+        else if(p->buster==BUSTER_ON){p->buster=BUSTER_RELEASED;buttons[i]&=(uint8_t)~0x40u;}   /* (B held as well: it is let go for this frame, or his charge never ended) */
         else if(p->buster==BUSTER_RELEASED)p->buster=BUSTER_IDLE;
     }
     mm6_menu_input(buttons);mm6_coop_input(buttons);

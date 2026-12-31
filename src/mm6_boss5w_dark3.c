@@ -125,7 +125,7 @@ static void stopper(Obj *h)
     h->cls = 0; h->hidden = 1;
     W(O_INBOX + h->slot, 0);
     if (!body_alive() || (int8_t)R(O_HP) <= 0) { stop_end(h, 1); return; }
-    if (!(h->aux & 0x100) && h->phase == R_STOP && h->vx == 0 && h->vy == 0 && !player_parked()) park(h);
+    if (!h->aux && h->phase == R_STOP && h->vx == 0 && h->vy == 0 && !player_parked()) park(h);   /* (not while he is let go to be hit: parked again, he stayed so for ever, issue 128) */
     if (h->aux) {                                                      /* let go last frame to be hit */
         int hurt = (int8_t)R(O_HP) < h->aux - 1;
         h->aux = 0;

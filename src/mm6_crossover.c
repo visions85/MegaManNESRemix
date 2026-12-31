@@ -1329,7 +1329,7 @@ static int convert_stage(int stage, Stage *out)
                      * last cell air, keeping its graphic. */
                     if ((type == T_LADDER || type == T_LTOP) && y16 < 14) {   /* (row 15 is never shown: a ladder in row 14 goes on in the room below; Stone Man, issue 42) */
                         int below = cell_type(stage, page, x16, y16 + 1);
-                        if (below != T_LADDER && below != T_LTOP && below != T_AIR) type = T_AIR;
+                        if (below != T_LADDER && below != T_LTOP && below != T_AIR && below != T_WATER) type = T_AIR;   /* (over water it stays: a jump reaches no higher; MM4's Wily 1, issue 127) */
                     }
                     /* Metal Man's belts (MM2 types 5 / 6: classes 2 / 3 push right / left, 1.00 px/f;
                      * bank0E player_handle_conveyor). The boss room's belt reverses during the

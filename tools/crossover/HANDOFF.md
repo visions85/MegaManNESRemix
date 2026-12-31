@@ -2814,3 +2814,19 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
   (`$0431`); so does `P_BREAK` now.
 - Checked, one run each: two tanks one after the other, a full weapon, B, START, Item 2, nothing to fill, the M-tank, 16:9, two players, the Wily fight to its end, the Windows compile check. Phase 2 beside MM1 itself. Not tried: online play, a real
   controller, Windows, macOS, Android.
+
+## Places where players could not go on (2026-12-31, branch `crossover/dead-ends`, issues 127, 128, 130, F9 `164542-2165e5`)
+- **MM10's Wily 1, second archive room (130):** after the fight the camera was let go to the right (`$71` 3), but the way on is down. A step to the right took the picture off the page, he fell to death, the fight began again (2 of 5 runs). `mm6_c10_archive.h`: that room's
+  camera stays. No boss music in the first two rooms is MM10's own way.
+- **MM5's Dark Man 3 (128):** a hit while he was paralysed let him go for the knock back, and the stopper parked him again, now with the parking loop itself as the saved address: no control and no menu for good. `stopper()` parks once (`h->aux`).
+- **MM4's Wily 1, page 12 (127):** the ladder out of the water. The converter turns a ladder's last cell into air when no way goes on below it (MM6's ladders end over the floor); water counted as "no way". Now it stays over water. 16 ladders are one cell longer (Dive, Doc
+  Gemini, Star, Pump, wily9-2, wily10-3, Endless 5 and 18).
+- **MM4's Wily Capsule (127):** the orbs that show where it comes back flew six screens to the right of the room: MM4's screen number was taken as an offset. `teleport()`.
+- **The Mega Buster button with B (127):** held together, the weapon's shot became a charged buster shot, and the charge went on when the button was let go. The weapon in hand goes first now, and letting go ends the charge (`mm6_host.c`). The Capsule needs the Pharaoh Shot's ball.
+- **Nitro Man's traffic (F9):** it drove on over the select screen, the shop and the pause menu, whose letters it broke, and left its boxes there (all 14 objects full after 11 seconds of menu on a truck road: no hit boxes for the next car, no slot for Rush).
+  `mm6_en9x_tick` runs only in play and with the menu shut, for all of MM7, MM9 and MM10; Sheep Man's blocks had been in his menu too.
+- Not reproduced: MM7's double ladder in Wily 2 (130); the lasting lock after a pause in Nitro Man's stage (here the boxes went a second after the menu); 70/71 bosses after a forced end (128, the save file would tell). Seen, not changed: the beams of MM9's Wily 4, page 2, stand in
+  the pause menu.
+- A test's memory: `--mem-out` prints one and the same area each frame; read a save state (RAM from byte 91).
+- Checked, one run each: every point above beside 0.99.9 or 0.99.10, the report's own recording, six of the longer ladders, the pause in 16 stages of MM7, MM9 and MM10, MM6's 168 pictures and eight routes (366 of 366 as 0.99.11), the Windows compile check. Not tried: two players,
+  online, macOS, Android, a real window, Dark Man with Proto Man and Bass, the ladders of Pump Man, wily10-3 and Endless.

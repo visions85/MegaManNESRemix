@@ -290,6 +290,9 @@ void mm6_en9x_tick(int k)
 {
     const int s = mm6x_x9_stage(k);
     if (mm6_wget_game() || mm6_post_open()) return;      /* no stage on these screens, but $57 can be a page with a gimmick: Nitro Man's traffic drove through his weapon-get screen (F9 report 166736) */
+    /* nor on the select screen after it, where the stage is still the chosen one (F9 report 2165e5), nor in the pause menu: the
+     * cars drove on over both, and each left its boxes there until no object was free, for Rush or for the next car's */
+    if ((R(O_TYPE + 22) != 0x80 && R(O_TYPE) != 3 && R(O_TYPE) != 4) || mm6_crossover_menu()) return;   /* (as mm6x9_frame) */
     if (s >= 0) { water_gravity(k); ladder_top(k); }
     if (s >= 0 && s < MM6X_X9_MM10) reach(k, s);
     if (s == 4 || s == SPECIAL) shutters(k);

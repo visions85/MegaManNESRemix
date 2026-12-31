@@ -688,7 +688,7 @@ static void ai_archive10(Obj *o)
         W(0x0642, 0); m[ARM_ON] = 0; m[ARM_DONE] |= (uint8_t)(1 << v);
         for (int i = 0; i < ARM_DONE; ++i) m[i] = 0;
         o->fate = 2;
-        if (v < 2) W(0x71, 3);
+        if (v < 2) W(0x71, v ? 0 : 3);                   /* (the second one's way on is down: the picture must not leave its page) */
         if (v == 1) {
             mm6_crossover_switch_group(k, M10_SW_ARCHIVE);
             for (int i = 0; i < 2; ++i) child(o, page * 256 + 112 + 32 * i, ARC_FLOOR + 8, 0, ARX_BOOM);
