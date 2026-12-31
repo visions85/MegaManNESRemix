@@ -23,6 +23,8 @@
  *
  * State: the savestate record "mm6.wget2" (its fingerprint: the script's layout); CHR / nametables are PPU state,
  * re-sent after a load. */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_wget.h"
 #include "mm6_crossover.h"
 #include "cyc_mod.h"
@@ -193,19 +195,22 @@ static void fade_step(void)                              /* palette_inc_range X 
         else if ((uint8_t)(c + 0x10) <= t) S.pal[0x10 + i] = (uint8_t)(c + 0x10);
     }
 }
+static void words(const char *ja, int from) { mm6_words_watch(S.addr - 0x2400, S.cells, S.ncell, T_SPACE, ja, from); }   /* (NULL: not in Japanese) */
 static void rec_rom(unsigned n)                          /* a text record of MM2's own */
 {
     const unsigned a = A_RECORDS + 16 * n;
     S.addr = (uint16_t)(d(a) << 8 | d(a + 1));
     S.ncell = 14;
     for (unsigned i = 0; i < 14; ++i) S.cells[i] = d(a + 2 + i);
+    words(mm6_tr(n == REC_GET ? "GET EQUIPPED" : "WITH"), 2);
 }
-static void rec_line(unsigned row, const char *s)        /* a record of the remix: from column 11, 14 cells (15 long) */
+static void rec_line(unsigned row, const char *s, const char *ja)        /* a record of the remix: from column 11, 14 cells (15 long) */
 {
     size_t n = strlen(s), lead = n <= 13 ? 2 : 1;
     S.addr = (uint16_t)(0x2400 + row * 32 + REC_COL);
     S.ncell = (uint8_t)(lead + n < 14 ? 14 : lead + n);
     for (unsigned i = 0; i < S.ncell; ++i) S.cells[i] = i < lead || i >= lead + n ? T_SPACE : tile_of(s[i - lead]);
+    words(ja, ja && mm6_lang_cells(ja, 0) > 12 ? 1 : 2);
 }
 
 /* ---- the script: one call = MM2's work up to its next wait_for_vblank_0D ------------------------------------ */
@@ -251,14 +256,15 @@ static void step(void)
         MARK(marker(s_w.weapon, wname()));
         rec_rom(REC_GET); TYPE();
         rec_rom(REC_WITH); TYPE();
-        rec_line(ROW_NAME, l[0]); TYPE();
-        if (nl > 1) { rec_line(ROW_NAME2, l[1]); TYPE(); }
-        if (inline_extra) { rec_line(ROW_NAME2, x[0]); TYPE(); }   /* the second thing, one more line */
+        rec_line(ROW_NAME, l[0], s_w.ja); TYPE();
+        if (nl > 1) { rec_line(ROW_NAME2, l[1], s_w.ja ? "" : NULL); TYPE(); }
+        if (inline_extra) { rec_line(ROW_NAME2, x[0], s_w.extra_ja); TYPE(); }   /* the second thing, one more line */
         for (S.gc = FLIP; S.gc; --S.gc) {                          /* weapon_get_name_blink */
             if (S.gc & 1) colours(s_w.light, s_w.dark); else { normal(&a, &b); colours(a, b); }
             YIELD();
         }
         if (nx && !inline_extra) {                                 /* a second page, as MM2's item path ends */
+            mm6_words_clear();
             for (S.k = 0; S.k < 10; ++S.k) {                       /* weapon_get_clear_nt: a row a frame */
                 for (unsigned c = 0; c < 15; ++c) put((uint16_t)(0x24CB + 32 * S.k + c), T_CLEAR);
                 YIELD();
@@ -266,8 +272,8 @@ static void step(void)
             MARK(marker(s_w.extra, xs));
             rec_rom(REC_GET); TYPE();
             rec_rom(REC_WITH); TYPE();
-            rec_line(ROW_NAME, x[0]); TYPE();
-            if (nx > 1) { rec_line(ROW_NAME2, x[1]); TYPE(); }
+            rec_line(ROW_NAME, x[0], s_w.extra_ja); TYPE();
+            if (nx > 1) { rec_line(ROW_NAME2, x[1], s_w.extra_ja ? "" : NULL); TYPE(); }
             for (S.gc = FLIP2; S.gc; --S.gc) {                     /* weapon_get_show_loop */
                 if (S.gc & 1) colours(s_w.extra_light, s_w.extra_dark); else colours(s_w.light, s_w.dark);
                 YIELD();

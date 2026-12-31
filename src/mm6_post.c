@@ -28,6 +28,9 @@
  * QA: MM6_CONT_MUSIC=1..6 or 9 (or MM6_POST_GAME) forces the game; MM6_OVER_GAME=1..6|9 the game over's game;
  * MM6_POST_DEBUG=1 traces.
  * State: the savestate record "mm6.post" (no NES RAM claimed); nametables / CHR are PPU state. */
+#include "mm6_words.h"
+#include "mm6_title_rock.h"
+#include "mm6_lang.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_crossover.h"
@@ -109,6 +112,10 @@ static void draw_mm3(void)
         unsigned at = s < 2 ? s * 0x800u : 0x1000u + (s - 2) * 0x400u, n = s < 2 ? 0x800u : 0x400u;
         const uint8_t *p = m3_chr1k(s < 2 ? (banks[s] & 0xFE) : banks[s]);
         for (unsigned i = 0; i < n; ++i) cyc_mod_chr_poke((uint16_t)(at + i), p[i]);
+    }
+    if (mm6_rock_on() && mm6_rock_rom(3)) {                          /* the wallpaper says ROCKMAN III, as on the select screen (mm6_sellook3.c) */
+        const uint8_t *p = mm6_rock_rom(3) + 0x40000 + banks[0] * 0x400 + 0x620;
+        for (unsigned i = 0; i < 64; ++i) cyc_mod_chr_poke((uint16_t)(0x620 + i), p[i]);
     }
     /* the letters $0A-$23: colour 3, black in the box's palette and blue in its edge's, becomes 0, black in both: the
      * third line shares its attribute cells with the edge, which needs its own palette (issue 121: a black bar below it) */
@@ -271,25 +278,29 @@ static void draw_mm5(void)
 }
 
 /* ---- MM6: its own screen, still there after its own look; the box reads GAME OVER, as after a game over ------- */
+static uint8_t font6(char c) { return (uint8_t)(0x0B + c - 'A'); }
 static void draw_mm6(void)
 {
     for (unsigned r = 22; r <= 26; ++r)
         for (unsigned c = 6; c <= 28; ++c) nt(r, c, 0x00);
     static const char over[] = "GAME OVER";
-    for (unsigned i = 0; over[i]; ++i) if (over[i] != ' ') nt(24, 12 + i, (uint8_t)(0x0B + over[i] - 'A'));
+    const char *const ja = mm6_tr(over);
+    if (ja[0] & 0x80) mm6_words_line(24 * 32 + 12, ja, mm6_lang_cells(ja, 0), 0, font6, ppu);
+    else for (unsigned i = 0; over[i]; ++i) if (over[i] != ' ') nt(24, 12 + i, font6(over[i]));
     for (unsigned i = 0; i < 32; ++i) S.target[i] = R(0x0360 + i);
     S.ctrl = s_ctrl6; S.mask = s_mask6 ? s_mask6 : 0x1E;
 }
 
 /* the menu's lines in the game's font */
+static uint8_t font(char c)
+{
+    return S.game == 1 ? (uint8_t)(0x81 + c - 'A') : S.game == 3 ? (uint8_t)(0x0A + c - 'A') : S.game == 4 ? (uint8_t)(0x80 + c - 'A') : (uint8_t)c;   /* MM2, MM5: ASCII */
+}
 static void text(unsigned row, unsigned col, const char *s)
 {
-    for (; *s; ++s, ++col) {
-        if (*s == ' ') continue;
-        uint8_t t = S.game == 1 ? (uint8_t)(0x81 + *s - 'A') : S.game == 3 ? (uint8_t)(0x0A + *s - 'A') :
-                    S.game == 4 ? (uint8_t)(0x80 + *s - 'A') : (uint8_t)*s;   /* MM2, MM5: ASCII */
-        nt(row, col, t);
-    }
+    const char *const ja = mm6_tr(s);
+    if (ja[0] & 0x80) { mm6_words_line((int)(row * 32 + col), ja, mm6_lang_cells(ja, 0), nt_get(row, col), font, ppu); return; }
+    for (; *s; ++s, ++col) if (*s != ' ') nt(row, col, font(*s));
 }
 /* MM5's box has three rows inside (22-24), for one line; three lines need five: its top goes a row up, its bottom a row
  * down, and row 24's sides fill in (issue 109: the first and last line stood on the pipes) */
@@ -438,6 +449,7 @@ void mm6_post_begin(void)
 static void end(void)
 {
     if (!S.run) return;
+    mm6_words_clear();
     if (S.game == 9) {                                              /* MM6's own screen was underneath all along */
         mm6_scene9_post_end();
         if (dbg()) fprintf(stderr, "[post] frame %u: ends after %u frames\n", (unsigned)cyc_ring_frame, S.frames);
@@ -515,6 +527,7 @@ void mm6_title_return(void);   /* mm6_title.c */
 /* the game over is over (black): MM6's thread goes on to the title (3E:CCEB) next frame */
 static void quit_end(void)
 {
+    mm6_words_clear();
     if (S.game == 9) mm6_scene9_post_end();
     else {
         for (unsigned i = 0; i < NSAVED; ++i) W(k_saved[i], S.saved[i]);

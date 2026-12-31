@@ -11,8 +11,8 @@ enum { N = MM6_MEGAL_STAGES, STREET = 150 };
 static void title(int dawn)
 {
     static const uint8_t fire[8] = {0x38, 0x38, 0x28, 0x28, 0x27, 0x17, 0x16, 0x16}, gold[8] = {0x30, 0x30, 0x38, 0x38, 0x28, 0x28, 0x27, 0x27}, ice[8] = {0x30, 0x30, 0x31, 0x31, 0x21, 0x21, 0x11, 0x11};
-    letters("WILY'S", 128 - 24, 8, 1, ice, 1);
-    letters("MEGALOPOLIS", 128 - 88, 19, 2, dawn ? gold : fire, 1);
+    letters(mm6_tr("WILY'S"), 128 - wide("WILY'S") / 2, 8, 1, ice, 1);
+    letters(mm6_tr("MEGALOPOLIS"), 128 - wide("MEGALOPOLIS"), 19, 2, dawn ? gold : fire, 1);
 }
 static void clock_text(uint32_t s, char out[16]) { snprintf(out, 16, "%u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60)); }
 
@@ -213,7 +213,7 @@ void mm6_megal_art_card(uint32_t *out, int width, int origin, const MegalCard *c
 {
     O = out; OW = width; OX = origin; LV = c->level;
     const int dawn = c->kind == MEGAL_DONE, t = c->t;
-    char s[40], when[16];
+    char s[120], when[16];
     sky(t, dawn);
     if (!dawn) { lights(t); skull(t, 128, 80, 0); }
     city(t, c->down, c->mark, c->fall, t, dawn);
@@ -223,30 +223,30 @@ void mm6_megal_art_card(uint32_t *out, int width, int origin, const MegalCard *c
     if (dawn || c->kind == MEGAL_OVER) {
         centred(dawn ? "THE MEGALOPOLIS HAS FALLEN!" : "THE RUN IS OVER", 128, 163, dawn ? 0x38 : 0x26);
         text(k_mode[c->mode], 22, 178, k_mode_color[c->mode]);
-        snprintf(s, sizeof s, "%d OF %d", c->at, c->total);
+        snprintf(s, sizeof s, mm6_tr("%d OF %d"), c->at, c->total);
         text(s, 22, 190, 0x30);
         text(when, 22, 202, 0x10);
         if (c->mode == MEGAL_EXPERT) s[0] = 0;
-        else if (c->overs) snprintf(s, sizeof s, "DEATHS %d  GAME OVERS %d", c->deaths, c->overs);
-        else snprintf(s, sizeof s, "DEATHS %d", c->deaths);
+        else if (c->overs) snprintf(s, sizeof s, mm6_tr("DEATHS %d  GAME OVERS %d"), c->deaths, c->overs);
+        else snprintf(s, sizeof s, mm6_tr("DEATHS %d"), c->deaths);
         text(s, 22, 220, 0x10);
         if (c->record && (t >> 4 & 1)) text("NEW RECORD!", 136, 178, 0x28);
         else if (!c->record) {
-            if (dawn) { clock_text(c->best_time, when); snprintf(s, sizeof s, "BEST %s", when); } else if (c->best) snprintf(s, sizeof s, "BEST %d", c->best); else s[0] = 0;
+            if (dawn) { clock_text(c->best_time, when); snprintf(s, sizeof s, mm6_tr("BEST %s"), when); } else if (c->best) snprintf(s, sizeof s, mm6_tr("BEST %d"), c->best); else s[0] = 0;
             text(s, 136, 178, 0x10);
         }
     } else {
-        snprintf(s, sizeof s, "STAGE %d OF %d", c->at + 1, c->total);
+        snprintf(s, sizeof s, mm6_tr("STAGE %d OF %d"), c->at + 1, c->total);
         text(s, 22, 163, 0x30);
-        text(k_mode[c->mode], 234 - 8 * (int)strlen(k_mode[c->mode]), 163, k_mode_color[c->mode]);
+        text(k_mode[c->mode], 234 - wide(k_mode[c->mode]), 163, k_mode_color[c->mode]);
         if (c->mark >= 0) {
             snprintf(s, sizeof s, "MEGA MAN %d", c->game);
             text(s, 22, 180, game_light(c->game));
             text(c->name, 22, 192, 0x30);
         }
         if (c->kind == MEGAL_RETRY) text("GAME OVER", 22, 206, 0x26);
-        if (c->mode == MEGAL_EXPERT) snprintf(s, sizeof s, "ONE LIFE   %s", when);
-        else snprintf(s, sizeof s, "LIVES %d  DEATHS %d  %s", c->lives, c->deaths, when);
+        if (c->mode == MEGAL_EXPERT) snprintf(s, sizeof s, mm6_tr("ONE LIFE   %s"), when);
+        else snprintf(s, sizeof s, mm6_tr("LIVES %d  DEATHS %d  %s"), c->lives, c->deaths, when);
         text(s, 22, 220, 0x10);
     }
     if (c->ask) text("START OVER?", 136, 180, 0x26);
@@ -261,7 +261,7 @@ void mm6_megal_art_page(uint32_t *out, int width, int origin, const MegalPage *p
 {
     static const char *const rule[MEGAL_MODES] = {"A GAME OVER: THE STAGE AGAIN", "A GAME OVER ENDS THE RUN", "ONE LIFE FOR ALL OF IT"};
     O = out; OW = width; OX = origin; LV = p->level;
-    char s[40];
+    char s[120];
     sky(p->t, 0);
     lights(p->t);
     skull(p->t, 128, 80, !p->open);
@@ -276,7 +276,7 @@ void mm6_megal_art_page(uint32_t *out, int width, int origin, const MegalPage *p
         box(12, 160, 244, 226, 0x10, 0x00);
         centred("THE GATES ARE SHUT", 128, 170, 0x10);
         centred("COMPLETE EVERY GAME", 128, 188, 0x30);
-        snprintf(s, sizeof s, "%d OF %d", p->done, p->games);
+        snprintf(s, sizeof s, mm6_tr("%d OF %d"), p->done, p->games);
         centred(s, 128, 204, 0x28);
         return;
     }
@@ -284,13 +284,13 @@ void mm6_megal_art_page(uint32_t *out, int width, int origin, const MegalPage *p
         const int x = 8 + 80 * m, here = m == p->col;
         box(x, 156, x + 80, 214, here ? (p->t >> 3 & 1 ? 0x30 : k_mode_color[m]) : 0x10, here ? k_mode_color[m] : 0x00);
         centred(k_mode[m], x + 40, 164, here ? k_mode_color[m] : 0x10);
-        if (p->m[m].run) snprintf(s, sizeof s, "%d OF %d", p->m[m].at, p->m[m].of); else snprintf(s, sizeof s, "NEW RUN");
+        if (p->m[m].run) snprintf(s, sizeof s, mm6_tr("%d OF %d"), p->m[m].at, p->m[m].of); else snprintf(s, sizeof s, "%s", mm6_tr("NEW RUN"));
         centred(s, x + 40, 178, here ? 0x30 : 0x10);
         if (p->m[m].best_time) {
             centred("CLEAR", x + 40, 190, 0x28);
             clock_text(p->m[m].best_time, s);
             centred(s, x + 40, 200, 0x28);
-        } else if (p->m[m].best) { snprintf(s, sizeof s, "BEST %d", p->m[m].best); centred(s, x + 40, 194, 0x10); }
+        } else if (p->m[m].best) { snprintf(s, sizeof s, mm6_tr("BEST %d"), p->m[m].best); centred(s, x + 40, 194, 0x10); }
     }
     centred(rule[p->col], 128, 221, 0x30);
 }

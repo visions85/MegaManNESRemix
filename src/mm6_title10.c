@@ -12,6 +12,8 @@
 #include "mm6_scene10_int.h"
 #include "mm6_music10.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
+#include "mm6_lang.h"
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
@@ -70,22 +72,35 @@ void mm6_t10_draw(const Ttl10 *t)
     enum { FILL = 7, EDGE = 5, SHADOW = 1 };                         /* the 10's colours */
     mm6_s9_clear();
     if (mm6_s9_plain_on()) return;                                   /* [WIDE] black beside it: the logo came again there, mirrored */
-    mm6_s9_palette(F10_TITLE, 0);
-    mm6_s9_colors(F10_TITLE, 0, 5, 1);
-    if (t->st >= T_FLASH) mm6_s10_colors(F10_TITLE, 0, 0, t->logo - 1, 1);
+    const int rock = mm6_rock_on() && mm6_s9_has(F10_TITLE_JP), file = rock ? F10_TITLE_JP : F10_TITLE;
+    mm6_s9_palette(file, 0);
+    mm6_s9_colors(file, 0, 5, 1);
+    if (t->st >= T_FLASH) mm6_s10_colors(file, 0, 0, t->logo - 1, 1);
     const uint16_t c[4] = {0, mm6_s9_pal[1][FILL], mm6_s9_pal[1][EDGE], mm6_s9_pal[1][SHADOW]};
-    if (t->st < T_FLASH) mm6_s9_colors(F10_TITLE, 0, 0, 1);
+    if (t->st < T_FLASH) mm6_s9_colors(file, 0, 0, 1);
     mm6_s9_pal[1][5] = mm6_s9_pal[1][6] = mm6_s9_pal[1][7] = 0;      /* the "10" */
-    mm6_s10_colors(F10_TITLE, 1, 0, t->face - 1, 0);
+    mm6_s10_colors(file, 1, 0, t->face - 1, 0);
     const uint16_t lines[] = {72, (uint16_t)t->a, 224, (uint16_t)t->b, 0xFFFF, 0};
-    mm6_s9_screen(F10_TITLE, 0, 0, 0, 0, 0, 0, lines, 256);
-    if (t->st >= T_FLASH) {                                          /* what is left of the "10": its shadow, in the wedge's colour (hidden before) */
-        static const uint8_t k_cut[][3] = {{8, 35, 172}, {35, 41, 184}, {41, 42, 198}, {42, 43, 192}, {43, 44, 188}, {44, 45, 182},   /* the wedge's tip stays */
-                                           {45, 52, 180}, {52, 60, 168}, {60, 72, 160}};
-        for (unsigned i = 0; i < sizeof k_cut / sizeof k_cut[0]; ++i) mm6_s9_black(k_cut[i][2], k_cut[i][0], 256, k_cut[i][1]);
+    const uint16_t white = mm6_s9_pal[1][8];
+    if (rock) {
+        const int up = mm6_rock_up(10);
+        if (mm6_lang() != MM6_LANG_JAPANESE) mm6_s9_pal[1][8] = 0;   /* the subtitle (and the (R)) */
+        mm6_s9_clip(0, 72 - up);
+        mm6_s9_screen(file, 0, 0, 0, 0, 0, -up, lines, 256);
+        mm6_s9_clip(72, P9_LINES);
+        mm6_s9_screen(file, 0, 0, 0, 0, 0, 0, lines, 256);
+        mm6_s9_clip(0, P9_LINES);
+    } else {
+        mm6_s9_screen(file, 0, 0, 0, 0, 0, 0, lines, 256);
+        if (t->st >= T_FLASH) {                                          /* what is left of the "10": its shadow, in the wedge's colour (hidden before) */
+            static const uint8_t k_cut[][3] = {{8, 35, 172}, {35, 41, 184}, {41, 42, 198}, {42, 43, 192}, {43, 44, 188}, {44, 45, 182},   /* the wedge's tip stays */
+                                               {45, 52, 180}, {52, 60, 168}, {60, 72, 160}};
+            for (unsigned i = 0; i < sizeof k_cut / sizeof k_cut[0]; ++i) mm6_s9_black(k_cut[i][2], k_cut[i][0], 256, k_cut[i][1]);
+        }
     }
     mm6_s9_black(0, 192, 256, 208);                                  /* the (c) lines */
-    for (int r = 0; r < 2; ++r)
+    if (rock) mm6_rock_finish(10, t->a ? 512 - t->a : 0, t->s - 0x100, c, mm6_s9_pal[1][1], white);
+    else for (int r = 0; r < 2; ++r)
         for (int k = 0; k < MM6_LOGO_COLS; ++k)
             mm6_s9_nes_tile(k_logo_chr[k_logo_nt[r][k] - MM6_LOGO_FIRST_TILE], STRIP_X + t->s - 0x100 + k * 8, STRIP_Y + r * 8, c);
     if (t->st == T_MENU) menu(t);

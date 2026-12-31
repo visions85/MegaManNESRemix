@@ -21,10 +21,11 @@ static int w1_say7(int n)                                /* text n (1-3): 1 it i
 {
     static const char *const talk[3][3] = W1_TALK7;
     uint8_t *m = ram7();
-    const int all = (int)(strlen(talk[n - 1][0]) + strlen(talk[n - 1][1]) + strlen(talk[n - 1][2])), next = m[W1_NEXT7];
+    const int all = all7(talk[n - 1], 3), next = m[W1_NEXT7];
     m[W1_NEXT7] = 0;
     if (mm6_bass_guest()) return 1;                      /* (Proto Man and Bass have no stories) */
     if (m[W1_TEXT7] != n) { m[W1_TEXT7] = (uint8_t)n; m[W1_CHARS7] = m[W1_TT7] = 0; return 0; }
+    show7(talk[n - 1], 3, m[W1_CHARS7], 48, 24, 0x30, 0);
     if (m[W1_CHARS7] < all) {                            /* a letter in 5 frames, the second text three times as fast; two a frame while a button is held */
         int c = m[W1_CHARS7], t = m[W1_TT7] + (n == 2 ? 3 : 1);
         if (next & 2) c += 2; else if (t >= 5) { ++c; t -= 5; }

@@ -1,6 +1,7 @@
 /* What the pages drawn here share (mm6_megal_art.c, mm6_endless_art.c): dots, boxes and MM6's letters in NES colours, over the whole
  * width of the picture. Set O, OW, OX and LV first. */
 #pragma once
+#include "mm6_lang.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include <stdint.h>
@@ -43,22 +44,31 @@ static const uint8_t *glyph(char c)
     else if (c > ' ') { const char *m = strchr(k_mark, c); t = m ? 0x25 + (int)(m - k_mark) : 0; }
     return t && prg && n > 0x21000u + 0x400u ? prg + 0x21000u + (unsigned)t * 16u : NULL;
 }
+/* s as mm6_tr gives it (mm6_lang.c); a Japanese letter's voicing mark lies in the lines above it */
 static void letters(const char *s, int x, int y, int size, const uint8_t ramp[8], int outline)
 {
-    for (int pass = outline ? 0 : 1; pass < 2; ++pass)
-        for (int i = 0; s[i]; ++i) {
-            const uint8_t *g = glyph(s[i]);
-            for (int b = 0; g && b < 64; ++b) {
-                const int u = b & 7, v = b >> 3;
-                if (!((g[v] | g[8 + v]) >> (7 - u) & 1)) continue;
-                const int px = x + (8 * i + u) * size, py = y + v * size;
-                if (pass) rect(px, py, px + size, py + size, ramp[v]);
-                else rect(px - 1, py - 1, px + size + 1, py + size + (size > 1 ? 2 : 1), 0x0F);
+    for (int pass = outline ? 0 : 1; pass < 2; ++pass) {
+        const char *next = s;
+        for (int i = 0;; ++i) {
+            uint8_t kana[8], mark[8];
+            const int c = mm6_lang_dots(&next, kana, mark);
+            if (!c) break;
+            const uint8_t *g = c < 128 ? glyph((char)c) : NULL;
+            for (int v = -2; v < 8; ++v) {
+                const int bits = (c > 127 ? v >= 0 ? kana[v] : 0 : g && v >= 0 ? g[v] | g[8 + v] : 0) | (v < 1 ? mark[v + 7] : 0);
+                for (int u = 0; u < 8; ++u) {
+                    if (!(bits << u & 0x80)) continue;
+                    const int px = x + (8 * i + u) * size, py = y + v * size;
+                    if (pass) rect(px, py, px + size, py + size, ramp[v < 0 ? 0 : v]);
+                    else rect(px - 1, py - 1, px + size + 1, py + size + (size > 1 ? 2 : 1), 0x0F);
+                }
             }
         }
+    }
 }
-static void text(const char *s, int x, int y, uint8_t c) { const uint8_t r[8] = {c, c, c, c, c, c, c, c}; letters(s, x, y, 1, r, 0); }
-static void centred(const char *s, int x, int y, uint8_t c) { text(s, x - 4 * (int)strlen(s), y, c); }
+static int wide(const char *s) { return 8 * mm6_lang_cells(mm6_tr(s), 0); }
+static void text(const char *s, int x, int y, uint8_t c) { const uint8_t r[8] = {c, c, c, c, c, c, c, c}; letters(mm6_tr(s), x, y, 1, r, 0); }
+static void centred(const char *s, int x, int y, uint8_t c) { text(s, x - wide(s) / 2, y, c); }
 static void box(int x0, int y0, int x1, int y1, uint8_t light, uint8_t dark)
 {
     rect(x0, y0, x1, y1, 0x0F);

@@ -15,10 +15,12 @@
  * logo is Mega Man 9's (user, 2026-12-28: Rockman 7 FC's says ROCKMAN; no 7 either), from the player's title_usa.bin at run time, in MM7's colours, with
  * MM6's NES REMIX strip under it in the colours of its 7; the menu is the remix's (mm6_save.c owns it) in its letters with its cursor. */
 #include "mm6_title7.h"
+#include "mm6_lang.h"
 #include "mm6_music7.h"
 #include "mm6_rm7fc.h"
 #include "mm6_scene9_int.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_runtime.h"
@@ -148,11 +150,18 @@ static int glyph(char c)
 static void words(const char *s, int x, int y, int most)
 {
     int at = x;
-    for (; *s && most > 0; ++s) {
-        if (*s == '\n') { at = x; y += 10; continue; }
+    while (*s && most > 0) {
+        if (*s == '\n') { at = x; y += 10; ++s; continue; }
+        if (*s & 0x80) {                                 /* Japanese (mm6_lang.c), the dots above */
+            uint8_t b[16];
+            (void)mm6_lang_dots(&s, b + 8, b);
+            for (int k = 0; k < 128; ++k) if (b[k / 8] << k % 8 & 0x80) mm6_s9_argb(at + k % 8, y - 8 + k / 8, rgb(0x30));
+            at += 8; --most;
+            continue;
+        }
         const int g = glyph(*s);
         if (g >= 0) draw("text", g % 16 * 8, g / 16 * 8, 8, 8, at, *s == ',' ? y + 5 : y, NULL, 0);   /* (its comma is Japanese: the apostrophe, lower) */
-        at += 8; --most;
+        at += 8; --most; ++s;
     }
 }
 static const Rm7Cycle *cycle(int boss)
@@ -168,8 +177,21 @@ static uint32_t mix(uint32_t v) { v *= 0x9E3779B1u; v ^= v >> 15; v *= 0x85EBCA6
 
 /* Mega Man 9's logo in MM7's colours: mm6_title9.c draws it in its own */
 static uint16_t code9(int nes) { const uint32_t c = rgb(nes); return (uint16_t)((c >> 19 & 31) << 11 | (c >> 11 & 31) << 6 | (c >> 3 & 31) << 1); }
+static uint16_t wedge7(void)                             /* the colour behind Rockman 7 FC's letters */
+{
+    int w, h;
+    const uint8_t *f = mm6_rm7_sheet("op_title", &w, &h);
+    return f && w > 60 && h > 72 ? code9(plain(f[72 * w + 60])) : 0;
+}
 static void logo(void)
 {
+    if (mm6_rock_on()) {                                 /* Rockman 7 FC's own */
+        const uint16_t c[4] = {0, code9(0x28), code9(0x26), code9(0x16)};
+        draw("op_title", 0, mm6_rock_up(7), 256, 84 - mm6_rock_up(7), 0, 0, NULL, 0);
+        mm6_s9_black(0, 0, 256, 34 - mm6_rock_up(7));
+        mm6_rock_finish(7, 0, 0, c, wedge7(), code9(0x30));
+        return;
+    }
     static const uint8_t k_as[][2] = {{1, 0x11}, {2, 0x21}, {3, 0x01}, {4, 0x16}, {5, 0x26}, {6, 0x26}, {7, 0x30}, {8, 0x28}, {10, 0x30}, {11, 0x16}};
     const uint16_t still[] = {72, 0, 0xFFFF, 0};
     mm6_s9_palette(F9_TITLE, 0);
@@ -194,7 +216,7 @@ static void title(void)
     draw("op_title", FX, FY, FW, FH, FX, FY, NULL, 0);
     if (T.st != TITLE || T.bright < FULL) return;
     mm6_save_title_menu(&rows, &row);
-    for (int i = 0; i < rows; ++i) words(mm6_save_title_label(i), MENU_X, MENU_Y + i * 16, 99);
+    for (int i = 0; i < rows; ++i) words(mm6_tr(mm6_save_title_label(i)), MENU_X, MENU_Y + i * 16, 99);
     if (rows) draw("op_cursor", 0, 0, 4, 8, MENU_X - 8, MENU_Y + row * 16 - 1, NULL, 0);
 }
 void mm6_title7_picture(void)
@@ -242,8 +264,8 @@ void mm6_title7_picture(void)
     default: break;
     }
     if (figures && T.text && T.text < TEXTS) {
-        const char *s = k_text[T.text].s;
-        words(s, k_text[T.text].x < 0 ? (256 - 8 * (int)strlen(s)) / 2 : k_text[T.text].x, k_text[T.text].y, k_text[T.text].whole ? 999 : T.typed / TYPE);
+        const char *s = mm6_tr(k_text[T.text].s);
+        words(s, k_text[T.text].x < 0 ? (256 - 8 * mm6_lang_cells(s, 0)) / 2 : k_text[T.text].x, k_text[T.text].y, k_text[T.text].whole ? 999 : T.typed / TYPE);
     }
     mm6_s9_fade(T.bright * 2);
 }

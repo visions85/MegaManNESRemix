@@ -13,6 +13,7 @@
  * sprites, wait a frame, count $05B1 down), which then fades out and returns as after MM6's screen. The drawing of the
  * sprites in that loop (3F:E1E1) is ours: the whole picture follows from the tick. MM9's picture is 224 lines high: 8 lines
  * lower here. State: savestate record "mm6.intro9" (the tick). */
+#include "mm6_lang.h"
 #include "mm6_versions.h"
 #include "mm6_intro9.h"
 #include "mm6_net.h"
@@ -138,15 +139,25 @@ static int cut(uint8_t (*dot)[256], const uint8_t band[15], uint8_t chr[0x1000],
     for (int r = 0; r < 15; ++r) if (band[r]) for (int i = 0; i < 8; ++i) nt[0x3C0 + r / 2 * 8 + i] |= r & 1 ? 0x50 : 0x05;
     return n;
 }
+int mm6_intro_word(const char *name, int most, int line, int ink, uint8_t (*dot)[256])
+{
+    const char *s = mm6_tr(name);
+    if (!(s[0] & 0x80)) return 0;
+    uint8_t b[16];
+    for (int x = 128 - 4 * mm6_lang_cells(s, 0); most-- > 0 && mm6_lang_dots(&s, b + 8, b); x += 8)
+        for (int k = 0; k < 128; ++k) if (b[k / 8] << k % 8 & 0x80 && x + k % 8 >= 0 && x + k % 8 < 256) dot[line - 8 + k / 8][x + k % 8] = (uint8_t)ink;
+    return 1;
+}
 static void background(int t)
 {
+    static const char *const k_who[8] = {"MAGMA MAN", "HORNET MAN", "GALAXY MAN", "TORNADO MAN", "JEWEL MAN", "SPLASH WOMAN", "PLUG MAN", "CONCRETE MAN"};
     static uint8_t dot[240][256], chr[0x1000];
     uint8_t nt[0x400], band[15];
     picture(t, dot, band);
     if (t >= T_NAME) {
         int len = (t - T_NAME) / 10 + 1;
         const uint8_t *cell = s_names[slot()] + 2 * NAME_COL;
-        for (int i = 0; i < len && i < NAME_LEN; ++i)
+        if (!mm6_intro_word(k_who[slot()], len, NAME_LINE + TOP, 3, dot)) for (int i = 0; i < len && i < NAME_LEN; ++i)
             for (int y = 0; y < 8; ++y)
                 for (int x = 0; x < 8; ++x) dot[NAME_LINE + TOP + y][(NAME_COL + i) * 8 + x] = (uint8_t)map_dot(cell + 2 * i, x, y);
     }

@@ -121,7 +121,7 @@ static void message_draw(const End10 *e)
     const int n = letters(e->msg, e->msg_at, &end);
     for (int i = 0; i < e->msg_shown && i < n; ++i) {
         const int c = p[e->msg_at + i];
-        if (c == 0xFC) { x = X; y += 8; } else { mm6_s9_glyph(c == 0xBC ? 0x40 : c, x, y); x += 8; }
+        if (c == 0xFC) { x = X; y += 8; } else { if (c == 0xBC) mm6_s9_glyph(0x40, x, y); else i += mm6_s9_letter(p + e->msg_at + i, (e->msg_shown < n ? e->msg_shown : n) - i, x, y) - 1; x += 8; }
     }
     if (e->msg_st == MSG_WAITS && !(e->msg_wait & 16))               /* a small arrow: read on */
         for (int r = 0; r < 4; ++r) for (int k = r; k < 8 - r; ++k) mm6_s9_dot(X + 0x5C + k, Y + 0x1A + r);

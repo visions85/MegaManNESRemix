@@ -19,7 +19,7 @@ Mega Man, Proto Man, Bass (at cell row 2, "PLAYER SELECT" is in them), 4 the dif
 | Fade | 16 frames in, 16 out (2 of 32 a frame) |
 | Cursor | set $59: motion 3 at (120, 144) round the name, motion 2 at (128, 180) / (208, 180) round OK / BACK |
 | Arrows | set $59 motion 0 at (184, 140), mirrored at (72, 140); on row 0 they blink 16 / 16 frames |
-| Name | set $5A motion 3-5 at (128, 144) |
+| Name | set $5A motion 3-5 at (128, 144); 0-2 are ROCKMAN, BLUES, FORTE |
 | Help line | set $AD, motions 4 * message + piece, 128 px each from x = 40, y = 200; waits 60 frames, then 8 px left every 21; messages 0 / $0C / $0D by row (4 / 3 / 3 pieces); starts again when the row changes |
 
 Not decoded, not here: the system message MM10 shows after OK with Proto Man or Bass (kind 2, message $2E).
@@ -36,6 +36,7 @@ Not decoded, not here: the system message MM10 shows after OK with Proto Man or 
 
 - CONTINUE starts on the save's character, NEW GAME on Mega Man. Characters not bought are passed over; alone, no arrows.
 - Without MM9's files (no shop) everyone is free.
+- With Rockman's names it shows motions 0-2 of set $5A; in Japanese the panels are `game_lv.bin`'s and the help line is the remix's own text.
 - Not asked in co-op (its own PLAYER 1 option) or a net game. Headless runs skip it, as the slot screen: `MM6_SLOT_SCREEN=1` shows
   both. `MM6_PROTO=1` / `MM6_BASS=1` still start a new game as him.
 - SELECT on a stage select's centre turns the page, as on the other cells.

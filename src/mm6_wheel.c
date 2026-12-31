@@ -19,6 +19,8 @@
  *
  * Tools may stand on the wheel too, if he puts them there. */
 #include "mm6_wheel.h"
+#include "mm6_lang.h"
+#include "mm6_words.h"
 #include "mm6_coop.h"
 #include "mm6_net.h"
 #include "mm6_proto.h"          /* mm6_controls_prg */
@@ -212,13 +214,15 @@ static void icon(uint32_t *out, int width, int x, int y, int e, int has, int cho
 }
 static void words(uint32_t *out, int width, int cx, int y, const char *t)
 {
-    const int n = (int)strlen(t);
+    const int n = mm6_lang_cells(t, 0);
     int x = cx - 4 * n;
     if (x > width - 8 * n - 4) x = width - 8 * n - 4;
     if (x < 4) x = 4;
     for (int j = -2; j <= 8; ++j) for (int i = -3; i <= 8 * n + 1; ++i) dot(out, width, x + i, y + j, 0xFF000000u);
     for (int k = 0; k < n; ++k) {
-        const int tile = t[k] >= '0' && t[k] <= '9' ? 1 + t[k] - '0' : t[k] >= 'A' && t[k] <= 'Z' ? 0x20 + t[k] - 'A' : t[k] == '.' ? 0x46 : -1;
+        int mark;
+        const int c = mm6_lang_next(&t, &mark), tile = c >= '0' && c <= '9' ? 1 + c - '0' : c >= 'A' && c <= 'Z' ? 0x20 + c - 'A' : c == '.' ? 0x46 : -1;
+        mm6_words_dots(out, width, 240, x + 8 * k, y, (Mm6Letter)(c | mark << 16), cyc_render_color_value(0x20) | 0xFF000000u);
         for (int j = 0; j < 8 && tile >= 0; ++j) {
             const unsigned g = mm6_controls_prg(0x11, 0x9000u + 16u * (unsigned)tile + (unsigned)j);
             for (int i = 0; i < 8; ++i) if (g >> (7 - i) & 1) dot(out, width, x + 8 * k + i, y + j, cyc_render_color_value(0x20));

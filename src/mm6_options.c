@@ -32,6 +32,9 @@
  *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
  *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125): mm6_cheats.c. All of them off online.
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
+ *   LOCALIZATION and LANGUAGE on GAMEPLAY (user, 2026-12-31): MEGA MAN or ROCKMAN, English or Japanese (mm6_lang.c). Everything this screen writes goes
+ *     through put_text, which asks for it in that language. Japanese letters get their tiles as they are drawn, behind the others; the
+ *     words stand one row lower, so a kana's mark has the row above it, in the same colours.
  * A change is queued and applied at the frame's end (mm6_options_frame_end from the host's
  * frame_end). A mod row goes through cyc_mod_change_selection: the same commit the launcher and the
  * runtime menu make, so the choice is saved for the next run, and the plugins are activated again
@@ -53,10 +56,12 @@
  * screen: the hook runs after 3F:E1DD has filled the OAM buffer $0200 for the next NMI's DMA.
  *
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
+#include "mm6_words.h"
 #include "mm6_jukebox.h"
 #include "mm6_options.h"
 #include "mm6_stats.h"
 #include "mm6_net.h"
+#include "mm6_lang.h"
 #include "mm6_save.h"
 #include "mm6_weapons.h"
 #include "mm6_menu_theme.h"
@@ -95,7 +100,10 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CHEAT_HEALTH 106   /* .. INFINITE HEALTH, INFINITE AMMO (mm6_cheats.c) */
 #define CHEAT_AMMO 107
 #define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || (r)->video == CHEAT_HEALTH || (r)->video == CHEAT_AMMO)   /* (fallback = MM6_CHEAT_*) */
-#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r))   /* the remix's own settings */
+#define LANGUAGE 114       /* GAMEPLAY: what the texts are written in (mm6_lang.c) */
+#define LOCALIZATION 115   /* and whose names and titles */
+#define IS_LANG(r) ((r)->video == LANGUAGE || (r)->video == LOCALIZATION)
+#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r) || IS_LANG(r))   /* the remix's own settings */
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
 #define STATS_SLOT 112
@@ -140,6 +148,8 @@ static const Row k_rows[] = {
     {G "L/R WEAPONS", 0, MOD, "mega-man-6-usa.enhancement.weapons", "weapons", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "NO FLICKER", 0, MOD, "mega-man-6-usa.enhancement.noflicker", "noflicker", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LESS SLOWDOWN", 0, MOD, "mega-man-6-usa.enhancement.slowdown", "slowdown", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
+    {G "LOCALIZATION", 0, LOCALIZATION, NULL, NULL, NULL, 2, 0, {0}, {"MEGAMAN", "ROCKMAN"}},
+    {G "LANGUAGE", 0, LANGUAGE, NULL, NULL, NULL, MM6_LANGS, 0, {0}, {"ENGLISH", "JAPANESE"}},
 #ifndef __ANDROID__   /* (always the whole screen) */
     {V "SCREEN", 0, CYC_MOD_VIDEO_FULLSCREEN, NULL, NULL, NULL, 3, 0, {0}, {"WINDOW", "FULLSCREEN", "EXCLUSIVE"}},
     {V "WINDOW SIZE", 1, CYC_MOD_VIDEO_WINDOW_SCALE, NULL, NULL, NULL, 8, 2, {0},
@@ -210,6 +220,7 @@ static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the r
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS, MSG_TAKEN, MSG_NEEDED };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET", "ALREADY IN USE", "A IS NEEDED HERE"};
+static const char *const k_lang_help[2 + MM6_LANGS][2] = {{"MEGA MAN, PROTO MAN, BASS.", ""}, {"JAPANESE NAMES AND TITLES.", ""}, {"ALL TEXTS IN ENGLISH.", ""}, {"ALL TEXTS IN JAPANESE.", ""}};
 static const char k_clear_hint[] = "BACKSPACE CLEARS IT";   /* in EXIT's row, which does nothing while a page listens */
 enum { KEY_COL = 15, PAD_COL = 24, SHORTCUT_COL = 22, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
 enum { SPR_TILE = 0xC0, SPR_CHR = 0x1000 + SPR_TILE * 16, SPR_BYTES = 0x40 * 16, SPR_PAL = 0x0370 };
@@ -249,7 +260,9 @@ static void theme_store(void) { if (s_unsaved) mm6_save_settings_store(); s_unsa
 static int s_value[OPTION_ROWS];   /* each row's value index, read back from the mod runtime */
 static uint8_t s_tile[128];        /* character -> tile ($00 blank) */
 static int s_stats[4];              /* STATS: the view, its page, the slot - 1; CREDITS: its page */
-enum { STATS_ROW = 12, STATS_LINES = 16 };
+enum { STATS_ROW = 12, STATS_ROWS = 16 };
+static int stats_step(void) { return mm6_lang() == MM6_LANG_JAPANESE ? 2 : 1; }   /* (kana fill their cells: every other row) */
+#define STATS_LINES (STATS_ROWS / stats_step())
 static int stats_pages(void) { const int n = mm6_stats_rows(s_stats[0]); return n > STATS_LINES ? (n + STATS_LINES - 1) / STATS_LINES : 1; }
 static void stats_open(void) { mm6_stats_open(S.game ? 0 : s_stats[2] + 1); }
 static int s_poke;                 /* load_font writes the glyphs (not when a savestate brings them) */
@@ -302,6 +315,7 @@ static void read_values(void)
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
         if (r->video == WHEEL_STICK) { s_value[i] = cyc_mod_input_stick(-1) != 0; continue; }
         if (r->video == SHORTCUT) { s_value[i] = 0; continue; }
+        if (IS_LANG(r)) { s_value[i] = r->video == LANGUAGE ? mm6_lang() : mm6_lang_rockman(); continue; }
         if (IS_CHEAT(r)) { s_value[i] = mm6_save_cheat(r->fallback, -1); continue; }
         if (r->video == THEME_RGB) { s_value[i] = mm6_menu_theme.rgb[r->fallback]; continue; }
         if (r->video == VIDEO_SHADER) {
@@ -331,7 +345,8 @@ static int row_live(int i)
     if (i < 0 || i >= OPTION_ROWS) return 1;
     const Row *r = &k_rows[i];
     if (r->video == SHORTCUT) return cyc_mod_input_family() >= 0;   /* (a run without a window has none) */
-    if (S.game && r->video == MOD) return 0;
+    if (S.game && (r->video == MOD || IS_LANG(r))) return 0;
+    if (IS_LANG(r)) return mm6_lang_rockman_can() && !mm6_net_locked();   /* (it needs the six Japanese games: the launcher's last row) */
     if (r->video == THEME_RGB) return mm6_menu_theme.on;
     if (r->video == STATS_PAGE) return stats_pages() > 1;
     if (r->video == STATS_SLOT) return !S.game;                           /* (over the pause menu: the game being played) */
@@ -392,6 +407,9 @@ static void add_chars(const char *s, int *next)
         if (s_poke) poke_tile(s_tile[c], g);
     }
 }
+static int s_ja_first, s_ja_next;     /* the Japanese letters' tiles, from draw() to draw() */
+static uint16_t s_ja[256];            /* tile -> its letter, or KEY_MARK + the mark */
+enum { KEY_MARK = 1 };
 static void load_font(int poke)
 {
     static const uint8_t blank[8] = {0};
@@ -409,10 +427,28 @@ static void load_font(int poke)
     }
     add_chars("--", &next);
     add_chars("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" EXTRA_CHARS, &next);   /* key names */
+    s_ja_first = s_ja_next = next;
 }
+static uint8_t tile_ja(int key)
+{
+    uint8_t g[8];
+    for (int t = s_ja_first; t < s_ja_next; ++t) if (s_ja[t] == key) return (uint8_t)t;
+    if (key <= KEY_MARK + MM6_MARK_HALF) mm6_lang_mark(key - KEY_MARK, 1, g);
+    else if (!mm6_lang_glyph(key, g)) return 0;
+    if (s_ja_next > 255) return 0;
+    s_ja[s_ja_next] = (uint16_t)key;
+    poke_tile(s_ja_next, g);
+    return (uint8_t)s_ja_next++;
+}
+static int width(const char *s) { return mm6_lang_cells(mm6_tr(s), 0); }
+static int text_row(int row) { return mm6_lang() == MM6_LANG_JAPANESE ? row | 1 : row; }
 static void put_text(uint8_t *nt, int row, int col, const char *s)
 {
-    for (; *s && col < 32; ++s, ++col) nt[row * 32 + col] = (unsigned char)*s < 128 ? s_tile[(unsigned char)*s] : 0;
+    int c, mark;
+    for (s = mm6_tr(s), row = text_row(row); col < 32 && (c = mm6_lang_next(&s, &mark)) != 0; ++col) {
+        nt[row * 32 + col] = c < 128 ? s_tile[c] : tile_ja(c);
+        if (mark) nt[(row - 1) * 32 + col] = tile_ja(KEY_MARK + mark);
+    }
 }
 static void set_palette_row(uint8_t *nt, int row, int pal)
 {
@@ -431,7 +467,7 @@ static void put_centered(uint8_t *nt, int line, const char *s, int len, int pal)
 {
     char text[33];
     snprintf(text, sizeof text, "%.*s", len, s);
-    put_text(nt, CREDITS_ROW + 2 * line, (32 - (int)strlen(text)) / 2, text);
+    put_text(nt, CREDITS_ROW + 2 * line, (32 - width(text)) / 2, text);
     set_palette_row(nt, CREDITS_ROW + 2 * line, pal);
 }
 /* draws page `page` (nt NULL: nothing) and returns how many there are: what in blue, who below it, a line free */
@@ -682,34 +718,40 @@ static int slot_live(int row) { return row == SLOT_BACK || (S.slots < 2 && !S.sl
 static void draw_slots(void)
 {
     uint8_t nt[NT_BYTES] = {0};
-    char head[32];
-    if (S.confirm) snprintf(head, sizeof head, "OVERWRITE SLOT %d? PRESS A", S.row);
+    char head[128];
+    if (S.confirm) snprintf(head, sizeof head, mm6_tr("OVERWRITE SLOT %d? PRESS A"), S.row);
     else snprintf(head, sizeof head, "%s", S.slots == 2 ? "PLAYER SELECT" : S.slot_continue ? "CONTINUE" : "NEW GAME");
-    put_text(nt, HEAD_ROW + 1, (32 - (int)strlen(head)) / 2, head);
+    put_text(nt, HEAD_ROW + 1, (32 - width(head)) / 2, head);
     set_palette_row(nt, HEAD_ROW + 1, 2);
     for (int n = 1; n <= SLOT_BACK; ++n) {
         int row = SLOT_ROW0 + SLOT_STEP * (n - 1);
         if (n == SLOT_BACK) put_text(nt, row, SLOT_LABEL, "BACK");
         else if (S.slots == 2) put_text(nt, row, SLOT_LABEL, S.slot_text[n - 1]);
         else {
-            char label[8];
-            snprintf(label, sizeof label, "SLOT %d", n);
+            char label[64];
+            int won, of;
+            snprintf(label, sizeof label, mm6_tr("SLOT %d"), n);
             put_text(nt, row, SLOT_LABEL, label);
-            put_text(nt, row, SLOT_TEXT, S.slot_text[n - 1]);
+            if (sscanf(S.slot_text[n - 1], "%d/%d BOSSES", &won, &of) == 2) snprintf(label, sizeof label, mm6_tr("%d/%d BOSSES"), won, of);
+            else snprintf(label, sizeof label, "%s", S.slot_text[n - 1]);
+            put_text(nt, row, SLOT_TEXT, label);
         }
         if (n == S.row) put_text(nt, row, SLOT_LABEL - 2, ">");
         set_palette_row(nt, row, n == S.row ? 1 : slot_live(n) ? 0 : 3);
     }
     cyc_mod_ciram_upload(0, nt, sizeof nt);
 }
+static int s_stale;                   /* a savestate brought the screen: maybe in another language, or another version's tiles */
 static void draw(void)
 {
+    s_ja_next = s_ja_first;
     if (S.slots) { draw_slots(); return; }
     uint8_t nt[NT_BYTES] = {0};
     const char *head = S.capture ? k_messages[MSG_PRESS] : S.msg_timer ? k_messages[S.msg] : k_pages[S.page];
     int family = cyc_mod_input_family();
-    put_text(nt, HEAD_ROW, (32 - (int)strlen(head)) / 2, head);
-    if (!S.capture && !S.msg_timer) { put_text(nt, HEAD_ROW, (32 - (int)strlen(head)) / 2 - 2, "L"); put_text(nt, HEAD_ROW, (32 - (int)strlen(head)) / 2 + (int)strlen(head) + 1, "R"); }   /* they turn the page */
+    const int wide = width(head), left = (32 - wide) / 2;
+    put_text(nt, HEAD_ROW, left, head);
+    if (!S.capture && !S.msg_timer) { put_text(nt, HEAD_ROW, left - 2, "L"); put_text(nt, HEAD_ROW, left + wide + 1, "R"); }   /* they turn the page */
     set_palette_row(nt, HEAD_ROW, S.row == 0 ? 1 : 2);
     s_glyphs = 0;
     s_glyphs_stale = 0;
@@ -734,7 +776,7 @@ static void draw(void)
                     Glyph *o = &s_glyph[s_glyphs];
                     o->tile = (uint8_t)(SPR_TILE + 4 * s_glyphs);
                     o->x = PAD_COL * 8;
-                    o->y = (uint8_t)(row * 8 - 4);
+                    o->y = (uint8_t)(text_row(row) * 8 - 4);
                     o->pal = (uint8_t)g.pal;
                     poke_glyph(o->tile, &g);
                     ++s_glyphs;
@@ -773,6 +815,13 @@ static void draw(void)
             put_text(nt, row, LABEL_COL, k_cheat_help[k_rows[on].fallback][n]);
             set_palette_row(nt, row, 2);
         }
+    if (on >= 0 && on < OPTION_ROWS && IS_LANG(&k_rows[on])) {
+        for (int n = 0; n < 2; ++n) {
+            const int row = FIRST_ROW + 2 * page_rows(S.page) + 2 * n;
+            put_text(nt, row, LABEL_COL, k_lang_help[k_rows[on].video == LANGUAGE ? 2 + mm6_lang() : mm6_lang_rockman()][n]);
+            set_palette_row(nt, row, 2);
+        }
+    }
     if (S.page == PAGE_SHORTCUTS)
         for (int n = 0; n < 2; ++n) {
             const int row = FIRST_ROW + 2 * page_rows(PAGE_SHORTCUTS) + 2 * n;
@@ -785,8 +834,8 @@ static void draw(void)
         for (int n = 0; n < STATS_LINES; ++n) {
             char left[32], right[16];
             mm6_stats_row(s_stats[0], s_stats[1] * STATS_LINES + n, left, right);
-            put_text(nt, STATS_ROW + n, 2, left);
-            put_text(nt, STATS_ROW + n, 30 - (int)strlen(right), right);
+            put_text(nt, STATS_ROW + stats_step() * n, 2, left);
+            put_text(nt, STATS_ROW + stats_step() * n, 30 - width(right), right);
         }
         if (!rows) put_text(nt, STATS_ROW + 2, 9, "NOTHING YET");
     }
@@ -816,6 +865,7 @@ static int copy_title(void)
     ci = cyc_ppu_ciram(&len);
     if (!ci || len < NT_BYTES) return 0;
     memcpy(S.nt, ci, NT_BYTES);
+    mm6_words_aside();
     for (int i = 0; i < PAL_BYTES; ++i) S.pal[i] = R(PAL_BUF + i);
     for (int i = 0; i < PAL_BYTES; ++i) S.spr_pal[i] = R(SPR_PAL + i);
     return 1;
@@ -915,6 +965,7 @@ static void close_screen(void)
     for (int i = 0; i < CHR_BYTES; ++i) cyc_mod_chr_poke((uint16_t)i, S.chr[i]);
     for (int i = 0; i < SPR_BYTES; ++i) cyc_mod_chr_poke((uint16_t)(SPR_CHR + i), S.spr_chr[i]);
     cyc_mod_ciram_upload(0, S.nt, NT_BYTES);
+    mm6_words_back();
     for (int i = 0; i < PAL_BYTES; ++i) W(PAL_BUF + i, S.pal[i]);
     for (int i = 0; i < PAL_BYTES; ++i) W(SPR_PAL + i, S.spr_pal[i]);
     if (S.game) for (int i = 0; i < 256; ++i) W(0x0200 + i, S.oam[i]);
@@ -999,6 +1050,7 @@ void mm6_options_title_frame(uint8_t pressed)
     if (!S.game) { W(0x05F6, 0x40); W(0x05DF, 6); }   /* hold the attract demo (3E:CE87 counts these down) */
     if (!S.game) W(CURSOR_Y, 0xF8);                          /* the title's cursor sprite off screen */
     for (int i = 0; i < 64; ++i) W(0x0200 + 4 * i, 0xF8);   /* and every sprite 3F:E1DD just drew (the (R)) */
+    if (s_stale) { s_stale = 0; if (!S.phase) { load_font(1); draw(); } }
     if (S.slots) { slot_frame(pressed); return; }
     int redraw = 0, i = row_index(S.page, S.row), turn = mm6_host_page_turn();   /* L / R: the page before / after (issue 45) */
     if (S.msg_timer && !--S.msg_timer) redraw = 1;
@@ -1104,6 +1156,11 @@ void mm6_options_frame_end(void)
     if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
     else if (r->video == THEME) { mm6_menu_theme.on = (uint8_t)S.pending_value; mm6_save_settings_store(); }
     else if (r->video == WHEEL_STICK) { if (cyc_mod_input_stick(S.pending_value) < 0) msg = MSG_FAILED; }
+    else if (r->video == LANGUAGE) {
+        if (!mm6_lang_can(S.pending_value)) msg = MSG_FAILED;
+        else { mm6_lang_setting(S.pending_value); mm6_save_settings_store(); }
+    }
+    else if (r->video == LOCALIZATION) { mm6_lang_rockman_setting(S.pending_value); mm6_save_settings_store(); }
     else if (IS_CHEAT(r)) { if (mm6_net_locked()) msg = MSG_ONLINE; else { mm6_save_cheat(r->fallback, S.pending_value); mm6_save_settings_store(); } }
     else if (r->video != MOD) msg = apply_video(r, S.pending_value);
     else {
@@ -1171,6 +1228,7 @@ static int ss_set(const uint8_t *in, int len)
     S.open = len ? 1 : 0; S.msg_timer = 0; S.pending_row = -1; S.capture = 0; S.reread = 0;
     s_glyphs = 0;
     s_glyphs_stale = 1;
+    s_stale = 1;
     if (!len) return 1;
     int h = ss_header(in, len);
     S.page = h >= 3 ? in[2] : PAGE_GAMEPLAY;

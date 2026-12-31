@@ -15,9 +15,13 @@
  * NEW GAME / JUKEBOX / OPTIONS on rows 21 / 23 / 25, with a save CONTINUE on row 19, in MM5's title font; B, C, G and I, which that font lacks,
  * are copied from MM5's ASCII font in bank $C2 into the unused digit tiles $03-$06); the ©CAPCOM 1992 line is
  * cleared. MM5's cursor sprite sits on mm6_save.c's row; its sounds are $27 (cursor) and $28 (choice). */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_scene5_int.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
 #include "cyc_mod.h"
+#include <stdio.h>
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
@@ -46,6 +50,22 @@ static const uint8_t k_logo_tiles[MM6_LOGO_TILES] = {
 };
 static void nt_put(unsigned row, unsigned col, uint8_t t) { m5_ppu_write(0x2000 + row * 32 + col, t); }
 
+/* the ROCKMAN titles (mm6_title_rock.c): the logo's halves in the free third palette and in the words'; those take the strip's, white there too */
+static const uint8_t k_rock_pal[3] = {2, 0, 1};
+static void write_now(uint16_t at, uint8_t v) { if (at >= 0x2000) m5_ppu_write(at, v); }   /* (the tiles: m5_title_chr) */
+static const Mm6Rock *rock(void)
+{
+    uint8_t nt[0x400];
+    if (!mm6_rock_on()) return NULL;
+    memcpy(nt, Q5.ciram, sizeof nt);
+    return mm6_rock_draw(5, nt, 0, write_now, k_rock_pal, 0, 1);
+}
+static void rock_colors(void)
+{
+    const Mm6Rock *k = rock();
+    if (k) for (int i = 0; i < 3; ++i) { W5(PAL_T + 9 + i, k->a[i]); W5(PAL_T + 1 + i, k->b[i]); W5(PAL_T + 5 + i, k->c[i]); }
+}
+
 static void title_patch(void)                            /* the remix's changes to the title's nametable */
 {
     for (unsigned r = 12; r <= 17; ++r)                  /* the V */
@@ -56,12 +76,15 @@ static void title_patch(void)                            /* the remix's changes 
     m5_ppu_write(0x23DA, 0xF5);                          /* rows 12-13, columns 8-11 / 20-23: palette 1 */
     m5_ppu_write(0x23DD, 0xF5);
     for (unsigned c = 10; c < 22; ++c) nt_put(26, c, 0); /* ©CAPCOM 1992 */
+    rock();
 }
 /* the CHR picture (rebuilt by the model from the bank registers): the strip and the four letters */
 void m5_title_chr(void)
 {
     if (Q5.bank[0] != 0xC4 || Q5.bank[1] != 0xC6) return;
-    for (int t = 0; t < MM6_LOGO_TILES; ++t)
+    const Mm6Rock *k = rock();
+    if (k) { for (int t = 0; t < k->n; ++t) for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(k->tile[t] * 16 + i), k->chr[t][i]); }
+    else for (int t = 0; t < MM6_LOGO_TILES; ++t)
         for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(k_logo_tiles[t] * 16 + i), k_logo_chr[t][i]);
     static const uint8_t k_from[4] = {0x43, 0x47, 0x49, 0x42};  /* C G I B of the ASCII font (2 KB bank $C2) */
     for (int k = 0; k < 4; ++k) {
@@ -82,7 +105,7 @@ static uint8_t glyph(char ch)
 }
 static void text(unsigned row, const char *s)            /* 11 cells from column 6 */
 {
-    for (unsigned c = 0; c < 11; ++c) nt_put(row, MENU_COL + c, glyph(*s ? *s++ : ' '));
+    mm6_words_line((int)(row * 32 + MENU_COL), mm6_tr(s), 11, glyph(' '), glyph, write_now);
 }
 static void menu(void)
 {
@@ -97,6 +120,7 @@ static void menu(void)
         /* row 19 (bottom of attribute row 4), columns 6-15: the same */
         static const uint8_t keep[3] = {0x3F, 0x0F, 0x0F};
         for (unsigned i = 0; i < 3; ++i) m5_ppu_write(0x23E1 + i, Q5.ciram[0x3E1 + i] & keep[i]);
+        rock();                                          /* (the words' palette) */
     }
     W5(0x200, CUR_Y - (rows == 4 ? 0x10 : 0) + 0x10 * row);
 }
@@ -140,6 +164,12 @@ static void text_screen(uint8_t n)                       /* LA53F after its fade
         if (c == 0xFF) break;
     }
     m5_flush(0);
+    char key[16];                                        /* in Japanese: over a picture without letters */
+    static const uint8_t k_row[3] = {13, 11, 12};
+    snprintf(key, sizeof key, "MM5 STORY %d", n + 1);
+    const int page = Q5.mir ? 0x400 : 0;                 /* (its nametable $2800) */
+    mm6_words_clear();
+    if (mm6_words_page(key, page + k_row[n % 3] * 32, 64, 32, 1, 0, glyph('E'))) m5_fill_nt(0x28, 0, 0);
 }
 static void fall_down(int x)                             /* E979 */
 {
@@ -215,7 +245,7 @@ static void scarf(void)                                  /* LA1E3's body before 
  * here than the model's lag (fitted to the MM5 recomp: each scene drawn so starts a frame later) */
 #define SCREEN(s) do { W5(Z_SCREEN, (s)); W5(Z_STAGE2, 0x0B); W5(0x10, 8); M5_DRAW_SCREEN(); M5_YIELD(); set_pal(s); } while (0)
 /* the fade out, a frame, rendering off ... rendering on, a frame, the fade in */
-#define CUT_OUT() do { M5_FADE_OUT(); M5_YIELD(); m5_render_off(); } while (0)
+#define CUT_OUT() do { M5_FADE_OUT(); M5_YIELD(); m5_render_off(); mm6_words_clear(); } while (0)
 #define CUT_IN() do { m5_render_on(); M5_YIELD(); M5_FADE_IN(); } while (0)
 /* LA53F: a text screen */
 #define TEXT(n) do { M5_FADE_OUT(); m5_oam_clear(0); m5_entity_clear(); M5_YIELD(); m5_render_off();             \
@@ -223,6 +253,14 @@ static void scarf(void)                                  /* LA1E3's body before 
 /* LA2F7: Proto Man and the army */
 #define ARMY() do { CUT_OUT(); SCREEN(2); SPAWN(1, 0); CUT_IN(); } while (0)
 
+/* the last word, a sprite in MM5: with another name, or in Japanese, over the picture in its place */
+static int proto_word(void)
+{
+    const char *const english = "PROTOMAN!?", *const s = mm6_tr(english);
+    if (!strcmp(s, english)) return 0;
+    mm6_words_say(64 + (64 - 8 * mm6_lang_cells(s, 0)) / 2, 105, s, 16, 0x30, 0);
+    return 1;
+}
 int m5_title_in_intro(void) { return Q5.l[3]; }
 /* the machine as MM5's boot leaves it for L807D (the boot screens left out): the title drawn into NT $2000,
  * CAPCOM PRESENTS' banks, a black picture */
@@ -317,8 +355,9 @@ void m5_title_step(void)
         W5(Z_SKIPMASK, 0xE0);
         M5_FADE_IN();
         WAIT_SKIP(0x3C);
-        SPAWN(1, 0x11);
-        WAIT(0xEC);
+        if (proto_word()) FRAME(); else SPAWN(1, 0x11);
+        Q5.l[1] = 0xEC;
+        do { (void)proto_word(); FRAME(); if (Q5.l[0]) break; } while (--Q5.l[1]);
         W5(E_TYPE, 0); m5_oam_clear(0);
         W5(Z_SKIPMASK, 0xF0);
         M5_FADE_OUT();
@@ -331,10 +370,11 @@ void m5_title_step(void)
     title:                                               /* L807D after the intro */
         for (unsigned i = 0; i < 6; ++i) W5(Z_BANK0 + i, b17(T_SET + i));
         for (unsigned i = 0; i < 32; ++i) W5(PAL_T + i, b17(T_SET + 6 + i));
+        rock_colors();
         for (unsigned i = 0; i < 16; ++i) W5(0x200 + i, b17(T_OAM + i));
         m5_snd_param(0x49);
         W5(Z_NTSEL, 0);
-        Q5.l[9] = 0;
+        Q5.l[9] = 0; mm6_words_clear();
         menu();
         M5_FADE_IN();
         Q5.l[3] = 0;

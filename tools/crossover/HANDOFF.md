@@ -108,6 +108,9 @@ weapon-get screen (user, 2026-12-21). No MM9 code or data goes in the repo.
   `mm6_scene{1..5,9}.c` (castle-map scenes), `mm6_ending{1..5,9}.c`, `mm6_boss{1,3,4,5}w_*.c` (castle bosses).
   Rematch room: `mm6_hub.c` (`tools/crossover/hub/BOSSROOM_DESIGN.md`). MM9: `mm6_crossover9.c`, `mm6_music9.c`,
   `mm6_end9.c` (Endless Attack), see `mm9/MM9_STAGES.md`.
+- Japanese text and Rockman's names: `mm6_lang.c` (setting, `mm6_tr`, `mm6_names`), `mm6_lang_ja.inc` (the texts), `mm6_words.c` (Japanese
+  letters over the console's own screens), `mm6_title_rock.c` (ROCKMAN titles from the player's Japanese ROMs). Every new text for the player needs
+  an entry: `tools/crossover/lang/README.md`, `check.py`, `untold.py`.
 - Per-game research (from each game's code; exact numbers, offsets, no ROM bytes): `tools/crossover/mm1/`,
   `bosses/` (MM2), `mm3/`, `mm4/`, `mm5/`, `mm9/`. Disassemblies (read-only, never build them into a ROM):
   `/home/david/code/mega-mega-man/{mm1-plasticsmoke,mm1-lsmmega,mm2,mm4,mm5-lsmmega,mm6-rl}`.

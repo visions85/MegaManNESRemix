@@ -19,6 +19,7 @@
  * NES palette a tile uses), so MM6's demo sprites draw over the backdrop. The song (M9_GETWEAPON) is mm6_music.c's.
  * The backdrop for the demo: the last picture (band, stars where they stopped, the text). MM9's picture is 224 lines
  * high: 8 lines lower here. State: savestate record "mm6.wget9" (the tick). */
+#include "mm6_lang.h"
 #include "mm6_bass.h"
 #include "mm6_wget.h"
 #include "mm6_intro9.h"
@@ -54,11 +55,12 @@ static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
 /* ---- the names ----------------------------------------------------------------------------------------------- */
-static const char *name(void) { return s_w.name ? s_w.name : ""; }
+static const char *name(void) { return s_w.ja ? s_w.ja : s_w.name ? s_w.name : ""; }
 static const char *extra(void)                                       /* "AND" + the second thing, NULL none */
 {
-    static char b[40];
+    static char b[80];
     if (!s_w.extra_name) return NULL;
+    if (s_w.extra_ja) { snprintf(b, sizeof b, "%s %s", mm6_tr("AND"), s_w.extra_ja); return b; }
     snprintf(b, sizeof b, "AND %s", s_w.extra_name);
     return b;
 }
@@ -72,13 +74,23 @@ static int glyph_of(char c)                                          /* font_pal
  * opaque: a typed cell hides the stars behind it (row 20 lies in the lower star strips) */
 static void type_line(uint8_t (*dot)[256], const char *s, int line, int t0, int t, int opaque)
 {
-    int len = (int)strlen(s);
+    int len = mm6_lang_cells(s, 0);
     if (len > MAX_LEN) len = MAX_LEN;
     const int c0 = (32 - len) / 2;
     for (int i = 0; i < len; ++i) {
         const int col = c0 + i;
         if (t < t0 + EVERY * (col - FIRST_COL)) break;
-        const uint8_t *g = mm6_scene9_font_glyph(glyph_of(s[i]));
+        int mark;
+        const int letter = mm6_lang_next(&s, &mark);
+        if (letter > 127) {                              /* Japanese: its bits from the left, the dots above */
+            uint8_t b[16];
+            mm6_lang_mark(mark, 1, b);
+            if (!mm6_lang_glyph(letter, b + 8)) continue;
+            for (int y = 0; opaque && y < 8; ++y) memset(&dot[line + y][col * 8], 0, 8);
+            for (int k = 0; k < 128; ++k) if (b[k / 8] << k % 8 & 0x80) dot[line - 8 + k / 8][col * 8 + k % 8] = 3;
+            continue;
+        }
+        const uint8_t *g = mm6_scene9_font_glyph(glyph_of((char)letter));
         for (int y = 0; opaque && y < 8; ++y) memset(&dot[line + y][col * 8], 0, 8);
         for (int y = 0; g && y < 8; ++y)
             for (int x = 0; x < 8; ++x) if (g[y] >> x & 1) dot[line + y][col * 8 + x] = 3;   /* colour 3, white */
@@ -92,7 +104,8 @@ static void picture(int t)
     static uint8_t dot[240][256];
     uint8_t band[15];
     mm6_intro9_picture(t, dot, band);
-    for (int k = 0; k < CELLS && t >= T_GOT + EVERY * k; ++k) mm6_intro9_got(FIRST_COL + k, LINE_GOT, dot);
+    if (s_w.ja && t >= T_GOT) type_line(dot, mm6_tr("YOU GOT A NEW WEAPON!"), LINE_GOT, T_GOT, t, 0);
+    for (int k = 0; !s_w.ja && k < CELLS && t >= T_GOT + EVERY * k; ++k) mm6_intro9_got(FIRST_COL + k, LINE_GOT, dot);
     if (t >= T_NAME) type_line(dot, name(), LINE_NAME, T_NAME, t, 0);
     if (extra() && t >= T_EXTRA) type_line(dot, extra(), LINE_EXTRA, T_EXTRA, t, 1);
     memset(s_chr, 0, sizeof s_chr);

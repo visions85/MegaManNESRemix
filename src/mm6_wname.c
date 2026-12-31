@@ -21,6 +21,7 @@
 #include "mm6_wname.h"
 #include "mm6_proto.h"
 #include "mm6_coop.h"
+#include "mm6_lang.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -52,10 +53,19 @@ static int font_tile(char c)
     if (c >= 'A' && c <= 'Z') return 0x20 + c - 'A';
     return c == '.' ? 0x46 : -1;
 }
-static void put_glyph(int dst, int t)
+/* key: a letter (mm6_lang.c), or MARK + a Japanese one's mark, a sprite of its own above it. 0: nothing to see */
+enum { MARK = 0x10000 };
+static int glyph(int key, uint8_t g[8])
 {
-    uint8_t g[8], lo[8], hi[8];
-    for (int y = 0; y < 8; ++y) g[y] = (uint8_t)prg(0x11, 0x9000 + 16 * t + y);
+    if (key >= MARK) { mm6_lang_mark(key - MARK, 1, g); return 1; }
+    if (key > 127) return mm6_lang_glyph(key, g);
+    const int t = font_tile((char)key);
+    for (int y = 0; y < 8 && t >= 0; ++y) g[y] = (uint8_t)prg(0x11, 0x9000 + 16 * t + y);
+    return t >= 0;
+}
+static void put_glyph(int dst, const uint8_t g[8])
+{
+    uint8_t lo[8], hi[8];
     for (int y = 0; y < 8; ++y) {
         uint8_t shadow = (uint8_t)(y ? g[y - 1] >> 1 : 0);
         hi[y] = g[y];
@@ -68,17 +78,23 @@ static void put_glyph(int dst, int t)
     }
 }
 /* tile per character (0 = blank), the glyphs into $71.. */
+static uint8_t s_mark[MAX_CHARS];               /* (with it: the tiles of the marks above) */
 static void poke_name(uint8_t tile[MAX_CHARS])
 {
-    char seen[MAX_CHARS];
-    int n = 0;
-    for (int i = 0; s.name[i]; ++i) {
-        int t = font_tile(s.name[i]), j;
-        if (t < 0) { tile[i] = 0; continue; }
-        for (j = 0; j < n && seen[j] != s.name[i]; ++j) {}
-        if (j == n) { seen[n] = s.name[i]; put_glyph(FIRST_TILE + n, t); ++n; }
-        tile[i] = (uint8_t)(FIRST_TILE + j);
-    }
+    int seen[MAX_CHARS], n = 0, c, m;
+    const char *name = mm6_tr(s.name);          /* (it is kept in English) */
+    memset(tile, 0, MAX_CHARS); memset(s_mark, 0, sizeof s_mark);
+    for (int i = 0; i < MAX_CHARS && (c = mm6_lang_next(&name, &m)) != 0; ++i)
+        for (int k = 0; k < (m ? 2 : 1); ++k) {
+            const int key = k ? MARK + m : c;
+            uint8_t g[8];
+            int j = 0;
+            if (!glyph(key, g)) continue;
+            while (j < n && seen[j] != key) ++j;
+            if (j == MAX_CHARS) continue;       /* (no tile left) */
+            if (j == n) { seen[n] = key; put_glyph(FIRST_TILE + n, g); ++n; }
+            (k ? s_mark : tile)[i] = (uint8_t)(FIRST_TILE + j);
+        }
 }
 /* $71-$78 back to Mega Man's form and the MM6 weapon (3E:C95C descriptors at 37:8000) */
 static void copy_gfx(unsigned id)
@@ -141,18 +157,20 @@ void mm6_wname_fired(int seat)
 
 static void draw_name(const uint8_t tile[MAX_CHARS])
 {
-    int n = (int)strlen(s.name);
+    int n = mm6_lang_cells(mm6_tr(s.name), 0);
+    if (n > MAX_CHARS) n = MAX_CHARS;
     int px = ((R(0x046F) << 8) | R(0x0486)) - ((R(0x57) << 8) | R(0x56)), py = R(0x04CB);
     int x = px - 4 * n, y = py - 30;
     if (x < 0) x = 0;
     if (x + 8 * n > 256) x = 256 - 8 * n;
     if (y < 8) y = py + 18;                                      /* no room above: below him */
     s_at = R(0x8C);
-    for (int i = 0; i < n; ++i) {
-        if (!tile[i]) continue;
+    for (int i = 0; i < 2 * n; ++i) {
+        const int t = (i < n ? tile : s_mark)[i % n];
+        if (!t) continue;
         int o = R(0x8C);
         if (o >= 0xFC) break;
-        W(0x0200 + o, y); W(0x0201 + o, tile[i]); W(0x0202 + o, 0); W(0x0203 + o, x + 8 * i);
+        W(0x0200 + o, i < n ? y : y - 7); W(0x0201 + o, t); W(0x0202 + o, 0); W(0x0203 + o, x + 8 * (i % n));
         W(0x8C, o + 4);
     }
     s_end = R(0x8C);

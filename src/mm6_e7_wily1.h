@@ -246,7 +246,7 @@ static int w1_cell7(int s, int page, int x16, int y16, uint8_t t[4], uint8_t *pa
     if (page == W1_GUTS7 && down && x16 > 0 && x16 < 15 && y16 > 1 && y16 <= down + 2) return mm6x9_cell(s, page, x16, y16 < down + 2 ? 1 : 2, t, pal) < 0 ? 0 : 2;
     if (page != W1_FORTE7 || !n || y16 > 4) return 0;
     memset(t, 0, 4); *pal = 0;
-    if (n > 3 || y16 < 1 || y16 > 3 || x16 < 3) return 2;
+    if (n > 3 || y16 < 1 || y16 > 3 || x16 < 3 || own7(talk[n - 1], 3)) return 2;
     int at = (x16 - 3) * 2, left = m[W1_CHARS7];
     const char *q = talk[n - 1][y16 - 1];
     for (int l = 0; l < y16 - 1; ++l) left -= (int)strlen(talk[n - 1][l]);

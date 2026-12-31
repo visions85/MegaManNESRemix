@@ -13,6 +13,7 @@
 #include "mm6_psel.h"
 #include "mm6_bass.h"
 #include "mm6_char.h"
+#include "mm6_lang.h"
 #include "mm6_coop.h"
 #include "mm6_net.h"
 #include "mm6_scene10_int.h"
@@ -34,7 +35,7 @@ enum { SE_MOVE = 0x2E, SE_OK = 0x3B, SFX_MOVE = 0x32, SFX_TAKE = 0x33 };      /*
 enum { SET_CURSOR = 0x59, SET_NAME = 0x5A, SET_HELP = 0xAD };
 enum { P_OFF, P_IN, P_RUN, P_OUT, P_BLACK };
 enum { R_NAME, R_OK, R_BACK };
-enum { BLACK_MAX = 240, HELP_WAIT = 60, HELP_STEP = 21, HELP_X = 40, HELP_Y = 200, PIECE = 128 };
+enum { BLACK_MAX = 240, HELP_WAIT = 60, HELP_STEP = 21, HELP_X = 40, HELP_Y = 200, HELP_TEXT = 1, PIECE = 128 };
 static struct {
     uint8_t version, phase, who, mask, row, fade, pick;       /* pick: who + 1, 0 none */
     uint16_t t, help_t, black;                                /* t: the arrows' blink; help_t: since the row was chosen */
@@ -50,6 +51,7 @@ void mm6_psel_load(void)
     mm6_s9_put_file(F10_PLAYER, d);
     free(s_file);
     s_file = d;
+    mm6_s9_put_ja(F10_PLAYER, mm6_wii_file(10, FILE_SIZE, 0x8B2C4F0Du, NULL));   /* [JA] game_lv.bin: the Japanese game's */
 }
 int mm6_psel_ready(void) { return s_file && mm6_bass_ready(); }   /* (his sets come from the same archive as the cursor's) */
 int mm6_psel_wanted(void)
@@ -124,6 +126,21 @@ void mm6_psel_frame_end(void)
 }
 
 /* ---- the picture ------------------------------------------------------------------------------------ */
+static void help_ja(void)                                     /* [JA] the same line in Japanese: MM10's files have it in English only */
+{
+    static const char *const k_help[3] = {"PLAYER SELECT: NAME", "PLAYER SELECT: OK", "PLAYER SELECT: BACK"};
+    static const uint16_t k_white[4] = {0, 0xFFFF, 0xFFFF, 0xFFFF};
+    const int round = PIECE * 3, moved = S.help_t < HELP_WAIT ? 0 : (S.help_t - HELP_WAIT) / HELP_STEP + 1;
+    if (S.phase == P_IN) return;
+    int x = HELP_X - 8 * moved % round;
+    uint8_t t[16] = {0}, m[16] = {0};
+    for (const char *s = mm6_tr(k_help[S.row]); mm6_lang_dots(&s, t + 8, m + 8); x += 8) {
+        const int at = x < -8 ? x + round : x;
+        if (at >= 256) continue;
+        mm6_s9_nes_tile(t, at, HELP_Y + HELP_TEXT, k_white);
+        mm6_s9_nes_tile(m, at, HELP_Y + HELP_TEXT - 8, k_white);
+    }
+}
 static void help(void)                                        /* pieces of 128 px, 8 px to the left every 21 frames, round and round */
 {
     static const uint8_t first[3] = {0, 0x0C, 0x0D}, pieces[3] = {4, 3, 3};
@@ -143,8 +160,8 @@ int mm6_psel_draw(void)
     mm6_s9_palette(F10_PLAYER, 0);
     mm6_s9_screen(F10_PLAYER, 0, 0, 0, 0, 0, 0, NULL, 0);
     mm6_s9_screen(F10_PLAYER, 1 + S.who, 0, 0, 2, 0, 0, NULL, 0);
-    help();
-    mm6_s9_sprite(S10(SET_NAME), 3 + S.who, S.t, 128, 144, 0, 0);
+    if (mm6_lang() == MM6_LANG_JAPANESE) help_ja(); else help();
+    mm6_s9_sprite(S10(SET_NAME), (mm6_lang_rockman() ? 0 : 3) + S.who, S.t, 128, 144, 0, 0);
     if (choices() > 1 && (S.row != R_NAME || S.t & 16)) {
         mm6_s9_sprite(S10(SET_CURSOR), 0, S.t, 184, 140, 0, 0);
         mm6_s9_sprite(S10(SET_CURSOR), 0, S.t, 72, 140, 1, 0);

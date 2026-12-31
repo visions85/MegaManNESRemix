@@ -34,6 +34,9 @@
 #include "mm6_select.h"
 #include "mm6_save.h"
 #include "mm6_layer4.h"
+#include "mm6_lang.h"
+#include "mm6_words.h"
+#include "mm6_title_rock.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -531,6 +534,73 @@ static int font_line(void)                               /* first screen line sh
 static uint8_t s_chr[0x2000];                            /* scratch, rebuilt from M each time */
 static uint8_t s_nt[0x800];
 
+/* The words of the Gamma scene, of the epilogue and of the robots' cards: Japanese, or English with Rockman's names. The model's picture memory
+ * keeps the English; what is shown of a line follows from how much of it stands there. words_take() blanks it in the picture, words_put() sets
+ * the letters over it (mm6_words.c), when the tiles have their numbers. */
+static const struct { uint16_t at; const char *s; } k_words[] = {
+    {0x326, "OH NO! RIGHT AFTER WE"}, {0x346, "RECEIVED THE LAST"}, {0x366, "ELEMENT..."},
+    {0x326, "WILEY RAN OFF WITH"}, {0x346, "GAMMA!"},
+    {0x366, "WHERE'S D~. WILEY?..."}, {0x386, "OH NO, TOO LATE."},
+    {0x326, "MEGAMAN, YOU'VE REGAINED"}, {0x346, "CONSCIOUSNESS. I FOUND"}, {0x366, "YOU LYING HERE WHEN I"}, {0x386, "ARRIVED."},
+    {0x326, "I WONDER WHO BROUGHT YOU"}, {0x346, "HERE..."},
+    {0x326, "THIS WHISTLE... IT MUST"}, {0x346, "HAVE BEEN PROTO MAN!"},
+    {0x18C, "EPILOGUE"},
+    {0x289, "NUMBER LIST"}, {0x2A9, "OF ROBOTS"}, {0x2C9, "MADE BY D~."}, {0x2E9, "RIGHT"},
+    {0x267, "NO.008 ELECMAN"}, {0x2AD, "ATOMIC"}, {0x2ED, "ENERGY"}, {0x32D, "CONTROLLER"},
+    {0x267, "NO.007 FIREMAN"}, {0x2AD, "WASTE"}, {0x2ED, "DISPOSAL"}, {0x32D, "ROBOT"},
+    {0x267, "NO.006 BOMBMAN"}, {0x2AD, "GROUND"}, {0x2ED, "DISRUPTION"},
+    {0x267, "NO.005 ICEMAN"}, {0x2AD, "ANTARCTIC"}, {0x2ED, "INVESTI-"}, {0x32D, "GATION ROBOT"},
+    {0x267, "NO.004 GUTSMAN"}, {0x2AD, "WILDERNESS"}, {0x2ED, "RECLAMATION"},
+    {0x267, "NO.003 CUTMAN"}, {0x2AD, "TIMBER-"}, {0x2ED, "FELLING"},
+    {0x267, "NO.002 ROLL"}, {0x2AD, "HOUSEKEEPING"}, {0x2ED, "ROBOT"},
+    {0x267, "NO.001 MEGAMAN"}, {0x2AD, "FORMER"}, {0x2ED, "ASSISTANT TO"}, {0x32D, "D~.RIGHT"},
+    {0x267, "NO.000 PROTO MAN"}, {0x2AD, "NEW ROBOT"}, {0x2ED, "PROTOTYPE,"}, {0x32D, "BROTHER OF"}, {0x36D, "MEGAMAN"},
+};
+static uint8_t word_tile(char c)
+{
+    static const char k[] = "~.'!?,-";                   /* ('~': the small r of Dr.) */
+    static const uint8_t t[] = {0x25, 0x26, 0x27, 0x28, 0x29, 0x2B, 0x2C};
+    if (c >= 'A' && c <= 'Z') return (uint8_t)(0x0B + c - 'A');
+    if (c >= '0' && c <= '9') return (uint8_t)(0x01 + c - '0');
+    const char *p = c ? strchr(k, c) : NULL;
+    return p ? t[p - k] : 0;
+}
+enum { PUTS = 96 };
+static struct { uint16_t at; uint8_t mark, color; int letter; } s_put[PUTS];
+static int s_puts;
+static void words_take(void)
+{
+    const int ja = mm6_lang() == MM6_LANG_JAPANESE, line = font_line();
+    s_puts = 0;
+    if ((!ja && !mm6_lang_rockman()) || (M.scene != MM6_SCENE3_GAMMA && M.scene != MM6_SCENE3_ENDING)) return;
+    for (unsigned w = 0; w < sizeof k_words / sizeof *k_words; ++w) for (int page = 0; page < 0x800; page += 0x400) {
+        const char *const en = k_words[w].s;
+        const int at = page + k_words[w].at, n = (int)strlen(en);
+        int m = 0;
+        while (m < n && M.ciram[at + m] == word_tile(en[m])) ++m;
+        for (int i = m; i < n && m; ++i) if (M.ciram[at + i]) m = 0;      /* (another line with the same first letters) */
+        if (!m || at + n > 0x800) continue;
+        const char *to = ja ? mm6_tr_in("MM3", en) : mm6_names(en);
+        if (ja ? !(to[0] & 0x80) && !strcmp(to, en) : !strcmp(to, en)) continue;
+        int col = 0, c, mark;
+        const int all = ja ? mm6_lang_cells(to, 0) : (int)strlen(to), shown = m >= n ? all : ja ? m * all / n : m < all ? m : all;
+        const uint8_t *const font = line && line < 240 && (at & 0x3FF) / 32 * 8 >= line && !(M.ctrl & 0x10) ? chr1k(0x66) : s_chr;
+        const int color = mm6_words_ink(font + word_tile('E') * 16, font);
+        for (int i = 0; i < m; ++i) s_nt[at + i] = 0;
+        for (; col < shown && (c = mm6_lang_next(&to, &mark)) != 0; ++col) {
+            if (c < 128) s_nt[at + col] = word_tile((char)c);
+            else if (s_puts < PUTS) s_put[s_puts++] = (__typeof__(s_put[0])){(uint16_t)(at + col), (uint8_t)mark, (uint8_t)color, c};
+        }
+    }
+}
+static void words_put(void)
+{
+    static int s_had;
+    if (s_had || s_puts) mm6_words_clear();
+    for (int i = 0; i < s_puts; ++i) mm6_words_letter(s_put[i].at, s_put[i].letter, s_put[i].mark, s_nt[s_put[i].at], s_put[i].color);
+    s_had = s_puts;
+}
+
 /* the BG pattern table and nametables MM6 shows: MM3's CHR banks, and from font_line() on the font
  * banks' tiles in free tile numbers (a row the line cuts gets tiles of both: main CHR above it) */
 static void build_picture(void)
@@ -538,9 +608,15 @@ static void build_picture(void)
     static const uint8_t base[6] = {0, 8, 16, 20, 24, 28};   /* MMC3 mode 0: 2K, 2K, 1K x 4 (in 256 B) */
     for (int i = 0; i < 6; ++i) {
         unsigned n = i < 2 ? 2 : 1, b = i < 2 ? (M.chr[i] & 0xFE) : M.chr[i];
-        for (unsigned k = 0; k < n; ++k) memcpy(s_chr + (base[i] + 4 * k) * 0x100, chr1k(b + k), 0x400);
+        for (unsigned k = 0; k < n; ++k) {
+            uint8_t *const to = s_chr + (base[i] + 4 * k) * 0x100;
+            memcpy(to, chr1k(b + k), 0x400);
+            if (((b + k) & 0x7F) == 0x7D && mm6_rock_on() && mm6_rock_rom(3))            /* the staff roll's wallpaper says ROCKMAN III, as the select's (mm6_sellook3.c) */
+                memcpy(to + 16 * 0x22, mm6_rock_rom(3) + 0x40000 + 0x7D * 0x400 + 16 * 0x22, 16 * 4);
+        }
     }
     memcpy(s_nt, M.ciram, sizeof s_nt);
+    words_take();
     if (M.scene == MM6_SCENE3_WGET) m3_wget_chr(s_chr);   /* [WGET] */
     int line = font_line();
     if (!line || line >= 240 || (M.ctrl & 0x10)) return;   /* (BG at $0000 in every MM3 scene) */
@@ -601,6 +677,7 @@ static void frame_end(void)
     if (!(M.dirty_nt | M.dirty_chr)) return;
     int chr = M.dirty_chr;
     build_picture();
+    words_put();
     if (dbg() > 1) fprintf(stderr, "[scene3] frame_end mode %02X irq %d line %d font %d ctrl %02X n %d\n", M.mode, M.irq_on, M.line, font_line(), M.ctrl, n);
     if (M.dirty_nt || font_line()) cyc_mod_ciram_upload(0, s_nt, sizeof s_nt);
     if (chr || font_line()) for (unsigned a = 0; a < 0x2000; ++a) cyc_mod_chr_poke((uint16_t)a, s_chr[a]);
@@ -982,6 +1059,7 @@ int mm6_scene3_on_map(void)
 
 static void end_scene(void)
 {
+    if (M.scene != MM6_SCENE3_WGET) mm6_words_clear();
     for (unsigned i = 0; i < 9; ++i) W(k_saved[i], M.saved[i]);
     for (int i = 0; i < 256; ++i) W(0x0200 + i, 0xF8);
     W(M_FD, 0);

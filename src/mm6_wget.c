@@ -19,7 +19,9 @@
  *   done     3F:F2B4          (mm6_save.c, the next screen) the look ends.
  *
  * QA: MM6_WGET_GAME=2..7|9 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
+#include "mm6_words.h"
 #include "mm6_wget.h"
+#include "mm6_lang.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_char.h"
@@ -211,14 +213,41 @@ static void fill_w(void)
     memset(&s_w, 0, sizeof s_w);
     s_w.weapon = S.weapon; s_w.extra = S.extra;
     s_w.game = game_of(S.weapon);
-    s_w.name = mm6_wget_name(S.weapon);
-    s_w.extra_name = S.extra ? mm6_wget_name(S.extra) : NULL;
+    static char name[2][24], ja[2][64];                  /* (mm6_names' texts do not last) */
+    s_w.name = s_w.extra_name = s_w.ja = s_w.extra_ja = NULL;
+    for (int i = 0; i < 2; ++i) {
+        const char *s = !i ? mm6_wget_name(S.weapon) : S.extra ? mm6_wget_name(S.extra) : NULL;
+        if (!s) continue;
+        snprintf(name[i], sizeof name[i], "%s", mm6_names(s));
+        *(i ? &s_w.extra_name : &s_w.name) = name[i];
+        if (mm6_lang() != MM6_LANG_JAPANESE) continue;
+        snprintf(ja[i], sizeof ja[i], "%s", mm6_tr(s));
+        *(i ? &s_w.extra_ja : &s_w.ja) = ja[i];
+    }
     colours(S.weapon, &s_w.light, &s_w.dark);
     if (S.extra) colours(S.extra, &s_w.extra_light, &s_w.extra_dark);
     s_w.own_light = 0x10; s_w.own_dark = 0x16;
     const int who = mm6_coop_enabled() ? MM6_CHAR_MEGA : mm6_char_who();      /* co-op: Mega Man gets it, whoever the save is */
     if (who == MM6_CHAR_BASS) { s_w.own_light = 0x27; s_w.own_dark = 0x00; }  /* [BASS] orange and grey */
     s_w.proto = who != MM6_CHAR_MEGA;                                              /* his colours on the big picture until the flash */
+}
+/* MM6's own screen: what it types (list $60 + $51 of bank $3D: YOU GET, a name of 8 letters, its adaptors), in Japanese */
+static uint8_t font6(char c) { return c >= 'A' && c <= 'Z' ? (uint8_t)(0x0B + c - 'A') : c == '.' ? 0x25 : 0; }
+static void words6(void)
+{
+    static const char *const k_short[8] = {"Y.SPEAR", "W.STORM", "B.ATTACK", "F.BLAST", "PLANT.B", "KNIGHT.C", "SILVER.T", "C.FLASH"};
+    const int own = S.weapon > WGET_MM6 && S.weapon <= WGET_MM6 + 8;
+    char s[9];
+    snprintf(s, sizeof s, "%s", own ? k_short[S.weapon - WGET_MM6 - 1] : S.weapon >= 1 && S.weapon <= WGET_NAMES ? mm6_weapons_name(S.weapon) : "");
+    if (!s[0]) return;
+    int at = 0x1C7;
+    mm6_words_watch_text(0x185, "YOU GET", 0, font6, NULL, 0);
+    mm6_words_watch_text(at, s, 0, font6, s_w.ja, 0);
+    if (S.extra != X6_JET && S.extra != X6_POWER) return;
+    const char *const rush = S.extra == X6_JET ? "RUSH JET" : "RUSH POWER";
+    at += (int)strlen(s) + 0x3B; mm6_words_watch_text(at, "AND", 0, font6, NULL, 0);
+    at += 3 + 0x3B; mm6_words_watch_text(at, rush, 0, font6, NULL, 0);
+    at += (int)strlen(rush) + (S.extra == X6_JET ? 0x3A : 0x38); mm6_words_watch_text(at, "ADAPTOR", 0, font6, NULL, 0);
 }
 static uint16_t caller(void)                                        /* the JSR's next instruction */
 {
@@ -231,6 +260,7 @@ static uint16_t caller(void)                                        /* the JSR's
 static int on_palette(uint16_t addr)
 {
     (void)addr;
+    if (S.state == ST_OWN && !cyc_mod_isolated() && caller() == A_BEGIN) words6();
     if (S.state != ST_ARMED || cyc_mod_isolated() || caller() != A_BEGIN) return 0;
     for (unsigned i = 0; i < NSAVED; ++i) S.saved[i] = R(k_saved[i]);
     fill_w();
@@ -342,6 +372,7 @@ int mm6_wget_demo_shift(int *dx, int *dy) { *dx = S.bg.dx; *dy = S.bg.dy; return
 void mm6_wget_done(void)
 {
     if (S.state == ST_IDLE) { memset(&S, 0, sizeof S); return; }
+    mm6_words_clear();
     if (S.state == ST_INTRO || S.state == ST_DEMO) {
         look_end();
         if (S.state == ST_INTRO) for (unsigned i = 0; i < NSAVED; ++i) W(k_saved[i], S.saved[i]);

@@ -26,6 +26,8 @@ void mm6_save_write(void);
 /* the settings every slot shares (the pause menu's weapon order) */
 void mm6_save_settings_load(void);
 void mm6_save_settings_store(void);
+int mm6_save_setting(const char *key);                /* one number of the settings file, before the game has read it (the launcher); 0: not there */
+void mm6_save_setting_put(const char *key, int value);   /* the same, written; the other lines stay as they are */
 /* OPTIONS' cheats, for every slot. on < 0: only asks; always 0 online. PLAYERS: Proto Man and Bass can be chosen without
  * the shop; HEALTH, AMMO: mm6_cheats.c */
 enum { MM6_CHEAT_PLAYERS, MM6_CHEAT_HEALTH, MM6_CHEAT_AMMO, MM6_CHEATS };

@@ -39,6 +39,7 @@ typedef struct {
     uint8_t dirty;              /* the look changed nt: the host uploads it again */
     uint8_t font[128];          /* ASCII -> BG tile (0 = none): the remix's text in the game's letters */
     uint8_t blank;              /* the BG tile behind letters */
+    uint16_t word[0x3C0]; uint8_t mark[0x3C0];   /* Japanese letters over blanks (mm6_words.c) */
     int icon_x, icon_y;         /* the 32x32 of the centre cell, where mm6_select_paint paints (pixels) */
 } SelPic;
 

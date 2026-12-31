@@ -31,11 +31,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "cyc_ring.h"
 #include "mod_function_hooks.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
 #include "mm6_net.h"
 #include "mm6_crossover.h"
 #include "mm6_music.h"
@@ -76,14 +79,18 @@ static const uint8_t k_vi_62[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x
 static int host_title_frame(void);
 static void remix_title_frame(void);
 static void logo(void);
+static int restart(void);
 static void no_copyright(void);
 static int foreign(void);
 void mm6_save_title_draw(void);   /* mm6_save.c: the menu over PRESS START / PASS WORD */
 static int on_title(uint16_t addr)
 {
     (void)addr;
+    if (restart()) return 1;
     if (host_title_frame()) return 0;
     logo(); no_copyright();
+    if (mm6_rock_on()) for (unsigned i = 0x200; i < 0x300; i += 4)      /* MEGA MAN's (R), a sprite */
+        if (cyc_mod_peek((uint16_t)i) == 0x5B && cyc_mod_peek((uint16_t)(i + 1)) == 0x06 && cyc_mod_peek((uint16_t)(i + 3)) == 0xDC) cyc_mod_poke((uint16_t)i, 0xF8);
     remix_title_frame();
     return 0;
 }
@@ -103,6 +110,18 @@ static void no_copyright(void)
     const uint8_t *ci = cyc_ppu_ciram(&len);
     if (ci && len >= 0x400 && !memcmp(ci + 27 * 32 + 6, line, sizeof line)) cyc_mod_ciram_upload(27 * 32 + 6, blank, sizeof blank);
 }
+static void write_now(uint16_t at, uint8_t v) { if (at < 0x2000) cyc_mod_chr_poke(at, v); else cyc_mod_ciram_upload(at & 0x3FF, &v, 1); }
+static int rock_logo(const uint8_t *ci)                  /* the ROCKMAN titles (mm6_title_rock.c) */
+{
+    static const uint8_t k_pal[3] = {3, 1, 2};           /* (its third palette is the first once more, and free; the words go to the strip's: white there too) */
+    if (!mm6_rock_on()) return 0;
+    mm6_save_title_draw();                               /* first: the menu borrows tiles */
+    const Mm6Rock *k = mm6_rock_draw(6, ci, 0, write_now, k_pal, 1, 2);
+    if (!k) return 0;
+    for (int i = 0; i < 3; ++i) { cyc_mod_poke((uint16_t)(0x036D + i), k->a[i]); cyc_mod_poke((uint16_t)(0x0365 + i), k->b[i]); cyc_mod_poke((uint16_t)(0x0369 + i), k->c[i]); }
+    cyc_mod_poke(0x46, 1);
+    return 1;
+}
 static void logo(void)
 {
     size_t len = 0;
@@ -113,6 +132,7 @@ static void logo(void)
     size_t chr_len = 0;
     const uint8_t *chr = cyc_chr_ram(&chr_len);                    /* CHR still the title's (not mid-load) */
     if (!chr || chr_len < 0x1000 || memcmp(chr + 0x62 * 16, k_vi_62, 16)) return;
+    if (rock_logo(ci)) return;
 
     for (int t = 0; t < MM6_LOGO_TILES; ++t)
         for (int i = 0; i < 16; ++i)
@@ -244,6 +264,7 @@ int mm6_title_sfx(uint8_t id)
 static void host_pause(void) { if (T.game == 4) mm6_scene4_title_pause(); if (T.game == 2) mm6_title2_pause(); if (T.game == 1 || T.game == 3) mm6_title13_pause(); if (T.game == 5) mm6_scene5_title_pause(); if (T.game == 9) mm6_scene9_title_pause(); if (T.game == 10) mm6_scene10_title_pause(); if (T.game == 7) mm6_title7_pause(); }
 static void host_end(void)
 {
+    mm6_words_clear();
     if (T.game == 4) mm6_scene4_title_end();
     if (T.game == 2) mm6_title2_end();
     if (T.game == 1 || T.game == 3) mm6_title13_end();
@@ -260,6 +281,7 @@ static int host_title_frame(void)
     if (!foreign() || cyc_mod_isolated()) return 0;
     s_hooked = 1;
     if (T.host != H_RUN) {
+        mm6_words_clear();                                   /* (MM6's own menu, in Japanese) */
         if ((T.game == 4 && !mm6_scene4_title_begin()) || (T.game == 2 && !mm6_title2_begin()) ||
             ((T.game == 1 || T.game == 3) && !mm6_title13_begin(T.game)) || (T.game == 5 && !mm6_scene5_title_begin()) ||
             (T.game == 9 && !mm6_scene9_title_begin()) || (T.game == 10 && !mm6_scene10_title_begin()) || (T.game == 7 && !mm6_title7_begin())) {
@@ -278,6 +300,30 @@ static int host_title_frame(void)
     if (T.game == 9) mm6_scene9_title_frame(held);
     if (T.game == 10) mm6_scene10_title_frame(held);
     if (T.game == 7) mm6_title7_frame(held);
+    return 1;
+}
+/* LOCALIZATION or LANGUAGE was changed in the options: the title once more. 3E:CE76, which this loop belongs to, returns to MM6's
+ * fade-out (CA3D) and that to CCEB, the title's beginning, in place of CD15 */
+static int restart(void)
+{
+    static int s_seen = -1;
+    const int now = mm6_lang() | mm6_lang_rockman() << 4, was = s_seen;
+    if (cyc_mod_isolated() || mm6_options_open() || mm6_psel_is_open()) return 0;
+    s_seen = now;
+    if (was < 0 || was == now || mm6_net_locked()) return 0;     /* (online it is English for both: nothing one computer does alone) */
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    const uint16_t lo = (uint16_t)(0x0100 | (uint8_t)(r.s + 1)), hi = (uint16_t)(0x0100 | (uint8_t)(r.s + 2));
+    if ((cyc_mod_peek(lo) | cyc_mod_peek(hi) << 8) != 0xCD14) return 0;
+    cyc_mod_poke(lo, 0xEA); cyc_mod_poke(hi, 0xCC);
+    cyc_mod_poke((uint16_t)(0x0100 | r.s), 0xCA); cyc_mod_poke((uint16_t)(0x0100 | (uint8_t)(r.s - 1)), 0x3C);
+    r.s = (uint8_t)(r.s - 2);
+    cyc_mod_set_regs(&r);
+    if (T.host == H_RUN) host_end();
+    mm6_remix_stop();
+    mm6_words_clear();
+    T.host = foreign() ? H_PENDING : H_IDLE;
+    if (dbg()) fprintf(stderr, "[title] frame %u: again, in another language\n", (unsigned)cyc_ring_frame);
     return 1;
 }
 /* [INTRO] 3E:CEB3 with MM6's own title: the remix's intro starts with the first frame after the dark wait */

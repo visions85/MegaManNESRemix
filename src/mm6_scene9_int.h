@@ -4,7 +4,7 @@
 #include <stdint.h>
 enum { F9_MAP, F9_ROOM, F9_ROLL, F9_PAGES, F9_TEXT, F9_FONT, F9_TITLE, F9_MENU, F9_STORY, F9_STXT, F9_SAVE, F9_FILES,   /* [T9] the title's and the story's; [POST] the save screen's */
        F10_MAP = F9_FILES, F10_LAB, F10_SPACE, F10_DAYS, F10_ROLL, F10_FONT, F10_FOUR, F10_CURE,
-       F10_STORY, F10_STXT, F10_TITLE, F10_MENU, F10_PLAYER, F10_SLOTS };   /* [MM10] its files, given by mm6_scene10.c; [T10] the opening's and the title's; [PSEL] mm6_psel.c's */
+       F10_STORY, F10_STXT, F10_TITLE, F10_MENU, F10_PLAYER, F9_TITLE_JP, F10_TITLE_JP, F10_SLOTS };   /* [MM10] its files, given by mm6_scene10.c; [T10] the opening's and the title's; [PSEL] mm6_psel.c's; [ROCK] the Japanese titles */
 enum { P9_LINES = 224, P9_TOP = 8 };
 
 /* ---- drawing: one 256x224 picture a frame, in MM9's colours, from the state alone */
@@ -23,9 +23,15 @@ void mm6_s9_nes_tile(const uint8_t *chr, int x, int y, const uint16_t *colors); 
 uint16_t mm6_s9_tile_color(int file, int fnt, int tile, int row);        /* the colour a one-coloured tile is drawn in */
 void mm6_t9_menu_text(int file, const char *s, int x, int y);            /* A-Z in the menu font of MM9 (F9_MENU) or MM10 (F10_MENU): mm6_title9.c */
 void mm6_s9_black(int x0, int y0, int x1, int y1);
+void mm6_s9_fill(int x0, int y0, int x1, int y1, uint16_t color);
 void mm6_s9_clip(int y0, int y1);                                    /* [T9] mm6_s9_screen draws only these lines */                   /* [T9] black, clipped */
 void mm6_s9_dot(int x, int y);                                       /* white */
 void mm6_s9_rect(int x0, int y0, int x1, int y1);                    /* black */
+int mm6_s9_has_ja(int slot);                                            /* this file is there in Japanese, and wanted */
+int mm6_s9_ja(void);                                                    /* [JA] the story and the ending in Capcom's own Japanese (the player's files) */
+void mm6_s9_put_ja(int slot, uint8_t *file);
+int mm6_s9_letter(const uint8_t *p, int left, int x, int y);            /* a letter of a message; how many bytes it took */
+const uint8_t *mm6_s9_renamed(const uint8_t *p, int *len);              /* a message with Rockman's names, when they are wanted */
 void mm6_s9_argb(int x, int y, uint32_t argb);                         /* [T7] one px */
 int mm6_s9_plain_on(void);                                            /* [T7] now without figures (mm6_scene9_plain) */
 int mm6_s9_has(int slot);                                            /* [T7] the file is there */

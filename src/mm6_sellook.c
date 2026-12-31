@@ -19,6 +19,8 @@
  * QA: MM6_SELLOOK_OFF=1 (every page MM6's frame, as before), MM6_SELLOOK_DEBUG=1.
  * State: savestate record "mm6.sellook" (MM6's pattern memory as kept, the page shown, the effect's frame). */
 #include "mm6_sellook.h"
+#include "mm6_lang.h"
+#include "mm6_words.h"
 #include "mm6_select.h"
 #include "mm6_keep.h"
 #include "mm6_music.h"
@@ -74,21 +76,24 @@ static const SelLook *look_of(int page)
 /* ---- helpers for the looks ---------------------------------------------------------------------------------- */
 void mm6_sellook_text(SelPic *p, int row, int col, const char *s)
 {
-    for (; *s; ++s, ++col) {
+    int c, mark;
+    for (s = mm6_tr(s); (c = mm6_lang_next(&s, &mark)) != 0; ++col) {
         if (col < 0 || col > 31 || row < 0 || row > 29) continue;
-        const uint8_t t = (unsigned char)*s < 128 ? p->font[(unsigned char)*s] : 0;
-        p->nt[row * 32 + col] = *s == ' ' || !t ? p->blank : t;
+        const uint8_t t = c < 128 ? p->font[c] : 0;
+        p->nt[row * 32 + col] = c == ' ' || !t ? p->blank : t;
+        p->word[row * 32 + col] = (uint16_t)(c < 128 ? 0 : c); p->mark[row * 32 + col] = (uint8_t)mark;
     }
 }
 void mm6_sellook_text_centred(SelPic *p, int row, int centre, const char *s)
 {
-    mm6_sellook_text(p, row, centre - (int)strlen(s) / 2, s);
+    s = mm6_tr(s);
+    mm6_sellook_text(p, row, centre - mm6_lang_cells(s, 0) / 2, s);
 }
 int mm6_sellook_title(SelPic *p, int row, int centre, int page)
 {
     char t[16];
     snprintf(t, sizeof t, "MEGA MAN %d", page);
-    for (const char *c = t; *c; ++c) if (*c != ' ' && !p->font[(unsigned char)*c]) return 0;
+    for (const char *c = mm6_tr(t); *c; ++c) if (*c > ' ' && !p->font[(unsigned char)*c]) return 0;
     mm6_sellook_text_centred(p, row, centre, t);
     return 1;
 }
@@ -119,6 +124,9 @@ static int build(const SelState *s)
     if (!lk || !lk->build) return 0;
     memset(&s_pic, 0, sizeof s_pic);
     if (!lk->build(&s_pic, s)) return 0;
+    uint8_t letter[256] = {0};
+    for (int c = 'A'; c <= 'Z'; ++c) if (s_pic.font[c]) letter[s_pic.font[c]] = (uint8_t)c;
+    mm6_words_names(s_pic.nt, 3, 30, letter, s_pic.blank, s_pic.word, s_pic.mark);
     if (s_pic.arrow_tile) { arrow_tile(s_pic.chr, s_pic.arrow_tile, 1); arrow_tile(s_pic.chr, (uint8_t)(s_pic.arrow_tile + 1), 0); }
     const char *dump = getenv("MM6_SELLOOK_DUMP");      /* QA: the picture (CHR, nametable, colours) to DIR/lookN.bin */
     if (dump && *dump) {
@@ -129,17 +137,25 @@ static int build(const SelState *s)
     }
     return 1;
 }
+static void words(void)                                 /* the picture's Japanese letters */
+{
+    const unsigned table = s_pic.ctrl & 0x10 ? 0x1000u : 0u;
+    const int ink = mm6_words_ink(s_pic.chr + table + s_pic.font['A'] * 16u, s_pic.chr + table + s_pic.blank * 16u);
+    mm6_words_wipe(0, 0x3C0);
+    for (int i = 0; i < 0x3C0; ++i) if (s_pic.word[i]) mm6_words_letter(i, s_pic.word[i], s_pic.mark[i], s_pic.nt[i], ink);
+}
 static void upload(void)
 {
     for (unsigned a = 0; a < 0x2000; ++a) cyc_mod_chr_poke((uint16_t)a, s_pic.chr[a]);
     cyc_mod_ciram_upload(0, s_pic.nt, sizeof s_pic.nt);
+    words();
     for (int i = 0; i < 32; ++i) W(PAL + i, s_pic.pal[i]);
     W(PAL_DIRTY, 1);
 }
 static void give_back(const uint8_t *mm6_nt, const uint8_t *mm6_pal)
 {
     if (L.have6) for (unsigned a = 0; a < 0x2000; ++a) cyc_mod_chr_poke((uint16_t)a, L.chr6[a]);
-    if (mm6_nt) cyc_mod_ciram_upload(0, mm6_nt, 0x400);
+    if (mm6_nt) { cyc_mod_ciram_upload(0, mm6_nt, 0x400); mm6_words_wipe(0, 0x3C0); }
     if (mm6_pal) { for (int i = 0; i < 32; ++i) W(PAL + i, mm6_pal[i]); W(PAL_DIRTY, 1); }
     W(M_FC, (R(M_FC) & ~0x18) | (L.ctrl6 & 0x18));
     if (dbg()) fprintf(stderr, "[sellook] frame %u: MM6's graphics back\n", (unsigned)cyc_ring_frame);

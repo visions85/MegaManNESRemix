@@ -15,6 +15,7 @@
  * black, so they are drawn into the background (four in a row would be more than 8 sprites on a line), and so is the black of the
  * boss's own picture. MM10's picture is 224 lines
  * high: 16 lines lower here, so that the stripes' rows are whole attribute rows. */
+#include "mm6_intro9.h"
 #include "mm6_versions.h"
 #include "mm6_intro10.h"
 #include "mm6_net.h"
@@ -154,8 +155,9 @@ void mm6_intro10_picture(int stage, int t, uint8_t (*dot)[256], uint8_t band[15]
             dot[y + TOP][x] = (uint8_t)tile_dot(be16(row + 2 * (c >> 3)) >> 6, c & 7, y & 7);
         }
     }
+    static const char *const k_who[8] = {"BLADE MAN", "PUMP MAN", "CHILL MAN", "COMMANDO MAN", "SHEEP MAN", "STRIKE MAN", "NITRO MAN", "SOLAR MAN"};
     const int letters = t > l ? (t - l - 1) / 8 + 1 : 0;
-    for (int i = 0; i < letters && i < NAME_LEN; ++i)
+    if (!mm6_intro_word(k_who[w], letters, NAME_LINE + TOP, 3, dot)) for (int i = 0; i < letters && i < NAME_LEN; ++i)
         for (int y = 0; y < 8; ++y)
             for (int x = 0; x < 8; ++x) dot[NAME_LINE + TOP + y][(NAME_COL + i) * 8 + x] = (uint8_t)tile_dot(be16(s_names[w] + 2 * (NAME_COL + i)) >> 6, x, y);
     for (int i = 0; i < 8; ++i) {

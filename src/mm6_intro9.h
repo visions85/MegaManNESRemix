@@ -9,6 +9,8 @@ void mm6_intro9_enable(int on);
 enum { MM6_SCREEN_PIECES = 128 };                /* a figure on such a screen: at most so many sprites (the OAM has room for 64 at a time) */
 /* the console's sprite list (256 bytes) and the same pieces from front to back: with "No sprite flicker" the picture has them all (mm6_view.c) */
 void mm6_view_screen(const uint8_t *sent, const uint8_t (*piece)[4], int count);
+/* a boss's name in Japanese (mm6_lang.c) in the middle of a line, its first letters: 0 it has none */
+int mm6_intro_word(const char *name, int most, int line, int ink, uint8_t (*dot)[256]);
 int mm6_intro9_ready(void);                      /* st_start.bin and its map 9 ("YOU GOT A NEW WEAPON!") */
 void mm6_intro9_picture(int t, uint8_t (*dot)[256], uint8_t band[15]);
 void mm6_intro9_got(int col, int line, uint8_t (*dot)[256]);              /* map 9's cell at column col, NES line `line` */

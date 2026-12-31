@@ -7,6 +7,9 @@
  *   2. the file or folder picked in the launcher's Games card (user, 2026-12-26), kept in config.ini [Game] as MegaMan1 ...
  *      MegaMan10 (Rockman 7 FC: MegaMan7). A pick that is gone or has changed is kept there, and the next step looks for the game;
  *   3. a folder: --mm-rom-dir, --mm7-dir, --mm9-dir, --mm10-dir; not named: roms, mm7, mm9 and mm10 beside the program.
+ * The six Japanese NES games are extra (mm6_lang.c; user, 2026-12-31: "optional in the launcher"): OPTIONS' LANGUAGE needs them all and is grey
+ * without them, the game itself needs none. One row for their folder, which PLAY does not wait for (config.ini: Rockman); else they are looked
+ * for in --rockman-dir (not named: rockman beside the program) and in the folder of the USA ones.
  * Every file is known by its contents, never by its name (mm6_versions.c, with the other releases that are taken), so two files that are
  * taken for the same game hold the same data. Mega Man 6 goes to the engine as a file: one that is not the plain USA image gets a plain
  * copy in the saves folder, for the engine, its mods and the online lobby.
@@ -21,6 +24,7 @@
 #include "mm6_save.h"
 #include "mm6_rm7fc.h"
 #include "mm6_versions.h"
+#include "mm6_lang.h"
 #include "cyc_host.h"
 #include "cyc_mod.h"
 #include "cyc_session.h"
@@ -40,10 +44,10 @@ extern char *SDL_GetBasePath(void);                  /* (mm6_macos.c: the Mac ap
 extern void SDL_free(void *);
 #endif
 
-enum { NES = 6, MM6 = 5, FC7 = 6, WII9, WII10, ROWS };   /* row 0-5: Mega Man 1-6; from FC7 on a folder each */
-enum { DIR_ROMS, DIR_MM7, DIR_MM9, DIR_MM10, DIRS };    /* (a row's: dir_of) */
+enum { NES = 6, MM6 = 5, FC7 = 6, WII9, WII10, ROWS, ROCK = ROWS, ALL };   /* row 0-5: Mega Man 1-6; from FC7 on a folder each; ROCK: optional, the Japanese 1-6 */
+enum { DIR_ROMS, DIR_MM7, DIR_MM9, DIR_MM10, DIR_ROCK, DIRS };    /* (a row's: dir_of) */
 enum { PATH_CAP = 1000 };                               /* (config.ini is read in lines of 1023 bytes) */
-static const struct { const char *label, *full, *key, *option; } k_row[ROWS] = {
+static const struct { const char *label, *full, *key, *option; } k_row[ALL] = {
     {"Mega Man", "Mega Man (USA)", "MegaMan1", "--mm1-rom"},
     {"Mega Man 2", "Mega Man 2 (USA)", "MegaMan2", "--mm2-rom"},
     {"Mega Man 3", "Mega Man 3 (USA)", "MegaMan3", "--mm3-rom"},
@@ -52,9 +56,10 @@ static const struct { const char *label, *full, *key, *option; } k_row[ROWS] = {
     {"Mega Man 6", "Mega Man 6 (USA)", "MegaMan6", NULL},   /* (the command line's own image) */
     {"Rockman 7 FC", "Rockman 7 FC (the free fan game by Mend, version final2)", "MegaMan7", NULL},
     {"Mega Man 9", "Mega Man 9 (WiiWare)", "MegaMan9", NULL},
-    {"Mega Man 10", "Mega Man 10 (WiiWare)", "MegaMan10", NULL}};
-static const struct { const char *option, *name; } k_dir[DIRS] = {{"--mm-rom-dir", "roms"}, {"--mm7-dir", "mm7"}, {"--mm9-dir", "mm9"}, {"--mm10-dir", "mm10"}};
-static struct { char pick[PATH_CAP], path[1100], release[24]; signed char ok, refused; } s_row[ROWS];   /* refused: the command line's file is another one */
+    {"Mega Man 10", "Mega Man 10 (WiiWare)", "MegaMan10", NULL},
+    {"Rockman 1-6", "Rockman 1 to 6 (Japan)", "Rockman", NULL}};
+static const struct { const char *option, *name; } k_dir[DIRS] = {{"--mm-rom-dir", "roms"}, {"--mm7-dir", "mm7"}, {"--mm9-dir", "mm9"}, {"--mm10-dir", "mm10"}, {"--rockman-dir", "rockman"}};
+static struct { char pick[PATH_CAP], path[1100], release[24]; signed char ok, refused; } s_row[ALL];   /* refused: the command line's file is another one */
 static char s_dir[DIRS][1100];
 static signed char s_dir_ok[DIRS];                      /* (headless) the folder's answer + 1; 0: not read yet */
 static int s_window, s_running, s_no_mm6;
@@ -152,14 +157,29 @@ static int headless_dir(int which, const char *dir)
 }
 
 /* ---- the search ----------------------------------------------------------- */
+static void find_rockman(void)
+{
+    const char *dir[] = {s_row[ROCK].pick, s_dir[DIR_ROCK], s_dir[DIR_ROMS]};
+    mm6_lang_forget_roms();
+    for (int i = 0; i < 3 && mm6_lang_missing(); ++i) if (dir[i][0]) mm6_select_scan_rockman(dir[i]);
+    s_row[ROCK].ok = !mm6_lang_missing();
+    set_path(ROCK, s_row[ROCK].pick);
+    if (s_row[ROCK].ok && !s_row[ROCK].pick[0]) {       /* found in a folder: that one */
+        set_path(ROCK, mm6_lang_rom(1));
+        char *path = s_row[ROCK].path, *end = path + strlen(path);
+        while (end > path && *end != '/' && *end != '\\') --end;
+        *end = 0;
+    }
+}
 const char *mm6_files_find(void *ctx, const char *given)
 {
     static Mm6RomPaths found;
     (void)ctx;
     if (cyc_mod_headless()) {                           /* (no image named) */
         name_dirs();
-        for (int i = 0; i < DIRS; ++i) { char dir[sizeof s_dir[0]]; memcpy(dir, s_dir[i], sizeof dir); headless_dir(i, dir); }
+        for (int i = 0; i < DIR_ROCK; ++i) { char dir[sizeof s_dir[0]]; memcpy(dir, s_dir[i], sizeof dir); headless_dir(i, dir); }
         mm6_select_scan_dir(s_dir[DIR_ROMS], found);
+        find_rockman();
         s_no_mm6 = !found[6][0];
         if (s_no_mm6 && !mm6_files_ready(NULL, true)) exit(1);
         if (s_no_mm6 || !boot_file(found[6])) exit(1);
@@ -179,6 +199,7 @@ const char *mm6_files_find(void *ctx, const char *given)
         mm6_select_scan_other(s_dir[DIR_ROMS], s_other);
         for (int row = 0; row < NES; ++row) if (!s_row[row].ok && !s_row[row].refused && found[row + 1][0]) use_rom(row, found[row + 1]);
     }
+    find_rockman();
     for (int row = FC7; row < ROWS; ++row)
         if (!s_row[row].pick[0] || !use_folder(row, s_row[row].pick)) {
             const char *dir = s_dir[dir_of(row)];
@@ -191,7 +212,11 @@ int mm6_files_option(const char *name, const char *value)
     for (int row = 0; row < MM6; ++row)
         if (!strcmp(name, k_row[row].option)) return s_window || use_rom(row, value);   /* (in a window mm6_files_find took it) */
     for (int i = 0; i < DIRS; ++i)
-        if (!strcmp(name, k_dir[i].option)) return s_window || headless_dir(i, value);
+        if (!strcmp(name, k_dir[i].option)) {
+            if (i != DIR_ROCK) return s_window || headless_dir(i, value);
+            if (!s_window) mm6_select_scan_rockman(value);
+            return 1;
+        }
     return -1;
 }
 
@@ -232,6 +257,13 @@ static const char *other_release(int row)
 /* why a game of the list is not there, for the player */
 static const char *why_not(int row)
 {
+    if (row == ROCK) {
+        static char some[64];
+        const unsigned missing = mm6_lang_missing();
+        int n = snprintf(some, sizeof some, "Optional. Missing: Rockman");
+        for (int g = 0; g < NES; ++g) if (missing >> g & 1) n += snprintf(some + n, sizeof some - (size_t)n, "%s%d", n > 26 ? ", " : " ", g + 1);
+        return missing == (1u << NES) - 1 ? "Optional: for Japanese and Rockman names" : some;
+    }
     static char text[200];
     if (s_row[row].refused) return "The file on the command line is not this game";
     if (row < NES) return s_row[row].pick[0] ? "The picked file is gone or has changed" : other_release(row) ? other_release(row) : "Not found";
@@ -288,16 +320,16 @@ void mm6_files_power(void)
 void mm6_files_load_setting(void *ctx, const char *key, const char *value)
 {
     (void)ctx;
-    for (int row = 0; row < ROWS; ++row)
+    for (int row = 0; row < ALL; ++row)
         if (!strcmp(key, k_row[row].key)) snprintf(s_row[row].pick, sizeof s_row[row].pick, "%s", value);
 }
 void mm6_files_save_settings(void *ctx, FILE *f)
 {
     (void)ctx;
     int any = 0;
-    for (int row = 0; row < ROWS; ++row) any |= s_row[row].pick[0];
+    for (int row = 0; row < ALL; ++row) any |= s_row[row].pick[0];
     if (any) fprintf(f, "# the games picked in the launcher; one that is not here is looked for in the folders\n");
-    for (int row = 0; row < ROWS; ++row) if (s_row[row].pick[0]) fprintf(f, "%s = %s\n", k_row[row].key, s_row[row].pick);
+    for (int row = 0; row < ALL; ++row) if (s_row[row].pick[0]) fprintf(f, "%s = %s\n", k_row[row].key, s_row[row].pick);
 }
 
 /* ---- the launcher --------------------------------------------------------- */
@@ -309,7 +341,8 @@ static int row_get(void *ctx, int row, RecompLauncherCGameFile *out)
     out->ok = s_row[row].ok;
     out->folder = row >= NES;
     out->boot = row == MM6;
-    snprintf(out->status, sizeof out->status, "%s", !out->ok ? why_not(row) : row == FC7 ? "" : row >= NES ? "+ DLC" : s_row[row].release);   /* (a folder is ok with all its downloads) */
+    snprintf(out->status, sizeof out->status, "%s", !out->ok ? why_not(row) : row == FC7 || row == ROCK ? "" : row >= NES ? "+ DLC" : s_row[row].release);   /* (a folder is ok with all its downloads) */
+    out->optional = row == ROCK;
     const char *path = out->ok && row == MM6 ? s_boot : out->ok || row >= NES ? s_row[row].path : s_row[row].pick;   /* (the launcher starts this one) */
 #ifdef _WIN32
     const DWORD n = row >= NES && path[0] ? GetFullPathNameA(path, sizeof out->path, out->path, NULL) : 0;   /* ("mm9" beside the program) its dialog opens there only by the full name */
@@ -321,7 +354,15 @@ static int row_get(void *ctx, int row, RecompLauncherCGameFile *out)
 static int choose(int row, const char *path, char *error, size_t cap)
 {
     if (strlen(path) >= PATH_CAP || strpbrk(path, "\r\n")) { snprintf(error, cap, "The path of this file is too long to be remembered."); return 1; }
-    if (row < NES) {
+    if (row == ROCK) {
+        mm6_lang_forget_roms();
+        const unsigned there = mm6_select_scan_rockman(path);
+        if (!there) {
+            find_rockman();                             /* what was there stays */
+            snprintf(error, cap, "No Japanese version of Mega Man 1 to 6 is in that folder. (Zipped ones have to be unpacked.)");
+            return 1;
+        }
+    } else if (row < NES) {
         size_t n;
         Mm6RomFact is;
         uint8_t *d = mm6_rom_read(path, &n, &is);
@@ -330,7 +371,7 @@ static int choose(int row, const char *path, char *error, size_t cap)
             const char *full = k_row[row].full;
             if (!d) snprintf(error, cap, "That file can't be read, or is no NES game. This row needs %s.", full);
             else if (is.kind == MM6_ROM_PACKED) snprintf(error, cap, "That file is still zipped. Unpack it first, then pick the .nes file in it.");
-            else if (is.kind == MM6_ROM_OTHER) snprintf(error, cap, "That is the %s version of %s. The remix can only use the USA version of the NES games.", is.label, k_row[is.game - 1].label);
+            else if (is.kind == MM6_ROM_OTHER) snprintf(error, cap, "That is the %s version of %s. The remix plays the USA version of the NES games.%s", is.label, k_row[is.game - 1].label, strcmp(is.label, "Japanese") ? "" : " The Japanese ones go in the last row.");
             else if (is.kind == MM6_ROM_USA && is.game != row + 1) snprintf(error, cap, "That file is %s. This row needs %s.", k_row[is.game - 1].label, full);
             else if (is.kind == MM6_ROM_USA) snprintf(error, cap, "The folder of the saves can't be written to:\n%s", s_boot);
             else snprintf(error, cap, "That file is not %s, or its data was changed: a hack, a translation or a bad copy. (%lu bytes)", full, (unsigned long)n);
@@ -367,7 +408,7 @@ static int choose(int row, const char *path, char *error, size_t cap)
     char name[64];                                      /* (its own name could be another game's too) */
     snprintf(name, sizeof name, "%s.nes", k_row[row].label);
     if (!mm6_android_keep(path, k_dir[dir_of(row)].name, row < NES ? name : NULL, kept, sizeof kept) ||
-        !(row < NES ? use_rom(row, kept) : use_folder(row, kept))) {
+        !(row == ROCK || (row < NES ? use_rom(row, kept) : use_folder(row, kept)))) {
         snprintf(error, cap, "The game could not be copied. Is the storage full?");
         s_row[row].ok = 0;
         return 1;
@@ -376,6 +417,7 @@ static int choose(int row, const char *path, char *error, size_t cap)
 #endif
     snprintf(s_row[row].pick, sizeof s_row[row].pick, "%s", path);
     s_row[row].refused = 0;
+    if (row == ROCK) find_rockman();
     return 0;
 }
 static int row_choose(void *ctx, int row, const char *path, char *error, size_t cap)
@@ -388,9 +430,35 @@ static int row_choose(void *ctx, int row, const char *path, char *error, size_t 
     return refused;
 }
 static const char *rows_locked(void *ctx) { (void)ctx; return s_running ? "To change the games, quit and start again." : NULL; }
+/* the two settings of OPTIONS -> GAMEPLAY that need the Japanese games (user, 2026-12-31: in the launcher too). One place keeps them, the
+ * remix's settings file: here before the game has read it */
+static const char *const k_names[] = {"Mega Man", "Rockman"}, *const k_language[MM6_LANGS] = {"English", "Japanese"};
+static const RecompLauncherCGameChoice k_choice[] = {
+    {"Localization", k_names, 2, "Whose names and titles: Mega Man, Proto Man and Bass, or Rockman, Blues and Forte. Online matches always have Mega Man's."},
+    {"Language", k_language, MM6_LANGS, "The language of the game's texts. The Japanese is a machine translation. Online matches are always in English."}};
+static const char *const k_choice_key[] = {"localization", "language"};
+static int choice_get(void *ctx, int i)
+{
+    static int s_read;
+    (void)ctx;
+    if (!s_read && !s_running) { s_read = 1; mm6_lang_restore(mm6_save_setting(k_choice_key[1]), mm6_save_setting(k_choice_key[0])); }
+    return mm6_lang_missing() ? 0 : i ? mm6_lang_setting(-1) : mm6_lang_rockman_setting(-1);
+}
+static void choice_set(void *ctx, int i, int value)
+{
+    (void)ctx;
+    mm6_lang_restore(i ? value : -1, i ? -1 : value);
+    mm6_save_setting_put(k_choice_key[i], value);
+}
+static const char *choice_locked(void *ctx, int i)
+{
+    (void)ctx; (void)i;
+    return mm6_lang_missing() ? "This needs the Japanese versions of Mega Man 1 to 6 as well: the row Rockman 1-6 under GAMES." :
+           s_running ? "Change this in the game: OPTIONS, GAMEPLAY." : NULL;
+}
 static const char *const k_nes[] = {"*.nes", "*.NES"};
-const RecompLauncherCGameFiles mm6_files_list = {.heading = "GAMES", .count = ROWS, .patterns = k_nes, .pattern_count = 2, .filter_description = "NES game",
-    .get = row_get, .choose = row_choose, .locked = rows_locked, .hint =
+const RecompLauncherCGameFiles mm6_files_list = {.heading = "GAMES", .count = ALL, .patterns = k_nes, .pattern_count = 2, .filter_description = "NES game",
+    .get = row_get, .choose = row_choose, .locked = rows_locked, .choices = k_choice, .choice_count = 2, .choice_get = choice_get, .choice_set = choice_set, .choice_locked = choice_locked, .hint =
 #ifdef __ANDROID__
     "Pick each game. The app keeps its own copy. Rockman 7 FC is a free download: the README has the link."
 #else

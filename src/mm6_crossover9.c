@@ -28,6 +28,7 @@
  * the rows of the page the camera is on, and leaves a row the page does not use as it is: the page left behind is
  * still in view while a room change scrolls. */
 #include "mm6_proto.h"
+#include "mm6_lang.h"
 #include "mm6_versions.h"
 #include "mm6_tall.h"
 #include "mm6_crossover9.h"

@@ -30,6 +30,8 @@
  * blink): put in at the frame end (after the picture, before the next OAM DMA), taken out when nothing needs them.
  * State: savestate record "mm6.shop"; progress in the save file (version 17). */
 #include "mm6_versions.h"
+#include "mm6_lang.h"
+#include "mm6_words.h"
 #include "mm6_rm7fc.h"
 #include "mm6_shop.h"
 #include "mm6_net.h"
@@ -515,9 +517,10 @@ static void build_screen(int poke)
     if (trace()) fprintf(stderr, "[shop] %d of 256 tiles\n", s_free_tile);
     s_built = 1;
 }
+static uint8_t letter(char c) { return s_chr_tile[(unsigned char)c & 127]; }
 static void put(uint8_t *nt, int row, int col, const char *s)
 {
-    for (; *s && col < 32; ++s, ++col) nt[row * 32 + col] = s_chr_tile[(unsigned char)*s & 127];
+    if (col < 32) (void)mm6_words_put(row * 32 + col, mm6_tr(s), 32 - col, 0, 1, letter, nt + row * 32 + col);
 }
 /* what Mega Man has of item i, or -1 when he can hold no more */
 static int have(int i)
@@ -565,6 +568,7 @@ static void draw(void)
     char t[40];
     if (!s_built) build_screen(0);
     memcpy(nt, s_base, sizeof nt);
+    mm6_words_wipe(0, 0x3C0);
     const int off = s_slide_t ? 2 * s_slide : 0;             /* half a step from the way they come */
     for (int c = S.view; c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
         if (c >= row_len(r)) continue;
@@ -582,17 +586,18 @@ static void draw(void)
     snprintf(t, sizeof t, "%03d", S.shown);
     put(nt, SCREW_ROW, SCREW_COL, t);
     const int c = at_place(S.row, S.col), his = flag_of(c) && full(c);
-    if (have(c) >= 0) snprintf(t, sizeof t, "YOU HAVE %d", have(c));
+    if (have(c) >= 0) snprintf(t, sizeof t, mm6_tr("YOU HAVE %d"), have(c));
     else snprintf(t, sizeof t, "%s", his ? "YOURS" : "");
     put(nt, SCREW_ROW, HAVE_COL, t);
     for (int col = HAVE_COL - 1; col < 28; col += 2) set_attr(nt, SCREW_ROW, col, 2);
     for (int row = TOP + 22; row < 30; row += 2) for (int col = 0; col < 32; col += 2) set_attr(nt, row, col, 2);
+    const int low = mm6_lang() == MM6_LANG_JAPANESE;         /* (the marks of Japanese letters want a free row above; what a thing does fits one line) */
     put(nt, TEXT_ROW - 1, 2, name(c));
-    put(nt, TEXT_ROW, 2, what(c, 0));
-    put(nt, TEXT_ROW + 1, 2, what(c, 1));
-    if (S.mode == M_ASK) put(nt, TEXT_ROW + 2, 2, "BUY IT?  A YES  B NO");
-    else if (S.mode == M_SAY) put(nt, TEXT_ROW + 2, 2, k_say[S.say]);
-    else put(nt, TEXT_ROW + 2, 2, his && wearable(c) ? "A ON OR OFF  B LEAVE" : "A BUY  B LEAVE");
+    put(nt, TEXT_ROW + low, 2, what(c, 0));
+    if (!low) put(nt, TEXT_ROW + 1, 2, what(c, 1));
+    if (S.mode == M_ASK) put(nt, TEXT_ROW + 2 + low, 2, "BUY IT?  A YES  B NO");
+    else if (S.mode == M_SAY) put(nt, TEXT_ROW + 2 + low, 2, k_say[S.say]);
+    else put(nt, TEXT_ROW + 2 + low, 2, his && wearable(c) ? "A ON OR OFF  B LEAVE" : "A BUY  B LEAVE");
     cyc_mod_ciram_upload(0, nt, sizeof nt);
 }
 static void set_palettes(void)
@@ -672,6 +677,7 @@ void mm6_shop_show(void)
     ci = cyc_ppu_ciram(&len);
     if (!ci || len < NT_BYTES) return;
     memcpy(S.nt, ci, NT_BYTES);
+    mm6_words_aside();
     for (int i = 0; i < PAL_BYTES; ++i) S.pal[i] = R(PAL_BUF + i);
     for (int i = 0; i < OAM_BYTES; ++i) S.oam[i] = R(OAM + i);
     S.open = 1; S.row = S.col = S.view = 0; s_slide_t = 0; S.mode = M_SAY; S.say = SAY_WELCOME; S.shown = S.own.screws;
@@ -685,6 +691,7 @@ static void close_shop(void)
 {
     for (int i = 0; i < CHR_BYTES; ++i) cyc_mod_chr_poke((uint16_t)i, S.chr[i]);
     cyc_mod_ciram_upload(0, S.nt, NT_BYTES);
+    mm6_words_back();
     for (int i = 0; i < PAL_BYTES; ++i) W(PAL_BUF + i, S.pal[i]);
     for (int i = 0; i < OAM_BYTES; ++i) W(OAM + i, S.oam[i]);
     W(PAL_DIRTY, 1);

@@ -36,6 +36,7 @@
 #include "cyc_render.h"
 #include "cyc_video.h"
 #include "mod_runtime.h"
+#include "mm6_words.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include <stdio.h>
@@ -396,10 +397,11 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int theme=H==240 && mm6_menu_theme_showing(),options=H==240 && mm6_options_paint(NULL,0,0);   /* [THEME] */
     int won=(s_overlay&16) && H==240 && mm6_wget_bass_paint(NULL,0,0);
     int intro=(s_overlay&32) && H==240 && mm6_remix_paint(NULL,0,0);
+    int words=(s_overlay&512) && H==240 && !s_paneled && !scene && !intro && mm6_words_paint(NULL,0,0);   /* Japanese letters on the console's screens */
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
     int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0);
     const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke && !(portraits && mm6_select_whole());   /* a screen of 256 px */
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -408,6 +410,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
         for(int y=0;y<H;y++)memcpy(out+y*W+native_x0,native+y*256,256*sizeof *out);
         origin=native_x0;cyc_render_set_native_origin(origin);
     }
+    if(words && !megal)mm6_words_paint(out,W,origin);   /* (first: a page that is painted whole covers them) */
     if(portraits)mm6_select_paint(out,W,origin);
     if(scene)mm6_scene9_paint(out,W,origin);
     if(beside && !theme)sides(out,W,origin,native,scene);
@@ -633,6 +636,7 @@ int mm6_view_player_drawn(void){                               /* he is in the s
     return 0;
 }
 void mm6_view_overlay_tall(int on){if(!!(s_overlay&256)!=!!on)overlay(256,on);}   /* mm6_tall.c */
+void mm6_view_overlay_words(int on){if(!!(s_overlay&512)!=!!on)overlay(512,on);}   /* mm6_words.c */
 void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}

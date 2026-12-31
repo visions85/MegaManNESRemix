@@ -730,6 +730,7 @@ static void tb_talk7(void)                               /* once a frame */
     if (R(O_XPAGE) != 16 || R(0x58)) { if (s && !mm6_coop_ready()) tb_talkto7(TT_NONE); return; }
     m[TB_TT] = (uint8_t)t; m[TB_TTH] = (uint8_t)(t >> 8);
     int there = 1;
+    if (s == TT_TEXT || s == TT_READ) show7(talk[m[TB_TEXT] & 1], 3, m[TB_CHARS], TB_TALKX7 * 16, (TB_TALKY7 + 1) * 16 + 8, 0x21, 1);
     switch (s) {
     case TT_NONE: if (t > 8) tb_talkto7(TT_WALK); break;
     case TT_WALK:
@@ -741,7 +742,7 @@ static void tb_talk7(void)                               /* once a frame */
     case TT_WAIT: if (t >= 51) { m[TB_TEXT] = 0; m[TB_CHARS] = 0; tb_talkto7(TT_TEXT); } break;
     case TT_TEXT: {
         const char *const *w = talk[m[TB_TEXT] & 1];
-        const int all = (int)(strlen(w[0]) + strlen(w[1]) + strlen(w[2]));
+        const int all = all7(w, 3);
         if (next) m[TB_CHARS] = (uint8_t)(m[TB_CHARS] + 10); else if (t % 5 == 0) ++m[TB_CHARS];
         if (m[TB_CHARS] >= all) { m[TB_CHARS] = (uint8_t)all; tb_talkto7(TT_READ); }
         break;
@@ -802,6 +803,7 @@ static int turbo_step7(int who, unsigned t)
         static const char *const talk[2][3] = TB_TALK7;
         const int l = (who - TW_WORDS) / TB_TALKW7, at = (who - TW_WORDS) % TB_TALKW7 * 2, text = m[TB_TEXT] & 1;
         int n = m[TB_CHARS] - at;
+        if (own7(talk[text], 3)) return 0;
         for (int i = 0; i < l; ++i) n -= (int)strlen(talk[text][i]);
         return n <= 0 || at >= (int)strlen(talk[text][l]) ? 0 : text * 2 + (n > 1 ? 2 : 1);
     }

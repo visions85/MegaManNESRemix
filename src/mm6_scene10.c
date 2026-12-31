@@ -55,7 +55,8 @@ static const struct { const char *name; uint32_t size, fnv; int slot; } k_file[F
     {"wily_c00.bin", 50056, 0xE6D092A3, F10_MAP}, {"dm02.bin", 35040, 0xA99B293D, F10_LAB}, {"dm04.bin", 18512, 0x9CB9F5CE, F10_SPACE},
     {"dm04_txt_en.bin", 6384, 0xB313E60C, F10_DAYS}, {"staff00_w.bin", 101828, 0xFB5B7D7E, F10_ROLL}, {"font_pal.bin", 1000, 0x9B7FC5E0, F10_FONT},
     {"dm01.bin", 35688, 0x2379F53E, F10_FOUR}, {"dm03.bin", 3744, 0xA9D4EF9B, F10_CURE}, {"m_demo01_en.bin", 3439, 0x8842D63B, -1}};
-static uint8_t *s_file[FILES];
+static uint8_t *s_file[FILES], *s_text_ja;                          /* s_text_ja: [JA] the messages in Japanese */
+enum { TEXT_JA = 2853 };
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 
@@ -64,7 +65,7 @@ enum { TITLES = 4 };
 static const struct { const char *name; uint32_t size, fnv; int slot; } k_title[TITLES] = {
     {"dm00.bin", 75912, 0x1A245497, F10_STORY}, {"dm00_txt_en.bin", 22688, 0x80639902, F10_STXT},
     {"title_en.bin", 24104, 0x9A7925B3, F10_TITLE}, {"gm_menu_en.bin", 4228, 0xC8CA7915, F10_MENU}};
-static uint8_t *s_title[TITLES];
+static uint8_t *s_title[TITLES], *s_jp;                               /* s_jp: [ROCK] the Japanese title */
 static void load_title(void)
 {
     uint8_t *d[TITLES] = {0};
@@ -81,6 +82,8 @@ static void load_title(void)
         s_title[i] = d[i];
     }
     s_title_loaded |= ok;
+    uint8_t *jp = mm6_wii_file(10, 24488, 0x0818EB83u, NULL);            /* [ROCK] the Japanese title: only for those with Rockman's names */
+    if (jp) { mm6_s9_put_file(F10_TITLE_JP, jp); free(s_jp); s_jp = jp; }
 }
 
 int mm6_scene10_load(void)
@@ -100,10 +103,13 @@ int mm6_scene10_load(void)
         free(s_file[i]);
         s_file[i] = d[i];
     }
+    mm6_s9_put_ja(F10_DAYS, mm6_wii_file(10, 6512, 0x3F59785Du, NULL)); mm6_s9_put_ja(F10_STXT, mm6_wii_file(10, 20468, 0xF7F14AF1u, NULL));   /* [JA] */
+    uint8_t *ja = mm6_wii_file(10, TEXT_JA, 0xE24ECFE0u, NULL);
+    if (ja) { free(s_text_ja); s_text_ja = ja; }
     s_loaded |= ok;
     return ok;
 }
-static const uint8_t *slot_file(int slot) { for (int i = 0; i < FILES; ++i) if (k_file[i].slot == slot) return s_file[i]; for (int i = 0; i < TITLES; ++i) if (k_title[i].slot == slot) return s_title[i]; return NULL; }
+static const uint8_t *slot_file(int slot) { if (slot == F10_TITLE_JP) return s_jp; for (int i = 0; i < FILES; ++i) if (k_file[i].slot == slot) return s_file[i]; for (int i = 0; i < TITLES; ++i) if (k_title[i].slot == slot) return s_title[i]; return NULL; }
 int mm6_s10_script(int file, int list, int script, int tick, int *over)     /* {frame, ticks} pairs; 0, $FF stops; p, $FE repeats from pair p */
 {
     const uint8_t *f = slot_file(file), *p = f + (be32(f + 20) >> 1);
@@ -131,10 +137,12 @@ int mm6_s10_length(unsigned set, int motion)
 }
 const uint8_t *mm6_s10_message(int i, int *len)
 {
-    const uint8_t *d = s_file[TEXTS];
+    const int ja = s_text_ja && mm6_s9_ja();
+    const uint8_t *d = ja ? s_text_ja : s_file[TEXTS];
     const uint32_t at = 0x66 + be16(d + 4 + 2 * i);
-    *len = (int)(k_file[TEXTS].size - at);
-    return d + at;
+    *len = (int)((ja ? TEXT_JA : k_file[TEXTS].size) - at);
+    if (!ja) for (int k = 0; k < *len; ++k) if (d[at + k] >= 0xFE) { *len = k + 1; break; }
+    return mm6_s9_renamed(d + at, len);
 }
 
 /* ---- sound ----------------------------------------------------------------------------------------- */

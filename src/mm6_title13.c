@@ -19,10 +19,13 @@
  * selects'); the choice is silent, as both titles are.
  *
  * State: the savestate record "mm6.title13" (no NES RAM claimed); nametables / CHR are PPU state. */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_title13.h"
 #include "mm6_crossover.h"
 #include "mm6_music.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "mod_runtime.h"
@@ -58,6 +61,7 @@ typedef struct {
     uint8_t saved[NSAVED];
     uint8_t pal[32], target[32];
     uint8_t cur[4];                                      /* the cursor sprite */
+    uint8_t rock, face[44];                              /* Rockman's title; Rockman 1: his face's sprites */
     uint32_t frames;
 } Title13;
 static Title13 S;
@@ -99,6 +103,15 @@ static void logo(unsigned row, unsigned first, uint16_t table)
 
 static void draw_mm1(void)                               /* title_score_screen's title branch */
 {
+    const Mm6Rock1 *k = mm6_rock1_page();
+    S.rock = k != NULL;
+    if (k) {
+        for (unsigned i = 0; i < sizeof k->chr; ++i) cyc_mod_chr_poke((uint16_t)i, k->chr[i]);
+        for (unsigned i = 0; i < sizeof k->nt; ++i) ppu_now((uint16_t)(0x2000 + i), k->nt[i]);
+        for (unsigned i = 0; i < 32; ++i) S.target[i] = S.pal[i] = k->pal[i];
+        memcpy(S.face, k->oam, sizeof S.face);
+        return;
+    }
     unsigned a = 0;                                      /* load_stage_chr: stage $0A's list */
     for (unsigned r = 0, n = m1(4, A1_CHR); r < n; ++r) {
         uint8_t ref = m1(4, A1_CHR + 1 + 2 * r), pages = m1(4, A1_CHR + 2 + 2 * r);
@@ -153,38 +166,41 @@ static void draw_mm3(void)                               /* bank $18 $9009, the 
     ppu_now(0x23DA, (uint8_t)((nt_read(0x23DA) & 0xF0) | 0x0A));      /* rows 12-13: palette 2 */
     ppu_now(0x23DD, (uint8_t)((nt_read(0x23DD) & 0xF0) | 0x0A));
     for (unsigned i = 0; i < 32; ++i) S.target[i] = m3(0x18, A3_PAL + i);
+    static const uint8_t k_pal[3] = {1, 3, 2};           /* (the fourth palette is free; the words' own stays) */
+    uint8_t nt[0x400];
+    for (unsigned i = 0; i < sizeof nt; ++i) nt[i] = nt_read((uint16_t)(0x2000 + i));
+    const Mm6Rock *k = mm6_rock_on() ? mm6_rock_draw(3, nt, 0x24, ppu_now, k_pal, -1, 0) : NULL;
+    S.rock = k != NULL;
+    if (k) for (int i = 0; i < 3; ++i) { S.target[5 + i] = k->a[i]; S.target[13 + i] = k->b[i]; S.target[9 + i] = k->c[i]; }
     memset(S.pal, 0x0F, sizeof S.pal);
     for (unsigned i = 0; i < 4; ++i) S.cur[i] = m3(0x18, A3_CURSOR + i);
 }
 
 /* the menu (redrawn when its rows change) and the cursor on its row */
-static void text(unsigned row, unsigned col, unsigned w, const char *s)
+static uint8_t font(char ch)
 {
-    for (unsigned c = 0; c < w; ++c) {
-        char ch = *s ? *s++ : ' ';
-        uint8_t t = S.game == 1 ? (ch >= 'A' && ch <= 'Z' ? (uint8_t)(0x80 + ch - 'A' + 1) : 0x7F)
-                                : (ch >= 'A' && ch <= 'Z' ? (uint8_t)(0x0A + ch - 'A') : 0x24);
-        ppu((uint16_t)(0x2000 + row * 32 + col + c), t);
-    }
+    return S.game == 1 ? (ch >= 'A' && ch <= 'Z' ? (uint8_t)(0x80 + ch - 'A' + 1) : S.rock ? 0x80 : 0x7F)
+                       : (ch >= 'A' && ch <= 'Z' ? (uint8_t)(0x0A + ch - 'A') : 0x24);
 }
+static void text(unsigned row, unsigned col, unsigned w, const char *s) { mm6_words_line((int)(row * 32 + col), mm6_tr(s), (int)w, font(' '), font, ppu); }
 static void menu(void)
 {
     int rows = 0, row = 0;
     mm6_save_title_menu(&rows, &row);
-    const unsigned top = S.game == 1 ? 17 : 19, col = S.game == 1 ? 11 : 7, w = S.game == 1 ? 11 : 10;
+    const unsigned top = S.game == 1 ? S.rock ? 22 : 17 : 19, col = S.game == 1 ? 11 : 7, w = S.game == 1 ? 11 : 10;
     if (rows && S.rows != rows) {
         S.rows = (uint8_t)rows;
         for (unsigned i = 0; i < 4; ++i) text(top + 2 * i, col, w, mm6_save_title_label((int)i));
     }
     S.row = (uint8_t)row;
-    if (S.game == 1) { S.cur[0] = (uint8_t)(0x88 + 0x10 * row); S.cur[1] = 0xDA; S.cur[2] = 0x01; S.cur[3] = 0x48; }
+    if (S.game == 1) { S.cur[0] = (uint8_t)((S.rock ? 0xB0 : 0x88) + 0x10 * row); S.cur[1] = 0xDA; S.cur[2] = 0x01; S.cur[3] = 0x48; }
     else S.cur[0] = (uint8_t)(0x97 + 0x10 * row);
 }
 
 static void present(void)
 {
     W(0x0200, S.rendering ? S.cur[0] : 0xF8); W(0x0201, S.cur[1]); W(0x0202, S.cur[2]); W(0x0203, S.cur[3]);
-    for (int i = 4; i < 256; ++i) W(0x0200 + i, (i & 3) ? 0 : 0xF8);
+    for (int i = 4; i < 256; ++i) W(0x0200 + i, S.game == 1 && S.rock && i < 48 ? S.face[i - 4] : (i & 3) ? 0 : 0xF8);
     for (int i = 0; i < 32; ++i) W(0x0360 + i, S.pal[i]);
     W(0x46, 1);
     W(0x48, 0);

@@ -5,6 +5,7 @@
  * long, 3 to 9 px a frame, in three colours); at 150 his name (bosstext.bmp), at 166 two lines about him; at 480 the fade out.
  * All of it is in the wall's four colours; the boss over the band has two sprite palettes, a blue $11 of his is the band's. */
 #include "mm6_intro7.h"
+#include "mm6_lang.h"
 #include "mm6_rm7fc.h"
 #include "mm6_sellook.h"
 #include <string.h>
@@ -64,7 +65,7 @@ static int picture(int stage, int t, int left, uint8_t (*dot)[256])
         stars(t - T_STARS, left, dot);
     } else {
         if (!mm6_sellook7_wall(dot)) return 0;
-        if (!left) mm6_sellook7_text(dot, 88, 16, "MEGA MAN 7");
+        if (!left) mm6_sellook7_text(dot, 128 - 4 * mm6_lang_cells(mm6_tr("MEGA MAN 7"), 0), 16, "MEGA MAN 7");
         else for (int y = 0; y < 240; ++y) for (int x = 0; x < 256; ++x) dot[y][x] = dot[y & 15][((x >> 4) + (y >> 4) & 1) * 16 + (x & 15)];
     }
     const uint8_t *f = mm6_rm7_sheet("sel_start1", &w, &h);

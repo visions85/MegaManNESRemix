@@ -38,6 +38,8 @@
 #include "mm6_megal.h"   /* [MG] */
 #include "mm6_stats.h"
 #include "mm6_coop.h"
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_crossover.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
@@ -125,7 +127,8 @@ static uint8_t glyph(char c)          /* MM6's menu font (as mm6_weapons.c): dig
 static void text(int row, const char *s)
 {
     uint8_t t[WIDTH] = {0};
-    for (int i = 0; i < WIDTH && s[i]; ++i) t[i] = glyph(s[i]);
+    mm6_words_wipe(row * 32 + COL, WIDTH);
+    (void)mm6_words_put(row * 32 + COL, mm6_tr_in("EXIT BOX", s), WIDTH, 0, 1, glyph, t);
     cyc_mod_ciram_upload((size_t)(row * 32 + COL), t, WIDTH);
 }
 static void attrs(int on)

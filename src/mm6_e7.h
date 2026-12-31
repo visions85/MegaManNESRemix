@@ -455,6 +455,15 @@ enum { L7_ROOM, L7_Y, L7_SUB, P7_TIME, SW7_ON, SW7_V, SW7_VF, SW7_PUSH, SW7_END,
 enum { OWN7 = 48, OWN7_END = 64, EDDIE7 = OWN7_END, RAM7 = 72 };   /* EDDIE7: his item was taken, he comes no more */
 static uint8_t s_ram7[RAM7];
 static uint8_t *ram7(void) { return s_ram7; }
+/* A speech in the language in use (mm6_lang.c). Its English letters are the stage's own cells, the same in every cartridge; other words are painted
+ * over the picture (mm6_words_say), and the cells stay without letters (own7). all7: how many letters it has */
+static int own7(const char *const *s, int lines) { for (int i = 0; i < lines; ++i) if (strcmp(mm6_tr(s[i]), s[i])) return 1; return 0; }
+static int all7(const char *const *s, int lines) { int n = 0; for (int i = 0; i < lines; ++i) n += mm6_lang_cells(mm6_tr(s[i]), 0); return n; }
+static void show7(const char *const *s, int lines, int n, int x, int y, int ink, int box)
+{
+    if (!own7(s, lines)) return;
+    for (int i = 0; i < lines; ++i) { const char *t = mm6_tr(s[i]); mm6_words_say(x, y + 16 * i, t, n, ink, box); n -= mm6_lang_cells(t, 0); }
+}
 /* What is a player's own there, his swimming and OWN7 on: the second player's stand here, and change places with the first's while he is the one looked at (before and
  * after). Not mm6_coop_bytes, which has one place for all: two lists of bytes would mix. */
 static uint8_t s_own7[SW7_END - SW7_ON + OWN7_END - OWN7];

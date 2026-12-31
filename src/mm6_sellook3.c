@@ -16,6 +16,7 @@
 #include "mm6_sellook.h"
 #include "mm6_scene3.h"
 #include "mm6_scene3_int.h"
+#include "mm6_title_rock.h"
 #include <string.h>
 
 enum {
@@ -24,7 +25,7 @@ enum {
     A_CELL_HI = 0x9DC9, A_CELL_LO = 0x9DD2, A_OAM_AT = 0x9DDB, A_OAM_N = 0x9DE4, A_BREAK_OAM = 0x9DF6,
     A_BREAK_SPR = 0x9E1A, A_DOC_BG = 0x9D36,                               /* bank $18 */
     A_OAM = 0xA231, A_PPU_LO = 0xA56D, A_PPU_HI = 0xA580,                   /* bank $03 */
-    T_BLACK = 0x24, T_BLANK = 0x25, T_DOT = 0x26, T_BOLT = 0xE4,
+    T_BLACK = 0x24, T_BLANK = 0x25, T_DOT = 0x26, T_BOLT = 0xE4, T_WALL = 0x62,
     N_OVERLAY = 38, S_EYES = 38, S_MOUTH = 44, CHOOSE_FRAMES = 20,
 };
 static uint8_t b(unsigned a) { return m3_b(0x18, a); }
@@ -74,6 +75,8 @@ static int build(SelPic *p, const SelState *s)
 {
     const int tier = s->tier < 0 ? 0 : s->tier > 3 ? 3 : s->tier;
     if (!mm6_scene3_select_screen(p->chr, p->nt, p->pal, 1, tier >= 1 ? 0x74 : 0x7E)) return 0;
+    if (mm6_rock_on() && mm6_rock_rom(3))                 /* the wallpaper says ROCKMAN III (user, 2026-12-31): four tiles of bank $7C, all that differs on this screen */
+        memcpy(p->chr + 16 * T_WALL, mm6_rock_rom(3) + 0x40000 + 0x7C * 0x400 + 16 * T_WALL, 16 * 4);
     if (tier >= 1) for (int i = 0; i < 16; ++i) p->pal[i] = b(A_DOC_BG + i);
     if (tier >= 2) for (int i = 0; i < 16; ++i) p->pal[16 + i] = b(A_BREAK_SPR + i);
     p->ctrl = 0x08;
@@ -95,8 +98,8 @@ static int build(SelPic *p, const SelState *s)
         break_face(p);
         if (tier == 2) ppu_list(p, 0x0E);                 /* BREAK MAN */
         else {
-            mm6_sellook_text(p, 17, 12, "DR.WILY");
-            mm6_sellook_text(p, 18, s->cleared ? 14 : 13, s->cleared ? "CLEAR" : "CASTLE");
+            mm6_sellook_text_centred(p, 17, 15, "DR.WILY");
+            mm6_sellook_text_centred(p, 18, 16, s->cleared ? "CLEAR" : "CASTLE");
         }
     }
     p->arrow_tile = 0xA0; p->arrow_attr = 0; p->arrow_fg = 1; p->arrow_shadow = 0;   /* white ($30), as the letters */

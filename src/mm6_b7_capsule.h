@@ -309,6 +309,7 @@ static void wc_letters7(void)                            /* $4D1EB8: white on bl
     int w = 0, h = 0, n = ram7()[W4_CHARS];
     const uint8_t *t = mm6_rm7_sheet("text", &w, &h);
     if (!t || w != 128 || h < 128) return;
+    if (own7(k_wc_words7[(ram7()[W4_WORDS] - 1) % 3], 3)) return;   /* (wc_bass7 has them painted) */
     for (int l = 0; l < 3; ++l) for (const char *s = k_wc_words7[(ram7()[W4_WORDS] - 1) % 3][l], *c = s; *c && n > 0; ++c, --n) {
         const int g = *c >= 'A' && *c <= 'O' ? 65 + *c - 'A' : *c >= 'P' && *c <= 'Z' ? 80 + *c - 'P' : *c == '.' ? 91 : *c == '\'' ? 92 : *c == '!' ? 196 : -1;
         for (int j = 0; j < 64 && g >= 0; ++j) if (t[(g / 16 * 8 + (j >> 3)) * w + g % 16 * 8 + (j & 7)] == 0x30) s_w4px[(24 + l * 16 + (j >> 3)) * 256 + 48 + (int)(c - s) * 8 + (j & 7)] = 0x30;
@@ -324,7 +325,8 @@ static void wc_bass7(Obj *o, int t)                      /* $4C188E; W4_SUB: 0 h
     if (m[W4_SUB] == 1) { if (t >= 58) { m[W4_SUB] = 2; m[W4_WORDS] = 1; m[W4_CHARS] = 0; w4_set7(W4_T, 0); } return; }
     if (m[W4_SUB] == 2) {
         const char *const *w = k_wc_words7[(m[W4_WORDS] - 1) % 3];
-        const int all = (int)(strlen(w[0]) + strlen(w[1]) + strlen(w[2]));
+        const int all = all7(w, 3);
+        show7(w, 3, m[W4_CHARS], 48, 24, 0x30, 0);
         if (m[W4_CHARS] < all) {
             if (next) m[W4_CHARS] = (uint8_t)(m[W4_CHARS] + 10); else if (t % 5 == 0) ++m[W4_CHARS];
             if (m[W4_CHARS] >= all) { m[W4_CHARS] = (uint8_t)all; w4_set7(W4_T, 0); }

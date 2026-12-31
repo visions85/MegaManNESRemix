@@ -15,6 +15,7 @@ int mm6_select_identify(const char *path);
 /* The file of each of them in DIR, whatever its name: out[1-6], "" when it is not there. */
 typedef char Mm6RomPaths[7][1100];
 void mm6_select_scan_dir(const char *dir, Mm6RomPaths out);
+unsigned mm6_select_scan_rockman(const char *dir);   /* the Japanese NES games in it, for LANGUAGE (mm6_lang.c): bit g - 1 */
 void mm6_select_scan_other(const char *dir, const char *out[6]);   /* the releases in it that cannot be used, by game: "European"; NULL none */
 #define MM6_MM7_PAGE 14         /* [MM7] Mega Man 7's (mm6_select_show_game takes its game number, 7, too) */
 /* its portraits, for its look (mm6_sellook7.c): a tile and its palette; all colours; the i-th sprite over them (NULL: no more) */

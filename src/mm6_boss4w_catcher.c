@@ -37,6 +37,7 @@
 #include "mm6_enemies4x.h"
 #include "mm6_crossover.h"
 #include "mm6_bass.h"
+#include "mm6_words.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
 #include <stdio.h>
@@ -341,13 +342,35 @@ static void end_action(Obj *o, int msg)
         TRACE("[catcher] frame %u msg 2 done: teleport out\n", (unsigned)cyc_ring_frame);
     }
 }
+/* the page that comes now, in Japanese or with Rockman's names (mm6_words.c): its lines start at the box's $44 and $84 */
+static uint8_t say_font(char c)
+{
+    return c >= 'A' && c <= 'Z' ? (uint8_t)(0x0A + c - 'A') : c == '.' ? 0x24 : c == '!' ? 0x28 : c == '\'' ? 0x2C : c == ',' ? 0x2E : 0;
+}
+static void page_words(unsigned p)
+{
+    mm6_words_wipe(0x400 + 23 * 32 + 0x40, 0x80);
+    for (unsigned col = 0x44; col <= 0x84; col += 0x40, ++p) {
+        char line[32];
+        int n = 0;
+        for (; n < 31 && !(r3c(p) & 0x80); ++p) {
+            const uint8_t t = r3c(p);
+            char c = ' ';
+            for (const char *q = "ABCDEFGHIJKLMNOPQRSTUVWXYZ.!',"; *q; ++q) if (t && say_font(*q) == t) c = *q;
+            line[n++] = c;
+        }
+        line[n] = 0;
+        if (n) mm6_words_watch_text(0x400 + 23 * 32 + (int)col, line, 0, say_font, NULL, 0);
+        if (r3c(p) != 0xFD) return;
+    }
+}
 static void talk(Obj *o)                                          /* state $0E (3C:$891A) */
 {
     uint8_t *m = sr();
     b2w_lock_input(1);
     unsigned msg = m[SR_MSG] > 2 ? 2 : m[SR_MSG];
     unsigned ptr = r3c(0x95F2u + msg) | (unsigned)r3c(0x95F5u + msg) << 8;
-    if (!m[SR_CUR]) m[SR_COL] = 0x44;
+    if (!m[SR_CUR]) { m[SR_COL] = 0x44; page_words(ptr); }
     else m[SR_COL]++;
     for (;;) {
         uint8_t c = r3c(ptr + m[SR_CUR]);
@@ -358,6 +381,7 @@ static void talk(Obj *o)                                          /* state $0E (
             for (unsigned i = 0; i < 24; ++i) { text_put(0x44 + i, 0); text_put(0x84 + i, 0); }
             text_put(0xAF, 0);
             m[SR_CUR]++; m[SR_COL] = 0x44;
+            page_words(ptr + m[SR_CUR]);
             continue;
         }
         end_action(o, (int)msg);

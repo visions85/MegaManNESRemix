@@ -32,6 +32,7 @@
 #define SL10 0                                      /* [MM10] mm6_sellook10.c builds this file again with SL10 1: MM10's page */
 #endif
 #include "mm6_versions.h"
+#include "mm6_lang.h"
 #include "mm6_sellook.h"
 #include "mm6_net.h"
 #include "mm6_scene9.h"
@@ -569,13 +570,49 @@ static int bg_index(int c) { return c == 1 ? 1 : c == 2 ? 2 : c == 4 ? 3 : 0; } 
 static void title_text(uint8_t (*dot)[256], int centre, const char *s)   /* font_pal.bin's letters, white */
 {
     static const char k_glyphs[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const int len = (int)strlen(s), x0 = centre - len * 4;
+    s = mm6_tr(s);
+    const int len = mm6_lang_cells(s, 0), x0 = centre - len * 4;
     for (int i = 0; i < len; ++i) {
-        const char *at = strchr(k_glyphs, s[i]);
-        const uint8_t *g = s[i] != ' ' && at ? font_glyph(1 + (int)(at - k_glyphs)) : NULL;
+        uint8_t kana[2][8];
+        const int c = mm6_lang_dots(&s, kana[0], kana[1]);
+        const char *at = c < 128 ? strchr(k_glyphs, c) : NULL;
+        const uint8_t *g = c != ' ' && at ? font_glyph(1 + (int)(at - k_glyphs)) : NULL;
+        for (int y = -2; c > 127 && y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                if (((y >= 0 ? kana[0][y] : 0) | (y < 1 ? kana[1][y + 7] : 0)) << x & 0x80) dot[TITLE_LINE - 1 + y][x0 + 8 * i + x] = 3;
         for (int y = 1; g && y < 8; ++y)
             for (int x = 0; x < 8; ++x)
                 if (g[y] >> x & 1 && x0 + 8 * i + x >= 0 && x0 + 8 * i + x < 256) dot[TITLE_LINE - 1 + y][x0 + 8 * i + x] = 3;
+    }
+}
+static void kana_text(uint8_t (*dot)[256], int x0, int top, const char *s)   /* Japanese only, white */
+{
+    for (; *s; x0 += 8) {
+        uint8_t kana[2][8];
+        if (mm6_lang_dots(&s, kana[0], kana[1]) < 128) continue;
+        for (int y = -2; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                if (((y >= 0 ? kana[0][y] : 0) | (y < 1 ? kana[1][y + 7] : 0)) << x & 0x80) dot[top + y][x0 + x] = 3;
+    }
+}
+/* in Japanese the names are too, as on the NES games' pages: the English ones are part of the picture, 16 lines of plain blue under each frame */
+static void names_ja(uint8_t (*dot)[256])
+{
+    static const char *const k_name[9] =
+#if SL10
+        {"BLADE", "SOLAR", "SHEEP", "CHILL", NULL, "COMMANDO", "NITRO", "STRIKE", "PUMP"};
+#else
+        {"CONCRETE", "JEWEL", "HORNET", "TORNADO", NULL, "PLUG", "GALAXY", "MAGMA", "SPLASH"};
+#endif
+    if (mm6_lang() != MM6_LANG_JAPANESE) return;
+    for (int c = 0; c < 9; ++c) {
+        if (!k_name[c]) continue;
+        const int x = cx(c), top = cy(c) + 24;
+        const char *const name = mm6_robot(k_name[c]), *const man = mm6_tr(!SL10 && c == 8 ? "WOMAN" : "MAN");
+        const int n = mm6_lang_cells(name, 0);
+        for (int y = top; y < top + 16; ++y) memset(dot[y] + x - 34, dot[y][x - 36], 68);
+        kana_text(dot, n > 6 ? x - 4 * n : x - 24, top, name);
+        kana_text(dot, x + 24 - 8 * mm6_lang_cells(man, 0), top + 8, man);
     }
 }
 static int glyph_of(char c)
@@ -610,6 +647,7 @@ static int build(SelPic *p, const SelState *st)
     for (int y = 0; y < 240; ++y)                              /* (MM9: lines 0-15 repeat its row 0; [MM10] 224-239 its last row) */
         for (int x = 0; x < 256; ++x) dot[y][x] = (uint8_t)bg_index(map_px(map, x, SL10 ? (y < 224 ? y : 216 + (y & 7)) : y < TOP ? y & 7 : y - TOP));
     title_text(dot, 128, SL10 ? "MEGA MAN 10" : "MEGA MAN 9");   /* [MM10] in its top bar, where it writes STAGE SELECT (a sprite) */
+    names_ja(dot);
     /* the portraits */
     for (int i = 0; i < 8; ++i) {
         const int c = k_portrait[i].cell;

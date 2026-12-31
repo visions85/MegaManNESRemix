@@ -18,6 +18,8 @@
  * start $8E) starts at 0. */
 #include "mm6_scene1.h"
 #include "mm6_scene1_int.h"
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -334,6 +336,30 @@ void m1_ending_start(void)
     Q1.pc = 0;
 }
 
+/* The epilogue's three pages in Japanese, or with Rockman's name (mm6_words.c). The game's letters are small ones; '~' is its "r." */
+static uint8_t small_font(char c)
+{
+    if (c >= 'A' && c <= 'Z') return (uint8_t)(c + 0x20);
+    return c == '~' ? 0x7B : c == '.' ? 0x7C : c == ',' ? 0x7D : c == '!' ? 0x7F : 0x04;
+}
+static void page_words(unsigned text)
+{
+    static const struct { uint8_t page; uint16_t at; const char *s; } k[] = {
+        {1, 0x248, "MEGAMAN HAS ENDED"}, {1, 0x287, "THE EVIL DOMINATION"}, {1, 0x2CC, "OF D~WILY"}, {1, 0x30A, "AND RESTORED"}, {1, 0x348, "THE WORLD TO PEACE"},
+        {2, 0x244, "HOWEVER,THE NEVER ENDING"}, {2, 0x288, "BATTLE CONTINUES"}, {2, 0x2C2, "UNTIL ALL DESTRUCTIVE FORCES"}, {2, 0x30A, "ARE DEFEATED."},
+        {3, 0x289, "FIGHT,MEGAMAN!"}, {3, 0x2C5, "FOR EVERLASTING PEACE!"},
+    };
+    static const uint16_t k_first[4] = {0, 0x248, 0x244, 0x289};
+    mm6_words_clear();
+    /* the page is known by its first line: [length] [high] [low], after the page's number of lines */
+    const unsigned at = (m1_b(6, text + 2) << 8 | m1_b(6, text + 3)) & 0x3FF;
+    for (unsigned i = 0; i < sizeof k / sizeof *k; ++i) {
+        if (k_first[k[i].page] != at) continue;
+        const int cells = mm6_lang_cells(mm6_tr(k[i].s), 0);
+        mm6_words_watch_text(k[i].at, k[i].s, 0x04, small_font, NULL, (32 - cells) / 2 - (k[i].at & 31));
+    }
+}
+
 /* ---- ending_main ($AB00) ----------------------------------------------------------------------- */
 void m1_ending_step(void)
 {
@@ -357,6 +383,7 @@ void m1_ending_step(void)
         do {                                             /* ending_text_page */
             {
                 unsigned y = R1(0x59), p = R1(0x5A) | R1(0x5B) << 8;
+                page_words(p + y);
                 W1(0x5C, m1_b(6, p + y));
                 if (++y == 0x100) { y = 0; W1(0x5B, R1(0x5B) + 1); }
                 Q1.l[0] = (uint8_t)y;

@@ -13,6 +13,8 @@
  *   - anything left takes the nearest color.
  * The fit is a pure function of the ROMs, computed once at power-on.
  * [MM9] Mega Man 9's page (fit_mm9) takes its portraits from the player's obj_fnt.bin and is fitted the same way. */
+#include "mm6_lang.h"
+#include "mm6_words.h"
 #include "mm6_exit.h"
 #include "cyc_recomp.h"          /* cyc_native_prg_hash, cyc_native_cart_hash */
 #include "../../common/nes_cart.h"
@@ -832,6 +834,20 @@ void mm6_select_scan_other(const char *dir, const char *out[6])
     }
     closedir(d);
 }
+/* the Japanese games in it, for OPTIONS' LANGUAGE (mm6_lang.c) */
+unsigned mm6_select_scan_rockman(const char *dir)
+{
+    DIR *d = opendir(dir);
+    unsigned there = 0;
+    if (!d) return 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        char path[1100];
+        if (is_rom(dir, e->d_name) && snprintf(path, sizeof path, "%s/%s", dir, e->d_name) < (int)sizeof path) { const int g = mm6_lang_set_rom(path); if (g) there |= 1u << (g - 1); }
+    }
+    closedir(d);
+    return there;
+}
 int mm6_select_add_dir(const char *dir)
 {
     DIR *d = opendir(dir);
@@ -860,14 +876,19 @@ static uint8_t font(char c)
     if (c >= '0' && c <= '9') return (uint8_t)(0x20 + c - '0');
     return c == '.' ? 0x2A : 0x10;
 }
-static void nt_write(int row, int col, const uint8_t *bytes, int n) { cyc_mod_ciram_upload((size_t)(row * 32 + col), bytes, (size_t)n); }
+static void nt_write(int row, int col, const uint8_t *bytes, int n) { cyc_mod_ciram_upload((size_t)(row * 32 + col), bytes, (size_t)n); mm6_words_wipe(row * 32 + col, n); }
 static void nt_text(int row, int col0, int col1, int centre, const char *text)
 {
-    uint8_t line[32]; int n = col1 - col0 + 1, len = (int)strlen(text);
+    text = mm6_tr(text);
+    uint8_t line[64]; int n = col1 - col0 + 1, len = mm6_lang_cells(text, 0);
     for (int i = 0; i < n; ++i) line[i] = font(' ');
     int start = centre - len / 2 - col0;
-    for (int i = 0; i < len; ++i) if (start + i >= 0 && start + i < n) line[start + i] = font(text[i]);
+    if (start + len > n) start = n - len;
+    if (start < 0) start = 0;
     nt_write(row, col0, line, n);
+    const unsigned table = cyc_mod_peek(0xFC) & 0x10 ? 0x1000u : 0u;
+    if (n > start) mm6_words_put(row * 32 + col0 + start, text, n - start, font(' '), len < (int)strlen(text) ? mm6_words_ink_at(table, font('A'), font(' ')) : 0, font, line + start);
+    cyc_mod_ciram_upload((size_t)(row * 32 + col0), line, (size_t)n);
 }
 /* [MM9] The page's eight portraits use 18 colours; three BG palettes cannot hold them (Magma Man's red came out
  * brown). So the picture that is presented gets them in their own colours (mm6_view.c's compositor): presentation
@@ -897,6 +918,7 @@ static int turn_swap(void)                              /* picture memory <-> th
     memcpy(nt, ci, TURN_NT);
     cyc_mod_ciram_upload(0, s_turn.mem + TURN_CHR, TURN_NT);
     memcpy(s_turn.mem + TURN_CHR, nt, TURN_NT);
+    mm6_words_swap();
     return 1;
 }
 static int turn_begin(void)                             /* before the new page is drawn */
@@ -906,6 +928,7 @@ static int turn_begin(void)                             /* before the new page i
     if (s_turn.on || !ci || len < TURN_NT) return 0;
     for (unsigned a = 0; a < TURN_CHR; ++a) s_turn.mem[a] = cyc_render_chr((uint16_t)a);
     memcpy(s_turn.mem + TURN_CHR, ci, TURN_NT);
+    mm6_words_keep();
     s_turn.was = S.page; s_turn.menu = S.menu;
     s_turn.spot = (uint8_t)mm6_sellook_icon_spot(&x, &y);
     s_turn.x = (int16_t)x; s_turn.y = (int16_t)y;
@@ -1178,6 +1201,19 @@ static void centre_ids(void)
     cyc_mod_ciram_upload(0x3DB, icon ? k_plain : S.nametable + 0x3DB, 2);
     for (int r = 0; r < 4; ++r) nt_write(12 + r, 14, icon ? k_centre + 4 * r : S.nametable + (12 + r) * 32 + 14, 4);
 }
+static void names_mm6(void)                             /* its own page: the names under the portraits */
+{
+    uint8_t letter[256] = {0}, nt[0x3C0], mark[0x3C0];
+    static uint16_t word[0x3C0];
+    memset(word, 0, sizeof word);
+    memcpy(nt, S.nametable, sizeof nt);
+    for (int c = 'A'; c <= 'Z'; ++c) letter[font((char)c)] = (uint8_t)c;
+    mm6_words_names(nt, 3, 30, letter, font(' '), word, mark);
+    if (!memcmp(nt, S.nametable, sizeof nt)) return;
+    cyc_mod_ciram_upload(0, nt, sizeof nt);
+    const int ink = mm6_words_ink_at(cyc_mod_peek(0xFC) & 0x10 ? 0x1000u : 0u, font('A'), font(' '));
+    for (int i = 0; i < 0x3C0; ++i) if (word[i]) mm6_words_letter(i, word[i], mark[i], nt[i], ink);
+}
 static void draw_page(int page)
 {
     mm6_view_overlay_select(centre_page(page));   /* [MM9] [SL] */
@@ -1188,6 +1224,8 @@ static void draw_page(int page)
     if (page == PAGE_MM6) {
         if (S.saved) {
             cyc_mod_ciram_upload(0, S.nametable, sizeof S.nametable);
+            mm6_words_wipe(0, 0x3C0);
+            names_mm6();
             palettes(S.palette);
             for (int i = 0; i < 8; ++i) cyc_mod_poke((uint16_t)(0x3A0 + 0x0F + i), S.objects[i]);
         }
@@ -1260,7 +1298,7 @@ static void draw_page(int page)
                 nt_text(18, 11, 20, 16, mm6_wily7_cleared() ? "CLEAR" : "CASTLE");
             } else if (page == PAGE_SPEC) {                          /* [HUB] the room: progress */
                 char t[16];
-                if (mm6_hub_unlocked()) snprintf(t, sizeof t, "%d OF %d", mm6_hub_won_count(), mm6_hub_total());
+                if (mm6_hub_unlocked()) snprintf(t, sizeof t, mm6_tr("%d OF %d"), mm6_hub_won_count(), mm6_hub_total());
                 nt_text(17, 11, 20, 16, mm6_hub_unlocked() ? t : "BOSS");
                 nt_text(18, 11, 20, 16, mm6_hub_unlocked() && mm6_hub_cleared() ? "CLEAR" : "REMATCH");
             } else {
@@ -1288,6 +1326,7 @@ static void draw_page(int page)
         const char *word = "";
         for (int i = 0; i < nlist; ++i) if (list[i].word && list[i].cell == cell && (page != PAGE_SPEC || cell_stage(page, cell) >= 0)) word = list[i].word;
         int name_row = 9 + (cell / 3) * 8, c0 = 1 + (cell % 3) * 10;
+        word = mm6_robot(word);
         int dname = doc && p->present[cell];                   /* [S3] "DOC" over the Robot Master's name */
         nt_text(name_row, c0, c0 + 9, c0 + 5, dname ? "DOC" : word);
         nt_text(name_row + 1, c0, c0 + 9, c0 + 6, dname ? word : page == PAGE_MM9 && cell == 8 ? "WOMAN" : word[0] && (page != PAGE_SPEC || cell == FAKE_CELL) ? "MAN" : "");   /* [MM9] Splash Woman */
@@ -1384,7 +1423,7 @@ static void menu_draw(int cell)
     const int c0 = MENU_COL + 1, c1 = MENU_COL + MENU_COLS - 2;
     uint8_t black[MENU_COLS];
     memset(black, mm6_sellook_black(), sizeof black);   /* [SL] the look's backdrop tile (MM6's: $00) */
-    char t[32] = "DR.WILY";
+    char t[96] = "DR.WILY";
     for (int i = 0; i < 8; ++i)
         if (cell != 4 && s_mm9_boss[i].word && s_mm9_boss[i].cell == cell) snprintf(t, sizeof t, "%s %s", s_mm9_boss[i].word, cell == 8 ? "WOMAN" : "MAN");
     for (int c = 3; c < 6; ++c) for (int k = 0; k < 4; ++k) set_block_palette(c, k, 0);
@@ -1399,7 +1438,7 @@ static void menu_draw(int cell)
         if (cell != 4) snprintf(s, sizeof s, "%s", mm6_bosses_clears9(m) >> (cell_stage(PAGE_MM9, cell) - MM6X_MM9_FIRST) & 1 ? "CLEAR" : "");
         else if (f & 3) snprintf(s, sizeof s, "STAGE %d", (f & 3) + 1);
         else if (f & 0x80) snprintf(s, sizeof s, "CLEAR");
-        snprintf(t, sizeof t, "%-9s  %-7s", name[m], s);
+        snprintf(t, sizeof t, "%s  %s", mm6_lang_pad(mm6_tr(name[m]), 9), mm6_lang_pad(mm6_tr(s), 7));
         nt_text(MENU_ROW + 3 + 2 * m, c0, c1, 17, t);
     }
 }
@@ -1416,11 +1455,11 @@ static void shut_draw(void)
         if (r && r < MENU_ROWS - 1) nt_text(MENU_ROW + r, c0, c1, 16, r == 1 ? "COMPLETE ALL MM9" : r == 2 ? "DIFFICULTIES" : "");
     }
     for (int m = 0; m < MM6X_MM9_MODES; ++m) {
-        char s[16], t[32]; int n = 0;
+        char s[16], t[96]; int n = 0;
         if (!(mm6_crossover_mm9_modes() >> m & 1)) continue;
         for (int i = 0; i < 8; ++i) n += mm6_bosses_clears9(m) >> i & 1;
-        if (version_done(m)) snprintf(s, sizeof s, "CLEAR"); else if (n == 8) snprintf(s, sizeof s, "CASTLE"); else snprintf(s, sizeof s, "%d OF 8", n);
-        snprintf(t, sizeof t, "%-9s  %-6s", name[m], s);
+        if (version_done(m)) snprintf(s, sizeof s, "CLEAR"); else if (n == 8) snprintf(s, sizeof s, "CASTLE"); else snprintf(s, sizeof s, mm6_tr("%d OF %d"), n, 8);
+        snprintf(t, sizeof t, "%s  %s", mm6_lang_pad(mm6_tr(name[m]), 9), mm6_lang_pad(mm6_tr(s), 6));
         nt_text(MENU_ROW + 4 + m, c0, c1, 16, t);
     }
 }
@@ -1428,7 +1467,7 @@ static void menu_close(void)
 {
     S.menu = 0;
     mm6_sellook_menu(-1, 0, -1);                   /* [SL] */
-    if (S.saved) cyc_mod_ciram_upload(0, S.nametable, sizeof S.nametable);
+    if (S.saved) { cyc_mod_ciram_upload(0, S.nametable, sizeof S.nametable); mm6_words_wipe(0, 0x3C0); }
     draw_page(S.page);
 }
 static void menu_sprites(void)                           /* nothing of the page over the box; the arrow at the line */

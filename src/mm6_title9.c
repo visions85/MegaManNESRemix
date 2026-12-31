@@ -12,6 +12,8 @@
  * set $38 motion 14); menu sounds SE9_CURSOR / SE9_SELECT (mm6_title.c). State: Ttl9 in mm6_scene9.c's record. */
 #include "mm6_scene9_int.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
+#include "mm6_lang.h"
 #include "mm6_music9.h"
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +64,11 @@ void mm6_t9_menu_text(int file, const char *s, int x, int y)
     static const uint8_t k_tile[26] = {0x10, 0x1D, 0x19, 0x17, 0x0D, 0, 0x0F, 0x1F, 0x18, 0, 0x1A, 0x15, 0x11, 0x0C, 0x16, 0x1C, 0, 0x14, 0x12, 0x13, 0x1E, 0, 0x0E, 0, 0, 0};
     static const uint8_t k_j[16] = {0x00, 0x06, 0x06, 0x06, 0x06, 0xC6, 0xC6, 0x7C}, k_x[16] = {0x00, 0xC6, 0xEE, 0x7C, 0x38, 0x7C, 0xEE, 0xC6};
     const uint16_t ink = mm6_s9_tile_color(file, 0, k_tile['O' - 'A'], 1), c[4] = {0, ink, ink, ink};
+    if (mm6_tr(s)[0] & 0x80) {                               /* Japanese letters, with the dots above them */
+        uint8_t t[16] = {0}, m[16] = {0};
+        for (s = mm6_tr(s); mm6_lang_dots(&s, t + 8, m + 8); x += 8) { mm6_s9_nes_tile(t, x, y, c); mm6_s9_nes_tile(m, x, y - 8, c); }
+        return;
+    }
     for (; *s; ++s, x += 8) {
         if (*s == 'J' || *s == 'X') mm6_s9_nes_tile(*s == 'J' ? k_j : k_x, x, y, c);
         else if (*s >= 'A' && *s <= 'Z') mm6_s9_tile(file, 0, k_tile[*s - 'A'], x, y, 1);
@@ -72,16 +79,29 @@ void mm6_t9_draw(const Ttl9 *t)
 {
     mm6_s9_clear();
     if (mm6_s9_plain_on()) return;                                   /* [WIDE] black beside it: the logo came again there, mirrored */
-    mm6_s9_palette(F9_TITLE, 0);
-    mm6_s9_colors(F9_TITLE, 0, t->st == T_FLASH ? t->flash : 0, 1);
+    const int rock = mm6_rock_on() && mm6_s9_has(F9_TITLE_JP), file = rock ? F9_TITLE_JP : F9_TITLE;
+    mm6_s9_palette(file, 0);
+    mm6_s9_colors(file, 0, t->st == T_FLASH ? t->flash : 0, 1);
     const int a = t->a / 16, b = t->b / 16;
     const uint16_t lines[] = {72, (uint16_t)a, 191, (uint16_t)b, 224, 0, 0xFFFF, 0};
-    mm6_s9_screen(F9_TITLE, 0, 0, 0, 0, 0, 0, lines, 256);
-    mm6_s9_black(201 - a, 8, 256 - a, 72);                           /* the 9 (it moves with the logo; the ® stays) */
-    mm6_s9_black(197 - a, 46, 201 - a, 72);
+    if (rock) {
+        const int up = mm6_rock_up(9);
+        mm6_s9_pal[1][11] = mm6_s9_pal[1][12] = mm6_lang() == MM6_LANG_JAPANESE ? 0xFFFE : mm6_s9_pal[1][4];   /* the subtitle on the wedge, and beside it */
+        mm6_s9_pal[1][13] = mm6_lang() == MM6_LANG_JAPANESE ? 0xFFFE : 0;
+        mm6_s9_clip(0, 72 - up);
+        mm6_s9_screen(file, 0, 0, 0, 0, 0, -up, lines, 256);
+        mm6_s9_clip(72, P9_LINES);
+        mm6_s9_screen(file, 0, 0, 0, 0, 0, 0, lines, 256);
+        mm6_s9_clip(0, P9_LINES);
+    } else {
+        mm6_s9_screen(file, 0, 0, 0, 0, 0, 0, lines, 256);
+        mm6_s9_black(201 - a, 8, 256 - a, 72);                           /* the 9 (it moves with the logo; the ® stays) */
+        mm6_s9_black(197 - a, 46, 201 - a, 72);
+    }
     mm6_s9_black(0, 192, 256, 208);                                  /* the © lines */
     const uint16_t c[4] = {0, mm6_s9_pal[1][8], mm6_s9_pal[1][5], mm6_s9_pal[1][4]};
-    for (int r = 0; r < 2; ++r)
+    if (rock) mm6_rock_finish(9, -a, -a, c, mm6_s9_pal[1][4], 0xFFFE);
+    else for (int r = 0; r < 2; ++r)
         for (int k = 0; k < MM6_LOGO_COLS; ++k)
             mm6_s9_nes_tile(k_logo_chr[k_logo_nt[r][k] - MM6_LOGO_FIRST_TILE], STRIP_X - a + k * 8, STRIP_Y + r * 8, c);
     if (t->st == T_MENU) {

@@ -20,10 +20,13 @@
  * blinking cursor (tile $A2, attribute 1, X $30) on mm6_save.c's row. Its menu sounds are MM2's ($2F, $3A).
  *
  * State: the savestate record "mm6.title2" (no NES RAM claimed); nametables / CHR are PPU state. */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_title2.h"
 #include "mm6_crossover.h"
 #include "mm6_music.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
 #include "mod_runtime.h"
@@ -247,6 +250,7 @@ static void advance_anim(void)                           /* title_advance_megama
 }
 static void text_line(void)                              /* prologue_text_column_load */
 {
+    const int line = (int)(((unsigned)S.ipage << 8) + S.gc) / 27;
     unsigned y = S.gc;
     for (unsigned x = 0; x < 27; ++x) {
         S.col[x] = d(A_STORY + ((unsigned)S.ipage << 8) + y);
@@ -254,22 +258,64 @@ static void text_line(void)                              /* prologue_text_column
     }
     S.col_n = 27;
     S.gc = (uint8_t)y;
+    char key[16], was[28];                               /* in Japanese, or with Rockman's name */
+    snprintf(key, sizeof key, "MM2 STORY %d", line / 2 + 1);
+    if (line & 1 ? mm6_lang() == MM6_LANG_JAPANESE : mm6_words_page(key, 24 * 32 + 3, 64, 27, 1, 0, 0xC5)) { memset(S.col, 0, 27); return; }
+    for (int x = 0; x < 27; ++x) was[x] = S.col[x] >= 0xC1 && S.col[x] <= 0xDA ? (char)('A' + S.col[x] - 0xC1) : S.col[x] == 0xDC ? '.' : ' ';
+    was[27] = 0;
+    const char *const now = mm6_names(was);              /* (as long as the old ones: MEGAMAN, DR.LIGHT) */
+    if (strlen(now) == 27) for (int x = 0; x < 27; ++x) if (now[x] >= 'A' && now[x] <= 'Z') S.col[x] = (uint8_t)(0xC1 + now[x] - 'A');
 }
 /* a tile of the title's nametable (row r, column c), as $B2F1 holds it, but with NORMAL / DIFFICULT left out:
  * the remix's menu takes their place, and PRESS START (row 24, columns 6-16) stands two rows lower, clear of it (user, 2026-12-27) */
-static uint8_t title_tile(unsigned r, unsigned c)
+static uint8_t own_tile(unsigned r, unsigned c)
 {
     if (c >= 6 && c < 17 && r == 24) return 0;
     if (c >= 6 && c < 17 && r == 26) r = 24;
     if ((r == 19 && c >= 8 && c < 14) || (r == 21 && c >= 8 && c < 17)) return 0;
     return d(A_TITLE_NT + ((r ^ 0x1F) << 5) + c);
 }
+/* The ROCKMAN titles (mm6_title_rock.c): rows 6-13 from Rockman 2, in the tiles MM2 loads for its logo ($00-$9F), so they come in as MM2's do:
+ * the nametable while the view climbs the building, the tiles after it, the colours last. */
+static const uint8_t k_rock_pal[3] = {2, 1, 0};          /* (the second is the lit windows' too: Rockman 2 has them alike) */
+static const Mm6Rock *rock(void)
+{
+    static uint8_t used[256];
+    if (!mm6_rock_on()) return NULL;
+    if (!used[0xA0]) {
+        for (unsigned r = 14; r < 30; ++r) for (unsigned c = 0; c < 32; ++c) if (r > 17 || c < 12 || c > 19) used[own_tile(r, c)] = 1;
+        memset(used + 0xA0, 1, 0x60);
+    }
+    return mm6_rock_title(2, used, 0);
+}
+static uint8_t title_tile(unsigned r, unsigned c)
+{
+    const Mm6Rock *k = r < 18 ? rock() : NULL;
+    if (!k || (r >= 14 && (c < 12 || c > 19))) return own_tile(r, c);
+    return r >= MM6_ROCK_ROW && r < 14 ? k->nt[r - MM6_ROCK_ROW][c] : 0;
+}
+static uint8_t title_attr(unsigned i)                    /* 0-63 */
+{
+    const uint8_t v = d(A_TITLE_NT + 0x3F - i);
+    return rock() ? mm6_rock_attr(i, v, k_rock_pal) : v;
+}
+static void logo_tiles(unsigned first, unsigned n, uint8_t *to)   /* the title's background tiles */
+{
+    const Mm6Rock *k = rock();
+    memcpy(to, mm2(0x09, A_LOGO_CHR + first * 16), n * 16);
+    if (k) for (int i = 0; i < k->n; ++i) if (k->tile[i] >= first && k->tile[i] < first + n) memcpy(to + (k->tile[i] - first) * 16, k->chr[i], 16);
+}
+static void rock_colors(void)
+{
+    const Mm6Rock *k = rock();
+    if (k) for (int i = 0; i < 3; ++i) { S.pal[9 + i] = k->a[i]; S.pal[5 + i] = k->b[i]; S.pal[1 + i] = k->c[i]; }
+}
 static void building_column(uint8_t s)                   /* title_building_column */
 {
     if (s & 1) {
         unsigned x = s ^ 0x3F;
-        S.col[1] = d(A_TITLE_NT + x);
-        S.col[0] = d(A_TITLE_NT + 1 + x);
+        S.col[1] = title_attr(0x3F - x);
+        S.col[0] = title_attr(0x3E - x);
         S.col_addr = (uint16_t)(0x2300 | ((s - 1) | 0xC0));
         S.col_n = 2;
         return;
@@ -282,14 +328,14 @@ static void building_column(uint8_t s)                   /* title_building_colum
 }
 static void column_fill(void)                            /* ppu_column_fill (0F:C747): 32 bytes of bank $09 */
 {
-    const uint8_t *p = mm2(0x09, S.src);
-    memcpy(S.col, p, 32);
+    logo_tiles((unsigned)(S.src - A_LOGO_CHR) / 16, 2, S.col);
     S.col_n = 32;
 }
 
 /* the remix's logo and menu --------------------------------------------------------------------------------- */
 static void logo(void)
 {
+    if (rock()) return;                                            /* (it stands already) */
     for (int t = 0; t < MM6_LOGO_TILES; ++t)                       /* tiles not on the title's nametable */
         for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + (LOGO_TILE + t) * 16 + i), k_logo_chr[t][i]);
     for (unsigned r = 13; r <= 16; ++r)                            /* the II */
@@ -300,13 +346,8 @@ static void logo(void)
                 (uint8_t)(LOGO_TILE + k_logo_nt[r][c] - MM6_LOGO_FIRST_TILE));
     for (unsigned a = 0x23DA; a <= 0x23DD; ++a) ppu((uint16_t)a, 0);   /* rows 12-15, columns 8-23: palette 0 */
 }
-static void text(unsigned row, const char *s)            /* 10 cells from column 8, MM2's font */
-{
-    for (unsigned c = 0; c < 10; ++c) {
-        char ch = *s ? *s++ : ' ';
-        ppu((uint16_t)(0x2000 + row * 32 + MENU_COL + c), ch >= 'A' && ch <= 'Z' ? (uint8_t)(FONT_A + ch - 'A') : 0);
-    }
-}
+static uint8_t font(char ch) { return ch >= 'A' && ch <= 'Z' ? (uint8_t)(FONT_A + ch - 'A') : 0; }
+static void text(unsigned row, const char *s) { mm6_words_line((int)(row * 32 + MENU_COL), mm6_tr(s), 10, 0, font, ppu); }   /* 10 cells from column 8, MM2's font */
 /* the menu (redrawn when its rows change), the cursor; 1 when the cursor moved (MM2 restarts its idle timer) */
 static int menu(void)
 {
@@ -464,18 +505,20 @@ static void step(void)
             YIELD();
         }
         for (unsigned x = 0; x < 16; ++x) S.pal[x] = d(A_GROUND_PAL + x);
+        rock_colors();
         goto menu_init;
 
     skip:                                                /* title_skip_to_rooftop */
         S.rendering = 0;
         cyc_mod_io_write(0x2001, 0);                     /* disable_nmi_and_rendering: from now, as MM2 */
         S.col_n = 0;
-        for (unsigned i = 0; i < 0x50 * 0x20; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + i), mm2(0x09, A_LOGO_CHR)[i]);
+        for (unsigned t = 0; t < 0xA0; ++t) { uint8_t b[16]; logo_tiles(t, 1, b); for (unsigned i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + t * 16 + i), b[i]); }
         for (unsigned r = 0; r < 30; ++r)
             for (unsigned c = 0; c < 32; ++c) ppu_now((uint16_t)(0x2000 + r * 32 + c), title_tile(r, c));
-        for (unsigned i = 0; i < 64; ++i) ppu_now((uint16_t)(0x23C0 + i), d(A_TITLE_NT + 0x3F - i));
+        for (unsigned i = 0; i < 64; ++i) ppu_now((uint16_t)(0x23C0 + i), title_attr(i));
         for (unsigned x = 0; x < 32; ++x) S.pal[x] = d(A_ROOF_PAL + x);
         for (unsigned x = 0; x < 16; ++x) S.pal[x] = d(A_GROUND_PAL + x);
+        rock_colors();
         memset(S.type, 0, sizeof S.type); memset(S.xs, 0, sizeof S.xs);
         S.mm_frame = 0; S.mm_scr = 0;                    /* (cleared with them: $0410 / $0450) */
         S.mm_y = 0x77; S.mm_timer = 8;
@@ -491,7 +534,7 @@ static void step(void)
         sound(0x0D);
         S.timer = 0x0B00;
         logo();
-        S.rows = 0;
+        S.rows = 0; mm6_words_clear();
         S.in_intro = 0;
         for (;;) {                                       /* title_menu_loop (MM6's menu has the input) */
             render_birds();

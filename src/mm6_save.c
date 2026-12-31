@@ -74,6 +74,7 @@
  * [MM7] Version 35 adds one after them (file byte 414): its letter plates R, U, S, H (bits 0-3), every character's.
  * [MG] Version 31 adds 135 after them (file bytes 257-391, mm6_megal.c): WILY'S MEGALOPOLIS, for each character and each difficulty 15:
  * stages won, lives, the order's seed (3), deaths (2), game overs, seconds (3); the most stages won, the fastest clear in seconds (3). */
+#include "mm6_words.h"
 #include "mm6_jukebox.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
@@ -92,6 +93,7 @@
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_wheel.h"
 #include "mm6_save.h"
+#include "mm6_lang.h"
 #include "mm6_net.h"
 #include "mm6_options.h"
 #include "mm6_bass.h"
@@ -243,6 +245,8 @@ void mm6_save_settings_load(void)
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "weapon-sort %d", &v) == 1) { if (s_room_sort < 0) mm6_weapons_menu_view(v < 0 ? 0 : v); }
+        else if (sscanf(line, "language %d", &v) == 1) mm6_lang_restore(v < 0 ? 0 : v, -1);
+        else if (sscanf(line, "localization %d", &v) == 1) mm6_lang_restore(-1, v == 1);
         else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
         else if (sscanf(line, "cheat-%*s %d", &v) == 1) { for (int i = 0; i < MM6_CHEATS; ++i) if (!strncmp(line, k_cheat[i], strlen(k_cheat[i]))) s_cheat[i] = v != 0; }
         else if (sscanf(line, "intro-seen %d", &v) == 1) { if (s_room_sort < 0) s_intro_seen = v != 0; }
@@ -260,12 +264,53 @@ void mm6_save_settings_store(void)
     if (!f) return;
     fprintf(f, "weapon-sort %d\n", mm6_weapons_menu_view(-1));
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
+    if (mm6_lang_setting(-1)) fprintf(f, "language %d\n", mm6_lang_setting(-1));
+    if (mm6_lang_rockman_setting(-1)) fputs("localization 1\n", f);
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
     for (int i = 0; i < MM6_CHEATS; ++i) if (s_cheat[i]) fprintf(f, "%s 1\n", k_cheat[i]);
     if (s_intro_seen) fprintf(f, "intro-seen 1\n");
     mm6_wheel_settings_write(f);
     mm6_jukebox_settings_write(f);
     fclose(f);
+}
+/* [LANG] the launcher's rows, before the game has read the file and maybe before there is one */
+int mm6_save_setting(const char *key)
+{
+    const char *p = settings_path();
+    FILE *f = p ? fopen(p, "r") : NULL;
+    const size_t k = strlen(key);
+    char line[80];
+    int v = 0;
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f)) if (!strncmp(line, key, k) && line[k] == ' ') v = atoi(line + k);
+    fclose(f);
+    return v;
+}
+void mm6_save_setting_put(const char *key, int value)
+{
+    const char *p = settings_path();
+    if (!p) return;
+    FILE *f = fopen(p, "rb");
+    const size_t k = strlen(key);
+    long size = 0;
+    if (f) { fseek(f, 0, SEEK_END); size = ftell(f); rewind(f); }
+    char *in = calloc(1, (size_t)(size > 0 ? size : 0) + 1), *out = calloc(1, (size_t)(size > 0 ? size : 0) + k + 32);
+    if (in && out) {
+        size_t n = 0;
+        if (f && size > 0) in[fread(in, 1, (size_t)size, f)] = 0;
+        for (const char *s = in; *s;) {
+            const char *end = strchr(s, '\n');
+            const size_t len = end ? (size_t)(end - s) + 1 : strlen(s);
+            if (strncmp(s, key, k) || s[k] != ' ') { memcpy(out + n, s, len); n += len; }
+            s += len;
+        }
+        if (n && out[n - 1] != '\n') out[n++] = '\n';
+        if (value) n += (size_t)sprintf(out + n, "%s %d\n", key, value);
+        if (f) { fclose(f); f = NULL; }
+        if (!recomp_atomic_file_store(p, (const uint8_t *)out, n)) fprintf(stderr, "[save] cannot write %s\n", p);
+    }
+    if (f) fclose(f);
+    free(in); free(out);
 }
 /* [INTRO] has the remix's intro played on this install? (mm6_title.c: the first launch always shows it) From the file, not
  * the variable: the title's game is picked at power-on, whether or not the settings are loaded yet */
@@ -590,6 +635,8 @@ static int s_menu = -1;   /* this title's menu: -1 not drawn yet, 0 NEW GAME + J
 static int s_row;         /* the cursor's row, 0 at the top */
 static uint8_t s_slot_continue;   /* the slot screen was opened by CONTINUE (1) or NEW GAME (0) */
 
+static uint8_t s_ja[4];                                  /* (this drawing's rows that are Japanese) */
+static uint8_t no_letter(char c) { (void)c; return 0; }
 static void draw_menu(void)
 {
     static const uint8_t start[11] = {0x0A, 0x0B, 0x07, 0x0C, 0x0C, 0x00, 0x0C, 0x0D, 0x04, 0x0B, 0x0D};   /* PRESS START */
@@ -619,8 +666,18 @@ static void draw_menu(void)
     const uint8_t newg[11] = {N, 0x07, 0x0E, 0x00, G, 0x04, 0x08, 0x07, 0, 0, 0};       /* NEW GAME */
     const uint8_t juke[9] = {J, U, K, 0x07, B, 0x09, X, 0, 0};                          /* JUKEBOX */
     const uint8_t opts[9] = {0x09, 0x0A, 0x0D, I, 0x09, N, 0x0C, 0, 0};                 /* OPTIONS */
-    cyc_mod_ciram_upload(at1, newg, sizeof newg);
-    cyc_mod_ciram_upload(at2, juke, sizeof juke);
+    if (mm6_lang() == MM6_LANG_JAPANESE) {                  /* the letters over blanks (mm6_words.c), an N's colour */
+        const size_t at[4] = {at1 - 64, at1, at2, at2 + 64};
+        for (int i = save ? 0 : 1; i < 4; ++i) {
+            uint8_t t[11] = {0};
+            static const char *const k[4] = {"CONTINUE", "NEW GAME", "JUKEBOX", "OPTIONS"};
+            (void)mm6_words_put((int)at[i], mm6_tr(k[i]), sizeof t, 0, 2, no_letter, t);
+            s_ja[i] = 1;
+        }
+    } else memset(s_ja, 0, sizeof s_ja);
+    static const uint8_t none[11] = {0};
+    cyc_mod_ciram_upload(at1, s_ja[1] ? none : newg, sizeof newg);
+    cyc_mod_ciram_upload(at2, s_ja[2] ? none : juke, sizeof juke);
     /* OPTIONS two rows under them; CONTINUE two above */
     for (int k = 0; k <= save; ++k) {
         const uint8_t *const words = k ? cont : opts;
@@ -628,7 +685,7 @@ static void draw_menu(void)
         int blank = row + n <= 0x3C0;
         for (size_t c = 0; blank && c < n; ++c) blank = ci[row + c] == 0;
         if (!blank) { fprintf(stderr, "[save] title: no room for a row of the menu\n"); continue; }
-        cyc_mod_ciram_upload(row, words, n);
+        cyc_mod_ciram_upload(row, s_ja[k ? 0 : 3] ? none : words, n);
         /* its attribute quadrants (under OPTIONS shared with the Earth's palette) take the palette of the row beside */
         const int r2 = (int)(beside / 32), r3 = (int)(row / 32), c0 = (int)(beside % 32);
         for (int c = c0; c < c0 + (int)n && c < 32; c += 2) {
@@ -850,15 +907,15 @@ static int pw_text(uint8_t *t, const char *text, int width)
     for (int j = 0; j < width; ++j) t[j] = j < (int)strlen(text) && text[j] != ' ' ? (uint8_t)(0x0B + (text[j] - 'A')) : 0x00;
     return width;
 }
+static uint8_t pw_font(char c) { return (uint8_t)(0x0B + (c - 'A')); }
 static int pw_is(const uint8_t *b, int n, const char *text)
 {
     if (n != (int)strlen(text)) return 0;
     for (int i = 0; i < n; ++i) if (b[i] != (text[i] == ' ' ? 0x00 : 0x0B + (text[i] - 'A'))) return 0;
     return 1;
 }
-static int on_menu_text(uint16_t addr)
+static int menu_text(void)
 {
-    (void)addr;
     if (!s_pw_armed) return 0;
     if (cyc_ring_frame - s_pw_frame > PW_LABEL_FRAMES) { s_pw_armed = 0; return 0; }
     const int used = R(0x47);
@@ -892,9 +949,16 @@ static int on_menu_text(uint16_t addr)
     if (!hit || o > PPU_BUF_END - PPU_BUF) return 0;
     for (int i = 0; i < o; ++i) cyc_mod_poke((uint16_t)(PPU_BUF + i), out[i]);
     cyc_mod_poke(0x47, (uint8_t)o);
+    for (int x = 0; x + 3 < o; x += 3 + (out[x] & 0x7F))            /* (in Japanese: mm6_words.c) */
+        for (int i = 0; i < 3; ++i) {
+            static const char *const k[3] = {"CONTINUE", "RETRY STAGE", "SAVE AND QUIT"};
+            const int at = mm6_words_cell((uint16_t)(out[x + 1] << 8 | out[x + 2]));
+            if (out[x + 3] == 0x0B + k[i][0] - 'A') mm6_words_watch_text(at, k[i], 0, pw_font, NULL, 0);
+        }
     s_pw_armed &= (uint8_t)~hit;
     return 0;
 }
+static int on_menu_text(uint16_t addr) { (void)addr; (void)menu_text(); mm6_story6_buffer(); mm6_words_buffer(); return 0; }
 static int on_password_grid(uint16_t addr)
 {
     (void)addr;
@@ -902,6 +966,7 @@ static int on_password_grid(uint16_t addr)
     const uint8_t *ci = cyc_ppu_ciram(&len);
     s_pw_armed = 3; s_pw_frame = cyc_ring_frame;
     mm6_post_begin();                                                      /* [POST] another game's look over it */
+    if (!mm6_post_running()) mm6_words_watch_text(24 * 32 + 12, "GAME OVER", 0, pw_font, NULL, 0);
     static const uint8_t end[3] = {0x0F, 0x18, 0x0E};
     if (!ci || len < 0x400 || memcmp(ci + 11 * 32 + 25, end, 3)) return 1;     /* not the expected screen: no dots only */
     uint8_t nt[30][32];

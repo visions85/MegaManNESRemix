@@ -28,6 +28,7 @@
  * (mm6_music_mm1_scene). MM6 is asked for its silent track $1A when a scene starts. */
 #include "mm6_keep.h"
 #include "mm6_scene1.h"
+#include "mm6_words.h"
 #include "mm6_scene1_int.h"
 #include "mm6_crossover.h"
 #include "mm6_music.h"
@@ -736,6 +737,7 @@ int mm6_scene1_on_map(void)
 
 static void end_scene(void)
 {
+    mm6_words_clear();
     for (unsigned i = 0; i < 9; ++i) W(k_saved[i], Q1.saved[i]);
     for (int i = 0; i < 256; ++i) W(0x0200 + i, 0xF8);
     W(M_FD, 0);

@@ -27,6 +27,8 @@ games: you need your own copies.
 - **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
   To play online, you both need the same version of the game. You can be on different systems: Windows, Linux, Mac and Android can play together.
 - **A jukebox.** 260 songs from all nine games on the main menu. Shuffle them, repeat them, or line up your own queue.
+- **Japanese and Rockman.** Play in Japanese, or in English with the names, title screens and logos of Rockman. It needs the six Japanese
+  NES games. The Japanese is a [machine translation, and we would love help with it](#japanese-and-rockman).
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
 
@@ -139,10 +141,11 @@ games: you need your own copies.
   only been tested with Wine on Linux, not on a real Windows computer.
 - Or a phone or tablet with **Android 8 or newer** (64-bit). New, and so far only tested on an emulator. [More about it](docs/ANDROID.md).
 - Your own copies of **all six NES games**, as `.nes` files. The game won't start if one is missing. The USA versions work, and so do the
-  ones from the Virtual Console (USA) and the Mega Man Legacy Collection. The European and Japanese NES versions don't.
+  ones from the Virtual Console (USA) and the Mega Man Legacy Collection. The European and Japanese NES versions can't take their place.
 - Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
   Japan all work. The game can't read `.wad` files, so you [unpack them first](#mega-man-9-and-10).
 - **Rockman 7 FC**, version final2, for the Mega Man 7 stages. It is a free fan game: [where to get it](#rockman-7-fc).
+- Only if you want [Japanese or Rockman](#japanese-and-rockman): your own copies of the **six Japanese NES games**, Rockman 1 to 6, as well.
 
 Please don't ask for game files here. No games are included, and none can be shared.
 
@@ -199,13 +202,31 @@ Do the same for Mega Man 10, with 10 in place of 9. In the launcher, pick the fo
 If you unpacked them with another tool, that works too. The names of the folders don't matter: the game looks through the folder you pick
 and knows the files by what is in them. The game and its DLC only have to be in that one folder.
 
+### Japanese and Rockman
+
+Two settings change how the game speaks. They are in the launcher, under the cover, and in the game's OPTIONS on the GAMEPLAY page:
+
+- **LOCALIZATION: MEGAMAN / ROCKMAN** picks the names, title screens and logos.
+- **LANGUAGE: ENGLISH / JAPANESE** picks the text.
+
+Both need the six Japanese NES games, Rockman 1 to 6, beside the USA ones. Put them in one folder and pick it in the launcher at
+**Rockman 1-6**. Without them the game plays as always, and both settings are grey.
+
+**The Japanese text is a machine translation.** Nobody who speaks Japanese as their first language has checked it yet, so expect lines that
+sound odd or are simply wrong. The same goes for the subtitles of the Japanese title screens in English. The stories and endings of Mega Man 9
+and 10 are the exception: they are Capcom's own Japanese texts, read from your files.
+
+**Do you speak Japanese? Your help would be very welcome,** from one better line to a full translation by hand. Open an
+[issue](https://github.com/visions85/MegaManNESRemix/issues) and say where the line is and how it should read, or edit the
+[list of all texts](src/mm6_lang_ja.inc), which has the English beside the Japanese. [What to know before you start](tools/crossover/lang/README.md).
+
 ### If a game isn't recognized
 
 The launcher says why when you pick it:
 
 | It says | What to do |
 |---|---|
-| That is the European (or Japanese) version | Only NES games say this. You need the USA, Virtual Console (USA) or Legacy Collection version. |
+| That is the European (or Japanese) version | Only NES games say this. You need the USA, Virtual Console (USA) or Legacy Collection version. The Japanese ones have [their own row](#japanese-and-rockman). |
 | Its data was changed | It is a hack, a translation or a bad copy. Use an unchanged one. |
 | Still zipped | Unpack the `.zip`, `.7z` or `.rar` first. |
 | The folder holds .wad files | Unpack them as above. |

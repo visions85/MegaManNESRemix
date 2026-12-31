@@ -203,7 +203,7 @@ static const uint8_t *w2_kame_colours7(void);
 /* Forte's words ($4B5F08, $4B6BE5) */
 static const char *const k_w2_talk7[3][3] = {
     {"I'VE BEEN WAITING FOR YOU!", "I MISJUDGED YOU. THIS TIME", "MY FULL POWER WINS!!"}, {"COME! TREBLE!!", "", ""}, {"WHY......", "WHY CAN I NOT BEAT", "MEGA MAN......"}};
-static int w2_letters7(int n) { int all = 0; for (int l = 0; l < 3; ++l) all += (int)strlen(k_w2_talk7[n - 1][l]); return all; }
+static int w2_letters7(int n) { return all7(k_w2_talk7[n - 1], 3); }
 static int w2_letter7(char c) { return c >= 'A' && c <= 'O' ? 65 + c - 'A' : c >= 'P' && c <= 'Z' ? 80 + c - 'P' : c == '.' ? 91 : c == '\'' ? 92 : c == ',' ? 50 : c == '!' ? 196 : -1; }
 static W2Key7 w2_want7(int page)
 {
@@ -240,7 +240,7 @@ static void w2_paint7(const W2Key7 *q)
         }
     } else if (q->k[0] == W2K_WORDS) {
         for (int y = 0; y < 80; ++y) memset(s_w2can7[y], 0, 256);
-        if (q->k[2] < 4) for (int l = 0, n = q->k[3]; l < 3; ++l)
+        if (q->k[2] < 4 && !own7(k_w2_talk7[q->k[2] - 1], 3)) for (int l = 0, n = q->k[3]; l < 3; ++l)
             for (const char *s = k_w2_talk7[q->k[2] - 1][l], *p = s; *p && n > 0; ++p, --n) {
                 const int g = w2_letter7(*p);
                 if (g >= 0) w2_blit7("text", g % 16 * 8, g / 16 * 8, 8, 8, 40 + 8 * (int)(p - s), 24 + 16 * l, 0, w2_white7);
@@ -610,6 +610,7 @@ static int w2_say7(int n, int fast)                      /* text n (1-3), a lett
     m[W2_NEXT] = 0;
     if (mm6_bass_guest()) return 1;                      /* (Proto Man and Bass have no stories) */
     if (m[W2_TEXT] != n) { m[W2_TEXT] = (uint8_t)n; m[W2_CHARS] = m[W2_TT] = 0; return 0; }
+    show7(k_w2_talk7[n - 1], 3, m[W2_CHARS], 40, 24, 0x30, 0);
     if (m[W2_CHARS] < all) {
         int c = m[W2_CHARS];
         if (next & 2) c += 2; else if (++m[W2_TT] >= (fast ? 2 : 5)) { ++c; m[W2_TT] = 0; }

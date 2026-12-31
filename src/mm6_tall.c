@@ -1,4 +1,5 @@
 /* [MM7] Rooms higher than the picture: see mm6_tall.h. */
+#include "mm6_words.h"
 #include "mm6_tall.h"
 #include "mm6_cells.h"
 #include "mm6_coop.h"
@@ -237,6 +238,7 @@ static void start(int s, int i)
 }
 static int step(uint16_t addr)
 {
+    mm6_story6_stage();                                  /* (QA) */
     (void)addr;
     if (cyc_mod_isolated()) return 0;
     mm6_tall_restore();

@@ -12,8 +12,12 @@
  * columns 8-11 / 20-23 there become palette 2); PRESS START / PASS WORD become the remix's menu (mm6_save.c owns
  * it: the rows of mm6_save.c from row 19 on, two apart, in MM4's font, row 23's attributes palette 1), with
  * MM4's cursor sprite on the row mm6_save.c's cursor is on. Input and the choice are mm6_save.c's. */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_scene4_int.h"
 #include "mm6_title_logo.h"
+#include "mm6_title_rock.h"
+#include <stdio.h>
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
@@ -32,8 +36,25 @@ static uint8_t b39(unsigned a) { return m4_b(0x39, a); }
 
 static void nt_put(unsigned row, unsigned col, uint8_t t) { m4_ppu_write(0x2000 + row * 32 + col, t); }
 
+/* the ROCKMAN titles (mm6_title_rock.c): its first palette is the logo's upper half, the words' one becomes the lower; they take the strip's, white there too */
+static const uint8_t k_rock_pal[3] = {0, 1, 2};
+static void write_now(uint16_t at, uint8_t v) { m4_ppu_write(at, v); }
+static const Mm6Rock *rock(void)
+{
+    uint8_t nt[0x400];
+    if (!mm6_rock_on()) return NULL;
+    for (unsigned i = 0; i < sizeof nt; ++i) nt[i] = m4_ppu_read(0x2000 + i);
+    return mm6_rock_draw(4, nt, 0, write_now, k_rock_pal, 1, 2);
+}
 static void logo(void)
 {
+    const Mm6Rock *k = rock();
+    if (k) {
+        for (int i = 0; i < 3; ++i) { W4(PAL + 1 + i, k->a[i]); W4(PAL + 5 + i, k->b[i]); W4(PAL + 9 + i, k->c[i]); }
+        for (int i = 0; i < 16; ++i) W4(PAL_T + i, R4(PAL + i));
+        W4(Z_PAL_DIRTY, 0xFF);
+        return;
+    }
     for (int t = 0; t < MM6_LOGO_TILES; ++t)
         for (int i = 0; i < 16; ++i) m4_ppu_write((unsigned)(LOGO_TILE + t) * 16 + i, k_logo_chr[t][i]);
     for (unsigned r = 12; r <= 17; ++r)
@@ -46,12 +67,10 @@ static void logo(void)
     m4_ppu_write(0x23DD, (uint8_t)((m4_ppu_read(0x23DD) & 0xF0) | 0x0A));
 }
 
+static uint8_t font(char ch) { return ch >= 'A' && ch <= 'Z' ? (uint8_t)(FONT_A + ch - 'A') : 0; }
 static void text(unsigned row, const char *s)            /* 11 cells from column 6, MM4's font */
 {
-    for (unsigned c = 0; c < 11; ++c) {
-        char ch = *s ? *s++ : ' ';
-        nt_put(row, MENU_COL + c, ch >= 'A' && ch <= 'Z' ? (uint8_t)(FONT_A + ch - 'A') : 0);
-    }
+    mm6_words_line((int)(row * 32 + MENU_COL), mm6_tr(s), 11, 0, font, write_now);
 }
 /* the remix menu over PRESS START / PASS WORD, and the cursor on its row */
 static void menu(void)
@@ -70,6 +89,7 @@ static void menu(void)
         m4_ppu_write(0x23F1, (uint8_t)((m4_ppu_read(0x23F1) & 0xF3) | 0x04));
         m4_ppu_write(0x23F2, (uint8_t)((m4_ppu_read(0x23F2) & 0xF0) | 0x05));
         m4_ppu_write(0x23F3, (uint8_t)((m4_ppu_read(0x23F3) & 0xF0) | 0x05));
+        rock();                                          /* (the words' palette) */
     }
     W4(0x200, CUR_Y + 0x10 * row);
 }
@@ -125,6 +145,17 @@ static void plate(uint8_t y)                             /* L_9388 */
         if (c == 0xFF) break;
         if (c == 0xFD) { ++k; x = b1b(T_ROWS + row++); continue; }
         W4(0x780 + x, c); ++k; ++x;
+    }
+    char key[16];                                        /* in Japanese, or with Rockman's names */
+    snprintf(key, sizeof key, "MM4 STORY %d", y + 1);
+    mm6_words_clear();
+    if (mm6_words_page(key, 22 * 32 + 4, 64, 28, 0, 0, FONT_A + 'E' - 'A')) for (int r = 0; r < 3; ++r) for (int i = 0; i < 24; ++i) W4(0x783 + 27 * r + i, 0);
+    else for (int r = 0; r < 3; ++r) {
+        char was[25];
+        for (int i = 0; i < 24; ++i) { const uint8_t c = R4(0x783 + 27 * r + i); was[i] = c >= FONT_A && c < FONT_A + 26 ? (char)('A' + c - FONT_A) : c == 0x24 ? '.' : ' '; }
+        was[24] = 0;
+        const char *now = mm6_names(was);
+        if (strlen(now) == 24) for (int i = 0; i < 24; ++i) if (now[i] >= 'A' && now[i] <= 'Z') W4(0x783 + 27 * r + i, font(now[i]));   /* (as long as the old ones) */
     }
     W4(Z_NT_DIRTY, 0xFF);
 }
@@ -193,6 +224,8 @@ void m4_title_step(void)
         /* 1: "AD 200X" */
         W4(Z_SCREEN, 5); DRAW_SCENE(0x55); palette_set(0x60);
         for (int y = 0x0A; y >= 0; --y) W4(0x780 + y, b1b(T_BOX + (unsigned)y));
+        mm6_words_clear();
+        if (mm6_words_page("MM4 YEAR", 0x18C, 0, 8, 0, 0, FONT_A + 'E' - 'A')) for (int y = 0; y < 7; ++y) W4(0x783 + y, 0);
         W4(Z_NT_DIRTY, 0xFF);
         M4_YIELD();
         RUN(0x78); SKIP();
@@ -325,6 +358,7 @@ void m4_title_step(void)
         RUN(0x3C);
         Q4.l2[3] = 0;
         W4(0x10, SCREEN_TITLE); W4(Z_SCREEN, 2);
+        mm6_words_clear();
         /* ---- L_8495 ---- */
         M4_FADE_OUT();
         W4(Z_OAMC, 4); m4_oam_clear();
@@ -344,7 +378,7 @@ void m4_title_step(void)
         for (int i = 0; i < 32; ++i) W4(PAL + i, R4(PAL_T + i));   /* screen mode 2: no fade */
         W4(Z_PAL_DIRTY, 0xFF);
         logo();
-        Q4.l2[0] = 0;
+        Q4.l2[0] = 0; mm6_words_clear();
         menu();
         /* ---- L_804D (input and the choice: mm6_save.c) ---- */
         Q4.l2[1] = TIMEOUT & 0xFF; Q4.l2[2] = TIMEOUT >> 8;

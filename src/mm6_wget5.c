@@ -22,6 +22,8 @@
  *
  * The split: MM6 shows it (mm6_scene5.c ext_split, mode 6), so the look is MM5's picture. The demo's backdrop is one
  * nametable without a split; see mm6_wget5_backdrop. */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_scene5_int.h"
 #include "mm6_wget.h"
 #include <stdio.h>
@@ -62,8 +64,11 @@ static uint8_t glyph(char c)                             /* MM5's font: ASCII ti
     return 0;
 }
 /* one line of letters from PPU address a (columns past 31 dropped; spaces write nothing and cost no frame) */
+static int s_demo;                                       /* the letters are where the demo's backdrop has them (mm6_wget5_backdrop) */
+static const char *s_say;                                /* the next line in Japanese, for words() below; NULL: not wanted */
 static int emit(Cell *c, int n, unsigned a, const char *s)
 {
+    if (s_say) { const int at = (int)((s_demo ? 0 : Q5.mir ? a >> 11 & 1 : a >> 10 & 1) * 0x400 + (a & 0x3FF)) + 32 * s_demo; mm6_words_watch_text(at, s, 0, glyph, s_say, 0); s_say = NULL; }
     for (unsigned i = 0; s[i] && n < MAXC; ++i) {
         uint8_t t = glyph(s[i]);
         if (!t || (a & 0x1F) + i > 31) continue;
@@ -77,7 +82,7 @@ static unsigned fit(unsigned a, size_t len, unsigned col)   /* a's row at col, m
     return (a & ~0x1Fu) | col;
 }
 /* every letter MM5's L89B1 would write for this weapon, in order */
-static int cells(Cell *c)
+static int cells(Cell *c, int say)                       /* say: tell mm6_words.c the Japanese too */
 {
     const char *name = s_w.name ? s_w.name : "", *extra = s_w.extra_name;
     char got[16], and_[8], line[64];
@@ -90,6 +95,8 @@ static int cells(Cell *c)
     got[k] = 0;
     const unsigned a1 = (unsigned)b17(A_REC) << 8 | b17(A_REC + 1);
     snprintf(line, sizeof line, "%s%s%s", got, name, extra ? "" : ".");
+    char ja[96];
+    if (say) { snprintf(ja, sizeof ja, extra ? "%sと" : "%sを てにいれた！", s_w.ja); s_say = ja; }
     int n = emit(c, 0, fit(a1, strlen(line), a1 & 0x1F), line);
     if (!extra) return n;
     /* Gyro Man's text: "... \ hi lo AND \ hi lo RUSH JET." (a new line's letters start at lo + 1) */
@@ -103,7 +110,9 @@ static int cells(Cell *c)
         and_[i] = 0;
         if (b17(p + y) == 0x5C) a3 = ((unsigned)b17(p + y + 1) << 8 | b17(p + y + 2)) + 1;
     }
+    if (say) s_say = "";
     n = emit(c, n, a2, and_);
+    if (say) { snprintf(ja, sizeof ja, "%sを てにいれた！", s_w.extra_ja); s_say = ja; }
     snprintf(line, sizeof line, "%s.", extra);
     const size_t len = strlen(line);
     return emit(c, n, fit(a3, len, (unsigned)(16 - (int)len / 2 < 1 ? 1 : 16 - (int)len / 2)), line);
@@ -202,10 +211,11 @@ void m5_wget_step(void)
             if (!--Q5.l[2]) break;
         }
         STAR_WAIT(0x3C);
+        if (s_w.ja) { Cell c[MAXC]; (void)cells(c, 1); }
         for (Q5.l[0] = 0;; ++Q5.l[0]) {                  /* L89B1: the text */
             {
                 Cell c[MAXC];
-                if (Q5.l[0] >= cells(c)) break;
+                if (Q5.l[0] >= cells(c, 0)) break;
                 W5(0x780, c[Q5.l[0]].a >> 8); W5(0x781, c[Q5.l[0]].a & 0xFF); W5(0x782, 0);
                 W5(0x783, c[Q5.l[0]].t); W5(0x784, 0xFF);
                 W5(Z_NT_DIRTY, 0xFF);
@@ -282,5 +292,6 @@ void mm6_wget5_backdrop(MM6WgetBackdrop *b)
     b->dx = MM_X - 0xA0;                                 /* MM6's Mega Man (x $A0 y $74) where MM5's spun */
     b->dy = MM_Y - 0x74;
     mm6_scene5_wget_host(0);                             /* the model stops presenting */
+    if (s_w.ja) { Cell c[MAXC]; mm6_words_clear(); s_demo = 1; (void)cells(c, 1); s_demo = 0; }
 }
 void mm6_wget5_end(void) { mm6_scene5_wget_stop(); }

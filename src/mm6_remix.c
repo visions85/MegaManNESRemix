@@ -16,6 +16,7 @@
  * START or A ends it at any time; the title left alone for 22 s plays it again. Notes and timings: tools/crossover/title/REMIX_INTRO.md.
  * State: savestate record "mm6.remix". QA: MM6_REMIX_AT=N starts at tick N. */
 #include "mm6_remix.h"
+#include "mm6_lang.h"
 #include "mm6_remix_data.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -138,18 +139,28 @@ static const uint8_t *glyph(char c)
     else if (c > ' ') { const char *m = strchr(k_mark, c); t = m ? 0x25 + (int)(m - k_mark) : 0; }
     return t && prg && n > 0x21000u + 0x400u ? prg + 0x21000u + (unsigned)t * 16u : NULL;
 }
+/* s in the language in use (mm6_lang.c), n letters of it; the voicing marks of the Japanese ones in the lines above */
 static void letters(const char *s, int n, int x, int y, uint8_t color, int outline)
 {
     const uint8_t black[4] = {0x0F, 0x0F, 0x0F, 0x0F}, pal[4] = {0x0F, color, color, color};
-    for (int pass = outline ? 0 : 1; pass < 2; ++pass)
-        for (int i = 0; s[i] && i < n; ++i) {
-            const uint8_t *g = glyph(s[i]);
-            if (!g) continue;
-            if (pass) tile(g, x + 8 * i, y, 0, pal, 0);
-            else for (int d = 0; d < 9; ++d) if (d != 4) tile(g, x + 8 * i + d % 3 - 1, y + d / 3 - 1, 0, black, 0);
+    for (int pass = outline ? 0 : 1; pass < 2; ++pass) {
+        const char *p = s;
+        for (int i = 0; i < n; ++i) {
+            uint8_t dots[2][16] = {{0}};
+            const int c = mm6_lang_dots(&p, dots[0], dots[1]);
+            if (!c) break;
+            for (int k = 0; k < 2; ++k) {
+                const uint8_t *g = c < 128 ? k ? NULL : glyph((char)c) : dots[k];
+                const int up = y - 8 * k + (k ? 1 : 0);
+                if (!g) continue;
+                if (pass) tile(g, x + 8 * i, up, 0, pal, 0);
+                else for (int d = 0; d < 9; ++d) if (d != 4) tile(g, x + 8 * i + d % 3 - 1, up + d / 3 - 1, 0, black, 0);
+            }
         }
+    }
 }
-static void centred(const char *s, int y, uint8_t color, int outline) { letters(s, 99, 128 - 4 * (int)strlen(s), y, color, outline); }
+static int half(const char *s) { return 4 * mm6_lang_cells(s, 0); }  /* (its width) */
+static void centred(const char *s, int y, uint8_t color, int outline) { s = mm6_tr(s); letters(s, 99, 128 - half(s), y, color, outline); }
 /* a line that fades in at t0 and out before t1 */
 static void line(const char *s, int y, int t, int t0, int t1)
 {
@@ -317,7 +328,7 @@ static void scene_b(int u)
     if (lid < LID) { figure(RF_WILY4, 0, 128, y, 0); figure(RF_DOME4, 0, 128, y + lid, 0); }
     else figure(RF_SAUCER4, 0, 128, y, 0);
     for (int i = 0; i < 4; ++i)
-        if (u >= k_say[i].at && u < k_say[i].until) letters(k_say[i].s, (u - k_say[i].at) / TYPE + 1, 128 - 4 * (int)strlen(k_say[i].s), 176, 0x30, 1);
+        if (u >= k_say[i].at && u < k_say[i].until) letters(mm6_tr(k_say[i].s), (u - k_say[i].at) / TYPE + 1, 128 - half(mm6_tr(k_say[i].s)), 176, 0x30, 1);
 }
 
 /* ---- C: the hall ----------------------------------------------------------------------------------------------------- */
@@ -384,7 +395,7 @@ static void scene_d(int n, int b)
         for (int e = 0; e < 4; ++e) { SOLID = 0x0F; master(g->game, g->from + i, b - 12, x + (e == 0) - (e == 1), y + (e == 2) - (e == 3)); }
         SOLID = -1;
         master(g->game, g->from + i, b - 12, x, y);
-        letters(g->name[i], 9, x - 4 * (int)strlen(g->name[i]), y + 6, 0x30, 1);
+        letters(mm6_robot(g->name[i]), 9, x - half(mm6_robot(g->name[i])), y + 6, 0x30, 1);
     }
     centred(g->title, 16, g->light, 0);
     centred(g->line, 216, 0x30, 0);
@@ -436,7 +447,7 @@ static void scene_e(int b)
     }
     LV = fade;
     char s[32];
-    snprintf(s, sizeof s, "%d ROBOT MASTERS.", total);
+    snprintf(s, sizeof s, mm6_tr("%d ROBOT MASTERS."), total);
     line(s, 9, b, BAR, len - 12);
     line("ONE ARMY.", 21, b, 2 * BAR, len - 12);
 }
@@ -515,7 +526,7 @@ static void sounds(int t)
     const int u = t - T_B;
     for (int i = 0; i < 4; ++i) {
         const int c = u - k_say[i].at;
-        if (c >= 0 && c % (2 * TYPE) == 0 && c / TYPE < (int)strlen(k_say[i].s) && k_say[i].s[c / TYPE] != ' ') mm6_sound(0x27);
+        if (c >= 0 && c % (2 * TYPE) == 0 && mm6_lang_letter(mm6_tr(k_say[i].s), c / TYPE) > ' ') mm6_sound(0x27);
     }
     if (u == AWAY) (void)mm6_music_fx(4, 0x41);
     if (t >= T_C && t < T_D) {

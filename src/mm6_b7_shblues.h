@@ -13,10 +13,11 @@ static int sh_say7(int n)                                /* text n (1-4) of the 
     static const char *const talk[2][4][2] = SH_TALK7;
     uint8_t *m = ram7();
     const char *const *s = talk[R(O_XPAGE) == FTP7][n - 1];
-    const int all = (int)(strlen(s[0]) + strlen(s[1])), next = m[SH_NEXT];
+    const int all = all7(s, 2), next = m[SH_NEXT];
     m[SH_NEXT] = 0;
     if (mm6_bass_guest()) return 1;                      /* (Proto Man and Bass have no stories) */
     if (m[SH_TEXT] != n) { m[SH_TEXT] = (uint8_t)n; m[SH_CHARS] = m[SH_TT] = 0; return 0; }
+    show7(s, 2, m[SH_CHARS], 48, 20, 0x30, 0);
     if (m[SH_CHARS] < all) {
         int c = m[SH_CHARS];
         if (next & 2) c += 2; else if (++m[SH_TT] >= 5) { ++c; m[SH_TT] = 0; }
@@ -36,7 +37,7 @@ static int sh_step7(int who, unsigned t)
     const uint8_t *m = ram7();
     const int c = (who - 2) % SH_TALKN7, l = c / SH_TALKW7, at = (c % SH_TALKW7) * 2 - 2, n = m[SH_TEXT];
     (void)t;
-    if (!n || who < 2 || n > 4) return n != 0;
+    if (!n || who < 2 || n > 4 || own7(talk[who - 2 >= SH_TALKN7][n - 1], 2)) return n != 0;
     const int left = m[SH_CHARS] - (l ? (int)strlen(talk[who - 2 >= SH_TALKN7][n - 1][0]) : 0);
     return left <= at ? 1 : 2 * n + (left > at + 1);
 }

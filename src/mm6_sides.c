@@ -197,17 +197,18 @@ static void tips(const uint8_t *from_nt)
     }
 }
 /* lines from..to of a scene are one picture: 0 its edges are plain, 1 it goes on from its other edge, 2 mirrored, 3 the same but
- * soon lost in the dark (nobody is to stand there twice) */
+ * soon lost in the dark (nobody is to stand there twice). What ends before the outermost tiles is not cut: black goes on (a title's logo) */
 static int joint(int from, int to)
 {
-    int seam = 0, inside = 0, plain = 1;
+    int seam = 0, inside = 0, plain = 1, whole = 1;
     for (int y = from; y < to; ++y) {
         const uint32_t *p = s_line[y];
         plain &= s_plain[y] == 3;
+        whole &= p[0] == 0xFF000000u && p[255] == p[0] && same(p, 8) && same(p + 248, 8);
         seam += p[0] != p[255];
         inside += (p[0] != p[1]) + (p[254] != p[255]);
     }
-    return plain || words(from, to) ? 0 : figures(from) ? 3 : seam * 2 <= inside + 4 ? 1 : 2;
+    return plain || whole || words(from, to) ? 0 : figures(from) ? 3 : seam * 2 <= inside + 4 ? 1 : 2;
 }
 static uint32_t beside(const uint32_t *line, int x, int how, const int *per)
 {

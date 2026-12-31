@@ -21,6 +21,8 @@
  * faded out), MM3's ammo refill / reset_stage_state, and the stage select after: the screen is over after the 180
  * frames and MM6's demo follows on the backdrop (MM6's Mega Man where the big pose stood). The song ($35) is asked by
  * mm6_music.c (the look's song); the screen has no sound effects of its own. */
+#include "mm6_words.h"
+#include "mm6_lang.h"
 #include "mm6_scene3_int.h"
 #include "mm6_wget.h"
 #include <string.h>
@@ -103,10 +105,11 @@ static void ppu_table(unsigned x)
     W3(0x19, 0xFF);
 }
 /* a line of text into the PPU queue at y; returns the next y */
-static unsigned queue_text(unsigned y, unsigned addr, const char *s)
+static unsigned queue_text(unsigned y, unsigned addr, const char *s, const char *ja)
 {
     const size_t n = strlen(s);
     if (!n || y + 3 + n >= 0x7F) return y;
+    if (ja) mm6_words_watch_text((int)(addr & 0x3FF), s, T_SPACE, tile_of, ja, 0);
     W3(0x780 + y, addr >> 8); W3(0x781 + y, addr & 0xFF); W3(0x782 + y, n - 1);
     for (size_t k = 0; k < n; ++k) W3(0x783 + y + k, tile_of(s[k]));
     return y + 3 + (unsigned)n;
@@ -115,21 +118,21 @@ static unsigned queue_text(unsigned y, unsigned addr, const char *s)
 static void name_table(void)
 {
     const char *nm = wname() ? wname() : "";
-    const int st = mm3_stage(), len = (int)strlen(nm);
+    const int st = mm3_stage(), len = s_w.ja && mm6_lang_cells(s_w.ja, 0) > (int)strlen(nm) ? mm6_lang_cells(s_w.ja, 0) : (int)strlen(nm);
     int col;
     if (st >= 0 && ppu_entry(T_NAME + st, 0)) col = (int)(ppu_entry(T_NAME + st, 0) & 0x1F);   /* MM3's own column */
     else col = 12 - len / 2;
     if (col > 22 - len) col = 22 - len;                   /* clear of the big pose (column 22 on row 15) */
     if (col < 1) col = 1;
-    unsigned y = queue_text(0, 0x21E0u + (unsigned)col, nm);
+    unsigned y = queue_text(0, 0x21E0u + (unsigned)col, nm, s_w.ja);
     if (xname() && *xname()) {
         const unsigned a_and = ppu_entry(T_NAME, 1), a_item = ppu_entry(T_NAME, 2);   /* Needle's: $224A, $2288 */
-        y = queue_text(y, a_and ? a_and : 0x224A, "AND");
+        y = queue_text(y, a_and ? a_and : 0x224A, "AND", mm6_tr("AND"));
         const int xl = (int)strlen(xname());
         int xc = a_item ? (int)(a_item & 0x1F) : 8;
         if (xc > 24 - xl) xc = 24 - xl;                   /* clear of the pose's feet (column 24 on row 20) */
         if (xc < 1) xc = 1;
-        y = queue_text(y, ((a_item ? a_item : 0x2288u) & ~0x1Fu) + (unsigned)xc, xname());
+        y = queue_text(y, ((a_item ? a_item : 0x2288u) & ~0x1Fu) + (unsigned)xc, xname(), s_w.extra_ja);
     }
     W3(0x780 + y, 0xFF);
     W3(0x19, 0xFF);
@@ -197,6 +200,7 @@ void m3_wget_step(void)
         W3(0x22, mm3_stage() >= 0 ? mm3_stage() : 0);
         W3(0x10, 0);
         ppu_table(T_GOT);
+        if (s_w.ja) mm6_words_watch_text((int)(ppu_entry(T_GOT, 0) & 0x3FF), "YOU GOT", T_SPACE, tile_of, NULL, 0);
         M3_YIELD();
         name_table();
         for (int y = 5; y >= 0; --y) W3(0xE8 + y, b18(A_CHR + (unsigned)y));

@@ -86,13 +86,13 @@ enum { ROW = 21, FACE_W = 28, FACE_H = 18 };
 static void game_row(const EndlessRow *r, int x, int y, int here, int t)
 {
     const Look *k = &k_look[r->game];
-    char s[24];
+    char s[48];
     rect(x, y, x + 121, y + 20, here ? r->open ? k->dark : 0x00 : 0x0F);
     face(r->face, x + 1, y + 1, 2, r->game == 1 ? 4 : r->game == 10 ? 10 : 8, FACE_W, FACE_H, !r->open);
     if (here) frame(x, y, x + 121, y + 20, t >> 3 & 1 ? 0x30 : r->open ? k->light : 0x10);
     snprintf(s, sizeof s, "MEGA MAN %d", r->game);
     text(s, x + 32, y + 2, !r->open ? (here ? 0x30 : 0x00) : here ? 0x30 : k->light);
-    if (r->open) snprintf(s, sizeof s, "BEST %u", (unsigned)r->best); else snprintf(s, sizeof s, "LOCKED");
+    if (r->open) snprintf(s, sizeof s, mm6_tr("BEST %u"), (unsigned)r->best); else snprintf(s, sizeof s, "LOCKED");
     text(s, x + 32, y + 11, !r->open ? (here ? 0x10 : 0x00) : here ? 0x38 : 0x10);
 }
 /* the two inside the loop: opened from the middle when they change */
@@ -105,23 +105,23 @@ static void waiting(const EndlessPage *p)
 static void super_row(const EndlessRow *r, int y, int here, int t)
 {
     static const uint8_t gold[8] = {0x30, 0x38, 0x38, 0x28, 0x28, 0x27, 0x27, 0x17}, grey[8] = {0x10, 0x10, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00};
-    char s[24];
+    char s[48];
     rect(8, y, 248, y + 21, 0x0F);
     frame(8, y, 248, y + 21, here ? (t >> 3 & 1 ? 0x30 : r->open ? 0x28 : 0x10) : r->open ? 0x17 : 0x00);
     if (here) frame(9, y + 1, 247, y + 20, r->open ? 0x27 : 0x00);
-    letters("SUPER ENDLESS", 18, y + 7, 1, r->open ? gold : grey, 0);
-    if (r->open) snprintf(s, sizeof s, "BEST %u", (unsigned)r->best); else snprintf(s, sizeof s, "LOCKED");
-    text(s, 238 - 8 * (int)strlen(s), y + 7, r->open ? here ? 0x30 : 0x10 : 0x00);
+    letters(mm6_tr("SUPER ENDLESS"), 18, y + 7, 1, r->open ? gold : grey, 0);
+    if (r->open) snprintf(s, sizeof s, mm6_tr("BEST %u"), (unsigned)r->best); else snprintf(s, sizeof s, "LOCKED");
+    text(s, 238 - wide(s), y + 7, r->open ? here ? 0x30 : 0x10 : 0x00);
 }
 void mm6_endless_art_page(uint32_t *out, int width, int origin, const EndlessPage *p)
 {
     static const uint8_t ice[8] = {0x30, 0x30, 0x31, 0x31, 0x21, 0x21, 0x11, 0x11};
-    char s[40];
+    char s[120];
     O = out; OW = width; OX = origin; LV = p->level;
     stars(p->t);
     waiting(p);
     loop(p);
-    letters("ENDLESS", 128 - 56, 7, 2, ice, 1);
+    letters(mm6_tr("ENDLESS"), 128 - wide("ENDLESS"), 7, 2, ice, 1);
     for (int side = 0; side < 2; ++side)                  /* the page turns */
         for (int r = 0; r < 7; ++r) {
             const int w = r < 4 ? r + 1 : 7 - r, x = side ? 200 + (p->t >> 4 & 1) : 55 - (p->t >> 4 & 1);
@@ -134,9 +134,9 @@ void mm6_endless_art_page(uint32_t *out, int width, int origin, const EndlessPag
     }
     const EndlessRow *r = &p->row[p->at];
     if (p->n < 1) return;
-    if (r->open && r->last >= 0) snprintf(s, sizeof s, "LAST RUN %d", (int)r->last);
-    else if (r->open) snprintf(s, sizeof s, r->game ? "ONE LIFE. HOW FAR?" : "EVERY GAME, ONE LIFE");
-    else if (r->game) snprintf(s, sizeof s, "COMPLETE MEGA MAN %d FIRST", r->game);
-    else snprintf(s, sizeof s, "PLAY EVERY GAME'S: %d OF %d", r->done, r->of);
+    if (r->open && r->last >= 0) snprintf(s, sizeof s, mm6_tr("LAST RUN %d"), (int)r->last);
+    else if (r->open) snprintf(s, sizeof s, "%s", mm6_tr(r->game ? "ONE LIFE. HOW FAR?" : "EVERY GAME, ONE LIFE"));
+    else if (r->game) snprintf(s, sizeof s, mm6_tr("COMPLETE MEGA MAN %d FIRST"), r->game);
+    else snprintf(s, sizeof s, mm6_tr("PLAY EVERY GAME'S: %d OF %d"), r->done, r->of);
     centred(s, 128, 222, r->open ? 0x30 : 0x10);
 }

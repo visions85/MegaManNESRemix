@@ -74,6 +74,7 @@ void mm6_menu_theme_paint(uint32_t *out, int width, int origin)
             uint32_t *o = out + y * width + origin + col * 8;
             for (int x = 0; x < 8; ++x) {
                 const int v = (lo >> (7 - x) & 1) | (hi >> (7 - x) & 1) << 1, e = pal * 4 + v;
+                if (ink && y >= HINT_Y && y < HINT_Y + 8 && v && o[x] == was[pal * 4 + 1]) { o[x] = ink; continue; }   /* (mm6_words.c: Japanese, over the border's own tile) */
                 if (!v || o[x] != was[e]) continue;
                 if (what[e]) o[x] = is[e];
                 else if (ink && y >= HINT_Y && y < HINT_Y + 8) o[x] = ink;

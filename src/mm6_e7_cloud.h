@@ -583,7 +583,7 @@ static int cl_step7(int who, unsigned t)
     if (who < CL_WORDS7) return m[CL_SKY7] == CL_SNOWS7 ? 2 : m[CL_SEEN7 + ((who - 1) >> 3)] >> ((who - 1) & 7) & 1;
     const int text = m[CL_TEXT7], l = (who - CL_WORDS7) >> 4, at = ((who & 15) * 16 - CL_TALKX7) / 8;
     int n = m[CL_CHARS7];
-    if (!text) return 0;
+    if (!text || own7(talk[text - 1], 3)) return 0;
     for (int i = 0; i < l; ++i) n -= (int)strlen(talk[text - 1][i]);
     return n <= at ? 0 : 2 * text - (n == at + 1);
 }
@@ -633,6 +633,7 @@ static void cl_talk_tick7(int k, int p)
     cl_set7(CL_TT7, t);
     const int next = m[CL_NEXT7];
     m[CL_NEXT7] = 0;
+    if (m[CL_TEXT7]) show7(talk[m[CL_TEXT7] - 1], 3, m[CL_CHARS7], CL_TALKX7, 24, 0x30, 0);
     switch (m[CL_TALKS7]) {
     case CT_NONE7: {
         int stand = 1;
@@ -651,7 +652,7 @@ static void cl_talk_tick7(int k, int p)
     case CT_WAIT7: if (t >= 60) { m[CL_TEXT7] = 1; m[CL_CHARS7] = 0; mm6_crossover_switch_group(k, CL_SW_TALK7); cl_talk_go7(CT_TEXT7); } break;
     case CT_TEXT7: {
         const char *const *s = talk[m[CL_TEXT7] - 1];
-        const int all = (int)(strlen(s[0]) + strlen(s[1]) + strlen(s[2]));
+        const int all = all7(s, 3);
         if (next) m[CL_CHARS7] = (uint8_t)(m[CL_CHARS7] + 10); else if (t % 5 == 0) ++m[CL_CHARS7];
         if (m[CL_CHARS7] >= all) { m[CL_CHARS7] = (uint8_t)all; cl_talk_go7(CT_READ7); }
         break;

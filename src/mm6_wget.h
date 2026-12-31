@@ -18,6 +18,7 @@ typedef struct {
                                            adaptors and Beat parts */
     int game;                           /* the weapon's game: 1-7, 9, 10 */
     const char *name, *extra_name;      /* full names, A-Z, digits, space, '-' and '.' */
+    const char *ja, *extra_ja;          /* .. in Japanese; NULL in the other languages */
     uint8_t light, dark;                /* Mega Man's two body colours with the weapon (sprite palette 0, 2 and 3) */
     uint8_t extra_light, extra_dark;
     unsigned char own_light, own_dark;  /* his two colours, when proto is set */

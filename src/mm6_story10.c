@@ -21,6 +21,13 @@ static const uint16_t k_time[40] = {   /* $802E8848: how long each page stays */
     300, 90, 300, 90, 150, 150, 90, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 150,
     90, 300, 300, 300, 300, 90, 90, 300, 150, 150, 90, 150, 300, 150, 90, 150, 90, 150, 300, 0};
 
+/* [JA] the Japanese text says it in fewer pages: 30. Their places in the scenes come from what they say, their times from the English page's that says it */
+static const uint8_t k_pages_ja[11] = {0, 2, 4, 2, 7, 1, 2, 1, 6, 3, 1};
+static const uint16_t k_time_ja[40] = {300, 90, 300, 90, 150, 150, 90, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 150, 300, 150, 300, 90, 240, 150, 300};
+static int ja(void) { return mm6_s9_has_ja(F10_STXT); }
+static uint16_t time_of(int page) { return (ja() ? k_time_ja : k_time)[page]; }
+static int at_page(const Sty10 *y, int english, int japanese) { return y->next == (ja() ? japanese : english); }
+
 /* ---- the colour scripts: slot 0 the text or the city, 1 and 2 the picture's */
 static void slot(Sty10 *y, int i, int list, int script)
 {
@@ -57,15 +64,15 @@ static void first_page(Sty10 *y, int script, int timer)              /* a state'
 {
     y->page = (uint8_t)(y->next + 1);
     text(y, script);
-    y->left = (uint8_t)(k_pages[y->st] - 1);
+    y->left = (uint8_t)((ja() ? k_pages_ja : k_pages)[y->st] - 1);
     ++y->next;
-    y->timer = (uint16_t)(timer ? timer : k_time[y->next]);          /* (MM10 reads the next page's time here) */
+    y->timer = (uint16_t)(timer ? timer : time_of(y->next));          /* (MM10 reads the next page's time here) */
 }
 static void next_page(Sty10 *y)                                      /* $80030F58 */
 {
     y->page = (uint8_t)(y->next + 1);
     text(y, y->st == 1 || y->st == 4 ? IN : POP);
-    y->timer = k_time[y->next++];
+    y->timer = time_of(y->next++);
     --y->left; --y->sub;
 }
 static void go(Sty10 *y, int st) { y->st = (uint8_t)st; y->sub = 0; }
@@ -91,7 +98,7 @@ static int more(Sty10 *y)                                            /* $8003119
     if (!held_page(y)) return 0;
     y->slot[0].on = 0;
     if (!y->left) return 1;
-    if (y->next == 0x23) { pose(&y->a[Y10_PROTO], 6, N_); mm6_s10_song(SONG_PROTO); }
+    if (at_page(y, 0x23, 27)) { pose(&y->a[Y10_PROTO], 6, N_); mm6_s10_song(SONG_PROTO); }
     next_page(y);
     return 0;
 }
@@ -207,7 +214,7 @@ static int run(Sty10 *y)
             first_page(y, IN, 0); y->sub = 2; break;
         case 2:
             if (!tick(y, 0)) break;
-            if (y->next == 0x12 && y->boom < 2) {
+            if (at_page(y, 0x12, 16) && y->boom < 2) {
                 if (y->tb) { --y->tb; if (y->timer) --y->timer; break; }
                 mm6_music10_fade_frames(60);
                 y->boom = 2;
@@ -222,8 +229,8 @@ static int run(Sty10 *y)
             if (!tick(y, 0) || !held_page(y)) break;
             y->slot[0].on = 0;
             if (y->left) {
-                if (y->next == 0xB) slot(y, 1, 0, 1);
-                else if (y->next == 0x11) { slot(y, 2, 0, 2); y->tb = 0x28; mm6_music10_fade_frames(60); y->sub = 5; break; }
+                if (at_page(y, 0xB, 10)) slot(y, 1, 0, 1);
+                else if (at_page(y, 0x11, 15)) { slot(y, 2, 0, 2); y->tb = 0x28; mm6_music10_fade_frames(60); y->sub = 5; break; }
                 next_page(y); --y->sub;
                 break;
             }
@@ -251,7 +258,7 @@ static int run(Sty10 *y)
             y->sub = 2; continue;
         case 2:
             if (!fade_in(y) || !tick(y, 0)) return 0;
-            y->timer = k_time[y->next]; y->sub = 3; return 0;
+            y->timer = time_of(y->next); y->sub = 3; return 0;
         case 3:
             if (!held_page(y)) return 0;
             walk(y, Y10_MEGA, 1, 0x60, 0x160); y->sub = 4; return 0;
@@ -306,7 +313,7 @@ static int run(Sty10 *y)
         case 2:
             (void)tick(y, 1);
             if (y->tb) { --y->tb; return 0; }
-            first_page(y, POP, k_time[y->next]); y->sub = 3; return 0;
+            first_page(y, POP, time_of(y->next)); y->sub = 3; return 0;
         case 3: (void)tick(y, 1); if (!tick(y, 0) || !waited(y)) return 0; y->sub = 4; continue;
         default:
             (void)tick(y, 1);
@@ -329,7 +336,7 @@ static int run(Sty10 *y)
         case 5:
             if (!stands(y, Y10_PROTO)) return 0;
             pose(&a[Y10_PROTO], 5, N_); pose(&a[Y10_MEGA], 0, N_); y->timer = 40; y->sub = 6; return 0;
-        case 6: if (!waited(y)) return 0; first_page(y, POP, k_time[y->next]); y->sub = 7; return 0;
+        case 6: if (!waited(y)) return 0; first_page(y, POP, time_of(y->next)); y->sub = 7; return 0;
         case 7: if (!tick(y, 0) || !held_page(y)) return 0; text(y, POP_OUT); y->timer = 60; y->sub = 8; continue;
         case 8: if (!more(y)) return 0; y->sub = 9; continue;
         default: if (!fade_out(y)) return 0; leave(y); go(y, 10); continue;

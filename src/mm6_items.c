@@ -7,6 +7,7 @@
 #include "mm6_bass.h"
 #include "mm6_char.h"
 #include "mm6_coop.h"
+#include "mm6_lang.h"
 #include "mm6_shop.h"
 #include "cyc_mod.h"
 #include <string.h>
@@ -33,14 +34,15 @@ const char *mm6_items_name(int i)
     if (flag_of(i) == MM6_SHOP_JUMP) return "D.JUMP";
     return k[i];
 }
-void mm6_items_line(int i, uint8_t t[8])
+static uint8_t font(char c) { return c >= 'A' && c <= 'Z' ? (uint8_t)(0x20 + c - 'A') : c >= '0' && c <= '9' ? (uint8_t)(1 + c - '0') : 0; }
+void mm6_items_line(int i, Mm6Letter t[8])
 {
     const int f = flag_of(i);
     const char *s = f >= MM6_SHOP_N_EDDIE ? "HAVE" : mm6_shop_on(f) ? "ON" : "OFF";
     if (f == MM6_SHOP_HAIR) s = mm6_shop_blue() ? "BLUE" : mm6_shop_hair() ? "BROWN" : "HELMET";
     if (f == MM6_SHOP_N_GUARD && mm6_shop_guard_on()) s = "IN USE";
-    memset(t, 0, 8);
-    for (int q = 0; q < 8 && s[q]; ++q) t[q] = s[q] == ' ' ? 0 : (uint8_t)(0x20 + s[q] - 'A');
+    memset(t, 0, 8 * sizeof *t);
+    mm6_words_read(mm6_tr(s), t, 8, font);
     if (*s == 'H' && f >= MM6_SHOP_N_EDDIE) t[5] = (uint8_t)(1 + mm6_shop_count(f));
     if (f == MM6_SHOP_CHARGER) {                             /* how full the next tank is: 28 units on four of MM6's bar tiles */
         int e = (mm6_shop_charge() * 16 + 27) / 28;

@@ -40,10 +40,10 @@ static int on_screen(void)
            ci[4 * 32 + 4] == 0x40 && ci[4 * 32 + 5] == 0x41 && ci[4 * 32 + 6] == 0x42;
 }
 /* a row of tiles in the cells' plain colours */
-static void tiles(uint32_t *out, int width, int x, int y, const uint8_t *t, int n)
+static void tiles(uint32_t *out, int width, int x, int y, const Mm6Letter *t, int n)
 {
     const uint16_t table = cyc_render_line_bg_table(y);
-    for (int i = 0; i < n; ++i) if (t[i]) cyc_render_tile(out, width, H, x + 8 * i, y, (uint16_t)(table + t[i] * 16), 0, 0, NULL, NULL);
+    for (int i = 0; i < n; ++i) if (t[i] > 255) mm6_words_dots(out, width, H, x + 8 * i, y, t[i], cyc_render_color(1)); else if (t[i]) cyc_render_tile(out, width, H, x + 8 * i, y, (uint16_t)(table + t[i] * 16), 0, 0, NULL, NULL);
 }
 int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
 {
@@ -78,7 +78,7 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
     const int pitch = (width - 2 * EDGE) / n, left = EDGE + (width - 2 * EDGE - pitch * n) / 2 + (pitch - CELL_W) / 2;
     for (int i = 0; i < n && s_first + i < m->to; ++i) {
         const int c = s_first + i, x = left + i * pitch, own = c - m->view;
-        uint8_t label[8];
+        Mm6Letter label[8];
         mm6_weapons_menu_label(m, c, i > 0, label);
         tiles(out, width, x + 24, ROW0, label, 8);
         if (own == 0 || own == 1) {
@@ -89,8 +89,8 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
         for (int r = 0; r < 5; ++r) {
             const Mm6MenuCell *cell = &m->cell[c][r];
             const int y = ROW0 + 8 + 16 * r;
-            tiles(out, width, x + 24, y, cell->name, 8);
             tiles(out, width, x + 24, y + 8, cell->line, 8);
+            tiles(out, width, x + 24, y, cell->name, 8);
             for (int q = 0; q < 256; ++q) if (cell->icon[q]) out[(y + (q >> 4)) * width + x + (q & 15)] = cyc_render_color(cell->icon[q]);
             mm6_wheel_mark(out, width, x, y, m->entry[c][r]);
         }

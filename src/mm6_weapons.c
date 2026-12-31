@@ -35,6 +35,7 @@
  *   overrides of their id-E table entries, installed with the crossover). */
 #include "cyc_render.h"
 #include "mm6_sellook.h"
+#include "mm6_lang.h"
 #include "mm6_cheats.h"
 #include "mm6_wname.h"
 #include "mm6_adapt.h"
@@ -1322,7 +1323,7 @@ static int on_stage_entry(uint16_t addr)
     f_mask = f_owner = f_proxy = f_new = f_held = 0; memset(f_bank, 0, sizeof f_bank);   /* [B1b] */
     return keep;                                                 /* keep: RTS, MM6's own refill skipped too */
 }
-const char *mm6_weapons_name(int k)
+const char *mm6_weapons_name(int k)                              /* always English: it goes into the cartridge too, which is the same online (mm6_names where it is shown) */
 {
     if (k < 1 || k > WPN_COUNT || !src_of(k)) return NULL;
     return k == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[k - 1].name;   /* [BASS] as in the pause menu */
@@ -1418,7 +1419,8 @@ static void poke_icon(int k, int cell)
             cyc_mod_chr_poke(a, lo); cyc_mod_chr_poke((uint16_t)(a + 8), hi);
         }
 }
-static void put(int row, int col, const uint8_t *t, int n) { cyc_mod_ciram_upload((size_t)(row * 32 + col), t, (size_t)n); }
+static void put(int row, int col, const uint8_t *t, int n) { cyc_mod_ciram_upload((size_t)(row * 32 + col), t, (size_t)n); mm6_words_wipe(row * 32 + col, n); }
+static void put_words(int row, int col, const Mm6Letter *t, int n) { mm6_words_write(row * 32 + col, t, n, 0, 1); }
 
 /* [VIEWS] (user, 2026-12-22) The strip has an items side, turned two columns at a time, left of the weapons:
  *   the shop's things (mm6_items.c, two columns) | Rush, MM4's and MM2's items || the weapons.
@@ -1497,23 +1499,22 @@ static int ent_owned(int e) { return e == NAT(0) || (e && ent_energy(e) != 0x80)
 static int mm6_view(void) { return s_colid[s_view] == COL_MM6 && s_colid[s_view + 1] == COL_MM6 + 1; }
 static const char *ent_name(int e)
 {
-    if (e >= SHOP(0)) return mm6_items_name(e - SHOP(0));
-    return IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name;
+    if (e >= SHOP(0)) return mm6_tr(mm6_items_name(e - SHOP(0)));
+    return mm6_tr(IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name);
 }
 
 /* the tiles of strip column at's entry e, energy en: its name and the line under it (bar or the shop's text); 0: not his */
-static int cell_tiles(int at, int e, int en, uint8_t name[8], uint8_t line[8])
+static int cell_tiles(int at, int e, int en, Mm6Letter name[8], Mm6Letter line[8])
 {
     const int owned = e && e != NONE && en != 0x80;
-    memset(name, 0, 8); memset(line, 0, 8);
+    memset(name, 0, 8 * sizeof *name); memset(line, 0, 8 * sizeof *line);
     if (owned) {
-        const char *nm = ent_name(e);
-        for (int q = 0; q < 8 && nm[q]; ++q) name[q] = font(nm[q]);
+        mm6_words_read(ent_name(e), name, 8, font);
         if (e >= SHOP(0)) { mm6_items_line(e - SHOP(0), line); return 1; }
         int n = e == NAT(0) ? 0x1B : en, b = 0;          /* 38:9A2A */
         if (n < 0x80) {
             for (int q = 0; q < n >> 2; ++q) line[b++] = 0x0F;
-            line[b++] = (uint8_t)(0x0C + (n & 3));
+            line[b++] = 0x0Cu + (n & 3);
         }
         while (b < 7) line[b++] = 0x0B;
     } else if (e == NONE || (e && s_mode == V_GAME) || e >= SHOP(0) || (e && at < s_main)) {   /* not his yet */
@@ -1526,15 +1527,16 @@ static void draw_cell(int i)
 {
     int c = i / 5, r = i % 5, row = 10 + 2 * r;
     int e = cell_entry(i);
-    uint8_t icon[4] = {0}, name[8], line[8];
+    uint8_t icon[4] = {0};
+    Mm6Letter name[8], line[8];
     if (cell_tiles(s_view + c, e, R(0x0688 + i), name, line)) {
         if (IS_NAT(e)) memcpy(icon, k_page1_icon[e - NAT(0)], 4);
         else for (int q = 0; q < 4; ++q) icon[q] = (uint8_t)(ICON_TILE + 4 * i + q);
     }
     int ic = c ? 18 : 4, tc = c ? 21 : 7;
     put(row, ic, icon, 2); put(row + 1, ic, icon + 2, 2);
-    put(row, tc, name, 8);
-    put(row + 1, tc, line, 8);
+    put_words(row, tc, name, 8);
+    put_words(row + 1, tc, line, 8);
 }
 /* what a weapon does, for the view by kind; of the items side's and a kind's columns, only the first is named */
 enum { K_SHOT, K_SPREAD, K_HOMING, K_BOUNCE, K_RETURN, K_GROUND, K_BOMB, K_SHIELD, K_CLOSE, K_SCREEN, K_TOOL, KINDS };
@@ -1555,33 +1557,46 @@ static int kind_of_entry(int e)
         K_BOMB, K_BOUNCE, K_SPREAD, K_CLOSE, K_SPREAD, K_SHIELD, K_GROUND, K_BOUNCE};               /* [MM7]: 69-76 */
     return IS_NAT(e) ? nat[e - NAT(0)] : k[e];
 }
+static uint8_t sign(char c) { return c == '-' ? DASH : c == '<' ? TO_LEFT : c == '>' ? TO_RIGHT : font(c); }
 static void text(int row, int col, const char *s, int n)
 {
-    uint8_t t[32] = {0};
-    for (int q = 0; q < n && s[q]; ++q) t[q] = s[q] == '-' ? DASH : s[q] == '<' ? TO_LEFT : s[q] == '>' ? TO_RIGHT : font(s[q]);
-    put(row, col, t, n);
+    Mm6Letter t[32] = {0};
+    mm6_words_read(mm6_tr(s), t, n, sign);
+    put_words(row, col, t, n);
 }
 static int first_of(int at) { return s_strip[at][0]; }
 static int last_of(int at) { int z = s_strip[at][0]; for (int r = 0; r < 5; ++r) if (s_strip[at][r]) z = s_strip[at][r]; return z; }
 /* over a column: its game, letters (first and last entry) or kind; a game's second column, or a kind's, only when the one before
  * it (id0 -1: not shown) does not say it */
-static void label(int id, int e, int z, int mode, int id0, int e0, uint8_t t[8])
+static void label(int id, int e, int z, int mode, int id0, int e0, Mm6Letter t[8])
 {
-    char nm[9] = "";
+    char nm[24] = "";
     if (id >= COL_SHOP && id < 255) snprintf(nm, sizeof nm, "%s", id == COL_SHOP ? "GEAR" : "ITEMS");
     else if (id < NCOLS) snprintf(nm, sizeof nm, "%s", id == COL_ITEMS ? "TOOLS" : id0 >= 0 && id % 2 ? "" : id / 2 == 6 && mm6_bass_treble() ? "TREBLE" : k_col_name[id / 2]);
     else if (e && mode == V_KIND) { if (id0 < 0 || kind_of_entry(e0) != kind_of_entry(e)) snprintf(nm, sizeof nm, "%s", k_kind_name[kind_of_entry(e)]); }
-    else if (e) snprintf(nm, sizeof nm, "%c-%c", *ent_name(e), *ent_name(z));
-    memset(t, 0, 8);
-    for (int q = 0; q < 8 && nm[q]; ++q) t[q] = nm[q] == '-' ? DASH : font(nm[q]);
+    memset(t, 0, 8 * sizeof *t);
+    if (id >= NCOLS && (id < COL_SHOP || id == 255) && e && mode != V_KIND) {      /* the first letters of its first and last */
+        mm6_words_read(ent_name(e), t, 1, font); t[1] = DASH; mm6_words_read(ent_name(z), t + 2, 1, font);
+        return;
+    }
+    mm6_words_read(mm6_tr_in(mode == V_KIND ? "KIND" : "MENU", nm), t, 8, sign);
 }
 static uint8_t s_fill;                                   /* [W-TANK] the cursor chooses the weapon a W-tank fills (issue 132) */
 NES_MOD_CONSTRUCTOR(keep_weapons_fill) { MM6_KEEP("weapons.fill", s_fill); }
 /* row 28, the border under the boxes: what SELECT does (what to do, while a W-tank waits for its weapon), white on the border's own colour, a tile to each letter */
+static uint8_t border(char c) { (void)c; return 0x10; }
 static void draw_hint(void)
 {
     enum { ROW = 28, COL = 9, N = 15, TILE = 0x80, BORDER = 0x10 };
-    const char *const k = s_fill ? "CHOOSE A WEAPON" : "SELECT: OPTIONS";
+    const char *const k = s_fill ? "CHOOSE A WEAPON" : "SELECT: OPTIONS", *const ja = mm6_tr(k);
+    if (ja[0] & 0x80) {
+        Mm6Letter w[N];
+        for (int i = 0; i < N; ++i) w[i] = BORDER;
+        const int cells = mm6_lang_cells(ja, 0);
+        mm6_words_read(ja, w + (cells < N ? (N - cells) / 2 : 0), N, border);
+        mm6_words_write(ROW * 32 + COL, w, N, BORDER, 1);
+        return;
+    }
     static const uint8_t colon[8] = {0, 0x18, 0x18, 0, 0x18, 0x18, 0, 0};
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
@@ -1636,10 +1651,10 @@ static void draw_labels(void)
     static const uint8_t glyph[3][8] = {{0, 0, 0, 0x3C, 0, 0, 0, 0}, {0x04, 0x0C, 0x1C, 0x3C, 0x1C, 0x0C, 0x04, 0}, {0x20, 0x30, 0x38, 0x3C, 0x38, 0x30, 0x20, 0}};
     for (int g = 0; g < 3; ++g) for (int y = 0; y < 8; ++y) { cyc_mod_chr_poke((uint16_t)((DASH + g) * 16 + y), glyph[g][y]); cyc_mod_chr_poke((uint16_t)((DASH + g) * 16 + 8 + y), 0); }
     for (int c = 0; c < 2; ++c) {
-        uint8_t t[8];
+        Mm6Letter t[8];
         const int at = s_view + c, e = first_of(at);
         label(s_colid[at], e, last_of(at), s_mode, c ? s_colid[at - 1] : -1, c ? first_of(at - 1) : 0, t);
-        put(9, c ? 21 : 7, t, 8);
+        put_words(9, c ? 21 : 7, t, 8);
     }
     const int side = s_view < s_main;
     text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8);
@@ -1843,7 +1858,7 @@ int mm6_weapons_menu_strip(Mm6MenuStrip *m)
     }
     return 1;
 }
-void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8])
+void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, Mm6Letter t[8])
 {
     label(m->id[c], m->first[c], m->last[c], m->mode, prev ? m->id[c - 1] : -1, prev ? m->first[c - 1] : 0, t);
 }

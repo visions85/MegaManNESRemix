@@ -10,6 +10,7 @@
  *
  * The remix's changes: any weapon's name, its last word on the second line; one of MM7's own has its picture's colours, another its two NES
  * colours on him; Proto Man's colours before the flash; only he flashes, not the whole screen, and at half the speed; a second thing won below. */
+#include "mm6_lang.h"
 #include "mm6_wget.h"
 #include "mm6_music7.h"
 #include "mm6_rm7fc.h"
@@ -45,6 +46,12 @@ static void word(const char *s, int len, int x, int y)
         for (int j = 0; g >= 0 && j < 64; ++j) if (f[(g / 16 * 8 + j / 8) * w + g % 16 * 8 + j % 8] == 48) s_dot[TOP + y + j / 8][x + i * 8 + j % 8] = 3;
     }
 }
+static void japanese(const char *s, int x, int y)         /* mm6_lang.c's letters, the dots above */
+{
+    uint8_t g[16];
+    for (; mm6_lang_dots(&s, g + 8, g) && x < 248; x += 8)
+        for (int j = 0; j < 128; ++j) if (g[j / 8] >> (7 - j % 8) & 1) s_dot[TOP + y - 8 + j / 8][x + j % 8] = 3;
+}
 static void name(const char *s, int y)                   /* its last word on a line of its own, as far in as there */
 {
     const char *cut = strrchr(s, ' ');
@@ -61,9 +68,11 @@ static void picture(int t)
     for (int j = 0; f && j < 224; ++j)
         for (int i = x; i < 256; ++i) { const uint8_t c = f[j * 256 + i - x]; s_dot[TOP + j][i] = c == 0 ? 1 : c == 16 ? 2 : c == 48 ? 3 : 0; }
     if (t >= T_NAME) {
-        word("YOU GET", 7, 16, 54);
-        name(s_w.name ? s_w.name : "", 70);
-        if (s_w.extra_name) { word("AND", 3, 16, 98); name(s_w.extra_name, 114); }
+        if (s_w.ja) {
+            japanese(s_w.ja, 16, 58); if (s_w.extra_ja) { japanese(mm6_tr("AND"), 16, 74); japanese(s_w.extra_ja, 16, 90); }
+            japanese(mm6_tr_in("MM7", "YOU GOT"), 16, s_w.extra_ja ? 106 : 74);
+        } else { word("YOU GET", 7, 16, 54); name(s_w.name ? s_w.name : "", 70); }
+        if (s_w.extra_name && !s_w.ja) { word("AND", 3, 16, 98); name(s_w.extra_name, 114); }
     }
     memset(s_chr, 0, sizeof s_chr);
     memset(s_nt, 0, sizeof s_nt);

@@ -1,6 +1,7 @@
 /* Mega Man 2's, 3's, 4's, 5's and 1's weapons on more pages of MM6's weapon menu (mm6_weapons.c). */
 #ifndef MM6_WEAPONS_H
 #define MM6_WEAPONS_H
+#include "mm6_words.h"
 #include <stdint.h>
 int mm6_weapons_build(uint8_t *img, const uint8_t *mm2_prg, const uint8_t *mm3_rom);
 int mm6_weapons_aliases(void);
@@ -203,11 +204,11 @@ void mm6_weapons_menu_pane(int which);        /* the next SELECT press is L (1: 
 int mm6_weapons_menu_view(int set);           /* the order SELECT chose (0-2; -1 only asks) */
 /* [WIDE] the open menu's strip, for the widescreen picture (mm6_menu_wide.c): tiles of the menu's BG table, icon colours 0-3 */
 enum { MM6_MENU_COLS = 40 };
-typedef struct { uint8_t name[8], line[8], icon[256]; } Mm6MenuCell;
+typedef struct { Mm6Letter name[8], line[8]; uint8_t icon[256]; } Mm6MenuCell;
 typedef struct { uint8_t from, to, view;                 /* this side's columns, the first of the two the game shows */
                  uint8_t mode, main; uint8_t id[MM6_MENU_COLS], first[MM6_MENU_COLS], last[MM6_MENU_COLS]; uint8_t entry[MM6_MENU_COLS][5];   /* his weapons */ Mm6MenuCell cell[MM6_MENU_COLS][5]; } Mm6MenuStrip;
 int mm6_weapons_menu_strip(Mm6MenuStrip *m);              /* 0 (and m as it was): not open */
-void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, uint8_t t[8]);   /* over column c; prev: the column before it shows too */
+void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, Mm6Letter t[8]);   /* over column c; prev: the column before it shows too */
 int mm6_weapons_menu_open(void);          /* the pause menu is open */
 int mm6_weapons_menu_scene(void);         /* ... and gone for the screen where Rush joins him */
 int mm6_weapons_menu_slid(int y);         /* the menu, on its way out there: px to the left on line y (0: at its place, 256: gone) */

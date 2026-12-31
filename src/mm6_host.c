@@ -1,5 +1,7 @@
 /* Native MM6 equipment, palette and CHR-RAM descriptors remain authoritative. */
+#include "mm6_words.h"
 #include "mm6_adapt.h"
+#include "mm6_lang.h"
 #include "mm6_jukebox.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
@@ -395,7 +397,7 @@ void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
     (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_view_overlay_wheel(mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
     if(!s_held)mm6_crossover_frame(cyc_ring_frame);            /* (the stages' own clocks: colours, appearing blocks, layers) */
-    mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_stats_frame();mm6_save_room_frame();
+    mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_words_frame();mm6_stats_frame();mm6_save_room_frame();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
     if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"boss\":%d,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
         cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x642)?R(0x3ed):-1,R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
@@ -625,6 +627,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--mm9-dir",true,"DIR: unpacked Mega Man 9 (WiiWare) files with the DLC, in any folders inside DIR; needed to play"},
         {"--mm10-dir",true,"DIR: unpacked Mega Man 10 (WiiWare) files, as --mm9-dir; needed to play"},
         {"--mm-rom-dir",true,"DIR: find the Mega Man 1-6 (USA) ROMs in DIR by their contents (default: roms beside the program)"},
+        {"--rockman-dir",true,"DIR: the Japanese Mega Man 1-6 ROMs, for the Japanese texts and names; optional (default: rockman beside the program, and the folder of the USA ones)"},
         {"--progress-file",true,"FILE: crossover progress save (headless runs save only with this)"},
         {"--mm2-dump",true,"FILE: QA, write the patched PRG (holds ROM data; keep local)"},
         {"--mm2-checkpoint",true,"FRAME:PAGE: QA, respawn page after the next death"},
