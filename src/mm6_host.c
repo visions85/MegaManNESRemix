@@ -589,7 +589,7 @@ static void save_settings(void *ctx,FILE *f) { mm6_files_save_settings(ctx,f); m
 const CycHostExtras *cyc_host_extras(void) {
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
             "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
-        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
+        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
     static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, L + R is the Mega Buster, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},
@@ -619,7 +619,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
         {"--mm6-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"}};
-    static const CycHostExtras extras={.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=mm6_files_find,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
+    static const CycHostExtras extras={.state_name="mega-man-nes-remix",.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=mm6_files_find,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,.post_bug_report=mm6_bug_post,

@@ -23,7 +23,8 @@
  *     gets A/B/X/Y in the usual colours and LB/RB/LT/RT. Glyph tiles live in the sprite table at
  *     $1C00-$1FFF and use all four sprite palettes ($0370-$037F); both are copied and put back.
  *   WEAPON WHEEL: the keys of the eight favorites, the favorite tool and the Mega Buster in hand (mm6_wheel.c). The
- *     right stick's directions are the favorites' whatever is set here.
+ *     right stick's directions are the favorites' whatever is set here, unless RIGHT STICK is off (issue 111).
+ *   SHORTCUTS: what opens or does which part of the program, only to read: they are changed in the launcher (issue 111).
  *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
  *     slot (mm6_save.c's mm6_save_cheat_players).
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
@@ -82,9 +83,11 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CTRL_PLAYER 200    /* Row.video: CONTROLS rows (fallback = the cyc_mod_input action) */
 #define CTRL_BUTTON 201
 #define CTRL_RESET 202
+#define SHORTCUT 120       /* SHORTCUTS: only shown (fallback = the CycShortcut) */
 #define THEME 102          /* Row.video: the pause menu's colour, MM6's or his (mm6_menu_theme.c) */
 #define THEME_RGB 103      /* .. its red, green, blue (fallback = which): 0-255 */
 #define CHEAT_PLAYERS 104  /* CHEATS: Proto Man and Bass without the shop (mm6_save.c) */
+#define WHEEL_STICK 105    /* WEAPON WHEEL: the right stick's directions (the engine's setting, config.ini) */
 #define IS_MENU(r) ((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS)   /* the remix's own settings */
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
@@ -92,8 +95,8 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CREDITS_PAGE 113   /* CREDITS: its page */
 #define IS_STATS(r) ((r)->video >= STATS_VIEW && (r)->video <= CREDITS_PAGE)   /* (rows that turn a list: s_stats) */
 #define IS_CTRL(r) ((r)->video >= CTRL_PLAYER)
-enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_WHEEL, PAGE_CREDITS, PAGES };   /* (savestates hold these) */
-static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_WHEEL, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_CREDITS};
+enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_WHEEL, PAGE_CREDITS, PAGE_SHORTCUTS, PAGES };   /* (savestates hold these) */
+static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_WHEEL, PAGE_SHORTCUTS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_CREDITS};
 #define IS_BUTTONS_PAGE(p) ((p) == PAGE_CONTROLS || (p) == PAGE_WHEEL)
 #define COOP "mega-man-6-usa.coop"
 
@@ -116,6 +119,8 @@ typedef struct {
 #define H PAGE_CHEATS,
 #define F PAGE_WHEEL, 
 #define D PAGE_CREDITS,
+#define K PAGE_SHORTCUTS,
+#define SHORT(label, shortcut) {K label, 0, SHORTCUT, NULL, NULL, NULL, 0, shortcut, {0}, {0}}
 #define BUTTON(label, action) {C label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 #define FAVORITE(label, action) {F label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 
@@ -159,10 +164,14 @@ static const Row k_rows[] = {
     {T "PAGE", 0, STATS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
     {T "SAVE SLOT", 0, STATS_SLOT, NULL, NULL, NULL, MM6_SAVE_SLOTS, 0, {0}, {"1", "2", "3"}},
     {F "PLAYER", 0, CTRL_PLAYER, NULL, NULL, NULL, 2, 0, {0}, {"1", "2"}},      /* the weapon wheel (mm6_wheel.c) */
+    {F "RIGHT STICK", 0, WHEEL_STICK, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     FAVORITE("UP", 13), FAVORITE("UP RIGHT", 14), FAVORITE("RIGHT", 15), FAVORITE("DOWN RIGHT", 16), FAVORITE("DOWN", 17),
     FAVORITE("DOWN LEFT", 18), FAVORITE("LEFT", 19), FAVORITE("UP LEFT", 20), FAVORITE("TOOL", 21), FAVORITE("BUSTER", 22),
     {H "ALL CHARACTERS", 0, CHEAT_PLAYERS, NULL, NULL, NULL, 2, 0, {0}, {"OFF", "ON"}},
     {D "PAGE", 0, CREDITS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
+    SHORT("QUICK SAVE", CYC_SC_QUICK_SAVE), SHORT("QUICK LOAD", CYC_SC_QUICK_LOAD), SHORT("SAVE STATES", CYC_SC_STATE_MENU),
+    SHORT("REWIND", CYC_SC_REWIND), SHORT("FAST FWD", CYC_SC_FAST_FORWARD), SHORT("SETTINGS", CYC_SC_MENU),
+    SHORT("REPORT BUG", CYC_SC_BUG_REPORT), SHORT("SCREENSHOT", CYC_SC_SCREENSHOT), SHORT("FULLSCREEN", CYC_SC_FULLSCREEN),
 };
 #undef G
 #undef V
@@ -172,18 +181,21 @@ static const Row k_rows[] = {
 #undef H
 #undef F
 #undef D
+#undef K
+#undef SHORT
 #undef BUTTON
 #undef FAVORITE
 #define OPTION_ROWS ((int)(sizeof k_rows / sizeof k_rows[0]))
 #define SHADER_DIR "assets/shaders/"
 #define MAX_PAGE_ROWS 16
 
-static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >"};
+static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >"};
+static const char *const k_shortcut_help[] = {"CHANGE THEM IN THE LAUNCHER,", "ON ITS CONTROLS PAGE."};
 static const char *const k_cheat_help[] = {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."};
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET"};
-enum { KEY_COL = 15, PAD_COL = 24, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
+enum { KEY_COL = 15, PAD_COL = 24, SHORTCUT_COL = 22, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
 enum { SPR_TILE = 0xC0, SPR_CHR = 0x1000 + SPR_TILE * 16, SPR_BYTES = 0x40 * 16, SPR_PAL = 0x0370 };
 
 /* A page's rows, as the cursor counts them: 0 the page name, 1.. its options, then EXIT. */
@@ -244,14 +256,16 @@ static int row_index(int page, int row)
 static int feature_on(const Row *r)
 {
     if (IS_CTRL(r)) return cyc_mod_input_family() >= 0;
-    if (r->video == VIDEO_SHADER || IS_MENU(r) || IS_STATS(r)) return 1;
+    if (r->video == WHEEL_STICK) return cyc_mod_input_stick(-1) >= 0;
+    if (r->video == VIDEO_SHADER || IS_MENU(r) || IS_STATS(r) || r->video == SHORTCUT) return 1;
     if (r->video != MOD) return cyc_mod_video_get(r->video) >= 0;
     return nes_mod_feature_selected(r->pkg, r->feat) != 0;
 }
 static int present(const Row *r)
 {
     if (IS_CTRL(r)) return cyc_mod_input_family() >= 0;
-    if (IS_MENU(r) || IS_STATS(r)) return 1;
+    if (r->video == WHEEL_STICK) return cyc_mod_input_stick(-1) >= 0;
+    if (IS_MENU(r) || IS_STATS(r) || r->video == SHORTCUT) return 1;
     if (r->video == VIDEO_SHADER) { char path[8]; return cyc_mod_video_shader(path, sizeof path); }
     if (r->video != MOD) return cyc_mod_video_get(r->video) >= 0;
     return nes_mod_feature_present(r->pkg, r->feat) != 0;
@@ -270,6 +284,8 @@ static void read_values(void)
         if (IS_STATS(r)) { s_value[i] = s_stats[r->video - STATS_VIEW]; continue; }
         if (r->video == SORT) { s_value[i] = mm6_weapons_menu_view(-1); continue; }
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
+        if (r->video == WHEEL_STICK) { s_value[i] = cyc_mod_input_stick(-1) != 0; continue; }
+        if (r->video == SHORTCUT) { s_value[i] = 0; continue; }
         if (r->video == CHEAT_PLAYERS) { s_value[i] = mm6_save_cheat_players(-1); continue; }
         if (r->video == THEME_RGB) { s_value[i] = mm6_menu_theme.rgb[r->fallback]; continue; }
         if (r->video == VIDEO_SHADER) {
@@ -298,6 +314,7 @@ static int row_live(int i)
 {
     if (i < 0 || i >= OPTION_ROWS) return 1;
     const Row *r = &k_rows[i];
+    if (r->video == SHORTCUT) return 0;
     if (S.game && r->video == MOD) return 0;
     if (r->video == THEME_RGB) return mm6_menu_theme.on;
     if (r->video == STATS_PAGE) return stats_pages() > 1;
@@ -561,6 +578,38 @@ static int pad_glyph(int pad, int family, GlyphSpec *g, char *out, size_t cap)
     snprintf(out, cap, "COMBO");   /* several buttons held together: the launcher shows them */
     return 0;
 }
+/* A shortcut's controller binding as text: "BACK+RB" (nine letters: the row ends there). */
+static void chord_text(int pad, int family, char *out, size_t cap)
+{
+    static const char *const k_generic[] = {"A", "B", "X", "Y", "BACK", "GUIDE", "START", "L3", "R3", "LB", "RB"};
+    const int ps = CYC_PAD_FAMILY_IS_PS(family);
+    size_t at = 0;
+    GlyphSpec g;
+    out[0] = 0;
+    if (!CYC_PAD_IS_COMBO(pad) && !CYC_PAD_IS_BUTTON(pad)) {
+        if (pad_glyph(pad, family, &g, out, cap) && g.text) snprintf(out, cap, "%s", g.text);   /* (LT, RT) */
+        return;
+    }
+    const unsigned mask = CYC_PAD_IS_BUTTON(pad) ? 1u << (pad - 1) : (unsigned)(pad - 1000);
+    for (int i = -1; i < 21 && at + 1 < cap; ++i) {                      /* BACK first, as the chords are held */
+        const int b = i < 0 ? SDLB_BACK : i;
+        if (!(mask >> b & 1) || i == SDLB_BACK) continue;
+        const char *name = b >= SDLB_UP && b <= SDLB_RIGHT ? (const char *const[]){"UP", "DOWN", "LEFT", "RIGHT"}[b - SDLB_UP] : b <= SDLB_RSHOULDER ? k_generic[b] : "?";
+        if (ps) switch (b) {
+            case SDLB_A: name = "X"; break;       /* cross, circle, square, triangle: no letters for them */
+            case SDLB_B: name = "O"; break;
+            case SDLB_X: name = "SQ"; break;
+            case SDLB_Y: name = "TRI"; break;
+            case SDLB_BACK: name = family == CYC_PAD_FAMILY_PS5 ? "CREATE" : family == CYC_PAD_FAMILY_PS4 ? "SHARE" : "SELECT"; break;
+            case SDLB_START: name = family == CYC_PAD_FAMILY_PS3 ? "START" : "OPT"; break;
+            case SDLB_LSHOULDER: name = "L1"; break;
+            case SDLB_RSHOULDER: name = "R1"; break;
+            default: break;
+        }
+        const int n = snprintf(out + at, cap - at, "%s%s", at ? "+" : "", name);
+        if (n > 0) at += (size_t)n;
+    }
+}
 /* A key's name in the screen's letters: upper case, LEFT/RIGHT/KEYPAD shortened, nine at most. */
 static void key_text(int key, char *out, size_t cap)
 {
@@ -664,7 +713,7 @@ static void draw(void)
                 cyc_mod_input_binding(S.player, r->fallback, &key, &pad);
                 key_text(key, text, sizeof text);
                 put_text(nt, row, KEY_COL, text);
-                if (!pad && S.page == PAGE_WHEEL) put_text(nt, row, PAD_COL, r->fallback <= 20 ? "R STICK" : "--");
+                if (!pad && S.page == PAGE_WHEEL) put_text(nt, row, PAD_COL, r->fallback <= 20 && cyc_mod_input_stick(-1) ? "R STICK" : "--");
                 else if (pad_glyph(pad, family, &g, text, sizeof text) && s_glyphs < GLYPH_ROWS) {
                     Glyph *o = &s_glyph[s_glyphs];
                     o->tile = (uint8_t)(SPR_TILE + 4 * s_glyphs);
@@ -675,6 +724,16 @@ static void draw(void)
                     ++s_glyphs;
                 } else put_text(nt, row, PAD_COL, text);
             }
+        } else if (k_rows[i].video == SHORTCUT) {
+            int key = 0, pad = 0;
+            char text[24] = "--";
+            put_text(nt, row, LABEL_COL, k_rows[i].label);
+            if (cyc_mod_input_shortcut(k_rows[i].fallback, &key, &pad)) {
+                key_text(key, text, sizeof text);
+                put_text(nt, row, KEY_COL, text);
+                chord_text(pad, family, text, sizeof text);
+                put_text(nt, row, SHORTCUT_COL, text[0] ? text : "--");
+            } else put_text(nt, row, KEY_COL, text);
         } else {
             const Row *r = &k_rows[i];
             put_text(nt, row, LABEL_COL + (r->sub ? 2 : 0), r->label);
@@ -688,12 +747,18 @@ static void draw(void)
                 put_text(nt, row, r->video == CTRL_PLAYER ? KEY_COL : VALUE_COL, present(r) ? r->name[s_value[i]] : "--");
         }
         if (n == S.row) put_text(nt, row, LABEL_COL - 2, ">");
-        set_palette_row(nt, row, n == S.row ? 1 : row_live(i) ? 0 : 3);
+        set_palette_row(nt, row, n == S.row ? 1 : row_live(i) || (i < OPTION_ROWS && k_rows[i].video == SHORTCUT) ? 0 : 3);
     }
     if (S.page == PAGE_CHEATS)
         for (int n = 0; n < (int)(sizeof k_cheat_help / sizeof k_cheat_help[0]); ++n) {
             const int row = FIRST_ROW + 2 * page_rows(PAGE_CHEATS) + 2 * n;
             put_text(nt, row, LABEL_COL, k_cheat_help[n]);
+            set_palette_row(nt, row, 2);
+        }
+    if (S.page == PAGE_SHORTCUTS)
+        for (int n = 0; n < (int)(sizeof k_shortcut_help / sizeof k_shortcut_help[0]); ++n) {
+            const int row = FIRST_ROW + 2 * page_rows(PAGE_SHORTCUTS) + 2 * n;
+            put_text(nt, row, LABEL_COL, k_shortcut_help[n]);
             set_palette_row(nt, row, 2);
         }
     if (S.page == PAGE_CREDITS) credits(nt, s_stats[3]);
@@ -1011,6 +1076,7 @@ void mm6_options_frame_end(void)
     int msg = MSG_NONE;
     if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
     else if (r->video == THEME) { mm6_menu_theme.on = (uint8_t)S.pending_value; mm6_save_settings_store(); }
+    else if (r->video == WHEEL_STICK) { if (cyc_mod_input_stick(S.pending_value) < 0) msg = MSG_FAILED; }
     else if (r->video == CHEAT_PLAYERS) { mm6_save_cheat_players(S.pending_value); mm6_save_settings_store(); }
     else if (r->video != MOD) msg = apply_video(r, S.pending_value);
     else {

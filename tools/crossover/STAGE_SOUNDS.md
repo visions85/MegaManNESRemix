@@ -62,6 +62,8 @@ MM3 $32, MM4 $28, MM5 $2C, and MM6's own $36 (`k_blast` in `spares_music`). MM2'
 
 - Music on another voice than the sound (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
   music is not muted for it (`audible`, `mm6_music9_channels`).
+- A clink on the music's driver is heard on all its channels, whatever another driver's effect holds (`clink_channels`, issue 111): a charged shot in
+  MM1's, MM2's and MM3's stages is MM6's own sound, still going on triangle and noise when a closed shooter blocks it, and it took the clink's triangle.
 - Music and sound on one driver (a stage's own clink; the hum in MM4, MM5 and MM6 stages): the driver goes on with the held
   channel's notes but does not write them out. `fill_frame` runs the music's tick once more from the same driver RAM without the
   effect, and plays what it writes to that channel on a third voice (record `mm6.musicfill`). Nothing of the game changes: `--hash-out` is the same.

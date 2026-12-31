@@ -533,6 +533,14 @@ static int spares_music(const Driver *d, uint8_t lo, uint8_t hi)
     return 0;
 }
 static int nes_spares_music(const Nes *n) { return spares_music(&k_drv[n->game], n->shadow[0x10], n->shadow[0x11]); }
+/* A blocked shot's clink on the music's own driver: the shot's sound is MM6's in the stages of the games without a charge, on
+ * MM6's driver, and still sounds when the shot is blocked (triangle and noise). It took the triangle from the clink, and that is
+ * most of it: a charged shot at a closed Blaster was all but silent (issue 111). The clink is heard over it. */
+static uint8_t clink_channels(const Nes *n)
+{
+    static const uint8_t k_clink[GAMES] = {0x2D, 0x19, 0x2B, 0x1E, 0x1D};
+    return n->game < GAMES && fx_reads(&k_drv[n->game], n->shadow[0x10] | n->shadow[0x11] << 8, k_clink[n->game]) ? nes_sfx_channels(n) : 0;
+}
 static int mm6_spares_music(void) { return spares_music(&k_mm6_drv, R(0xD0), R(0xD1)); }
 static int nes_sfx_busy(const Nes *n)
 {
@@ -1135,7 +1143,7 @@ static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
     if (!active) return;
     if (!ensure_voice(voice)) return;
     nes_tick(n);
-    cyc_apu_voice_run(*voice, s_writes, s_nw, FRAME_CYCLES, n->paused ? 0 : fx ? 0x1F : audible());
+    cyc_apu_voice_run(*voice, s_writes, s_nw, FRAME_CYCLES, n->paused ? 0 : fx ? 0x1F : audible() | clink_channels(n));
     const char *dbg = getenv("MM6_MUSIC_DEBUG");
     if (dbg && dbg[0] == '2' && !fx) {                       /* QA: the voice's periods / volumes after this frame */
         static uint8_t reg[0x18];
