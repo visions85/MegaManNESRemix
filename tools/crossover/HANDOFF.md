@@ -2708,3 +2708,11 @@ The players' own recordings were played again in the old and the new program (`B
   code: Snake Man's clouds, Spark Man's lifts, Crash Man's rail lift, Top Man's tops, Bright Man's hoppers, Pharaoh Man's sand blocks. Each ridden once, old and new.
 - **Not reproduced:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke": the picture moves as Rockman 7 FC's rule says, every frame measured) and `224703-e0f3cc` (Metal Blade slows the game down: no slow frame in the recording).
 - Not run: the whole regression set, two players, Enker's room with the other characters.
+
+## Issue 124: the title screen (2026-12-30, branch `crossover/title-logo`)
+- **The VI before NES REMIX:** the strip and the menu went in with the title loop's first frame, 16 frames after the fade in had begun. They go in at the fade's second step now, still black (`mm6.title.fade`, 3E:C5F6 with `$48` = `$40`).
+  It showed wherever MM6's title came without the remix's intro, as after SAVE AND QUIT. The marker of the menu and the (R) are sprites, MM6 turns them on after the fade.
+- **No (C)CAPCOM 1993 on it** (user, 2026-12-30; `no_copyright`). The other games' titles had none. The boot's own copyright screen is as it was.
+- **Found on the way: SAVE AND QUIT left the stage running.** After Nitro Man the title had his stage's moving colours, and his traffic drove through the menu. `mm6_title_return` chooses no stage now (`mm6_crossover_choose(-1)`).
+- Checked: with and without a save, back from OPTIONS and the jukebox, SAVE AND QUIT from Nitro Man (then a new game), Star Man, Heat Man and Blade Man; after the fade the pictures are the same as before but for the copyright row.
+  Not checked: widescreen, the windowed program.

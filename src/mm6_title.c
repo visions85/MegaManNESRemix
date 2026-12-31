@@ -1,7 +1,11 @@
 /* Title screen logo: MEGA MAN "VI" becomes MEGA MAN "NES REMIX".
  *
- * Hook (shared with mm6.save.title, both observe only):
- *   3E:CEB3  the title menu, every frame
+ * Hooks (observe only):
+ *   3E:CEB3  the title menu, every frame (shared with mm6.save.title)
+ *   3E:C5F6  the fade in before it (3E:CD06 JSR $CA89), its second step: still black. The strip and the menu go in here, or the VI,
+ *            PRESS START and PASS WORD show for the 16 frames of the fade (user, 2026-12-30; issue 124)
+ *
+ * The (C)CAPCOM 1993 line (row 27) is taken out at the same time (user, 2026-12-30).
  *
  * When the title's nametable shows the stock VI (rows 12-17, columns 13-19, tiles $61-$7F) and the
  * VI's tiles are still loaded in CHR RAM, the VI is cleared and the NES REMIX strip
@@ -72,13 +76,32 @@ static const uint8_t k_vi_62[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x
 static int host_title_frame(void);
 static void remix_title_frame(void);
 static void logo(void);
+static void no_copyright(void);
+static int foreign(void);
+void mm6_save_title_draw(void);   /* mm6_save.c: the menu over PRESS START / PASS WORD */
 static int on_title(uint16_t addr)
 {
     (void)addr;
     if (host_title_frame()) return 0;
-    logo();
+    logo(); no_copyright();
     remix_title_frame();
     return 0;
+}
+/* CA89 waits 4 frames a step, at $48 = $50, $40, ... $00: the first flushes MM6's queue (as in mm6_select.c, on_fade_wait) */
+static int on_fade_wait(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_peek(0x0048) != 0x40 || foreign() || cyc_mod_isolated()) return 0;
+    mm6_save_title_draw();
+    logo(); no_copyright();
+    return 0;
+}
+static void no_copyright(void)
+{
+    static const uint8_t line[12] = {0x0F, 0x05, 0x04, 0x0A, 0x05, 0x09, 0x08, 0x00, 0x01, 0x03, 0x03, 0x02}, blank[12] = {0};
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    if (ci && len >= 0x400 && !memcmp(ci + 27 * 32 + 6, line, sizeof line)) cyc_mod_ciram_upload(27 * 32 + 6, blank, sizeof blank);
 }
 static void logo(void)
 {
@@ -184,6 +207,7 @@ void mm6_title_return(void)
 {
     if (T.host == H_RUN) host_end();
     mm6_remix_stop();
+    mm6_crossover_choose(-1);                                  /* no stage, as at power-on: the last one's moving colours and gimmicks went on over the title (Nitro Man's traffic) */
     T.game = (uint8_t)pick_game((unsigned)cyc_ring_frame);
     T.host = foreign() ? H_PENDING : H_IDLE;
     if (dbg()) fprintf(stderr, "[title] frame %u: back to the title, game %d\n", (unsigned)cyc_ring_frame, T.game);
@@ -338,7 +362,7 @@ void mm6_title_frame(void)
     cyc_mod_poke(0x0042, 0);                                           /* the press is used up */
 }
 
-static const char *const k_hooks[] = {"mm6.title.logo"};
+static const char *const k_hooks[] = {"mm6.title.logo", "mm6.title.fade"};
 void mm6_skip_enable(int on);   /* mm6_skip.c: hold A to skip an ending */
 void mm6_title_enable(int on)
 {
@@ -350,6 +374,8 @@ void mm6_title_register(void)
 {
     if (!nes_mod_register_function_entry_plugin("mm6.title.logo", 0xCEB3, on_title))
         fprintf(stderr, "[title] hook mm6.title.logo not registered\n");
+    if (!nes_mod_register_function_entry_plugin("mm6.title.fade", 0xC5F6, on_fade_wait))
+        fprintf(stderr, "[title] hook mm6.title.fade not registered\n");
 }
 /* (in every save state: mm6_keep.h) */
 NES_MOD_CONSTRUCTOR(keep_mm6_title)

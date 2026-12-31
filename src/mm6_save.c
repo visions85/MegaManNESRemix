@@ -564,7 +564,7 @@ static int on_password_shown(uint16_t addr) { (void)addr; write_save(); mm6_wget
  * O $09, P $0A, R $0B, S $0C, T $0D, W $0E) without N, I, U, G: those are drawn (in the same 7x7
  * colour-2 style) into BG tiles the title screen does not show.
  * [JB] The rows: CONTINUE (with a save), NEW GAME, JUKEBOX, OPTIONS. NEW GAME and JUKEBOX stand on MM6's two lines, CONTINUE two rows
- * above them (row 19), OPTIONS two below (row 25; (C)CAPCOM 1993 is on row 27). J, K, B, X are drawn too.
+ * above them (row 19), OPTIONS two below (row 25). J, K, B, X are drawn too.
  * The rows are this file's, not MM6's (whose cursor only toggles between two): the hook at 3E:CEB9
  * (after the frame's input, before the loop tests it) reads the newly pressed buttons $42, moves the
  * cursor ($04CD: Y $AB + 16 per row, $9B with four rows), and on START / A either sets $05B1 for the row and lets MM6 go
@@ -587,18 +587,17 @@ static int s_menu = -1;   /* this title's menu: -1 not drawn yet, 0 NEW GAME + J
 static int s_row;         /* the cursor's row, 0 at the top */
 static uint8_t s_slot_continue;   /* the slot screen was opened by CONTINUE (1) or NEW GAME (0) */
 
-static int on_title(uint16_t addr)
+static void draw_menu(void)
 {
-    (void)addr;
     static const uint8_t start[11] = {0x0A, 0x0B, 0x07, 0x0C, 0x0C, 0x00, 0x0C, 0x0D, 0x04, 0x0B, 0x0D};   /* PRESS START */
     static const uint8_t pass[9] = {0x0A, 0x04, 0x0C, 0x0C, 0x00, 0x0E, 0x09, 0x0B, 0x06};               /* PASS WORD */
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
-    if (!ci || len < 0x400) return 0;
+    if (!ci || len < 0x400) return;
     size_t at1 = 0, at2 = 0;
     for (size_t i = 0; i + sizeof start <= 0x3C0 && !at1; ++i) if (!memcmp(ci + i, start, sizeof start)) at1 = i;
     for (size_t i = 0; i + sizeof pass <= 0x3C0 && !at2; ++i) if (!memcmp(ci + i, pass, sizeof pass)) at2 = i;
-    if (!at1 || !at2) return 0;                            /* the title was just drawn: write the menu */
+    if (!at1 || !at2) return;                            /* the title was just drawn: write the menu */
     const int save = have_save();
     uint8_t used[256] = {0}, tile[8];
     for (size_t i = 0; i < 0x3C0; ++i)
@@ -606,7 +605,7 @@ static int on_title(uint16_t addr)
     for (int t = 0x61; t <= 0x7C; ++t) used[t] = 1;        /* mm6_title.c's NES REMIX strip */
     int n = 0;
     for (int t = 0xFF; t > 0x10 && n < 8; --t) if (!used[t]) tile[n++] = (uint8_t)t;
-    if (n < 8) { fprintf(stderr, "[save] title: no free tiles for the menu\n"); return 0; }
+    if (n < 8) { fprintf(stderr, "[save] title: no free tiles for the menu\n"); return; }
     for (int g = 0; g < 8; ++g)
         for (int y = 0; y < 8; ++y) {
             cyc_mod_chr_poke((uint16_t)(tile[g] * 16 + y), 0);              /* colour 2: plane 1 only */
@@ -640,8 +639,9 @@ static int on_title(uint16_t addr)
     s_row = 0;
     W(0x05B1, save);                                       /* the top row: CONTINUE ($05B1 1) or NEW GAME (0) */
     W(0x04CD, MENU_TOP);
-    return 0;
 }
+static int on_title(uint16_t addr) { (void)addr; draw_menu(); return 0; }
+void mm6_save_title_draw(void) { if (s_on) draw_menu(); }   /* mm6_title.c: before the title fades in */
 /* the menu's rows (0 before it is drawn) and the cursor's row, for another game's title (mm6_title.c) */
 void mm6_save_title_menu(int *rows, int *row)
 {
