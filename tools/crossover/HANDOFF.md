@@ -2814,3 +2814,15 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
   (`$0431`); so does `P_BREAK` now.
 - Checked, one run each: two tanks one after the other, a full weapon, B, START, Item 2, nothing to fill, the M-tank, 16:9, two players, the Wily fight to its end, the Windows compile check. Phase 2 beside MM1 itself. Not tried: online play, a real
   controller, Windows, macOS, Android.
+
+## Three F9 reports: Splash Woman, Turbo Man, Ring Man (2026-12-31, branch `crossover/f9-three`)
+- **`20261231-121021-f8a68c`, Bass gone after a weapon capsule (Splash Woman, screen 18):** with the buster out and the Energy Balancer, 3B:949C looks for the emptiest of MM6's own nine weapons. The shop sells the balancer to anybody: with none of the
+  nine it took what was left in `$01` for the weapon, and `$11` there is `$0699` itself. The capsule counted that up to 10, 38:856A jumped into nowhere, and he became an object that takes itself away. No death, so no restart. Now `on_balance`
+  (`mm6_weapons.c`, a new hook in `game.toml`): **the balancer counts every game's weapons**; with nothing to fill the capsule is just gone. Before, it never filled a crossover weapon.
+- **`20261231-043825-cff298`, Proto Man walks backwards (Turbo Man, screen 3):** while the first truck comes in the stage turned him to the left, but only his picture (`$03B7`), not MM6's own word for it (`$03CE`), which it compares with the side that is
+  held. RIGHT was "already right", so he walked right looking left until LEFT was pressed. Everybody, not only Proto Man. `face7` (`mm6_e7.h`) sets both, and leaves a slide alone. The machine in MM7's Wily 4 had the same fault; Forte's defeat (Wily 2)
+  uses it too. MM2's to MM5's scenes are right already: `b2w_lock_input` puts it straight as it lets him go.
+- **`20261231-165346-6fc561`, the light bridges (Ring Man, screen 2; issue 104 too):** the light's end was drawn over the end blocks. MM4 has these objects behind the background (flags `$B8`). It was also mirrored on every bridge that runs to the right:
+  the ragged side went ahead, with a gap behind it. Both as in MM4 now. **That some stand still is MM4's way:** a bridge moves only while he is on it, and not on every end block. Screens 0, 1 and 2 were filmed beside MM4's own port, all three bridges of screen 2.
+- Checked, one run each, the build before beside it: the capsule with `$01` = `$11` (he vanished, now he stands) and with Atomic Fire at 5 (filled to 15), the truck (picture and direction apart in 785 frames, now 0), Wily 4's machine (796, now 0), the bridges.
+  The Windows compile check passes. Not tried: Forte's defeat, two players, Bass himself with the capsule, Windows, macOS and Android running.

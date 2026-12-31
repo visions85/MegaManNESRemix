@@ -568,6 +568,13 @@ static int mm6_cos7(int deg)                              /* cos * 256, exact fo
 static int solid7(const Obj *o, int x, int y) { const int t = en_tile(o->stage, px(o->x) + x, px(o->y) + y); return en_solid(t) || t == 15; }   /* (15: spikes) */
 static int open7(const Obj *o, int x, int y) { return !solid7(o, x, y); }
 static int faces7(const Obj *o) { const int i = placed(o); return i >= 0 && param(o, i) == P7_RIGHT; }   /* the way it is placed (par_face7); before it moves */
+/* A scene turns him: his picture ($03B7) and MM6's own word for it ($03CE: 1 right, 2 left), which it only compares with the side that is held. The picture
+ * alone, and he walked backwards from there on (an F9 report, Turbo Man's truck). Not in a slide, which goes where $03CE says. */
+static void face7(int right)
+{
+    if (R(0x94) == 3) return;
+    W(O_FLAGS, right ? R(O_FLAGS) | 0x40 : R(O_FLAGS) & ~0x40); W(O_AUX, right ? 1 : 2);
+}
 static int his_y7(void) { int x, y; en_player_pos(&x, &y); return y - HIS7; }
 static int room_right7(const Obj *o)                     /* the right end of its room */
 {
