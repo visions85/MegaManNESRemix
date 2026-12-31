@@ -266,9 +266,9 @@ static void sand_block(Obj *o)
         return;
     }
     if (rider && (o->x != x0 || o->y != y0)) {            /* carry him (as MM6's jet platform) */
-        int32_t nx = en_get_x(0) + (o->x - x0), ny = en_get_y(0) + (o->y - y0);
+        int32_t nx = en_get_x(0) + (o->x - x0);
         W(O_XPAGE, (uint8_t)(nx >> 16)); W(O_X, (uint8_t)(nx >> 8)); W(O_XSUB, (uint8_t)nx);
-        W(O_YPAGE, (uint8_t)(ny >> 16)); W(O_Y, (uint8_t)(ny >> 8)); W(O_YSUB, (uint8_t)ny);
+        en_carry_y(y0, o->y);
     }
 }
 

@@ -2693,3 +2693,18 @@ F7 states of 0.99.8 do not load in this build (nor did 0.99.7's in 0.99.8: a sta
 - **118, Hornet Man's platforms:** the coil of those that go right was not mirrored (`ai_drawer`; MM9 `$800D07DC`).
 - **Not reproduced:** 118's death in MM1's Wily 3, third screen (13 more falls, the screens before and after it too, 4:3 and 16:9, this build and 0.99.8). To ask: what killed him, or an F9 report.
 - Checked: every point above once, before and after; the rematch routes of MM2-MM5 and the rematch room end as in 0.99.8; `x-wily3-2-*`, `x-wily3-6-fight`. Not run: the whole regression set, two players.
+
+## Eight F9 reports: Enker, Nitro Man, Pharaoh Man, Spring Man, Star Man, Air Man (2026-12-30, branch `crossover/f9-reports`)
+The players' own recordings were played again in the old and the new program (`BUG_REPORT.md`; put the `mods` folder beside a test program, or it refuses the states as `mm6.controls` / `mm6.wide` incompatible).
+- **`204039-add1a4`, Enker:** he stuck in the hatch above the boss room and burst. The hatch's lower row (blocks `$1C-$1F` of page 29) was no switch cell (`shutter10`).
+- **`235527-166736`, Nitro Man's weapon-get screen:** the stage's traffic drove through it and took its tiles (`$57` holds a page with a gimmick there). No MM7/MM9/MM10 stage code runs on the weapon-get and after-stage screens now
+  (`mm6_en9x_tick`, `mm6_post_open`).
+- **`223723-f8e27e`, the Flash Stopper on a boss:** the time in which he takes no second hit stood still with him, so a whole stop cost him one point. It runs on now and he does not blink, as in MM4 (`$DCA5`, `$DCFB`): 27 -> 17 with the
+  player's own buttons, 27 -> 25 before.
+- **`222337-da2ef4`, Tom Daddy (Spring Man):** he turned on the spot and rose 4 px a round. His place comes from the picture shown last, the next one only after that. The one on the ceiling uses the same code, not looked at.
+- **`224128-504809`, Star Man's part that rises and sinks (screens 17-19):** the lines that open at the top showed the stage's floor and spikes a second time. MM5 has its empty nametable there (`$FA` with `$FD` = 2, seen in its own port): black
+  now, beside the picture too (`bob_ctrl`, `mm6x4_layer_repeats`). To compare a later screen in MM5's port, hold `$EA` / `$EB` = `90` / `F8`: the stage's tile banks change on screen 4, and a jump leaves that out.
+- **`235052-b90350`, Air Man's clouds:** he began to fall while he walked on one that went down: two different y fractions, as with Splash Woman's bubbles (issue 102). `en_carry_y` does it for every platform that had its own copy of the
+  code: Snake Man's clouds, Spark Man's lifts, Crash Man's rail lift, Top Man's tops, Bright Man's hoppers, Pharaoh Man's sand blocks. Each ridden once, old and new.
+- **Not reproduced:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke": the picture moves as Rockman 7 FC's rule says, every frame measured) and `224703-e0f3cc` (Metal Blade slows the game down: no slow frame in the recording).
+- Not run: the whole regression set, two players, Enker's room with the other characters.

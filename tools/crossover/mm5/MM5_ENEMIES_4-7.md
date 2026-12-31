@@ -63,7 +63,7 @@ Star Man: 23 screens (0-22) in 12 rooms. Horizontal start (0-2), a downward-ente
 Gimmicks:
 
 - Whole-stage water physics: bank 1B $96E5: when $27 (art bank, = $D4C2[stage]) is 4, $10 = $53 = $80 every frame (player "in water") -> fixed $E9B7 skips the player's gravity unless the 3-frame counter $52 is 0, i.e. gravity applies on 1 frame in 3 (avg 0.083 px/f^2 instead of 0.25). Enemies keep normal gravity. No splash (state never changes). The art bank is 4 only in Star Man's stage (and Wily stages reusing its art, not traced).
-- Water-bob section (type $09, screen 17): IRQ mode 1 split at line $9F; BG above the split is offset by $FA (object y, 0.5 px/f, reverses every 128 frames). Platforms $48 and catapults $3E add -$FA to their y. Terrain probes add $FA (fixed $C71D adc $FA; uncertain exact probe path).
+- Water-bob section (type $09, screen 17): IRQ mode 1 split at line $9F; BG above the split is offset by $FA (object y, 0.5 px/f, reverses every 128 frames). The lines above the stage's row 0 come from the second nametable (`$FD` = 2), which is empty: black, not the stage's bottom rows. Platforms $48 and catapults $3E add -$FA to their y. Terrain probes add $FA (fixed $C71D adc $FA; uncertain exact probe path).
 - Meteor rain (type $38 controller on screen 1): meteors $39 fall at 3.0 px/f, max 3 live.
 - BG CHR swap at screen 4 (command $D4: R0/R1 = $90/$F8).
 - Bubble blocks: invisible spawners $24 on screens 17-19 lift type $25 blocks (rise 5 px/f for 25 frames, then sink 1 px/f).

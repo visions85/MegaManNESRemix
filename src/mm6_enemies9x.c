@@ -27,6 +27,8 @@
 #include "mod_function_hooks.h"
 #include "mm6_tall.h"
 #include "mm6_enemies9x.h"
+#include "mm6_wget.h"
+#include "mm6_post.h"
 #include "mm6_rm7fc.h"
 #include "mm6_wide.h"
 #include "mm6_bass.h"

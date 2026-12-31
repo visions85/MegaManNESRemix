@@ -162,7 +162,7 @@ static void top_platform(Obj *o)
     int blocked = !down && abs(x - px(o->x)) < 24 && feet >= top - 2 && feet <= top + 8 &&
                   (y - 14 < 8 || en_solid(en_tile(o->stage, x - 6, y - 14)) || en_solid(en_tile(o->stage, x + 6, y - 14)));
     if (o->hidden || blocked) o->cls = 0;
-    else if (on && o->aux > 0 && o->aux < 0xF0 && vy < 0xF0) move_player(0, o->y - y0);
+    else if (on && o->aux > 0 && o->aux < 0xF0 && vy < 0xF0) en_carry_y(y0, o->y);
 }
 
 /* ---- $62 Komasaburo ---------------------------------------------------------

@@ -557,6 +557,7 @@ void en1_set_activated(Obj *o, int on);
  * on != 0, with MM6's wall check on x (lifts, bobbing platforms, the train). */
 int en_rider(const Obj *o);
 void en_carry(const Obj *o, int on, int32_t x0, int32_t y0);
+void en_carry_y(int32_t y0, int32_t y1);                 /* he goes along with what he stands on, from y0 to y1 */
 /* Gravity Man's flip (MM5 $AF; the stage's switch zones $06-$08 and Gravity Man set it):
  * en5_flipped() / en5_set_flipped(f) read / write the stage-wide flag (kept in
  * en_stage_ram()[EN5_RAM_FLIP], cleared on stage entry and on a restart), and en_fall5 is MM5's E7B7 / E9E1:

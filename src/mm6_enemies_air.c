@@ -225,7 +225,7 @@ static void ai_kaminari_cloud(Obj *o)
     }
     o->timer--;
     en_move_free(o);
-    if (on) move_player(o->vx, o->vy);                        /* carry the player when he stands on it */
+    if (on) { move_player(o->vx, 0); en_carry_y(o->y - o->vy, o->y); }   /* carry the player when he stands on it */
 }
 
 /* $3D rider: sits 20 px above its cloud (aux = cloud slot, vy = cloud's type id), faces

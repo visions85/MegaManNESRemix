@@ -528,6 +528,7 @@ static void quit_end(void)
     W(0x25, 1);                                                     /* the wait ends next frame */
 }
 int mm6_post_running(void) { return S.run; }
+int mm6_post_open(void) { return S.run || s_pick || s_dark || s_mup; }
 void mm6_post_frame_end(void)
 {
     if (s_mup && !s_quit && !S.quit && !cyc_mod_isolated() && (R(M_NEW) & 0x90)) {   /* START / A: MM6 takes the choice */

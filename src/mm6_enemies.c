@@ -1611,10 +1611,15 @@ void en_carry(const Obj *o, int on, int32_t x0, int32_t y0)
 {
     if (!on || (o->x == x0 && o->y == y0)) return;
     if (o->x != x0) en_push_player(o->stage, (int)(o->x - x0));
-    if (o->y == y0) return;
-    /* its whole pixels, and its fraction: MM6 looks at whole pixels only (38:8F96 leaves him one px deep in it), and with two
-     * fractions the distance changes by one now and then: every such frame he is off it (Splash Woman's bubbles, issue 102) */
-    int32_t ny = ((en_get_y(0) & ~0xFF) + ((o->y & ~0xFF) - (y0 & ~0xFF))) | (o->y & 0xFF);
+    en_carry_y(y0, o->y);
+}
+/* its whole pixels, and its fraction: MM6 looks at whole pixels only (38:8F96 leaves him one px deep in it), and with two fractions the
+ * distance changes by one now and then: every such frame he is off it (Splash Woman's bubbles, issue 102; Air Man's clouds, where he began
+ * to fall as he walked on one that went down: F9 report b90350) */
+void en_carry_y(int32_t y0, int32_t y1)
+{
+    if (y1 == y0) return;
+    const int32_t ny = ((en_get_y(0) & ~0xFF) + ((y1 & ~0xFF) - (y0 & ~0xFF))) | (y1 & 0xFF);
     W(O_YPAGE, (uint8_t)(ny >> 16)); W(O_Y, (uint8_t)(ny >> 8)); W(O_YSUB, (uint8_t)ny);
 }
 /* the flip flag: en_stage_ram()[EN5_RAM_FLIP] (cleared with the stage RAM and on a restart) */
@@ -2803,7 +2808,14 @@ static int run_slot(int s)
         return 0;
     }
     int frozen1 = frozen1_runs(s);
-    if (!frozen1 && mm6_weapons_freezes(s)) return 1;         /* Time Stopper */
+    if (!frozen1 && mm6_weapons_freezes(s)) {                 /* Time Stopper */
+        /* the Flash Stopper: the time a boss takes no second hit runs on, and he does not blink (MM4 $DCA5, $DCFB). It stood still:
+         * one pellet of a whole stop hurt Pharaoh Man (F9 report f8e27e) */
+        if (s == 8 && R(0x0640) && mm6_weapons_flash_stopped() && R(O_TYPE + 8) == mm6_enemies_boss_type(stage_now())) {
+            W(0x0640, R(0x0640) - 1); W(O_FLAGS + 8, R(O_FLAGS + 8) & ~1);
+        }
+        return 1;
+    }
     int local = s_local_of_type[R(O_TYPE + s)];
     if (local < 0 || R(O_BANK + s) != 0x39) return 0;        /* not ours, or a boss handed to 31:9A24 */
     int stage = stage_now();

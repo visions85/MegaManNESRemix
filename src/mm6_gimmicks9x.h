@@ -289,6 +289,7 @@ int mm6_en9x_cam_held(void)
 void mm6_en9x_tick(int k)
 {
     const int s = mm6x_x9_stage(k);
+    if (mm6_wget_game() || mm6_post_open()) return;      /* no stage on these screens, but $57 can be a page with a gimmick: Nitro Man's traffic drove through his weapon-get screen (F9 report 166736) */
     if (s >= 0) { water_gravity(k); ladder_top(k); }
     if (s >= 0 && s < MM6X_X9_MM10) reach(k, s);
     if (s == 4 || s == SPECIAL) shutters(k);

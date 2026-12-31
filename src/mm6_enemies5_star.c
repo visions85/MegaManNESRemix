@@ -217,12 +217,13 @@ out:
  * MM5: IRQ mode 1, split at line $9F; the controller's y moves 0.5 px/f, reversing every
  * 128 frames, and is the BG y scroll $FA of the part above the split (nametable $2800,
  * 240-row wrap): the picture above line 160 is pushed DOWN by d = 0..64 px (its top d
- * lines show the screen's bottom rows), from line 160 the stage's own rows from y 162
+ * lines show the bottom rows of that nametable, which is empty: black. Until F9 report
+ * 504809 they were the stage's, its floor and spikes once more at the top), from line 160 the stage's own rows from y 162
  * ($2280). Platforms $48 and catapults $3E take y = base + d. The terrain does not
  * move: fixed $C71D adds $FA to the probes only while $46 is set, which only Gyro's lift
  * B does (05:$A0E7). Here: the controller requests the split
- * every frame (top y scroll 240 - d, a split at line d back to row 0, one at 160 to row
- * 162); en_stage_ram SR_D.SR_DSUB = d (8.8), SR_DIR, SR_TIMER. It follows the player's
+ * every frame (the empty layer from row 240 - d, a split at line d to the stage's row 0, one at
+ * 160 to row 162); en_stage_ram SR_D.SR_DSUB = d (8.8), SR_DIR, SR_TIMER. It follows the player's
  * x (MM5 does) and stops when the camera leaves its room (MM5 screens 17-19). */
 static int bob_d(void) { const uint8_t *r = en_stage_ram(); return r[SR_ON] ? ((r[SR_D] << 8 | r[SR_DSUB]) + 0xFF) >> 8 : 0; }
 static void bob_ctrl(Obj *o)
@@ -244,10 +245,10 @@ static void bob_ctrl(Obj *o)
     if (!--r[SR_TIMER]) { r[SR_TIMER] = 0x80; r[SR_DIR] ^= 1; }
     int d = bob_d();
     Mm6x4Layer l = {0};
-    l.screen = -1;
+    l.screen = (int16_t)p0; l.row = 30;                   /* every row moved out: metatile 0, the empty one */
     l.nsplit = 0;
+    if (d) { l.top = 1; l.y = (uint8_t)(240 - d); }
     if (d >= 3) {
-        l.y = (uint8_t)(240 - d);
         l.split[l.nsplit++] = (Mm6x4Split){.line = (uint8_t)d, .layer = 0, .y = 0, .cam = 1};
     } else if (d) {
         l.split[l.nsplit++] = (Mm6x4Split){.line = 3, .layer = 0, .y = (uint8_t)(3 - d), .cam = 1};

@@ -282,7 +282,7 @@ static void cloud(Obj *o)
     }
     o->right = 0;
     en_anim(o, 0x70, R(0xF3), 1);
-    if (oneway(o) && !o->hidden) move_player(o->x - x0, o->y - y0);
+    if (oneway(o) && !o->hidden) { move_player(o->x - x0, 0); en_carry_y(y0, o->y); }
 }
 
 /* ---- $60 / $61 Petit Snakey --------------------------------------------------

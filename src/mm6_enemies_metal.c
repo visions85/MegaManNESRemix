@@ -402,9 +402,9 @@ static void ai_rail_lift(Obj *o)
     int32_t x0 = o->x, y0 = o->y;
     en_move_free(o);
     if (R(O_INBOX + o->slot) == 0x20 && px(en_get_y(0)) < px(y0)) {   /* rider: move by the delta */
-        int32_t pxv = en_get_x(0) + (o->x - x0), pyv = en_get_y(0) + (o->y - y0);
+        int32_t pxv = en_get_x(0) + (o->x - x0);
         W(O_XPAGE, (uint8_t)(pxv >> 16)); W(O_X, (uint8_t)(pxv >> 8)); W(O_XSUB, (uint8_t)pxv);
-        W(O_YPAGE, (uint8_t)(pyv >> 16)); W(O_Y, (uint8_t)(pyv >> 8)); W(O_YSUB, (uint8_t)pyv);
+        en_carry_y(y0, o->y);
     }
     W(O_INBOX + o->slot, 0);
 }

@@ -468,7 +468,12 @@ static void sp_ai_tom7(Obj *o)
         o->right = player_x() - 16 >= x;
         if (!o->right) x -= 48;
         o->aux = over; o->timer = 0; o->vy = 0; step = 0;
-    } else { sp_tom_mid7(f[step], o->right, over, &mx, &my); x = px(o->x) - mx; y = px(o->y) - my; }
+    } else {
+        /* the place is the middle of the picture shown last: the next one only after that (it was the next one's, so he never got on, and rose 4 px a round:
+         * F9 report da2ef4) */
+        sp_tom_mid7(f[step], o->right, over, &mx, &my); x = px(o->x) - mx; y = px(o->y) - my;
+        if (step != SPT_FALL && ++o->timer >= (step == SPT_TURN || step == SPT_TURN + 9 ? 30 : 4)) { o->timer = 0; ++step; if (step < 63 && f[step] == -10) step = 9; }
+    }
     if (o->phase) {
         const uint8_t *b = k_sp_tombox7[k_sp_tomcase7[f[step]]];
         box(o, 1, 4, b[2] - b[0] + 1, b[3] - b[1] + 1);
@@ -497,7 +502,7 @@ static void sp_ai_tom7(Obj *o)
     sp_tom_mid7(f[step], o->right, over, &mx, &my);
     o->x = (x + mx) * 256; o->y = (y + my) * 256; o->up = over;
     en_hold(o, f[step]);
-    if (step != SPT_FALL && ++o->timer >= (step == SPT_TURN || step == SPT_TURN + 9 ? 30 : 4)) { o->timer = 0; ++step; if (step < 63 && f[step] == -10) step = 9; }
+    { const uint8_t *b = k_sp_tombox7[k_sp_tomcase7[f[step]]]; box(o, 1, 4, b[2] - b[0] + 1, b[3] - b[1] + 1); }
     o->phase = step + 1;
 #undef SPT_OPEN
 #undef SPT_SOLID

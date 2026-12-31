@@ -89,8 +89,9 @@ static Mm6x4LayerCell s_cell[32];   /* [D5b] */
 static Mm6x4LayerVer s_ver[32];     /* [D5b] */
 void mm6x4_layer_cells(int k, Mm6x4LayerCell cell, Mm6x4LayerVer ver) { if (pix(k) >= 0) { s_cell[pix(k)] = cell; s_ver[pix(k)] = ver; } }   /* [D5b] */
 int mm6x4_layer_shown(void) { return S.shown; }
-/* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E; Gemini's stars) */
-int mm6x4_layer_repeats(void) { return S.shown && ((S.k == 22 && S.screen == 0x1E) || mm6x_gemini_stars(S.k)) && !cyc_mod_isolated(); }
+/* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E; Gemini's stars; the empty strip over
+ * Star Man's part that rises and sinks) */
+int mm6x4_layer_repeats(void) { return S.shown && ((S.k == 22 && S.screen == 0x1E) || (S.k == 28 && S.s_top) || mm6x_gemini_stars(S.k)) && !cyc_mod_isolated(); }
 int mm6x4_layer_alone(void) { return S.shown && S.s_top && S.k == 25 && S3.s_n == 2 && !cyc_mod_isolated() ? S3.s_sp[1].line : 0; }
 int mm6x4_layer_rolls(void) { return S.shown && !S.s_top && S4.s_on && (S.k == 25 || S.k == 29) && !cyc_mod_isolated(); }
 /* [D] */

@@ -1217,7 +1217,7 @@ static void cyber_fill(const uint32_t block9[M4_MAX_PAGES][16][16], int s, int s
 static int shutter10(int s, int p, int x, int y, unsigned b)
 {
     const int n = s - MM10, side = x == 0 || x == 15;
-    if (n >= SPEC10) return n == SPEC10 && p >= 28 && (y > 13 || y < 2) && b >= 0x10 && b <= 0x1B;   /* the special stages: the first one's two, in the floors of pages 28 and 29 */
+    if (n >= SPEC10) return n == SPEC10 && p >= 28 && (y > 13 || y < 2) && b >= 0x10 && b <= 0x1F;   /* the special stages: the first one's two, in the floors of pages 28 and 29; $1C-$1F: the lower half of the second in the boss room (it stayed shut: he stuck in it, some died) */
     if (n >= 8 && (k_route[s].door_page < 0 || p < k_route[s].door_page))   /* Wily's castle: $10-$1F, $30-$3F, $50-$57 in a floor, on Wily 3 $50-$53, $C0-$C7, $E0-$E7 at a side too */
         return side ? (b >= 0x10 && b <= 0x1B) || (b >= 0x30 && b <= 0x3F) || (n == 10 && ((b >= 0xC0 && b <= 0xC7) || (b >= 0x50 && b <= 0x53) || (b >= 0xE0 && b <= 0xE7))) :
                (y > 13 || y < 2) && ((b >= 0x10 && b <= 0x1F) || (b >= 0x50 && b <= 0x57));

@@ -70,7 +70,7 @@ static int rider(const Obj *o, int32_t y0)
 static void carry(Obj *o, int on, int32_t x0, int32_t y0)
 {
     W(O_INBOX + o->slot, 0);
-    if (on) move_player_by(o->stage, o->x - x0, o->y - y0);
+    if (on) { en_push_player(o->stage, (int)(o->x - x0)); en_carry_y(y0, o->y); }
 }
 
 /* ---- the lights (stage RAM) ----------------------------------------------

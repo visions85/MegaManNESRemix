@@ -118,10 +118,7 @@ static void elevator(Obj *o)
         break;
     }
     /* carry the rider (inbox $20 from the previous frame's player pass) */
-    if (R(O_INBOX + o->slot) == 0x20 && px(en_get_y(0)) < px(y0) && o->y != y0) {
-        int32_t py = en_get_y(0) + (o->y - y0);
-        W(O_YPAGE, (uint8_t)(py >> 16)); W(O_Y, (uint8_t)(py >> 8)); W(O_YSUB, (uint8_t)py);
-    }
+    if (R(O_INBOX + o->slot) == 0x20 && px(en_get_y(0)) < px(y0) && o->y != y0) en_carry_y(y0, o->y);
     W(O_INBOX + o->slot, 0);
 }
 
