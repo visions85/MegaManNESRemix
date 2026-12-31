@@ -202,6 +202,59 @@ public class GameActivity extends SDLActivity {
         }
     }
 
+    private HttpURLConnection load;
+    private InputStream loadIn;
+    private OutputStream loadOut;
+
+    /** Called on a thread of the program that may wait, piece by piece: (url, path) begins, (null, null) goes on, (null, "") gives up.
+     *  1: more to come, 0: all there, -404: the server has no such file, -1: no luck. */
+    public int download(String url, String path) {
+        int r = -1;
+        try {
+            if (url != null) {
+                load = (HttpURLConnection) new URL(url).openConnection();   // (follows GitHub's redirect, https to https)
+                load.setConnectTimeout(20000);
+                load.setReadTimeout(30000);
+                load.setRequestProperty("User-Agent", TAG);
+                int status = load.getResponseCode();
+                if (status == 200) {
+                    loadIn = load.getInputStream();
+                    loadOut = new FileOutputStream(path);
+                    return 1;
+                }
+                r = status == 404 ? -404 : -1;
+            } else if (path == null) {
+                byte[] b = new byte[1 << 16];
+                int n = loadIn.read(b);
+                if (n >= 0) { loadOut.write(b, 0, n); return 1; }
+                loadOut.close();
+                r = 0;
+            }
+        } catch (Exception e) {
+            Log.i(TAG, "the download ended: " + e);
+        }
+        try { if (loadOut != null) loadOut.close(); } catch (IOException e) { r = -1; }
+        if (load != null) load.disconnect();
+        load = null; loadIn = null; loadOut = null;
+        return r;
+    }
+
+    /** Android's own installer for an .apk below the app's folder. It asks the player, compares the keys, and offers to open the new version. */
+    public int install(String path, String unused) {
+        try {
+            File f = new File(path).getCanonicalFile();
+            String id = f.getPath().substring(base(this).getCanonicalPath().length());
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(DocumentsContract.buildDocumentUri(getPackageName() + ".files", id), "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return 0;
+        } catch (Exception e) {
+            Log.e(TAG, "the installer did not open", e);
+            return -1;
+        }
+    }
+
     /** Called on a thread of the program that may wait: posts a ZIP. "200 " and the answer's first line, or null without an answer. */
     public String post(String url, String zip) {
         HttpURLConnection c = null;

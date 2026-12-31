@@ -161,8 +161,11 @@ Download the version for your computer or phone from the [releases page](https:/
 folder with your download for Rockman 7 FC, and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and
 remembers it. On Linux and Windows you can also put them in the folders `roms`, `mm7`, `mm9` and `mm10` next to the game, and it finds them by itself. The `.nes` files can have any name.
 
-**New versions.** When the launcher opens, it asks GitHub whether there is a newer version. If there is, a line at the top says so, with a
-button to the download page. It downloads nothing by itself, and you can switch it off in the launcher's settings (**Check for updates**).
+**New versions.** When the launcher opens, it asks GitHub whether there is a newer version. If there is, a line at the top says so. Click
+**Update now** and the game downloads it, checks that it really comes from here, puts it in place and starts again. Your saves, settings and
+games stay as they are. On Android the system asks you before it installs. Nothing is downloaded until you click, and you can switch the
+question off in the launcher's settings (**Check for updates**). Where the game can't replace itself, for example in a folder it may not
+write to or in a build of your own, the line has a button to the download page instead.
 
 ### Rockman 7 FC
 

@@ -32,6 +32,10 @@ enum { NSTAGE = sizeof k_stage / sizeof k_stage[0] };
 static char *s_text[2]; static size_t s_len[2];
 static Rm7Map s_map[NSTAGE];
 
+int mm6_inflate(const uint8_t *in, size_t n, uint8_t *out, size_t size)
+{
+    return n < 0x40000000 && size < 0x40000000 && stbi_zlib_decode_noheader_buffer((char *)out, (int)size, (const char *)in, (int)n) == (int)size;
+}
 static unsigned le16(const uint8_t *p) { return p[0] | (unsigned)p[1] << 8; }
 static uint32_t le32(const uint8_t *p) { return le16(p) | (uint32_t)le16(p + 2) << 16; }
 

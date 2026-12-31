@@ -19,6 +19,7 @@
 #include "mm6_crossover.h"
 #include "mm6_files.h"
 #include "mm6_update.h"
+#include "mm6_selfupdate.h"
 #include "mm6_bug_post.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
@@ -603,6 +604,7 @@ static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_v
 static void load_setting(void *ctx,const char *key,const char *value) { mm6_files_load_setting(ctx,key,value); mm6_update_load_setting(key,value); }
 static void save_settings(void *ctx,FILE *f) { mm6_files_save_settings(ctx,f); mm6_update_save_settings(f); }
 const CycHostExtras *cyc_host_extras(void) {
+    mm6_selfupdate_start();   /* (called once, before anything reads the program's files) */
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
             "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
         .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
