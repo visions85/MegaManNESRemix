@@ -2748,3 +2748,23 @@ The players' own recordings were played again in the old and the new program (`B
 - Checked: with the cheats off MM6's 168 pictures and the 254 routes are the same as main's (5b2100a). With them on: 17 hits in a row in Hard Man's stage (dead after 10 without), all 76 weapons and MM6's nine fired and none paid, the
   fights of Concrete Man, Commando Man, Ballade and Dark Man 3, two players in two stages, switched on from the pause menu with an empty weapon in hand, the setting after a restart. Not tried: online play, a real window or controller,
   Windows, macOS, Android, Metall Daddy's quake, the room change with two players.
+
+## Mega Man 1's castle: issues 127, 129, a part of 118 and an F9 report (2026-12-31, branch `crossover/mm1-castle`)
+Where nothing else is said, "as in the original" was checked beside MM1 itself.
+- **Stage to stage:** what one Wily stage had opened (blocks, walls, doors, taken items) was still open in the next one. `mm6_wily1_result` clears it as MM6 does for a new stage (`mm6_endnes_new_stage`).
+- **Wily 4's rematches:** stuck after the second one (F9 `124727-427444`, issue 127), energy and weapon lost at each teleporter, orbs that stayed, READY over an empty arena, Guts Man's boulder in the wrong pictures.
+  `MAXT` is 2048 now: the last room's tiles did not fit. A full table is said in the log.
+- **Doors:** castle arenas are shut behind him (`mm6x1_castle_shut`), and he and the boss wait for it. MM6's own two doors have a "do not shut" bit, slot bytes 42 and 43 (`SLOT_BYTES` 44).
+- **Wily Machine:** phase 2 never shot (its ball's carrier lost what the maker had written in its energy byte). After the last hit phase 1's cannon stood in the air: that carrier has its picture and was not hidden while everything is held.
+  It shows only when the machine falls while a ball is flying: `MM6_WM1_KILL` misses it, shoot instead.
+- **Yellow Devil:** a slide fits under the row above the lowest; nothing moves on under the pause menu.
+- **Copy Mega Man:** weapons with no copy (Super Arm, Magnet Beam, Rush ...) make him use the buster, before he did nothing. His running did not stand still any more after 255 frames. No block in the middle of the room for one frame.
+  A direction held as a fight starts no longer walks him backwards (`lock_end`, every boss with that lock).
+- **Fanfare** at the end of Wily 1 to 3, 383 frames as MM1's; not in Endless. After the Wily Machine the ending comes 647 frames sooner: MM1 counts points there, and nothing of that is shown here.
+- **Ladders that end in the air:** he could jump off nothing for a few frames; he falls at once now (`on_ladder_short`, every game's stages).
+- **Behind a lifted Guts Block** it was black at the picture's edge when it came back into view. MM6 scrolls sideways inside one nametable: `$FA` bit 0 does not name the page. Use `en_nt_wraps`, `en_cell_parts` and `en_put_cell`.
+- **After the ending** MM6's select flashed up for a frame in the ending's colours; it is black now. Only MM1's was looked at; the other games' endings go to the select the same way (`mm6_ending2.c`, `mm6_scene3.c` to `5.c`, `9.c`, `10.c`).
+- **Not changed.** As in the original: the recess at the right of CWU-01P's room, the Yellow Devil's orbs. Not found: missing rungs in Wily 1 and 2 (the map has them exactly so).
+- Checked, one run each: every point above, a death and then the win, a Megalopolis win, two players through a teleporter, the copy's room in widescreen. F7 and F9 states of the same cartridge still load. Not tried: the castle played through
+  by hand, Windows, macOS, Android, online play, all of MM6's 168 pictures and the routes.
+- QA: `MM6_WILY1_PAGE` reloads without counting a win afterwards (so before this too); use `--mm2-checkpoint` and a death.

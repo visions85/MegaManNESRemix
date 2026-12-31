@@ -203,6 +203,16 @@ static int equip(int next,int cancel) {
     if(next>9)mm6_weapons_equip(next,cancel);
     S.changes++;return 1;
 }
+/* A teleporter inside a stage loads the stage anew, and MM6 takes his weapon off as it does. mm6_controls_rearm(0) at
+ * the way out and (1) as he lands: what he had goes back on (two players: in each one's next turn; Mega Man 1's Wily 4, issue 129). */
+static uint8_t s_rearm[2],s_rearm_go;
+void mm6_controls_rearm(int landed){
+    if(!landed){
+        for(int i=0;i<2;i++)s_rearm[i]=(uint8_t)mm6_weapons_value_now(mm6_coop_read(i,0x699));
+        s_rearm_go=0;
+    }else if(mm6_coop_ready())s_rearm_go=3;
+    else if(s_rearm[0] && !R(0x699))equip(s_rearm[0],0);
+}
 /* the menu name of a $0699 / mm6_weapons_cycle() value */
 static const char *weapon_name(int v) {
     static const char *const mm6[10]={"M.BUSTER","Y.SPEAR","W.STORM","B.ATTACK","F.BLAST","PLANT.B","KNIGHT.C","SILVER.T","C.FLASH","BEAT"};
@@ -215,6 +225,11 @@ static int dispatch(uint16_t address) {
     if(mm6_proto_dispatch()){S.pending=0;return 1;}
     unsigned fresh=S.pending,tank=S.tank,wish=S.wheel&15;S.pending=0;S.tank=0;S.wheel&=0xF0;
     if(!s_on || !safe())return 0;
+    if((s_rearm_go>>mm6_coop_seat()&1) && !S.buster && !mm6_weapons_busy()){
+        const int put=s_rearm[mm6_coop_seat()];
+        s_rearm_go&=(uint8_t)~(1<<mm6_coop_seat());
+        if(put && !R(0x699))equip(put,0);
+    }
     mm6_wheel_frame(mm6_coop_seat());
     s_loop[mm6_coop_seat()].at=cyc_ring_frame;s_loop[mm6_coop_seat()].free=!S.buster && !mm6_weapons_busy();
     if(tank){mm6_tanks_button(mm6_coop_seat());return 0;}
@@ -635,4 +650,5 @@ const CycHostExtras *cyc_host_extras(void) {
 NES_MOD_CONSTRUCTOR(keep_mm6_host)
 {
     MM6_KEEP("host.buster-weapon", s_buster_weapon);
+    MM6_KEEP("host.rearm", s_rearm); MM6_KEEP("host.rearm-go", s_rearm_go);
 }

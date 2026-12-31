@@ -104,7 +104,12 @@ static inline void b1_show(Obj *o, const B1 *b)
     int a = b->anim + (b1_ctl_on(o, b) ? 1 : 0);
     en_anim(o, a, o->timer, 1);
     o->hitbox = (uint8_t)en_hitbox(2 * b1_hw(b->anim), 2 * b1_hh(b->anim));
-    if (o->timer < 255) o->timer++;
+    if (++o->timer > 255) {                          /* (a byte in his slot: whole rounds of the anim go, but the anim_ctrl's 15 frames stay
+                                                      * over; it stood still at 255: Fire Man and Copy Mega Man ran on one picture, issue 129) */
+        const int len = en_anim_len(o, a);
+        while (len > 0 && o->timer - len >= 15) o->timer -= len;
+        if (o->timer > 255) o->timer = 255;
+    }
 }
 
 /* ---- projectiles ---------------------------------------------------------------- */

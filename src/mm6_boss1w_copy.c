@@ -23,8 +23,8 @@
  *   - Time Stopper / Flash Stopper: Mega Man frozen for 64 frames (input locked);
  *   - Top Spin / Charge Kick: the copy dashes at Mega Man (3.00 for its cooldown of 20 frames);
  *   - Centaur Flash (MM6's own): the screen flash, and a hit on Mega Man (4);
- *   - no sensible copy (Super Arm, Magnet Beam, Rush, items, Wire, Balloon, Super Arrow, MM6's other own weapons):
- *     never ready, as MM1's Super Arm (walk and jump only).
+ *   - no sensible copy (Super Arm, Magnet Beam, Rush, items, Wire, Balloon, Super Arrow): the buster. In MM1 he never fires at a
+ *     Super Arm (he walks and jumps only); here the buster has a button of its own, and Rush in hand was a free win (issue 129).
  *
  * Objects (kind $87; S1's placed boss object is the copy):
  *   - the copy: hidden until boss_rm_spawn in the intro; slot 8 from the room lock (the bar). phase = B1 layout
@@ -65,17 +65,17 @@ static int weapon(int *kp)
     int k = mm6_weapons_selected();
     *kp = k;
     if (mm6_controls_buster_pressed()) return M_BUSTER;             /* the X button fires the buster, the weapon kept */
-    if (!k) { int v = R(0x0699); return v == 0 ? M_BUSTER : v == 8 ? M_FLASH : v <= 9 ? M_MM6 : M_NONE; }
+    if (!k) { int v = R(0x0699); return v == 8 ? M_FLASH : v && v <= 9 ? M_MM6 : M_BUSTER; }
     switch (k) {
     case 6: case 23: return M_FREEZE;                             /* Time Stopper, Flash Stopper */
     case 13: case 38: return M_DASH;                              /* Top Spin, Charge Kick */
     case 17: case 18: case 19: case 20: case 21: case 22:         /* Rush, MM2 items */
     case 31: case 32: case 44: case 49:                           /* Wire, Balloon, Super Arm (no blocks here), Magnet Beam */
-        return M_NONE;
+        return M_BUSTER;
     case 43: case 45: case 46: case 47: case 48:                  /* MM1's own: its mimics (mm6_wpnfoe1.c) */
         return M_MM1;
     }
-    return mm6_weapons_foe_can(k) ? M_GEN : M_NONE;
+    return mm6_weapons_foe_can(k) ? M_GEN : M_BUSTER;
 }
 static int mm1_single(int k) { return k == 43 || k == 46; }      /* MM1 weapons 1 / 3 (Cutter, Bomb) */
 /* copy_weapon_ready: 1 = carry set */
@@ -103,7 +103,7 @@ static void proxy_hit(void)                                       /* the Centaur
 static int mimic(Obj *o, B1 *b, int *cool)
 {
     int k, m = weapon(&k);
-    if (m == M_NONE || mm6_weapons_foe_energy(k) < 0) return 0;  /* player_hp,X = 0: can't */
+    if (m == M_NONE || (m != M_BUSTER && mm6_weapons_foe_energy(k) < 0)) return 0;  /* player_hp,X = 0: can't */
     switch (m) {
     case M_BUSTER: {
         int s = b1_spawn(o, 0x0D, px(o->x), px(o->y) & 0xFF, o->right);
@@ -320,9 +320,8 @@ static int intro(Obj *o, B1 *b)
     switch (m[R_STEP]) {
     case I_ENTER:
         o->hidden = 1;
-        if (!b1w_room_locked(o)) return 0;
+        if (!b1w_room_shut(o)) return 0;
         o->slot = b1w_to_slot8(o->slot);
-        b1w_boss_music();
         b1w_lock_input(1);
         o->hp = -1; W(O_HP + 8, 0xFF);
         m[R_STEP] = I_WALK;
@@ -411,7 +410,7 @@ static int intro(Obj *o, B1 *b)
 static void body(Obj *o)
 {
     if (b1w_dying(o)) return;
-    if (b1w_moved_now(o)) return;
+    if (b1w_moved_now(o)) { o->hidden = 1; return; }              /* (else he stands in the middle of the room for a frame, issue 129) */
     B1 b;
     b1_load(o, &b, k_anims);
     uint8_t *m = sr();

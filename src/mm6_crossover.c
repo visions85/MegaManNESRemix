@@ -1754,7 +1754,7 @@ static uint8_t tsa_alias(int k) { return (uint8_t)(!mm6x_alias_set(k) ? (k < 8 ?
  * MM3 stage is chosen) and that page reads the MM3 tiles through a redirect. */
 #define CHR_PAGE 0x16u
 static const uint8_t k_free_cfg[] = {19, 42, 44, 82, 99, 101, 106};
-#define SLOT_BYTES 42
+#define SLOT_BYTES 44
 static uint32_t s_slot_off[SLOT_BYTES];
 static uint8_t s_slot_stock[SLOT_BYTES], s_slot_val[MM6X_STAGES][SLOT_BYTES];
 /* [E9] Bank $37's free space holds a palette for stages 0-111 only ($8400 + 32k, up to $9200): the Endless Attack stages all name the
@@ -2403,7 +2403,8 @@ static int install_all(void)
         {0x3F, 0xFA3A},                                  /* boss room: auto-walk in until player x >= this ($40) */
         {0x3E, 0xDCBB},                                  /* stage reload: closed door A redrawn from this Y (3E:DCBA, $EF set) */
         {0x3F, 0xE08B},                                  /* [MM10] the x $80 of that beam test: at any other x MM6 tests from the top of the screen */
-        {0x3E, 0xDB34}};                                 /* [E10] type 5 (ice) in remap row 2, stock $13 (a belt): $05 where belts and ice are in one stage */                                 
+        {0x3E, 0xDB34},                                 /* [E10] type 5 (ice) in remap row 2, stock $13 (a belt): $05 where belts and ice are in one stage */
+        {0x39, 0x9A96}, {0x39, 0x9AA6}};                 /* door A's / B's open cells in the door table; bit 0: not shut behind him (39:8480 / 848E, 3E:D47D) */
     for (int i = 0; i < SLOT_BYTES; ++i) {
         s_slot_off[i] = (uint32_t)at[i].bank * 0x2000u + (at[i].addr & 0x1FFFu);
         s_slot_stock[i] = img[s_slot_off[i]];
@@ -2420,8 +2421,9 @@ static int install_all(void)
         memcpy(v, stock, SLOT_BYTES);                   /* MM3: MM6's boss room, intro and weapon get for now */
         if (!mm6x_is_wily2(k) && !mm6x_is_wily3(k) && !mm6x_is_break3(k) && !mm6x_is_mm4x(k) && !mm6x_is_wily1(k) && !mm6x_is_hub(k) && !mm6x_is_mm5x(k)) v[38] = boss_walk_x(k, st[k].door_top, stock[38]);   /* [S4] */   /* Wily: no boss room walk-in yet */
         if (v[38] != stock[38] && getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] %s: boss walk-in stops at x $%02X\n", k_names[k], v[38]);
+        if (mm6x_is_wily1(k)) { v[42] |= 1; v[43] |= 1; }             /* MM1's Wily 4 leaves the Wily Machine's door open: he is walled in by a record (issue 129) */
         if (has_belts(k)) v[34] = 2;                    /* belts: at MM6's 0.5 px/f, which is MM5's too */
-        if (k == METAL || (mm6x_is_mm10(k) && v[34] == 2) || mm6x_is_end10(k)) {   /* MM2's and MM10's: 1 px/f */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; if (mm6x_is_mm10(k)) v[SLOT_BYTES - 1] = T_ICE; }   /* belts: -1.00 / +1.00 px/f */
+        if (k == METAL || (mm6x_is_mm10(k) && v[34] == 2) || mm6x_is_end10(k)) {   /* MM2's and MM10's: 1 px/f */ v[34] = 2; v[35] = 0x00; v[36] = 0x00; v[37] = 0x01; if (mm6x_is_mm10(k)) v[41] = T_ICE; }   /* belts: -1.00 / +1.00 px/f */
         if (mm6x_is_wily7(k) && v[34] == 2) { v[35] = 0x9A; v[36] = 0x66; v[37] = 0x00; }   /* [MM7] Wily 2 and 3: 0.4 px/f ($48F72D) */
         v[0] = (uint8_t)(tsa_alias(k) + 1); v[1] = 0x00; v[2] = 0xA0;   /* map bank -> $A000, map base */
         v[3] = tsa_alias(k); v[4] = 0x80; v[5] = 0x85;                  /* TSA bank -> $8000, 16x16 / 32x32 pages */

@@ -109,6 +109,7 @@ void b1w_lock_input(int on);                   /* MM1's intro / death freeze of 
 void b1w_boss_music(void);                     /* MM1 track $0B */
 /* the camera is locked on the boss room (page = the MM6 page of the room: mm6x1_boss_page) */
 int b1w_room_locked(const Obj *o);
+int b1w_room_shut(Obj *o);                    /* MM1's way in: music, shutter; 1 once the boss may begin */
 int b1w_boss_page(int k);                      /* MM6 page of Wily stage k's boss room, -1 */
 
 /* ---- palettes (MM6 $0360-$036F BG, $0370-$037F sprites; MM1 rows as MM6 rows) ---- */

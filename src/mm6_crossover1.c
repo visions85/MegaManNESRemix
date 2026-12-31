@@ -576,6 +576,8 @@ int mm6x1_guts_block_lift(int rec)
  * the camera page or the next one has the blank alternate in an opened cell,
  * draw MM1's tiles and attribute quarter instead (MM6 redraws a column with the
  * alternate when it scrolls back in; this catches it the same frame). */
+int en_nt_wraps(const uint8_t *ci), en_cell_parts(int x);          /* mm6_enemies.c */
+void en_put_cell(int x, int y, const uint8_t tiles[4], int pal);
 static void guts_paint(int s)
 {
     size_t len = 0;
@@ -583,6 +585,7 @@ static void guts_paint(int s)
     if (!ci || len < 0x800) return;
     int k = mm6x_mm1_k(s), cam = R(0x57), n = m1(BK(s), OVN(s));
     uint8_t blank = s_blank[s];
+    const int wraps = en_nt_wraps(ci);
     for (int rec = 0; rec < n; ++rec) {
         uint8_t o[6];
         if (!mm6x1_override_record(s, rec, o) || o[0] != 2) continue;
@@ -598,6 +601,19 @@ static void guts_paint(int s)
                 size_t off = nt + (size_t)(y * 2) * 32 + (size_t)x * 2;
                 uint8_t t[4], pal = 0;
                 if (!mm6x1_open_cell(s, pg, x, y, t, &pal)) continue;
+                if (wraps) {                                     /* sideways MM6 has one nametable: the next page comes into the camera's own (black until he was on that page, issue 129) */
+                    const int wx = pg * 256 + x * 16, parts = en_cell_parts(wx);
+                    const size_t own = (size_t)(R(0xFA) & 1) * 0x400u, o0 = own + (size_t)(y * 2) * 32 + (size_t)x * 2;
+                    int due = 0, other = 0;
+                    for (int h = 0; h < 2; ++h) if (parts >> h & 1) {
+                        const uint8_t up = ci[o0 + (size_t)h], low = ci[o0 + 32 + (size_t)h];
+                        if (up == blank && low == blank) due = 1;
+                        else if (up != t[h] || low != t[2 + h]) other = 1;
+                    }
+                    if (parts & 4 && (ci[own + 0x3C0u + (size_t)(y >> 1) * 8u + (size_t)(x >> 1)] >> (((y & 1) * 2 + (x & 1)) * 2) & 3) != (pal & 3)) due = 1;
+                    if (due && !other) en_put_cell(wx, y * 16, t, pal);
+                    continue;
+                }
                 if (ci[off] == blank && ci[off + 1] == blank && ci[off + 32] == blank && ci[off + 33] == blank) {
                     cyc_mod_ciram_upload(off, t, 2);
                     cyc_mod_ciram_upload(off + 32, t + 2, 2);
@@ -753,6 +769,29 @@ int mm6x1_elec_floor_closed(void)
     return s_rt.walk >= WALK_DOOR + DOOR_STEP * (m1(ELEC, 0x8F80u + fixed(0xD087u + ELEC)) - 1);
 }
 
+/* The castle's boss rooms shut behind him the same way (door set 3 on Wily 1-3: Wily 1 the way in at the left from the top
+ * down, 2 the hole in the ceiling, 3 the way in below left; Wily 4's stays open): 184 frames after he is in, one entry every 6
+ * frames, and only then does the boss's own script begin (issue 129). MM1's set has no cell to turn solid: its wall
+ * records there are solid all the time, and so are ours. */
+static int door3_last(int s) { return WALK_DOOR + DOOR_STEP * (m1(BK(s), 0x8F80u + fixed(0xD087u + (unsigned)s)) - 1); }
+static void castle_door(int s, int page)
+{
+    const int bp = boss_page(s);
+    if (page != bp) { s_rt.walk = 0; return; }
+    if (!s_rt.walk && (R(0x046F) != bp || R(0x56) != 0 || R(0x03A0) != 0x04)) return;
+    if (s_rt.walk < 255) ++s_rt.walk;
+    if (s_rt.walk < WALK_DOOR) return;
+    const int w = s_rt.walk, last = door3_last(s);
+    if (w == WALK_DOOR) mm6_music_mm1_sfx(0x24);
+    if (w == last + DOOR_STEP) mm6_music_mm1_sfx(0xFE);
+    for (int i = 0; WALK_DOOR + DOOR_STEP * i <= w && WALK_DOOR + DOOR_STEP * i <= last; ++i) door3_entry(s, i, page);
+}
+int mm6x1_castle_shut(int k)
+{
+    const int s = mm6x_mm1_stage(k);
+    return s >= 6 && s <= 8 && s_have[s] && s_rt.walk > door3_last(s) + DOOR_STEP;
+}
+
 static void put_bg(int i, uint8_t c) { s_rt.pal[i] = c & 0x3F; W(0x0360 + i, c & 0x3F); }
 /* [B1a] a castle boss's BG colour (mm6_boss1w.c b1w_bg_row / the hit flash), kept as the stage's own */
 void mm6x1_bg_color(int i, uint8_t c) { if (i >= 0 && i < 16) { put_bg(i, c); W(0x46, 1); } }
@@ -775,17 +814,19 @@ static void room_sprites(int s, int screen)
  * colours and the stage's second set (its table + 32) change places, the second set first. again: the colours were just set
  * anew (the fight's script does it on the way), so the set of the moment is put back at once, not at the next change. */
 static uint8_t s_flash;                         /* frames of it done */
-NES_MOD_CONSTRUCTOR(keep_room_flash) { MM6_KEEP("x1.room-flash", s_flash); }
+static uint8_t s_flash_pal[16];                 /* the castle: the colours he came in with (Wily 3's are not the stage's own there, mm6_set1.c) */
+NES_MOD_CONSTRUCTOR(keep_room_flash) { MM6_KEEP("x1.room-flash", s_flash); MM6_KEEP("x1.room-flash-pal", s_flash_pal); }
 static void room_flash(int s, int page, int boss, int again)
 {
     enum { FLASH = 72 };
     const int bp = boss_page(s);
     if (page != bp) { s_flash = 0; return; }
     if (s_flash > FLASH || (!s_flash && (R(0x046F) != bp || R(0xF9) != 0 || R(0x03A0) != 0x04))) return;
+    if (!s_flash) memcpy(s_flash_pal, s_rt.pal, sizeof s_flash_pal);
     const int t = FLASH - s_flash++;
     if (t & 7 && !again) return;
     for (int i = 0; i < 16; ++i)
-        put_bg(i, (t + 7) & 8 ? m1(BK(s), 0x8CC0u + (unsigned)i) & 0x3F : boss ? s_boss_pal[s][i] : s_pal[s][i]);
+        put_bg(i, (t + 7) & 8 ? m1(BK(s), (s >= 6 ? 0x8CF0u : 0x8CC0u) + (unsigned)i) & 0x3F : s >= 6 ? s_flash_pal[i] : boss ? s_boss_pal[s][i] : s_pal[s][i]);
     W(0x46, 1);
 }
 
@@ -835,6 +876,7 @@ void mm6x1_frame(int k)
     if (s == 1) ice_zone(s, page);
     if (s == 3 || s == 6) mm6x1_pillars_frozen();   /* [S1] Wily 1's flame columns too */
     if (s == ELEC) elec_room(s, page);
+    if (s >= 6 && s <= 8) castle_door(s, page);
     if (trace_on() && !(R(0xF3) & 15))
         fprintf(stderr, "[mm1g] page %d player %d,%d\n", page, R(0x046F) << 8 | R(0x0486), R(0x04CB));
     guts_paint(s);
@@ -843,7 +885,7 @@ void mm6x1_frame(int k)
         s_rt.boss_pal = 1;
         W(0x46, 1);
     }
-    if (s < 6) room_flash(s, page, boss, again);     /* (the castle's too in MM1; here its bosses set the room's colours as they start) */
+    if (s < 9) room_flash(s, page, boss, again);     /* (Wily 4: the machine sets the room's colours as it starts) */
     /* Fire Man's lava (palette cycler $32, fixed $F3BD, alive while the camera is
      * before screen $0F): every 8 frames BG row 3 colours 1-3 from $F3F2 + 2..0 */
     if (s == 3 && screen < 0x0F && !(++s_rt.tick & 7)) {

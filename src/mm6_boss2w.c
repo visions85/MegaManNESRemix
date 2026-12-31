@@ -203,6 +203,8 @@ static void lock_end(int restore)
 {
     if (restore && s_lock.parked && lock_still_parked()) {
         W(O_BANK, s_lock.bank); W(O_CONT_HI, s_lock.hi); W(O_CONT_LO, s_lock.lo);
+        W(O_AUX, R(O_FLAGS) & 0x40 ? 1 : 2);                  /* ($03CE, his direction as MM6 keeps it: a boss may have turned him, and LEFT held
+                                                                 * from here on walked him backwards, issue 129) */
         if (en_trace()) fprintf(stderr, "[boss2w] input lock off: resumes %02X:%02X%02X\n", s_lock.bank, s_lock.hi, s_lock.lo);
     } else if (en_trace()) fprintf(stderr, "[boss2w] input lock dropped (parked %d, restore %d, ttl %d, F3 %02X)\n", s_lock.parked, restore, s_lock.ttl, R(0xF3));
     memset(&s_lock, 0, sizeof s_lock);

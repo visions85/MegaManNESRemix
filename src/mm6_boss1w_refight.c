@@ -27,7 +27,7 @@
  *     the beam-up anim $14 until it wraps), then S1's reload at the next page (MM1: scroll_right into the next
  *     screen); he appears at (x $10, y $B4) standing, facing right, with no READY (scroll_right's $B0 path).
  * State: en_stage_ram() bytes 0-7 (refight rooms / hub are not boss rooms: B1a's base leaves 0-11 to us there;
- *   the Robot Master AIs use 10-13 as on their own stages), object fields. No C statics. */
+ *   the Robot Master AIs use 10-13 as on their own stages), object fields; s_hp, his energy over a warp. */
 #include "mm6_set1.h"
 #include "mm6_coop.h"
 #include "mm6_boss1_kit.h"
@@ -35,6 +35,8 @@
 #include "mm6_enemies1x.h"
 #include "mm6_crossover1.h"
 #include "mm6_wily1.h"
+#include "mm6_proto.h"
+#include "mm6_keep.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
 #include <stdio.h>
@@ -43,11 +45,13 @@ enum { R_ST = 0, R_3F = 1, R_MODE = 2, R_T0 = 3, R_TICK = 4, R_WARP = 5, R_WPAGE
 enum { ST_NONE = 0, ST_START, ST_INTRO, ST_WAIT, ST_FIGHT, ST_HOLD, ST_ORBS, ST_WON };
 enum { WARP_NONE = 0, WARP_OUT, WARP_LAND };
 /* MM1 (recomp, Wily 4 $1D -> $1E): the item taken on frame T, the player gone at T+12 (beam anim), scroll_right,
- * shown at $1E's x $10 at T+138, the next trigger at T+150 */
-#define WARP_APPEAR 137
+ * shown at $1E's x $10 at T+138, the next trigger at T+150. Here he is there as soon as the page is loaded: waiting that long
+ * left MM6's READY on the empty arena. */
 #define FC R(0xF3)                                   /* MM6's frame counter */
 #define FN ((unsigned)cyc_ring_frame)                /* QA traces: the host frame */
 static uint8_t *sr(void) { return en_stage_ram(); }
+static uint8_t s_hp;                                 /* bit 7: his energy at the teleporter, put back after the reload */
+NES_MOD_CONSTRUCTOR(keep_b1w_warp) { MM6_KEEP("b1w.warp-hp", s_hp); }
 static int stage1(const Obj *o) { return mm6x_mm1_stage(o->stage); }
 
 typedef AiFn (*Lookup)(uint8_t);
@@ -97,11 +101,12 @@ static void intro_step(Obj *o)                       /* boss_fight_controller ph
  * kind with phase $FF, O_INDEX $FF; 3 orbs on ticks 4 / 8 (7:$C30D / $C310 / $C313), the 12-way ring on the
  * last tick (7:$F88A-$F8BA), sound $12 (as mm6_boss1w.c's b1w_boss_death, which ends in a stage clear) */
 enum { PH_ORB = 0xFF, A_ORB = 0x5F };
-static void orb_spawn(Obj *o, int x, int y, int vx, int vy, int right)
+/* once: MM1 flags $08, gone when the anim wraps (the three of the ticks; they stood there for good, issue 129) */
+static void orb_spawn(Obj *o, int x, int y, int vx, int vy, int right, int once)
 {
     int k = en_spawn(o->stage, o->kd->type, x, y, right);
     if (k < 0) return;
-    W(O_PHASE + k, PH_ORB); W(O_TIMER + k, 0x10); W(O_AUX + k, 0); W(O_INDEX + k, 0xFF);
+    W(O_PHASE + k, PH_ORB); W(O_TIMER + k, 0x10); W(O_AUX + k, once); W(O_INDEX + k, 0xFF);
     en_set_speed(k, right ? vx : -vx, vy);
 }
 /* (also the Wily Machine's: mm6_boss1w_machine.c) tick 0-11 at (x, y) world px; tick -1: the ring alone, no sound */
@@ -114,13 +119,13 @@ void b1w_orbs_at(Obj *o, int x, int y, int tick)
         int scr = (x >> 8) + en1_rd(7, 0xC310u + y4) + (xl >> 8);
         int oy = ((y & 0xFF) + en1_rd(7, 0xC313u + y4)) & 0xFF, yv, xv;
         en1_row_raw(8, &yv, &xv);
-        orb_spawn(o, (scr & 0xFF) << 8 | (xl & 0xFF), oy, xv, -yv, 0);
+        orb_spawn(o, (scr & 0xFF) << 8 | (xl & 0xFF), oy, xv, -yv, 0, 1);
     }
     if (tick == 11 || tick < 0) {
         for (int i = 0x0B; i >= 0; --i) {
             int xv = en1_rd(7, 0xF896u + (unsigned)i) << 8 | en1_rd(7, 0xF88Au + (unsigned)i);
             int yv = (int16_t)(en1_rd(7, 0xF8AEu + (unsigned)i) << 8 | en1_rd(7, 0xF8A2u + (unsigned)i));
-            orb_spawn(o, x, y & 0xFF, xv, -yv, (en1_rd(7, 0xF8BAu + (unsigned)i) & 0x40) != 0);
+            orb_spawn(o, x, y & 0xFF, xv, -yv, (en1_rd(7, 0xF8BAu + (unsigned)i) & 0x40) != 0, 0);
         }
         if (tick == 11) mm6_music_mm1_sfx(0x12);
     }
@@ -130,6 +135,7 @@ int b1w_orb_run(Obj *o)                              /* 1: o is a death orb (run
 {
     if (o->phase != PH_ORB || R(O_INDEX + o->slot) != 0xFF) return 0;
     o->cls = 0; W(O_INBOX + o->slot, 0);
+    if (o->aux && !o->timer) { o->fate = 2; return 1; }
     o->x += o->vx; o->y += o->vy;
     int sx = px(o->x) - CAM_X, y = px(o->y);
     if (sx < 0 || sx > 255 || y < 4 || y >= 0xE8) o->fate = 2;
@@ -237,7 +243,7 @@ static void trigger(Obj *o)
     int bx = st == 7 ? 0x40 : en1_rd(7, 0xED9Au + (unsigned)m), by = en1_rd(7, 0xEDA3u + (unsigned)m);
     s[R_ST] = ST_NONE; s[R_CNT] = 0;
     int k = en_spawn(o->stage, (uint8_t)(0x80 + m), page * 256 + bx, by, st == 7);
-    if (k >= 0) { s[R_ST] = ST_START; s[R_MODE] = (uint8_t)m; s[R_T0] = FC; }
+    if (k >= 0) { s[R_ST] = ST_START; s[R_MODE] = (uint8_t)m; s[R_T0] = FC; W(O_HP + k, 28); }
     b1w_lock_input(1);
     if (b1w_tracing() || en_trace()) fprintf(stderr, "[b1w-refight] %u trigger: mode %d on page %d (slot %d)\n", FN, m, page, k);
 }
@@ -248,15 +254,15 @@ static void warp(Obj *o)
     uint8_t *s = sr();
     o->cls = 0;
     W(O_INBOX + o->slot, 0);
-    if (o->kd->nanims && mm6_en1x_anim(o->kd->anim)) en_anim(o, mm6_en1x_anim(o->kd->anim)->id, o->timer, 1);
-    else en_hold(o, 0);
-    o->timer = (o->timer + 1) & 0xFF;
-    if (o->y < (0xB0 << 8)) o->y += 0x200;          /* (the item: velocity row 8 then the floor line) */
+    o->hidden = 1;                                    /* (MM1's flags $22: never drawn) */
+    if (R(O_INDEX + o->slot) == 0xFF && o->y < (0xB0 << 8)) o->y += 0x200;   /* (a won arena's: velocity row 8 then the floor line; the hub's stays in its pipe, issues 127 / 129) */
     if (s[R_WARP] != WARP_NONE) return;
     if (!touched(o, 9, 16) || R(0xF0) != 0) return;   /* (MM1: taken at x $10, not $11) */
     o->fate = 2;
     s[R_WARP] = WARP_OUT; s[R_WPAGE] = (uint8_t)((px(o->x) >> 8) + 1); s[R_CNT] = 0;
     W(0x060D, 0); W(0x0624, 0); W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
+    s_hp = (uint8_t)(0x80 | mm6_coop_warp());         /* one stage in MM1: energy and weapon go with him (issue 129) */
+    mm6_controls_rearm(0);
     mm6_coop_lead();                                  /* co-op: he leads (the beam-up is watched at the frame's end) */
     b1w_lock_input(0);                                /* (the orbs' lock may still park him: ended first) */
     W(0x0441, 0x38); W(0x0413, 0x92); W(0x042A, 0x3A);   /* MM6's teleport out (38:923A) */
@@ -268,7 +274,6 @@ void b1w_refight_frame(int k)
 {
     uint8_t *s = sr();
     if (!mm6x_is_wily1(k) || R(0x51) != 0) return;
-    if (s[R_WARP] != WARP_NONE && s[R_CNT] < 0xFF) s[R_CNT]++;   /* frames since the item was taken */
     if (s[R_WARP] == WARP_OUT) {
         /* MM6's rise (2 px a frame to y < 8, then $F0 = 1, a stage clear): MM1 goes on after the beam anim, so
          * the rise ends at once (as mm6_wily4h.c) and the clear becomes S1's reload at the next arena */
@@ -279,13 +284,18 @@ void b1w_refight_frame(int k)
     if (s[R_WARP] == WARP_LAND && R(0xF0) == 2 && R(0x0684) != s[R_WPAGE]) {
         W(0x0684, s[R_WPAGE]); W(0x0685, 0); W(0x0686, 0);  /* (mm6x1_frame's checkpoint pass puts back this arena's page) */
     }
+    /* (he stands already: the frame below that ends the landing was missed; the arena waits for it) */
+    if (s[R_WARP] == WARP_LAND && R(0xF0) == 0 && R(0x03A0) == 0x04) { s[R_WARP] = WARP_NONE; s_hp = 0; mm6_controls_rearm(1); }
     if (s[R_WARP] == WARP_LAND && R(0xF0) == 0 && R(0x03A0) == 0x03) {
-        /* scroll_right's $B0 arrival: x $10, y $B4, standing, facing right, no READY (H4's landing cut) */
+        /* scroll_right's $B0 arrival: x $10, y $B4, standing, facing right, no READY (H4's landing cut). An arena's wall is shut
+         * behind him there: MM6 kills who jumps with his side in a wall, so he stands before it, x $17 (issue 129) */
         unsigned c = (unsigned)R(0x0413) << 8 | R(0x042A);
-        if (R(0x0486) != 0x10) { W(0x0486, 0x10); W(0x9F, 0x10); }
-        if (c == 0x8DFD) W(0x05B1, s[R_CNT] < WARP_APPEAR ? 2 : 1);   /* MM1: he shows WARP_APPEAR frames after */
+        int rec = -1, x = mm6x1_override(mm6x_mm1_stage(k), s[R_WPAGE], 0, 10, &rec) == 1 ? 0x17 : 0x10;
+        if (R(0x0486) != x) { W(0x0486, x); W(0x9F, x); }
+        if (s_hp & 0x80) W(0x03E5, s_hp & 0x7F);
+        if (c == 0x8DFD) W(0x05B1, 1);
         else if (c != 0x8DFD && c != 0x8DE2 && R(0x04CB) < 0xB4 - 9) W(0x04CB, 0xB4 - 9);
-        else if (c != 0x8DFD && c != 0x8DE2) { s[R_WARP] = WARP_NONE; if (b1w_tracing()) fprintf(stderr, "[b1w-refight] %u landed\n", FN); }
+        else if (c != 0x8DFD && c != 0x8DE2) { s[R_WARP] = WARP_NONE; s_hp = 0; mm6_controls_rearm(1); if (b1w_tracing()) fprintf(stderr, "[b1w-refight] %u landed\n", FN); }
     }
 }
 

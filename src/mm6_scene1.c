@@ -780,6 +780,10 @@ int mm6_scene1_on_select(void)
     if (Q1.phase != M1_SELECT || cyc_mod_isolated()) return 0;
     memset(&Q1, 0, sizeof Q1);
     W(0x51, 0);
+    /* MM6 shows its select for a frame before it fades: in black, not in the ending's colours (issue 129; the screen is off here) */
+    cyc_mod_io_write(0x2006, 0x3F); cyc_mod_io_write(0x2006, 0);
+    for (int i = 0; i < 32; ++i) { W(0x0360 + i, 0x0F); cyc_mod_io_write(0x2007, 0x0F); }
+    cyc_mod_io_write(0x2006, 0); cyc_mod_io_write(0x2006, 0);
     mm6_select_show_game(1);
     mm6_save_write();
     CycModRegs r;

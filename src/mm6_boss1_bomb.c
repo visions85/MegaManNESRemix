@@ -139,6 +139,7 @@ static void react(Obj *o, int reason)
     if (o->aux == BOMB) {
         uint8_t *r = k_ram();
         r[K_44]--;
+        if (!R(O_PHASE + 8)) { o->fate = 2; return; }   /* before the fight (seq_step < 5: his intro toss) it is just gone (05:$9A6F; issue 129) */
         /* the burst: the bomb's own slot becomes direction 11, then 10..0 into free slots */
         int x = px(o->x), y = px(o->y), s = o->slot;
         W(O_XPAGE + s, x >> 8); W(O_X + s, x); W(O_Y + s, y);

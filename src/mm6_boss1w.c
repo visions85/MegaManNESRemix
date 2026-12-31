@@ -177,6 +177,17 @@ void b1w_lock_input(int on) { b2w_lock_input(on); }
 void b1w_boss_music(void) { mm6_music_mm1_scene(0x0B); }
 int b1w_boss_page(int k) { int m = b1w_mode(k); return m < 0 ? -1 : mm6x1_boss_page(m); }
 int b1w_room_locked(const Obj *o) { int p = b1w_boss_page(o->stage); return p >= 0 && b2w_locked(p); }
+/* MM1's way in (issue 129): the music from the first frame in the room, he stands still, the shutter closes, then the boss.
+ * 0 until it is shut (o->aux: the music has been asked for; 0 again at the end) */
+int b1w_room_shut(Obj *o)
+{
+    if (!b1w_room_locked(o)) return 0;
+    if (!o->aux) { o->aux = 1; b1w_boss_music(); }
+    b1w_lock_input(1);
+    if (!mm6x1_castle_shut(o->stage)) return 0;
+    o->aux = 0;
+    return 1;
+}
 
 /* ---- palettes ---------------------------------------------------------------------- */
 void mm6x1_bg_color(int i, uint8_t c);                            /* mm6_crossover1.c: a BG colour as the stage's */
@@ -343,7 +354,7 @@ void b1w_boss_death(Obj *o, int flags)
     b1w_lock_input(1);
     if (flags & B1W_DF_NOORBS) {                                  /* CWU-01P: stage_clear_tally at once */
         o->phase = PH_WAIT; o->hidden = 1;
-        W(0xF0, 1);
+        mm6_wily1_boss_down_now(o->stage);
         TRACE("[b1w] frame %u boss down: stage clear\n", (unsigned)cyc_ring_frame);
         return;
     }

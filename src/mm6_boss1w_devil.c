@@ -50,9 +50,9 @@ static void set_drawn(int j, int on)
 }
 static int wide(int j) { return rd7(0xE989u + 4u * (unsigned)j) == 0xFF; }
 static void tiles4(unsigned at, uint8_t t[4]) { for (int i = 0; i < 4; ++i) t[i] = rd7(at + (unsigned)i); }
-/* the picture of slot j: drawn (its chunk) or not (blank; slot 2's wide cell: the wall's BG row $EA61). MM1's boss door
- * stands behind slot 21's wide cell, so its tiles $18 / $19 are in that chunk and in its BG row $EA65; the room has no door here:
- * they stay blank. */
+/* the picture of slot j: drawn (its chunk) or not (blank; slot 2's wide cell: the wall's BG row $EA61). The shutter closed
+ * behind him (castle_door, mm6_crossover1.c) stands behind slot 21's wide cell: its tiles $18 / $19 are in that chunk and in
+ * its BG row $EA65. */
 static void draw_slot(int j)
 {
     uint8_t t[4];
@@ -65,12 +65,12 @@ static void draw_slot(int j)
     unsigned ea = (unsigned)rd7(0xE98Bu + 4u * (unsigned)j) << 8 | rd7(0xE98Cu + 4u * (unsigned)j);
     int ti = rd7(0xE98Au + 4u * (unsigned)j);
     if (drawn(j)) {
-        tiles4(0xEA21u + (unsigned)ti, t); if (j == 21) t[0] = t[2] = 0;
+        tiles4(0xEA21u + (unsigned)ti, t);
         b1w_nt_cell(ea, t);
         tiles4(0xEA21u + (unsigned)(ti | 4), t); b1w_nt_cell(a, t);
         return;
     }
-    if (j == 2) { tiles4(0xEA61u, t); b1w_nt_cell(ea, t); }
+    if (j == 2 || j == 21) { tiles4(j == 2 ? 0xEA61u : 0xEA65u, t); b1w_nt_cell(ea, t); }
     else b1w_nt_cell(ea, NULL);
     b1w_nt_cell(a, NULL);
 }
@@ -174,18 +174,16 @@ static void eye(Obj *o)
         if (b1w_tracing()) fprintf(stderr, "[devil-d] %u %d %02X %d\n", (unsigned)cyc_ring_frame, dp, (int)o->vy & 0xFF, o->hidden);
         return;
     }
-    if (b1w_moved_now(o)) return;
+    if (b1w_moved_now(o)) { o->hidden = 1; return; }              /* (else he stands in the middle of the room for a frame, issue 129) */
     o->cls = 0;
     int st = o->phase & E_ST;
     if (st == ST_WAIT) {
         o->hidden = 1;
         W(O_INBOX + o->slot, 0);
-        if (!b1w_room_locked(o)) return;
+        if (!b1w_room_shut(o)) return;
         uint8_t *m = en_stage_ram();
         for (int i = 0; i < 5; ++i) m[i] = 0;
         o->slot = b1w_to_slot8(o->slot);
-        b1w_boss_music();
-        b1w_lock_input(1);
         o->phase = ST_CHR; o->timer = 0; o->aux = 0; o->vx = 0; o->vy = 0;
         if (trc()) fprintf(stderr, "[devil] room locked: CHR\n");
         return;
@@ -332,7 +330,7 @@ int b1w_devil_anims(int type, uint8_t *ids, int cap) { (void)type; (void)ids; (v
 void b1w_devil_frame(int k)
 {
     int e = eye_slot();
-    if (e < 0) return;
+    if (e < 0 || mm6_crossover_menu()) return;                    /* (the pause menu has the screen and its tiles: his body stood on it, issue 129) */
     int ph = R(O_PHASE + e), st = ph & E_ST;
     if (st == ST_WAIT && ph < B1W_PH_DEATH) return;
     int sent = ph >= B1W_PH_DEATH || st >= ST_BAR ? 64 : (R(O_VY + e) << 8 | R(O_VYSUB + e));   /* (vy = chunks sent) */

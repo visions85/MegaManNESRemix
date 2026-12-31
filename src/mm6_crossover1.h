@@ -40,6 +40,7 @@ int mm6x1_door_top(int s);
 uint8_t mm6x1_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
 int mm6x1_restart_page(int s, int page);   /* page, or checkpoint 2's when page has no floor to land on */
 
+int mm6x1_castle_shut(int k);              /* 1 once the shutter of a castle boss room (Wily 1-3) has closed behind him */
 void mm6x1_frame(int k);                   /* per frame while crossover stage k (32-37, [S1] 63-66) is chosen */
 /* Gimmicks of the current MM1 stage (mm6_gimmick1.c, mm6_weapons):
  * mm6x1_block_on: appearing-block override record `rec` turns solid for `life`

@@ -19,6 +19,7 @@ int mm6_wily1_entry_stage(void);           /* the Wily stage the centre enters (
 int mm6_wily1_cell_stage(int cell);        /* MM1 page cell -> stage: -2 not ours, -1 closed */
 uint8_t mm6_wily1_enter(int k);            /* the select chose stage k: the value for $51 */
 void mm6_wily1_leave(void);                /* EXIT STAGE: nothing pending */
+void mm6_wily1_boss_down_now(int k);       /* ... without the hold (CWU-01P: MM1 goes to its tally at once) */
 void mm6_wily1_boss_down(int k);           /* the stage's boss is beaten: clear after MM1's hold */
 void mm6_wily1_warp(int k, int page);      /* Wily 4's warp item: beam out, reload at `page` (no life lost) */
 /* dispatched from mm6_exit.c's hooks (no hooks of its own): 3E:CD84 the result, 3E:CDC3 a stage loads */

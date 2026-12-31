@@ -2012,6 +2012,9 @@ static int on_ladder_short(uint16_t addr)
     /* A ladder's top under water (Pump Man's first, Star Man's; issue 104): the higher type of the two is the water's (8) round his chest, not the
      * ladder's at his feet, and he was let go below the top each time. MM6 puts only the water at his feet to 0; here his chest's too. */
     if (mm6_crossover_current() >= 0 && R(0x11) == 8 && (s_feet == 3 || s_feet == 4)) W(0x11, s_feet);
+    /* A ladder that ends in the air (MM1's Wily 2, the way down; issue 129): MM6 lets him go into its standing loop, and he falls only once his speed
+     * is 1.00: for three frames he stood on nothing and could jump off it. MM6's own ladders all end over a floor. With this speed he falls at once. */
+    if (mm6_crossover_current() >= 0 && !R(0x11) && !s_feet && R(0x05C8) == 0 && R(0x05B1) < 0xC0) W(0x05B1, 0xC0);
     return 0;
 }
 /* The BG colours of mm6x9_frame go straight to the PPU in MM6's NMI (3E:C02E, before its own uploads). MM6's way ($46) sends all 32 in some 750 cycles;

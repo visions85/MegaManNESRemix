@@ -21,6 +21,7 @@
 #include "mm6_wily1.h"
 #include "mm6_megal.h"
 #include "mm6_endnes.h"
+#include "mm6_music.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover1.h"
 #include "mm6_bosses.h"
@@ -41,6 +42,7 @@
 #define MAP_51 0x0C            /* $51 for MM6's castle-map screen (where C1's scenes play) */
 #define F_CLEAR 0x80
 #define HOLD (32 + 0xFF)       /* MM1: boss_defeated's hold, then wily1_boss_defeated's $FF frames */
+#define FANFARE (0x80 + 0xFF)  /* stage_clear_tally (F:$C071): the victory jingle $04 over so many frames, before the points are counted */
 
 /* C1's scenes (mm6_scene1.c): weak, the flow runs without them */
 int mm6_scene1_begin(int scene, int arg) __attribute__((weak));
@@ -112,6 +114,11 @@ void mm6_wily1_boss_down(int k)
 {
     if (s_on && k == cur() && mm6x_is_wily1(k) && !S.down) { S.down = 1; fprintf(stderr, "[wily1] stage %d: boss down\n", k); }
 }
+void mm6_wily1_boss_down_now(int k)
+{
+    mm6_wily1_boss_down(k);
+    if (S.down) S.down = HOLD;
+}
 void mm6_wily1_warp(int k, int page)
 {
     if (!s_on || k != cur() || !mm6x_is_wily1(k) || !S.live) return;
@@ -158,7 +165,7 @@ int mm6_wily1_result(void)
     if (mm6_megal_clear()) return 0;                     /* [MG] the run's next stage */
     if (k < W4 && mm6_crossover_stage_ready(k + 1)) {   /* the next Wily stage at once (no life lost) */
         mm6_crossover_choose(k + 1);
-        W_(0x0684, 0); W_(0x0685, 0); W_(0x0686, 0);
+        mm6_endnes_new_stage();                          /* CE58's clears: else the blocks and exits opened in this stage (and its taken items) were so in the next one's too (issue 129) */
         reached(k + 1);
         S.frames = 0; S.jumped = 0;
         W_(0xF0, 2);
@@ -218,7 +225,11 @@ void mm6_wily1_frame(uint32_t frame)
         fprintf(stderr, "[wily1] QA: stage %d reloads at page %d\n", k, p);
         return;
     }
-    if (S.down && ++S.down > HOLD) { W_(0xF0, 1); S.live = 0; fprintf(stderr, "[wily1] stage %d clear\n", k); return; }
+    if (S.down && ++S.down > HOLD) {                     /* Wily 1-3: the fanfare first (issue 129); Wily 4's ending has its own music, Endless goes on */
+        const int fanfare = k < W4 && !mm6_endnes_run();
+        if (fanfare && S.down == HOLD + 1) { mm6_music_mm1_scene(0xFE); mm6_music_mm1_scene(0x04); }
+        if (!fanfare || S.down > HOLD + FANFARE) { W_(0xF0, 1); S.live = 0; fprintf(stderr, "[wily1] stage %d clear\n", k); return; }
+    }
     if (clear_at > 0 && S.frames == clear_at) {
         W_(0xF0, 1); S.live = 0;
         fprintf(stderr, "[wily1] QA: stage %d clear forced\n", k);

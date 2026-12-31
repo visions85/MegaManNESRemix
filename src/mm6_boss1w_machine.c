@@ -30,7 +30,7 @@
  *   y $73, $44 = $80. Phase 2 killed: 32 held, the burst, the 12-way ring from slot $10 (MM6 rings there),
  *   parts hidden, BG black but entries 5 / 9 ($00), 128 frames held, Wily ($4A) drops from the pod and kneels
  *   (anim frame $10) and begs; MM1's tally (music $00, 1540 frames) is dropped as on every MM1 stage, but its
- *   length is kept: the stage clears so the ending starts 1941 frames after the killing hit, as MM1's.
+ *   length is kept, but for the points counted (TALLY): the stage clears so the ending starts 1294 frames after the killing hit (MM1: 1941).
  * State: object fields; en_stage_ram() bytes 0-7 in the boss room (R_*). No C statics but frame-local caches. */
 #include "mm6_boss1_kit.h"
 #include "mm6_boss1w.h"
@@ -55,7 +55,8 @@ enum { P_WAIT = 1, P_CHR, P_STR, P_TREAD, P_FLASH, P_FILL, P_FIGHT1, P_HOLD1, P_
 #define MODE1 9
 #define MODE2 0x0A
 #define ENTRY_WAIT 184       /* MM1: the room entered (seq 1) to the first CHR chunk: palette_timer $48 + seq 2's $70 */
-#define BEG_TOTAL 1941       /* MM1: the killing hit to the ending's first frame */
+#define TALLY 647            /* MM1: the points counted (200), then $40, $FF and $80 frames; nothing of it is shown here, he waited for it (issue 129) */
+#define BEG_TOTAL (1941 - TALLY)   /* MM1: the killing hit to the ending's first frame, less that */
 #define WILY_CLEAR_HOLD (32 + 0xFF)   /* mm6_wily1.c: boss_down to the clear */
 #define CLEAR_TO_ENDING 25   /* measured here: S1's clear to C1's first ending frame (fade, load) */
 static const uint8_t k_part_anim_id[2] = {0x74, 0x75};
@@ -158,6 +159,7 @@ static void shot(Obj *o)
 {
     W(O_INBOX + o->slot, 0);
     if (!is_mine(8)) { o->fate = 2; return; }
+    if (o->aux == 0x49) { o->hidden = 1; o->cls = 0; }   /* the carrier (flags $20): in the hold as well, it has phase 1's cannon for a picture (issue 129) */
     if (frozen()) return;
     if (o->aux == 0x4A) { wily(o); return; }
     if (o->aux == 0x48) { orbiter(o); return; }
@@ -253,6 +255,7 @@ static void controller(Obj *o)
         o->hidden = 1; o->cls = 0;
         if (!b1w_room_locked(o) || !en_player_placed()) { o->timer = 0; return; }
         if (o->timer == 0) b1w_boss_music();
+        b1w_lock_input(1);                            /* (MM1's demo mode: he stands still from the first frame in the room) */
         if (++o->timer < ENTRY_WAIT) return;
         o->phase = P_CHR; o->timer = 0; m[R_ON] = 1; m[R_SCROLL] = 0;
         return;
@@ -307,7 +310,7 @@ static void controller(Obj *o)
             if (kill > 0 && r != B1W_KILLED && ++m[8] >= kill) { m[8] = 0; o->hp = -1; r = B1W_KILLED; fprintf(stderr, "[b1w-machine] QA kill\n"); }
         }
         drive(o);
-        if (ph2) phase2_attack(o); else phase1_attack(o);
+        if (ph2) { phase2_attack(o); o->right = 0; } else phase1_attack(o);   /* (MM1: $0421 = $06 every frame: he faces left, issue 129) */
         draw_body(o, ph2 ? 0x85 : 0x7E);
         if (r == B1W_KILLED) {
             o->phase = ph2 ? P_HOLD2 : P_HOLD1; o->timer = 0; o->cls = 0;
@@ -418,7 +421,7 @@ static void put_strings(unsigned bank, unsigned addr, int n, int sh)
 void b1w_machine_frame(int k)
 {
     uint8_t *m = sr();
-    if (k != MM6X_WILY1_FIRST + 3 || !m[R_ON]) return;
+    if (k != MM6X_WILY1_FIRST + 3 || !m[R_ON] || mm6_crossover_menu()) return;   /* (not on the pause menu) */
     int ctl = ctrl_state();
     if (!ctl) return;
     b1w_chr_upload(3, 0xB8, 0x19, 56, m[R_CHR]);

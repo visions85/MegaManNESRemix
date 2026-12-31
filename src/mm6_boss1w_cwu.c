@@ -156,14 +156,13 @@ static void shot(Obj *o)
 static void controller(Obj *o)
 {
     if (b1w_dying(o)) return;
-    if (b1w_moved_now(o)) return;
+    if (b1w_moved_now(o)) { o->hidden = 1; return; }              /* (else he stands in the middle of the room for a frame, issue 129) */
     o->hidden = 1; o->cls = 0;
     W(O_INBOX + o->slot, 0);
     switch (o->phase) {
     case ST_WAIT:
-        if (!b1w_room_locked(o)) return;
+        if (!b1w_room_shut(o)) return;
         o->slot = b1w_to_slot8(o->slot);
-        b1w_boss_music();
         b1w_start_bar(o);
         b1w_lock_input(1);
         o->phase = ST_BAR; o->timer = 0; o->aux = 0;

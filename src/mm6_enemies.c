@@ -2541,7 +2541,9 @@ static void init_obj(int s, int stage, int local)
     }
     W(O_SPRBANK + s, KIND_ALIAS(stage, local));
     W(O_HITBOX + s, st->hitbox[local]);
-    if (local != st->boss) W(O_HP + s, st->hp[local]);       /* the boss keeps the filled bar ($1B) */
+    /* the boss keeps the filled bar ($1B); so do a castle boss's and a refight's own pieces (MM1's kinds $80 on, made by en_spawn):
+     * what the maker wrote there is theirs (the Wily Machine's orbiter lost its carrier and phase 2 never shot, issue 129) */
+    if (local != st->boss && !(kd->game == 1 && kd->type >= 0x80 && R(O_INDEX + s) == 0xFF)) W(O_HP + s, st->hp[local]);
     int id = R(O_INDEX + s);
     if ((s_keep_hp[stage] >> local & 1) && id < 128 && s_list_hp[id]) W(O_HP + s, s_list_hp[id] - 1);   /* MM2: child hp */
     W(O_CLASS + s, kd->contact ? 0x10 | (kd->contact > 15 ? 15 : kd->contact) : 0);
@@ -3188,7 +3190,8 @@ static int mm3_out_of_reach(int stage, int s)
 }
 /* The same for MM1 (player_contact_service 05:$A18B, hitbox_check_class F:$C9C4): his box is 7 px to each side and 11 up and down of his
  * middle, which is 12 px over the floor as MM6's, and the enemy's its half size by type (F:$FB38, $FC06). MM6's nearest box can be some px
- * more: Elec Man's long beams hit him from 21 px away, not 15 (issue 117). The slide, which MM1 has not: MM6's lower box. */
+ * more: Elec Man's long beams hit him from 21 px away, not 15 (issue 117). The slide, which MM1 has not: MM6's lower box, and the
+ * Yellow Devil's pieces ($38) let it through under the row above the lowest, as MM3's (issue 129). */
 static int mm1_out_of_reach(int stage, int s)
 {
     for (int i = 0; i < s_st[stage].nkinds; ++i) {
@@ -3197,7 +3200,7 @@ static int mm1_out_of_reach(int stage, int s)
         if (kd->game != 1 || kd->type >= 0x80 || i == s_st[stage].boss || R(O_HITBOX + s) != s_st[stage].hitbox[i]) return 0;
         const int slide = R(O_HITBOX) == 3;
         int x, y; en_player_pos(&x, &y);
-        return abs(x - px(en_get_x(s))) > kd->hit_w / 2 + 7 || abs(y + (slide ? 3 : 0) - px(en_get_y(s))) > kd->hit_h / 2 + (slide ? 8 : 11);
+        return abs(x - px(en_get_x(s))) > kd->hit_w / 2 + 7 || abs(y + (slide ? 3 : 0) - px(en_get_y(s))) > kd->hit_h / 2 + (!slide ? 11 : kd->type == 0x38 ? 7 : 8);
     }
     return 0;
 }

@@ -31,7 +31,7 @@
 #include <string.h>
 
 #define NST MM6X_WILY1_STAGES
-enum { MAXK = 96, MAXF = 2048, MAXS = 8192, MAXA = 384, MAXT = 1024, MAXO = 72, MAXR = 16, MAXSK = 30, MAXOFF = 640 };   /* [B1c] MAXOFF was 384: Wily 4 + the Wily Machine's sprites */
+enum { MAXK = 96, MAXF = 2048, MAXS = 8192, MAXA = 384, MAXT = 2048, MAXO = 72, MAXR = 16, MAXSK = 30, MAXOFF = 640 };   /* [B1c] MAXOFF was 384: Wily 4 + the Wily Machine's sprites; MAXT was 1024: the last room's tiles did not fit, so Wily knelt without his picture (issue 129) */
 
 static Mm2Kind s_kind[MAXK];
 static Mm2Frame s_frame[MAXF];
@@ -292,6 +292,14 @@ static int build(int k, const Mm6En1xStatic *stat)
                 kd->nanims = (uint8_t)(kd->nanims + (s_na - a0));
                 kd->frames = (uint8_t)(MM6_EN1X_FBASE + s_nf - f0);
             }
+            /* Guts Man, his rock (in his hands too) and its pieces: the arena's fifth page has machinery where his own stage has a
+             * boulder (issue 129) */
+            for (unsigned a = kd->anim - MM6_EN1X_ABASE, end = s_na; t == 0x85 && a < end; ++a) {
+                if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies1x] Guts Man's anim $%02X from the arena's pages\n", s_anim[a].id);
+                if (!decode_list(w6(0x8186u + 2u * s_anim[a].id), 1, s_anim[a].id, s_st[j].pages[r], f0)) continue;
+                s_anim[a] = s_anim[--s_na];
+                kd->frames = (uint8_t)(MM6_EN1X_FBASE + s_nf - f0);
+            }
         } else {
             int boss = t >= 0x86 && t < 0xFE, mode = t - 0x80;
             kd->type = (uint8_t)t; kd->game = 1;
@@ -426,6 +434,7 @@ int mm6_en1x_build(const uint8_t *mm1, const Mm6En1xStatic *st)
         s_st[j].ok = 0;
         if (mm1 && build(MM6X_WILY1_FIRST + j, st)) ++n;
     }
+    if (s_nt == MAXT || s_ns == MAXS) fprintf(stderr, "[enemies1x] tables full (%u sprites, %u tiles): pictures are missing\n", s_ns, s_nt);
     if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies1x] %u kinds, %u frames, %u sprites, %u anims, %u tiles\n", s_nk, s_nf, s_ns, s_na, s_nt);
     return n;
 }
