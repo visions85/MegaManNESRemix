@@ -2842,3 +2842,17 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - A test's memory: `--mem-out` prints one and the same area each frame; read a save state (RAM from byte 91).
 - Checked, one run each: every point above beside 0.99.9 or 0.99.10, the report's own recording, six of the longer ladders, the pause in 16 stages of MM7, MM9 and MM10, MM6's 168 pictures and eight routes (366 of 366 as 0.99.11), the Windows compile check. Not tried: two players,
   online, macOS, Android, a real window, Dark Man with Proto Man and Bass, the ladders of Pump Man, wily10-3 and Endless.
+
+## The rest of Mega Man 4's castles (2026-12-31, branch `crossover/castle-rest-mm4`, issue 127)
+- **Machines gone after the pause menu (Cossack Catcher, Wily Machine 4 in phase 2, Metall Daddy):** the menu clears both nametables and MM6 draws only the stage's again. A layer its owner draws once (`screen` -1) stayed empty: only the sprites were left. `mm6_layer4.c` keeps
+  `$400` of the CIRAM when the layer goes off, and puts it back when the menu closes (record `mm6.layer4n`, only written while a menu is near). **Any new boss with a layer of its own has this for free.** The report said "after 2 or 3 hits": not seen without the menu, with 76 weapons.
+- **Rain Flush, "the final shot" at Bright Man:** MM4 fires while anything is left on the bar, and the last shot empties it (3C:$8E95, 3F:$FD75). `wpn4_can_pay` asked for the whole cost, on a bar that counts one lower: 6 shots for 7, and Bright Man's 28 hp are 7 x 4. All ten MM4 weapons
+  use it; it matters for those that cost 2 or more. In his own stage too.
+- **Cockroach Twin:** 18 more anims, room for 16 (`mm6_enemies4x.c`): the small and the large shot were left out and showed the boss's first frame. Room for 32 now, and a line on stderr when a kind reaches it.
+- **Spike blocks ($B5):** MM6 stands him 19 px above a block's middle, MM4 20: the one pixel put him in reach of spikes that point sideways. The box is 8 px lower in a slide ($F95D) here and for the Square Machine's lower blocks, which he now slides under.
+- **Floating platforms ($5D):** hold him up to 23 px off the middle as MM4 does (18 before), `on_platform`. A sleeping one is not drawn. **That they come only when he is within `$60` px is MM4's own way**, unchanged.
+- **F7 states: the cartridge image changed (the roach's pictures), so older ones do not load.** The release notes must say so.
+- Checked, one run each, the build before beside it: every point; MM4's own port for the blocks, the platforms and the roach; the Catcher's menu in 16:9, with two players and as Bass, and an F7 state made inside the menu; the platforms in 16:9, with two players and as Bass; the slide as Proto Man and
+  Bass. Not tried: online play, the Catcher's menu during its last dialogue, the other bosses that draw their own layer (MM2's, MM3's, MM5's), Windows, macOS in a window and Android running.
+- **Open: "F9 closes the game" (127, Windows).** Not reproduced, nothing changed. Reports from several other Windows PCs arrive. His 19 MB are a whole report, so it was written before that. The key can be changed (above), and the settings menu's System page has "Report a bug" without any key.
+- Seen, not changed: weapon 45 holds the Catcher still for as long as it is fired, and does no damage; Cossack 1 has 29 sprites without a tile (`MM6X_DEBUG`).

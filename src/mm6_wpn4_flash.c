@@ -34,7 +34,7 @@ static int fire(int k)
         mm6_stats_pellet();
         return 1;
     }
-    if (!wpn4_can_pay(k, 4)) return 0;
+    if (!wpn4_can_pay(k)) return 0;
     int s = wpn_spawn(k, 0, wpn_cam_x() + 0x80, 0x80, right, 0, wpn_hitbox(8, 8), 4, 7);
     if (s < 0) return 0;
     W(0x060D + s, CTRL);

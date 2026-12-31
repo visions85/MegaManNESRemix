@@ -15,7 +15,7 @@
 
 static int fire(int k)
 {
-    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k, 2) || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
+    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k) || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
     int x, y;
     wpn_player_pos(&x, &y);
     if (wpn_spawn(k, 0, x, y, wpn_player_right(), 0xE2, wpn_hitbox(44, 44), 1, 3) < 0) return 0;

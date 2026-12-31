@@ -149,14 +149,16 @@ static void floater(Obj *o)
     int id = a ? a->id : 0, px0, py0, rider = 0;
     en_player_pos(&px0, &py0);
     /* MM4 shape 2 = reach $18 (half 16 + his 8), stands him $15 above it; MM6 has no 32x20
-     * box: 24x20 keeps the standing height ($15) and loses 4 px of reach each side */
-    o->hitbox = (uint8_t)en_hitbox(24, 20);
-    if (o->phase == 0) {                                     /* asleep: folded (MM4 holds anim phase 0) */
+     * box: this is the 44x20 one, and on_platform (mm6_enemies.c) takes 6 px off each side */
+    o->hitbox = (uint8_t)en_hitbox(44, 20);
+    if (o->phase == 0) {                                     /* asleep: MM4 has it inert ($35:$B383), not drawn */
         o->cls = 0; o->timer = 0;
         if (a) en_anim_hold(o, id, 0);
+        o->hidden = 1;
         if (abs(px0 - px(o->x)) >= 0x60) return;
         o->phase = 1;                                        /* woken: unfolds from phase 0 (MM4: 34 frames) */
     }
+    o->hidden = 0;
     if (o->phase < 2) {                                      /* unfolding: the anim runs */
         o->cls = 0x50;
         if (a) en_anim(o, id, o->timer, 1);

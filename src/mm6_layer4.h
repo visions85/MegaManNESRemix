@@ -150,5 +150,6 @@ void mm6x4_layer_ext4(Mm6x4ExtSplits fn);
 
 /* mm6_crossover4.c */
 void mm6x4_layer_frame(int k);   /* frame_end, crossover stage k chosen */
+void mm6x4_layer_forget(void);              /* a stage starts: nothing kept over the pause menu */
 void mm6x4_layer_register(void);
 #endif

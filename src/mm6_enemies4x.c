@@ -32,6 +32,7 @@
 #include <string.h>
 
 #define NST MM6X_MM4X_STAGES
+enum { MAXX = 32 };   /* extra anims of one kind: an anim left out here shows the kind's first frame (issue 127: the Cockroach Twin has 18) */
 enum { MAXK = 192, MAXF = 4096, MAXS = 16384, MAXA = 1536, MAXT = 2400, MAXO = 128, MAXR = 16, MAXSK = 30, MAXOFF = 512 };
 
 static Mm2Kind s_kind[MAXK];
@@ -249,9 +250,11 @@ static int build(int k, const Mm6En4xStatic *stat)
             s_ka0 = s_na;
             if (!decode_anim(t, b38(0x832F + (unsigned)code), b38(0x832F + (unsigned)code), offs[r], f0, &missing))
                 fprintf(stderr, "[enemies4x] %s: spawn anim of $%02X not decoded\n", g->name, t);
-            uint8_t xt[16], xs[16];
-            int nx = mm6_boss4x_anims(t, xt, xs, 16);
-            for (int a = 0; a < nx && a < 16; ++a)
+            uint8_t xt[MAXX], xs[MAXX];
+            int nx = mm6_boss4x_anims(t, xt, xs, MAXX);
+            if (nx >= MAXX) fprintf(stderr, "[enemies4x] %s: $%02X has too many anims, the rest are left out\n", g->name, t);
+            if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies4x] %s: $%02X +%d anims\n", g->name, t, nx);
+            for (int a = 0; a < nx && a < MAXX; ++a)
                 if (!decode_anim(xt[a], xs[a], mm6_boss4x_anim_id(t, xt[a], xs[a]), offs[r], f0, &missing)) fprintf(stderr, "[enemies4x] %s: anim $%02X of $%02X not decoded\n", g->name, xs[a], t);
             kd->nanims = (uint8_t)(MM6_EN4X_ABASE + s_na - kd->anim);
             unsigned nf = MM6_EN4X_FBASE + s_nf - f0;

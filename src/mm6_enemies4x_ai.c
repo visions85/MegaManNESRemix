@@ -488,7 +488,11 @@ static void blocks(Obj *o)
     if (shape) {                                                 /* (MM6 keeps its own hurt / invulnerable rules) */
         int x, y; en_player_pos(&x, &y);
         int w = fx(0xF9F4u + (unsigned)(shape & 0x3F)), h = fx(0xF9B4u + (unsigned)(shape & 0x3F));
-        if (abs(x - px(o->x)) < w && abs(y - px(o->y)) < h) {
+        if (R(O_HITBOX) == 3) h -= 8;                            /* $F95D: 8 px less while he slides */
+        /* MM6 stands him 19 px above the block's middle, MM4 20, which is just out of reach of a block whose
+         * spikes point sideways (issue 127) */
+        int dy = y - px(o->y); if (dy < 0) --dy;
+        if (abs(x - px(o->x)) < w && abs(dy) < h) {
             int s = child(o, x, y, 0, BL_HURT);
             if (s >= 0) { W(O_CLASS + s, 0xD0 | (prg(0x3A, 0x8413u + 0xB5) & 0x0F)); W(O_HITBOX + s, en_hitbox(16, 16)); W(O_TIMER + s, 0); }
         }

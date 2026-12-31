@@ -41,7 +41,7 @@ static int fire(int k)
         W(P_Y, y); W(P_YSUB, 0); W(P_VYSUB, 0); W(P_VY, 0);
         return 0;
     }
-    if (!(wpn_buttons_new() & 0x40) || !(wpn_buttons_held() & 0x08) || R(0x94) > 2 || !wpn4_can_pay(k, 2) ||
+    if (!(wpn_buttons_new() & 0x40) || !(wpn_buttons_held() & 0x08) || R(0x94) > 2 || !wpn4_can_pay(k) ||
         !wpn_can_shoot() || y < 32)
         return 0;
     int right = wpn_player_right();
