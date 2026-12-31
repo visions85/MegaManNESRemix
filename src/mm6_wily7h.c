@@ -80,9 +80,10 @@ static void guest(void)                                  /* the stage slot's bos
     if (g >= 0 || mm6_crossover_current() == W4) { mm6_crossover_guest_boss(g); mm6_enemies_choose(g >= 0 ? g : W4); }
     s_guest = g;
 }
-static void warp(int page, int x, int feet)
+static void take_energy(void) { S.hp = (uint8_t)(0x80 | mm6_coop_warp()); }   /* before he beams away: afterwards his object is gone and its energy is FF */
+static void warp(int page, int x, int feet)              /* (take_energy first) */
 {
-    S.land = 1; S.lx = (uint8_t)x; S.ly = (uint8_t)(feet + ROW - 12 - 9); S.hp = (uint8_t)(0x80 | mm6_coop_warp());
+    S.land = 1; S.lx = (uint8_t)x; S.ly = (uint8_t)(feet + ROW - 12 - 9);
     mm6_wily7_warp(W4, page);
 }
 int mm6_wily7h_risen(void)                               /* back to his capsule; after the eighth on */
@@ -137,7 +138,7 @@ static void rematch(void)
     case ST_WAIT:
         if (S.wait) --S.wait;
         if (S.wait || !player_free() || R(0x94) == 7) break;   /* (standing first) */
-        S.st = ST_OUT; mm6_wily7_beam_out();
+        S.st = ST_OUT; take_energy(); mm6_wily7_beam_out();
         break;
     case ST_OUT: mm6_beam_keep(); break;
     default: break;
@@ -152,6 +153,7 @@ static int touch(void)                                   /* this player in a cap
         if (k_gate[i].at != at || !mm6_wily7h_open(i) || abs(dx) > 4 || dy < -8 || dy > 24) continue;
         S.gate = (uint8_t)i; S.st = i < 8 ? ST_LAND : ST_NONE;
         TR("capsule %d\n", i);
+        take_energy();
         warp(k_gate[i].page, k_gate[i].tx, k_gate[i].ty);
         return 1;
     }

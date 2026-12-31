@@ -2842,3 +2842,13 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - A test's memory: `--mem-out` prints one and the same area each frame; read a save state (RAM from byte 91).
 - Checked, one run each: every point above beside 0.99.9 or 0.99.10, the report's own recording, six of the longer ladders, the pause in 16 stages of MM7, MM9 and MM10, MM6's 168 pictures and eight routes (366 of 366 as 0.99.11), the Windows compile check. Not tried: two players,
   online, macOS, Android, a real window, Dark Man with Proto Man and Bass, the ladders of Pump Man, wily10-3 and Endless.
+
+## Mega Man 7's Wily 4: black screen at the pause menu after a rematch (2026-12-31, branch `crossover/mm7-rematch-energy`, F9 `20261231-193402-678216`)
+- **Every rematch won there left him with 127 energy** (0.99.9 and 0.99.11), and the next START froze the game: the pause menu draws a bar of that length over MM6's memory (`$0000` and up get its tile `$0B`). The report says "MR. X 4" because `$51`, which names the stage, was `$0B` by then too; its "stage" field has the right one, `wily7-4`.
+- **Why:** `mm6_wily7h_risen` runs when the beam is gone. His object is taken away by then and its energy is `$FF`; `warp()` read that and kept `$7F`. MM7's is the only castle that reads it after the beam; all others do before it. `take_energy` reads it before he beams away now.
+  `mm6_coop_warp` gives at most 27 with one player too, as it did with two.
+- **Two players:** the first one came back with the other one's energy (9 for 5). Right now, by the same change.
+- Replaying it: the player's cartridge image has another hash than ours (other ROM or DLC files), so the tool refuses the states. The hash (bytes 12-15) of copies set to ours: all 12 segments matched frame by frame. `replay_diagnostic.py` also refuses the game buttons above L and R
+  ("unsupported game input bits"); a private copy with X and Y in its two lists was enough.
+- Checked, one run each, 0.99.11 beside it where it says so: the player's own inputs from the win to START (0.99.11: black, now the menu), Burst Man then START (0.99.11 too), Spring and Turbo Man, the eighth win (page 12), 16:9, Proto Man, Bass, two players (0.99.11 too), energy 5 kept each time; MM9's
+  teleporter and the routes chill and special10-1 as in 0.99.11; both files compile for Windows. Not tried: the other rematches, Megalopolis, online play, Windows, Android, a real window.
