@@ -1575,11 +1575,13 @@ static void label(int id, int e, int z, int mode, int id0, int e0, uint8_t t[8])
     memset(t, 0, 8);
     for (int q = 0; q < 8 && nm[q]; ++q) t[q] = nm[q] == '-' ? DASH : font(nm[q]);
 }
-/* row 28, the border under the boxes: what SELECT does, white on the border's own colour, a tile to each letter */
+static uint8_t s_fill;                                   /* [W-TANK] the cursor chooses the weapon a W-tank fills (issue 132) */
+NES_MOD_CONSTRUCTOR(keep_weapons_fill) { MM6_KEEP("weapons.fill", s_fill); }
+/* row 28, the border under the boxes: what SELECT does (what to do, while a W-tank waits for its weapon), white on the border's own colour, a tile to each letter */
 static void draw_hint(void)
 {
     enum { ROW = 28, COL = 9, N = 15, TILE = 0x80, BORDER = 0x10 };
-    static const char k[N + 1] = "SELECT: OPTIONS";
+    const char *const k = s_fill ? "CHOOSE A WEAPON" : "SELECT: OPTIONS";
     static const uint8_t colon[8] = {0, 0x18, 0x18, 0, 0x18, 0x18, 0, 0};
     size_t len = 0;
     const uint8_t *chr = cyc_chr_ram(&len);
@@ -1805,8 +1807,6 @@ static uint8_t s_pane;                                   /* the SELECT press is 
 static uint8_t s_was;                                    /* the entry in use when the menu opened */
 /* co-op: the shared view's menu is the opener's, whose weapons are the live ones; the split views' second pane (mm6_menu.c) knows MM6's own only */
 static int menu_ok(void) { return s_on && !mm6_coop_independent(); }
-/* the weapon a cell of MM6's menu shows (its tank code): 0 = none is there */
-int mm6_weapons_cell(int i) { const int e = cell_entry(i); return e && e != NONE && e < SHOP(0); }
 int mm6_weapons_menu_view(int set) { if (set >= 0) s_mode = (uint8_t)(set < V_COUNT ? set : 0); return s_mode; }
 /* [WIDE] */
 int mm6_weapons_menu_strip(Mm6MenuStrip *m)
@@ -1895,7 +1895,7 @@ static int on_menu_open(uint16_t addr)
     if (!menu_ok()) return 0;
     W(W_FROZEN, 0); W(W_COUNTER, 0);
     for (int s = 8; s <= 0x15; ++s) if (is_rush_plat(s)) wpn_plat_kill(s);   /* (924D removed him already) */
-    s_page = 0;
+    s_page = 0; s_fill = 0;
     build_strip();
     const int k = sel(), now = k ? k : NAT(R(0x0699) <= 9 ? R(0x0699) : 0);
     int pos;
@@ -2010,10 +2010,47 @@ void mm6_weapons_menu_select(void)
     else mm6_options_show_game();
 }
 static void go(uint16_t addr);
+/* [W-TANK] A on the W-tank (mm6_tanks.c): the cursor goes up to the weapons and A there fills that one, as in the games that have
+ * W-tanks (issue 132). Before, it filled the cell the cursor had passed last on its way down to the tanks: the column's bottom one,
+ * full or empty as it was. B, START, or leaving the weapons: nothing is used. It starts on the weapon in use, or on the first
+ * that needs energy. */
+static int needs(int e, int en) { return e && e != NAT(0) && (IS_NAT(e) || e < NONE) && en < 0x1B; }   /* ($80: not owned) */
+int mm6_weapons_fill_cell(int i) { const int e = cell_entry(i); return e && e != NAT(0) && (IS_NAT(e) || e < NONE); }
+void mm6_weapons_fill_end(void) { if (s_fill) { s_fill = 0; draw_hint(); } }
+int mm6_weapons_fill_begin(void)                         /* 0: no weapon needs it; else the hook that asked returns 1 */
+{
+    if (!menu_ok() || !s_ncols) return 0;
+    store_view();
+    int e = needs(s_was, ent_energy(s_was)) ? s_was : 0, pos;
+    for (int n = 0; n < s_ncols && !e; ++n) {                /* the weapons first, then the items side */
+        const int c = (s_main + n) % s_ncols;
+        for (int r = 0; r < 5 && !e; ++r) if (needs(s_strip[c][r], ent_energy(s_strip[c][r]))) e = s_strip[c][r];
+    }
+    if (!e) return 0;
+    const int v = view_of(e, &pos);
+    if (pos < 0) return 0;
+    s_fill = 1;
+    if (v != s_view) show_view(v, 0); else draw_hint();
+    W(0x06A2, pos / 5); W(0x06A3, pos % 5);
+    W(0xDC, 0x32); W(0x42, 0);
+    go(0x9439);                                              /* MM6's way up from the tanks */
+    return 1;
+}
+static void fill_back(void) { mm6_weapons_fill_end(); W(0x42, 0); go(0x94CF); }   /* down to the tanks, the cell's light out */
+/* 38:9468, the weapon row's wait loop, every frame: MM6 does not look at B there */
+static int on_menu_grid(uint16_t addr)
+{
+    (void)addr;
+    if (!s_fill || cyc_mod_isolated() || !(R(0x42) & 0x40)) return 0;
+    W(0xDC, 0x32);
+    fill_back();
+    return 1;
+}
 static int on_menu_forms(uint16_t addr)
 {
     (void)addr;
     if (cyc_mod_isolated()) return 0;
+    mm6_weapons_fill_end();
     mm6_weapons_menu_select();
     const int to = mm6_adapt_menu_top();                       /* [S.ADAPT] a fourth figure in this row */
     if (to) go((uint16_t)to);
@@ -2039,6 +2076,12 @@ static int on_menu_move(uint16_t addr)
     int b = R(0x42);
     const int here = R(0x0699), e = cell_entry(here), still = s_still;
     s_still = 0;
+    if (s_fill && b & 0x90) {
+        if (b & 0x80 && !needs(e, R(0x0688 + here))) { W(0xDC, 0x38); W(0x42, 0); return 0; }
+        if (b & 0x80) mm6_tanks_fill(here); else W(0xDC, 0x32);
+        fill_back();
+        return 1;
+    }
     if (still && b & 0x10) { s_pick = s_was; return 0; }
     if (b & 0x20) {
         W(0x42, 0);
@@ -2089,6 +2132,7 @@ static int on_menu_close(uint16_t addr)
 {
     (void)addr;
     if (!menu_ok() && !s_ncols) return 0;                     /* (a view chosen while it was open: closed as it was opened) */
+    s_fill = 0;
     W(W_COUNTER, 0);
     int lk = legacy_flush();
     if (!s_ncols) return 0;
@@ -2627,7 +2671,7 @@ static int strip_set(const uint8_t *in, int len)
 
 /* ---- enable / register ----------------------------------------------------- */
 static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.punch", "mm6.wpn.palette", "mm6.wpn.frame",
-    "mm6.wpn.stage-begin", "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
+    "mm6.wpn.stage-begin", "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-grid", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
     "mm6.wpn.scene", "mm6.wpn.scene-end", "mm6.wpn.get-demo",
     "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.fort-hit", "mm6.wpn.draw", "mm6.wpn.sprites", "mm6.wpn.late"};
 /* MM6's own bosses read damage by weapon id from tables with no sane id-E
@@ -2690,6 +2734,7 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.stage-entry", 0xBA3F, on_stage_entry);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-open", 0x9363, on_menu_open);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-move", 0x9477, on_menu_move);
+    nes_mod_register_function_entry_plugin("mm6.wpn.menu-grid", 0x9468, on_menu_grid);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-forms", 0x9397, on_menu_forms);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-close", 0x958E, on_menu_close);
     nes_mod_register_function_entry_plugin("mm6.wpn.menu-closed", 0x95F8, on_menu_closed);

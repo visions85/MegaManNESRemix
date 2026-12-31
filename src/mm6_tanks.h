@@ -14,6 +14,7 @@ int mm6_tanks_collected(uint16_t *out, int cap);
 void mm6_tanks_set_collected(const uint16_t *keys, int n);
 /* host: the Use-tank button (CYC_GAME_Z) for seat, called from the 924D dispatch */
 void mm6_tanks_button(int seat);
+void mm6_tanks_fill(int cell);            /* the pause menu: a W-tank for the weapon in this cell (mm6_weapons.c) */
 void mm6_tanks_menu_box(void);            /* the pause menu's tank box again */
 int mm6_tanks_busy(void);                     /* an in-play refill freezes the game */
 /* enemy drops: object type $1D with one of these in $03FC is a dropped W- / E- / M-tank */

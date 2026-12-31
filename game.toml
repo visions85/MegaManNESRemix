@@ -758,6 +758,12 @@ length = 8
 crc32 = 0xCE9B6E43
 
 [[mod_function_hook]]
+id = "mm6.wpn.menu-grid"
+addr = 0x9468
+length = 8
+crc32 = 0x98D353FB
+
+[[mod_function_hook]]
 id = "mm6.wpn.menu-move"
 addr = 0x9477
 length = 8

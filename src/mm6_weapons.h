@@ -196,7 +196,9 @@ int mm6_wpn_shot_in(int k, int x0, int y0, int x1, int y1);   /* a flying shot o
 void mm6_wpn_shot_end(int slot);
 int mm6_wpn9_tornado_age(void);               /* frames since the Tornado Blow, -1 none */
 void mm6_weapons_menu_select(void);           /* one of the menu's loops has its presses ($42): SELECT orders the weapons */
-int mm6_weapons_cell(int i);                 /* the menu's cell i shows a weapon (not the shop's things) */
+int mm6_weapons_fill_begin(void);            /* [W-TANK] the menu's cursor chooses the weapon to fill: 1 = the hook returns 1, 0 = none needs it */
+void mm6_weapons_fill_end(void);             /* it has left the weapons */
+int mm6_weapons_fill_cell(int i);            /* the menu's cell i shows a weapon with energy (not the buster) */
 void mm6_weapons_menu_pane(int which);        /* the next SELECT press is L (1: the items side), R (2: the weapons) or a new order (3), mm6_host.c */
 int mm6_weapons_menu_view(int set);           /* the order SELECT chose (0-2; -1 only asks) */
 /* [WIDE] the open menu's strip, for the widescreen picture (mm6_menu_wide.c): tiles of the menu's BG table, icon colours 0-3 */

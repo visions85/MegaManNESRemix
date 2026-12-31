@@ -351,7 +351,8 @@ static void controller(Obj *o)
         m[R_PAL] = PAL_PATCH;
         o->x += 4 << 8; o->y -= 0x10 << 8; o->timer = 0;
         int p = part_slot(1);
-        if (p >= 0) { int32_t x = o->x + (0x1C << 8); W(O_XPAGE + p, x >> 16); W(O_X + p, x >> 8); W(O_XSUB + p, x); W(O_Y + p, 0x73); W(O_TIMER + p, 0); }
+        if (p >= 0) { int32_t x = o->x + (0x1C << 8); W(O_XPAGE + p, x >> 16); W(O_X + p, x >> 8); W(O_XSUB + p, x); W(O_Y + p, 0x73); W(O_TIMER + p, 0);
+                      W(O_FLAGS + p, R(O_FLAGS + p) & ~0x40); }   /* (MM1: $0431 = 0. This is Dr. Wily: he came in as a tread, turned right, issue 129) */
         o->aux = 0x80; o->phase = P_FIGHT2;
         return;
     }

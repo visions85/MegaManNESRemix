@@ -1,8 +1,9 @@
 /* W-tanks and M-tanks beside MM6's E-tanks ($06A1).
  *
- * W-tank: refills the equipped weapon (MM6's or a crossover one; the buster
- * has nothing to refill). M-tank: refills life and every owned weapon. Up to
- * 9 each; kept in the progress save (mm6_save.c) like the E-tanks.
+ * W-tank: refills one weapon (MM6's or a crossover one; the buster has nothing
+ * to refill): the one chosen in the menu, the equipped one in play. M-tank:
+ * refills life and every owned weapon. Up to 9 each; kept in the progress save
+ * (mm6_save.c) like the E-tanks.
  *
  * Objects. A W / M tank is MM6's E-tank object (type $1D): its AI, physics,
  * blink-out and "collected for good" bit are MM6's. It is a W-tank when it was
@@ -28,8 +29,9 @@
  * Menu (tank row, 38:94FC): Left / Right at 38:9521 cycle the shown tank
  * E -> W -> M (it is the equipped tank for the Use-tank button); A on W / M
  * starts a refill driven from the wait loop 38:9512 (input muted, +1 every 4
- * frames, sound $31, then Down to the forms row as MM6's E-tank does). The W
- * target is the cursor's last weapon cell ($06A2 / $06A3).
+ * frames, sound $31, then Down to the forms row as MM6's E-tank does). For the
+ * W-tank the cursor first goes up to the weapons and A chooses one (issue 132,
+ * mm6_weapons_fill_begin); it is back on the tanks while that one fills, and stays.
  *
  * Use-tank button (mm6_host.c, CYC_GAME_Z, offline): the equipped tank, with
  * the game frozen as by a capsule: the object loop 3F:E41C is skipped (when
@@ -228,12 +230,12 @@ static int all_weapons(void) { return mm6_weapons_refill_all(s_dry); }
 static uint8_t *count_of(int kind) { return kind == K_W ? &s_w : &s_m; }
 static int count(int seat, int kind) { return kind >= K_ITEM ? mm6_shop_item_count(kind - K_ITEM) : kind == K_E ? rd(seat, 0x06A1) : *count_of(kind); }
 
-/* one unit for kind; target = $0699 value (play) or menu cell (menu); 1 = something filled */
+/* one unit for kind; target = $0699 value (play; 0 the buster) or menu cell (menu; 0 can be a weapon there); 1 = something filled */
 static int step(int kind, int seat, int target, int dry)
 {
     int any = 0;
     if (kind != K_W && rd(seat, HP) < FULL) { any = 1; if (!dry) wr(seat, HP, rd(seat, HP) + 1); }
-    if (kind == K_W && target) {
+    if (kind == K_W && (target || (s_r.active && s_r.menu))) {
         int n = unit_of(rd(seat, 0x0688 + target));
         if (n >= 0) { any = 1; if (!dry) wr(seat, 0x0688 + target, n); }
     }
@@ -281,10 +283,10 @@ static void bar_at(int at, int e)                                   /* 38:9A2A *
 static void menu_bars(void)
 {
     if (s_r.kind != K_W) bar_at(6 * 32 + 21, R(HP));
-    for (int i = 1; i <= 9; ++i) {
+    for (int i = 0; i <= 9; ++i) {
         if (s_r.kind == K_W && i != s_r.target) continue;
         int e = R(0x0688 + i);
-        if (e == 0x80 || (mm6_weapons_menu_open() && !mm6_weapons_cell(i))) continue;
+        if (e == 0x80 || !mm6_weapons_fill_cell(i)) continue;
         bar_at((11 + 2 * (i % 5)) * 32 + (i / 5 ? 21 : 7), e);
     }
 }
@@ -371,25 +373,30 @@ static int on_menu_press(uint16_t addr)
         draw_box();
         return 0;
     }
-    int pos = R(0x06A2) * 5 + R(0x06A3);
-    if (pos > 9) pos = 0;
     W(0x42, 0);
     const int seat = mm6_coop_seat();
-    if (!count(seat, s_equip) || !step(s_equip, seat, pos, 1)) { W(0xDC, 0x38); return 0; }
-    start(s_equip, seat, 1, pos);
+    if (s_equip == K_W) {
+        if (count(seat, K_W) && mm6_weapons_fill_begin()) return 1;
+        W(0xDC, 0x38);
+        return 0;
+    }
+    if (!count(seat, s_equip) || !step(s_equip, seat, 0, 1)) { W(0xDC, 0x38); return 0; }
+    start(s_equip, seat, 1, 0);
     draw_box();
     return 0;
 }
+void mm6_tanks_fill(int cell) { start(K_W, mm6_coop_seat(), 1, cell); draw_box(); }
 /* 38:9512: the tank row's wait loop, every frame */
 static int on_menu_wait(uint16_t addr)
 {
     (void)addr;
     int ret;
+    if (!cyc_mod_isolated()) mm6_weapons_fill_end();
     if (s_on && !s_r.active && !cyc_mod_isolated() && !mm6_exit_menu_chosen()) mm6_weapons_menu_select();
     if (s_on && !s_r.active && mm6_exit_menu_wait(&ret)) return ret;   /* EXIT STAGE selected (mm6_exit.c) */
     if (!s_on || !s_r.active || !s_r.menu || cyc_mod_isolated()) return 0;
     W(0x42, 0);
-    if (!tick(menu_bars)) W(0x42, 0x04);                             /* done: Down -> forms ($32), as 956F */
+    if (!tick(menu_bars) && s_r.kind != K_W) W(0x42, 0x04);          /* done: Down -> forms ($32), as 956F */
     return 0;
 }
 

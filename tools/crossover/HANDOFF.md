@@ -2802,3 +2802,15 @@ User: "lets make the bug report key configurable", then "Yes, all of them". The 
 - Checked in real windows on Linux (`t/win_sc1.py`, `win_sc2.py`, `win_sc3.py`, `win_clr1.py` to `win_clr5.py` for Backspace, and `win_bugkey.py`, `bugkey.txt` for the first version, in the work copy): all nine on new keys, each used once, the old ones dead; a taken key, a taken chord, a chord for the
   screenshot, Escape on two rows, a restart, over the pause menu, Backspace on the three pages and after a restart; the changed files compile for Windows. Not tried: a real controller, Windows, macOS and Android running. The engine's `input_test.c` stops at its FDS line with and without this change; the
   new checks come before it and pass.
+
+## The W-tank in the pause menu, Dr. Wily's direction (2026-12-31, branch `crossover/wtank-wily`)
+Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
+- **W-tank (issue 132):** A on it only made the error sound. It filled the cell the cursor had passed last on its way down to the tanks, so the bottom one of the column: mostly full, or not owned at all ($80). Now A takes the cursor up to the weapons
+  ("CHOOSE A WEAPON" in the bottom line), A fills the one chosen, and the cursor is back on the tanks, ready for another. It starts on the weapon in use if that needs energy (on the items side too: Item 2), else on the first that does. A full one, the
+  buster and the shop's things are refused with the error sound; B, START or leaving the weapons uses nothing; with nothing to fill the tank itself refuses. `mm6_weapons_fill_begin`, `on_menu_grid` (38:9468, a new hook: MM6 does not look at B in that
+  loop), `mm6_tanks_fill`. The Use-tank button in play fills the weapon in use, as before.
+- A new hook needs its site in `game.toml` (`crc32` of the 8 bytes there), or the program stops at its start.
+- **Dr. Wily in the Wily Machine's phase 2** looked away from Mega Man still. He is not the cockpit (the controller, which 05b478c turned) but part 1, which came in as a tread with the flag for right. MM1 clears that object's flags at the phase change
+  (`$0431`); so does `P_BREAK` now.
+- Checked, one run each: two tanks one after the other, a full weapon, B, START, Item 2, nothing to fill, the M-tank, 16:9, two players, the Wily fight to its end, the Windows compile check. Phase 2 beside MM1 itself. Not tried: online play, a real
+  controller, Windows, macOS, Android.
