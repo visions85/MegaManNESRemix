@@ -92,9 +92,13 @@ static void scatter(Obj *o)
     W(O_VX + 8, R(O_VX + 8) | SCATTERED);
 }
 
-/* thunder_beam_shots 7:EC0B: records 7-11, x speed 1.50; 1 = a slot was missing */
+/* thunder_beam_shots 7:EC0B: records 7-11, x speed 1.50; 1 = a slot was missing. Then he tries again next frame: with a part
+ * of the five thrown each time, Mega Man's death (MM6's rings take the slots) made him throw without end (issue 129). All or none. */
 static int beam(Obj *o)
 {
+    int room = 0;
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) room += !R(O_TYPE + s);
+    if (room < 5) return 1;
     for (int rec = 7; rec < 12; ++rec) {
         int s = b1_spawn(o, rec, px(o->x), R(O_Y + 8), o->right);
         if (s < 0) return 1;
@@ -121,13 +125,13 @@ static int fire_pose(Obj *o, B1 *b)
 static int pieces(void)
 {
     int n = 0;
-    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) n += b1_is_proj(s);
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) n += b1_is_proj(s) && !b1_puff(s);
     return n;
 }
 
 static void body(Obj *o)
 {
-    if (en_boss_hits(o) == 2) return;
+    if (b1_hits(o) == 2) return;
     B1 b;
     b1_load(o, &b, k_anims);
     if (!b.seq) { b.seq = 5; b.anim = A_IDLE; b.ctl = 0; b.dir = 0; b.pat = 0; o->timer = 0; o->aux = 0; o->vy = 0; }

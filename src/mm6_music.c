@@ -403,6 +403,8 @@ void mm6_music_shop(int open)
         s_before.game = S.track != 0xFF ? S.game : mm6_music9_song() == M9_STAGESELECT ? -2 : mm6_music10_song() == M10_STAGESELECT ? -3 : -1;
         stop_10_7();
         s_before.track = S.track;
+        if (s_before.game >= 0 && S.track == 0xFE)     /* (the cursor's sound, a scene's request, left no song's number: MM1's, MM3's to MM5's pages were silent afterwards) */
+            s_before.track = k_sel_track[s_before.game == MM1_DRV ? 1 : s_before.game + 2];
         if (s_before.game >= 0) queue(k_drv[S.game].stop); else mm6_push(0x1A);
         S.track = 0xFF;
         if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 song %02X\n", (unsigned)cyc_ring_frame, M9_SHOP);
@@ -644,8 +646,9 @@ int mm6_music_game_sound(int game, uint8_t id)
     for (unsigned i = 0; i < sizeof k_nes_se / sizeof k_nes_se[0]; ++i) {
         if (k_nes_se[i].mm6 != id) continue;
         uint8_t se = k_nes_se[i].se[game - 1];
-        if (id == 0x26 && game == 1 && (!(R(0x3E5) & 0x7F) || R(0x4B4) || R(0x4CB) >= 0xF0)) se = 0x31;   /* Mega Man's own */
+        if (id == 0x26 && game == 1 && (!R(0x8F) || (R(0x8F) == 0xFF && (R(0x4B4) == 1 || R(0x4CB) >= 0xF0)))) se = 0x31;   /* Mega Man's own: his object asks, or nobody's does, he fell out of the picture (a hit that killed him had the boss's, issue 129) */
         if (!se) return 0;
+        if (id == 0x26 && game == 1 && se == 0x12) mm6_music_fx(1, 0xFE);   /* a boss: MM1 waits 32 frames before the burst (F:$CA2D), here it comes 2 after the hit, whose sound outranks it ($1B: E, $12: D) and shut it out (issue 129) */
         if (id == 0x31 && tick_waits(game)) return 1;
         return se == NONE ? 1 : mm6_music_fx(game, se);
     }

@@ -138,6 +138,18 @@ length = 8
 crc32 = 0xB412D208
 
 [[mod_function_hook]]
+id = "mm6.enemy.draw-first"
+addr = 0xE263
+length = 8
+crc32 = 0x0DA9DCC4
+
+[[mod_function_hook]]
+id = "mm6.enemy.draw-first-end"
+addr = 0xE266
+length = 8
+crc32 = 0xDCB37F43
+
+[[mod_function_hook]]
 id = "mm6.view.part2"
 addr = 0xE3C6
 length = 8

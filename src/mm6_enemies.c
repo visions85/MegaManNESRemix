@@ -2479,16 +2479,17 @@ static void activate1(Obj *o)
 }
 /* MM1 $42 Magnet Beam (Elec Man's stage): a pickup (MM1 flags $02, no gravity), touched
  * (the player's MM1 touch box +-7 x +-11 against its half-size) it is W's
- * (mm6_weapons_mm1_magnet_pickup: owned, energy full) and gone; already owned: gone. */
+ * (mm6_weapons_mm1_magnet_pickup: owned, energy full) and gone, with the item sound (F:$C833 pickup_sound). MM1 has it there again
+ * on the next visit, a refill for who has it (issue 129). */
 static void magnet1(Obj *o)
 {
-    if (mm6_weapons_mm1_magnet()) { o->fate = 2; return; }
     en_hold(o, (R(0xF3) >> 3) % o->kd->frames);
     o->cls = 0;
     W(O_INBOX + o->slot, 0);
     int x, y; en_player_pos(&x, &y);
     if (abs(x - px(o->x)) <= o->kd->hit_w / 2 + 7 && abs(y - px(o->y)) <= o->kd->hit_h / 2 + 11 && !mm6_controls_hurt()) {
         mm6_weapons_mm1_magnet_pickup();
+        mm6_music_mm1_sfx(0x1A);
         o->fate = 2;
     }
 }
@@ -2749,22 +2750,26 @@ static int run_slot(int s);
  * on his feet by then. Into an arena entered from above (Bomb Man's) he falls, and hung in the air until the boss's bar was
  * full (issue 21): the script waits at its last step before that (3F:FA4E) until he has landed, the pad off meanwhile. Down the
  * ladder he comes in where it ends, and is on his feet up there (y $13) for a frame before he falls (issue 31; $2C is Gravity
- * Man's ceiling, where he stands); on one that goes on he climbs down (MM1 holds DOWN for him, 05:$9380). Not one who climbs up
- * into an arena (Elec Man's: its own walk-in). */
+ * Man's ceiling, where he stands); on one that goes on he climbs down (MM1 holds DOWN for him, 05:$9380). Elec Man's he comes
+ * into from below, on the ladder: UP is held till he stands on the floor (issue 129: he was lifted from outside while MM6 stood
+ * still, one stiff picture, the last 16 px at once; and his own code was still on the ladder as the fight began, deaf to left and right). */
 static uint8_t s_landing;                                     /* frames waited; over LAND: since he landed */
 NES_MOD_CONSTRUCTOR(keep_landing) { MM6_KEEP("enemies.landing", s_landing); }
 static int intro_waits(int s)
 {
-    enum { LADDER = 3, AIR = 7, LAND = 240, STAND = 8, DOWN = 4 };   /* (LAND: the longest wait; STAND: out of the landing pose) */
+    enum { LADDER = 3, CLIMBS = 4, OFF_TOP = 5, AIR = 7, LAND = 240, STAND = 8, DOWN = 4, UP = 8 };   /* (LAND: the longest wait; STAND: out of the landing pose) */
     if (R(O_CONT_HI + s) != 0xFA || R(O_CONT_LO + s) != 0x4E || stage_now() < 0) return 0;
-    const int climbs = R(0x94) == LADDER && R(O_Y) < 0x80, off = climbs || R(0x94) == AIR || mm6_controls_hurt();   /* (hit just before he fell in: issue 52) */
+    if (stage_now() == 33) { W(0xA0, 0); W(0xA1, 0); }              /* Ice Man's: the walk in slides no further (issue 129) */
+    const int up = stage_now() == 36 && (R(0x94) == CLIMBS || R(0x94) == OFF_TOP) && R(O_Y) >= 0x80;
+    const int climbs = R(0x94) == LADDER && R(O_Y) < 0x80, off = up || climbs || R(0x94) == AIR || mm6_controls_hurt();   /* (hit just before he fell in: issue 52) */
+    const uint8_t key = up ? UP : climbs ? DOWN : 0;
     if (off) s_landing = (uint8_t)(s_landing > LAND ? 1 : s_landing + 1);
     else if (s_landing || R(O_Y) < 0x20) s_landing = (uint8_t)((s_landing < LAND ? LAND : s_landing) + 1);
     if (!s_landing || (off && s_landing == LAND) || s_landing > LAND + STAND) {
         s_landing = 0;
         return 0;
     }
-    if (!mm6_coop_lock()) { W(0x40, climbs ? DOWN : 0); W(0x42, 0); W(0x99, climbs ? DOWN : 0); }
+    if (!mm6_coop_lock()) { W(0x40, key); W(0x42, 0); W(0x99, key); }
     return 1;
 }
 static int on_object(uint16_t addr)
@@ -3326,6 +3331,8 @@ void mm6_enemies_enable(int on)
     nes_mod_set_function_hook_enabled("mm6.enemy.reset", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.wait1", on);
     nes_mod_set_function_hook_enabled("mm6.enemy.hflip-clip", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.draw-first", on);
+    nes_mod_set_function_hook_enabled("mm6.enemy.draw-first-end", on);
     s_hflip_clip = on;
     int boss9 = 0;
     for (int i = 0; i < MM6X_MM9_STAGES; ++i) boss9 |= s_have[MM6X_MM9_FIRST + i] && s_st[MM6X_MM9_FIRST + i].boss >= 0;
@@ -3363,6 +3370,24 @@ static int on_hflip_part(uint16_t addr)
     return 0;
 }
 
+/* 3F:E263 / E266: an object's sprites, X = where the next one goes, 0 = the table is full: MM6 draws no more then. An object
+ * whose parts are all out of the picture (at its top) leaves X as it was: drawn first, on every other frame, that is 0
+ * too. Nobody was drawn and no animation went on in those frames: he walked at half speed (Fire Man's second screen, a
+ * Screw Bomber at y 4: issue 129). */
+static uint8_t s_drawn_from;                                  /* (within the routine only) */
+static int on_actor_draw(uint16_t addr) { (void)addr; s_drawn_from = R(0x8C); return 0; }
+static int on_actor_drawn(uint16_t addr)
+{
+    (void)addr;
+    CycModRegs r;
+    if (cyc_mod_isolated() || s_drawn_from || R(0x8C)) return 0;
+    cyc_mod_regs(&r);
+    if (r.x) return 0;
+    r.x = 1;                                                  /* (not used but for the test) */
+    cyc_mod_set_regs(&r);
+    return 0;
+}
+
 void mm6_enemies_register(void)
 {
     s_trace = getenv("MM6_ENEMY_TRACE") ? getenv("MM6_ENEMY_TRACE")[0] == '2' ? 2 : 1 : 0;
@@ -3388,6 +3413,8 @@ void mm6_enemies_register(void)
     nes_mod_register_function_entry_plugin("mm6.enemy.boss9-dma", 0xC02E, on_dma9);
     nes_mod_register_function_entry_plugin("mm6.enemy.sent9", 0xC081, on_sent9);
     nes_mod_register_function_entry_plugin("mm6.enemy.hflip-clip", 0xE387, on_hflip_part);
+    nes_mod_register_function_entry_plugin("mm6.enemy.draw-first", 0xE263, on_actor_draw);
+    nes_mod_register_function_entry_plugin("mm6.enemy.draw-first-end", 0xE266, on_actor_drawn);
     nes_mod_register_savestate_hook("mm6.enemies", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.enemies", ss_valid);
 }

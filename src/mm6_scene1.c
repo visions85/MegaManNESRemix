@@ -476,7 +476,7 @@ static void script(void)
     case 0:
         if (Q1.scene == MM6_SCENE1_SAUCER) goto saucer;
         /* select_start_pressed (B634) with current_stage 6 */
-        m1_snd(0x1C);
+        /* (its $1C, the choice, is not asked for again: the select page played it at the press, mm6_sellook.c; issue 129) */
         m1_snd(0x02);
         W1(Z_CAMS, R1(Z_CAMS) + 1);
         W1(Z_SEQF, 0);

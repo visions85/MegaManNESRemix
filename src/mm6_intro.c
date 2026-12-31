@@ -25,9 +25,9 @@
  * 0..$8DBB[stage], held on the last; MM5_INTRO.md).
  * MM1 bosses (crossover 32-37, game index 4): bank pairs 544-555 (MM6X_MM1_INTRO),
  * sharing $D0-$DB with MM4's / MM5's (alias_game). Tiles from MM1's PRG (CHR-RAM game: the
- * boss room's sprite pages, by file offset), text through the same window. MM1 has no
- * intro screen: the pose is the fight-start one-shot anim ($ED91[stage], held on
- * pose_hold_anim_state; MM1_INTRO.md), the colours the boss room's 4 sprite palettes. */
+ * boss room's sprite pages, by file offset), text through the same window. The pose is
+ * MM1's own after its stage select (06:$BF1E, a small program per boss: Cut Man snips, Guts Man laughs,
+ * Bomb Man throws his bomb up; gen_mm1_panel.py), the colours the boss room's 4 sprite palettes. */
 #include "mm6_intro.h"
 #include "mm6_intro_data.h"
 #include "mm6_crossover.h"
@@ -182,6 +182,7 @@ static int build_bank(uint8_t *img, unsigned k, uint8_t silhouette_id, uint8_t p
     fs = at;
     *bank_at(img, k, 0x8600 + pose_id) = (uint8_t)fs; *bank_at(img, k, 0x8700 + pose_id) = (uint8_t)(fs >> 8);
     unsigned n = b->frames + 1;
+    if (2 * n > 127) return 0;                     /* (a signed byte to MM6) */
     PUT(2 * n);
     for (unsigned f = 0; f < b->frames; ++f) {
         unsigned d = k_intro_frames[b->frame + f].duration;

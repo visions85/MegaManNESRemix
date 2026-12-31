@@ -175,7 +175,7 @@ static int air_tick(Obj *o, B1 *b)
 
 static void body(Obj *o)
 {
-    if (en_boss_hits(o) == 2) { int s = quake_slot(); if (s >= 0) shake(4); return; }
+    if (b1_hits(o) == 2) { int s = quake_slot(); if (s >= 0) shake(4); return; }
     B1 b;
     b1_load(o, &b, k_anims);
     if (!b.seq) { b.seq = 5; b.anim = A_IDLE; b.ctl = 0; b.dir = 0; b.spd = 0; o->timer = 0; o->aux = 0; o->vy = 0; }

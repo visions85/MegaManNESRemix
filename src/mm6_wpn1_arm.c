@@ -7,7 +7,7 @@
  * - With nothing out, the block in front (probe x +8 facing right / -9 left,
  *   at Mega Man's y) blinks (its sprite over it every other 4 frames, record
  *   x +16, y +15). B with energy left lifts it: its cells become air and it
- *   is held 26 px above Mega Man (no cost, MM1's sound $17). While he has it he
+ *   is held 26 px above Mega Man (no cost, and no sound, as in MM1). While he has it he
  *   keeps the throwing pose (guts_flight: ctrl $2F), and gets on no ladder and
  *   does not slide (issue 117; mm6_wpn1_arm_holds, mm6_weapons.c).
  * - B again with 2 units left throws it: x +16, y -16, 3.A0 forward and 3.00
@@ -183,14 +183,12 @@ static int fire(int k)
         W(BOX_NO, box); W(BOX_NO + 1, box >> 8);
         int s = wpn_spawn(k, 0, x, y - 10 - half_h(box), right, 0, wpn_hitbox(2 * half_w(box), 2 * half_h(box)), 1, 7);
         if (s >= 0) { W(0x060D + s, HELD); W(0x03E5 + s, BOXED); }
-        WSOUND(1, 0x17, 0);
         return s >= 0 ? 2 : 0;
     }
     if (!in_front(&bx, &by)) return 0;
     wpn1_guts_take(bx, by);                                        /* lift: no cost */
     int s = wpn_spawn(k, block_kind(), x, y - 26, right, 0, wpn_hitbox(32, 32), 1, 7);
-    if (s >= 0) W(0x060D + s, HELD);
-    WSOUND(1, 0x17, 0);                                            /* guts_block_pickup */
+    if (s >= 0) W(0x060D + s, HELD);                               /* (no sound: $17 is a block's breaking, F:$F78F) */
     return s >= 0 ? 2 : 0;
 }
 

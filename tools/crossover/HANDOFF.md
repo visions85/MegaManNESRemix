@@ -2769,3 +2769,23 @@ Where nothing else is said, "as in the original" was checked beside MM1 itself.
 - Checked, one run each: every point above, a death and then the win, a Megalopolis win, two players through a teleporter, the copy's room in widescreen. F7 and F9 states of the same cartridge still load. Not tried: the castle played through
   by hand, Windows, macOS, Android, online play, all of MM6's 168 pictures and the routes.
 - QA: `MM6_WILY1_PAGE` reloads without counting a win afterwards (so before this too); use `--mm2-checkpoint` and a death.
+
+## Mega Man 1's six stages: the rest of issue 129 and three F9 reports (2026-12-31, branch `crossover/mm1-stages`)
+Compared with MM1 itself where nothing else is said. The castle's part is the section above.
+- **MM6's drawing loop, every game's stages:** an object drawn first whose parts are all out of the picture at its top leaves X at 0, and `3F:E266` takes that for "table full": nobody was drawn and no animation went on, every other frame.
+  Mega Man walked at half speed in Fire Man's second screen; Snake Man's stage lost 5 frames in 500 the same way. `on_actor_draw` / `on_actor_drawn` (3F:E263 / E266). A hook must also be in `mm6_enemies_enable`'s list, or it never runs.
+- **Fire Man's second screen:** the Screw Bomber at y 4 is MM1's own slip in the map. One that rises out of the picture is taken away; here it could be hit and it hurt.
+- **Elec Man's ladder (F9 `032952-911007`):** he stood in the arena with the ladder's code still running, left and right did nothing (`off_ladder`). UP held is let go while he climbs in.
+- **Elec Man's beams:** two pieces without end when a throw found too few free slots. A throw needs five, or it waits.
+- **Hit puffs of the bosses:** missing on many hits (Bomb, Fire, Elec, Guts); one that finds no slot takes the oldest puff or splinter (`b1_hits`, `k_spark`).
+- **Ice Man's sea:** a jump goes 52 px (it was about 40, uneven): `ice_zone` put the sideways speed back in place of the upward one. The crab pushes him left there, that is no current.
+- **Ice Man's snow:** a tap slides 1 px, not 36 (`snow_step`), and he does not slide into the fight. A longer walk slides on for about 24 px, MM1's for 65: MM6's own ice, not changed.
+- **Magnet Beam:** there again for one who has it, fills the meter each time, sound $1A.
+- **Sounds:** `STAGE_SOUNDS.md`. Mega Man's own when a hit killed him, a boss's death heard, no sound on lifting a block (F9 `032349-cb2541`), Dr. Wily's choice once.
+- **Select music silent after the shop (F9 `033146-dc1523`):** the pages of MM1, 3, 4 and 5. A cursor sound had taken the song's number (`$FE`).
+- **Boss panel:** the six Robot Masters move as on MM1's own select (`gen_mm1_panel.py`; `MM1_INTRO.md` said there was none). A frame list's length is a signed byte in MM6: 63 frames at most.
+- **Not changed.** The user's balance: 1 damage a buster shot, rare W-tanks. MM6's way in every game: placed items do not come back, the walk over gaps of one tile, the invisible ceiling, the last pixel of a ladder, the warp to the middle before weapon-get.
+  As in the original: CLEAR POINTS 200000 on Dr. Wily's panel. Not found: wrong colours of the 1-UP icon in Ice Man's room (four tries).
+- Checked, one run each: every point above, the last hit on Elec, Cut and Ice Man, Mega Man's death by a hit and by a fall, Elec Man's arena and the snow with two players, five other stages beside 0.99.10 (the same pictures but for Snake Man's lost
+  frames), the remix's intro (its card of the six moves too now), the Windows compile check. Not tried: the second player's jumps in the sea (`ice_zone` knows only the first), Copy Mega Man's and CWU-01P's puffs, MM2's boss death sound, MM6's 168 pictures
+  and the routes, macOS, Android, a real window.

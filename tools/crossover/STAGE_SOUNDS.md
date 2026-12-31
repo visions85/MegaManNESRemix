@@ -60,6 +60,10 @@ An explosion of a stage's own game keeps it whole too (issue 30, Bomb Man's stag
 MM3 $32, MM4 $28, MM5 $2C, and MM6's own $36 (`k_blast` in `spares_music`). MM2's ($2B: pulse 2 and noise, 20 frames; user,
 2026-12-28) is its hit as well, one sound, so in MM2 every hit keeps the music whole too. Every other effect takes its channels as before.
 
+MM1's death sounds (issue 129): Mega Man's $31 whatever killed him (`$8F` = 0, or $FF when he fell out of the picture), a boss's $12. A
+boss bursts 2 frames after his last hit here, 32 in MM1 (F:$CA2D), and the hit ($1B, priority E) shut $12 (D) out: he died in
+silence. `$FE` ends the hit's sound first. MM3 to MM5 were heard before; MM2's was not listened to.
+
 - Music on another voice than the sound (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
   music is not muted for it (`audible`, `mm6_music9_channels`).
 - A clink on the music's driver is heard on all its channels, whatever another driver's effect holds (`clink_channels`, issue 111): a charged shot in
@@ -118,7 +122,7 @@ Firing: Atomic Fire 38, Air Shooter 3F, Bubble / Quick / Crash 24, Metal Blade 2
 turns); Magnet 2A, Gemini 2B, Spark 2D, Shadow 2E, Needle / Hard / Snake / Rush 15, Top Spin 2C; Flash Stopper 17
 (pellets 21), Rain 18, Drill 1A, Pharaoh 1B, Ring 19, Dust / Dive / Balloon 21, Wire 32, Skull silent; Gravity Hold 44,
 Water Wave 40, Power Stone 43, Gyro 41 (again every 36 f), Star silent, Charge Kick 23, Napalm / Crystal / Arrow / Beat
-1A; Rolling Cutter 25, Super Arm 17 (lift), Ice 2A, Bomb 12 (burst), Fire 2E, Thunder 1E, Magnet Beam 13. The Items are
+1A; Rolling Cutter 25, Super Arm none on lifting (17 is a block's breaking; issue 129), Ice 2A, Bomb 12 (burst), Fire 2E, Thunder 1E, Magnet Beam 13. The Items are
 silent. Others: Atomic Fire charging 35-37, Crash Bomb sticks 2E / shield 2D / bursts 2B, Drill and Dive explode 28,
 Pharaoh thrown full 3E, Napalm bursts 2B, Beat comes 3E.
 

@@ -4,7 +4,7 @@
 
 All offsets are byte offsets into `Mega Man (USA).nes` (SHA-1 2f88381557339a14c20428455f6991c1eb902c99) **including** the 16-byte header. UNROM: bank n, CPU addr a -> 0x10 + n*0x4000 + (a - $8000); fixed bank 7 ($C000-$FFFF) -> 0x1C010 + (a - $C000). Addresses are written BANK:ADDR. Decoded from the ROM with mm1-plasticsmoke as a map; not checked in an emulator.
 
-**MM1 has no boss intro screen.** The stage-select screen flashes the chosen box and the stage loads; no pose, name or stats are shown. The only "intro" is the in-room drop, pose and meter fill at the start of the fight. MM6's intro screen therefore has to be built from the fight's pose anim (below), the room palettes and new name text.
+**Corrected 2026-12-31: MM1 has a boss panel.** After START on its select the chosen boss moves on a strip, with his name and the CLEAR POINTS (`boss_pose_program`, 06:$BF1E: pairs of sprite record and frames, $FF = again, 255 frames = held). MM6's intro panel plays these programs since then (`gen_mm1_panel.py` -> `mm1_panel.json` -> `../portraits/gen_intro_data.py`). Before, it used the fight's pose anim (section 3), so Cut Man and Guts Man stood still. Section 3 is kept for the fight.
 
 ## 1. Stage start
 

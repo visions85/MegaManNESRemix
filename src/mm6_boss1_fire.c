@@ -81,7 +81,7 @@ static void spawn_wave(Obj *o, B1 *b)                        /* 9 / 11 / 13 / 15
 
 static void body(Obj *o)
 {
-    if (en_boss_hits(o) == 2) return;
+    if (b1_hits(o) == 2) return;
     B1 b;
     b1_load(o, &b, k_anims);
     if (!b.seq) { b.seq = 5; b.anim = A_IDLE; b.ctl = 0; b.dir = o->right; o->timer = 0; o->aux = 0; o->vy = 0; }

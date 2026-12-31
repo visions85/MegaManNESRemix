@@ -278,6 +278,7 @@ static void ai_screw(Obj *o)
         int dx = en1x_face(o);
         o->right = 0;
         if (dx >= 0x50) { af = 0; goto motion; }
+        if (px(o->y) < d) { o->fate = 2; return; }                   /* up out of the picture: gone (Fire Man's screen 1, y 4: MM1's own slip in the map; here it stayed, was hit and hurt: issue 129) */
         af = 0x10;                                                   /* popup_rise */
         o->y -= (int32_t)d << 8;
         o->timer = 0x60;

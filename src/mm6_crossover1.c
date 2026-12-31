@@ -523,7 +523,9 @@ static void blocks_off(int s)
  * & 3 == 0: no walk, no gravity, input held), so he moves at 3/4 speed; the
  * first frame in it plays $2B (05:$9365). Measured in MM1: walking 1.375 px/f
  * outside, the same steps with every 4th frame still inside. Here: on those
- * frames his position and y speed go back to the previous frame's. */
+ * frames his position and y speed ($05C8/$05B1) go back to the previous frame's, so he jumps
+ * as high as in the air (issue 129: the speed fell on, 40 px instead of 50). A frame that starts or
+ * ends a jump is let through: its speed is not the last one's and gravity's $40. */
 static int sea_at(int s, int x, int y)
 {
     return y >= 0 && y < 240 && mm6x1_cell(s, x >> 8, (x & 255) >> 4, y >> 4, NULL, NULL) == 5;
@@ -531,18 +533,26 @@ static int sea_at(int s, int x, int y)
 static void ice_zone(int s, int page)
 {
     (void)page;
-    int x = R(0x046F) << 8 | R(0x0486), y = R(0x04CB);
+    int x = R(0x046F) << 8 | R(0x0486), y = R(0x04CB), v = (int8_t)R(0x05C8) * 256 + R(0x05B1);
     int in = R(0x03A0) && !R(0x04B4) && !(R(0x03E5) & 0x80) && (sea_at(s, x, y) || sea_at(s, x, y + 8));
     if (!in) { s_rt.zone = 0; return; }
-    if (s_rt.zone && !(R(0xF3) & 3)) {
+    const int v0 = (int8_t)s_rt.zvy[0] * 256 + s_rt.zvy[1];
+    if (s_rt.zone && !(R(0xF3) & 3) && (v == v0 || v == v0 + 0x40)) {
         W(0x046F, s_rt.zx[0]); W(0x0486, s_rt.zx[1]); W(0x049D, s_rt.zx[2]);
-        W(0x04CB, s_rt.zy[0]); W(0x04E2, s_rt.zy[1]); W(0x05F6, s_rt.zvy[0]); W(0x05DF, s_rt.zvy[1]);
+        W(0x04CB, s_rt.zy[0]); W(0x04E2, s_rt.zy[1]); W(0x05C8, s_rt.zvy[0]); W(0x05B1, s_rt.zvy[1]);
         return;
     }
     if (!s_rt.zone) mm6_music_mm1_sfx(0x2B);
     s_rt.zone = 1;
     s_rt.zx[0] = R(0x046F); s_rt.zx[1] = R(0x0486); s_rt.zx[2] = R(0x049D);
-    s_rt.zy[0] = R(0x04CB); s_rt.zy[1] = R(0x04E2); s_rt.zvy[0] = R(0x05F6); s_rt.zvy[1] = R(0x05DF);
+    s_rt.zy[0] = R(0x04CB); s_rt.zy[1] = R(0x04E2); s_rt.zvy[0] = R(0x05C8); s_rt.zvy[1] = R(0x05B1);
+}
+/* Ice Man's snow. MM6 leaves out the half step on ice (38:806D: straight to the walk), so a tap of one frame slid him
+ * 36 px; in MM1 the step's own slow speed ($20) is all that slides on: 1 to 8 frames held, 0 or 1 px (measured; issue 129).
+ * Standing still on it he is on plain floor to MM6, which takes the half step then; the floor's kind is read anew every frame. */
+static void snow_step(void)
+{
+    MM6_EACH_PLAYER if (R(0xA7) == 5 && !R(0x94) && !R(0xA0) && !R(0xA1) && R(0x0413) == 0x80 && R(0x042A) == 0x55) W(0xA7, 1);
 }
 /* Guts blocks (override type 2) for the Super Arm / Thunder Beam (mm6_weapons). */
 int mm6x1_guts_block_at(int x, int y)
@@ -711,6 +721,13 @@ static int climb_top(int s, int page, int x, int y)
 /* co-op: the follower's place as left last frame (s_rt has the leader's) */
 static uint8_t s_wy2[2];
 NES_MOD_CONSTRUCTOR(keep_elec_climb) { MM6_KEEP("x1.elec-climb", s_wy2); }
+/* he stands: his code too, which would go on in the ladder's loop (38:8369), where left and right do nothing (issue 129) */
+static void off_ladder(void)
+{
+    W(0x94, 0); W(0xAD, 1);
+    if (R(0x0413) == 0x83) { W(0x0413, 0x80); W(0x042A, 0x47); }
+    mm6_weapons_player_stands();
+}
 static void elec_climb(int s, int page, int w, uint8_t *wy, uint8_t *wysub)
 {
     int y = R(0x04CB), ysub = R(0x04E2);
@@ -718,7 +735,7 @@ static void elec_climb(int s, int page, int w, uint8_t *wy, uint8_t *wysub)
     if (w < 255 && w > 1 && R(0x94) == 4 && y == *wy && ysub == *wysub) {
         int top = climb_top(s, page, R(0x0486), y), v = (y << 8 | ysub) - CLIMB;
         if (top >= 0) {
-            if (((v >> 8) - 4) < top) { v = ((((v >> 8) & 0xF0) - 0x0C) << 8); W(0x94, 0); W(0xAD, 1); mm6_weapons_player_stands(); }
+            if (((v >> 8) - 4) < top) { v = ((((v >> 8) & 0xF0) - 0x0C) << 8); off_ladder(); }
             W(0x04CB, v >> 8); W(0x04E2, v & 0xFF);
         }
     }
@@ -753,9 +770,9 @@ static void elec_room(int s, int page)
     MM6_EACH_PLAYER {
         int y = R(0x04CB), top = climb_top(s, page, R(0x0486), y + 0x0C);
         if (each_ == 2 && w == last && elec_in(bp) && y > FLOOR_Y) {   /* co-op: nor is the follower left under it */
-            W(0x0486, LADDER_X); W(0x04CB, FLOOR_Y); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1); mm6_weapons_player_stands();
+            W(0x0486, LADDER_X); W(0x04CB, FLOOR_Y); W(0x04E2, 0); off_ladder();
         } else if (top >= 0 && R(0x94) == 4 && y > top - 0x0C && (each_ == 1 || elec_in(bp))) {
-            W(0x04CB, top - 0x0C); W(0x04E2, 0); W(0x94, 0); W(0xAD, 1); mm6_weapons_player_stands();
+            W(0x04CB, top - 0x0C); W(0x04E2, 0); off_ladder();
             if (each_ == 1) { s_rt.wy = (uint8_t)(top - 0x0C); s_rt.wysub = 0; }
         }
     }
@@ -873,7 +890,7 @@ void mm6x1_frame(int k)
             rec_cells(s, i, 6, mm6_crossover_unswitch);
             if (trace_on()) fprintf(stderr, "[mm1g] block %d off\n", i);
         }
-    if (s == 1) ice_zone(s, page);
+    if (s == 1) { ice_zone(s, page); snow_step(); }
     if (s == 3 || s == 6) mm6x1_pillars_frozen();   /* [S1] Wily 1's flame columns too */
     if (s == ELEC) elec_room(s, page);
     if (s >= 6 && s <= 8) castle_door(s, page);

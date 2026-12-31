@@ -2239,9 +2239,8 @@ void mm6_weapons_set_mm7_plates(int mask) { s7_plates = (uint8_t)(mask & 15); }
 void mm6_weapons_set_mm9(int mask) { s9_won = (uint8_t)mask; }
 void mm6_weapons_mm1_magnet_pickup(void)
 {
-    int had = s1_magnet;
     s1_magnet = 1;
-    if (s_on && (!had || en_get(49) == 0x80)) mm6_weapons_grant(49);   /* MM1 item $42: $71 = 28 */
+    if (s_on) mm6_weapons_grant(49);                              /* MM1 item $42: $71 = 28, each time */
 }
 /* MM1 damage tables (fixed bank F:$FC51 + $3B * id, 59 entries by ai_type $00-$3A;
  * pointers 05:$BF44): id 0 buster, 1 Cutter, 2 Ice, 3 Bomb, 4 Fire, 5 Thunder,

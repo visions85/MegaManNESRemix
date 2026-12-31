@@ -207,7 +207,11 @@ static inline void k_spark(const Obj *o)
     if (st == 6 || st == 9) return;                    /* [B1c] MM1: no spark on Wily 1 / Wily 4 */
     int y = (k_y(o) - en1_rd(7, 0xC989u + (unsigned)st)) & 0xFF;
     int s = en_spawn(o->stage, o->kd->type, px(o->x), y, 0);
+    if (s < 0) s = k_find(o, 0x19);                    /* no slot (Bomb Man's twelve splinters; MM1 has two more): the last puff's, */
+    if (s < 0) s = k_find(o, 0x54);                    /* a splinter's that is dust already, */
+    if (s < 0) s = k_find(o, 0x39);                    /* or one still flying (issue 129) */
     if (s < 0) return;
+    W(O_XPAGE + s, R(O_XPAGE + 8)); W(O_X + s, R(O_X + 8)); W(O_YPAGE + s, 0); W(O_Y + s, y);
     int yv, xv;
     en1_row_raw(8, &yv, &xv);
     yv = (yv & ~0xFF) | 0x08;

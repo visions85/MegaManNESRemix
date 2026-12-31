@@ -22,6 +22,7 @@
 #define MM6_BOSS1_SHOTS_H
 #include "mm6_enemies_ai.h"
 #include "mm6_music.h"
+#include "mm6_crossover.h"
 #include <stdlib.h>
 
 #define B1_CTL 0x20
@@ -166,6 +167,24 @@ static inline int b1_spawn(const Obj *o, int rec, int x, int y, int right)
     return s;
 }
 
+/* en_boss_hits + the hit's puff of smoke (7:C8B2 boss_apply_hit: anim $19 at the boss, raised by $C989[stage], velocity row 8 then
+ * yvel sub $08, one-shot), which every Robot Master has in MM1; these three had none (issue 129). It is no shot of his: it never
+ * comes to react() and is not counted as one (b1_puff). */
+#define P1_PUFF 0x19
+static inline int b1_puff(int s) { return R(O_AUX + s) == P1_PUFF; }
+static inline int b1_hits(Obj *o)
+{
+    const uint8_t t0 = R(0x0640);
+    const int r = en_boss_hits(o), st = mm6x_mm1_stage(o->stage);
+    if (r == 2 || t0 || !R(0x0640) || st == 6 || st == 9) return r;      /* (none on Wily 1 and Wily 4) */
+    const int y = (b1_px(o->y) - en1_rd(7, 0xC989u + (unsigned)st)) & 0xFF, s = en_spawn(o->stage, o->kd->type, px(o->x), y, 0);
+    if (s < 0) return r;
+    int yv, xv;
+    en1_row_raw(8, &yv, &xv);
+    b1_pwrite(s, F1_ONESHOT, P1_PUFF, 1, 0, xv, -((yv & ~0xFF) | 0x08));
+    return r;
+}
+
 /* one frame of a projectile: MM1's simple-entity pass (05:$98EA) then the draw's anim step
  * (7:D2F8). react(o, reason) is the anim's reaction (05:$99BB); it may change the anim (aux),
  * speeds and flags, or delete the object (fate 2). Returns 0 when deleted. */
@@ -216,7 +235,7 @@ static inline int b1_proj(Obj *o, B1React react)
             else if (r & EN1_LANDED) reason = R1_VERT;
         }
     }
-    if (reason >= 0) react(o, reason);
+    if (reason >= 0) { if (o->aux == P1_PUFF) o->fate = 2; else react(o, reason); }
     if (o->fate) return 0;
     flags = o->phase & 0x1F;
     o->cls = (flags & F1_CONTACT) ? (uint8_t)(0xD0 | en1_rd(7, 0xFEBBu + (unsigned)(o->kd->type - 0x80))   /* [B1c] $FEBB[game_mode] (refights) */) : 0;
