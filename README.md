@@ -220,6 +220,7 @@ exact size of the file or a list of what is in the folder, and where the version
 ## Found a bug?
 
 Press **F9** in the game (Back + Y on a controller, or the menu's System > **Report a bug**), write what went wrong and choose **Send report**.
+You can pick another key or other buttons: **Options > Shortcuts > Report bug**.
 With your text go a picture of that moment, save states of the last two minutes, what you pressed in them, and your settings. With those I can
 play your bug back. Your account's name is taken out of the folder names first. The game's own files are never sent.
 
@@ -299,9 +300,13 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | \\ | Select |
 | F5 / F6 | Quick save / quick load: one state, without a menu (Back + RB / Back + LB on a controller) |
 | F7 / F8 | Save states / rewind (Back + left / right stick click) |
+| F9 | Report a bug (Back + Y) |
 | Tab | Fast forward while held (right trigger) |
 | F11 | Full screen |
 | Esc | Settings menu |
+
+The keys from F5 down, and their controller buttons, can be changed under **Options > Shortcuts**. There, under Controls and under Weapon wheel, press
+**Backspace** instead of a new key to leave something without any key or button.
 
 **The weapon wheel.** On a controller, hold the right stick toward one of eight favorite weapons. The action stops while you choose; let go and you have that weapon. Click the right stick for
 the Mega Buster (L and R together do the same). Click the left stick for your favorite tool, and again to go back. To choose favorites, open the weapon menu, go to a weapon and push

@@ -2789,3 +2789,16 @@ Compared with MM1 itself where nothing else is said. The castle's part is the se
 - Checked, one run each: every point above, the last hit on Elec, Cut and Ice Man, Mega Man's death by a hit and by a fall, Elec Man's arena and the snow with two players, five other stages beside 0.99.10 (the same pictures but for Snake Man's lost
   frames), the remix's intro (its card of the six moves too now), the Windows compile check. Not tried: the second player's jumps in the sea (`ice_zone` knows only the first), Copy Mega Man's and CWU-01P's puffs, MM2's boss death sound, MM6's 168 pictures
   and the routes, macOS, Android, a real window.
+
+## The shortcuts' keys, changed in the game (2026-12-31, branch `crossover/shortcut-keys`)
+User: "lets make the bug report key configurable", then "Yes, all of them". The launcher's Controls page and `config.ini` could do it already; now every row of OPTIONS > SHORTCUTS can too, from the title and over the pause menu.
+- A listens for a key, or for controller buttons held together; Escape or ten seconds leave it. On SETTINGS Escape is taken as the key: it is that row's default, and nobody could give it back otherwise.
+- Engine: `cyc_mod_input_capture_shortcut` (`cyc_mod.h`), the chord is read in `shortcut_pick` (`cyc_sdl.c`). **What is in use is refused** ("ALREADY IN USE", `cyc_shortcut_free`), nothing swaps: a shortcut takes its key from the game, so X there would
+  end the shooting. A chord inside another shortcut's chord counts as in use. Two shortcuts change places by way of a third key. The defaults: only in the launcher.
+- **Backspace while it listens** (user: "Can we clear a button config with backspace") takes the row's key and button away, on CONTROLS, WEAPON WHEEL and SHORTCUTS, as the launcher's Backspace does. Player 1's A stays ("A IS NEEDED HERE"). So Backspace
+  itself can only be given to something by hand, in `config.ini`. A cleared one is saved as `None` / `none` and stays cleared.
+- The settings menu's "Save states", "Rewind" and "Report a bug" name the keys they have (they said F7, F8, F9 whatever was set).
+- Not changed: CONTROLS can still give a player's button a key that a shortcut has; the shortcut wins then, as it always did.
+- Checked in real windows on Linux (`t/win_sc1.py`, `win_sc2.py`, `win_sc3.py`, `win_clr1.py` to `win_clr5.py` for Backspace, and `win_bugkey.py`, `bugkey.txt` for the first version, in the work copy): all nine on new keys, each used once, the old ones dead; a taken key, a taken chord, a chord for the
+  screenshot, Escape on two rows, a restart, over the pause menu, Backspace on the three pages and after a restart; the changed files compile for Windows. Not tried: a real controller, Windows, macOS and Android running. The engine's `input_test.c` stops at its FDS line with and without this change; the
+  new checks come before it and pass.

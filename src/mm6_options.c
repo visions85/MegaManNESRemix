@@ -24,7 +24,11 @@
  *     $1C00-$1FFF and use all four sprite palettes ($0370-$037F); both are copied and put back.
  *   WEAPON WHEEL: the keys of the eight favorites, the favorite tool and the Mega Buster in hand (mm6_wheel.c). The
  *     right stick's directions are the favorites' whatever is set here, unless RIGHT STICK is off (issue 111).
- *   SHORTCUTS: what opens or does which part of the program, only to read: they are changed in the launcher (issue 111).
+ *   SHORTCUTS: what opens or does which part of the program (issue 111), changed here too (user, 2026-12-31): A listens for a
+ *     key or for controller buttons held together; one that does something already is refused (cyc_shortcut_free). The defaults
+ *     are the launcher's.
+ *   While one of these three pages listens, Backspace takes the row's key and button away, as in the launcher (user, 2026-12-31);
+ *     player 1's A stays: nobody could choose a row without it.
  *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
  *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125): mm6_cheats.c. All of them off online.
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
@@ -83,7 +87,7 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CTRL_PLAYER 200    /* Row.video: CONTROLS rows (fallback = the cyc_mod_input action) */
 #define CTRL_BUTTON 201
 #define CTRL_RESET 202
-#define SHORTCUT 120       /* SHORTCUTS: only shown (fallback = the CycShortcut) */
+#define SHORTCUT 120       /* SHORTCUTS (fallback = the CycShortcut) */
 #define THEME 102          /* Row.video: the pause menu's colour, MM6's or his (mm6_menu_theme.c) */
 #define THEME_RGB 103      /* .. its red, green, blue (fallback = which): 0-255 */
 #define CHEAT_PLAYERS 104  /* CHEATS: Proto Man and Bass without the shop (mm6_save.c) */
@@ -195,16 +199,18 @@ static const Row k_rows[] = {
 #define MAX_PAGE_ROWS 16
 
 static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >"};
-static const char *const k_shortcut_help[] = {"CHANGE THEM IN THE LAUNCHER,", "ON ITS CONTROLS PAGE."};
+static const char *const k_shortcut_help[2][2] = {{"PRESS A TO CHANGE ONE.", "THEN BACKSPACE CLEARS IT."},
+                                                  {"A KEY, OR TWO CONTROLLER", "BUTTONS HELD TOGETHER."}};   /* (while it listens) */
 enum { CHEAT_LINES = 4 };
 static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the row the cursor is on */
     {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."},
     {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE.", ""},
     {"WEAPONS NEVER RUN OUT.", "", "", ""},
 };
-enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS };
+enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS, MSG_TAKEN, MSG_NEEDED };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
-                                         "PRESS A KEY OR BUTTON", "DEFAULTS SET"};
+                                         "PRESS A KEY OR BUTTON", "DEFAULTS SET", "ALREADY IN USE", "A IS NEEDED HERE"};
+static const char k_clear_hint[] = "BACKSPACE CLEARS IT";   /* in EXIT's row, which does nothing while a page listens */
 enum { KEY_COL = 15, PAD_COL = 24, SHORTCUT_COL = 22, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
 enum { SPR_TILE = 0xC0, SPR_CHR = 0x1000 + SPR_TILE * 16, SPR_BYTES = 0x40 * 16, SPR_PAL = 0x0370 };
 
@@ -217,7 +223,7 @@ typedef struct {
     uint8_t open, page, row, msg, msg_timer;
     int8_t pending_row, pending_value;   /* a change for frame_end: k_rows index (-1: none) */
     uint8_t player;                      /* CONTROLS: 0 player 1, 1 player 2 */
-    uint16_t capture;                    /* CONTROLS: frames left listening for a binding (0: not) */
+    uint16_t capture;                    /* CONTROLS, SHORTCUTS: frames left listening for a binding (0: not) */
     uint8_t reread;                      /* CONTROLS: redraw in this many frames (a reset lands) */
     uint8_t chr[CHR_BYTES], nt[NT_BYTES], pal[PAL_BYTES];
     uint8_t spr_chr[SPR_BYTES], spr_pal[PAL_BYTES];
@@ -324,7 +330,7 @@ static int row_live(int i)
 {
     if (i < 0 || i >= OPTION_ROWS) return 1;
     const Row *r = &k_rows[i];
-    if (r->video == SHORTCUT) return 0;
+    if (r->video == SHORTCUT) return cyc_mod_input_family() >= 0;   /* (a run without a window has none) */
     if (S.game && r->video == MOD) return 0;
     if (r->video == THEME_RGB) return mm6_menu_theme.on;
     if (r->video == STATS_PAGE) return stats_pages() > 1;
@@ -710,7 +716,7 @@ static void draw(void)
     if (IS_BUTTONS_PAGE(S.page)) set_sprite_palette();
     for (int n = 1; n < page_rows(S.page); ++n) {
         int i = row_index(S.page, n), row = FIRST_ROW + 2 * (n - 1);
-        if (i == OPTION_ROWS) put_text(nt, row, LABEL_COL, "EXIT");
+        if (i == OPTION_ROWS) put_text(nt, row, LABEL_COL, S.capture ? k_clear_hint : "EXIT");
         else if (k_rows[i].video == CTRL_BUTTON) {
             const Row *r = &k_rows[i];
             int key = 0, pad = 0;
@@ -738,7 +744,8 @@ static void draw(void)
             int key = 0, pad = 0;
             char text[24] = "--";
             put_text(nt, row, LABEL_COL, k_rows[i].label);
-            if (cyc_mod_input_shortcut(k_rows[i].fallback, &key, &pad)) {
+            if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, "?"); put_text(nt, row, SHORTCUT_COL, "?"); }
+            else if (cyc_mod_input_shortcut(k_rows[i].fallback, &key, &pad)) {
                 key_text(key, text, sizeof text);
                 put_text(nt, row, KEY_COL, text);
                 chord_text(pad, family, text, sizeof text);
@@ -757,7 +764,7 @@ static void draw(void)
                 put_text(nt, row, r->video == CTRL_PLAYER ? KEY_COL : VALUE_COL, present(r) ? r->name[s_value[i]] : "--");
         }
         if (n == S.row) put_text(nt, row, LABEL_COL - 2, ">");
-        set_palette_row(nt, row, n == S.row ? 1 : row_live(i) || (i < OPTION_ROWS && k_rows[i].video == SHORTCUT) ? 0 : 3);
+        set_palette_row(nt, row, n == S.row ? 1 : i == OPTION_ROWS && S.capture ? 2 : row_live(i) || (i < OPTION_ROWS && k_rows[i].video == SHORTCUT) ? 0 : 3);
     }
     const int on = row_index(S.page, S.row);
     if (S.page == PAGE_CHEATS && on >= 0 && on < OPTION_ROWS)       /* (not on the page's name) */
@@ -767,9 +774,9 @@ static void draw(void)
             set_palette_row(nt, row, 2);
         }
     if (S.page == PAGE_SHORTCUTS)
-        for (int n = 0; n < (int)(sizeof k_shortcut_help / sizeof k_shortcut_help[0]); ++n) {
+        for (int n = 0; n < 2; ++n) {
             const int row = FIRST_ROW + 2 * page_rows(PAGE_SHORTCUTS) + 2 * n;
-            put_text(nt, row, LABEL_COL, k_shortcut_help[n]);
+            put_text(nt, row, LABEL_COL, k_shortcut_help[S.capture != 0][n]);
             set_palette_row(nt, row, 2);
         }
     if (S.page == PAGE_CREDITS) credits(nt, s_stats[3]);
@@ -995,7 +1002,7 @@ void mm6_options_title_frame(uint8_t pressed)
     if (S.slots) { slot_frame(pressed); return; }
     int redraw = 0, i = row_index(S.page, S.row), turn = mm6_host_page_turn();   /* L / R: the page before / after (issue 45) */
     if (S.msg_timer && !--S.msg_timer) redraw = 1;
-    if (IS_BUTTONS_PAGE(S.page)) {
+    if (IS_BUTTONS_PAGE(S.page) || S.page == PAGE_SHORTCUTS) {
         if (s_glyphs_stale) redraw = 1;                          /* a savestate brought the screen */
         if (S.reread && !--S.reread) redraw = 1;                 /* a reset has landed */
         if (!S.capture && !(R(0xF3) & 63)) redraw = 1;           /* now and then: a pad plugged in or out */
@@ -1003,6 +1010,7 @@ void mm6_options_title_frame(uint8_t pressed)
             int got = cyc_mod_input_capture_poll();
             if (got != 0) {                                      /* bound, or cancelled: the input is up again */
                 S.capture = 0;
+                if (got < -1) { S.msg = got == -2 ? MSG_TAKEN : MSG_NEEDED; S.msg_timer = MSG_FRAMES; }
                 W(0x00DC, got > 0 ? SFX_OK : SFX_CURSOR);
                 draw();
                 show_glyphs();
@@ -1042,6 +1050,14 @@ void mm6_options_title_frame(uint8_t pressed)
             int ok = cyc_mod_input_reset(S.player);
             S.msg = ok ? MSG_DEFAULTS : MSG_FAILED; S.msg_timer = MSG_FRAMES;
             S.reread = 3;
+            W(0x00DC, SFX_OK);
+            redraw = 1;
+        }
+    }
+    else if (i >= 0 && i < OPTION_ROWS && k_rows[i].video == SHORTCUT) {
+        if (pressed & PAD_A && row_live(i)) {
+            if (cyc_mod_input_capture_shortcut(k_rows[i].fallback)) { S.capture = CAPTURE_FRAMES; S.msg_timer = 0; }
+            else { S.msg = MSG_FAILED; S.msg_timer = MSG_FRAMES; }
             W(0x00DC, SFX_OK);
             redraw = 1;
         }

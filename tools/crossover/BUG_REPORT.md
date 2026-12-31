@@ -1,6 +1,6 @@
 # Bug reports from the player
 
-F9 / Back + Y / menu > System > Report a bug. Folder: `bug-reports/YYYYMMDD-HHMMSS/` beside the executable
+F9 / Back + Y (the player may have changed both: OPTIONS > SHORTCUTS or the launcher) / menu > System > Report a bug. Folder: `bug-reports/YYYYMMDD-HHMMSS/` beside the executable
 (engine: `nesrecomp/runner/cyc/cyc_bug_report.h`; the remix's own lines: `report_info` in `src/mm6_host.c`).
 
 **They also come to the maker's server** (since 2026-12-30, unless the player takes the tick away): `src/mm6_bug_post.c` has the
