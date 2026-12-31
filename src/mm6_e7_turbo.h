@@ -848,7 +848,7 @@ static void turbo_each7(int k, int s)
     (void)s;
     uint8_t *m = ram7();
     const int held = m[TB_JOE0] == 1;
-    if (held) { W(O_FLAGS, R(O_FLAGS) & ~0x40); held_input(0); } else if (m[TB_HELD]) held_input(1);
+    if (held) { face7(0); held_input(0); } else if (m[TB_HELD]) held_input(1);
     m[TB_HELD] = (uint8_t)held;
     if (R(O_XPAGE) == 4 && R(O_X) >= 0xE0 && R(O_X) < 0xF8 && R(O_Y) > 0xA8 && !R(O_YPAGE)) W(O_X, 0xF8);   /* (MM6 takes him 40 px in from the room at the right: that is into a block) */
     tb_thrown7(k);

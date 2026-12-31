@@ -2434,6 +2434,24 @@ int mm6_weapons_equip(int value, int fresh)
 int mm6_weapons_page(void) { return s_on && s_ncols ? s_swapped : 0; }
 /* one capsule unit (MM6 3B:94F6: + 1, $FF empty -> 0, stop at $1B), -1 = not owned / full */
 static int unit_of(int v) { if (v == 0x80) return -1; int n = (v + 1) & 0xFF; return n >= 0x1C ? -1 : n; }
+/* 3B:949C, what a weapon capsule fills ($0688 + the $05C8,x this leaves): the weapon in hand, or with the buster and the Energy
+ * Balancer the emptiest one. MM6 looks at its own nine only, and with none of them (the shop sells the balancer to anybody) it
+ * took what was left in $01 for the weapon: $11 there is $0699 itself, which counted up to 10, and the fire dispatch jumped into
+ * nowhere (an F9 report: Bass was gone). Every game's weapons count here; nothing to fill: 0, and the capsule is just gone. */
+static int on_balance(uint16_t a)
+{
+    (void)a;
+    if (R(0x0699) || !R(0x0696) || cyc_mod_isolated()) return 0;
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    if (r.x < 8 || r.x > 0x15) return 0;
+    int least = 0x1C, v = 0, cross = 0;
+    for (int i = 9; i; --i) { const int n = unit_of(R(0x0688 + i)); if (n >= 0 && n < least) { least = n; v = i; } }
+    for (int k = 1; k <= WPN_COUNT; ++k) { const int n = src_of(k) ? unit_of(en_get(k)) : -1; if (n >= 0 && n < least) { least = n; cross = k; } }
+    if (cross) { sel5(cross); v = val_of(cross); }
+    W(0x05C8 + r.x, v);
+    return 1;
+}
 /* mm6_exit.c: the energies of weapons 1-n ($80 not owned), and putting them back on weapons
  * owned now (a weapon not owned then keeps its energy) */
 void mm6_weapons_energies(uint8_t *out, int n)
@@ -2673,7 +2691,7 @@ static int strip_set(const uint8_t *in, int len)
 static const char *const k_hooks[] = {"mm6.wpn.fire", "mm6.wpn.shot", "mm6.wpn.punch", "mm6.wpn.palette", "mm6.wpn.frame",
     "mm6.wpn.stage-begin", "mm6.wpn.stage-entry", "mm6.wpn.menu-open", "mm6.wpn.menu-move", "mm6.wpn.menu-grid", "mm6.wpn.menu-forms", "mm6.wpn.menu-close", "mm6.wpn.menu-closed", "mm6.wpn.menu-scene", "mm6.wpn.menu-scene-in",
     "mm6.wpn.scene", "mm6.wpn.scene-end", "mm6.wpn.get-demo",
-    "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.fort-hit", "mm6.wpn.draw", "mm6.wpn.sprites", "mm6.wpn.late"};
+    "mm6.wpn.menu-block", "mm6.wpn.tough-hit", "mm6.wpn.fort-hit", "mm6.wpn.draw", "mm6.wpn.sprites", "mm6.wpn.late", "mm6.wpn.balance"};
 /* MM6's own bosses read damage by weapon id from tables with no sane id-E
  * entry: Robot Masters 31:9A45 + 16 * boss ($FF = 15) and the fortress
  * bosses 3F:EFE0 + 8 * id. The Robot Masters' entry replaces the hit's inbox
@@ -2747,6 +2765,7 @@ void mm6_weapons_register(void)
     nes_mod_register_function_entry_plugin("mm6.wpn.draw", 0xE1DD, on_draw);
     nes_mod_register_function_entry_plugin("mm6.wpn.sprites", 0xE1E1, on_draw);
     nes_mod_register_function_entry_plugin("mm6.wpn.late", 0xE27A, on_late);
+    nes_mod_register_function_entry_plugin("mm6.wpn.balance", 0x949C, on_balance);
     nes_mod_register_function_entry_plugin("mm6.wpn.scene", 0x9AC4, on_scene);
     nes_mod_register_function_entry_plugin("mm6.wpn.scene-end", 0x9AE5, on_scene);
     nes_mod_register_savestate_hook("mm6.weapons", ss_get, ss_set);

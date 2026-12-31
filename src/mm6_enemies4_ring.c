@@ -151,11 +151,12 @@ static int br_restore(int k, int rec, int page)
 static void bridge(Obj *o)
 {
     W(O_INBOX + o->slot, 0);
+    W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) | 0x20);    /* MM4's flags $B8: behind the background. The light's end comes out of one end block and goes into the other */
     o->cls = 0;
     if (!o->timer) {
         int r = br_find(o);
         if (r < 0) { o->fate = 2; return; }
-        o->timer = r + 1; o->phase = BR_DORMANT; o->aux = 0;
+        o->timer = r + 1; o->phase = BR_DORMANT; o->aux = 0; o->right = 0;
     }
     int rec = o->timer - 1;
     const uint8_t *c = br_rec(rec), *m = en_mm4();
@@ -163,14 +164,13 @@ static void bridge(Obj *o)
     int page = px(o->x) >> 8, n = c[6], step = c[4] & 2 ? -1 : 1;
     int sub = rec >= 17 ? 0x2A : 0x29;                    /* spawn codes 0C-0E: sub $2A, 2.00 px/f */
     int spd = rec >= 17 ? 0x200 : 0x199;
-    o->right = 0;
     if (o->phase == BR_DORMANT) {
         o->x = (int32_t)(page * 256 + c[2]) << 8;
         en_anim(o, sub, R(0xF3), 1);
         int x, y; en_player_pos(&x, &y);
         int hx = m[0x7C000 + (0xF9F4 - 0xC000) + n], hy = m[0x7C000 + (0xF9B4 - 0xC000) + n];
         if (abs(x - px(o->x)) < hx && abs(y - px(o->y)) < hy && y < px(o->y)) {
-            o->phase = BR_ERASE; o->aux = 0;
+            o->phase = BR_ERASE; o->aux = 0; o->right = c[4] & 1;    /* (3D:$A0BB: the picture looks where it goes, its ragged side behind) */
             o->x = (int32_t)(page * 256 + c[7]) << 8;
         }
         return;

@@ -20,7 +20,6 @@ static int w4_room7(void) { return R(0x57) == W4_PAGE && !R(0x58) && !R(0x56); }
  * WALK: to x 48 (the machine) or 96 (the capsule's end), where he looks to the right; HELD: he looks to the middle; CHARGE: he holds his buster; LOOK: to and
  * fro; JUMP, BACK: back out of the way; ON: closer again */
 static int w4_goal7(void) { return ram7()[W4_WHO] == W4_CAPSULE ? 96 : 48; }
-static void w4_face7(int right) { W(O_FLAGS, right ? R(O_FLAGS) | 0x40 : R(O_FLAGS) & ~0x40); }
 /* A charge breaks off: $22 has his colours change places; back to black first */
 static void w4_calm7(void)
 {
@@ -46,13 +45,13 @@ static void w4_listen7(void)
     if (h != WH_CHARGE) w4_calm7();
     if (!pl_alive()) return;
     switch (h) {
-    case WH_WALK: if (abs(x - goal) > 1) w4_pad7(x < goal ? 1 : 2, 0); else w4_face7(1); break;
-    case WH_HELD: if (ram7()[W4_WHO] == W4_CAPSULE && !ram7()[W4_OPEN]) w4_face7(x < 128); break;
+    case WH_WALK: if (abs(x - goal) > 1) w4_pad7(x < goal ? 1 : 2, 0); else face7(1); break;
+    case WH_HELD: if (ram7()[W4_WHO] == W4_CAPSULE && !ram7()[W4_OPEN]) face7(x < 128); break;
     case WH_CHARGE: if (!R(0x0699)) { w4_pad7(0x40, 0); W(0x9E, charge); } break;   /* (MM6 charges while B is down; no press, so no shot) */
-    case WH_LOOK: w4_face7(t / 20 & 1); break;
-    case WH_JUMP: w4_face7(1); w4_pad7(0x80, 0x80); break;
-    case WH_BACK: w4_face7(1); if (R(0x94) == 7 && x > 24) W(O_X, x - 1 - (t % 5 < 2)); break;
-    case WH_ON: w4_face7(1); if (t % 20 == 0) W(O_X, x + 1); break;
+    case WH_LOOK: face7(t / 20 & 1); break;
+    case WH_JUMP: face7(1); w4_pad7(0x80, 0x80); break;
+    case WH_BACK: face7(1); if (R(0x94) == 7 && x > 24) W(O_X, x - 1 - (t % 5 < 2)); break;
+    case WH_ON: face7(1); if (t % 20 == 0) W(O_X, x + 1); break;
     }
 }
 static int w4_there7(void)

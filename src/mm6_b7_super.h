@@ -151,7 +151,7 @@ static void ai_w2_super7(Obj *o)
             o->phase = SF_LOST; o->timer = 0; o->vy = 0; m[SF_LOAD] = m[SF_POSE] = m[SF_OFF] = 0; sf_step7(23); sf_face7(o); harmless(o);
             W(0xDC, 0x1A); W(0x0642, 0); W(0x0640, 0); m[W2_SCENE] = W2S_STAND;
             w2_shots_away7(T_W2_SSHOT7);
-            MM6_EACH_PLAYER if (pl_alive()) W(O_FLAGS, (R(O_FLAGS) & ~0x40) | (R(O_X) < (px(o->x) & 255) ? 0x40 : 0));
+            MM6_EACH_PLAYER if (pl_alive()) face7(R(O_X) < (px(o->x) & 255));
             if (en_trace()) fprintf(stderr, "[wily2] Forte: beaten\n");
         }
         o->flash = 0;

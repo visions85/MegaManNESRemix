@@ -2122,6 +2122,12 @@ length = 8
 crc32 = 0x5BC8F47A
 
 [[mod_function_hook]]
+id = "mm6.wpn.balance"
+addr = 0x949C
+length = 8
+crc32 = 0xAEFB0B3D
+
+[[mod_function_hook]]
 id = "mm6.wpn.menu-forms"
 addr = 0x9397
 length = 8
