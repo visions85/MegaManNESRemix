@@ -120,7 +120,7 @@ static void body(Obj *o)
         r[K_ANIM] = (uint8_t)(en1_rd(7, 0xED91u + 2u) - 1); r[K_44] = 0; r[K_3F] = 0; r[K_43] = 0;
     }
     k_ram()[K_44] = (uint8_t)bombs(o);
-    state(o);
+    if (!mm6_boss1_over()) state(o);                 /* (nobody alive: he stands still, issue 129) */
     o->cls = (uint8_t)(0x10 | (o->kd->contact & 0x0F));
     k_body_draw(o);
 }

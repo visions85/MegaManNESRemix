@@ -137,7 +137,8 @@ static void body(Obj *o)
     if (!b.seq) { b.seq = 5; b.anim = A_IDLE; b.ctl = 0; b.dir = 0; b.pat = 0; o->timer = 0; o->aux = 0; o->vy = 0; }
     o->aux = pieces();
     int it = R(0x0640);
-    if (it >= 0x1F) {                                         /* elecman_hit_react */
+    if (mm6_boss1_over()) {                                   /* (nobody alive: he stands still, issue 129) */
+    } else if (it >= 0x1F) {                                  /* elecman_hit_react */
         if (b.anim != A_FLINCH) {                             /* boss_anim_hop */
             b1_anim(o, &b, A_FLINCH, 1, 0);
             b1_update_facing(o, &b);                          /* boss_turn_hop */

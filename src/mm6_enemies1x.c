@@ -300,6 +300,13 @@ static int build(int k, const Mm6En1xStatic *stat)
                 s_anim[a] = s_anim[--s_na];
                 kd->frames = (uint8_t)(MM6_EN1X_FBASE + s_nf - f0);
             }
+            /* the frames he brought along for them are shown no more, and need no tiles: with his own boulder's the arena had 107, over the
+             * 96 there are, and two that show together shared a place (his forehead in a jump, issue 129) */
+            for (unsigned f = 0; t == 0x85 && f < kd->frames; ++f) {
+                int shown = 0;
+                for (unsigned a = kd->anim - MM6_EN1X_ABASE; a < s_na && !shown; ++a) shown = f >= s_anim[a].first && f < (unsigned)s_anim[a].first + s_anim[a].n;
+                if (!shown) s_frame[kd->frame + f - MM6_EN1X_FBASE].n = 0;
+            }
         } else {
             int boss = t >= 0x86 && t < 0xFE, mode = t - 0x80;
             kd->type = (uint8_t)t; kd->game = 1;

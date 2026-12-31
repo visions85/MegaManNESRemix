@@ -88,7 +88,7 @@ static void body(Obj *o)
     if (R(0x0640) == 0x10) b.seq = 7;                         /* boss_iframes == $10 */
     flames(o);
     int d;
-    switch (b.seq) {
+    if (!mm6_boss1_over()) switch (b.seq) {   /* (nobody alive: he stands still, issue 129) */
     case 5:                                                   /* fireman_pace */
         d = b1_face(o);
         if (d < BAND_HI) {

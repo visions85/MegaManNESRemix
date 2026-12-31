@@ -6,7 +6,8 @@
 enum { MM6_WPOSE_FRAMES = 29,                  /* 0-28: a frame of MM9's set $140 */
        MM6_WPOSE_PUNCH = 29, MM6_WPOSE_SPIN = 32, MM6_WPOSE_SWIRL = 36,   /* MM3's: ground, air, ladder; four; the spin's lines alone */
        MM6_WPOSE_SIT = 37,                     /* MM1's, on his behind: Guts Man's landing (issue 112) */
-       MM6_WPOSE_COUNT = 38 };
+       MM6_WPOSE_CARRY = 38,                   /* MM1's, a hand up at the Super Arm's block: stand, step, run (3), air (issue 129) */
+       MM6_WPOSE_COUNT = 44 };
 #define MM6_BODY_SWIRL 2                       /* a bit of Mm6ProtoBody.native_palette: the lines are drawn around him (whoever he is) */
 enum { MM6_WPOSE_NONE, MM6_WPOSE_THROW, MM6_WPOSE_FIST };
 void mm6_wpose_fired(int k);                   /* the player in RAM fired crossover weapon k, with a pose (mm6_weapons.c) */
@@ -20,4 +21,5 @@ void mm6_wpose_swirl(Mm6ProtoBody *b);         /* the others in Top Spin: the li
 const uint8_t *mm6_wpose_picture(int pose);    /* laid out as mm6_bass_picture; colours as mm6_hair_picture */
 int mm6_wpn3_top_phase(void);                  /* mm6_wpn3_top.c: which of the spin's four pictures it is at; -1: no spin */
 int mm6_wpn3_top_right(void);                  /* ...and which way he really faces */
+int mm6_wpn1_arm_holds(void);                  /* mm6_wpn1_arm.c: he has a block in his hands */
 int mm6_boss1_guts_stunned(void);              /* mm6_boss1_guts.c: the player in RAM sits stunned by Guts Man's landing */

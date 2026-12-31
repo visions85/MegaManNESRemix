@@ -97,6 +97,8 @@ static void yashichi(Obj *o)
     if (!touched(o, 12, 16)) return;
     W(HP, HP_FULL);
     mm6_set1_full_refill();                                         /* [H1] MM1 $C8B0: every weapon too, sound $1A */
+    const int id = R(O_INDEX + o->slot);                            /* taken for good, as MM6's own items: it was there again after a look away (issue 129) */
+    if (id != 0xFF) W(0x0650 + (id >> 3), R(0x0650 + (id >> 3)) | 1 << (id & 7));
     o->fate = 2;
 }
 

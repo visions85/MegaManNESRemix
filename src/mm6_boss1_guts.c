@@ -68,6 +68,15 @@ static void quake_start(const Obj *o)
     W(O_PHASE + s, P1_HELPER); W(O_TIMER + s, 0x20);
 }
 static int player_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
+/* player_death_sequence 7:C219: boss_fight_controller runs only while $2F is 0, so the Robot Masters have no turn from the first of its $C0
+ * frames on. They stop where they are, Guts Man in the middle of a leap too, and the shots fly on (seen in fceux; issue 129: he went on
+ * hopping, faster, as the quake he waits for was over at once). With two players: when both are gone. */
+int mm6_boss1_over(void)
+{
+    int alive = 0;
+    MM6_EACH_PLAYER alive |= player_alive();
+    return !alive;
+}
 /* no input reaches the player (as mm6_boss3_hard.c's stun: MM6 runs slot 0 last); release = the
  * first free frame: buttons still held are not new presses */
 static void stun_input(int release)
@@ -96,17 +105,19 @@ static void quake(Obj *o)
     o->cls = 0; o->hidden = 1;
     W(O_INBOX + o->slot, 0);
     int sh = o->timer, stun = o->aux;
-    if (!b1_body_alive() || !player_alive()) {
+    const int over = mm6_boss1_over();
+    if (!b1_body_alive() || (over && !sh)) {
         if (stun) stun_input(1);
         shake(4); o->fate = 2;
         return;
     }
+    if (over && stun) { stun_input(1); stun = 0; }            /* (the shaking runs out: the NMI's, not his) */
     if (sh) {                                                 /* NMI: DEC shake_timer */
         o->timer = sh - 1;
         int k = (sh & 1) ? (sh >> 1) & 3 : 4;
         shake(k);
         int hit = 0;
-        if (!stun) MM6_EACH_PLAYER if (R(0xAD)) {             /* a grounded player: state 2 */
+        if (!stun && !over) MM6_EACH_PLAYER if (R(0xAD)) {             /* a grounded player: state 2 */
             hit = 1; mm6_coop_stun_add();
             W(0x05C8, 0xFF); W(0x05B1, 0x20); W(0x94, 7); W(0xAD, 0);   /* yvel 0.E0 up */
         }
@@ -180,7 +191,7 @@ static void body(Obj *o)
     b1_load(o, &b, k_anims);
     if (!b.seq) { b.seq = 5; b.anim = A_IDLE; b.ctl = 0; b.dir = 0; b.spd = 0; o->timer = 0; o->aux = 0; o->vy = 0; }
     int sh = shake_timer();
-    switch (b.seq) {
+    if (!mm6_boss1_over()) switch (b.seq) {   /* (nobody alive: he stands still, issue 129) */
     case 5:
         leap(o, &b);
         break;
