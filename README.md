@@ -150,8 +150,12 @@ Please don't ask for game files here. No games are included, and none can be sha
 
 Download the version for your computer or phone from the [releases page](https://github.com/visions85/MegaManNESRemix/releases).
 
-- **Linux and Windows:** unpack it and start `play.sh` (Linux) or `Play.bat` (Windows). Linux also needs the SDL2, FreeType and HarfBuzz
+- **Linux, the `.AppImage`:** one file with everything it needs. Allow it to run (in most file managers: Properties, Permissions, or
+  `chmod +x` in a terminal) and open it. Your saves, settings and bug reports are in `~/.local/share/mega-man-nes-remix`, so you can move
+  or replace the file at any time. If it says that FUSE is missing, install your system's `fuse3` package.
+- **Linux, the `.tar.gz`:** unpack it and start `play.sh`. Everything stays in that folder. It needs the SDL2, FreeType and HarfBuzz
   libraries, which most systems have.
+- **Windows:** unpack it and start `Play.bat`.
 - **Mac:** open the disk image and drag the game to Applications. The app is not signed with an Apple developer account, so macOS stops it
   the first time: allow it in System Settings, under Privacy & Security.
 - **Android:** open the `.apk` on your device
@@ -161,9 +165,12 @@ Download the version for your computer or phone from the [releases page](https:/
 folder with your download for Rockman 7 FC, and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and
 remembers it. On Linux and Windows you can also put them in the folders `roms`, `mm7`, `mm9` and `mm10` next to the game, and it finds them by itself. The `.nes` files can have any name.
 
+**From the `.tar.gz` to the `.AppImage`:** start the AppImage once and close it. Then copy the folder `saves` and the files `config.ini` and
+`mods/state.toml` from the old folder to `~/.local/share/mega-man-nes-remix`.
+
 **New versions.** When the launcher opens, it asks GitHub whether there is a newer version. If there is, a line at the top says so. Click
 **Update now** and the game downloads it, checks that it really comes from here, puts it in place and starts again. Your saves, settings and
-games stay as they are. On Android the system asks you before it installs. Nothing is downloaded until you click, and you can switch the
+games stay as they are. An `.AppImage` keeps its file name, so shortcuts to it still work. On Android the system asks you before it installs. Nothing is downloaded until you click, and you can switch the
 question off in the launcher's settings (**Check for updates**). Where the game can't replace itself, for example in a folder it may not
 write to or in a build of your own, the line has a button to the download page instead.
 
@@ -228,7 +235,7 @@ With your text go a picture of that moment, save states of the last two minutes,
 play your bug back. Your account's name is taken out of the folder names first. The game's own files are never sent.
 
 No report is sent unless you do that. To keep a report for yourself, take away the tick at **Send it to the developer**. Either way it is in the
-folder `bug-reports` beside the game. Without a connection it is sent the next time you play.
+folder `bug-reports` beside the game (with the AppImage, in `~/.local/share/mega-man-nes-remix`). Without a connection it is sent the next time you play.
 
 When it has arrived, the game shows its number. If you open an [issue](https://github.com/visions85/MegaManNESRemix/issues) too, put the number
 in it.

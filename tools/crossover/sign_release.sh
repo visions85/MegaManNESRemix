@@ -1,13 +1,13 @@
 #!/bin/bash
-# Before a release goes to GitHub: writes SHA256SUMS.txt for the four files of a version, and SHA256SUMS.txt.sig, its signature.
+# Before a release goes to GitHub: writes SHA256SUMS.txt for the five files of a version, and SHA256SUMS.txt.sig, its signature.
 #   tools/crossover/sign_release.sh VERSION DIR [KEY]
-# "Update now" in the launcher takes nothing without both (src/mm6_selfupdate.c). Upload the two with the four files; without the .sig players only
+# "Update now" in the launcher takes nothing without both (src/mm6_selfupdate.c). Upload the two with the five files; without the .sig players only
 # get the link to the download page. KEY: the private key, by default ~/.mmremix-keys/update.pem. It is on the maker's computer alone, never in
 # the repository. If it is lost, or stolen: make a new one, put its public half into src/mm6_update_key.inc, and tell players to download once by hand.
 set -euo pipefail
 VERSION="$1"; ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; KEY="$(realpath "${3:-$HOME/.mmremix-keys/update.pem}")"; cd "$2"
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "not a version: $VERSION" >&2; exit 1; }
-FILES=(); for end in android.apk linux-x64.tar.gz mac-arm64.dmg windows-x64.zip; do
+FILES=(); for end in android.apk linux-x64.AppImage linux-x64.tar.gz mac-arm64.dmg windows-x64.zip; do
     f="MegaManNESRemix-$VERSION-$end"
     if [ -f "$f" ]; then FILES+=("$f"); elif [ "${PART:-0}" = 1 ]; then echo "without $f"; else echo "missing: $f (PART=1 goes on without it)" >&2; exit 1; fi
 done

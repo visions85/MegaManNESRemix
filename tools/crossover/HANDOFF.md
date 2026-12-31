@@ -2846,7 +2846,7 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 ## Update now (2026-12-31, branch `crossover/self-update`)
 - The launcher's line about a new version has a button that downloads it, checks it and puts it in place (user, 2026-12-30). How it works, file by file: `docs/TECHNICAL.md`, "Update now". The code: `src/mm6_selfupdate.c`; the button: `recomp-ui`,
   `docs/UPDATE_CHECK.md` there.
-- **Every release from now on:** `tools/crossover/sign_release.sh VERSION DIR` over the four finished files, and `SHA256SUMS.txt.sig` goes up with them. Without it players only get the link. The private key is on the maker's computer alone, never in git.
+- **Every release from now on:** `tools/crossover/sign_release.sh VERSION DIR` over the five finished files, and `SHA256SUMS.txt.sig` goes up with them. Without it players only get the link. The private key is on the maker's computer alone, never in git.
 - **Before a release goes out,** `tools/crossover/qa/selfupdate_test.py` with the version players have and the new, signed files, on Linux and in Wine (own `WINEPREFIX`, with a `curl.exe`), and `qa/update_server.py` for the Mac and Android. A broken updater
   cannot repair itself. The first release with the button is still downloaded by hand.
 - Found while testing: on Linux and Mac the check itself wrote its answer into the game's folder, so nobody with a read-only folder ever saw the line; it is in the temporary folder now. On Windows, single files were not removed after an update (the next one
@@ -2891,3 +2891,16 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
   Bass. Not tried: online play, the Catcher's menu during its last dialogue, the other bosses that draw their own layer (MM2's, MM3's, MM5's), Windows, macOS in a window and Android running.
 - **Open: "F9 closes the game" (127, Windows).** Not reproduced, nothing changed. Reports from several other Windows PCs arrive. His 19 MB are a whole report, so it was written before that. The key can be changed (above), and the settings menu's System page has "Report a bug" without any key.
 - Seen, not changed: weapon 45 holds the Catcher still for as long as it is fired, and does no damage; Cossack 1 has 29 sprites without a tile (`MM6X_DEBUG`).
+
+## The AppImage (2026-12-31, branch `crossover/appimage`)
+- A second Linux download, one file with everything it needs (user, 2026-12-31). How it works: `docs/TECHNICAL.md`, "The AppImage". The scripts: `tools/appimage/`.
+- **Every release from now on has five files.** After `package_release.sh linux`, in the container of `tools/appimage/Dockerfile` (`docker build -t mmremix-appimage tools/appimage`: the Linux build's packages and three more):
+  `docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/w mmremix-appimage /w/src/tools/appimage/build.sh /w/out/MegaManNESRemix-VERSION-linux-x64 /w/appimage /w/out`. About 25 seconds the first time, then 3. `sign_release.sh` stops without the file, and the
+  upload has to name it. Keep the folder `appimage` for the next release: SDL and AppImage's runtime are in it.
+- **Before a release goes out,** `xvfb-run -a tools/appimage/test.py OLD.AppImage NEW_DIR WORK`, under half a minute. The first release with an AppImage has no older one: build one from the same source with a lower version.
+- Players of the `.tar.gz` stay with it: "Update now" takes the kind of file that runs. The start script deletes nothing in the player's folder, so a data file that a later version no longer has stays there. When a mod's package is taken out or gets a new version, look at that.
+- Found while testing: the update starts the new version once from one of SDL's threads, and those hold signals back. An AppImage inherits that and could never end its folder: two programs and two folders in `/tmp` were left after every update. `spawn` gives a new program no blocked signals now (Mac and
+  the `.tar.gz` too). Debian's `patchelf` does only one of two changes in one call.
+- Checked, 0.99.12.1 to 0.99.12.2 with a key of its own: the button, every refusal, a failure, no power, a read-only folder, unpacked, without FUSE (14 cases); the `.tar.gz` updater (31 of 31); 6000 frames of the route chill, the same state and picture as the `.tar.gz`; a real window beside the `.tar.gz`, a bug
+  report kept in the right folder (the `.tar.gz` still keeps its own beside the game, 0.99.12 beside it); settings, `saves` and `mods/state.toml` moved over from a `.tar.gz` as the README says; that it starts on Ubuntu 24.04, Fedora, Arch and Debian 12, with our FreeType and HarfBuzz where there are none; the Windows and Mac compile check of the changed files. Not tried: a Steam Deck, Ubuntu 22.04 itself, a controller, a whole game by hand in it, a real `.progress` file moved over, "Update now" on a Mac with the changed `spawn`.
+- For the next test with F9: a press by `xdotool` in Xvfb is lost about every second time, in 0.99.12 too. Look for "bug report open" in the log and press again. A report that could not be sent goes out at the next start of that copy: rename its `not-sent` file.

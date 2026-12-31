@@ -63,11 +63,23 @@ The line's button (`src/mm6_selfupdate.c`) downloads the release's own file for 
 
 A program that finds a `journal` when it starts was cut off in between, and puts the old version back. Then the new version starts with the same options.
 
+**Linux, as an AppImage.** The player's files are elsewhere (below), so the new file is downloaded into `.mega-man-nes-remix-update` beside the old one, started once, and renamed over it in one step. It keeps the old one's name and permissions. The start script names the file in `MM6_APPIMAGE`; an unpacked AppImage has none and only gets the link.
+
 **Mac.** Saves are outside the app, so the new app is copied beside the old one, its signature is checked, and the two change places in one step. macOS doesn't ask again: only files from a browser get the mark that makes it ask.
 
 **Android.** The app hands the `.apk` to Android's installer, which asks the player and refuses another signing key.
 
-**For a release.** `tools/crossover/sign_release.sh VERSION DIR` writes `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`; both go up with the four files. Without the `.sig`, players only get the link. A new version is tried with `tools/crossover/qa/selfupdate_test.py`: it presses the button in a packed release, with a server of its own in GitHub's place, and ends or fails the update at every step. `qa/update_server.py` is the same server for trying by hand (`MM6_UPDATE_TEST=http://127.0.0.1:PORT`, also accepted by a normal build; the signature is checked as ever).
+**For a release.** `tools/crossover/sign_release.sh VERSION DIR` writes `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`; both go up with the five files. Without the `.sig`, players only get the link. A new version is tried with `tools/crossover/qa/selfupdate_test.py`: it presses the button in a packed release, with a server of its own in GitHub's place, and ends or fails the update at every step. `tools/appimage/test.py` does the same for the AppImage. `qa/update_server.py` is the same server for trying by hand (`MM6_UPDATE_TEST=http://127.0.0.1:PORT`, also accepted by a normal build; the signature is checked as ever).
+
+## The AppImage
+
+`tools/appimage/build.sh PACKED_DIR WORK_DIR OUT_DIR` makes it out of the packed Linux release, so both downloads hold the same program. It runs in the container of `tools/appimage/Dockerfile`, on Debian 12, and downloads two files with fixed hashes: SDL's source and AppImage's runtime.
+
+- **SDL** is built there, the release that the Android app has too. It looks for X11, Wayland, PulseAudio and the like when it starts. Debian's own needs about 35 libraries to be there at once.
+- **FreeType and HarfBuzz** are the system's. Copies from Debian are used only when the program doesn't start without them.
+- **OpenGL, libstdc++ and glibc** are always the system's. The script stops when something inside needs a glibc newer than 2.35 (Ubuntu 22.04).
+
+An AppImage is read-only, so its start script (`tools/appimage/AppRun`) uses `~/.local/share/mega-man-nes-remix`, or the same folder below `XDG_DATA_HOME`. It copies `assets`, `mods` and `licenses` there when `appimage-files.txt`, their list with hashes, is another one. It deletes nothing. `MM6_BASE_DIR` leads the game there (`src/mm6_macos.c`), and `APPIMAGE` the engine, which keeps `config.ini`, `saves`, `mods` and `diagnostics` beside the file that variable names. Games are looked for there in `roms`, `mm7`, `mm9` and `mm10`, and when one of these is empty, in the folder of that name beside the AppImage.
 
 ## Launcher selections and online sessions
 

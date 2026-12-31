@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / 'nesrecomp'
 SUBMODULES = ('nesrecomp', 'recomp-ui')
 # Never in git: games, their archives and sounds, signing keys, built programs.
-BAD_NAMES = re.compile(r'\.(nes|unf|unif|fds|wad|brsar|brstm|arc|zip|7z|rar|pttune|ptcop|keystore|jks|p12|pem|exe|dll|so|dylib|apk|dmg)$', re.I)
+BAD_NAMES = re.compile(r'\.(nes|unf|unif|fds|wad|brsar|brstm|arc|zip|7z|rar|pttune|ptcop|keystore|jks|p12|pem|exe|dll|so|dylib|apk|dmg|appimage)$', re.I)
 BAD_STARTS = {b'NES\x1a': 'an NES game', b'\0\0\0\x20Is\0\0': 'a Wii WAD', b'RSAR': 'a Wii sound archive', b'PK\x03\x04': 'a zip archive',
               b'7z\xbc\xaf': 'a 7z archive', b'\xfe\xed\xfe\xed': 'a signing key', b'\x7fELF': 'a program', b'MZ': 'a Windows program'}
 PRIVATE_KEY = re.compile(rb'^-----BEGIN [A-Z ]*PRIVATE KEY-----', re.M)

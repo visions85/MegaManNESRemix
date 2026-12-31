@@ -5,7 +5,7 @@
 struct RecompLauncherCUpdateStatus;
 void mm6_selfupdate_start(void);                                    /* once, early: finishes or undoes what an earlier run left behind */
 int mm6_selfupdate_file(const char *version, char *out, size_t cap); /* the release's file for this system; 0: there is none */
-int mm6_selfupdate_possible(void);                                  /* a packed release in a folder that can be written; looks at the disk */
+int mm6_selfupdate_possible(void);                                  /* a packed release or AppImage in a folder that can be written; looks at the disk */
 void mm6_selfupdate_run(const char *version, double size);          /* on a thread of its own; size of the file in bytes, 0: not known */
 void mm6_selfupdate_stop(void);
 void mm6_selfupdate_status(struct RecompLauncherCUpdateStatus *out);

@@ -14,7 +14,7 @@ OLD, NEW, WORK = (os.path.realpath(p) for p in sys.argv[1:4])
 HERE = os.path.dirname(os.path.realpath(__file__))
 WINE = OLD.endswith(".zip")
 EXE = "MegaManNESRemix.exe" if WINE else "MegaManNESRemix"
-KIND = "windows-x64.zip" if WINE else "linux-x64.tar.gz"
+KIND = "windows-x64.zip" if WINE else "linux-x64.AppImage" if OLD.endswith(".AppImage") else "linux-x64.tar.gz"      # (tools/appimage/test.py)
 ARCHIVE = glob.glob(f"{NEW}/MegaManNESRemix-*-{KIND}")[0]
 VERSION = re.search(r"Remix-([0-9.]+)-", os.path.basename(ARCHIVE)).group(1)
 CLICK = os.environ.get("CLICK", "700,169")
@@ -396,4 +396,5 @@ def main():
     sys.exit(not all(good))
 
 
-main()
+if __name__ == "__main__":
+    main()

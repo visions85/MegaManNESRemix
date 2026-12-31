@@ -14,6 +14,9 @@
  * none. On Windows, where a running program can be renamed but not replaced, there is a moment without; Play.bat brings back what is missing.
  * Without program-files.txt (somebody's own build) or in a folder that cannot be written, the launcher shows the download page as before.
  *
+ * Linux, as an AppImage: one file, with nothing of the player's in it. The new one is downloaded beside it, started once, and takes its place in
+ * one step, under the name the player's file has. The start script says where the file is (MM6_APPIMAGE, tools/appimage/AppRun).
+ *
  * Mac: the app holds nothing of the player's. The new one is copied beside it and the two change places in one step.
  * Android: the app hands the .apk to Android's own installer, which asks the player and compares the signing keys. */
 #include "mm6_selfupdate.h"
@@ -65,9 +68,14 @@ static const uint8_t k_key[32] = {
 #endif
 enum { P = 1400, NAME = 260, VERSION = 24 };
 
-static char s_home[P];                                  /* the program's folder, ends in '/'; on a Mac the app, does not */
+static char s_home[P];                                  /* the program's folder, ends in '/'; on a Mac the app, as an AppImage its file: they do not */
 static char s_work[P];                                  /* the folder for all this, ends in '/' */
 static char s_cwd[P];                                   /* where the program was started */
+#if defined(__linux__) && !defined(__ANDROID__)
+static int s_image;                                     /* this is an AppImage */
+#else
+enum { s_image = 0 };
+#endif
 static char s_version[VERSION];
 static double s_size;
 static SDL_Thread *s_thread;
@@ -227,8 +235,17 @@ static int guard(const char *path)
     return s_guard >= 0;
 }
 static void unguard(void) { if (s_guard >= 0) close(s_guard); s_guard = -1; }
+static int can_write_beside(const char *path)           /* the folder PATH is in */
+{
+    char folder[P];
+    snprintf(folder, P, "%s", path);
+    char *cut = strrchr(folder, '/');
+    if (!cut) return 0;
+    cut[cut == folder] = 0;                             /* ("/" itself stays) */
+    return access(folder, W_OK) == 0;
+}
 #ifndef __APPLE__
-static int can_write_here(void) { return access(s_home, W_OK) == 0; }
+static int can_write_here(void) { return s_image ? can_write_beside(s_home) : access(s_home, W_OK) == 0; }
 #endif
 #endif
 
@@ -610,8 +627,26 @@ static int read_journal(const char *path, Plan *p)
     return ok;
 }
 
+#ifndef _WIN32
+/* The AppImage that was downloaded, in the place of this one. What runs now keeps its own file open until it ends. */
+static int install_image(const char *image, char *why, size_t cap)
+{
+    char done[P], mark[VERSION + 12];
+    struct stat st;
+    snprintf(why, cap, "The new version could not be put in place. This one stays.");
+    if (stat(s_home, &st) || chmod(image, (st.st_mode & 0777) | S_IRUSR | S_IXUSR) || !settle(image)) return 0;
+    busy("Trying the new version...");
+    if (!starts(image)) { snprintf(why, cap, "The new version does not start on this computer. This one stays."); return 0; }
+    busy("Putting the new version in place...");
+    snprintf(mark, sizeof mark, "version %s\n", s_version);
+    return join(done, s_work, "done") && save(done, mark, strlen(mark)) && move_file(image, s_home);
+}
+#endif
 static int install(const char *archive, char *why, size_t cap)
 {
+#ifndef _WIN32
+    if (s_image) return install_image(archive, why, cap);
+#endif
     Plan p = {0};
     size_t n = 0;
     char path[P], journal[P], done[P];
@@ -658,6 +693,8 @@ static int spawn(const char *const *argv, const char *version, int seconds)
     while (environ[n]) ++n;
     char **env = malloc((n + 2) * sizeof *env);
     posix_spawn_file_actions_t files;
+    posix_spawnattr_t how;
+    sigset_t none;
     pid_t pid = 0;
     int status = 0;
     if (!env) return -1;
@@ -668,7 +705,13 @@ static int spawn(const char *const *argv, const char *version, int seconds)
     posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDONLY, 0);
     posix_spawn_file_actions_addopen(&files, 1, "/dev/null", O_WRONLY, 0);
     posix_spawn_file_actions_addopen(&files, 2, "/dev/null", O_WRONLY, 0);
-    const int failed = posix_spawn(&pid, argv[0], &files, NULL, (char *const *)argv, env);
+    /* SDL's threads hold signals back, and a new program would too: an AppImage on its trial could not be told to end its folder. */
+    sigemptyset(&none);
+    posix_spawnattr_init(&how);
+    posix_spawnattr_setsigmask(&how, &none);
+    posix_spawnattr_setflags(&how, POSIX_SPAWN_SETSIGMASK);
+    const int failed = posix_spawn(&pid, argv[0], &files, &how, (char *const *)argv, env);
+    posix_spawnattr_destroy(&how);
     posix_spawn_file_actions_destroy(&files);
     free(env);
     if (failed) return -1;
@@ -761,6 +804,15 @@ static int find_places(void)
     *strrchr(real, '/') = 0;
     snprintf(s_work, sizeof s_work, "%s/.mega-man-nes-remix-update/", real);
 #else
+#if defined(__linux__) && !defined(__ANDROID__)
+    const char *image = getenv("MM6_APPIMAGE");
+    if (image && image[0] == '/' && strlen(image) < P - 40) {
+        s_image = 1;
+        snprintf(s_home, sizeof s_home, "%s", image);
+        snprintf(s_work, sizeof s_work, "%.*s/.mega-man-nes-remix-update/", (int)(strrchr(image, '/') - image), image);
+        return 1;
+    }
+#endif
     char *base = SDL_GetBasePath();
     const int fits = base && strlen(base) < P - 40;
     if (fits) {
@@ -783,7 +835,7 @@ int mm6_selfupdate_file(const char *version, char *out, size_t cap)
 #elif defined(__APPLE__) && defined(__aarch64__)
         "mac-arm64.dmg";
 #elif defined(__linux__) && defined(__x86_64__)
-        "linux-x64.tar.gz";
+        s_image ? "linux-x64.AppImage" : "linux-x64.tar.gz";
 #else
         NULL;
 #endif
@@ -794,13 +846,11 @@ int mm6_selfupdate_possible(void)
     char list[P];
     if (!s_home[0]) return 0;
 #ifdef __APPLE__
-    char folder[P];
-    snprintf(folder, P, "%s", s_home);
-    *strrchr(folder, '/') = 0;
-    return join(list, s_home, "/Contents/Resources/" LIST) && is_there(list) && access(folder, W_OK) == 0 && access(s_home, W_OK) == 0;
+    return join(list, s_home, "/Contents/Resources/" LIST) && is_there(list) && can_write_beside(s_home) && access(s_home, W_OK) == 0;
 #elif defined(__ANDROID__)
     return join(list, s_home, LIST) && is_there(list);
 #else
+    if (s_image) return is_there(s_home) && can_write_here();
     return join(list, s_home, LIST) && is_there(list) && can_write_here();
 #endif
 }
@@ -857,6 +907,12 @@ void mm6_selfupdate_run(const char *version, double size)
 }
 void mm6_selfupdate_stop(void) { SDL_AtomicSet(&s_stop, 1); }
 
+#if defined(__linux__) && !defined(__ANDROID__)
+static void keep_files(void)                            /* no other program that is started from here gets the files that are open now */
+{
+    for (int fd = 3; fd < 1024; ++fd) { const int flags = fcntl(fd, F_GETFD); if (flags >= 0) fcntl(fd, F_SETFD, flags | FD_CLOEXEC); }
+}
+#endif
 /* The end of this program, after everything else in it: an update that runs stops, or finishes when it is past stopping. When the launcher has
  * closed for the new version (its settings are saved by now), that one starts, with this one's options. */
 static void at_exit(void)
@@ -894,12 +950,12 @@ static void at_exit(void)
     for (size_t at = 0; at < len && n < 511; at += strlen(line + at) + 1) argv[n++] = line + at;
     if (!n) argv[n++] = (char *)PROGRAM;
     argv[n] = NULL;
-    for (int fd = 3; fd < 1024; ++fd) { const int flags = fcntl(fd, F_GETFD); if (flags >= 0) fcntl(fd, F_SETFD, flags | FD_CLOEXEC); }
+    keep_files();
     sigset_t none;
     sigemptyset(&none);
     sigprocmask(SIG_SETMASK, &none, NULL);
     if (s_cwd[0] && chdir(s_cwd)) perror(s_cwd);
-    if (join(path, s_home, PROGRAM)) execv(path, argv);
+    if (join(path, s_home, s_image ? "" : PROGRAM)) execv(path, argv);
     perror(path);
 #endif
 }
@@ -921,6 +977,9 @@ void mm6_selfupdate_start(void)
     if (!getcwd(s_cwd, sizeof s_cwd)) s_cwd[0] = 0;
 #endif
     if (!find_places()) { s_home[0] = s_work[0] = 0; return; }
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (s_image) keep_files();                          /* an AppImage's folder is there for as long as somebody has one of these: a browser we open would keep it */
+#endif
     if (!is_there(s_work) || !join(path, s_work, "guard") || !guard(path)) return;   /* (nothing, mostly; or another copy is at it) */
     join(done, s_work, "done");
 #if !defined(__APPLE__) && !defined(__ANDROID__)
