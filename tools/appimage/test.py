@@ -148,6 +148,15 @@ def case_first(c):
     c.look(False)
 
 
+def case_together(c):
+    """Several first starts at the same moment, as from an impatient double-click: every one of them comes up."""
+    all_ = [c.start("", "wait:30;quit") for _ in range(5)]
+    codes = [p.wait(90) for p in all_]
+    c.check(codes == [0] * 5, f"they ended with {codes}: " + open(f"{c.dir}/log2", errors="replace").read()[:200])
+    c.mine()
+    c.look(False)
+
+
 def case_beside(c):
     """Folders with games beside the file, unless the player's own folder has some."""
     os.makedirs(f"{c.apps}/mm9")

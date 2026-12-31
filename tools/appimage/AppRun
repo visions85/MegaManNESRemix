@@ -17,10 +17,12 @@ fi
 home="${XDG_DATA_HOME:-$HOME/.local/share}/mega-man-nes-remix"
 mkdir -p "$home/roms" "$home/mm7" "$home/mm9" "$home/mm10" "$home/mods" || exit 1
 list=appimage-files.txt                      # (not program-files.txt: with that the updater would take the folder for an unpacked release)
-if [ "$(cat "$data/$list")" != "$(cat "$home/$list" 2>/dev/null)" ]; then
+same() { [ "$(cat "$data/$list")" = "$(cat "$home/$list" 2>/dev/null)" ]; }
+same || (
+    flock 9 2>/dev/null; same && exit 0      # two starts at once (an impatient double-click): the second one waits for the first one's copy
     for part in "$data"/*/; do cp -R "${part%/}" "$home/" || exit 1; done
     cp "$data/$list" "$home/$list"           # last: a copy that was cut off is made again
-fi
+) 9> "$home/.appimage-lock" || exit 1
 
 # The file the player sees, for "Update now". Unpacked with --appimage-extract there is none, and APPIMAGE may be another program's.
 unset MM6_APPIMAGE
