@@ -58,6 +58,8 @@ cp "$ROOT/recomp-ui/src/third_party/imgui/LICENSE.txt" "$L/ImGui-LICENSE.txt"; c
 cp "$WORK/build/$first/_deps/libjuice-src/LICENSE" "$L/libjuice-LICENSE.txt"
 cp "$ROOT/docs/ROCKMAN7FC.md" "$L/Rockman-7-FC-and-pxtone.txt"   # who made it, and the licence of the pxtone library
 for d in "$ROOT"/nesrecomp/lib/*/ "$ROOT"/nesrecomp/external/shared-cores/*/; do [ -f "$d/LICENSE" ] && cp "$d/LICENSE" "$L/$(basename "$d")-LICENSE.txt"; done
+# "Update now" works in an app with the release's key, not in somebody's own build: Android refuses another key (src/mm6_selfupdate.c)
+if [ $DEBUG = 1 ] || [ -n "${ANDROID_KEYSTORE:-}" ]; then echo "release $VERSION" > "$A/apk/assets/data/program-files.txt"; fi
 cp -R "$ROOT/android/res/." "$A/res/"; python3 "$ROOT/tools/android/icon.py" "$ROOT/boxart.tga" "$A/res"
 "$BT/aapt2" compile --dir "$A/res" -o "$A/res.zip"
 "$BT/aapt2" link -o "$A/base.apk" -I "$JAR" --manifest "$ROOT/android/AndroidManifest.xml" --java "$A/gen" --version-code "$CODE" --version-name "$VERSION" \

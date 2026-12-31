@@ -46,6 +46,29 @@ When the launcher shows its first page, a thread asks `api.github.com` for the l
 
 `config.ini` keeps two values under `[Game]`: `UpdateCheck = off`, the box on the Settings page, and `UpdateSkip`, the version the player skipped. A build whose version isn't a number (`NESRECOMP_GAME_VERSION`) never asks. To see the line, build with an older one: `-DNESRECOMP_GAME_VERSION=0.99.5`.
 
+## Update now
+
+The line's button (`src/mm6_selfupdate.c`) downloads the release's own file for this system, checks it, and puts it in place. It shows only when the release has a signature, the game is a packed release and its folder can be written; otherwise the line links to the download page.
+
+**What is trusted.** `SHA256SUMS.txt` names each file of the release with its hash. `SHA256SUMS.txt.sig` is its Ed25519 signature (`src/mm6_ed25519.c`), made with a private key that isn't on GitHub; the public half is in `src/mm6_update_key.inc`. The file names hold the version, so an old release can't pass for a new one. Nothing is unpacked before both are right.
+
+**Windows and Linux.** The game's folder also holds the player's saves, settings and games. A packed release therefore has `program-files.txt`, the list of its own files with their hashes, and only those are touched. A file of ours that the player changed (`play.sh`, a CRT filter) is kept beside the new one with `.old` at the end. Everything happens in the folder `update` beside the game:
+
+| In `update` | What it is |
+| --- | --- |
+| `new/` | The new version, unpacked. Each file is compared with its list, and the new program is started once to see that it runs here |
+| `journal` | What is about to be done, one line a file: `R` replace, `N` new, `D` no longer there. The program comes last |
+| `old/` | What was replaced |
+| `done` | The journal, once everything is in place. The next start says which version this is and removes the folder |
+
+A program that finds a `journal` when it starts was cut off in between, and puts the old version back. Then the new version starts with the same options.
+
+**Mac.** Saves are outside the app, so the new app is copied beside the old one, its signature is checked, and the two change places in one step. macOS doesn't ask again: only files from a browser get the mark that makes it ask.
+
+**Android.** The app hands the `.apk` to Android's installer, which asks the player and refuses another signing key.
+
+**For a release.** `tools/crossover/sign_release.sh VERSION DIR` writes `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`; both go up with the four files. Without the `.sig`, players only get the link. A new version is tried with `tools/crossover/qa/selfupdate_test.py`: it presses the button in a packed release, with a server of its own in GitHub's place, and ends or fails the update at every step. `qa/update_server.py` is the same server for trying by hand (`MM6_UPDATE_TEST=http://127.0.0.1:PORT`, also accepted by a normal build; the signature is checked as ever).
+
 ## Launcher selections and online sessions
 
 The launcher exposes Proto Man, co-op, adaptive widescreen and slowdown reduction alongside weapon switching and complete sprite presentation. Fit to screen, weapon switching, complete sprites and slowdown reduction are enabled in a fresh catalog. Proto Man and co-op are optional. Both characters retain native charge, slide and Rush adapter restrictions.
