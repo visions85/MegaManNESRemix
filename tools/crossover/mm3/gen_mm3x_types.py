@@ -21,7 +21,14 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "..",
 
 
 # castle-only types with an AI here that the stage files do not describe: name, anims
-EXTRA = {"5D": ("Wall (Hard Knuckle)", {0x4B, 0x71})}
+EXTRA = {"5D": ("Wall (Hard Knuckle)", {0x4B, 0x71}),
+         # src/mm6_enemies3x_ai.c and the four that share a Robot Master stage's enemy (issue 118)
+         "0C": ("Mole", {0x4E, 0x4F}), "14": ("Mole (its place)", {0x4E, 0x4F}),
+         "0E": ("Gyoraibo (Doc Gemini)", {0x32, 0x33, 0x34, 0x68, 0x71}), "15": ("Jamacy (Doc Spark)", {0x4F}),
+         "11": ("Junk Golem", {0x38, 0x39, 0x5B, 0x94}), "22": ("Needle Press (from the floor)", {0x82}),
+         "2C": ("Flying fish", {0x93}), "39": ("Hologran (Wily 3)", {0xB2}), "3C": ("Metall DX", {0x1E, 0x1F, 0x73}),
+         "58": ("Spinning wheel (left)", {0xB3}), "59": ("Spinning wheel (right)", {0xB4}), "5A": ("Trap platform", {0xA4}),
+         "A1": ("Block bug", {0x71, 0x92})}   # not placed: mm6_enemies3x.c
 
 
 def main():

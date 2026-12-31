@@ -434,7 +434,7 @@ void mm6_wily3h_frame(void)
         if (c == 0x8DFD && R(0x05B1) > 1) W_(0x05B1, 1);
         else if (c != 0x8DFD && c != 0x8DE2 && R(0x04CB) <= 0x30 && R(0x04CB) < S.ly) { W_(0x04CB, S.ly); S.land = 0; }
     }
-    if (S.beam) return;
+    if (S.beam) { mm6_beam_keep(); return; }
     if (S.rm < 8 && S.arena != AR_NONE) { arena_frame(); if (S.arena == AR_WON) pod_tiles(); return; }
     int page = R(0x046F);
     /* the hub's way out to screen 9 is shut while a pod stands */

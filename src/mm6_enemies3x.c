@@ -72,6 +72,7 @@ int mm6_boss3w_anims(int type, uint8_t *ids, int cap, int *bank15);   /* [W3a] m
 int mm6_boss3d_anims(int type, uint8_t *ids, int cap);   /* [D3] mm6_boss3d.c */
 static int is_doc(int t) { return t >= 0x68 && t <= 0x6F; }
 static int skipped(int t) { return (t >= 0x47 && t <= 0x4E) || t == 0x74 || t == 0x78; }
+enum { BLOCK_BUG = 0xA1 };
 static int is_item(int t) { return t >= 0x50 && t <= 0x55; }
 
 /* sprite tile offsets of the stage being built (index = the temporary chr of a sprite) */
@@ -145,7 +146,7 @@ static int build(int k)
         const uint8_t *pal;
         if (brk) { ec[r] = 0x1D; ed[r] = 0x1E; pal = M + 0x18u * 0x2000u + (0x9E2Au - 0x8000u) + 24; }
         else {
-            int room = mm6x_mm3_room_of(k, first[r]);
+            int room = mm6x_mm3_room_of(k, k == MM6X_WILY3_FIRST + 3 && first[r] > 9 ? 8 : first[r]);   /* (Wily 4's arenas: past the table's end) */
             unsigned p = at((unsigned)tb, 0xAA60 + 2u * (unsigned)(room < 0 ? 0 : room));
             ec[r] = at(0x01, 0xA200 + 2 * p); ed[r] = at(0x01, 0xA201 + 2 * p);
             pal = M + 0x01u * 0x2000u + ((0xA030u + 8u * p) & 0x1FFFu);
@@ -174,12 +175,20 @@ static int build(int k)
         Mm2Obj *o = &s_st[j].obj[g->nobj++];
         o->screen = (uint8_t)(0x0D - scr0); o->x = 0x80; o->y = 0x80; o->type = MM6_EN3X_BLOCKS; o->secondary = 0;
     }
+    /* what is not placed but comes out of something: Doc Gemini's block bugs ($A1), in the rooms with the bubbles (screens $0B-$0E). Behind
+     * the placed ones, for the kinds and the tiles only */
+    unsigned nall = g->nobj;
+    for (int r = 0; k == MM6X_DOC3_FIRST + 1 && r < nr; ++r)
+        if (last[r] >= 0x0B && first[r] <= 0x0E && nall < MAXO) {
+            Mm2Obj *o = &s_st[j].obj[nall++];
+            o->screen = (uint8_t)first[r]; o->x = o->y = 0x80; o->type = BLOCK_BUG; o->secondary = 0;
+        }
     /* kinds */
     s_noff = 0;
     unsigned k0 = s_nk;
     uint8_t seen[256] = {0};
     int kroom[MAXSK];
-    for (unsigned i = 0; i < g->nobj; ++i) {
+    for (unsigned i = 0; i < nall; ++i) {
         const Mm2Obj *o = &s_st[j].obj[i];
         int t = o->type;
         if (is_item(t) || seen[t]) continue;
@@ -200,6 +209,7 @@ static int build(int k)
         kd->contact = at(0x0A, 0xA000 + rt); kd->buster = at(0x0A, 0xA100 + rt);
         kd->hp = t == MM6_EN3X_BREAK ? 24 : at(0x00, 0xA400 + (unsigned)src);   /* Break Man: bank18 wily_gate_init's HP $18 */
         if (t == MM6_EN3X_BLOCKS) kd->hp = 1;
+        if (t == BLOCK_BUG) { kd->hp = kd->contact = kd->buster = 1; kd->hit_w = 2 * M[0x3C000 + 0x3C23]; kd->hit_h = 2 * M[0x3C000 + 0x3C03]; }   /* a child: routine $27, hitbox $C0 */
         if (t == MM6_EN3X_BREAK) snprintf(s_names[s_nk], sizeof s_names[0], "Break Man");
         else if (t == MM6_EN3X_BLOCKS) snprintf(s_names[s_nk], sizeof s_names[0], "Appearing blocks");
         else if (ti && ti->name[0]) snprintf(s_names[s_nk], sizeof s_names[0], "%s", ti->name);
@@ -247,7 +257,7 @@ static int build(int k)
     /* each room's tiles: the kinds placed in it (Break Man: his room) */
     static uint8_t need[MAXR][512];
     memset(need, 0, sizeof need);
-    for (unsigned i = 0; i < g->nobj; ++i) {
+    for (unsigned i = 0; i < nall; ++i) {
         const Mm2Obj *o = &s_st[j].obj[i];
         if (is_item(o->type)) continue;
         int r = 0;

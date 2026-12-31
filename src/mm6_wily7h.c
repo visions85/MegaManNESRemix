@@ -139,6 +139,7 @@ static void rematch(void)
         if (S.wait || !player_free() || R(0x94) == 7) break;   /* (standing first) */
         S.st = ST_OUT; mm6_wily7_beam_out();
         break;
+    case ST_OUT: mm6_beam_keep(); break;
     default: break;
     }
 }

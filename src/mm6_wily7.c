@@ -152,6 +152,7 @@ void mm6_wily7_stage_begin(void)
 /* the boss is down: its end, the fanfare while he stands still, and he beams away ($F0 = 1) */
 static void won(void)
 {
+    if (S.won == 3) mm6_beam_keep();
     if (S.won > 1) mm6_coop_script();
     if (S.won == 2) b4w_lock_input(1);
     if (S.down && --S.down) return;

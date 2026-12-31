@@ -402,7 +402,7 @@ static void needle_press(Obj *o)
     else if (s == 0) { o->cls = 0xD0 | o->kd->contact; o->hitbox = (uint8_t)en_hitbox(22, 20); }   /* $80 */
     else if (s == 2) { o->cls = 0x60 | o->kd->contact; o->hitbox = (uint8_t)en_hitbox(22, 84); }   /* $AE */
     else { o->cls = 0x60 | o->kd->contact; o->hitbox = (uint8_t)en_hitbox(22, 36); }               /* $A4 */
-    en_anim_hold(o, 0x96, s);
+    en_anim_hold(o, o->kd->type == 0x22 ? 0x82 : 0x96, s);  /* $22: out of the floor (Doc Needle) */
     no_hits(o);
 }
 
@@ -415,7 +415,7 @@ AiFn mm6_ai3_needle(uint8_t mm3)
     case 0x0A: return cannon;
     case 0x13: return bikky;
     case 0x1B: return hari_harry;
-    case 0x23: return needle_press;
+    case 0x22: case 0x23: return needle_press;
     default: return NULL;
     }
 }

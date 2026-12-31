@@ -52,8 +52,6 @@ static int page_x(void) { return sr()[SR_PAGE] << 8; }
 static int player_sx(void) { int x, y; en_player_pos(&x, &y); return x - page_x(); }
 static int player_y(void) { int x, y; en_player_pos(&x, &y); return y; }
 static int hitbox_of(int hb) { return en_hitbox(2 * b3w_rd(0x1F, 0xFC23u + (unsigned)(hb & 0x1F)), 2 * b3w_rd(0x1F, 0xFC03u + (unsigned)(hb & 0x1F))); }
-static int half_w(int hb) { return b3w_rd(0x1F, 0xFC23u + (unsigned)(hb & 0x1F)); }
-static int half_h(int hb) { return b3w_rd(0x1F, 0xFC03u + (unsigned)(hb & 0x1F)); }
 static int contact(int routine) { int c = b3w_row(B3W_T_CONTACT, routine); return c > 15 ? 15 : c; }
 static int spawn(Obj *o, int role, int sx, int y, int right)
 {
@@ -641,7 +639,17 @@ static void ai_part(Obj *o)
     o->cls = 0;
     if (m[SR_ST] >= ST_DYING) { o->hidden = 1; return; }
     if (t == T_PART73) { o->hidden = m[SR_ST] < ST_INTRO; en_anim_hold(o, 0x73, 0); return; }
-    if (t == T_BOX) { o->hidden = 1; return; }
+    if (t == T_BOX) {
+        /* the two blocks beside the head: flags bit 1 = solid on every side, shape $0F = 32 x 16, slot $1C: y $48 once the slide has brought
+         * them in. From the ledge under them he gets up to the head (issue 118) */
+        const int by = 0x48 - (m[SR_ST] == ST_SLIDE ? m[SR_SCY] : 0);
+        o->hidden = 1;
+        W(O_INBOX + o->slot, 0);
+        if ((m[SR_ST] != ST_SLIDE && m[SR_ST] != ST_P2) || by < 0) return;
+        o->y = by << 8;
+        o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(32, 16);
+        return;
+    }
     /* $7C / $7D: phase 2 (MM3 shows them as they come on screen in the slide; $7C at its end) */
     int y = o->aux - (m[SR_ST] == ST_SLIDE ? m[SR_SCY] : 0);
     o->y = y << 8;
@@ -649,15 +657,19 @@ static void ai_part(Obj *o)
     if (y < 0) o->y = 0;
     en_anim_hold(o, t == T_PART74 ? 0x74 : 0x75, 0);
 }
+enum { KILL1_Y = 0xD0 };                                           /* where $7E is placed */
 static void floor_player(Obj *o, int t, const uint8_t *m)          /* (co-op: each player) */
 {
     if (R(O_TYPE) != 0x04 || (int8_t)R(O_HP) < 0) return;
-    int hb = t == T_KILL1 ? 0x19 : 0x18, x, y;
+    const int hb = t == T_KILL1 ? 0x19 : 0x18, w = b3w_rd(0x1F, 0xFB5Bu + (unsigned)hb), h = b3w_rd(0x1F, 0xFB3Bu + (unsigned)hb);
+    int x, y;
     en_player_pos(&x, &y);
-    int ox = px(o->x), oy = px(o->y);
-    if (!(x + 8 > ox - half_w(hb) && x - 8 < ox + half_w(hb) && y + 1 + 12 > oy - half_h(hb) && y + 1 - 12 < oy + half_h(hb))) return;
-    if (m[SR_DX]) en_push_player(o->stage, -(int8_t)m[SR_DX] * 256);   /* he rides the scroll */
-    if (t != T_PLAT && !mm6_controls_hurt()) {
+    const int ax = x < px(o->x) ? px(o->x) - x : x - px(o->x), dy = y - (t == T_KILL1 ? KILL1_Y : px(o->y)), ay = dy < 0 ? -dy : dy;
+    if (ax >= w) return;
+    /* MM6 has him 1 px in what he stands on: MM3 asks 1 px lower for the ride and where he is for the kill, so who stands on the hand rides
+     * it, also where the spikes behind it begin (as high as the hand), and lives */
+    if (m[SR_DX] && (dy < 0 ? ay - 1 : ay) < h) en_push_player(o->stage, -(int8_t)m[SR_DX] * 256);   /* he rides the scroll */
+    if (t != T_PLAT && (dy < 0 ? ay + 2 : ay) < h && !mm6_controls_hurt()) {
         W(O_HP, 0x80);                                            /* player state $0E: MM6 runs its death */
         if (en_trace()) fprintf(stderr, "[gamma] kill zone $%02X\n", t);
     }
@@ -672,6 +684,11 @@ static void ai_floor(Obj *o)                                      /* gamma_f_col
     if (m[SR_ST] != ST_P2 || sx >= 0) { o->x = (int32_t)((px(o->x) & ~0xFF) + 0x80) << 8; return; }
     sx += 0x100;
     o->x = (int32_t)((px(o->x) & ~0xFF) + sx) << 8;
+    /* flags bit 1: the hand ($7F, 64 x 64) and what runs before it ($7E, 32 x 64) carry him; $80, the spikes behind it, does not. Until
+     * 0.99.8 nothing here was solid (issue 118). $7E: only from above, who meets its front is caught */
+    if (t == T_PLAT) { o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(64, 64); }
+    if (t == T_KILL1) { o->cls = CLS_ONEWAY; o->hitbox = (uint8_t)en_hitbox(32, 64); o->y = (KILL1_Y - 4) << 8; }   /* (MM6's nearest box: 28 up and down, not 32) */
+    W(O_INBOX + o->slot, 0);
     MM6_EACH_PLAYER floor_player(o, t, m);
 }
 

@@ -2674,3 +2674,22 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
 - **Ring Man's yellow bridges (104): no fault found, nothing changed.** Compared with MM4's own port, which reaches the checkpoint with `POKE 001F 01`, `0133 02`, `0134 00`, `0030 07` in the stage: they stand
   still there too, vanish from the far end as he lands and come back. From landing to falling on the lower one of screen 14 (x 122 / 160 / 198): MM4 52 / 35 / 15 frames; here 17 at x 198 (an enemy pushed him in
   the other two). Tried: all eight past the checkpoint at three places each, both pictures, on foot from the checkpoint, after a death, Proto Man and Bass. Not run: two players, the whole stage from its start.
+
+## Issues 115 and 118: what Mega Man 3's castle lacked, and how far MM2's and MM3's enemies reach (2026-12-30, branch `crossover/issues-115-118`)
+F7 states of 0.99.8 do not load in this build (nor did 0.99.7's in 0.99.8: a state belongs to one program). Normal saves are untouched.
+- **118, enemies that were not there:** 13 of MM3's types had no AI, so the maker of the Doc Robot and castle stages (`mm6_enemies3x.c`, list `EXTRA` in `mm3/gen_mm3x_types.py`) left them out. Now in `src/mm6_enemies3x_ai.c`: the moles
+  (`$0C`, `$14`), the Junk Golem with its block (`$11`), the robot fish (`$2C`), the helicopter Mets (`$3C`), Doc Spark's belts (`$58` / `$59`: they push while he is 17-21 px above and at most 16 to the side), the trap platforms (`$5A`).
+  Others only needed their stage's own AI let in: Needle Press `$22`, Gemini's larvae `$0E` (kind `BLOCK_BUG` 0xA1, unplaced, for the rooms of screens $0B-$0E), `$15`, the Hologran `$39` with its lights out and stars in Wily 3 (`DARK_WILY`).
+  From the disassembly; seen in 13 places and played with, not laid beside the original.
+- **115 (and 118's Wily Machine), MM2's reach:** `mm2_out_of_reach` was the chicken's alone, now every MM2 kind's: half its size + 6 to the side, + 8 up and down (MM6: + 8, + 12). Air Man's tornadoes hit from 19 x 16 px, now 13 x 12
+  (MM2: under 14 x 16); the Machine's balls from 24 x 13, now 21 x 11.
+- **118, the Yellow Devil's pieces:** MM3's ranges for them too (`b3w_devil_shape`). Sliding under the row 12 px above him: 30 hits in 30 before; now they pass, but for the frame he stands up in.
+- **118, Gamma's second half:** the hand (`$7F`) and the front of it (`$7E`) carry him, the two blocks beside the head are solid (flags bit 1, shape $0F at y $48). The spikes behind the hand and its front from the side kill, with MM3's
+  ranges, which are wider than those we had: `x-wily3-6-fight` waits at x $28 now.
+- **118, the rematches' backgrounds:** MM3's table of room colours ends at room 15 and the arenas go to 24: four of the eight had colours read from past its end (Hard Man's was black). MM3's teleporter loads none, the hub's stay
+  (`mm6x_mm3_bg_palette`, page > 9 of Wily 4).
+- **A hang, found on the way (in 0.99.8 too):** a teleport out is written into slot 0 at the end of a picture. If the game's turn was not over by then (a slow frame, as when a boss bursts and he stands on the way back already), his
+  own code wrote over it: he stayed in the arena for good. `mm6_beam_keep` puts it back until he is gone: MM2's, MM3's, MM4's, MM5's and MM7's rematches and the rematch room. `x-wily3-refights` stopped after six wins, now it runs through.
+- **118, Hornet Man's platforms:** the coil of those that go right was not mirrored (`ai_drawer`; MM9 `$800D07DC`).
+- **Not reproduced:** 118's death in MM1's Wily 3, third screen (13 more falls, the screens before and after it too, 4:3 and 16:9, this build and 0.99.8). To ask: what killed him, or an F9 report.
+- Checked: every point above once, before and after; the rematch routes of MM2-MM5 and the rematch room end as in 0.99.8; `x-wily3-2-*`, `x-wily3-6-fight`. Not run: the whole regression set, two players.

@@ -541,11 +541,24 @@ int mm6x_mm3_room_of(int k, int page)
     }
     return -1;
 }
+/* MM6's teleport out (38:923A, in the air 38:9208) is put into slot 0 at the end of a picture. When the game's turn is not over by then
+ * (a slow frame: a boss just burst) his own code still ends its turn after that and writes its address over it: he stood in the arena for
+ * good. So whoever beams him out asks for it here every frame until $F0 says he is gone. */
+void mm6_beam_keep(void)
+{
+    const int hp = cyc_mod_peek(0x03E5);
+    if (cyc_mod_peek(0x03A0) != 0x04 || cyc_mod_peek(0x0441) != 0x38 || cyc_mod_peek(0x0413) == 0x92 || cyc_mod_peek(0xF0) || !hp || (hp & 0x80)) return;
+    const int air = cyc_mod_peek(0x05C8) != 0 || cyc_mod_peek(0x05B1) != 0 || cyc_mod_peek(0x94) > 2;
+    static const uint16_t still[] = {0x060D, 0x0624, 0x05DF, 0x05F6, 0x05B1, 0x05C8};
+    for (int i = 0; i < 6; ++i) cyc_mod_poke(still[i], 0);
+    cyc_mod_poke(0x0413, 0x92); cyc_mod_poke(0x042A, air ? 0x08 : 0x3A);
+}
 /* [S3] the BG palette (16 colours) of MM6 page `page`: the room's ($AA82 + 20 * its data index); Break Man's
  * arena wily_gate_init's ($9E2A of bank $18) */
 const uint8_t *mm6x_mm3_bg_palette(int k, int page)
 {
     if (mm6x_is_break3(k) && s_mm3) return s_mm3 + 0x18u * 0x2000u + (0x9E2Au - 0x8000u);
+    if (k == MM6X_WILY3_FIRST + 3 && page > 9) page = 8;   /* Wily 4's arenas have no colours of their own: the teleporter leaves the hub's */
     int r = mm6x_mm3_room_of(k, page);
     if (r < 0) r = 0;
     const uint8_t *b = mm3_at(mm3_tb(k), 0xA000);

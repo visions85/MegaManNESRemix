@@ -945,7 +945,7 @@ static void edge_rooms(int stage, int page)
  * A slot (bit 7: in use, bits 0-6: the animation) is bank 9's palette_anim_update ($A600 offsets, $A60E headers: last frame, ticks - 1,
  * first BG colour, then a colour set per frame; $A58E sets of 3): the blocks and webs of Gemini Man's caves, the lights of
  * Spark Man's stage (issues 88, 92), the Doc Robots' there. One counter runs them all (once a frame, back to 0 after a common
- * multiple of their lengths). Top, Snake and Shadow Man's stages have theirs in their own ticks; Wily 4's rematch rooms stand still. */
+ * multiple of their lengths). Top, Snake and Shadow Man's stages have theirs in their own ticks. */
 static uint8_t s_pal3;
 NES_MOD_CONSTRUCTOR(keep_pal3) { MM6_KEEP("enemies.mm3-colours", s_pal3); }
 #define MM3_PAL_SETS (9u * 0x2000u + 0x058Eu)
@@ -953,12 +953,15 @@ NES_MOD_CONSTRUCTOR(keep_pal3) { MM6_KEEP("enemies.mm3-colours", s_pal3); }
 #define MM3_PAL_HEAD (9u * 0x2000u + 0x060Eu)
 static const uint8_t *mm3_slot(int stage, const uint8_t *pal, int i)   /* the header of slot i, NULL: not in use */
 {
-    if (stage == 12 || stage == 13 || stage == 15 || stage == mm6_wily3h_guest() || mm6x_is_break3(stage) || !(pal[16 + i] & 0x80) || (pal[16 + i] & 0x7F) >= 14) return NULL;
+    const int own = stage == 12 || stage == 13 || stage == 15 || mm6x_is_break3(stage);
+    if ((own && stage != mm6_wily3h_guest()) || !(pal[16 + i] & 0x80) || (pal[16 + i] & 0x7F) >= 14) return NULL;
     return s_mm3 + MM3_PAL_HEAD + s_mm3[MM3_PAL_OFFS + (pal[16 + i] & 0x7F)];
 }
 static const uint8_t *mm3_room_pal(int stage, int room)
 {
-    if (stage == mm6_wily3h_guest()) return mm6x_mm3_bg_palette(MM6X_WILY3_FIRST + 3, R(0x57));   /* [H3] a refight: Wily 4's room */
+    /* [H3] a refight: MM3's teleporter (player_warp_init, $DDAA) loads sprite colours only, so the hub's background colours stay and go on
+     * moving. The rooms' table ends before the last arenas: read there it gave each of them other colours, Hard Man's all black (issue 118) */
+    if (stage == mm6_wily3h_guest()) return mm6x_mm3_bg_palette(MM6X_WILY3_FIRST + 3, 8);
     if (stage >= 16) return mm6x_mm3_bg_palette(stage, room_def(stage, (unsigned)room)->first);     /* [S3] endgame: its table bank */
     const uint8_t *bank = s_mm3 + (uint32_t)(stage - 8) * 0x2000u;
     /* Gemini Man's barrier: once it is gone the room has the colours of the cave below it, its ice still blue (bank 9: $AABE), until the
@@ -975,6 +978,19 @@ static void mm3_colours(int stage, const uint8_t *pal, uint8_t c[16])
         const uint8_t *set = s_mm3 + MM3_PAL_SETS + 3u * h[3 + s_pal3 / (h[1] + 1) % (h[0] + 1)];
         memcpy(c + h[2], set, 3);
     }
+}
+void en_mm3_colours(int stage, uint8_t c[16])
+{
+    const int room = room_of(stage, page_now());
+    mm3_colours(stage, mm3_room_pal(stage, room < 0 ? 0 : room), c);
+}
+void en_room_tiles(int stage, int page, uint8_t used[0x60])
+{
+    memset(used, 0, 0x60);
+    const int room = room_of(stage, page);
+    if (room < 0) return;
+    const Mm2Room *rm = room_def(stage, (unsigned)room);
+    for (unsigned t = 0; t < rm->ntiles; ++t) if (TILE(rm->tiles + t)->tile >= 0xA0) used[TILE(rm->tiles + t)->tile - 0xA0] = 1;
 }
 static void mm3_pal_anim(int stage, int room)
 {
@@ -1192,10 +1208,11 @@ static int on_frame(uint16_t addr)
     if (room >= 0 && room != s_room) load_room(stage, room);
     if (game_of(stage) == 1) edge_rooms(stage, page_now());
     if (s_sram_stage != stage) { memset(s_sram, 0, sizeof s_sram); s_sram_stage = (uint8_t)stage; }
+    if (mm6_wily3h_guest() >= 0 && room >= 0) mm3_pal_anim(stage, room);
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */
     if (game_of(stage) == 2) mm2_pal_anim(stage);
-    if (game_of(stage) == 3 && room >= 0) mm3_pal_anim(stage, room);
+    if (game_of(stage) == 3 && room >= 0 && !mm6_shadow_dark(stage)) mm3_pal_anim(stage, room);
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) mm6_gemini3_sky(stage);
     if (game_of(stage) == 1) {
         rng1_step();
@@ -1218,7 +1235,7 @@ static int on_frame(uint16_t addr)
         static void (*const k_tick[8])(void) = {mm6_tick3_needle, mm6_tick3_magnet, mm6_tick3_gemini, mm6_tick3_hard,
                                                  mm6_tick3_top, mm6_tick3_snake, mm6_tick3_spark, mm6_tick3_shadow};
         k_tick[stage - 8]();
-    }
+    } else if (game_of(stage) == 3) mm6_tick3_dark(stage);   /* Wily 3's lights */
     return 0;
 }
 
@@ -2291,6 +2308,8 @@ AiFn mm6_boss3w(uint8_t type);                 /* [W3a] mm6_boss3w.c */
 AiFn mm6_boss4w(uint8_t type);                 /* [K4a] mm6_boss4w.c */
 AiFn mm6_boss5w(uint8_t type);                 /* [D5a] mm6_boss5w.c */
 AiFn mm6_set3_ai(uint8_t type);                /* [H3] mm6_set3.c */
+AiFn mm6_ai3x(uint8_t type);                   /* mm6_enemies3x_ai.c */
+int b3w_devil_shape(int slot);                  /* mm6_boss3w_devil.c */
 static AiFn ai3_for(uint8_t type)
 {
     static AiFn (*const k_lookup[])(uint8_t) = {mm6_ai3_needle, mm6_ai3_magnet, mm6_ai3_gemini, mm6_ai3_hard,
@@ -2299,6 +2318,7 @@ static AiFn ai3_for(uint8_t type)
                                                mm6_boss3_top, mm6_boss3_snake, mm6_boss3_spark, mm6_boss3_shadow,
                                                mm6_boss3w,         /* [W3a] MM3 fortress bosses (mm6_boss3w.h) */
                                                mm6_set3_ai,        /* [H3] endgame set pieces (mm6_set3.c) */
+                                               mm6_ai3x,           /* enemies only the Doc stages and the castle have (mm6_enemies3x_ai.c) */
                                                mm6_boss3x_stub};   /* [S3] endgame bosses without an AI yet: last */
     for (unsigned i = 0; i < sizeof k_lookup / sizeof k_lookup[0]; ++i) {
         AiFn f = k_lookup[i](type);
@@ -3136,10 +3156,13 @@ static int mm3_out_of_reach(int stage, int s)
     for (int i = 0; i < s_st[stage].nkinds; ++i) {
         if (k_types[i] != type) continue;
         const Mm2Kind *kd = kind_of(stage, i);
-        if (kd->game != 3 || kd->type >= 0x80 || i == s_st[stage].boss) return 0;
+        if (kd->game != 3) return 0;
+        const int devil = kd->type == 0x81 ? b3w_devil_shape(s) : -1;   /* the Yellow Devil's blocks: he slides under them (issue 118) */
+        if (devil < 0 && (kd->type >= 0x80 || i == s_st[stage].boss)) return 0;
         const int child = R(O_PHASE + s) == 0x80;
         int shape;
-        if (kd->type == 0x23) { const int st = R(O_AUX + s) / 9; shape = !st ? 0x00 : st == 2 ? 0x0E : 0x04; }   /* Needle Press */
+        if (devil >= 0) shape = devil;
+        else if (kd->type == 0x23 || kd->type == 0x22) { const int st = R(O_AUX + s) / 9; shape = !st ? 0x00 : st == 2 ? 0x0E : 0x04; }   /* Needle Press */
         else if (child && (kd->type == 0x03 || kd->type == 0x0A)) shape = 0x00;                  /* hammer, cannon shell */
         else if (child && (kd->type == 0x09 || kd->type == 0x1B)) shape = 0x0B;                  /* Met's bullet, needle */
         else if (R(O_PHASE + s) >= 0x80 && R(O_PHASE + s) <= 0x82 && kd->type == 0x18) shape = 0x13;   /* Nitron's bomb and its fire (issue 92) */
@@ -3166,14 +3189,21 @@ static int mm1_out_of_reach(int stage, int s)
     }
     return 0;
 }
-/* MM2's chicken: its own touch box ($D4E4 / $D584, 14 x 24 px from his middle to its own), not MM6's 16 x 28: a player who
- * stands still for it is cleared by a few px (issue 78) */
+/* The same for MM2 (fixed bank $E55A, ranges $D4E4 / $D584): from his middle he reaches 6 px to each side and 8 up and down, MM6 8 and 12,
+ * so everything of MM2 touched him from 2 px further to the sides and 4 further above and below: Air Man's tornadoes, too narrow to stand
+ * between (issue 115), and the chicken (issue 78). The enemy's half size is its kind's, or its box's when the AI gave it another one.
+ * The slide, which MM2 has not: MM6's lower box (3 px lower, 6 px flatter), 4 px less at its top; the chicken 8 px less, as in MM3. */
 static int mm2_out_of_reach(int s)
 {
     const Mm2Kind *kd = mm2_kind_at(s);
-    if (!kd || kd->type != 0x1F) return 0;
+    if (!kd) return 0;
+    const int slide = R(O_HITBOX) == 3, box = R(O_HITBOX + s), own = box == en_hitbox(kd->hit_w, kd->hit_h);
+    if (box >= 0x69) return 0;
+    const int hw = own ? kd->hit_w / 2 : s_hbw[box], hh = own ? kd->hit_h / 2 : s_hbh[box];
     int x, y; en_player_pos(&x, &y);
-    return abs(x - px(en_get_x(s))) >= 14 || abs(y - px(en_get_y(s))) >= (R(O_HITBOX) == 3 ? 16 : 24);
+    if (abs(x - px(en_get_x(s))) >= hw + 6) return 1;
+    y -= px(en_get_y(s));
+    return !slide ? abs(y) >= hh + 8 : kd->type == 0x1F ? abs(y) >= hh : abs(y + 3) >= hh + 5;
 }
 /* 38:8FE9, a shot (slot $8F) touches the object Y, A = that one's class: a plain or charged buster shot on an enemy of MM2 that the
  * buster does nothing to, but other weapons do, meets a shield there, as in MM2 ($2D and back it flies; issue 79). */

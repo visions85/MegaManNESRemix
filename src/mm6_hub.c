@@ -543,6 +543,7 @@ void mm6_hub_frame(void)
     }
     /* $FB = 0: a scroll between floors runs. The camera ($56) is not asked: it stands between the floor's two
      * pages at most capsules */
+    if (S.slot != NONE) mm6_beam_keep();
     if (S.slot != NONE || R(0xFB) == 0) return;
     static int go = -2;
     if (go == -2) { const char *e = getenv("MM6_HUB_GO"); go = e && *e ? atoi(e) : -1; }

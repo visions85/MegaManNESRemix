@@ -134,6 +134,7 @@ int b3w_anim_frames(const Obj *o, int id);
 int b3w_anim_dur(const Obj *o, int id);
 int b3w_anim_state(const Obj *o, int id, int c);
 int b3w_anim_show(Obj *o, int id, int c);
+int b3w_devil_shape(int slot);                 /* (mm6_boss3w_devil.c) */
 int b3w_hitbox(int shape);                     /* MM6 hitbox of MM3 shape (low 5 bits of the hitbox byte) */
 /* MM3 spawn data of a global type (bank $00): routine $A100, hp $A400, x speed $A600 / $A700 by $A500 */
 int b3w_type_speed(int type);

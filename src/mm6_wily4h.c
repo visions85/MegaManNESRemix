@@ -522,7 +522,7 @@ void mm6_wily4h_frame(void)
             if (S.arena == AR_PLACE) mm6_music_mm4_scene(0x11);         /* MM4: the boss music as he lands */
         }
     }
-    if (S.beam) return;
+    if (S.beam) { mm6_beam_keep(); return; }
     int page = R(0x57);
     if (screen_of(page) == HUB && mask() == 0xFF) hub_exit(page);
     if (S.arena == AR_WON && S.wait) S.wait--;

@@ -136,6 +136,8 @@ static void eye_state2(Obj *o)                                    /* (MM3 $8E07-
     o->timer--;                                                   /* yellow_devil_piece_update (also on a shot frame) */
     hold_closed(o);
 }
+/* MM3's shape of what is in this slot: the eye, the pieces and the shot $00, the body $18 */
+int b3w_devil_shape(int slot) { return (R(O_PHASE + slot) & 0xE0) == R_BODY && slot != 8 ? 0x18 : 0x00; }
 static void body_contact(Obj *o)                                  /* the body hitbox: a child */
 {
     for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s)

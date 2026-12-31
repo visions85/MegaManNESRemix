@@ -169,7 +169,7 @@ static void hologran(Obj *o)
 {
     if (o->phase == HG_INIT) {
         int x, y; en_player_pos(&x, &y);
-        o->vx = x > px(o->x) ? 0x80 : -0x80;
+        o->vx = o->kd->type == 0x39 ? 0 : x > px(o->x) ? 0x80 : -0x80;   /* $39, Wily 3's: it stays where it is */
         o->phase = HG_DRIFT;
     }
     o->right = 0;
@@ -183,7 +183,7 @@ static void hologran(Obj *o)
     o->x += o->vx;
     if (o->phase == HG_DRIFT && dist_x(o) < 0x61) {
         o->phase = HG_LIT; o->aux = 0; o->timer = 0x3C - 1;
-        o->vx = o->vx > 0 ? 0x40 : -0x40;
+        if (o->vx) o->vx = o->vx > 0 ? 0x40 : -0x40;
         en_stage_ram()[SR_DARK_KEEP] = 2;
         en_anim_hold(o, 0xB2, 1);
     }
@@ -194,7 +194,7 @@ AiFn mm6_ai3_shadow(uint8_t mm3)
     switch (mm3) {
     case 0x37: return walking_bomb;
     case 0x38: return parasyu;
-    case 0x3A: return hologran;
+    case 0x39: case 0x3A: return hologran;
     default: return NULL;
     }
 }
@@ -209,27 +209,23 @@ AiFn mm6_ai3_shadow(uint8_t mm3)
  * OAM byte) puts the 12 sprites first. Their two tiles go to sprite tile ids
  * in $A0-$FF that no enemy of the room uses. */
 #define SHADOW_STAGE 15
+#define DARK_WILY (MM6X_WILY3_FIRST + 2)                   /* Wily 3's three Holograns ($39) do the same */
+static int dark_stage(int k) { return k == SHADOW_STAGE || k == DARK_WILY; }
 #define STARS_ON 0x5A
 #define STAR_DATA 0x3C6D8u                                 /* fixed bank $C6D8 */
 #define STAR_CHR (0x40000u + 0x17u * 0x400u)               /* MM3 CHR page $17: sprite tiles $C0-$FF */
 static int star_tiles(uint8_t ids[2])
 {
-    const Mm2Stage *g = &k_mm2_stage[SHADOW_STAGE];
-    int page = R(0x57), n = 0;
-    uint8_t used[0x60] = {0};
-    for (unsigned i = 0; i < g->nrooms; ++i) {
-        const Mm2Room *rm = &k_mm2_room[g->room + i];
-        if (page < rm->first || page > rm->last) continue;
-        for (unsigned t = 0; t < rm->ntiles; ++t)
-            if (k_mm2_tile[rm->tiles + t].tile >= 0xA0) used[k_mm2_tile[rm->tiles + t].tile - 0xA0] = 1;
-    }
+    int n = 0;
+    uint8_t used[0x60];
+    en_room_tiles(mm6_crossover_current(), R(0x57), used);
     for (int id = 0xFF; id >= 0xA0 && n < 2; --id)
         if (!used[id - 0xA0]) ids[n++] = (uint8_t)id;
     return n == 2;
 }
 static int stars_shown(void)
 {
-    return !cyc_mod_isolated() && en_mm3() && mm6_crossover_current() == SHADOW_STAGE && R(0x51) == 0 &&
+    return !cyc_mod_isolated() && en_mm3() && dark_stage(mm6_crossover_current()) && R(0x51) == 0 &&
            en_stage_ram()[SR_STARS] == STARS_ON;
 }
 static void stars_tiles(void)
@@ -274,9 +270,12 @@ static const uint8_t k_pa[3][3] = {{0x26, 0x16, 0x06}, {0x16, 0x06, 0x26}, {0x06
  * same steps. Sprites keep their colours. The room palette is MM3's (the one
  * the crossover loads for the stage), read from the MM3 ROM, with palette 1's
  * animated colours. At full dark the stars come on; they go when the palette
- * is whole again. */
-void mm6_tick3_shadow(void)
+ * is whole again. Wily 3: its room palettes and their animations are mm6_enemies.c's (en_mm3_colours). */
+int mm6_shadow_dark(int stage) { return stage == DARK_WILY && (en_stage_ram()[SR_LEVEL] || en_stage_ram()[SR_DARK_KEEP]); }
+void mm6_tick3_dark(int stage)
 {
+    const int own = stage == SHADOW_STAGE;
+    if (!dark_stage(stage)) return;
     uint8_t *r = en_stage_ram();
     const uint8_t *m = en_mm3();
     if (!m) return;
@@ -287,7 +286,7 @@ void mm6_tick3_shadow(void)
     } else r[SR_STARS] = 0;
     int want = r[SR_DARK_KEEP] ? 4 : 0, lv = r[SR_LEVEL], fading = lv != want;
     if (r[SR_DARK_KEEP]) r[SR_DARK_KEEP]--;
-    if (!fading && !lv && ++r[SR_PA_T] >= 9) {                 /* palette_anim_tick */
+    if (own && !fading && !lv && ++r[SR_PA_T] >= 9) {                 /* palette_anim_tick */
         r[SR_PA_T] = 0;
         r[SR_PA_STEP] = (uint8_t)(r[SR_PA_STEP] >= 2 ? 0 : r[SR_PA_STEP] + 1);
         for (int i = 0; i < 3; ++i) W(0x0365 + i, k_pa[r[SR_PA_STEP]][i]);
@@ -304,12 +303,15 @@ void mm6_tick3_shadow(void)
     } else if (!lv) return;
     /* stage bank 7: room palette index $AA61, palettes $AA82 + 20 * index; palette 1 animated */
     const uint8_t *pal = m + 7 * 0x2000 + ((0xAA82u + 20u * m[7 * 0x2000 + 0x0A61]) & 0x1FFF);
+    uint8_t wily[16];
+    if (!own) { en_mm3_colours(stage, wily); pal = wily; }
     int dirty = 0;
     for (int i = 0; i < 16; ++i) {
-        int base = i >= 5 && i <= 7 ? k_pa[r[SR_PA_STEP]][i - 5] : pal[i] & 0x3F;
+        int base = own && i >= 5 && i <= 7 ? k_pa[r[SR_PA_STEP]][i - 5] : pal[i] & 0x3F;
         int c = base - lv * 0x10;
         uint8_t v = (uint8_t)(c < 0 ? 0x0F : c);
         if (R(0x0360 + i) != v) { W(0x0360 + i, v); dirty = 1; }
     }
     if (dirty) W(0x46, 1);
 }
+void mm6_tick3_shadow(void) { mm6_tick3_dark(SHADOW_STAGE); }

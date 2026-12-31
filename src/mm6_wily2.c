@@ -519,6 +519,7 @@ void mm6_wily2_frame(void)
     if (S.beam && R(0xF0) == 0 && R(0x03A0) == 0x04 && (R(0x0624) & 0x80) && R(0x04CB) >= 8 && R(0x04CB) < 0xF0) {
         W_(0x04CB, 4);
     }
+    if (S.beam && S.live && R(0x51) == 0) mm6_beam_keep();
     if (arena_now() && R(0xF0) == 0) arena_timing();
     /* QA: MM6_WILY2_CLEAR=N forces the stage clear ($F0 = 1, as the boss's teleport-out sets it)
      * N frames after each Wily stage is loaded (Wily 5: in the Machine room); in a refight arena

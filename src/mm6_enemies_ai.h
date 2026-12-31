@@ -442,6 +442,10 @@ void mm6_tick3_top(void);
 void mm6_tick3_snake(void);
 void mm6_tick3_spark(void);
 void mm6_tick3_shadow(void);
+void mm6_tick3_dark(int stage);                          /* the lights of Shadow Man's stage and MM3 Wily 3 (mm6_enemies3_shadow.c) */
+int mm6_shadow_dark(int stage);
+void en_mm3_colours(int stage, uint8_t c[16]);           /* an MM3 castle room's BG colours now */
+void en_room_tiles(int stage, int page, uint8_t used[0x60]);   /* the sprite tile ids $A0-$FF this page's room uses */
 /* MM4 (mm6_enemies4_<stage>.c, mm6_boss4_<stage>.c): lookups by MM4 type (bosses: the
  * routine type, e.g. $8D Toad Man); the stage tick runs once per frame in play */
 AiFn mm6_ai4_bright(uint8_t mm4);

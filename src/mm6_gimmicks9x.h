@@ -898,7 +898,7 @@ static void ai_drawer(Obj *o)
     }
     o->vy = way; o->x = x0 * 256 + side * way; o->y = (b->y + 4) * 256;
     solid_box(o, o->phase == DR_IN ? 0x10 : 0x50, 20, 20);
-    o->hidden = 0; o->right = 0;
+    o->hidden = 0; o->right = !left;                          /* mirrored on its way to the right ($800D07DC: d = 1; issue 118) */
     en_hold(o, o->phase == DR_STAY ? 3 : way > 84 * 256 ? 2 : way >> 11 & 1);
 }
 

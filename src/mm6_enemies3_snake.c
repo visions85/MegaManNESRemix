@@ -179,16 +179,17 @@ static void bubukan(Obj *o)
 
 /* ---- $05 Jamacy -------------------------------------------------------------
  * Moves vertically at 0.75 px/f, first upward if the player was to its right at spawn;
- * reverses after 96 frames, then every 192 frames. aux = 1 moving up, timer = countdown. */
+ * reverses after 96 frames, then every 192 frames ($15, Doc Spark's: 112 and 224). aux = 1 moving up, timer = countdown. */
 static void jamacy(Obj *o)
 {
+    const int half = o->kd->type == 0x15 ? 112 : 96;
     if (o->phase == 0) {
         int x, y; en_player_pos(&x, &y);
-        o->phase = 1; o->timer = 96; o->aux = x > px(o->x);
+        o->phase = 1; o->timer = half; o->aux = x > px(o->x);
     }
     o->right = 0;
     o->y += o->aux ? -0xC0 : 0xC0;
-    if (--o->timer <= 0) { o->aux = !o->aux; o->timer = 192; }
+    if (--o->timer <= 0) { o->aux = !o->aux; o->timer = 2 * half; }
     en_anim(o, 0x4F, R(0xF3), 1);
     o->cls = 0x10 | 2;
     en_take_hits(o);
@@ -409,7 +410,7 @@ AiFn mm6_ai3_snake(uint8_t mm3)
     case 0x00: return dada;
     case 0x01: return potton;
     case 0x04: return bubukan;
-    case 0x05: return jamacy;
+    case 0x05: case 0x15: return jamacy;
     case 0x06: return bomb_flier;
     case 0x0B: return cloud;
     case 0x60: case 0x61: return petit_snakey;

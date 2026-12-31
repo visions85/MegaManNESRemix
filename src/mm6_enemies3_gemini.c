@@ -180,7 +180,7 @@ static void gyoraibo_child(Obj *o)
     en_anim(o, 0x34, 0, 1);
     o->y -= 0x200;
     if (solid_at(o, 0, -8)) { o->phase = GT_BOOM; o->timer = 0; return; }
-    if (!o->aux && px(o->y) < 0xB4) {
+    if (!o->aux && px(o->y) < (o->kd->type == 0x0E ? 0x62 : 0xB4)) {   /* $0E: Doc Gemini's (routine $45) */
         o->aux = 1;
         int s = en_spawn(o->stage, o->kd->type, px(o->x), px(o->y) - 4, o->right);
         if (s >= 0) W(O_PHASE + s, GT_BUBBLE);
@@ -467,7 +467,7 @@ AiFn mm6_ai3_gemini(uint8_t mm3)
     switch (mm3) {
     case 0x74: return barrier_lights;
     case 0x18: return nitron;
-    case 0x1A: return gyoraibo;
+    case 0x0E: case 0x1A: return gyoraibo;
     case 0x1C: return penpen_maker;
     case 0x26: return mechakkero;
     case 0x3B: return bomber_pepe;

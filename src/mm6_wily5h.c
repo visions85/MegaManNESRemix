@@ -502,7 +502,7 @@ void mm6_wily5h_frame(void)
     }
     if (S.land == 3 && R(0x03A0) == 0x03 && R(0x0486) != S.lx) { W_(0x0486, S.lx); W_(0x9F, S.lx); }   /* with READY */
     if ((S.land == 2 && R(0x03A0) != 0x03) || (S.land == 3 && R(0x03A0) == 0x04)) S.land = 0;           /* landed: the beam's floor test is the page's again */
-    if (S.beam) return;
+    if (S.beam) { mm6_beam_keep(); return; }
     if (k != W3) { arena_frame(k); return; }
     int page = R(0x57), hub = mm6_wily5_hub_page();
     if (page == hub) hub_draw(page);
