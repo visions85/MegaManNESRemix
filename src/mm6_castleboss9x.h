@@ -477,7 +477,7 @@ static void sk_draw(int s)
     }
     bt_end("shark");
 }
-static int shark_on(void) { return sram()[SM_ON] == SM_MAGIC; }
+static int shark_on(void) { return sram()[SM_ON] == SM_MAGIC && CAM_X >= 22 * 256; }
 /* once a frame in Wily 2: the shark's picture, the camera and how far Mega Man can go */
 static void shark_tick(int s)
 {
@@ -485,6 +485,7 @@ static void shark_tick(int s)
     const int cam = CAM_X;
     if (cam >= 26 * 256 && cam < 28 * 256 && !R(0x71)) W(0x71, 3);   /* (he starts again in the corridor, out of reach of the scroll objects that would set it) */
     if (m[SM_ON] != SM_MAGIC) return;
+    if (cam >> 8 == 9) return;                           /* the flower's room: SM_ON is its clock hand's count (PR_LO) there, which came by SM_MAGIC and went back to 0, so the hand never got round (issue 130) */
     if (cam >= 26 * 256 || cam < 22 * 256) { m[SM_ON] = m[IK_ON] = 0; return; }   /* he starts again in the corridor (IK_ON: the ink's byte again) */
     if (cyc_mod_isolated() || R(0x51) || R(0x0698) || (R(O_TYPE + 0x16) != 0x80 && R(O_TYPE) != 3 && R(O_TYPE) != 4)) return;
     if (m[SM_STATE] == SS_BEATEN && m[SM_PART] < 3 && cam < (26 - m[SM_PART]) * 256) {   /* the next part comes into view */

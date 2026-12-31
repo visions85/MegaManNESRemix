@@ -20,7 +20,7 @@ enum { K_BALL = 0, K_SMALL = 1, K_MID = 2, K_FULL = 3 };
 
 static int throw_shot(int k, int kind, int cost)
 {
-    if (!wpn4_can_pay(k, cost) || !wpn_can_shoot()) return 0;
+    if (!wpn4_can_pay(k) || !wpn_can_shoot()) return 0;
     int x, y, right = wpn_player_right(), ud = wpn_buttons_held() & 0x0C;
     wpn_player_pos(&x, &y);
     static const int k_w[4] = {0, 8, 12, 16};

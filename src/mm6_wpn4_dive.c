@@ -34,7 +34,7 @@ static void steer(Shot *o, int h)
 
 static int fire(int k)
 {
-    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k, 1) || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
+    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k) || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
     int x, y, right = wpn_player_right();
     wpn_player_pos(&x, &y);
     int s = wpn_spawn(k, k_kind[4], x + (right ? 16 : -15), y - 1, right, 0xE2, wpn_hitbox(12, 12), 1, 3);

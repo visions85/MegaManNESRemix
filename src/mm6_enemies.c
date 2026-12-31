@@ -3139,6 +3139,18 @@ static int on_platform(uint16_t addr)
         if (fall >= 0 && (int8_t)R(0xEE) < 0 && R(0xEC) <= fall + (rise > 0 ? rise : 0) + 2) W(0xEB, 0xFF);   /* take the vertical case */
         return 0;
     }
+    if (r.y >= FIRST_SLOT && r.y <= LAST_SLOT && mm6x_is_mm4x(stage_now())) {
+        /* MM4's floating platforms ($5D, mm6_set4.c) are 32 px wide, MM6's box for them 44: the part of it they fill. MM4 lands him
+         * up to 23 px off the middle; MM6 pushes him off the edge when he is less far over it than he has fallen into it (issue 127) */
+        const int over = s_hbw[R(O_HITBOX + r.y)] - 16;
+        if (en_slot_kind(r.y) == 0x5D && over > 0) {
+            const int in = R(0xEB) - over;
+            if (in <= 0) return 1;
+            W(0xEB, (uint8_t)in); W(0xED, (uint8_t)((int8_t)R(0xED) < 0 ? -in : in));
+            const int fall = (int8_t)R(0x05C8), rise = -(int8_t)R(O_VY + r.y);
+            if (fall >= 0 && (int8_t)R(0xEE) < 0 && R(0xEC) <= fall + (rise > 0 ? rise : 0) + 3) W(0xEB, 0xFF);   /* the vertical case */
+        }
+    }
     if (r.y < 1 || r.y > LAST_SLOT || R(O_CLASS + r.y) != CLS_ONEWAY) return 0;
     if ((int8_t)R(0x05C8) < 0 || !((int8_t)R(0xEE) < 0)) return 1;
     uint8_t pen = R(0xEC);
@@ -3225,6 +3237,34 @@ static int mm2_out_of_reach(int s)
     y -= px(en_get_y(s));
     return !slide ? abs(y) >= hh + 8 : kd->type == 0x1F ? abs(y) >= hh : abs(y + 3) >= hh + 5;
 }
+/* The same for MM5 (fixed bank $EF87, ranges $F0F1 / $F0B1): a slide puts him 2 px lower and takes 7 px off every height, so he slides under
+ * the Met trains' middle shot, 8 px over his middle (issue 128); MM6's slide box is only 3 px flatter. The kinds' boxes and the shots'
+ * ($87, 10 x 8) are MM5's ranges less the buster's 5 and 10 (the castles' kinds less 8 and 12); for any other box
+ * MM6's own reach (8 and 12) stands, less the slide. */
+static int mm5_out_of_reach(int stage, int s)
+{
+    for (int i = 0; i < s_st[stage].nkinds; ++i) {
+        if (k_types[i] != R(O_TYPE + s)) continue;
+        const Mm2Kind *kd = kind_of(stage, i);
+        const int box = R(O_HITBOX + s);
+        if (kd->game != 5 || i == s_st[stage].boss || box >= 0x69) return 0;
+        const int own = stage < MM6X_DARK5_FIRST && box == en_hitbox(kd->hit_w, kd->hit_h), shot = box == en_hitbox(10, 8), slide = R(O_HITBOX) == 3;
+        const int rw = shot ? 10 : own ? kd->hit_w / 2 + 5 : s_hbw[box] + 8, rh = shot ? 14 : own ? kd->hit_h / 2 + 10 : s_hbh[box] + 12;
+        int x, y; en_player_pos(&x, &y);
+        if (slide) y += en5_flipped() ? -2 : 2;
+        return abs(x - px(en_get_x(s))) >= rw || abs(y - px(en_get_y(s))) >= rh - (slide ? 7 : 0);
+    }
+    return 0;
+}
+/* Dark Man 2's and 4's barrier pieces (class 6, mm6_boss5w_dark*.c) take a shot only where it does not reach him too: MM5 asks for the
+ * boss's hit before the pieces' (1C:$8039, by slot), MM6 for the pieces' first, and hardly a shot got through (issue 128). */
+static int dark_behind(int s, int cls, int y)
+{
+    if (s < 1 || s > 7 || (cls >> 4) != 6 || y <= 8 || y > LAST_SLOT || !mm6x_is_dark5(stage_now())) return 0;
+    if (R(O_TYPE + 8) != R(O_TYPE + y) || (R(O_CLASS + 8) >> 4) != 1) return 0;
+    const int a = R(O_HITBOX + s), b = R(O_HITBOX + 8);
+    return a < 0x69 && b < 0x69 && abs(px(en_get_x(s)) - px(en_get_x(8))) < s_hbw[a] + s_hbw[b] && abs(px(en_get_y(s)) - px(en_get_y(8))) < s_hbh[a] + s_hbh[b];
+}
 /* 38:8FE9, a shot (slot $8F) touches the object Y, A = that one's class: a plain or charged buster shot on an enemy of MM2 that the
  * buster does nothing to, but other weapons do, meets a shield there, as in MM2 ($2D and back it flies; issue 79). */
 static int on_meets(uint16_t addr)
@@ -3233,6 +3273,7 @@ static int on_meets(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     const int s = R(0x8F), v = s >= 1 && s <= 7 ? R(O_CLASS + s) : 0;
+    if (dark_behind(s, r.a, r.y)) { r.a = (uint8_t)(0xD0 | (r.a & 0x0F)); cyc_mod_set_regs(&r); return 0; }
     if ((v >> 4) != 1 || v == 0x14 || (r.a >> 4) != 1 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
     const Mm2Kind *kd = mm2_kind_at(r.y);
     if (!kd || kd->type != 0x46) return 0;                    /* the Springer; what no weapon hurts has class 6 */
@@ -3273,7 +3314,7 @@ static int on_hurt(uint16_t addr)
     int stage = s_built ? stage_now() : -1;
     if (stage < 0 && mm6_endnes_level() && R(0x04)) W(0x04, R(0x04) + mm6_endnes_level() > 0x7F ? 0x7F : R(0x04) + mm6_endnes_level());   /* [EN] MM6's own stages */
     if (stage < 0 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
-    if (mm3_out_of_reach(stage, r.y) || mm2_out_of_reach(r.y) || mm1_out_of_reach(stage, r.y)) return 1;
+    if (mm3_out_of_reach(stage, r.y) || mm2_out_of_reach(r.y) || mm1_out_of_reach(stage, r.y) || mm5_out_of_reach(stage, r.y)) return 1;
     if (mm6x_is_x9(stage) && en_slot_kind(r.y) >= 0 && mm6_en9x_no_hurt((unsigned)en_slot_kind(r.y))) return 1;   /* [MM9] (0 damage alone would still throw him back) */
     uint8_t type = R(O_TYPE + r.y);
     if (s_trace) fprintf(stderr, "[enemies] frame %u slot %d type $%02X at %d,%d hurts him: class $%02X box $%02X\n", (unsigned)cyc_ring_frame, r.y, type, px(en_get_x(r.y)), px(en_get_y(r.y)), R(O_CLASS + r.y), R(O_HITBOX + r.y));

@@ -2845,3 +2845,76 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - A test's memory: `--mem-out` prints one and the same area each frame; read a save state (RAM from byte 91).
 - Checked, one run each: every point above beside 0.99.9 or 0.99.10, the report's own recording, six of the longer ladders, the pause in 16 stages of MM7, MM9 and MM10, MM6's 168 pictures and eight routes (366 of 366 as 0.99.11), the Windows compile check. Not tried: two players,
   online, macOS, Android, a real window, Dark Man with Proto Man and Bass, the ladders of Pump Man, wily10-3 and Endless.
+
+## Update now (2026-12-31, branch `crossover/self-update`)
+- The launcher's line about a new version has a button that downloads it, checks it and puts it in place (user, 2026-12-30). How it works, file by file: `docs/TECHNICAL.md`, "Update now". The code: `src/mm6_selfupdate.c`; the button: `recomp-ui`,
+  `docs/UPDATE_CHECK.md` there.
+- **Every release from now on:** `tools/crossover/sign_release.sh VERSION DIR` over the five finished files, and `SHA256SUMS.txt.sig` goes up with them. Without it players only get the link. The private key is on the maker's computer alone, never in git.
+- **Before a release goes out,** `tools/crossover/qa/selfupdate_test.py` with the version players have and the new, signed files, on Linux and in Wine (own `WINEPREFIX`, with a `curl.exe`), and `qa/update_server.py` for the Mac and Android. A broken updater
+  cannot repair itself. The first release with the button is still downloaded by hand.
+- Found while testing: on Linux and Mac the check itself wrote its answer into the game's folder, so nobody with a read-only folder ever saw the line; it is in the temporary folder now. On Windows, single files were not removed after an update (the next one
+  would have been refused), and a program that `Play.bat` had brought back after a cut could not be put right while it ran.
+- Checked, packed 0.99.11.1 to 0.99.11.2: Linux, the button, every refusal (forged, unsigned, damaged, cut line, stopped, closed, own build, read-only, a program that does not start), and an end, a failure and a cut at each step; Windows in Wine, the same without
+  the last two refusals and with the cuts alone; macOS 27.4 by ssh and with a quarantine mark; Android on the emulator, with "no" first. The download itself also from GitHub. Not tried: a real Windows PC, a real phone, the Mac app in /Applications.
+
+## Mega Man 7's Wily 4: black screen at the pause menu after a rematch (2026-12-31, branch `crossover/mm7-rematch-energy`, F9 `20261231-193402-678216`)
+- **Every rematch won there left him with 127 energy** (0.99.9 and 0.99.11), and the next START froze the game: the pause menu draws a bar of that length over MM6's memory (`$0000` and up get its tile `$0B`). The report says "MR. X 4" because `$51`, which names the stage, was `$0B` by then too; its "stage" field has the right one, `wily7-4`.
+- **Why:** `mm6_wily7h_risen` runs when the beam is gone. His object is taken away by then and its energy is `$FF`; `warp()` read that and kept `$7F`. MM7's is the only castle that reads it after the beam; all others do before it. `take_energy` reads it before he beams away now.
+  `mm6_coop_warp` gives at most 27 with one player too, as it did with two.
+- **Two players:** the first one came back with the other one's energy (9 for 5). Right now, by the same change.
+- Replaying it: the player's cartridge image has another hash than ours (other ROM or DLC files), so the tool refuses the states. The hash (bytes 12-15) of copies set to ours: all 12 segments matched frame by frame. `replay_diagnostic.py` also refuses the game buttons above L and R
+  ("unsupported game input bits"); a private copy with X and Y in its two lists was enough.
+- Checked, one run each, 0.99.11 beside it where it says so: the player's own inputs from the win to START (0.99.11: black, now the menu), Burst Man then START (0.99.11 too), Spring and Turbo Man, the eighth win (page 12), 16:9, Proto Man, Bass, two players (0.99.11 too), energy 5 kept each time; MM9's
+  teleporter and the routes chill and special10-1 as in 0.99.11; both files compile for Windows. Not tried: the other rematches, Megalopolis, online play, Windows, Android, a real window.
+
+## The rest of issues 128 and 130: MM5's castle, MM9's Wily 2 (2026-12-31, branch `crossover/castle-rest`)
+- **The Met train's shots (128):** he could not slide under them (Charge Man, Dark Man 2). MM6 measures from his middle and with its own box; MM5 has a reach of its own. `mm5_out_of_reach` (`mm6_enemies.c`, called at 38:8F80 beside MM1's to MM3's) for all MM5 kinds but
+  the stage's boss: 10 x 14 for the shots' box, half the kind's box + 5 / 10 for bodies (castle kinds as before), 7 less in height and 2 px lower in a slide.
+- **Dark Man 2's and 4's barrier (128):** MM5 asks for the boss's hit before the pieces', so a shot that touches both hurts him. MM6 took the piece first. `dark_behind` lets the shot go on when it is over the boss as well.
+  Dark Man 2, 16 moments: full charge MM5 8, before 1, now 7; plain MM5 8, before 1, now 8. Dark Man 4: no difference at 48 moments, and MM5's own lets 1 shot of 16 through; his pieces go in and out beside him and are met first.
+- **MM9's Wily 2, the flower's room (130):** the clock hand went from right to 63 degrees and back. Its count is byte 0 of the stage RAM (`PR_LO`), which is also `SM_ON` of the shark at the stage's end: at $5A (`SM_MAGIC`) `shark_tick` took it for a fight left over and put
+  it to 0, every 90 frames. Hornet Man has no shark. `shark_tick` leaves page 9 alone now, `shark_on` asks for the shark's pages.
+- **Not reproduced:** Dark Man 2's red shield (128): MM5 and the remix have the same colours and the same pictures, with menu, charge, a death, plain, no-flicker and wide. Dark Man 4 is red in his room, from Proto Man's colours, in MM5 too. 70/71 bosses (128): no route
+  and no weapon clears a bit of `$0692-$0695`; the save file would tell. The Hornet Chaser and the 1-up after the dragon (130): fetched from 11 of 12 places, after the fight as well and in Hero Mode; from the left edge, looking left, it leaves the picture first.
+  In the dragon's room the 1-up is one page away and is not there yet. In Superhero Mode MM9 has weapon energy in its place.
+- MM7's double ladder (130) was looked at on the MacBook and not reproduced either; 127 has a section of its own.
+- Checked, beside aed3d59: the train (4 slides each), the barriers, the hand's full turn, the shark's room as before; 65 MM5 routes: 50 the same, 15 part at a hit that comes 1 to 4 frames later or not at all, from MM5's own reach; the 8 MM6 routes and MM9's two the same
+  (232 of 232 pictures); all 171 routes and 79 weapons keep `$0692-$0695`; the Windows compile check passes (325 files). Not tried: the train in Dark Man 2's stage, two players, Proto Man and Bass, a real window, macOS, Android.
+
+## The rest of Mega Man 4's castles (2026-12-31, branch `crossover/castle-rest-mm4`, issue 127)
+- **Machines gone after the pause menu (Cossack Catcher, Wily Machine 4 in phase 2, Metall Daddy):** the menu clears both nametables and MM6 draws only the stage's again. A layer its owner draws once (`screen` -1) stayed empty: only the sprites were left. `mm6_layer4.c` keeps
+  `$400` of the CIRAM when the layer goes off, and puts it back when the menu closes (record `mm6.layer4n`, only written while a menu is near). **Any new boss with a layer of its own has this for free.** The report said "after 2 or 3 hits": not seen without the menu, with 76 weapons.
+- **Rain Flush, "the final shot" at Bright Man:** MM4 fires while anything is left on the bar, and the last shot empties it (3C:$8E95, 3F:$FD75). `wpn4_can_pay` asked for the whole cost, on a bar that counts one lower: 6 shots for 7, and Bright Man's 28 hp are 7 x 4. All ten MM4 weapons
+  use it; it matters for those that cost 2 or more. In his own stage too.
+- **Cockroach Twin:** 18 more anims, room for 16 (`mm6_enemies4x.c`): the small and the large shot were left out and showed the boss's first frame. Room for 32 now, and a line on stderr when a kind reaches it.
+- **Spike blocks ($B5):** MM6 stands him 19 px above a block's middle, MM4 20: the one pixel put him in reach of spikes that point sideways. The box is 8 px lower in a slide ($F95D) here and for the Square Machine's lower blocks, which he now slides under.
+- **Floating platforms ($5D):** hold him up to 23 px off the middle as MM4 does (18 before), `on_platform`. A sleeping one is not drawn. **That they come only when he is within `$60` px is MM4's own way**, unchanged.
+- **F7 states: the cartridge image changed (the roach's pictures), so older ones do not load.** The release notes must say so.
+- Checked, one run each, the build before beside it: every point; MM4's own port for the blocks, the platforms and the roach; the Catcher's menu in 16:9, with two players and as Bass, and an F7 state made inside the menu; the platforms in 16:9, with two players and as Bass; the slide as Proto Man and
+  Bass. Not tried: online play, the Catcher's menu during its last dialogue, the other bosses that draw their own layer (MM2's, MM3's, MM5's), Windows, macOS in a window and Android running.
+- **Open: "F9 closes the game" (127, Windows).** Not reproduced, nothing changed. Reports from several other Windows PCs arrive. His 19 MB are a whole report, so it was written before that. The key can be changed (above), and the settings menu's System page has "Report a bug" without any key.
+- Seen, not changed: weapon 45 holds the Catcher still for as long as it is fired, and does no damage; Cossack 1 has 29 sprites without a tile (`MM6X_DEBUG`).
+
+## Mega Man 10's Wily 1: the picture ahead of him after the first Archive (2026-12-31, issue 130, F9 `20261231-193919-bc4e47`)
+- After the fight the first room's camera was let go (`$71` 3). Page 4 is a room of its own, where MM6 keeps `$71` 0 (measured as the player walked in): the camera went along for 112 px, then the door scrolled its 256 from there. It ended at `05:78` with him at `05:12`: stuck, and every page after it wrong.
+  The change for the second room (above, "Places where players could not go on") had left this one as it was. Both keep `$71` 0 now (`mm6_c10_archive.h`).
+- Checked: the player's own recording, 0.99.12 beside it: stuck there, now the camera stops at `05:00` and he walks on to page 6. The Windows compile check passes. Not tried: two players, widescreen, Superhero Mode.
+- Not in 0.99.12 (its notes name the fault), released with 0.99.13. A short scene for it: page 4, the balls' energy set to 0, then RIGHT through the door; 0.99.12 is 154 px off behind it every time.
+- `qa/selfupdate_test.py` needs `xvfb-run -a -s "-screen 0 1280x960x24"` (Linux also 1280x720): on the 640x480 that xvfb-run takes by itself the button is elsewhere, and cases that expect a refusal pass without a click. Wine keeps the first screen size it saw: use a fresh prefix.
+
+## The AppImage (2026-12-31, branch `crossover/appimage`)
+- A second Linux download, one file with everything it needs (user, 2026-12-31). How it works: `docs/TECHNICAL.md`, "The AppImage". The scripts: `tools/appimage/`.
+- **Every release from now on has five files.** After `package_release.sh linux`, in the container of `tools/appimage/Dockerfile` (`docker build -t mmremix-appimage tools/appimage`: the Linux build's packages and three more):
+  `docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/w mmremix-appimage /w/src/tools/appimage/build.sh /w/out/MegaManNESRemix-VERSION-linux-x64 /w/appimage /w/out`. About 25 seconds the first time, then 3. `sign_release.sh` stops without the file, and the
+  upload has to name it. Keep the folder `appimage` for the next release: SDL and AppImage's runtime are in it.
+- **Before a release goes out,** `xvfb-run -a tools/appimage/test.py OLD.AppImage NEW_DIR WORK`, under half a minute. OLD is the AppImage players have.
+- **0.99.13's AppImage is a release of its own** (user, 2026-12-31): tag `v0.99.13-appimage`, not "Latest", so the launchers still see `v0.99.13`. Its program is 0.99.13 with this section's changes. From the next version on it belongs in the normal release, or its players get no "Update now".
+  **Online identity:** players match by a hash of all sources (`nesrecomp_net_source_identity`), so this build, with its changed updater, could not have played with 0.99.13. It was built with 0.99.13's identity (`net_source_id.cmake` run over that source); 6 of 6 matches with the released
+  `.tar.gz` ended in the same state, and with its own identity it was refused. Only right because nothing of the game changed. In a normal release all files come from one commit and this is not needed.
+- Players of the `.tar.gz` stay with it: "Update now" takes the kind of file that runs. The start script deletes nothing in the player's folder, so a data file that a later version no longer has stays there. When a mod's package is taken out or gets a new version, look at that.
+- Found while testing: the update starts the new version once from one of SDL's threads, and those hold signals back. An AppImage inherits that and could never end its folder: two programs and two folders in `/tmp` were left after every update. `spawn` gives a new program no blocked signals now (Mac and
+  the `.tar.gz` too). Debian's `patchelf` does only one of two changes in one call.
+  Two first starts at the same moment broke each other's copy of the data files: the start script has a lock for that now (`.appimage-lock`).
+- Checked, 0.99.12.1 to 0.99.12.2 with a key of its own: the button, every refusal, a failure, no power, a read-only folder, unpacked, without FUSE, five first starts at once (15 cases); the `.tar.gz` updater (31 of 31); 6000 frames of the route chill, the same state and picture as the `.tar.gz`; a real window beside the `.tar.gz`, a bug
+  report kept in the right folder (the `.tar.gz` still keeps its own beside the game, 0.99.12 beside it); settings, `saves` and `mods/state.toml` moved over from a `.tar.gz` as the README says; that it starts on Ubuntu 24.04, Fedora, Arch and Debian 12, with our FreeType and HarfBuzz where there are none; the Windows and Mac compile check of the changed files. Not tried: a Steam Deck, Ubuntu 22.04 itself, a controller, a whole game by hand in it, a real `.progress` file moved over. "Update now" on a Mac with the changed `spawn` works.
+- For the next test with F9: a press by `xdotool` in Xvfb is lost about every second time, in 0.99.12 too. Look for "bug report open" in the log and press again. A report that could not be sent goes out at the next start of that copy: rename its `not-sent` file.

@@ -1,4 +1,4 @@
-/* macOS app bundle support.
+/* macOS app bundle and Linux AppImage support.
  *
  * The engine reads and writes beside SDL_GetBasePath(): assets/, mods/ (packages + state.toml),
  * saves/, diagnostics/, the netplay name. Inside a .app that is Contents/Resources, which must
@@ -6,8 +6,13 @@
  * MM6_BASE_DIR to a per-user folder in Application Support that links assets/ and
  * mods/packages/ back into the bundle and holds the writable files itself; this definition of
  * SDL_GetBasePath, linked into the executable, takes precedence over libSDL's for every caller
- * in the game and engine. Without MM6_BASE_DIR it forwards to SDL's own. */
-#ifdef __APPLE__
+ * in the game and engine. Without MM6_BASE_DIR it forwards to SDL's own.
+ *
+ * An AppImage is read-only too: its start script (tools/appimage/AppRun) sets MM6_BASE_DIR to a folder in ~/.local/share. */
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE                                     /* RTLD_NEXT */
+#endif
 #include <dlfcn.h>
 #include <stdlib.h>
 #include <string.h>

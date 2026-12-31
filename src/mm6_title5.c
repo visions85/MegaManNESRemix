@@ -355,7 +355,8 @@ void m5_title_step(void)
         W5(Z_SKIPMASK, 0xE0);
         M5_FADE_IN();
         WAIT_SKIP(0x3C);
-        if (proto_word()) FRAME(); else SPAWN(1, 0x11);
+        if (!proto_word()) spawn(1, 0x11);               /* (as many FRAMEs as before: SPAWN's and WAIT's. Every savestate holds their count) */
+        FRAME();
         Q5.l[1] = 0xEC;
         do { (void)proto_word(); FRAME(); if (Q5.l[0]) break; } while (--Q5.l[1]);
         W5(E_TYPE, 0); m5_oam_clear(0);

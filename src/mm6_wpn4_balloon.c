@@ -25,7 +25,7 @@ enum { K_BALLOON = 0, K_SAG = 1 };
 
 static int fire(int k)
 {
-    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k, 2) || !wpn_can_shoot() || wpn_plat_count(k) >= 3) return 0;
+    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k) || !wpn_can_shoot() || wpn_plat_count(k) >= 3) return 0;
     int x, y, right = wpn_player_right();
     wpn_player_pos(&x, &y);
     int s = wpn_plat_spawn(k, x + (right ? 24 : -24), y - DY, right);

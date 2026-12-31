@@ -143,7 +143,7 @@ static int push(Obj *o, int c)
             int h = rd(A_HOME + (unsigned)i), p = R(O_VX + c);
             x = (i < 6 ? h - p : h + p) & 0xFF;
         }
-        int sh = k_shape[i] & 0x7F, t0 = f9b4(sh);
+        int sh = k_shape[i] & 0x7F, t0 = f9b4(sh) - (R(O_HITBOX) == 3 ? 8 : 0);   /* a slide passes under the lower blocks (issue 127) */
         int d = (py & 0xFF) - k_py[i];
         if (d < 0) d = -d;
         if (d >= t0) { carry = 1; continue; }

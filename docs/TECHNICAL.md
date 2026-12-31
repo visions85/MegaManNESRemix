@@ -17,7 +17,7 @@ cmake --build build --config Release --parallel 2
 
 Use `NESRECOMP_ROOT` and `NESRECOMP_RECOMP_UI` to select existing engine and launcher checkouts. Runtime tests use isolated configuration and explicit ROM paths.
 
-Version 0.99.11 provides optional Proto Man, local and online co-op, and adaptive widescreen while retaining native slide, charge and Rush adapters. Fresh profiles enable Fit to screen, No sprite flicker, Reduce slowdown, quick weapon switching and VSync; saved choices remain in effect.
+Version 0.99.13 provides optional Proto Man, local and online co-op, and adaptive widescreen while retaining native slide, charge and Rush adapters. Fresh profiles enable Fit to screen, No sprite flicker, Reduce slowdown, quick weapon switching and VSync; saved choices remain in effect.
 
 ## Where the games come from
 
@@ -45,6 +45,41 @@ A headless run uses what the command line names, looks for Mega Man 6 in the fol
 When the launcher shows its first page, a thread asks `api.github.com` for the latest release, once a run (`src/mm6_update.c`). Only the release's name is read, and only when it is all numbers; the button opens a fixed address. On Windows, macOS and Linux the system's own `curl` makes the request (the launcher's `launcher_cover_fetch_curl`), on Android `GameActivity.fetch()`. Without a network, without `curl` (Windows before 10 version 1803, some Linux systems) or with an unexpected answer the launcher says nothing. A start without the launcher asks nothing.
 
 `config.ini` keeps two values under `[Game]`: `UpdateCheck = off`, the box on the Settings page, and `UpdateSkip`, the version the player skipped. A build whose version isn't a number (`NESRECOMP_GAME_VERSION`) never asks. To see the line, build with an older one: `-DNESRECOMP_GAME_VERSION=0.99.5`.
+
+## Update now
+
+The line's button (`src/mm6_selfupdate.c`) downloads the release's own file for this system, checks it, and puts it in place. It shows only when the release has a signature, the game is a packed release and its folder can be written; otherwise the line links to the download page.
+
+**What is trusted.** `SHA256SUMS.txt` names each file of the release with its hash. `SHA256SUMS.txt.sig` is its Ed25519 signature (`src/mm6_ed25519.c`), made with a private key that isn't on GitHub; the public half is in `src/mm6_update_key.inc`. The file names hold the version, so an old release can't pass for a new one. Nothing is unpacked before both are right.
+
+**Windows and Linux.** The game's folder also holds the player's saves, settings and games. A packed release therefore has `program-files.txt`, the list of its own files with their hashes, and only those are touched. A file of ours that the player changed (`play.sh`, a CRT filter) is kept beside the new one with `.old` at the end. Everything happens in the folder `update` beside the game:
+
+| In `update` | What it is |
+| --- | --- |
+| `new/` | The new version, unpacked. Each file is compared with its list, and the new program is started once to see that it runs here |
+| `journal` | What is about to be done, one line a file: `R` replace, `N` new, `D` no longer there. The program comes last |
+| `old/` | What was replaced |
+| `done` | The journal, once everything is in place. The next start says which version this is and removes the folder |
+
+A program that finds a `journal` when it starts was cut off in between, and puts the old version back. Then the new version starts with the same options.
+
+**Linux, as an AppImage.** The player's files are elsewhere (below), so the new file is downloaded into `.mega-man-nes-remix-update` beside the old one, started once, and renamed over it in one step. It keeps the old one's name and permissions. The start script names the file in `MM6_APPIMAGE`; an unpacked AppImage has none and only gets the link.
+
+**Mac.** Saves are outside the app, so the new app is copied beside the old one, its signature is checked, and the two change places in one step. macOS doesn't ask again: only files from a browser get the mark that makes it ask.
+
+**Android.** The app hands the `.apk` to Android's installer, which asks the player and refuses another signing key.
+
+**For a release.** `tools/crossover/sign_release.sh VERSION DIR` writes `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`; both go up with the five files. Without the `.sig`, players only get the link. A new version is tried with `tools/crossover/qa/selfupdate_test.py`: it presses the button in a packed release, with a server of its own in GitHub's place, and ends or fails the update at every step. `tools/appimage/test.py` does the same for the AppImage. `qa/update_server.py` is the same server for trying by hand (`MM6_UPDATE_TEST=http://127.0.0.1:PORT`, also accepted by a normal build; the signature is checked as ever).
+
+## The AppImage
+
+`tools/appimage/build.sh PACKED_DIR WORK_DIR OUT_DIR` makes it out of the packed Linux release, so both downloads hold the same program. It runs in the container of `tools/appimage/Dockerfile`, on Debian 12, and downloads two files with fixed hashes: SDL's source and AppImage's runtime.
+
+- **SDL** is built there, the release that the Android app has too. It looks for X11, Wayland, PulseAudio and the like when it starts. Debian's own needs about 35 libraries to be there at once.
+- **FreeType and HarfBuzz** are the system's. Copies from Debian are used only when the program doesn't start without them.
+- **OpenGL, libstdc++ and glibc** are always the system's. The script stops when something inside needs a glibc newer than 2.35 (Ubuntu 22.04).
+
+An AppImage is read-only, so its start script (`tools/appimage/AppRun`) uses `~/.local/share/mega-man-nes-remix`, or the same folder below `XDG_DATA_HOME`. It copies `assets`, `mods` and `licenses` there when `appimage-files.txt`, their list with hashes, is another one. It deletes nothing. `MM6_BASE_DIR` leads the game there (`src/mm6_macos.c`), and `APPIMAGE` the engine, which keeps `config.ini`, `saves`, `mods` and `diagnostics` beside the file that variable names. Games are looked for there in `roms`, `mm7`, `mm9` and `mm10`, and when one of these is empty, in the folder of that name beside the AppImage.
 
 ## Launcher selections and online sessions
 

@@ -17,7 +17,7 @@ enum { K_BLOCK = 0 };
 
 static int fire(int k)
 {
-    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k, 1) || !wpn_can_shoot() || wpn_count(k, K_BLOCK)) return 0;
+    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k) || !wpn_can_shoot() || wpn_count(k, K_BLOCK)) return 0;
     int x, y, right = wpn_player_right();
     wpn_player_pos(&x, &y);
     int s = wpn_spawn(k, K_BLOCK, x + (right ? 16 : -15), y - 1, right, 0, wpn_hitbox(16, 16), 1, 3);

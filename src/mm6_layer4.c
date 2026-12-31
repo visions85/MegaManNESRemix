@@ -61,6 +61,13 @@ static LayerS S3;
  * frame_end wrote (s_on: written) */
 typedef struct { uint8_t on, x; uint8_t s_on, s_off, s_x; } LayerT;
 static LayerT S4;
+/* [N] the layer's nametable over the pause menu (own savestate record "mm6.layer4n"). The menu clears both nametables and MM6
+ * draws only the stage's again: a layer its owner draws once (screen -1: the Cossack Catcher, Wily Machine 4 without its front, the
+ * Metall Daddy) was gone after it (issue 127). Kept when the layer goes off: st 1 for the few frames till the menu has the screen
+ * (left: these frames), 2 while it has; put back when it closes, before the owner's next frame. */
+typedef struct { uint8_t st, k, left, nt[0x400]; } LayerN;
+static LayerN S5;
+#define KEEP_FRAMES 60
 
 void mm6x4_layer(int k, const Mm6x4Layer *l)
 {
@@ -234,6 +241,25 @@ static void top_x(int on)
         S4.s_on = 0;
     }
 }
+static void keep_nt(void)
+{
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    if (S.screen >= 0 || !ci || len < 0x800) return;              /* (draw() makes a screen's own again) */
+    S5.st = 1; S5.k = S.k; S5.left = KEEP_FRAMES;
+    memcpy(S5.nt, ci + 0x400, sizeof S5.nt);
+}
+static void kept_nt(int k)
+{
+    if (!S5.st) return;
+    const int menu = mm6_crossover_menu();
+    if (S5.k != k || (S5.st == 1 && !menu && (S.asked || !--S5.left))) { S5.st = 0; return; }   /* (no menu: it only went off) */
+    if (menu) { S5.st = 2; return; }
+    if (S5.st != 2) return;
+    cyc_mod_ciram_upload(0x400u, S5.nt, sizeof S5.nt);
+    S5.st = 0;
+}
+void mm6x4_layer_forget(void) { S5.st = 0; }
 static void release(void)
 {
     top_x(0);
@@ -241,6 +267,7 @@ static void release(void)
     if (R(0xF8) == 2 && S.s_top) W(0xF8, 0);
     if (R(0x069C) == S.s_y) W(0x069C, 0);
     if (R(0x0677) == S.s_irq) { W(0xF4, 0); W(0x0677, 0); W(0x0672, 0); }
+    keep_nt();
     S.shown = 0;
     S3.s_n = 0; S3.cur_on = 0;
 }
@@ -249,6 +276,7 @@ void mm6x4_layer_frame(int k)
 {
     if (cyc_mod_isolated()) return;
     if (getenv("MM6_LAYER_TRACE")) check_lines();
+    kept_nt(k);
     /* [R] frame_end comes every video frame: in a lag frame (MM6's logic still running, its
      * NMI takes the short path) nobody has asked yet, so the last request is kept once */
     int asked = S.asked ? S.ask_k == k : S.shown && S.k == k && !S2.miss;
@@ -434,6 +462,21 @@ static int ss_set(const uint8_t *in, int len)
     if (len) memcpy(&S, in, sizeof S); else memset(&S, 0, sizeof S);
     return 1;
 }
+/* [N] (nothing while no menu is near: a state without the record is one without a kept layer) */
+static int ss5_get(uint8_t *out, int cap)
+{
+    if (!S5.st) return 0;
+    if (cap < (int)sizeof S5) return -1;
+    memcpy(out, &S5, sizeof S5);
+    return (int)sizeof S5;
+}
+static int ss5_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof S5 && in[0] <= 2); }
+static int ss5_set(const uint8_t *in, int len)
+{
+    if (!ss5_valid(in, len)) return 0;
+    if (len) memcpy(&S5, in, sizeof S5); else memset(&S5, 0, sizeof S5);
+    return 1;
+}
 /* [R] */
 static int ss2_get(uint8_t *out, int cap)
 {
@@ -491,6 +534,8 @@ void mm6x4_layer_register(void)
     nes_mod_register_savestate_validator("mm6.layer4s", ss3_valid);
     nes_mod_register_savestate_hook("mm6.layer4t", ss4_get, ss4_set);
     nes_mod_register_savestate_validator("mm6.layer4t", ss4_valid);
+    nes_mod_register_savestate_hook("mm6.layer4n", ss5_get, ss5_set);
+    nes_mod_register_savestate_validator("mm6.layer4n", ss5_valid);
     static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback fn; } k_hooks[] = {
         {"mm6.x4.layer-probe", 0xDA11, on_probe}, {"mm6.x4.layer-sound", 0xC0A9, on_sound},
         {"mm6.x4.layer-irq", 0xC104, on_irq}, {"mm6.x4.layer-v", 0xC1EF, on_v}};

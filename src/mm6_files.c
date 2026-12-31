@@ -40,7 +40,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-extern char *SDL_GetBasePath(void);                  /* (mm6_macos.c: the Mac app's own folder) */
+extern char *SDL_GetBasePath(void);                  /* (mm6_macos.c: the Mac app's and the AppImage's own folder) */
 extern void SDL_free(void *);
 #endif
 

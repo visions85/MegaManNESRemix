@@ -187,6 +187,9 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$C/Resources/AppIcon.icns"
 
+# "Update now" works in an app that came from a disk image, not in one that was built here (src/mm6_selfupdate.c).
+[ "$DMG" = 1 ] && echo "release $VERSION" > "$C/Resources/program-files.txt"
+
 # ---- sign (ad hoc: libraries first, then the bundle) ----------------------------------
 for f in "$FW"/*.dylib "$C/MacOS/$EXE" "$APP"; do codesign --force --sign - "$f" 2>/dev/null; done
 codesign --verify --deep --strict "$APP"

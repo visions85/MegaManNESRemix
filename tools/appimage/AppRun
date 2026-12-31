@@ -1,0 +1,40 @@
+#!/bin/sh
+# Starts the game inside the AppImage; build.sh puts this file there and fills in the version.
+#
+# An AppImage is read-only and gets moved around. So the game's folder is one of the player's, ~/.local/share/mega-man-nes-remix (or below
+# XDG_DATA_HOME): saves, settings, mods and bug reports, beside a copy of the release's data files. Nothing is ever deleted there.
+here="$(dirname "$(readlink -f "$0")")"
+exe="$here/usr/bin/MegaManNESRemix"; data="$here/usr/share/mega-man-nes-remix"
+
+# FreeType and HarfBuzz are the system's own, as other libraries in the program may need them too. Ours are for a system without them. With
+# MM6_UPDATE_TRY the program only says whether it starts (src/mm6_selfupdate.c); the launcher keeps our libraries from curl and the file window.
+if ! MM6_UPDATE_TRY=@VERSION@ "$exe" 2>/dev/null; then
+    export RECOMP_HOST_LD_LIBRARY_PATH="$LD_LIBRARY_PATH"
+    export LD_LIBRARY_PATH="$here/usr/lib/spare${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+[ -n "$MM6_UPDATE_TRY" ] && exec "$exe"      # an older version asks before it updates to this one: nothing of the player's is touched
+
+home="${XDG_DATA_HOME:-$HOME/.local/share}/mega-man-nes-remix"
+mkdir -p "$home/roms" "$home/mm7" "$home/mm9" "$home/mm10" "$home/mods" || exit 1
+list=appimage-files.txt                      # (not program-files.txt: with that the updater would take the folder for an unpacked release)
+same() { [ "$(cat "$data/$list")" = "$(cat "$home/$list" 2>/dev/null)" ]; }
+same || (
+    flock 9 2>/dev/null; same && exit 0      # two starts at once (an impatient double-click): the second one waits for the first one's copy
+    for part in "$data"/*/; do cp -R "${part%/}" "$home/" || exit 1; done
+    cp "$data/$list" "$home/$list"           # last: a copy that was cut off is made again
+) 9> "$home/.appimage-lock" || exit 1
+
+# The file the player sees, for "Update now". Unpacked with --appimage-extract there is none, and APPIMAGE may be another program's.
+unset MM6_APPIMAGE
+if [ -n "$APPIMAGE" ] && [ "$(readlink -f "$APPDIR")" = "$here" ]; then
+    export MM6_APPIMAGE="$APPIMAGE"
+    beside="$(dirname "$APPIMAGE")"          # games in folders beside it, as with the other Linux download
+    for name in roms mm7 mm9 mm10; do
+        option="--$name-dir"; [ $name = roms ] && option=--mm-rom-dir
+        [ -d "$beside/$name" ] && [ -z "$(ls -A "$home/$name")" ] && set -- "$option" "$beside/$name" "$@"
+    done
+fi
+
+export MM6_BASE_DIR="$home"                  # src/mm6_macos.c
+export APPIMAGE="$home/MegaManNESRemix"      # the engine keeps config.ini, saves, mods and logs beside the file this names
+exec "$exe" "$@"

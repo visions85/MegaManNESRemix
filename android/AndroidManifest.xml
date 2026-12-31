@@ -9,8 +9,10 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /> <!-- "Update now": Android asks the player each time -->
     <application android:label="@string/app_name" android:icon="@mipmap/icon" android:theme="@style/Game" android:isGame="true"
-        android:appCategory="game" android:allowBackup="false" android:hardwareAccelerated="true" android:extractNativeLibs="true">
+        android:appCategory="game" android:allowBackup="false" android:hardwareAccelerated="true" android:extractNativeLibs="true"
+        android:networkSecurityConfig="@xml/network">
         <activity android:name=".GameActivity" android:exported="true" android:launchMode="singleTask" android:alwaysRetainTaskState="true"
             android:screenOrientation="sensorLandscape" android:resizeableActivity="false"
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|touchscreen">

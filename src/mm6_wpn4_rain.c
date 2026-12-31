@@ -1,5 +1,5 @@
 /* MM4's Rain Flush (weapon 24; mm4_weapons.json "Rain Flush", special AI
- * 3A:8BA3, rain drawer 3E:DF5F). A B press with 4 units left and no rain
+ * 3A:8BA3, rain drawer 3E:DF5F). A B press with energy left and no rain
  * going (MM4: $013A = 0) throws the capsule (cost 4), 16 px above Mega Man:
  * - RISE: sub $36 rises 2 px per frame through its anim; at anim 5 it bursts:
  * - BURST: sub $37 rises 8 px per frame until it leaves the top of the screen,
@@ -35,7 +35,7 @@ enum { K_CAPSULE = 0, K_BURST = 1 };
 
 static int fire(int k)
 {
-    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k, 4) || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
+    if (!(wpn_buttons_new() & 0x40) || !wpn4_can_pay(k) || !wpn_can_shoot() || wpn_count(k, -1)) return 0;
     int x, y, right = wpn_player_right();
     wpn_player_pos(&x, &y);
     if (y < 24) return 0;

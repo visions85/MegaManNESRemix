@@ -42,6 +42,8 @@ else
 @echo off
 rem Starts the game with the folders beside this file.
 cd /d "%~dp0"
+rem An update that was cut off (no power) may have left one of these in its folder. The game puts the rest right when it starts.
+for %%F in (MegaManNESRemix.exe SDL2.dll libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll) do if not exist "%%F" if exist "update\old\%%F" copy /y "update\old\%%F" "update\%%F" >nul && move "update\%%F" "%%F" >nul
 start "" "MegaManNESRemix.exe" --mm-rom-dir roms --mm7-dir mm7 --mm9-dir mm9 --mm10-dir mm10
 S
     } | sed 's/$/\r/' > "$T/Play.bat"
@@ -77,6 +79,9 @@ S
 BAD="$(find "$T" \( -iname '*.nes' -o -iname 'st??.bin' -o -iname '*.dol' -o -iname '*.brsar' -o -iname '*.wad' -o -iname '*.pttune' -o -iname 'rockman7fc*.zip' -o -iname '*.progress' -o -iname 'config.ini' \) -print)"
 [ -z "$BAD" ] || { echo "must not be shared: $BAD" >&2; exit 1; }
 if grep -rqaE "/home/[a-z]|/Users/[a-z]" "$T"; then echo "a path of this computer is inside:" >&2; grep -rlaE "/home/[a-z]|/Users/[a-z]" "$T" >&2; exit 1; fi
+# What belongs to the game, with its hash. "Update now" touches these files alone, and works only where this list is (src/mm6_selfupdate.c).
+(cd "$T" && find . -type f ! -path './roms/*' ! -path './mm7/*' ! -path './mm9/*' ! -path './mm10/*' -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum) > "$OUT/$NAME.list"
+mv "$OUT/$NAME.list" "$T/program-files.txt"
 cd "$OUT"
 if [ "$KIND" = linux ]; then tar --owner=0 --group=0 -czf "$NAME.tar.gz" "$NAME"; ls -la "$NAME.tar.gz"
 else rm -f "$NAME.zip"; python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1],'zip','.',sys.argv[1])" "$NAME"; ls -la "$NAME.zip"; fi

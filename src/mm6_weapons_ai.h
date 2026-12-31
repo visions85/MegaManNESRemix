@@ -263,8 +263,9 @@ static inline int wpn_hit_once(const Shot *o, uint8_t shot, uint16_t mask)
     return n;
 }
 static inline void wpn_mask_clear(uint16_t mask) { W(mask, 0); W(mask + 1, 0); }
-/* MM4 weapons fire only when their whole cost is left */
-static inline int wpn4_can_pay(int k, int cost) { return wpn_energy(k) >= cost; }
+/* MM4 weapons fire while anything is left on the bar, and the last shot empties it (3C:$8E95 "AND #$7F / BEQ", 3F:$FD75 stops at 0): a
+ * full bar is 7 Rain Flushes, Bright Man's 28 hp (issue 127). MM6's bar counts one lower: 0 is one unit, negative is empty */
+static inline int wpn4_can_pay(int k) { return wpn_energy(k) >= 0; }
 /* world x within the screen (+- margin) */
 static inline int wpn_on_screen_x(int x, int margin) { int r = x - wpn_cam_x(); return r >= -margin && r < 256 + margin; }
 
