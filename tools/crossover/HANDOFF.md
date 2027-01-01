@@ -3181,3 +3181,4 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
   the net's recording, through the pause menu too; the doors of Bubble, Air and Crash Man, Wily 3 and 6, the alien's whole entrance.
   Not tried: widescreen, two players, a rematch in the rematch room, Endless, Windows, Mac, Android. The colours behind the doors follow MM2's code; MM2 itself was not run beside them.
 - Not looked at: MM6 keeps its list of things gone for good over a death, so an Anko beaten once stays away after one. Whether MM2 brings it back was not compared.
+- Merged into main 2027-01-01 (user: "Merge and push"), nothing else had come in since 0.99.16. Not released.
