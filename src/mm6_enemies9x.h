@@ -64,6 +64,7 @@ int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh);   /* 1 = a one
 void mm6_en9x_hurt(int slot);                       /* it hurts Mega Man now (what it does to him besides) */
 int mm6_en9x_no_hurt(unsigned type);                /* 1 = Mega Man touching it is no hit, shots do hit it */
 int mm6_en9x_lands(unsigned type);                         /* 1 = a solid he lands on by however little of its edge (MM9's moving blocks) */
+int mm6_en9x_over(unsigned type);                          /* 1 = a solid that floats over him and must not press him into the floor (MM10's rocket balls) */
 int mm6_en9x_side(unsigned type);
 int mm6_en9x_cell(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);   /* [MM7] what a cell shows now, 0: as the map (mm6_e7.h, .cell) */
 int mm6_en9x_lit(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);        /* [MM10] a block that is about to vanish shows its white picture now (mm6_e10_sheep.h) */

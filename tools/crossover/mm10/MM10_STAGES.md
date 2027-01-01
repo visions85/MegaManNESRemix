@@ -72,7 +72,8 @@ Motions (`motions.py`): u16 offsets, then (frame, ticks) pairs ending 00fe (loop
 ### HP and damage
 
 HP is argument r5 of $80093BB8 in an object's init. An ordinary enemy loses twice the shot's power (every weapon but id 14, which counts
-once), the buster's power being 1, so HP here = MM10's / 2: springer 1, axe 3, propeller gunner 1, spider 2, cannon 6, fort 12, its windows
+once), the buster's power being 1, so HP here = MM10's / 2: springer 1 (only ice and
+explosives get through its shell, everything else bounces and sets it springing: `shell10`, `mm6_blade10x.h`), axe 3, propeller gunner 1, spider 2, cannon 6, fort 12, its windows
 7, shell 1. By touch 3 (springer, axe, gunner, spider, cannon, fort shells). Checked in play: the cannon falls to 6 plain shots, the gunner to 1, the axe loses 1 of 3 a shot.
 
 ### The Commando Bomb's blocks

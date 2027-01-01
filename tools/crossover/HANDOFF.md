@@ -3099,3 +3099,19 @@ User: "Let's look into widening castle boss rooms where needed, as with the robo
 - Checked: 28 castle rooms and all 49 Robot Master rooms against the builds before (only the meant rooms differ), 4:3 the same in 28 of 28, every picture of the seven bosses at the edge, the way into Gamma's room, a Windows compile. Not tried: two players, 21:9 and 32:9 for the bosses past the edge.
 - Tools in `~/play910/sides`: `castle.py BUILD TAG NAME..` (`FROM=`, `UNTIL=`, `EVERY=`), `film.py` (as `try.py`, but only into new folders), `filmr.py` (RIGHT held), `castles/edge.py` and `move.py` (does the part beside jump, does it move with the rest), `castles/pick.py` (a sheet). `castles/names.txt` has the rooms.
 - **Left: 23 castle boss rooms with a wall** at the right, for which the user wants two or three versions each.
+
+## Nine F9 reports from Strike Man's stage (2027-01-01, branch `crossover/f9-strike`)
+One player, 426 x 240, v0.99.14; each fault seen in the player's own recording first. User: "Strike Man reports".
+
+- `061321` **Garbled walls beside the boss way's shutter:** a switch cell in row 15 (below the picture) was drawn as well, into the colours behind the nametable's 15 rows. `mm6_crossover.c` leaves row 15 out, in every game.
+- `061321` **The springer died of the buster:** MM10's mask for it ($FFFFFE9F) lets through Chill Spike and Commando Bomb's blast only. Everything else bounces and sets it springing. By the same rule the other games' ice and explosives get through (`shell10`).
+- `061438` **The goal's ball went through the fists:** they are walls for it now (`fist_at`).
+- `061550` **Enemies late in a wide picture:** they came in at the sides only from the same "sprite room", and MM10's are often one page long. MM9's, MM10's and MM7's tiles are loaded as they are needed and the picture has each enemy's own colours, so their next room counts too (`mm6_enemies_side`). MM1 to MM6 as before: their rooms share tiles.
+- `061612` **The springer stood 2 px too low:** in MM10 its lowest row is Mega Man's. Other MM10 floor enemies were not reported and stay (the resting rocket balls are 2 px low by the same measure).
+- `061700` **Rocket balls bounced off his head without hurting him:** they rose before MM6's smaller box had counted the touch. Now only after the hit, or while he blinks. A ball over him could also press him 2 px into the floor; not any more (`mm6_en9x_over`).
+- `061743` **Lockers stayed empty after a death:** closed again at a start, as MM10 loads its map again.
+- `061932` **Ball stand cut off at the left edge:** the NES hides the left 8 px of its sprites; the wide picture no longer does.
+- `062016` **Garbled READY:** a small screw or balloon in view borrowed the five tiles READY's letters are in. Small items show once he is there.
+- `062158` **He trembled between two balls:** MM6 measures every object he touches from where he was before the first one moved him, so the second lifted him again. `on_platform` measures the next one from where he is, in all added stages.
+- Checked: each recording in the build before and after; random play in the ball room (pressed into the floor once in 8,684 pictures before, never after), at the goal (4 balls through a fist before, 0 after); the springer against the buster, Metal Blade, Crash Bomber, Drill Bomb, Blizzard Attack and Chill Spike; recordings from Turbo Man, Spring Man, Splash Woman and MM10's Wily 1 in a wide picture.
+- Not tried: two players, a Commando Bomb that hits the springer (the same list as the other explosives), Windows, Mac, Android.

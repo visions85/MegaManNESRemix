@@ -14,6 +14,7 @@ the stage's list of objects, so `k_mini10` places them.
 - Shutters: `shutter10` cells are switch cells (`M9_SW_SHUT`), opened and closed by `mini_gate`. They open when Mega Man is near and shut behind him.
 - `M10_SW_EXIT` cells are what a beaten mini-boss opens (`mini_cells10`): the floor (Strike 5, Sheep 12) or the right wall (Strike 16). Solar
   Man's birds open the shutter on the right.
+- The goalkeeper's ball asks for solid objects with the walls ($8005D7E8, $8005DAC4) and the floor ($8005D208): it bounces off a fist (`fist_at`, `mm6_e10_mini.h`).
 - `M10_SW_GOAL` is the goal's crossbar, closing over the gap two cells at a time.
 - Equal cells share one id (`convert_stage`), and closing a cell gives it its palette back (`mm6_crossover_unswitch`, MM10's stages only).
 - A restart loads the room afresh, as in MM10.
