@@ -8,7 +8,7 @@
  *   E  the whole army before MM3's skull castle
  *   F  MM2's rooftop, Mega Man, and MM6's title moon where the title has it; he beams up, white, the NES REMIX title
  *
- * MM9's and MM10's masters join in where their files are, and with MM10's downloads its special stages' three bosses, on a card of
+ * MM7's, MM9's and MM10's masters join in where their files are, and with MM10's downloads its special stages' three bosses, on a card of
  * their own. Everything on screen is a function of the tick t alone,
  * painted straight into the compositor's picture (the whole width: stars and rows go on past MM6's 256 pixels), with
  * the players' own ROMs' graphics (mm6_intro.c, mm6_scene3.c, mm6_title2.c, mm6_scene9.c, mm6_remix_data.h) in NES
@@ -22,8 +22,10 @@
 #include "mm6_crossover5.h"
 #include "mm6_enemies9x.h"
 #include "mm6_intro.h"
+#include "mm6_intro7.h"
 #include "mm6_music.h"
 #include "mm6_music10.h"
+#include "mm6_music7.h"
 #include "mm6_music9.h"
 #include "mm6_scene3.h"
 #include "mm6_scene9_int.h"
@@ -51,7 +53,7 @@ static struct { uint8_t version, on, prev, pad; uint16_t t, idle; } S;   /* prev
 enum { SS_VERSION = 1, IDLE = 1330 };                                    /* (MM6 plays its own intro again after about as long) */
 
 /* ---- the cast -------------------------------------------------------------------------------------------------- */
-enum { CARDS = 9, MOST = 11, THREE = 8 };                               /* THREE: MM10's masters 8-10, Enker, Punk and Ballade */
+enum { CARDS = 10, MOST = 11, THREE = 8 };                               /* THREE: MM10's masters 8-10, Enker, Punk and Ballade */
 typedef struct { uint8_t game, count, dark, mid, light; const char *title, *line; const char *name[8]; uint8_t from; } Game;   /* from: his first master */
 static const Game k_game[CARDS] = {
     {1, 6, 0x01, 0x11, 0x21, "MEGA MAN", "LIGHT'S FIRST SIX", {"CUT", "ICE", "BOMB", "FIRE", "ELEC", "GUTS"}},
@@ -60,6 +62,7 @@ static const Game k_game[CARDS] = {
     {4, 8, 0x08, 0x18, 0x28, "MEGA MAN 4", "DR. COSSACK'S EIGHT", {"BRIGHT", "TOAD", "DRILL", "PHARAOH", "RING", "DUST", "DIVE", "SKULL"}},
     {5, 8, 0x04, 0x14, 0x24, "MEGA MAN 5", "THE EIGHT WHO FRAMED PROTO MAN", {"GRAVITY", "WAVE", "STONE", "GYRO", "STAR", "CHARGE", "NAPALM", "CRYSTAL"}},
     {6, 8, 0x06, 0x16, 0x26, "MEGA MAN 6", "MR. X'S TOURNAMENT EIGHT", {"BLIZZARD", "WIND", "PLANT", "FLAME", "YAMATO", "TOMAHAWK", "KNIGHT", "CENTAUR"}},
+    {7, 8, 0x07, 0x17, 0x27, "MEGA MAN 7", "THE JAILBREAK EIGHT", {"BURST", "SPRING", "FREEZE", "SLASH", "CLOUD", "JUNK", "TURBO", "SHADE"}},
     {9, 8, 0x0A, 0x1A, 0x2A, "MEGA MAN 9", "THE SCRAPYARD EIGHT", {"MAGMA", "HORNET", "GALAXY", "TORNADO", "JEWEL", "SPLASH", "PLUG", "CONCRETE"}},
     {10, 8, 0x03, 0x13, 0x23, "MEGA MAN 10", "THE ROBOENZA EIGHT", {"BLADE", "PUMP", "CHILL", "COMMANDO", "SHEEP", "STRIKE", "NITRO", "SOLAR"}},
     {10, 3, 0x0B, 0x1B, 0x2B, "MEGA MAN 10", "THE MEGA MAN KILLERS", {"ENKER", "PUNK", "BALLADE"}, THREE}};
@@ -69,15 +72,16 @@ static const uint8_t k_three[3][2] = {{0x63, 5}, {0x61, 5}, {0x64, 4}};   /* the
 static int first_of(int game) { return mm6x_game_first(game); }
 static unsigned set_of(int game, int i) { return game == 9 ? k_nine[i][0] : MM6_EN9X_SET10 | (i >= THREE ? k_three[i - THREE][0] : 0x4Cu + (unsigned)i); }
 static int pose_of(int game, int i) { return game == 9 ? k_nine[i][1] : i >= THREE ? k_three[i - THREE][1] : 3; }
-/* the cards there, in order; returns the count (6-9) */
+/* the cards there, in order; returns the count (6-10) */
 static int cast(const Game *out[CARDS])
 {
     int n = 0;
     for (int g = 0; g < CARDS; ++g) {
         const int from = k_game[g].from;
         uint32_t len;
-        if (k_game[g].game > 6 && (!mm6_en9x_part(0, set_of(k_game[g].game, from), &len) || !mm6_en9x_part(1, set_of(k_game[g].game, from), &len))) continue;
         int there = 1;
+        for (int i = 0; k_game[g].game == 7 && i < k_game[g].count; ++i) there &= mm6_intro7_ready(i);
+        if (k_game[g].game > 7 && (!mm6_en9x_part(0, set_of(k_game[g].game, from), &len) || !mm6_en9x_part(1, set_of(k_game[g].game, from), &len))) continue;
         for (int i = 0; from && i < k_game[g].count; ++i) there &= mm6_crossover_stage_ready(MM6X_SPEC10_FIRST + i) != 0;
         if (!there) continue;
         out[n++] = &k_game[g];
@@ -209,6 +213,9 @@ static void dot(int x, int y, uint32_t c) { put(s_dx + x, s_dy + y, shade(c)); }
 static int s_x0, s_x1, s_y1;                                         /* the measured picture */
 static void measure(int x, int y, uint32_t c) { (void)c; if (x < s_x0) s_x0 = x; if (x > s_x1) s_x1 = x; if (y > s_y1) s_y1 = y; }
 
+static void dot7(int x, int y, uint8_t c) { put(s_dx + x, s_dy + y, nes(SOLID >= 0 ? (uint8_t)SOLID : c)); }   /* MM7's: NES colours */
+static void measure7(int x, int y, uint8_t c) { measure(x, y, c); }
+
 static int pose_parts(int game, int i, int tick, Mm6PosePart out[64], uint8_t pal[4][4]) { return mm6_intro_pose(first_of(game) + i, tick, out, pal); }
 /* the line under a master's feet, and his middle, from his pose's origin: measured once (the ROMs do not change) */
 static const int8_t *foot(int game, int i)
@@ -230,7 +237,8 @@ static const int8_t *foot(int game, int i)
             const uint8_t *q = rom_of(6) + p->tile - 16;
             for (int b = 0; b < 64; ++b) if ((q[b >> 3] | q[8 + (b >> 3)]) >> (7 - (b & 7)) & 1) measure(0, p->y + (p->flags & 0x80 ? 7 - (b >> 3) : b >> 3), 0);
         }
-    } else mm6_s9_sprite_dots(set_of(game, i), pose_of(game, i), 0, measure);
+    } else if (game == 7) mm6_intro7_pose(i, 0, measure7);
+    else mm6_s9_sprite_dots(set_of(game, i), pose_of(game, i), 0, measure);
     if (s_y1 == -999) return f;
     f[0] = (int8_t)((s_x0 + s_x1 + 1) / 2);
     f[1] = (int8_t)(s_y1 + 1);
@@ -248,6 +256,7 @@ static void master(int game, int i, int tick, int x, int y)
         uint8_t pal[4][4];
         for (int n = pose_parts(game, i, tick, p, pal) - 1; n >= 0; --n) tile(p[n].tile, x + p[n].x, y + p[n].y, p[n].flags, pal[p[n].flags & 3], 0);
     } else if (game == 6) figure(R6_BLIZZARD + i, tick, x, y, 0);
+    else if (game == 7) { s_dx = x; s_dy = y; mm6_intro7_pose(i, tick, dot7); }
     else { s_dx = x; s_dy = y; mm6_s9_sprite_dots(set_of(game, i), pose_of(game, i), tick, dot); }
 }
 
@@ -332,11 +341,11 @@ static void scene_b(int u)
 }
 
 /* ---- C: the hall ----------------------------------------------------------------------------------------------------- */
-static int hit_of(const Game *g, int r) { return r - (g->from != 0); }   /* the hit that lights row r: the three come with their game's eight */
+static int hit_of(const Game *g, int r) { r -= g->from != 0; return r < 7 ? r : 7; }   /* the hit that lights row r: the three come with their game's eight; nine games, eight hits: the last is for two */
 static void scene_c(int t)
 {
     const Game *g[CARDS];
-    const int n = cast(g), v = t - T_C, dy = n > 8 ? 20 : n > 6 ? 23 : 29, back = 232 - dy * (n - 1), rise = (int)(56 * (1 - ease(v, 200)));
+    const int n = cast(g), v = t - T_C, dy = n > 9 ? 18 : n > 8 ? 20 : n > 6 ? 23 : 29, back = 232 - dy * (n - 1), rise = (int)(56 * (1 - ease(v, 200)));
     int s = (OW - 24) / 8, all = 0;
     if (s > 46) s = 46;
     LV = v < 24 ? 4 - v / 6 : t >= T_D - 12 ? -((t - T_D + 12) / 3 + 1) : 0;
@@ -514,6 +523,7 @@ static void mm6_sound(uint8_t id) { cyc_mod_poke(0x00DC, id); }
 static void beam_in(int game)
 {
     if (game == 6) mm6_sound(0x37);
+    else if (game == 7) (void)mm6_music7_sfx(SE7_teleportin);
     else if (game == 9) (void)mm6_music9_sfx(SE9_BEAM_IN);
     else if (game == 10) (void)mm6_music10_sfx(SE10_APPEAR);
     else (void)mm6_music_fx(game, k_beam[game]);
@@ -532,7 +542,7 @@ static void sounds(int t)
     if (t >= T_C && t < T_D) {
         const Game *g[CARDS];
         const int n = cast(g);
-        for (int i = 0; i < n; ++i) if (!g[i]->from && t == SONG + k_hit[i]) beam_in(g[i]->game);
+        for (int i = 0; i < n; ++i) if (!g[i]->from && t == SONG + k_hit[hit_of(g[i], i)]) beam_in(g[i]->game);
     }
     if (t == t_f() + F_UP) (void)mm6_music_fx(2, 0x3A);
     if (t == t_end()) mm6_sound(0x19);                               /* MM6's title song (it ends MM3's) */

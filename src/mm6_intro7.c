@@ -168,6 +168,23 @@ int mm6_intro7_boss(int stage, int t, int first, uint8_t (*oam)[4], uint8_t (*pa
     }
     return n;
 }
+int mm6_intro7_pose(int stage, int tick, void (*dot)(int x, int y, uint8_t color))
+{
+    int w, h, step = 0;
+    if (stage < 0 || stage >= BOSSES) return 0;
+    const uint8_t *f = mm6_rm7_sheet(k_boss[stage].sheet, &w, &h);
+    if (!f) return 0;
+    if (tick > 0) for (step = 1; step + 1 < k_boss[stage].n && tick >= k_boss[stage].ticks[step]; ++step) tick -= k_boss[stage].ticks[step];   /* (the first: his walk in) */
+    Boss7 b = {.w = k_boss[stage].w, .h = k_boss[stage].h, .stride = w, .turn = 1};
+    const int pic = k_boss[stage].frame[step], across = w / b.w;
+    if (!across || (pic / across + 1) * b.h > h) return 0;
+    b.f = f + pic / across * b.h * w + pic % across * b.w;
+    for (int y = 0; y < b.h; ++y) for (int x = 0; x < b.w; ++x) {
+        const int c = boss_colour(stage, &b, x, y);
+        if (c >= 0) dot(x, y, (uint8_t)c);
+    }
+    return 1;
+}
 int mm6_intro7_beside(int stage, int t, int x, int y)
 {
     static uint8_t side[5][240][256];                       /* from -512, -256, 256, 512 and 0 on */

@@ -108,7 +108,7 @@
 {"...I SWITCH THEM ALL ON!", "・・・全ロボット、スイッチ オンじゃ！"},
 {"LIGHT'S FIRST SIX", "ライトはかせの 6人"}, {"WILY'S OWN EIGHT", "ワイリーが 作った 8人"}, {"THE EIGHT FROM THE MINES", "さいくつ わくせいの 8人"},
 {"DR. COSSACK'S EIGHT", "DR.コサックの 8人"}, {"THE EIGHT WHO FRAMED PROTO MAN", "ブルースに つみを きせた 8人"}, {"MR. X'S TOURNAMENT EIGHT", "ミスターXの トーナメントの 8人"},
-{"THE SCRAPYARD EIGHT", "スクラップ行きの 8人"}, {"THE ROBOENZA EIGHT", "ロボットエンザの 8人"}, {"THE MEGA MAN KILLERS", "ロックマンキラーズ"},
+{"THE JAILBREAK EIGHT", "だつごく さくせんの 8人"}, {"THE SCRAPYARD EIGHT", "スクラップ行きの 8人"}, {"THE ROBOENZA EIGHT", "ロボットエンザの 8人"}, {"THE MEGA MAN KILLERS", "ロックマンキラーズ"},
 {"%d ROBOT MASTERS.", "%d人の ボスロボット。"}, {"ONE ARMY.", "一つの ぐんだん。"}, {"AND ONE BLUE ROBOT.", "そして あおい ロボットが 一人。"},
 /* ---- the stage select's pages (mm6_select.c, mm6_sellook*.c) ---- */
 {"SPECIAL", "スペシャル"}, {"MEGALOPOLIS", "メガロポリス"}, {"DR.WILY", "DR.ワイリー"}, {"DR.COSSACK", "DR.コサック"}, {"CASTLE", "キャッスル"}, {"CLEAR", "クリア"},

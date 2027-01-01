@@ -1,8 +1,8 @@
 # [INTRO] The remix's own intro (built 2026-12-23)
 
 Plays before the NES REMIX title in place of MM6's "IN THE YEAR 20XX AD" tournament story. `src/mm6_remix.c`, hosted by
-`src/mm6_title.c`. About 54 s with MM9, MM10 and its downloads (65 Robot Masters), 52 s without the
-downloads (62), 49 s with the six NES games (46).
+`src/mm6_title.c`. About 55 s with MM7, MM9, MM10 and its downloads (73 Robot Masters); each game that is missing takes 1.5 s
+and its masters off; 49 s with the six NES games (46).
 
 ## When it plays (user, 2026-12-23: "play it on the first boot, make it random after that")
 
@@ -18,9 +18,9 @@ downloads (62), 49 s with the six NES games (46).
 |---|---|---|
 | A | 0 | Stars. "TIME AND TIME AGAIN, DR. WILY BUILT A ROBOT ARMY." / "AND TIME AND TIME AGAIN, MEGA MAN TOOK IT APART.": the saucers of MM1, MM3, MM4 and MM5 flee, smoking, each with its own game's explosion |
 | B | 822 | Dr. Wily in MM4's saucer: "EIGHT ROBOTS AT A TIME... / WHY IS IT ALWAYS EIGHT? / THIS TIME... / ...I SWITCH THEM ALL ON!" |
-| C | 1446 | A dark hall, one row a game: shapes, then eyes, then each of the music's eight hits lights a row with its game's beam-in (Enker, Punk and Ballade, in front, come with MM10's) |
-| D | 1825 | Roll call, one bar (88 ticks) a card, a card a game: names, their own intro poses, a line on who they were. A ninth card for MM10's special stages: "THE MEGA MAN KILLERS" (user, 2026-12-25) |
-| E | D + 88 a card | Everyone before MM3's skull castle, Wily above. "65 ROBOT MASTERS. ONE ARMY." (counted, not written) |
+| C | 1446 | A dark hall, one row a game: shapes, then eyes, then each of the music's eight hits lights a row with its game's beam-in (Enker, Punk and Ballade, in front, come with MM10's; with MM7 there are nine games: MM9 and MM10 share the last hit) |
+| D | 1825 | Roll call, one bar (88 ticks) a card, a card a game: names, their own intro poses, a line on who they were. A ninth card for MM10's special stages: "THE MEGA MAN KILLERS" (user, 2026-12-25). MM7's, between MM6's and MM9's: "THE JAILBREAK EIGHT" (user, 2027-01-01) |
+| E | D + 88 a card | Everyone before MM3's skull castle, Wily above. "73 ROBOT MASTERS. ONE ARMY." (counted, not written) |
 | F | E + 352 | MM2's rooftop: "AND ONE BLUE ROBOT." He beams up, white, and the title: the moon is already where MM6's title has it |
 
 The words are plain strings in `mm6_remix.c` (`line(...)`, `k_say`, `k_game`). Letters: A-Z 0-9 . - ? ! ' : , and 32 a line.
@@ -41,7 +41,8 @@ The end asks for MM6's title song (`$DC` = `$19`), which ends MM3's.
   save slots or PLAYER SELECT are open). SAVE AND QUIT: the title, no intro.
 - The picture is a function of the tick alone, painted by the compositor (overlay bit 32) at the picture's full width.
   Colours are NES colours, fades step their rows (`LV`); MM9 / MM10 sprites keep their own palettes.
-- Figures: MM1-MM5 `mm6_intro_pose`, MM9 / MM10 `mm6_s9_sprite_dots`, MM6's eight and the saucers
+- Figures: MM1-MM5 `mm6_intro_pose`, MM7 `mm6_intro7_pose` (his pictures and timing from Rockman 7 FC's own boss screen, without
+  the walk in; NES colours, so they fade like the others), MM9 / MM10 `mm6_s9_sprite_dots`, MM6's eight and the saucers
   `src/mm6_remix_data.h` (`gen_remix_intro.py` + `remix_figures.json`: offsets, positions and colour numbers only),
   the castle `mm6_scene3_castle_screen`, the rooftop `mm6_title2_roof` / `mm6_title2_megaman`.
 - State: savestate record `mm6.remix`; `mm6.title`'s third byte says the remix's intro is on.
@@ -60,6 +61,9 @@ launches (games 9 1 2 4 5 9), an existing settings file kept, START skipping. No
 
 The ninth card (2026-12-25): 4:3, 16:9 and 32:9; without the downloads, and with the six NES games alone, every ninth picture from the hall to the
 title identical to the build before; the theme plays on at full level past the longer intro's end.
+
+MM7's card (2027-01-01): 4:3 and 16:9, from the hall to the title; Rockman's names, Japanese and both kinds of Spanish; without MM7's files
+all 2,200 pictures from the hall to the title are identical to the build before.
 
 ## Fixed on the way
 
