@@ -81,7 +81,8 @@ enum { KEPT = 16, LONGEST = 240 };
 static char *place(void) { static char k[KEPT][LONGEST]; static int at; at = (at + 1) % KEPT; return k[at]; }
 static const struct { const char *en, *rock; } k_name[] = {     /* longer ones first; whole words only */
     {"PROTO MAN'S", "BLUES'"}, {"T.ITEM", "G.ITEM"}, {"T.RESCUE", "G.RESCUE"},
-    {"THUNDER BOLT", "THUNDER STRIKE"}, {"T.BOLT", "T.STRIKE"}, {"SCORCH WHEEL", "BURNING WHEEL"}, {"S.WHEEL", "B.WHEEL"}, {"NOISE CRUSH", "CRUSH NOISE"}, {"N.CRUSH", "C.NOISE"},   /* (Rockman 7) */
+    {"THUNDER BOLT", "THUNDER STRIKE"}, {"T.BOLT", "T.STRIKE"}, {"SCORCH WHEEL", "BURNING WHEEL"}, {"S.WHEEL", "B.WHEEL"}, {"NOISE CRUSH", "CRASH NOISE"}, {"N.CRUSH", "C.NOISE"},   /* (Rockman 7) */
+    {"CRASH BOMBER", "CRASH BOMB"}, {"TOP SPIN", "TAP SPIN"}, {"BREAK MAN", "BREAKMAN"},                       /* (as issue 76 lists them) */
     {"MEGA BUSTER", "ROCK BUSTER"}, {"M.BUSTER", "R.BUSTER"}, {"MEGA MAN", "ROCKMAN"}, {"MEGAMAN", "ROCKMAN"},
     {"PROTO MAN", "BLUES"}, {"PROTOMAN", "BLUES"}, {"BASS", "FORTE"}, {"TREBLE", "GOSPEL"},
     {"DR. LIGHT", "DR. RIGHT"}, {"DR.LIGHT", "DR.RIGHT"}, {"LIGHT'S", "RIGHT'S"},
@@ -122,6 +123,7 @@ static const char *own_names(const char *ja)
     static const struct { const char *rock, *mega; } k[] = {
         {"ロックマン", "メガマン"}, {"ロックバスター", "メガバスター"}, {"ブルース", "プロトマン"}, {"フォルテ", "ベース"}, {"ゴスペル", "トレブル"},
         {"サンダーストライク", "サンダーボルト"}, {"バーニングホイール", "スコーチホイール"}, {"クラッシュノイズ", "ノイズクラッシュ"}, {"RM", "MM"},
+        {"クラッシュボム", "クラッシュボマー"}, {"タップ", "トップ"}, {"Tストライク", "サンダーボルト"}, {"Bホイール", "Sホイール"}, {"Gアイテム", "Tアイテム"}, {"Gレスキュー", "Tレスキュー"},   /* (8 letters at most: the pause menu) */
     };
     if (mm6_lang_rockman()) return ja;
     char *out = NULL;

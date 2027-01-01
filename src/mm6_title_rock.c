@@ -38,11 +38,13 @@ int mm6_rock_on(void) { return mm6_lang_rockman(); }
 
 /* ---- words ---- */
 static int mm6_rock_line(int x, int y) { return x < 0 || y < 0 || x >= FAMI_W || y >= FAMI_H ? 0 : k_fami[y][x / 4] >> (x % 4 * 2) & 3; }
-static int mm6_rock_subtitle(int game, uint8_t dots[8][256])
+/* The subtitle in English, as issue 76 gives it. up: the line above it, for the two that are too long for one (0: this game has none) */
+enum { SUB_LINE = 9 };
+static int mm6_rock_subtitle(int game, int up, uint8_t dots[8][256])
 {
-    static const struct { int game; const char *s; } k_sub[] = {
-        {2, "THE MYSTERY OF DR. WILY"}, {3, "THE END OF DR. WILY!?"}, {4, "A NEW AMBITION!!"}, {5, "BLUES' TRAP!?"},
-        {6, "GREATEST BATTLE EVER!!"}, {7, "SHOWDOWN OF DESTINY!"}, {9, "AMBITION'S REVIVAL!!"}, {10, "THREAT FROM SPACE!!"}};
+    static const struct { int game; const char *s, *up; } k_sub[] = {
+        {2, "THE MYSTERY OF DR. WILY", ""}, {3, "THE END OF DR. WILY!?", ""}, {4, "A NEW AMBITION!!", ""}, {5, "BLUES' TRAP!?", ""},
+        {6, "BATTLE IN HISTORY!!", "THE GREATEST"}, {7, "FATEFUL SHOWDOWN!", ""}, {9, "REVIVAL OF AMBITION!!", ""}, {10, "OUTER SPACE!!", "THREAT FROM"}};
     static const char k_mark[] = ".- ?!  ':,";                /* Mega Man 6's letters, from $25 */
     size_t size = 0;
     const uint8_t *prg = cyc_mod_prg_data(&size);
@@ -51,7 +53,7 @@ static int mm6_rock_subtitle(int game, uint8_t dots[8][256])
     if (!prg || size < 0x21400u) return 0;
     for (size_t i = 0; i < sizeof k_sub / sizeof *k_sub; ++i) {
         if (k_sub[i].game != game) continue;
-        for (const char *s = k_sub[i].s; *s && x < 248; ++s, x += 8) {      /* a cell each: letters that come again are the same tiles */
+        for (const char *s = up ? k_sub[i].up : k_sub[i].s; *s && x < 248; ++s, x += 8) {      /* a cell each: letters that come again are the same tiles */
             const char *m = strchr(k_mark, *s);
             const uint8_t *g = prg + 0x21000u + (unsigned)(*s >= 'A' && *s <= 'Z' ? 0x0B + *s - 'A' : m ? 0x25 + (int)(m - k_mark) : 0) * 16u;
             if (*s == ' ') continue;
@@ -100,12 +102,12 @@ static int picture(int game, int line_x, int line_y, Pic out)
         while (e >= N_X && (third[y][e] == 0 || third[y][e] == 3)) --e;
         for (int x = N_X; x <= e; ++x) out[y][x] = third[y][x];
     }
-    if (!japanese) {
+    for (int up = 1; up >= 0 && !japanese; --up) {
         uint8_t s[8][256];
-        const int w = mm6_rock_subtitle(game, s);
+        const int w = mm6_rock_subtitle(game, up, s);
         for (int pass = 0; pass < 2; ++pass)                  /* over the wedge's tip, with a dark edge there */
             for (int y = 0; y < 8; ++y) for (int x = 0; x < w; ++x) {
-                uint8_t *at = &out[SUB_Y + y][SUB_RIGHT - w + x];
+                uint8_t *at = &out[SUB_Y - up * SUB_LINE + y][SUB_RIGHT - w + x];
                 if (!s[y][x]) continue;
                 if (pass) *at = 1; else for (int d = 0; d < 9; ++d) at[(d / 3 - 1) * 256 + d % 3 - 1] = 0;
             }
@@ -213,17 +215,16 @@ void mm6_rock_finish(int game, int dx, int line_dx, const uint16_t ink[4], uint1
     if (mm6_lang() != MM6_LANG_JAPANESE) {
         static uint8_t s[8][256];
         const uint16_t c[4] = {0, 0, 0, white};
-        const int w = mm6_rock_subtitle(game, s);
         if (k->left) for (int y = k->fill0; y < k->fill1; ++y) {   /* the Japanese one lay on the wedge */
             const int e = k->edge - (y - k->fill0) * k->slope / 2;
             if (e > k->left) mm6_s9_fill(k->left + (game == 10 ? y - 62 : 0) + dx, y - k->up, e + dx, y - k->up + 1, wedge);
             mm6_s9_black((e > k->left ? e : game == 10 ? 0 : k->left) + dx, y - k->up, 256 + (dx < 0 ? dx : 0), y - k->up + 1);
         }
-        for (int pass = 0; pass < 9; ++pass) for (int x = 0; x < w; x += 8) {
+        for (int up = 1; up >= 0; --up) for (int pass = 0, w = mm6_rock_subtitle(game, up, s); pass < 9; ++pass) for (int x = 0; x < w; x += 8) {
             const int d = (pass + 5) % 9;                    /* the dark edge first, the letters (d 4) last */
             uint8_t t[16];
             for (int y = 0; y < 8; ++y) { t[y] = 0; for (int u = 0; u < 8; ++u) t[y] |= (uint8_t)(s[y][x + u] << (7 - u)); t[8 + y] = d == 4 ? t[y] : 0; }
-            mm6_s9_nes_tile(t, k->right - w + x + d % 3 - 1 + dx, k->sub_y - k->up + d / 3 - 1, c);
+            mm6_s9_nes_tile(t, k->right - w + x + d % 3 - 1 + dx, k->sub_y - k->up - up * SUB_LINE + d / 3 - 1, c);
         }
     }
     for (int r = 0; r < 2; ++r) for (int x = 0; x < FAMI_W; x += 8) {

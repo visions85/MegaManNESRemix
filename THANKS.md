@@ -28,6 +28,7 @@ In the order they first wrote to us.
   Spark Man's, Ring Man's, Concrete Man's, Sheep Man's and Spring Man's stages.
 - **[XenoStar54](https://github.com/XenoStar54)** compared the stages closely with the originals and reported wrong enemy behavior,
   checkpoints, colors and graphics, most of all in the Mega Man 3 and 4 stages.
+- **[granfalloon](https://github.com/granfalloon)** suggested Rockman's names and titles, and wrote the list of them that the game follows.
 - **[JCollins2048](https://github.com/JCollins2048)** suggested L and R together for the Mega Buster and the floor in Fire Man's hole,
   reported controls that came back after they were cleared in the launcher, and compared Mega Man 1's stages closely with the
   original, most of all its castle.
