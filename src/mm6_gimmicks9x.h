@@ -1011,6 +1011,14 @@ void mm6_en9x_draw(int k, int room)
     if (warps(mm6x_x9_stage(k)) && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }
 /* [WIDE] may come into play in a wide picture's sides (side_kind, mm6_enemies.c): the enemies and platforms */
+int mm6_en9x_proof(int type, int child)
+{
+    switch (type) {
+    case T_ELE: case T_ELE_B: case T_SH_COFFIN7: case T_SH_PRESS7: case T_SP_PBLOCK7: return 1;   /* (the elephant: its ball, MM9's own mark) */
+    case T_SH_RAGGER7: return child;                          /* its blade */
+    default: return 0;
+    }
+}
 int mm6_en9x_side(unsigned type)
 {
     switch (type) {

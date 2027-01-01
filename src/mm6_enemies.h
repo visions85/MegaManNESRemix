@@ -63,5 +63,6 @@ int mm6_enemies_side(int type, int page);
 void mm6_enemies_pierce(int slot);            /* the shot it gets now goes through a shield it holds: the Laser Trident (mm6_enemies_ai.h en_pierce) */
 int mm6_enemies_guards(int slot);             /* an MM1 enemy that is closed now (a Met): shots clank off it */
 int mm6_enemies_shrugs(int slot);             /* a plain buster shot does nothing to it now: it guards, or is proof against one */
+int mm6_enemies_proof(int slot);              /* [MM9] it turns every shot away and never opens: nothing for a hornet */
 int mm6_enemies_drag(int slot);               /* [MM9] an ordinary enemy, which the Black Hole Bomb drags in */
 #endif
