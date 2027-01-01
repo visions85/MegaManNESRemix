@@ -1,10 +1,13 @@
-/* mm6_words.c - Japanese letters on the console's own screens (user, 2026-12-31: "fully japanese with japanese text throughout").
+/* mm6_words.c - the letters of other languages on the console's own screens (user, 2026-12-31: "fully japanese with japanese text throughout").
  *
  * The stage select, the shop, the titles .. have their letters among the 256 tiles of a screen, and no room for some eighty kana more.
  * So the nametable has a blank where one stands, and the letter is painted over the finished picture, as wide pictures are: in the
  * colour the cell's palette has at that moment (it fades with the screen), where the line's scrolling puts it. A cell is painted only
  * while its blank is in the nametable. What the game writes there itself takes the letter away (the $2007 hook); the remix's own
  * screens tell (mm6_words_put, _wipe). English never comes here, Rockman (EN) only where a game types MEGA MAN's names.
+ *
+ * Spanish needs it for its accents, and for all letters of a line that the game types in English (mm6_words_watch) or draws from a picture's
+ * tiles (_page, _say): these are Mega Man 9's then, so that one line has one kind of letters.
  *
  * State: savestate record "mm6.words", empty without such letters. */
 #include "mm6_options.h"
@@ -144,6 +147,7 @@ void mm6_words_line(int at, const char *s, int n, uint8_t blank, uint8_t (*font)
 {
     for (int i = 0, c, mark; i < n; ++i) {
         c = mm6_lang_next(&s, &mark);
+        if (c < 128) c = mm6_lang_wide(c, c <= ' ' || font((char)c) != blank);
         write((uint16_t)(0x2000 + at + i), c && c < 128 && c != ' ' ? font((char)c) : blank);
         if (c > 127) letter_like(at + i, (Mm6Letter)(c | mark << 16), blank, font('E')); else drop(at + i);
     }
@@ -152,7 +156,7 @@ void mm6_words_line(int at, const char *s, int n, uint8_t blank, uint8_t (*font)
 
 int mm6_words_page(const char *key, int at, int apart, int n, int middle, uint8_t blank, uint8_t like)
 {
-    if (mm6_lang() != MM6_LANG_JAPANESE) return 0;       /* (a key has a game's name in it: ROCKMAN changes that one too) */
+    if (mm6_lang() == MM6_LANG_ENGLISH) return 0;        /* (a key has a game's name in it: ROCKMAN changes that one too) */
     const char *s = mm6_tr(key);
     if (!strcmp(s, key)) return 0;
     for (int k = 0; k < CELLS; ++k) drop(k);             /* (the page before it) */
@@ -176,8 +180,8 @@ int mm6_words_page(const char *key, int at, int apart, int n, int middle, uint8_
 void mm6_words_watch(int at, const uint8_t *tiles, int n, uint8_t blank, const char *ja, int from)
 {
     Line l = {.at = (uint16_t)(at & (CELLS - 1)), .n = (uint8_t)(n > WIDTH ? WIDTH : n), .from = (int8_t)from, .blank = blank};
-    if (mm6_lang() != MM6_LANG_JAPANESE || !ja) return;
-    int c, mark, any = !*ja;                             /* (an empty one: the English goes) */
+    if (mm6_lang() == MM6_LANG_ENGLISH || !ja) return;
+    int c, mark, any = !*ja || mm6_lang_spanish();                           /* (an empty one: the English goes) */
     while (l.m < WIDTH && (c = mm6_lang_next(&ja, &mark)) != 0) { any |= c > 127; l.ja[l.m++] = (Mm6Letter)(c | mark << 16); }
     if (!any) return;
     memcpy(l.tile, tiles, l.n);
@@ -204,8 +208,8 @@ void mm6_words_watch_text(int at, const char *english, uint8_t blank, uint8_t (*
     uint8_t t[WIDTH];
     int n = 0;
     for (; english[n] && n < WIDTH; ++n) t[n] = english[n] == ' ' ? blank : font(english[n]);
-    if (mm6_lang() != MM6_LANG_JAPANESE) {
-        const char *names = ja ? english : mm6_names(english);
+    if (mm6_lang() == MM6_LANG_ENGLISH || (mm6_lang_spanish() && !strcmp(ja ? ja : mm6_tr(english), mm6_names(english)))) {
+        const char *names = ja && !mm6_lang_spanish() ? english : mm6_names(english);
         if (strcmp(names, english)) watch_names(at, t, n, blank, font, names);
         return;
     }
@@ -239,7 +243,7 @@ void mm6_words_say(int x, int y, const char *s, int n, int ink, int box)
     while (q->n < n && q->n < WIDTH && (c = mm6_lang_next(&s, &mark)) != 0) q->l[q->n++] = (Mm6Letter)(c | mark << 16);
     active();
 }
-static int ascii_glyph(char c, uint8_t g[8]) { return c == '!' ? mm6_lang_glyph(0xFF01, g) : mm6_options_glyph(c, g); }   /* (the menus' letters have no '!') */
+static int ascii_glyph(char c, uint8_t g[8]) { return mm6_lang_ascii(c, g) || (c == '!' ? mm6_lang_glyph(0xFF01, g) : mm6_options_glyph(c, g)); }   /* (the menus' letters have no '!') */
 static void paint_said(uint32_t *out, int width, int origin)
 {
     for (int i = 0; i < s_says; ++i) for (int k = 0; k < s_said[i].n; ++k) {
@@ -320,7 +324,8 @@ int mm6_words_ink_at(unsigned table, uint8_t letter, uint8_t blank)
 
 void mm6_words_names(uint8_t *nt, int first, int rows, const uint8_t letter[256], uint8_t blank, uint16_t *word, uint8_t *mark)
 {
-    if (mm6_lang() != MM6_LANG_JAPANESE) return;
+    const int kana = mm6_lang() == MM6_LANG_JAPANESE;
+    if (mm6_lang() == MM6_LANG_ENGLISH) return;
     for (int r = first; r < rows; ++r) for (int c = 0; c < 32; ++c) {
         char name[36];
         int n = 0;
@@ -329,9 +334,10 @@ void mm6_words_names(uint8_t *nt, int first, int rows, const uint8_t letter[256]
         if (n < 2) { c += n; continue; }
         const char *ja = mm6_robot(name);                             /* "CUT", "CUTMAN", then other words: "MAN", "WILY" */
         if (!(ja[0] & 0x80) && n > 4 && !strcmp(name + n - 3, "MAN")) { char whole[40]; snprintf(whole, sizeof whole, "%.*s MAN", n - 3, name); ja = mm6_tr(whole); }
-        if (!(ja[0] & 0x80)) ja = mm6_tr(name);
+        if (!(ja[0] & 0x80)) ja = mm6_tr_in("SELECT", name);           /* (Spanish: STAGE SELECT is ELIGE NIVEL) */
+        const int own = kana ? ja[0] & 0x80 : strcmp(ja, mm6_names(name)) != 0;
         const int len = mm6_lang_cells(ja, 0), man = !strcmp(name, "MAN") || !strcmp(name, "WOMAN");
-        if ((ja[0] & 0x80) && len <= n) {
+        if (own && len <= n) {
             const int from = man ? n - len : n > 4 && !strcmp(name + n - 3, "MAN") ? (n - len + 1) / 2 : 0;
             for (int i = 0; i < n; ++i) { nt[r * 32 + c + i] = blank; word[r * 32 + c + i] = 0; }
             for (int i = 0, m; i < len; ++i) { word[r * 32 + c + from + i] = (uint16_t)mm6_lang_next(&ja, &m); mark[r * 32 + c + from + i] = (uint8_t)m; }
@@ -343,7 +349,11 @@ void mm6_words_names(uint8_t *nt, int first, int rows, const uint8_t letter[256]
 int mm6_words_read(const char *s, Mm6Letter *to, int n, uint8_t (*font)(char))
 {
     int i = 0, c, mark;
-    for (; i < n && (c = mm6_lang_next(&s, &mark)) != 0; ++i) to[i] = c < 128 ? font((char)c) : (Mm6Letter)(c | mark << 16);
+    for (; i < n && (c = mm6_lang_next(&s, &mark)) != 0; ++i) {
+        if (c < 128) c = mm6_lang_wide(c, font((char)c) != 0);
+        else if (c < 256) c += 0xF000;                                 /* (an accent: below 256 they are tiles; mm6_lang_glyph knows it) */
+        to[i] = c < 128 ? font((char)c) : (Mm6Letter)(c | mark << 16);
+    }
     return i;
 }
 void mm6_words_write(int at, const Mm6Letter *l, int n, uint8_t blank, int color)
@@ -358,7 +368,7 @@ void mm6_words_write(int at, const Mm6Letter *l, int n, uint8_t blank, int color
 void mm6_words_dots(uint32_t *out, int width, int height, int x, int y, Mm6Letter l, uint32_t ink)
 {
     uint8_t g[8], m[8];
-    if (l < 256 || !mm6_lang_glyph((int)(l & 0xFFFF), g)) return;
+    if ((l & 0xFFFF) < 128 || !mm6_lang_glyph((int)(l & 0xFFFF), g)) return;
     mm6_lang_mark((int)(l >> 16), 1, m);
     for (int v = -2; v < 8; ++v)
         for (int u = 0; u < 8; ++u)

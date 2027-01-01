@@ -470,7 +470,7 @@ static void select_screen(void)
 }
 
 /* ---- the scripts ------------------------------------------------------------------------------ */
-enum { SC_INTRO_DONE = 0x80 };
+enum { SC_INTRO_DONE = 0x80 }; static void clear_points_words(unsigned row) { uint8_t t[12]; for (unsigned i = 0; i < 12; ++i) t[i] = b6(row + i); if (mm6_told("CLEAR POINTS")) mm6_words_watch(mm6_words_cell(0x25D1), t, 12, t[5], mm6_tr("CLEAR POINTS"), 0); }   /* [ES] (on this line: the yields below are numbered by theirs) */
 static void script(void)
 {
     switch (Q1.pc) {
@@ -528,7 +528,7 @@ static void script(void)
         W1(0x312, 0x25); W1(0x313, 0x90); W1(0x314, 0x00);
         Q1.l[2] = R1(Z_STAGE); Q1.l[3] = 7;              /* letter_fade_rows (B814), A / X */
         for (Q1.l[4] = 0; Q1.l[4] < 2; ++Q1.l[4]) {
-            if (Q1.l[4]) { W1(0x313, 0xD0); Q1.l[2] = 9; Q1.l[3] = 0x0C; }
+            if (Q1.l[4]) { W1(0x313, 0xD0); Q1.l[2] = 9; Q1.l[3] = 0x0C; clear_points_words(b6(A_ROWS + 18) | b6(A_ROWS + 19) << 8); }
             W1(E_FLAGS, Q1.l[2]); W1(E_FRAME, Q1.l[3]);
             Q1.l[5] = 0;                                 /* Y */
             for (;;) {

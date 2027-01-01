@@ -108,9 +108,10 @@ weapon-get screen (user, 2026-12-21). No MM9 code or data goes in the repo.
   `mm6_scene{1..5,9}.c` (castle-map scenes), `mm6_ending{1..5,9}.c`, `mm6_boss{1,3,4,5}w_*.c` (castle bosses).
   Rematch room: `mm6_hub.c` (`tools/crossover/hub/BOSSROOM_DESIGN.md`). MM9: `mm6_crossover9.c`, `mm6_music9.c`,
   `mm6_end9.c` (Endless Attack), see `mm9/MM9_STAGES.md`.
-- Japanese text and Rockman's names: `mm6_lang.c` (setting, `mm6_tr`, `mm6_names`), `mm6_lang_ja.inc` (the texts), `mm6_words.c` (Japanese
-  letters over the console's own screens), `mm6_title_rock.c` (ROCKMAN titles from the player's Japanese ROMs). Every new text for the player needs
-  an entry: `tools/crossover/lang/README.md`, `check.py`, `untold.py`.
+- Japanese and Spanish text and Rockman's names: `mm6_lang.c` (setting, `mm6_tr`, `mm6_names`), `mm6_lang_ja.inc`, `mm6_lang_es.inc` and
+  `mm6_lang_es_es.inc` (the texts; the last only what Spain says differently), `mm6_words.c` (letters over the console's own screens that these
+  have no tiles for), `mm6_title_rock.c` (ROCKMAN titles from the player's Japanese ROMs). Every new text for the player needs an entry in
+  Japanese and in Spanish: `tools/crossover/lang/README.md`, `check.py`, `untold.py`.
 - Per-game research (from each game's code; exact numbers, offsets, no ROM bytes): `tools/crossover/mm1/`,
   `bosses/` (MM2), `mm3/`, `mm4/`, `mm5/`, `mm9/`. Disassemblies (read-only, never build them into a ROM):
   `/home/david/code/mega-mega-man/{mm1-plasticsmoke,mm1-lsmmega,mm2,mm4,mm5-lsmmega,mm6-rl}`.
@@ -2962,3 +2963,14 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Checked for the bosses: 287 hits on the eight Robot Masters, plain, charged and with six of MM2's weapons, on both versions, each as the tables ask for (Metal Man dies of one Metal Blade on Normal, two on Difficult); the Dragon and Guts-Dozer 14 shots (0.99.14: 28), the Alien 2 a hit; the rematch room and a castle rematch
   take Normal's damage with Difficult chosen; six stages of other games as 0.99.14's. Not tried: a whole fight by hand, the weakness chart's picks from other games one by one, Endless and Megalopolis. `x-air-boss`, `x-metal-boss`, and the other routes in which one of MM2's bosses is hit, differ from older builds now.
 - **Roadmap (user, 2026-12-31): a Normal and a Difficult version of each stage, in the games that have nothing like it yet.** That is all but MM2 and MM9 (Normal, Hero, Superhero). MM10 has an Easy and a Hard of its own (difficulty byte 0, 1, 3; the numbers are in `mm10/BOSS_*.md`), but the remix plays only its Normal. Not started.
+
+## Spanish (2026-12-31)
+
+- User: "lets work on spanish translation"; both kinds, Latin America's and Spain's, as two choices under LANGUAGE; the weapons keep their English names.
+- `MM6_LANG_SPANISH_LA` (2 in the settings file) and `MM6_LANG_SPANISH_ES` (3). `told()` looks in Spain's short list first, then in the shared one. Spanish needs no Japanese games, so LANGUAGE is never grey; only its Japanese is refused without them.
+- Accents, Ñ, ¿ and ¡ come from MM9's `font_pal.bin`; all other letters are the screen's own tiles. A Spanish letter's number is below 256, as a tile's is: where both can stand (`Mm6Letter`), `mm6_words_read` adds 0xF000 to it. Forgetting that lost the accents in the widescreen jukebox.
+- An overlay letter shows only where the cell holds the line's blank tile. So a line that is longer than the English one is cut where other tiles begin (MM6's newspaper, MM1's ending, MM3's and MM4's weapon-get screens): shorten the text.
+- MM9's story and ending: Capcom's `m_demo01_sp`, `dm00_txt_sp` and `dm04_txt_sp` (Spain's) from the player's files, 30 story pages in place of 28. Latin America has its own words for nine of them (`MM9 SAY n`, `MM9 PAGE n`). MM10 has none: `MM10 PAGE n`, `MM10 SAY n` (a long one goes on under `n+`), `MM10 DAYS n`.
+- Still English, as in Japanese: the launcher, staff rolls, online matches, letters in pictures (PLAYER SELECT, OK, BACK, STAGE SELECT on MM9's page).
+- QA: `MM6_LANG=4` Latin America, `5` Spain, `6` Rockman with Latin America's.
+- Checked on Linux: almost every kind of screen by eye; English and Japanese the same as before in 45 scenes each; states saved before load. Not tried: Windows, Mac, Android, a real window beyond the launcher. Nobody who speaks Spanish has read it: the release notes must say that it is a machine translation.

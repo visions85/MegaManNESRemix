@@ -30,8 +30,9 @@ games: you need your own copies.
 - **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
   To play online, you both need the same version of the game. You can be on different systems: Windows, Linux, Mac and Android can play together.
 - **A jukebox.** 260 songs from all nine games on the main menu. Shuffle them, repeat them, or line up your own queue.
-- **Japanese and Rockman.** Play in Japanese, or in English with the names, title screens and logos of Rockman. It needs the six Japanese
-  NES games. The Japanese is a [machine translation, and we would love help with it](#japanese-and-rockman).
+- **Spanish and Japanese.** Play in Latin American Spanish, in the Spanish of Spain, or in Japanese. Most of it is
+  [machine translated, and we would love help with it](#languages-and-rockman). Japanese needs the six Japanese NES games.
+- **Rockman.** His names, title screens and logos, in every language. [They come from the Japanese NES games](#languages-and-rockman), too.
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
 
@@ -148,7 +149,7 @@ games: you need your own copies.
 - Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
   Japan all work. The game can't read `.wad` files, so you [unpack them first](#mega-man-9-and-10).
 - **Rockman 7 FC**, version final2, for the Mega Man 7 stages. It is a free fan game: [where to get it](#rockman-7-fc).
-- Only if you want [Japanese or Rockman](#japanese-and-rockman): your own copies of the **six Japanese NES games**, Rockman 1 to 6, as well.
+- Only if you want [Japanese or Rockman](#languages-and-rockman): your own copies of the **six Japanese NES games**, Rockman 1 to 6, as well.
 
 Please don't ask for game files here. No games are included, and none can be shared.
 
@@ -215,24 +216,27 @@ Do the same for Mega Man 10, with 10 in place of 9. In the launcher, pick the fo
 If you unpacked them with another tool, that works too. The names of the folders don't matter: the game looks through the folder you pick
 and knows the files by what is in them. The game and its DLC only have to be in that one folder.
 
-### Japanese and Rockman
+### Languages and Rockman
 
 Two settings change how the game speaks. They are in the launcher, under the cover, and in the game's OPTIONS on the GAMEPLAY page:
 
 - **LOCALIZATION: MEGAMAN / ROCKMAN** picks the names, title screens and logos.
-- **LANGUAGE: ENGLISH / JAPANESE** picks the text.
+- **LANGUAGE** picks the text: English, Japanese, ESPAÑOL LAT (the Spanish of Latin America) or ESPAÑOL ESP (the Spanish of Spain).
 
-Both need the six Japanese NES games, Rockman 1 to 6, beside the USA ones. Put them in one folder and pick it in the launcher at
-**Rockman 1-6**. Without them the game plays as always, and both settings are grey.
+**Spanish works right away** and needs no other games. The weapons keep their English names, so guides and videos still match.
 
-**The Japanese text is a machine translation.** Nobody who speaks Japanese as their first language has checked it yet, so expect lines that
-sound odd or are simply wrong. The stories and endings of Mega Man 9 and 10 are the exception: they are Capcom's own Japanese texts, read
-from your files. Rockman's names, and his titles in English, follow the list in
-[issue 76](https://github.com/visions85/MegaManNESRemix/issues/76).
+**Japanese and ROCKMAN need the six Japanese NES games,** Rockman 1 to 6, beside the USA ones. Put them in one folder and pick it in the
+launcher at **Rockman 1-6**. Without them the game plays as always, and these two choices are grey.
 
-**Do you speak Japanese? Your help would be very welcome,** from one better line to a full translation by hand. Open an
-[issue](https://github.com/visions85/MegaManNESRemix/issues) and say where the line is and how it should read, or edit the
-[list of all texts](src/mm6_lang_ja.inc), which has the English beside the Japanese. [What to know before you start](tools/crossover/lang/README.md).
+**The Spanish and Japanese texts are machine translations.** Nobody who grew up with these languages has checked them yet, so expect lines
+that sound odd or are simply wrong. Some parts are Capcom's own, read from your files: the stories and endings of Mega Man 9 and 10 in
+Japanese, and Mega Man 9's in the Spanish of Spain (the other Spanish changes a few of its lines). Rockman's names, and his titles in
+English, follow the list in [issue 76](https://github.com/visions85/MegaManNESRemix/issues/76).
+
+**Do you speak Spanish or Japanese? Your help would be very welcome,** from one better line to a full translation by hand. Open an
+[issue](https://github.com/visions85/MegaManNESRemix/issues) and say where the line is and how it should read, or edit the lists of all
+texts, which have the English beside the translation: [Spanish](src/mm6_lang_es.inc), [what Spain says differently](src/mm6_lang_es_es.inc)
+and [Japanese](src/mm6_lang_ja.inc). [What to know before you start](tools/crossover/lang/README.md).
 
 ### If a game isn't recognized
 
@@ -240,7 +244,7 @@ The launcher says why when you pick it:
 
 | It says | What to do |
 |---|---|
-| That is the European (or Japanese) version | Only NES games say this. You need the USA, Virtual Console (USA) or Legacy Collection version. The Japanese ones have [their own row](#japanese-and-rockman). |
+| That is the European (or Japanese) version | Only NES games say this. You need the USA, Virtual Console (USA) or Legacy Collection version. The Japanese ones have [their own row](#languages-and-rockman). |
 | Its data was changed | It is a hack, a translation or a bad copy. Use an unchanged one. |
 | Still zipped | Unpack the `.zip`, `.7z` or `.rar` first. |
 | The folder holds .wad files | Unpack them as above. |

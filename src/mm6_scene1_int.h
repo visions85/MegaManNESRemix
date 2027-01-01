@@ -12,6 +12,7 @@
 #ifndef MM6_SCENE1_INT_H
 #define MM6_SCENE1_INT_H
 #include <stdint.h>
+#include "mm6_lang.h"
 
 enum { M1_OFF, M1_PENDING, M1_RUN, M1_SELECT };
 

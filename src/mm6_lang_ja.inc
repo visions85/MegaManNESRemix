@@ -170,6 +170,7 @@
 {"A BUY  B LEAVE", "A こうかん  B 出る"}, {"YOU HAVE %d", "しょじすう %d"}, {"YOURS", "しょじ中"},
 /* ---- what a boss gave ---- */
 {"GET EQUIPPED", "あたらしい武器を"}, {"WITH", "てにいれた！"}, {"YOU GOT", "あたらしい武器"}, {"YOU GET", "あたらしい武器"}, {"MM7: YOU GOT", "てにいれた！"}, {"AND", "と"}, {"YOU GOT A NEW WEAPON!", "あたらしい武器を てにいれた！"},
+{"MM5: YOU GOT %s", "%sと"}, {"MM5: YOU GOT %s.", "%sを てにいれた！"}, {"MM5: AND", ""}, {"MM5: %s.", "%sを てにいれた！"},
 {"RUSH POWER", "ラッシュパワー"}, {"ADAPTOR", "アダプター"}, {"BEAT PARTS", "ビートパーツ"},
 /* ---- the bosses' introductions, Mega Man 6's own first: energy (13 cells), place (20), what he is (19) ---- */
 {"SOLAR ENERGY", "たいようエネルギー"}, {"WIND ENERGY", "ふう力エネルギー"}, {"THERMAL POWER", "ねつエネルギー"}, {"SOLAR POWER", "ソーラーパワー"}, {"DRY BATTERY", "かん電ち"},
@@ -284,7 +285,7 @@
 {"MM3: NO.005 ICEMAN", "NO.005 アイスマン"}, {"MM3: ANTARCTIC", "なんきょく"}, {"MM3: INVESTI-", "たんけんよう"}, {"MM3: GATION ROBOT", "ロボット"},
 {"MM3: NO.004 GUTSMAN", "NO.004 ガッツマン"}, {"MM3: WILDERNESS", "あれち"}, {"MM3: RECLAMATION", "かいこんよう"},
 {"MM3: NO.003 CUTMAN", "NO.003 カットマン"}, {"MM3: TIMBER-", "じゅもく"}, {"MM3: FELLING", "ばっさいよう"},
-{"MM3: NO.002 ROLL", "NO.002 ロール"}, {"MM3: HOUSEKEEPING", "かじよう"},
+{"MM3: NO.002 ROLL", "NO.002 ロール"}, {"MM3: HOUSEKEEPING", "かじよう"}, {"MM3 ROLL: ROBOT", "ロボット"},
 {"MM3: NO.001 MEGAMAN", "NO.001 ロックマン"}, {"MM3: FORMER", "もとは"}, {"MM3: ASSISTANT TO", "ライトはかせの"}, {"MM3: D~.RIGHT", "じょしゅ"},
 {"MM3: NO.000 PROTO MAN", "NO.000 ブルース"}, {"MM3: NEW ROBOT", "あたらしい"}, {"MM3: PROTOTYPE,", "ロボットの げんけい"}, {"MM3: BROTHER OF", "ロックマンの"}, {"MM3: MEGAMAN", "あに"},
 /* ---- MEGA MAN 4: Kalinka (mm6_boss4w_catcher.c) ---- */

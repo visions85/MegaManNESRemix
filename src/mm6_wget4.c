@@ -102,9 +102,9 @@ static void normal(uint8_t out[16])                      /* block 0 ($92DF + 16)
 }
 
 /* L_9281 for a string: one letter a frame-wait of 10 (blip $35, spaces included) at row, col (locals l[0..2]) */
-static void words(unsigned row, const char *s)            /* in Japanese (mm6_words.c) */
+static void words(unsigned row, const char *s)            /* in another language (mm6_words.c) */
 {
-    if (s_w.ja && s) mm6_words_watch_text((int)(row * 32 + col_for(s)), s, BLANK, tile_of, s == s_w.name ? s_w.ja : s == s_w.extra_name ? s_w.extra_ja : NULL, 0);
+    if (mm6_lang() != MM6_LANG_ENGLISH && s) mm6_words_watch_text((int)(row * 32 + col_for(s)), s, BLANK, tile_of, s == s_w.name ? s_w.ja : s == s_w.extra_name ? s_w.extra_ja : NULL, 0);
 }
 #define TYPE(row, str) do {                                                              \
         Q4.l[0] = (uint8_t)(row); Q4.l[1] = (uint8_t)col_for(str); Q4.l[2] = 0;          \

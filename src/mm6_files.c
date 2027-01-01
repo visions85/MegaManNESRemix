@@ -430,30 +430,34 @@ static int row_choose(void *ctx, int row, const char *path, char *error, size_t 
     return refused;
 }
 static const char *rows_locked(void *ctx) { (void)ctx; return s_running ? "To change the games, quit and start again." : NULL; }
-/* the two settings of OPTIONS -> GAMEPLAY that need the Japanese games (user, 2026-12-31: in the launcher too). One place keeps them, the
- * remix's settings file: here before the game has read it */
-static const char *const k_names[] = {"Mega Man", "Rockman"}, *const k_language[MM6_LANGS] = {"English", "Japanese"};
+/* the two settings of OPTIONS -> GAMEPLAY about the texts (user, 2026-12-31: in the launcher too); Rockman's names and Japanese need the Japanese
+ * games. One place keeps them, the remix's settings file: here before the game has read it */
+#define JAPANESE "Japanese"
+static const char *const k_names[] = {"Mega Man", "Rockman"}, *s_language[MM6_LANGS] = {"English", JAPANESE, "Spanish (Latin America)", "Spanish (Spain)"};
 static const RecompLauncherCGameChoice k_choice[] = {
     {"Localization", k_names, 2, "Whose names and titles: Mega Man, Proto Man and Bass, or Rockman, Blues and Forte. Online matches always have Mega Man's."},
-    {"Language", k_language, MM6_LANGS, "The language of the game's texts. The Japanese is a machine translation. Online matches are always in English."}};
+    {"Language", s_language, MM6_LANGS, "The language of the game's texts. All but English are machine translations. Online matches are always in English."}};
 static const char *const k_choice_key[] = {"localization", "language"};
 static int choice_get(void *ctx, int i)
 {
     static int s_read;
     (void)ctx;
     if (!s_read && !s_running) { s_read = 1; mm6_lang_restore(mm6_save_setting(k_choice_key[1]), mm6_save_setting(k_choice_key[0])); }
-    return mm6_lang_missing() ? 0 : i ? mm6_lang_setting(-1) : mm6_lang_rockman_setting(-1);
+    const int value = i ? mm6_lang_setting(-1) : mm6_lang_rockman_setting(-1);
+    s_language[MM6_LANG_JAPANESE] = mm6_lang_missing() ? JAPANESE " (needs Rockman 1-6)" : JAPANESE;
+    return mm6_lang_missing() && (!i || value == MM6_LANG_JAPANESE) ? 0 : value;
 }
 static void choice_set(void *ctx, int i, int value)
 {
     (void)ctx;
+    if (i && value == MM6_LANG_JAPANESE && mm6_lang_missing()) return;      /* (the choice says why) */
     mm6_lang_restore(i ? value : -1, i ? -1 : value);
     mm6_save_setting_put(k_choice_key[i], value);
 }
 static const char *choice_locked(void *ctx, int i)
 {
-    (void)ctx; (void)i;
-    return mm6_lang_missing() ? "This needs the Japanese versions of Mega Man 1 to 6 as well: the row Rockman 1-6 under GAMES." :
+    (void)ctx;
+    return !i && mm6_lang_missing() ? "This needs the Japanese versions of Mega Man 1 to 6 as well: the row Rockman 1-6 under GAMES." :
            s_running ? "Change this in the game: OPTIONS, GAMEPLAY." : NULL;
 }
 static const char *const k_nes[] = {"*.nes", "*.NES"};

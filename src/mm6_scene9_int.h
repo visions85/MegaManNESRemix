@@ -30,6 +30,9 @@ void mm6_s9_rect(int x0, int y0, int x1, int y1);                    /* black */
 int mm6_s9_has_ja(int slot);                                            /* this file is there in Japanese, and wanted */
 int mm6_s9_ja(void);                                                    /* [JA] the story and the ending in Capcom's own Japanese (the player's files) */
 void mm6_s9_put_ja(int slot, uint8_t *file);
+int mm6_s9_has_es(int slot);                                            /* [ES] this file is there in Spanish, and wanted */
+const uint8_t *mm6_s9_own(const char *game, int i, int *len);           /* [ES] message i in our own words ("MM9", "MM10"); NULL: it has none */
+int mm6_s9_own_page(const char *key, int x, int y);                     /* [ES] a page of a story in our own words, its first line at y; 0: it has none */
 int mm6_s9_letter(const uint8_t *p, int left, int x, int y);            /* a letter of a message; how many bytes it took */
 const uint8_t *mm6_s9_renamed(const uint8_t *p, int *len);              /* a message with Rockman's names, when they are wanted */
 void mm6_s9_argb(int x, int y, uint32_t argb);                         /* [T7] one px */

@@ -534,7 +534,7 @@ static int font_line(void)                               /* first screen line sh
 static uint8_t s_chr[0x2000];                            /* scratch, rebuilt from M each time */
 static uint8_t s_nt[0x800];
 
-/* The words of the Gamma scene, of the epilogue and of the robots' cards: Japanese, or English with Rockman's names. The model's picture memory
+/* The words of the Gamma scene, of the epilogue and of the robots' cards: another language, or English with Rockman's names. The model's picture memory
  * keeps the English; what is shown of a line follows from how much of it stands there. words_take() blanks it in the picture, words_put() sets
  * the letters over it (mm6_words.c), when the tiles have their numbers. */
 static const struct { uint16_t at; const char *s; } k_words[] = {
@@ -565,12 +565,26 @@ static uint8_t word_tile(char c)
     const char *p = c ? strchr(k, c) : NULL;
     return p ? t[p - k] : 0;
 }
+static const char *where_of(int page, unsigned w)       /* ROBOT is a line of five cards: Roll's second, and the third under DISPOSAL, DISRUPTION, RECLAMATION and FELLING */
+{
+    static char k[40];
+    if (strcmp(k_words[w].s, "ROBOT")) return "MM3";
+    if (k_words[w].at == 0x2ED) return "MM3 ROLL";
+    for (unsigned i = 0; i < sizeof k_words / sizeof *k_words; ++i) {
+        const char *const s = k_words[i].s;
+        int n = 0;
+        if (k_words[i].at != 0x2ED) continue;
+        while (s[n] && M.ciram[page + 0x2ED + n] == word_tile(s[n])) ++n;
+        if (!s[n]) { snprintf(k, sizeof k, "MM3 %s", s); return strcmp(mm6_tr_in(k, "ROBOT"), "ROBOT") ? k : "MM3"; }
+    }
+    return "MM3";
+}
 enum { PUTS = 96 };
 static struct { uint16_t at; uint8_t mark, color; int letter; } s_put[PUTS];
 static int s_puts;
 static void words_take(void)
 {
-    const int ja = mm6_lang() == MM6_LANG_JAPANESE, line = font_line();
+    const int ja = mm6_lang() != MM6_LANG_ENGLISH, line = font_line();
     s_puts = 0;
     if ((!ja && !mm6_lang_rockman()) || (M.scene != MM6_SCENE3_GAMMA && M.scene != MM6_SCENE3_ENDING)) return;
     for (unsigned w = 0; w < sizeof k_words / sizeof *k_words; ++w) for (int page = 0; page < 0x800; page += 0x400) {
@@ -580,14 +594,15 @@ static void words_take(void)
         while (m < n && M.ciram[at + m] == word_tile(en[m])) ++m;
         for (int i = m; i < n && m; ++i) if (M.ciram[at + i]) m = 0;      /* (another line with the same first letters) */
         if (!m || at + n > 0x800) continue;
-        const char *to = ja ? mm6_tr_in("MM3", en) : mm6_names(en);
-        if (ja ? !(to[0] & 0x80) && !strcmp(to, en) : !strcmp(to, en)) continue;
+        const char *to = ja ? mm6_tr_in(where_of(page, w), en) : mm6_names(en);
+        if (!strcmp(to, en)) continue;
         int col = 0, c, mark;
         const int all = ja ? mm6_lang_cells(to, 0) : (int)strlen(to), shown = m >= n ? all : ja ? m * all / n : m < all ? m : all;
         const uint8_t *const font = line && line < 240 && (at & 0x3FF) / 32 * 8 >= line && !(M.ctrl & 0x10) ? chr1k(0x66) : s_chr;
         const int color = mm6_words_ink(font + word_tile('E') * 16, font);
         for (int i = 0; i < m; ++i) s_nt[at + i] = 0;
         for (; col < shown && (c = mm6_lang_next(&to, &mark)) != 0; ++col) {
+            if (c < 128) c = mm6_lang_wide(c, word_tile((char)c) != 0);
             if (c < 128) s_nt[at + col] = word_tile((char)c);
             else if (s_puts < PUTS) s_put[s_puts++] = (__typeof__(s_put[0])){(uint16_t)(at + col), (uint8_t)mark, (uint8_t)color, c};
         }

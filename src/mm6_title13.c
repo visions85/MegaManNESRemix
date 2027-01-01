@@ -187,7 +187,7 @@ static void menu(void)
 {
     int rows = 0, row = 0;
     mm6_save_title_menu(&rows, &row);
-    const unsigned top = S.game == 1 ? S.rock ? 22 : 17 : 19, col = S.game == 1 ? 11 : 7, w = S.game == 1 ? 11 : 10;
+    const unsigned top = S.game == 1 ? S.rock ? 22 : 17 : 19, col = S.game == 1 ? 11 : 7, w = S.game == 1 || mm6_lang_spanish() ? 11 : 10;
     if (rows && S.rows != rows) {
         S.rows = (uint8_t)rows;
         for (unsigned i = 0; i < 4; ++i) text(top + 2 * i, col, w, mm6_save_title_label((int)i));

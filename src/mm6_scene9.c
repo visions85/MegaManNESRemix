@@ -74,7 +74,11 @@ static const struct { int slot; uint32_t size, fnv; } k_ja[] = {{F9_PAGES, 3852,
 static uint8_t *s_ja[F10_SLOTS];
 void mm6_s9_put_ja(int slot, uint8_t *file) { if (file && slot >= 0 && slot < F10_SLOTS) { free(s_ja[slot]); s_ja[slot] = file; } }
 int mm6_s9_ja(void) { return mm6_lang() == MM6_LANG_JAPANESE; }
-static const uint8_t *file_of(int slot) { return s_ja[slot] && mm6_s9_ja() ? s_ja[slot] : s_file[slot]; }
+/* [ES] and in Spanish: Mega Man 9 has Capcom's own (Spain's) beside them, Mega Man 10 none */
+static const struct { int slot; uint32_t size, fnv; } k_es[] = {{F9_PAGES, 4568, 0x03B6FE0E}, {F9_TEXT, 4050, 0xFBE2CA05}, {F9_STXT, 15680, 0x11802018}};
+static uint8_t *s_es[F9_FILES];
+int mm6_s9_has_es(int slot) { return slot < F9_FILES && s_es[slot] && mm6_lang_spanish(); }
+static const uint8_t *file_of(int slot) { return s_ja[slot] && mm6_s9_ja() ? s_ja[slot] : mm6_s9_has_es(slot) ? s_es[slot] : s_file[slot]; }
 int mm6_s9_has_ja(int slot) { return s_ja[slot] && mm6_s9_ja(); }
 static uint8_t *s_sel;                                               /* [SL] st_sel00.bin */
 static uint32_t s_sel_len;
@@ -103,6 +107,10 @@ int mm6_scene9_load(void)
         else fprintf(stderr, "[scene9] Mega Man 9's st_sel00.bin was not found, or is changed: its select page keeps MM6's frame\n");
     }
     for (size_t i = 0; i < sizeof k_ja / sizeof *k_ja; ++i) mm6_s9_put_ja(k_ja[i].slot, mm6_wii_file(9, k_ja[i].size, k_ja[i].fnv, NULL));
+    for (size_t i = 0; i < sizeof k_es / sizeof *k_es; ++i) {
+        uint8_t *b = mm6_wii_file(9, k_es[i].size, k_es[i].fnv, NULL);
+        if (b) { free(s_es[k_es[i].slot]); s_es[k_es[i].slot] = b; }
+    }
     {                                                                /* [ROCK] only for the titles in Japanese or with Rockman's names: nothing is said when it is not there */
         uint8_t *b = mm6_wii_file(9, 13468, 0x1327DF10u, NULL);
         if (b) { free((void *)s_file[F9_TITLE_JP]); s_file[F9_TITLE_JP] = b; }
@@ -113,8 +121,51 @@ int mm6_scene9_load(void)
 const uint8_t *mm6_scene9_select_file(uint32_t *len) { if (len) *len = s_sel_len; return s_sel; }
 static const uint8_t *part(int file, int i) { const uint8_t *f = file_of(file); return f + (be32(f + 4 + 4 * i) >> 1); }
 static const uint8_t *listed(const uint8_t *p, int i) { return i >= 0 && i < (int)(be32(p) / 4) ? p + be32(p + 4 * i) : NULL; }
+/* [ES] Our own words where the files have none in this kind of Spanish (mm6_lang.c). A message: "MM10 SAY 3", a long one goes on under "MM10 SAY 3+";
+ * as the files' own, two of its lines a page with an empty one between them. A page of a story: "MM10 PAGE 3", a line every 16 pixels */
+static uint8_t code_of(int c) { const int g = c == 0xBF ? 0x57 : c == 0xA1 ? 0x99 : mm6_lang_pal(c); return g < 0 ? 0 : (uint8_t)(g < 0x25 ? g : g + 0x1A); }
+const uint8_t *mm6_s9_own(const char *game, int i, int *len)
+{
+    static uint8_t out[1024];
+    char key[40];
+    int n = 0, line = 0, c, mark;
+    snprintf(key, sizeof key, "%s SAY %d", game, i);
+    if (!mm6_lang_spanish()) return NULL;
+    for (size_t k = strlen(key); k + 1 < sizeof key; key[k] = '+', key[++k] = 0) {
+        const char *s = mm6_lang_line(key);
+        if (!s) break;
+        for (int first = line > 0; n < (int)sizeof out - 4 && (first || (c = mm6_lang_next(&s, &mark)) != 0); first = 0) {
+            if (!first && c != '\n') out[n++] = code_of(c);
+            else if (line++ & 1) out[n++] = 0xFD;
+            else { out[n++] = 0xFC; out[n++] = 0xFC; }
+        }
+    }
+    if (!n) return NULL;
+    out[n++] = 0xFE;
+    *len = n;
+    return out;
+}
+static void ink_letter(const uint8_t g[8], int x, int y, uint32_t ink);
+int mm6_s9_own_page(const char *key, int x, int y)                   /* x < 0: its lines in the middle. 0: it has none */
+{
+    const char *s = mm6_lang_spanish() ? mm6_lang_line(key) : NULL;
+    if (!s) return 0;
+    for (; *s; y += 16) {
+        int n = 0, c, mark, at;
+        for (const char *p = s; (c = mm6_lang_next(&p, &mark)) != 0 && c != '\n';) ++n;
+        at = x < 0 ? 128 - 4 * n : x;
+        while ((c = mm6_lang_next(&s, &mark)) != 0 && c != '\n') {
+            uint8_t g[8];
+            if (c > ' ' && mm6_lang_glyph(c < 128 ? c + 0xFEE0 : c, g)) ink_letter(g, at, y, 0);
+            at += 8;
+        }
+    }
+    return 1;
+}
 const uint8_t *mm6_s9_message(int i, int *len)
 {
+    const uint8_t *const own = mm6_s9_has_es(F9_TEXT) ? mm6_s9_own("MM9", i, len) : NULL;
+    if (own) return own;
     const uint8_t *d = file_of(F9_TEXT);
     unsigned a = be16(d + 4 + 2 * i), b = be16(d + 6 + 2 * i);
     *len = (int)(b - a);
@@ -150,15 +201,17 @@ void mm6_s9_clip(int y0, int y1) { s_clip0 = y0 < 0 ? 0 : y0; s_clip1 = y1 > P9_
 static const uint8_t *with_names(int file, const uint8_t *s, int *lack)
 {
     static const char k_letters[] = "MEGANPROTCKBLUSDIH.";
-    static const struct { int file; uint16_t tile[19]; } k[] = {
-        {F9_STXT, {0x8204, 0x8384, 0x8484, 0x83C4, 0x8684, 0x8344, 0x8304, 0x82C4, 0x8544, 0x8704, 0x8784, 0x86C4, 0x80C4, 0x8744, 0x8284, 0x8404, 0x8084, 0x8584, 0x8004}},
-        {F9_PAGES, {0x0100, 0x0000, 0x0040, 0x0080, 0x0140, 0x02C0, 0x05C0, 0x0200, 0x0340, 0x0240, 0xFFFF, 0x0580, 0x0440, 0x0300, 0x01C0, 0x0380, 0x0280, 0x0180, 0x03C0}},
-        {F10_STXT, {0x8144, 0x8184, 0x81C4, 0x8204, 0x8244, 0x8CC4, 0x8484, 0x84C4, 0x86C4, 0x8B84, 0x87C4, 0x8C04, 0x8504, 0x8744, 0x8B44, 0x8404, 0x8584, 0x8604, 0x8444}}};
+    static const struct { int file, es; uint16_t tile[19]; } k[] = {
+        {F9_STXT, 0, {0x8204, 0x8384, 0x8484, 0x83C4, 0x8684, 0x8344, 0x8304, 0x82C4, 0x8544, 0x8704, 0x8784, 0x86C4, 0x80C4, 0x8744, 0x8284, 0x8404, 0x8084, 0x8584, 0x8004}},
+        {F9_STXT, 1, {0x83C4, 0x8304, 0x87C4, 0x8604, 0x8344, 0x8504, 0x8084, 0x8284, 0x8384, 0x8444, 0xFFFF, 0x88C4, 0x8184, 0x8404, 0x82C4, 0x8044, 0x8144, 0x8484, 0x80C4}},
+        {F9_PAGES, 1, {0x0040, 0x0080, 0x00C0, 0x0100, 0x0140, 0x0540, 0x0380, 0x0200, 0x03C0, 0x01C0, 0xFFFF, 0x04C0, 0x0480, 0x0280, 0x0240, 0x0300, 0x02C0, 0x0180, 0x0580}},
+        {F9_PAGES, 0, {0x0100, 0x0000, 0x0040, 0x0080, 0x0140, 0x02C0, 0x05C0, 0x0200, 0x0340, 0x0240, 0xFFFF, 0x0580, 0x0440, 0x0300, 0x01C0, 0x0380, 0x0280, 0x0180, 0x03C0}},
+        {F10_STXT, 0, {0x8144, 0x8184, 0x81C4, 0x8204, 0x8244, 0x8CC4, 0x8484, 0x84C4, 0x86C4, 0x8B84, 0x87C4, 0x8C04, 0x8504, 0x8744, 0x8B44, 0x8404, 0x8584, 0x8604, 0x8444}}};
     static const char *const k_name[][2] = {{"MEGA MAN|", "ROCKMAN"}, {"MEGA MAN", "ROCKMAN"}, {"PROTO MAN", "BLUES"}, {"DR. LIGHT", "DR. RIGHT"}};
     static uint8_t out[8 + 2 * 64 * 64];
     size_t f = 0;
     *lack = -1;
-    while (f < sizeof k / sizeof *k && k[f].file != file) ++f;
+    while (f < sizeof k / sizeof *k && (k[f].file != file || k[f].es != mm6_s9_has_es(file))) ++f;
     const int w = (int)be16(s + 4), h = (int)be16(s + 6);
     if (f == sizeof k / sizeof *k || !mm6_lang_rockman() || mm6_s9_has_ja(file) || w < 1 || h < 1 || w * h > 64 * 64) return s;
     memcpy(out, s, (size_t)(8 + 2 * w * h));
@@ -295,8 +348,18 @@ void mm6_s9_glyph(int code, int x, int y)
     for (int b = 0; g && b < 64; ++b)
         if (p[b >> 3] >> (b & 7) & 1 && x + (b & 7) < 256 && y + (b >> 3) < P9_LINES) PIX(y + (b >> 3), x + (b & 7)) = 0xFFFFFFFFu;
 }
+static void ink_letter(const uint8_t g[8], int x, int y, uint32_t ink)     /* ink 0: the colour a story's page has now */
+{
+    if (!ink) ink = rgb(mm6_s9_pal[4][1]);
+    for (int b = 0; b < 64; ++b) if (g[b >> 3] << (b & 7) & 0x80 && x + (b & 7) >= 0 && x + (b & 7) < 256 && y + (b >> 3) >= 0 && y + (b >> 3) < P9_LINES) PIX(y + (b >> 3), x + (b & 7)) = ink;
+}
 int mm6_s9_letter(const uint8_t *p, int left, int x, int y)
 {
+    if (left > 0 && *p > 0x5A && *p != 0xB2 && mm6_lang_spanish()) {      /* [ES] the letters with accents; the two signs that open a sentence as all our texts have them */
+        uint8_t g[8];
+        if (*p == 0xB3 || *p == 0x71 ? mm6_lang_glyph(*p == 0xB3 ? 0xA1 : 0xBF, g) : mm6_lang_pal_glyph(*p - 0x1A, g)) ink_letter(g, x, y, 0xFFFFFFFFu);
+        return 1;
+    }
     if (!mm6_s9_ja() || left < 1) { mm6_s9_glyph(*p, x, y); return 1; }
     const int more = *p == 0xF0 || *p == 0xF1;
     uint8_t g[8];
@@ -610,12 +673,12 @@ static void post_cell(int scr, int c, int r, int x, int y)          /* one cell 
     unsigned v = be16(s + 8 + 2 * (r * (int)be16(s + 4) + c));
     mm6_s9_tile(F9_SAVE, 0, (int)(v >> 6) - (int)(be16(q + 6) & 0x3FF), x, y, (int)(v & 15));
 }
-/* a line of the menu in Japanese (mm6_lang.c), in the ink of the file's own letters; 0: it has none */
+/* a line of the menu in another language (mm6_lang.c), in the ink of the file's own letters; 0: it has none */
 static int post_say(const char *english, int x, int y)
 {
     const char *s = mm6_tr(english);
     const uint8_t *c = listed(part(F9_SAVE, k_lay[F9_SAVE][0]), 15), *q = font(F9_SAVE, 0);
-    if (!(s[0] & 0x80) || !c || !q) return 0;
+    if (!mm6_told(english) || !c || !q) return 0;
     const unsigned v = be16(c + 8);
     const uint16_t ink = mm6_s9_tile_color(F9_SAVE, 0, (int)(v >> 6) - (int)(be16(q + 6) & 0x3FF), (int)(v & 15)), k[4] = {0, ink, ink, ink};
     uint8_t t[16] = {0}, m[16] = {0};

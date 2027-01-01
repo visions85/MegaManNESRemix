@@ -68,11 +68,14 @@ static void picture(int t)
     for (int j = 0; f && j < 224; ++j)
         for (int i = x; i < 256; ++i) { const uint8_t c = f[j * 256 + i - x]; s_dot[TOP + j][i] = c == 0 ? 1 : c == 16 ? 2 : c == 48 ? 3 : 0; }
     if (t >= T_NAME) {
-        if (s_w.ja) {
+        if (mm6_lang() == MM6_LANG_JAPANESE) {
             japanese(s_w.ja, 16, 58); if (s_w.extra_ja) { japanese(mm6_tr("AND"), 16, 74); japanese(s_w.extra_ja, 16, 90); }
             japanese(mm6_tr_in("MM7", "YOU GOT"), 16, s_w.extra_ja ? 106 : 74);
-        } else { word("YOU GET", 7, 16, 54); name(s_w.name ? s_w.name : "", 70); }
-        if (s_w.extra_name && !s_w.ja) { word("AND", 3, 16, 98); name(s_w.extra_name, 114); }
+        } else {
+            const char *const got = mm6_tr("YOU GET"), *const and_ = mm6_tr("AND");        /* (Spanish has no accents here) */
+            word(got, (int)strlen(got), 16, 54); name(s_w.ja ? s_w.ja : s_w.name ? s_w.name : "", 70);
+            if (s_w.extra_name) { word(and_, (int)strlen(and_), 16, 98); name(s_w.extra_ja ? s_w.extra_ja : s_w.extra_name, 114); }
+        }
     }
     memset(s_chr, 0, sizeof s_chr);
     memset(s_nt, 0, sizeof s_nt);

@@ -220,7 +220,7 @@ static void fill_w(void)
         if (!s) continue;
         snprintf(name[i], sizeof name[i], "%s", mm6_names(s));
         *(i ? &s_w.extra_name : &s_w.name) = name[i];
-        if (mm6_lang() != MM6_LANG_JAPANESE) continue;
+        if (mm6_lang() == MM6_LANG_ENGLISH || (mm6_lang_spanish() && !mm6_told(s))) continue;      /* (Spanish: most weapons keep their English names) */
         snprintf(ja[i], sizeof ja[i], "%s", mm6_tr(s));
         *(i ? &s_w.extra_ja : &s_w.ja) = ja[i];
     }
@@ -246,8 +246,9 @@ static void words6(void)
     if (S.extra != X6_JET && S.extra != X6_POWER) return;
     const char *const rush = S.extra == X6_JET ? "RUSH JET" : "RUSH POWER";
     at += (int)strlen(s) + 0x3B; mm6_words_watch_text(at, "AND", 0, font6, NULL, 0);
-    at += 3 + 0x3B; mm6_words_watch_text(at, rush, 0, font6, NULL, 0);
-    at += (int)strlen(rush) + (S.extra == X6_JET ? 0x3A : 0x38); mm6_words_watch_text(at, "ADAPTOR", 0, font6, NULL, 0);
+    const int turned = mm6_lang_spanish();                          /* ADAPTADOR, then RUSH JET */
+    at += 3 + 0x3B; mm6_words_watch_text(at, rush, 0, font6, turned ? mm6_tr("ADAPTOR") : NULL, 0);
+    at += (int)strlen(rush) + (S.extra == X6_JET ? 0x3A : 0x38); mm6_words_watch_text(at, "ADAPTOR", 0, font6, turned ? rush : NULL, 0);
 }
 static uint16_t caller(void)                                        /* the JSR's next instruction */
 {

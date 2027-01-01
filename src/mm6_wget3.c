@@ -128,7 +128,7 @@ static void name_table(void)
     if (xname() && *xname()) {
         const unsigned a_and = ppu_entry(T_NAME, 1), a_item = ppu_entry(T_NAME, 2);   /* Needle's: $224A, $2288 */
         y = queue_text(y, a_and ? a_and : 0x224A, "AND", mm6_tr("AND"));
-        const int xl = (int)strlen(xname());
+        const int xj = s_w.extra_ja ? mm6_lang_cells(s_w.extra_ja, 0) : 0, xl = xj > (int)strlen(xname()) ? xj : (int)strlen(xname());
         int xc = a_item ? (int)(a_item & 0x1F) : 8;
         if (xc > 24 - xl) xc = 24 - xl;                   /* clear of the pose's feet (column 24 on row 20) */
         if (xc < 1) xc = 1;
@@ -200,7 +200,7 @@ void m3_wget_step(void)
         W3(0x22, mm3_stage() >= 0 ? mm3_stage() : 0);
         W3(0x10, 0);
         ppu_table(T_GOT);
-        if (s_w.ja) mm6_words_watch_text((int)(ppu_entry(T_GOT, 0) & 0x3FF), "YOU GOT", T_SPACE, tile_of, NULL, 0);
+        if (mm6_lang() != MM6_LANG_ENGLISH) mm6_words_watch_text((int)(ppu_entry(T_GOT, 0) & 0x3FF), "YOU GOT", T_SPACE, tile_of, NULL, 0);
         M3_YIELD();
         name_table();
         for (int y = 5; y >= 0; --y) W3(0xE8 + y, b18(A_CHR + (unsigned)y));

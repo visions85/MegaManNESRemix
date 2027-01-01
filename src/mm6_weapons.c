@@ -1611,7 +1611,7 @@ static void draw_hint(void)
 {
     enum { ROW = 28, COL = 9, N = 15, TILE = 0x80, BORDER = 0x10 };
     const char *const k = s_fill ? "CHOOSE A WEAPON" : "SELECT: OPTIONS", *const ja = mm6_tr(k);
-    if (ja[0] & 0x80) {
+    if (mm6_lang() == MM6_LANG_JAPANESE && ja[0] & 0x80) {
         Mm6Letter w[N];
         for (int i = 0; i < N; ++i) w[i] = BORDER;
         const int cells = mm6_lang_cells(ja, 0);
@@ -1624,11 +1624,15 @@ static void draw_hint(void)
     const uint8_t *chr = cyc_chr_ram(&len);
     uint8_t t[N];
     if (!chr || len < 0x1000) return;
-    for (int i = 0; i < N; ++i) {
-        const int a = (TILE + i) * 16;
-        t[i] = k[i] == ' ' ? BORDER : (uint8_t)(TILE + i);
-        for (int y = 0; y < 8 && k[i] != ' '; ++y) {
-            const int g = k[i] == ':' ? colon[y] : chr[font(k[i]) * 16 + y] | chr[font(k[i]) * 16 + 8 + y];
+    const int lead = (N - mm6_lang_cells(ja, 0)) / 2;           /* (the English ones fill it) */
+    const char *next = ja;
+    for (int i = 0, mark; i < N; ++i) {
+        const int a = (TILE + i) * 16, c = i < lead ? ' ' : mm6_lang_next(&next, &mark), blank = !c || c == ' ';
+        uint8_t own[8] = {0};
+        if (c > 127) (void)mm6_lang_glyph(c, own);
+        t[i] = blank ? BORDER : (uint8_t)(TILE + i);
+        for (int y = 0; y < 8 && !blank; ++y) {
+            const int g = c > 127 ? own[y] : c == ':' ? colon[y] : chr[font((char)c) * 16 + y] | chr[font((char)c) * 16 + 8 + y];
             cyc_mod_chr_poke((uint16_t)(a + y), 0xFF); cyc_mod_chr_poke((uint16_t)(a + 8 + y), (uint8_t)~g);
         }
     }
@@ -1679,9 +1683,12 @@ static void draw_labels(void)
         put_words(9, c ? 21 : 7, t, 8);
     }
     const int side = s_view < s_main;
-    text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8);
+    text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8 + mm6_lang_spanish());   /* (< OBJETOS) */
     text(20, 14, side ? "     WEAPONS >" : "", 14);
     if (side) rush_plates();
+    size_t len = 0;                                             /* [ES] over the energy bar MM6 has written LIFE */
+    const uint8_t *const ci = mm6_told("MENU: LIFE") ? cyc_ppu_ciram(&len) : NULL;
+    if (ci && len >= 0x400 && ci[5 * 32 + 22] == font('L') && ci[5 * 32 + 23] == font('I') && ci[5 * 32 + 24] == font('F') && ci[5 * 32 + 25] == font('E')) text(5, 22, "MENU: LIFE", 4);
     draw_hint();
     draw_screws();
 }

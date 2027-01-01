@@ -260,7 +260,7 @@ static void text_line(void)                              /* prologue_text_column
     S.gc = (uint8_t)y;
     char key[16], was[28];                               /* in Japanese, or with Rockman's name */
     snprintf(key, sizeof key, "MM2 STORY %d", line / 2 + 1);
-    if (line & 1 ? mm6_lang() == MM6_LANG_JAPANESE : mm6_words_page(key, 24 * 32 + 3, 64, 27, 1, 0, 0xC5)) { memset(S.col, 0, 27); return; }
+    if (line & 1 ? mm6_told(key) || mm6_lang() == MM6_LANG_JAPANESE : mm6_words_page(key, 24 * 32 + 3, 64, 27, 1, 0, 0xC5)) { memset(S.col, 0, 27); return; }
     for (int x = 0; x < 27; ++x) was[x] = S.col[x] >= 0xC1 && S.col[x] <= 0xDA ? (char)('A' + S.col[x] - 0xC1) : S.col[x] == 0xDC ? '.' : ' ';
     was[27] = 0;
     const char *const now = mm6_names(was);              /* (as long as the old ones: MEGAMAN, DR.LIGHT) */
@@ -271,7 +271,11 @@ static void text_line(void)                              /* prologue_text_column
 static uint8_t own_tile(unsigned r, unsigned c)
 {
     if (c >= 6 && c < 17 && r == 24) return 0;
-    if (c >= 6 && c < 17 && r == 26) r = 24;
+    if (c >= 6 && c < 17 && r == 26) {
+        const char *const s = mm6_told("PRESS START") ? mm6_tr("PRESS START") : "";      /* (Japan has it in English too) */
+        if (strlen(s) == 11) return s[c - 6] >= 'A' && s[c - 6] <= 'Z' ? (uint8_t)(FONT_A + s[c - 6] - 'A') : 0;
+        r = 24;
+    }
     if ((r == 19 && c >= 8 && c < 14) || (r == 21 && c >= 8 && c < 17)) return 0;
     return d(A_TITLE_NT + ((r ^ 0x1F) << 5) + c);
 }
@@ -347,7 +351,7 @@ static void logo(void)
     for (unsigned a = 0x23DA; a <= 0x23DD; ++a) ppu((uint16_t)a, 0);   /* rows 12-15, columns 8-23: palette 0 */
 }
 static uint8_t font(char ch) { return ch >= 'A' && ch <= 'Z' ? (uint8_t)(FONT_A + ch - 'A') : 0; }
-static void text(unsigned row, const char *s) { mm6_words_line((int)(row * 32 + MENU_COL), mm6_tr(s), 10, 0, font, ppu); }   /* 10 cells from column 8, MM2's font */
+static void text(unsigned row, const char *s) { mm6_words_line((int)(row * 32 + MENU_COL), mm6_tr(s), mm6_lang_spanish() ? 11 : 10, 0, font, ppu); }   /* 10 cells from column 8, MM2's font */
 /* the menu (redrawn when its rows change), the cursor; 1 when the cursor moved (MM2 restarts its idle timer) */
 static int menu(void)
 {
