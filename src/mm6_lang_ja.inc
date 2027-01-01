@@ -61,7 +61,7 @@
 /* .. gameplay */
 {"CO-OP", "2人プレイ"}, {"VIEW", "がめん"}, {"SHARED", "きょうゆう"}, {"SPLIT", "ぶんかつ"}, {"PLAYER 1", "プレイヤー1"}, {"PLAYER 2", "プレイヤー2"},
 {"ROOM EXITS", "へやの いどう"}, {"EITHER LEADS", "1人で すすむ"}, {"WAIT FOR 2", "2人を まつ"}, {"L/R WEAPONS", "L/Rで 武器チェンジ"},
-{"NO FLICKER", "ちらつき なし"}, {"LESS SLOWDOWN", "処りおち けいげん"}, {"LANGUAGE", "ことば"}, {"JAPANESE", "にほんご"},
+{"NO FLICKER", "ちらつき なし"}, {"LESS SLOWDOWN", "処りおち けいげん"}, {"RANDOM", "ランダム"}, {"THE SCREEN FOR A NEW WEAPON.", "あたらしい 武器を もらう がめん"}, {"LANGUAGE", "ことば"}, {"JAPANESE", "にほんご"},
 {"ALL TEXTS IN JAPANESE.", "すべて にほんごに なります。"}, {"LOCALIZATION", "ローカライズ"},
 {"MEGAMAN", "ロックマン"}, {"ROCKMAN", "ロックマン"}, {"MEGA MAN, PROTO MAN, BASS.", "ロックマン、ブルース、フォルテ。"}, 
 {"JAPANESE NAMES AND TITLES.", "なまえも タイトルも にほんばん。"},

@@ -50,6 +50,11 @@ Entrance (467404): scrap flies up at his place (local x 200) from frame 80 on; a
 
 Here: the shield takes every shot (there it has 280 hits; nobody gets through in its two seconds). Its pieces are the small ones of the sheet, set evenly. Eight bits of scrap fly to the pile, not sixteen, half of them by turns; fifteen to thirty of the
 entrance's are every second one: MM6 has 64 sprites. The scrap on the floor is the demake's front layer: he and Mega Man stand behind it, there as here.
+His floor is y 208 in his own room, in Wily 4 and in the rematch room: he stands at 193 (`JB_FLOOR7`; it was 209 until 2027-01-01, and he stood 16 px deep in the scrap).
+
+**The front layer, by tiles** (`front7` and `build_stage7` in `mm6_stage7.h`, since 2027-01-01). A cell of it more than half full is in front as a whole. Of any other, each 8 x 8 tile more than half full is,
+if the rest of that tile is black: the NES puts a sprite behind a whole tile, so any other colour in it would cover him too. That is the rims of Junk Man's floors and scrap. Slash Man's leaves and trunks have sky beside them and stay
+as they were (tried: half his face was sky). Turbo Man's pages 18-20 and Wily 1 and 4 have a few such tiles.
 
 ## Left out
 - `rj` (TRJ 45ED20, page 22, the top of the shaft): the Rush Jet. The remix has MM6's; big weapon energy lies there instead.

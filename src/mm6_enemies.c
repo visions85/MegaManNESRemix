@@ -3003,12 +3003,13 @@ static int on_dma9(uint16_t addr)
     mm6_en9x_dma(stage, s_room);
     return 0;
 }
-/* [MM7] 3E:C081, the NMI has sent all it had: what is drawn into the background goes over MM6's own columns */
+/* [MM7] 3E:C081, the NMI has sent all it had: what is drawn into the background goes over MM6's own columns. Not while the pause menu has the
+ * screen and its tiles: Slash Man's burnt trees stood on it (F9 report 20270101-171828-ed6aab). */
 static int on_sent9(uint16_t addr)
 {
     (void)addr;
     const int stage = stage_now();
-    if (mm6x_is_mm7(stage) && !cyc_mod_isolated()) mm6_en9x_sent(mm6_crossover_current());
+    if (mm6x_is_mm7(stage) && !cyc_mod_isolated() && !mm6_crossover_menu()) mm6_en9x_sent(mm6_crossover_current());
     return 0;
 }
 /* 3E:C5F6 (wait A frames) from MM6's bar fill (3F:EF3F `LDA #$04 / JSR C5F6`, 28 steps):

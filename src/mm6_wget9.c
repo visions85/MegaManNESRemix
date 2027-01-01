@@ -70,8 +70,8 @@ static int glyph_of(char c)                                          /* font_pal
     return c == '-' ? 49 : c == '.' ? 50 : c == '!' ? 37 : 0;
 }
 /* a line typed as MM9 types its line 2: centred at (32 - len) / 2, a cell every 4 frames from column 2 from tick t0;
- * opaque: a typed cell hides the stars behind it (row 20 lies in the lower star strips) */
-static void type_line(uint8_t (*dot)[256], const char *s, int line, int t0, int t, int opaque)
+ * opaque: a typed cell hides the stars behind it (row 20 lies in the lower star strips). MM10's look writes with it too */
+void mm6_wget9_line(uint8_t (*dot)[256], const char *s, int line, int t0, int t, int opaque)
 {
     int len = mm6_lang_cells(s, 0);
     if (len > MAX_LEN) len = MAX_LEN;
@@ -104,10 +104,10 @@ static void picture(int t)
     uint8_t band[15];
     mm6_intro9_picture(t, dot, band);
     const int other = mm6_lang() != MM6_LANG_ENGLISH;
-    if (other && t >= T_GOT) type_line(dot, mm6_tr("YOU GOT A NEW WEAPON!"), LINE_GOT, T_GOT, t, 0);
+    if (other && t >= T_GOT) mm6_wget9_line(dot, mm6_tr("YOU GOT A NEW WEAPON!"), LINE_GOT, T_GOT, t, 0);
     for (int k = 0; !other && k < CELLS && t >= T_GOT + EVERY * k; ++k) mm6_intro9_got(FIRST_COL + k, LINE_GOT, dot);
-    if (t >= T_NAME) type_line(dot, name(), LINE_NAME, T_NAME, t, 0);
-    if (extra() && t >= T_EXTRA) type_line(dot, extra(), LINE_EXTRA, T_EXTRA, t, 1);
+    if (t >= T_NAME) mm6_wget9_line(dot, name(), LINE_NAME, T_NAME, t, 0);
+    if (extra() && t >= T_EXTRA) mm6_wget9_line(dot, extra(), LINE_EXTRA, T_EXTRA, t, 1);
     memset(s_chr, 0, sizeof s_chr);
     mm6_intro9_cut(dot, band, s_chr, s_nt);
 }

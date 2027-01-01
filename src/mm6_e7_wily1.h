@@ -280,7 +280,7 @@ static void w1_sent7(int k, int s)                       /* after each upload of
     for (int c = 0; c < 6 * 16; ++c) {                   /* (that far down either comes; what is not of it: as the map has it) */
         uint8_t t[4], pal;
         if (page == W1_GUTS7 && !ram7()[W1_DROPS7]) break;
-        if (w1_cell7(s, page, c & 15, c >> 4, t, &pal) || (page == W1_FORTE7 && c < 5 * 16 && mm6x9_cell(s, page, c & 15, c >> 4, t, &pal) >= 0)) tr_put7((unsigned)(R(0xFA) & 1) * 0x400u, c & 15, c >> 4, t, pal);
+        if (w1_cell7(s, page, c & 15, c >> 4, t, &pal) || (page == W1_FORTE7 && c < 5 * 16 && mm6x9_cell(s, page, c & 15, c >> 4, t, &pal) >= 0)) tr_put7((unsigned)(R(0xFA) & 1) * 0x400u, c & 15, c >> 4, t, pal, 7);
     }
 }
 #include "mm6_b7_forte.h"

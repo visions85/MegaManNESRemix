@@ -291,8 +291,9 @@ static void frame7(int k, int t)
 static uint32_t s_out7 = ~0u;                               /* the frame it ended in: MM6 fades it out (for the wide picture only) */
 int mm6_intro9_beside7(int x, int y)
 {
+    if (!S.on && (uint32_t)cyc_ring_frame - s_out7 >= 24) return -1;
     const int k = slot7();
-    if (k < 0 || !(S.on || (uint32_t)cyc_ring_frame - s_out7 < 24)) return -1;
+    if (k < 0) return -1;
     return mm6_intro7_beside(k, !S.on ? mm6_intro7_end() - 1 : S.tick ? S.tick - 1 : 0, x, y);
 }
 

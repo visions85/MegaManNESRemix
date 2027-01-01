@@ -58,7 +58,7 @@ enum { AHEAD, UP, UP_AHEAD, DOWN_AHEAD };
 static const int16_t k_speed[4][2] = {{0x500, 0}, {0, -0x500}, {0x389, -0x389}, {0x389, 0x389}};
 static const int8_t k_muzzle[3][4][2] = {      /* on the ground, in the air, on a ladder: px ahead, from his feet */
     {{21, -11}, {4, -26}, {17, -21}, {17, -1}}, {{21, -11}, {5, -26}, {14, -20}, {14, -2}}, {{21, -11}, {7, -26}, {14, -20}, {14, -1}}};
-enum { FRESH = 0x80, PASSES = 0x40, DIR = 7 };  /* a shot: not started yet, goes through terrain, direction + 1 */
+enum { FRESH = 0x80, PASSES = 0x40, TURNED = 0x20, DIR = 7 };  /* a shot: not started yet, goes through terrain, fired upside down (his up is down), direction + 1 */
 enum { T_NONE, T_BEAM, T_LAND, T_WAIT, T_LEAVE, T_RISE };
 enum { F_NO, F_JOIN, F_FLY };
 
@@ -158,6 +158,8 @@ static uint32_t own_color(unsigned set, int c)
     const unsigned v = be16(f + at);
     return 0xFF000000u | (v >> 11) * 255 / 31 << 16 | (v >> 6 & 31) * 255 / 31 << 8 | (v >> 1 & 31) * 255 / 31;
 }
+int mm6_bass_plot(unsigned set, int frame, int x, int y, void (*dot)(void *, int, int, int), void *ctx) { return plot(set, frame, x, y, 0, dot, ctx); }
+uint32_t mm6_bass_own_color(unsigned set, int c) { return own_color(set, c); }
 enum { PORT = 160 };                                                /* the whole portrait: 127 x 165 px, cut to its size */
 static uint32_t s_port[PORT * 176], s_ported[PORT * 176];
 static void port_dot(void *ctx, int x, int y, int c)
@@ -553,7 +555,9 @@ static int input(uint16_t addr)
     P(0x40, pad & (S.held ? ~0x4C : ~0x40));    /* (while he fires, up and down aim: no ladder, no dash) */
     P(0x42, R(0x42) & ~0x40);
     if ((pad & 0x40) && !S.cool) P(0x42, R(0x42) | 0x40);   /* MM6's buster code fires on a new press */
-    if (pad & 0x40) S.aim = pad & 8 ? pad & 3 ? UP_AHEAD : UP : pad & 4 ? DOWN_AHEAD : AHEAD;
+    /* upside down (Gravity Man's stage) DOWN is over his head: straight down, with a side slanting; UP is at his feet (F9 184641, 184802) */
+    const int over = mm6x_player_upside() ? 4 : 8;
+    if (pad & 0x40) S.aim = pad & over ? pad & 3 ? UP_AHEAD : UP : pad & (12 - over) ? DOWN_AHEAD : AHEAD;
     if (R(0x94) <= 2 && S.held) {     /* on the ground: he turns, but does not walk */
         const int d = pad & 3;
         if (d == 1 || d == 2) { P(0x3CE, d); P(0x3B7, (R(0x3B7) & ~0x40) | (d == 1 ? 0x40 : 0)); }
@@ -586,7 +590,7 @@ static int created(uint16_t addr)
     if (r.x < 1 || r.x > 4) return 0;
     S.shot[r.x - 1] = 0;
     if (!playing() || r.y != 9) return 0;
-    S.shot[r.x - 1] = (uint8_t)(FRESH + 1 + S.aim);
+    S.shot[r.x - 1] = (uint8_t)(FRESH + 1 + S.aim + (mm6x_player_upside() ? TURNED : 0));
     S.cool = FIRE_EVERY;
     LOG("shot in slot %d, direction %d\n", r.x, S.aim);
     return 0;
@@ -603,11 +607,12 @@ static int fly(uint16_t addr)
     if (s < 1 || s > 4 || !S.shot[s - 1]) return 0;
     const int dir = (S.shot[s - 1] & DIR) - 1;
     if (dir < 0 || dir > 3) return 0;
+    const int down = S.shot[s - 1] & TURNED ? -1 : 1;   /* (his feet are up) */
     if (S.shot[s - 1] & FRESH) {                /* (its first move brings it to the muzzle) */
         S.shot[s - 1] &= (uint8_t)~FRESH;
         const int side = right() ? 1 : -1, kind = R(0x94);
         const int8_t *m = S.shot[s - 1] & PASSES ? k_muzzle[0][0] : k_muzzle[kind == 7 ? 1 : kind == 4 || kind == 5 ? 2 : 0][dir];
-        const int x = (R(0x46F) << 8 | R(0x486)) + side * (m[0] - k_speed[dir][0] / 256), y = R(0x4CB) + FEET - 2 + m[1] - k_speed[dir][1] / 256;
+        const int x = (R(0x46F) << 8 | R(0x486)) + side * (m[0] - k_speed[dir][0] / 256), y = R(0x4CB) + down * (FEET - 2 + m[1] - k_speed[dir][1] / 256);
         P(0x486 + s, x); P(0x46F + s, x >> 8); P(0x4CB + s, y < 0 ? 0 : y); P(0x4B4 + s, 0);
         P(0x49D + s, 0); P(0x4E2 + s, 0);
     }
@@ -616,7 +621,7 @@ static int fly(uint16_t addr)
         P(0x583 + s, 0); P(0x5C8 + s, 0); P(0x5DF + s, 0); P(0x4B4 + s, 1);   /* a wall: off the screen, where MM6 deletes it */
         return 0;
     }
-    const int vx = (R(0x3CE + s) == 1 ? 1 : -1) * k_speed[dir][0], vy = k_speed[dir][1];
+    const int vx = (R(0x3CE + s) == 1 ? 1 : -1) * k_speed[dir][0], vy = down * k_speed[dir][1];
     const int fx = R(0x49D + s) + (vx & 255), fy = R(0x4E2 + s) + (vy & 255);
     P(0x49D + s, fx); P(0x4E2 + s, fy);
     P(0x5C8 + s, (vx >> 8) + (fx >> 8)); P(0x5DF + s, (vy >> 8) + (fy >> 8));
@@ -783,7 +788,7 @@ static int shoot(int dir, int passes)
     n = 0;
     for (int b = 0x3A0; b <= 0x63B; b += 23) P(b + slot, f[n++]);
     P(0x3FC + slot, 255); P(0x3CE + slot, R(0x3CE));
-    S.shot[slot - 1] = (uint8_t)(FRESH | (passes ? PASSES : 0) | (dir + 1));
+    S.shot[slot - 1] = (uint8_t)(FRESH | (passes ? PASSES : 0) | (mm6x_player_upside() ? TURNED : 0) | (dir + 1));
     return 1;
 }
 int mm6_bass_treble_fire(int k)

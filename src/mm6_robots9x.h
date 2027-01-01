@@ -300,12 +300,20 @@ static void ai_wallcannon(Obj *o)
 }
 
 /* Shadow of Mega Man (Plug Man): unseen until he walks over it, blinks in, and runs at him at $1C0: turns 30 px past him, runs off
- * edges, paces before a wall it has pressed against for 32 frames and, half the time, jumps there. Dies on spikes.
- * aux: frames at the wall, SH_WALL pressed against one last frame, SH_PACE pacing from the wall at x = vy, SH_SIDE he was right of it;
- * timer = turned while pacing. (MM9 paces on after such a jump; here it presses against the wall again first.) */
+ * edges, paces before a wall it has pressed against for 32 frames and, half the time, jumps there, straight up; then it paces on. Dies on spikes.
+ * aux: frames at the wall, SH_WALL pressed against one last frame, SH_PACE pacing from the wall at x = vy (vx in a jump), SH_SIDE he was right of it;
+ * timer = turned while pacing. */
 enum { SH_INIT, SH_TRAP, SH_WAIT, SH_BLINK, SH_RUN, SH_AIR };
 enum { SH_WALL = 0x20, SH_SIDE = 0x40, SH_PACE = 0x80 };
 static void shadow_turn(Obj *o) { o->vx = -o->vx; o->right = !o->right; }
+/* on the floor at x: its feet are the first row below it, and that row is floor. (floor_at wants them a whole pixel in the floor: gravity takes three
+ * frames for that, in which it ran along the ground in its jumping pose and forgot the wall: F9 185856) */
+static int shadow_down(Obj *o, int x)
+{
+    if (!wall(o, x, feet(o))) return 0;
+    set_feet(o, feet(o) & ~15);
+    return 1;
+}
 static void ai_shadow(Obj *o)
 {
     if (o->phase == SH_INIT) { settle(o); o->phase = SH_TRAP; }
@@ -327,7 +335,7 @@ static void ai_shadow(Obj *o)
     if (o->phase == SH_AIR) {
         en_face_player(o); en_hold(o, 11);
         o->vy += 0x40; o->y += o->vy;
-        if (o->vy > 0 && (floor_at(o, px(o->x) - 8) | floor_at(o, px(o->x) + 8))) { o->phase = SH_RUN; o->aux = 0; o->timer = 0; o->vx = o->right ? 0x1C0 : -0x1C0; o->vy = 0; }
+        if (o->vy > 0 && (shadow_down(o, px(o->x) - 8) | shadow_down(o, px(o->x) + 8))) { o->phase = SH_RUN; o->aux &= SH_PACE | SH_SIDE; o->timer = 0; o->vy = o->vx; o->vx = o->right ? 0x1C0 : -0x1C0; }
         return;
     }
     int x = px(o->x), pace = o->aux & SH_PACE, at = pace ? o->vy : 0, pressed = 0;
@@ -356,12 +364,12 @@ static void ai_shadow(Obj *o)
     else o->aux = (o->aux & ~31) | SH_WALL | (held < 31 ? held + 1 : held);
     o->vy += 0x40; o->y += o->vy;
     int f = feet(o);
-    if (en_tile(o->stage, px(o->x) - 8, f - 1) == 15 || en_tile(o->stage, px(o->x) + 8, f - 1) == 15) { o->fate = 1; return; }
-    if (floor_at(o, px(o->x) - 8) | floor_at(o, px(o->x) + 8)) o->vy = 0;
+    if (en_tile(o->stage, px(o->x) - 8, f) == 15 || en_tile(o->stage, px(o->x) + 8, f) == 15) { o->fate = 1; return; }
+    if (o->vy > 0 && (shadow_down(o, px(o->x) - 8) | shadow_down(o, px(o->x) + 8))) o->vy = 0;
     if (o->vy) { en_hold(o, 11); o->aux &= ~(SH_PACE | SH_SIDE); o->timer = 0; if (f > 244) o->fate = 2; return; }
     static const uint8_t run[4] = {8, 9, 10, 9};
     en_hold(o, run[R(0xF3) / 7 & 3]);
-    if (pressed && o->timer && (rnd(o) & 1)) { en_face_player(o); o->phase = SH_AIR; o->vx = 0; o->vy = -0x400; return; }
+    if (pressed && o->timer && (rnd(o) & 1)) { en_face_player(o); o->phase = SH_AIR; o->vx = at; o->vy = -0x400; return; }
     if (pace) o->vy = at;
 }
 

@@ -84,15 +84,20 @@ static uint16_t attr7(const Rm7Map *m, int x, int y)
     }
 }
 /* The map's second layer is in front of everything, Mega Man too. The NES has no such layer: a cell more than half of which it covers is in front as
- * a whole (M9_FRONT), any other not at all. */
-static uint16_t front7(const Rm7Map *m, int x, int y)
+ * a whole (M9_FRONT); of any other, those of its four tiles are that it covers more than half of (*part, a bit for each: the rims of Junk Man's
+ * floors and his scrap, which hide the feet), if the rest of the tile is black (build_stage7). */
+static uint16_t front7(const Rm7Map *m, int x, int y, uint8_t *part)
 {
     const unsigned c = m->chip[1][y * m->w + x];
-    int n = 0;
+    int n[4] = {0};
+    *part = 0;
     if ((int)(c >> 4) >= m->ph / 16 || (hit7(m, x, y) != RM7_AIR && hit7(m, x, y) != RM7_WALL && hit7(m, x, y) != RM7_WATER)) return 0;
-    for (int i = 0; i < 256; ++i) n += m->pic[((c >> 4) * 16u + (unsigned)(i >> 4)) * 256u + (c & 15) * 16u + (i & 15)] != 255;
-    return n > 128 ? M9_FRONT : 0;
+    for (int i = 0; i < 256; ++i) n[(i >> 7) * 2 + (i >> 3 & 1)] += m->pic[((c >> 4) * 16u + (unsigned)(i >> 4)) * 256u + (c & 15) * 16u + (i & 15)] != 255;
+    if (n[0] + n[1] + n[2] + n[3] > 128) return M9_FRONT;
+    for (int t = 0; t < 4; ++t) if (n[t] > 32) *part |= (uint8_t)(1u << t);
+    return 0;
 }
+static uint8_t s_part7[MM6X_MM7_STAGES][M4_MAX_PAGES][256];   /* front7's tiles; a switch's cells have none */
 /* ---- what changes: the mini-boss rooms' cells and the liquid ---- */
 enum { OWN7C = 0x7F00 };                                 /* (chips from here on are only for NAME_cell7) */
 static int s_top7; static int s_attr7 = -1; static uint8_t s_who7;          /* the cell's NAME_cell7 has just made: its kind, -1 the map's; whose step it shows. s_top7: it is on the page's row 0, which repeats the row below */
@@ -481,7 +486,20 @@ static int build_stage7(int s)
             const uint8_t who = s_who7;
             if (y < 16) memset(s_often7c[p][c], 0, sizeof s_often7c[p][c]);
             if (y < 16 && q != 0xFF && !wet) for (int j = 0; j < 256; ++j) ++s_often7c[p][c][like7(&pal[q], px[0][j >> 4][j & 15], NULL) & 3];
-            if (y < 16) s_cell[s][p][y][x].attr = (uint16_t)(((s_attr7 >= 0 ? s_attr7 : attr7(m, cx, cy)) & ~(rises7(s, p) ? M9_WATER : 0)) | (i7 ? front7(m, cx, cy) : 0));   /* (where it rises: mm6_e7.h) */
+            uint8_t part = 0;
+            const uint16_t front = i7 ? front7(m, cx, cy, &part) : 0;
+            for (int t = 0; t < 4; ++t) {                                   /* not where the rest of the tile is a colour, which would cover him as well (Slash Man's sky) */
+                const unsigned fc = m->chip[1][cy * m->w + cx];
+                int shown = 0;
+                if (!(part >> t & 1)) continue;
+                for (int j = 0; j < 64; ++j) {
+                    const int py = (t >> 1) * 8 + (j >> 3), pxx = (t & 1) * 8 + (j & 7);
+                    shown += m->pic[((fc >> 4) * 16u + (unsigned)py) * 256u + (fc & 15) * 16u + (unsigned)pxx] == 255 && (q == 0xFF || (like7(&pal[q], px[0][py][pxx], NULL) & 3));
+                }
+                if (shown > 4) part &= (uint8_t)~(1u << t);
+            }
+            if (y < 16) s_cell[s][p][y][x].attr = (uint16_t)(((s_attr7 >= 0 ? s_attr7 : attr7(m, cx, cy)) & ~(rises7(s, p) ? M9_WATER : 0)) | front);   /* (where it rises: mm6_e7.h) */
+            if (y < 16) s_part7[i7][p][c] = part;
             for (int t = 0; t < 4; ++t) {
                 static Tile7 a;
                 int moves = 0, k = 0;
@@ -528,6 +546,7 @@ static int build_stage7(int s)
             int chip; uint16_t attr;
             const int group = change7(s, p, c & 15, c >> 4, &chip, &attr);
             if (!group) continue;
+            s_part7[i7][p][c] = 0;
             const int v = pal7[p][16 + (c >> 4)][c & 15];
             if (group < 0) {
                 s_bare7[i7][p][c].on = 1; s_bare7[i7][p][c].pal = (uint8_t)(v == 0xFF || row[p][v] < 0 ? 0 : row[p][v]);

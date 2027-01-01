@@ -409,7 +409,10 @@ void mm6_music_shop(int open)
         if (s_before.game >= 0) queue(k_drv[S.game].stop); else mm6_push(0x1A);
         S.track = 0xFF;
         if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM9 song %02X\n", (unsigned)cyc_ring_frame, M9_SHOP);
-        if (mm6_char_bass() && mm6_music10_ready()) mm6_music10_start(M10_SHOP_BASS);   /* [BASS] his own */
+        if (mm6_char_bass() && mm6_music10_ready()) {            /* [BASS] his own; MM9's select song stops for it, else both play (F9 report 20270101-190815-fa05d5) */
+            mm6_music9_stop();
+            mm6_music10_start(M10_SHOP_BASS);
+        }
         else start9(M9_SHOP);
     } else if (mm6_music9_song() == M9_SHOP || mm6_music10_song() == M10_SHOP_BASS) {
         mm6_music9_stop(); stop_10_7();
@@ -731,13 +734,13 @@ static int on_request(uint16_t addr)
             cyc_mod_set_regs(&r);
             return 0;
         }
-        if (g == 7 && mm6_music7_ready()) {
+        if ((g == 7 && mm6_music7_ready()) || (g == 10 && mm6_music10_ready())) {
             if (S.track != 0xFF) queue(d->stop);
             S.track = 0xFF;
             S.paused = 0;
             mm6_music9_stop();
             stop_10_7();
-            mm6_music7_start(M7_weapon);
+            if (g == 7) mm6_music7_start(M7_weapon); else mm6_music10_start(M10_GETWEAPON);
             r.a = 0x1A;
             cyc_mod_set_regs(&r);
             return 0;

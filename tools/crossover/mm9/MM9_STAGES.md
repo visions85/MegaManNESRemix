@@ -210,7 +210,7 @@ and the rules). Not a 2A03: MM9 plays short sampled pulse / triangle loops and d
 `src/mm6_crossover9.c`. `k_cycle` lists stage, set, palette and kind; `cycles_step` runs the clocks, `page_colours` gives the page's 16 colours.
 
 - Most sets just run. Not so: Splash's water goes with the room's depth (map $802785BC); Tornado's clouds go with the sky (five
-  backdrops, $802778A4: clear, two steps, night, storm); Plug's lights are out in rooms x 8-17, y 2-3 ($800A1860); Wily 1's sky goes
+  backdrops, $802778A4: clear, two steps, night, storm); Plug's lights are out in rooms x 9-18, y 3 ($800A1860); Wily 1's sky goes
   with the room (`k_zone`, map $80279CAC / $8027D2D1, $800A2060): evening, red, night, lightning.
 - The palette of a set is r7 / $20 at the stage handler's call of $800BB4E8.
 - Fake Man (set 0, palette 4, $800A31D8) and Endless Attack (sets 0 and 1, palettes 3 and 6, $800A2F74) just run; they stood still until 2026-12-27.

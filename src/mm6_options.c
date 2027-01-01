@@ -33,6 +33,7 @@
  *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125), INFINITE LIVES (issue 133): mm6_cheats.c;
  *     INFINITE SCREWS (issue 133): mm6_shop.c. All of them off online.
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
+ *   WEAPON GET on GAMEPLAY (a player's wish, 2027-01-01): whose screen shows a new weapon; RANDOM is another one each time (mm6_wget.c).
  *   LOCALIZATION and LANGUAGE on GAMEPLAY (user, 2026-12-31): MEGA MAN or ROCKMAN, English or Japanese (mm6_lang.c). Everything this screen writes goes
  *     through put_text, which asks for it in that language. Japanese letters get their tiles as they are drawn, behind the others; the
  *     words stand one row lower, so a kana's mark has the row above it, in the same colours.
@@ -65,6 +66,7 @@
 #include "mm6_lang.h"
 #include "mm6_save.h"
 #include "mm6_weapons.h"
+#include "mm6_wget.h"
 #include "mm6_menu_theme.h"
 #include "mm6_proto.h"   /* mm6_controls_prg */
 #include "cyc_core.h"
@@ -105,8 +107,9 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS))   /* (fallback = MM6_CHEAT_*) */
 #define LANGUAGE 114       /* GAMEPLAY: what the texts are written in (mm6_lang.c) */
 #define LOCALIZATION 115   /* and whose names and titles */
+#define WGET 116           /* whose screen a new weapon gets (mm6_wget.c) */
 #define IS_LANG(r) ((r)->video == LANGUAGE || (r)->video == LOCALIZATION)
-#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r) || IS_LANG(r))   /* the remix's own settings */
+#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r) || IS_LANG(r) || (r)->video == WGET)   /* the remix's own settings */
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
 #define STATS_SLOT 112
@@ -118,7 +121,7 @@ static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONT
 #define IS_BUTTONS_PAGE(p) ((p) == PAGE_CONTROLS || (p) == PAGE_WHEEL)
 #define COOP "mega-man-6-usa.coop"
 
-#define MAX_CHOICES 8
+#define MAX_CHOICES 9
 typedef struct {
     int page;
     const char *label;
@@ -151,6 +154,7 @@ static const Row k_rows[] = {
     {G "L/R WEAPONS", 0, MOD, "mega-man-6-usa.enhancement.weapons", "weapons", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "NO FLICKER", 0, MOD, "mega-man-6-usa.enhancement.noflicker", "noflicker", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LESS SLOWDOWN", 0, MOD, "mega-man-6-usa.enhancement.slowdown", "slowdown", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
+    {G "WEAPON GET", 0, WGET, NULL, NULL, NULL, 9, 0, {0}, {"RANDOM", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10"}},
     {G "LOCALIZATION", 0, LOCALIZATION, NULL, NULL, NULL, 2, 0, {0}, {"MEGAMAN", "ROCKMAN"}},
     {G "LANGUAGE", 0, LANGUAGE, NULL, NULL, NULL, MM6_LANGS, 0, {0}, {"ENGLISH", "JAPANESE", "SPANISH LAT", "SPANISH SPAIN"}},
 #ifndef __ANDROID__   /* (always the whole screen) */
@@ -229,6 +233,8 @@ static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED"
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET", "ALREADY IN USE", "A IS NEEDED HERE"};
 static const char *const k_lang_help[2 + MM6_LANGS][2] = {{"MEGA MAN, PROTO MAN, BASS.", ""}, {"JAPANESE NAMES AND TITLES.", ""}, {"ALL TEXTS IN ENGLISH.", ""}, {"ALL TEXTS IN JAPANESE.", ""},
     {"SPANISH, LATIN AMERICA.", ""}, {"SPANISH, SPAIN.", ""}};
+static const char k_wget_help[] = "THE SCREEN FOR A NEW WEAPON.";
+static const uint8_t k_wget[9] = {0, 2, 3, 4, 5, 6, 7, 9, 10};
 static const char k_clear_hint[] = "BACKSPACE CLEARS IT";   /* in EXIT's row, which does nothing while a page listens */
 enum { KEY_COL = 15, PAD_COL = 24, SHORTCUT_COL = 22, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
 enum { SPR_TILE = 0xC0, SPR_CHR = 0x1000 + SPR_TILE * 16, SPR_BYTES = 0x40 * 16, SPR_PAL = 0x0370 };
@@ -320,6 +326,7 @@ static void read_values(void)
         if (IS_CTRL(r)) { s_value[i] = r->video == CTRL_PLAYER ? S.player : 0; continue; }
         if (IS_STATS(r)) { s_value[i] = s_stats[r->video - STATS_VIEW]; continue; }
         if (r->video == SORT) { s_value[i] = mm6_weapons_menu_view(-1); continue; }
+        if (r->video == WGET) { s_value[i] = 0; for (int k = 1; k < r->count; ++k) if (k_wget[k] == mm6_wget_choice(-1)) s_value[i] = k; continue; }
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
         if (r->video == WHEEL_STICK) { s_value[i] = cyc_mod_input_stick(-1) != 0; continue; }
         if (r->video == SHORTCUT) { s_value[i] = 0; continue; }
@@ -832,6 +839,10 @@ static void draw(void)
             set_palette_row(nt, row, 2);
         }
     }
+    if (on >= 0 && on < OPTION_ROWS && k_rows[on].video == WGET) {
+        put_text(nt, FIRST_ROW + 2 * page_rows(S.page), LABEL_COL, k_wget_help);
+        set_palette_row(nt, FIRST_ROW + 2 * page_rows(S.page), 2);
+    }
     if (S.page == PAGE_SHORTCUTS)
         for (int n = 0; n < 2; ++n) {
             const int row = FIRST_ROW + 2 * page_rows(PAGE_SHORTCUTS) + 2 * n;
@@ -1164,6 +1175,7 @@ void mm6_options_frame_end(void)
     const Row *r = &k_rows[S.pending_row];
     int msg = MSG_NONE;
     if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
+    else if (r->video == WGET) { mm6_wget_choice(k_wget[S.pending_value]); mm6_save_settings_store(); }
     else if (r->video == THEME) { mm6_menu_theme.on = (uint8_t)S.pending_value; mm6_save_settings_store(); }
     else if (r->video == WHEEL_STICK) { if (cyc_mod_input_stick(S.pending_value) < 0) msg = MSG_FAILED; }
     else if (r->video == LANGUAGE) {

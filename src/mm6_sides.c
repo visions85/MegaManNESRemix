@@ -11,6 +11,7 @@
  * of 16 px in turn, the first two of its picture. */
 #include "mm6_sides.h"
 #include "mm6_intro9.h"
+#include "mm6_wget.h"
 #include "mm6_sellook.h"
 #include "mm6_select.h"
 #include "cyc_core.h"
@@ -225,6 +226,7 @@ static uint32_t beside(const uint32_t *line, int x, int how, const int *per)
 void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, int kind, int ppu, uint8_t *opaque)
 {
     if (!out || !bg || width <= 256 || origin < 0 || origin + 256 > width) return;
+    if (ppu && mm6_wget10_sides(out, width, origin, bg, opaque)) return;
     const int look3 = ppu && mm6_sellook_page() == 3 && pattern(), look7 = ppu && mm6_sellook_page() == MM6_MM7_PAGE;
     uint8_t from_nt[H], how[H], hides[H], empty[H];
     int left_out = 0;

@@ -30,7 +30,7 @@ QA: `MM6_MUSIC_DEBUG=1` logs requests, songs and effects; `=3` also each Wii son
 | ready $10 | 212 GAMESTART |
 | stage clear $13 | 213 STAGECLEAR |
 | game over $14 | 215 GAMEOVER |
-| weapon get $16 | 214 GETWEAPON, only with the weapon-get looks off: the screen is a random game's look with that game's song, and MM10 is not one of the looks yet |
+| weapon get $16 | 214 GETWEAPON: on MM10's own look (`wget/WGET_MM10.md`), and with the looks off |
 | select page 10 | 211 STAGESELECT |
 
 The stage songs are taken by the archive's own names (MM10 starts them from stage data, `$80041648`: not decoded). One Wii

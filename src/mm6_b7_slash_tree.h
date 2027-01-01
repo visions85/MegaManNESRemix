@@ -134,14 +134,26 @@ static int jl_cell7(int page, int x16, int y16, uint8_t t[4], uint8_t *pal)
     *pal = 3;
     return 1;
 }
-static void tr_put7(unsigned base, int x16, int y16, const uint8_t t[4], int pal)
+/* parts: the 8-px columns of it that are the camera's (bits 0, 1), 4 its colours */
+static void tr_put7(unsigned base, int x16, int y16, const uint8_t t[4], int pal, int parts)
 {
     const uint8_t *nt = cyc_ppu_ciram(&(size_t){0});
     const unsigned at = base + (unsigned)(y16 * 64 + x16 * 2), c = base + 0x3C0 + (unsigned)((y16 >> 1) * 8 + (x16 >> 1)), sh = (unsigned)((y16 & 1) * 4 + (x16 & 1) * 2);
-    if (memcmp(nt + at, t, 2)) cyc_mod_ciram_upload(at, t, 2);
-    if (memcmp(nt + at + 32, t + 2, 2)) cyc_mod_ciram_upload(at + 32, t + 2, 2);
+    for (unsigned h = 0; h < 2; ++h) {
+        if (!(parts >> h & 1)) continue;
+        if (nt[at + h] != t[h]) cyc_mod_ciram_upload(at + h, t + h, 1);
+        if (nt[at + 32 + h] != t[h + 2]) cyc_mod_ciram_upload(at + 32 + h, t + h + 2, 1);
+    }
     const uint8_t v = (uint8_t)((nt[c] & ~(3u << sh)) | (unsigned)pal << sh);
-    if (v != nt[c]) cyc_mod_ciram_upload(c, &v, 1);
+    if (parts & 4 && v != nt[c]) cyc_mod_ciram_upload(c, &v, 1);
+}
+/* The nametable is as wide as the picture: of a cell that is half out at the left, that half's place is the new column's at the right edge already.
+ * Burnt leaves were put there all the same, and every second column of the next trees was sky (seen in F9 report 20270101-171828-ed6aab). */
+/* To the left MM6 brings a column in 4 px late. Until then the last one of the right edge, just out of the picture, has its place: a burnt leaf takes it. */
+static int tr_parts7(int x)
+{
+    const int cam = R(0x57) << 8 | R(0x56), w = (x & ~15) >> 3, q = (cam + 4) >> 3;
+    return en_cell_parts(x) | (cam & 4 ? (w == q) | (w + 1 == q) << 1 : 0);
 }
 /* after each upload of MM6's (king_draw7 has the other pages) */
 static void tr_draw7(int k, int s)
@@ -155,7 +167,7 @@ static void tr_draw7(int k, int s)
         for (int c = 0; c < 12; ++c) {
             const int x = 28 * 256 + (JLC_X + (c & 3)) * 16, r = JLC_Y + (c >> 2);
             uint8_t t[4], pal;
-            if (x > cam - 8 && x <= cam + 248 && mm6x9_cell(s, 28, x >> 4 & 15, r, t, &pal) >= 0) tr_put7((unsigned)(R(0xFA) & 1) * 0x400u, x >> 4 & 15, r, t, pal);
+            if (x > cam - 8 && x <= cam + 248 && mm6x9_cell(s, 28, x >> 4 & 15, r, t, &pal) >= 0) tr_put7((unsigned)(R(0xFA) & 1) * 0x400u, x >> 4 & 15, r, t, pal, en_cell_parts(x));
         }
     if (!burnt && !cage) { if (mm6x7_lent()) mm6x7_lend(k, NULL); return; }
     if (!s_tree7.on) tr_make7();
@@ -183,12 +195,12 @@ static void tr_draw7(int k, int s)
         if ((!turns && (x <= cam - 8 || x > cam + 248)) || mm6x9_cell(s, p, c & 15, r, was, &pal0) < 0) continue;
         memcpy(t, was, 4); pal = pal0;
         if (!tr_cell7(s, p, c & 15, r, t, &pal) && !jl_cell7(p, c & 15, r, t, &pal)) continue;
-        if (!turns) { tr_put7((unsigned)(R(0xFA) & 1) * 0x400u, c & 15, r, t, pal); continue; }
+        if (!turns) { tr_put7((unsigned)(R(0xFA) & 1) * 0x400u, c & 15, r, t, pal, tr_parts7(x)); continue; }
         for (unsigned b = 0; b < 0x800; b += 0x400) {
             const uint8_t *a = nt + b + r * 64 + (c & 15) * 2;
             int own = 1;
             for (int i = 0; i < 4; ++i) { const int v = a[(i & 1) + (i >> 1) * 32]; own &= lent[v >> 6] >> (v & 63) & 1; }
-            if (own || (a[0] == was[0] && a[1] == was[1] && a[32] == was[2] && a[33] == was[3])) tr_put7(b, c & 15, r, t, pal);
+            if (own || (a[0] == was[0] && a[1] == was[1] && a[32] == was[2] && a[33] == was[3])) tr_put7(b, c & 15, r, t, pal, 7);
         }
     }
 }

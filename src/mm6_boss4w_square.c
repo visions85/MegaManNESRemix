@@ -21,6 +21,7 @@
  * reverse count), aux = 1 once set up, hp = part index (8 / 9). Tables are read from the MM4 ROM (A_*). */
 #include "mm6_boss4w.h"
 #include "mm6_edge.h"
+#include "mm6_coop.h"
 #include "mm6_layer4.h"
 #include "mm6_boss2w.h"
 #include "cyc_ring.h"
@@ -216,7 +217,8 @@ static void scroll(Obj *o, int c)                         /* $BB08 */
     W(O_VX + c, (uint8_t)(o->vx >> 8)); W(O_VXSUB + c, (uint8_t)o->vx);
     o->aux = (uint8_t)((o->aux & 0x0F) | page << 4);
     W(O_AUX + c, o->aux);
-    int carry = push(o, c);
+    int carry = -1;
+    MM6_EACH_PLAYER { int r = push(o, c); if (carry < 0) carry = r; }   /* (each of two: the one farther off went through the blocks) */
     if (o->vx) return;
     if (page) {                                           /* offset 256 */
         if (laps(o)) return;

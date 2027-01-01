@@ -282,7 +282,11 @@ static void ai_numet10(Obj *o)
     }
     if (o->phase == NU_INIT) {
         o->aux = (uint8_t)(placed(o) + 1); o->up = (uint8_t)up;
-        if (up) o->y += 5 * 256; else settle(o);
+        if (up) {                                        /* up to the ceiling over it, 2 px below ($800A55C0, $8005E1C4): Enker's two hung in the air (F9 192323, 192330) */
+            int c = px(o->y);
+            while (c >= 0 && !wall(o, px(o->x), c)) c = (c & ~15) - 1;
+            if (c >= 0) { while (wall(o, px(o->x), c)) c = (c | 15) + 1; o->y = ((c & ~15) + 7) * 256; } else o->y += 5 * 256;
+        } else settle(o);
         en_face_player(o);
         o->phase = NU_WAIT; o->timer = 20;
     }

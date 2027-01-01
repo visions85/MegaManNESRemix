@@ -1,16 +1,25 @@
 # Weapon-get screens in every game's look
 
 User's rules:
-- Each time a weapon is won, one game's weapon-get screen is picked at random: MM2 to MM7, or MM9 (with its files). MM1 has no such screen, so it is left out.
+- Each time a weapon is won, one game's weapon-get screen is picked at random: MM2 to MM7, MM9 or MM10 (with their files). MM1 has no such screen, so it is left out.
+- Or the player picks one: OPTIONS, GAMEPLAY, WEAPON GET (a player's wish, F9 `20270101-102235-e97112`; "The option" below).
 - Any weapon of any game can show on any look: its full name and its colours.
-- Each look plays its own game's weapon-get song: MM2 $17, MM3 $35, MM4 $14, MM5 $14, MM6 $16, MM7 `weapon`, MM9 `M9_GETWEAPON`.
+- Each look plays its own game's weapon-get song: MM2 $17, MM3 $35, MM4 $14, MM5 $14, MM6 $16, MM7 `weapon`, MM9 `M9_GETWEAPON`, MM10 `M10_GETWEAPON`.
 - Every look ends with a firing demo, even MM2-MM5, whose own screens have none.
 - There is no START skip.
 - If Proto Man is playing, the big picture shows his colours until the weapon flash.
 - If Bass is playing, he stands in Mega Man's place, from the player's MM10 files (`src/mm6_wget_bass.c`, `../mm10/BASS.md`).
 - A second thing won with the same boss gets its own line: "AND RUSH JET", "AND ITEM-1", MM6's adaptors and Beat parts.
 
-The research on each game is in `WGET_MM1.md` .. `WGET_MM9.md`.
+The research on each game is in `WGET_MM1.md` .. `WGET_MM10.md`.
+
+## The option
+
+`weapon-get N` in `<progress>.settings`, for every slot: 0 random, else the game (`mm6_wget_choice`, `pick` in `mm6_wget.c`).
+`MM6_WGET_GAME` goes before it. A look that cannot be played (no file) falls back on a random one.
+
+Online the two copies have to show the same: the choice is not asked there, the pick is random as before, and MM10's never comes, because a player with another
+region's `w_get.bin` would not have it.
 
 ## How it works (`src/mm6_wget.c`)
 
@@ -49,6 +58,7 @@ Savestates: the framework's record is "mm6.wget". Each look keeps its own state 
 | MM5 | `mm6_wget5.c` | Q5 | rails, stars, spin-in, typing, flashes |
 | MM7 | `mm6_wget7.c` | its own | `WGET_MM7.md`: frame and big Mega Man slide in, flash, YOU GET, he fades |
 | MM9 | `mm6_wget9.c` | MM9 scene / intro9 | "YOU GOT A NEW WEAPON!", flash, name. MM6's demo replaces MM9's own |
+| MM10 | `mm6_wget10.c` | its own | `WGET_MM10.md`: big picture, white, grid, strips that open |
 | MM6 | — | — | MM6's own screen, untouched |
 
 MM4 notes:
@@ -61,7 +71,8 @@ MM4 notes:
 ## Testing
 
 `--mm2-stage concrete --mm2-checkpoint 2410:22`, walk right, `MM6_BOSS_HP=1`, fire: the fight is won at once (burst: page 29, air: 20). (`wg.sh` of the older checks is gone.)
-- The weapon get starts at frame 4090; a look begins at 4106.
+- The weapon get starts at frame 4090; a look begins at 4106. (With `run.sh`'s keys of 2027-01-01: won at 4560, a look begins at 4588.)
+- Two players: the checkpoint's poke must reach both, `--coop on --mm6-coop-poke 2450:0:03E5:80 --mm6-coop-poke 2450:1:03E5:80`.
 - `MM6_WGET_DEBUG=2` traces the demo hand-off.
 - Savestates: use `--save-state F:FILE`, then `--load-state FILE`. Screenshots after loading must match the uninterrupted run. MM4 was checked this way mid-look (4300) and mid-demo (4800).
 

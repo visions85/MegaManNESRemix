@@ -39,6 +39,7 @@
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
+#include "mm6_wget.h"
 #include "mm6_wily9h.h"
 #include "mm6_scene9.h"
 #include "mm6_shop.h"
@@ -550,7 +551,7 @@ int mm6_crossover_set_mm10_dir(const char *dir)
         if (!k_route[s].pages || s >= MM10 + SPEC10) continue;
         stage_name(name, s - MM10);
         if (load_stage(s, name)) {
-            if (!any && mm6_en10x_load()) parts = !!mm6_music10_load() & !!mm6_intro10_load() & !!mm6_scene10_load();   /* its objects, its sounds, its boss screen, its castle map and ending */
+            if (!any && mm6_en10x_load()) parts = !!mm6_music10_load() & !!mm6_intro10_load() & !!mm6_scene10_load(), mm6_wget10_load();   /* its objects, its sounds, its boss screen, its castle map and ending */
             any = 1;
         } else if (!any) break;
         all &= s_file[s] != NULL;
@@ -847,8 +848,10 @@ static int cells_of(uint8_t pal9[16][16], int q)
  * has no such call. Four sets do not simply run:
  * - DEPTH (Splash Woman's water, map $802785BC): the frame is the room's depth;
  * - STORM (Tornado Man's clouds, zone map $802775F8): the sequence goes with the sky: clear, storm, night;
- * - LIGHTS (Plug Man, $800A1860): out in the rooms x 8-17, y 2-3 of the grid: sequence 0 on, 2 going out, 1 out, 3 coming on;
+ * - LIGHTS (Plug Man, $800A1860): out in the rooms x 9-18, y 3 of the grid: sequence 0 on, 2 going out, 1 out, 3 coming on;
  * - ZONE (Wily 1's sky, map $80279CAC / $8027D2D1, $800A2060): the sequence goes with the room: darker on the way up, then a storm.
+ * The handlers get the view's top left corner ($8009E06C: the camera less 128, 112), not its middle: read as the middle, every one of these
+ * was half a room out (F9 190105: Plug Man's two shafts were dark).
  * [MM10] The same files; the handlers $8005C858-$801092A0 call $80070D24 (Endless Attack's $8011B858: palettes from the table $8067B4F0).
  * BELT: the green belts, a cycle of three greens, 6 frames each; it runs as others do, but keeps its row where a room has too many
  * palettes (fit_palettes). Not simply running:
@@ -876,7 +879,7 @@ static const CycleAt k_cycle[] = {
     {END10, 0, 5, CY_RUN}, {END10, 1, 8, CY_BELT}, {END10, 2, 9, CY_RUN}, {END10, 3, 10, CY_RUN}, {END10, 4, 1, CY_RUN},
     {END10, 5, 11, CY_RUN}, {END10, 6, 12, CY_RUN}, {END10, 7, 0, CY_RUN},
 };
-static const uint8_t k_zone[24] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
+static const uint8_t k_zone[24] = {0, 0, 0, 0, 0, 1, 2, 2, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
 enum { NCYCLE = sizeof k_cycle / sizeof k_cycle[0], FADE_OUT = 2, FADE_IN = 3 };
 enum { W4_LIGHTS = 6, W4_AFTER = 7, W4_DARK = 60, W4_LIT = 200 };   /* Wily 4's two rooms; frames */
 /* the stage in k_cycle: an Endless Attack's segments are one stage there */
@@ -1850,7 +1853,7 @@ uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16,
 }
 
 /* ---- moving colours: the clocks ------------------------------------------------- */
-static const uint8_t k_depth[M4_MAX_PAGES] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2, 1, 1, 1};
+static const uint8_t k_depth[M4_MAX_PAGES] = {0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 2, 1};
 /* Tornado Man's skies ($802778A4; 5-5-5): clear, two steps to night, night, storm. A change goes through those between. */
 enum { SKY_CLEAR = 0, SKY_NIGHT = 3, SKY_STORM = 4, SKY_STEP = 16 };
 static const uint16_t k_sky[5] = {0x01DD, 0x2013, 0x0CEB, 0x0000, 0x0CEB};
@@ -1876,7 +1879,7 @@ static int cycle_frame(const Cycle *c, int q, unsigned t, int *over)
     return f;
 }
 static int sky_of(int page) { return page < 11 ? SKY_CLEAR : page < 16 ? SKY_NIGHT : SKY_STORM; }
-static int dark(int page) { const RoomAt r = k_route[6].at[page]; return r.x >= 8 && r.x < 18 && (r.y == 2 || r.y == 3); }
+static int dark(int page) { const RoomAt r = k_route[6].at[page]; return r.x >= 9 && r.x <= 18 && r.y == 3; }
 /* a frame of the stage's clocks */
 static void cycles_step(int s, int page)
 {
@@ -2007,7 +2010,8 @@ int mm6x9_front(int x, int y)
         }
         const int w = (i & 1 ? (cx & 15) < 7 ? (cx & 15) + 1 : 8 : (cx & 15) > 8 ? 16 - (cx & 15) : 8) * (i & 2 ? (cy & 15) < 7 ? (cy & 15) + 1 : 8 : (cy & 15) > 8 ? 16 - (cy & 15) : 8);
         if (a & M9_FRONT && s >= MM7 && mm6_en9x_cell(mm6_crossover_current(), cx >> 8, cx >> 4 & 15, cy >> 4, NULL, NULL) == 2) continue;   /* (Slash Man's trees, burnt) */
-        if (a & M9_FRONT) front += w;
+        const int part = s >= MM7 && cy >> 4 < 16 && s_part7[s - MM7][cx >> 8][(cy & ~15) + (cx >> 4 & 15)] >> ((cy >> 3 & 1) * 2 + (cx >> 3 & 1)) & 1;
+        if (a & M9_FRONT || part) front += w;
         else if (t[(cy >> 3 & 1) * 2 + (cx >> 3 & 1)]) other += w;
     }
     return front && front >= other && !mm6_e10_plug(x, y);

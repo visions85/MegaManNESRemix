@@ -57,9 +57,10 @@ void mm6_wget_bass_step(int game)          /* 0: no big figure now */
     s_show = s_next;
     memset(&s_next, 0, sizeof s_next);
     mm6_wget7_show(game == 7 && !mm6_bass_selected());
+    mm6_wget10_show(game == 10);                                     /* (it has a picture of him of its own) */
     if (!game) { s_mid = 128; s_seen = 0; if (s_show.kind) mm6_view_overlay_wget(1); else mm6_view_overlay_wget(0); return; }
     const int hair = mm6_hair_on() && game == 5;                     /* [HAIR] the only other small figure (MM9's look draws him itself) */
-    if (game == 7) mm6_view_overlay_wget(1);
+    if (game == 7 || game == 10) mm6_view_overlay_wget(1);
     if (!mm6_bass_selected() && !hair) return;
     mm6_view_overlay_wget(1);
     const MM6Wget *w = mm6_wget_current();
@@ -147,7 +148,7 @@ static uint32_t tint(uint32_t c, int face)
 }
 int mm6_wget_bass_paint(uint32_t *out, int width, int origin)
 {
-    if (!s_show.kind) return mm6_wget7_paint(out, width, origin);
+    if (!s_show.kind) return mm6_wget7_paint(out, width, origin) || mm6_wget10_paint(out, width, origin);
     if (!out) return 1;
     unsigned bright = 0;                                             /* the screen's fade: his palette's lightest colour */
     for (int i = 1; i < 8; ++i) {

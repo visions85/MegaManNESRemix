@@ -1,8 +1,9 @@
 /* [WGET] The weapon-get screen in a random game's look (user, 2026-12-20). Research: tools/crossover/wget/WGET_MM*.md,
  * notes: tools/crossover/wget/WGET.md.
  *
- * Each time a weapon is won (3F:F6FB, mm6_bosses.c) one game is picked among MM2-MM7 and MM9 (with its files): MM1 has
- * no weapon-get screen (user: then leave it out). MM6's own screen (3B:BD1B) always runs; for another look it runs
+ * Each time a weapon is won (3F:F6FB, mm6_bosses.c) one game is picked among MM2-MM7, MM9 and MM10 (with their files): MM1 has
+ * no weapon-get screen (user: then leave it out). OPTIONS, WEAPON GET, names one game for all of them instead (a player's wish, 2027-01-01);
+ * online it is always a random one, never MM10's: both computers must show the same, and only one may have that file. MM6's own screen (3B:BD1B) always runs; for another look it runs
  * hidden and silent underneath, the look is drawn over it, and the look's game's weapon-get song plays (mm6_music.c
  * asks mm6_wget_game):
  *
@@ -18,7 +19,7 @@
  *                             "a demo on every look". MM6's fade ($48) darkens the backdrop too.
  *   done     3F:F2B4          (mm6_save.c, the next screen) the look ends.
  *
- * QA: MM6_WGET_GAME=2..7|9 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
+ * QA: MM6_WGET_GAME=2..7|9|10 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
 #include "mm6_words.h"
 #include "mm6_wget.h"
 #include "mm6_lang.h"
@@ -26,6 +27,7 @@
 #include "mm6_crossover5.h"
 #include "mm6_char.h"
 #include "mm6_coop.h"
+#include "mm6_net.h"
 #include "mm6_scene9.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
@@ -119,14 +121,18 @@ static int playable(int g)
     if (g == 5) return mm6_crossover_mm5() != NULL;
     if (g == 9) return mm6_scene9_wanted();
     if (g == 7) return mm6_wget7_ready();
+    if (g == 10) return mm6_wget10_ready() && !mm6_net_locked();
     return g == 6;
 }
+static uint8_t s_choice;                                            /* a setting: mm6_save.c keeps it */
+int mm6_wget_choice(int game) { if (game >= 0) s_choice = (uint8_t)(game == 1 || game == 8 || game > 10 ? 0 : game); return s_choice; }
 static int pick(void)
 {
     const char *e = getenv("MM6_WGET_GAME");
-    if (e && ((*e >= '2' && *e <= '7') || *e == '9') && playable(*e - '0')) return *e - '0';
-    static const int k_games[] = {2, 3, 4, 5, 6, 7, 9};
-    int ok[7], n = 0;
+    const int told = e ? atoi(e) : mm6_net_locked() ? 0 : s_choice;
+    if (told && playable(told)) return told;
+    static const int k_games[] = {2, 3, 4, 5, 6, 7, 9, 10};
+    int ok[8], n = 0;
     for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) if (playable(k_games[i])) ok[n++] = k_games[i];
     uint32_t h = ((uint32_t)cyc_ring_frame ^ 0x27d4eb2fu) * 0x9E3779B1u;   /* presentation only: no game RAM */
     h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
@@ -143,6 +149,7 @@ static int look_begin(void)
     case 5: return mm6_wget5_begin(&s_w);
     case 7: return mm6_wget7_begin(&s_w);
     case 9: return mm6_wget9_begin(&s_w);
+    case 10: return mm6_wget10_begin(&s_w);
     default: return 0;
     }
 }
@@ -155,6 +162,7 @@ static int look_frame(void)
     case 5: return mm6_wget5_frame();
     case 7: return mm6_wget7_frame();
     case 9: return mm6_wget9_frame();
+    case 10: return mm6_wget10_frame();
     default: return 1;
     }
 }
@@ -168,6 +176,7 @@ static void look_backdrop(MM6WgetBackdrop *b)
     case 5: mm6_wget5_backdrop(b); break;
     case 7: mm6_wget7_backdrop(b); break;
     case 9: mm6_wget9_backdrop(b); break;
+    case 10: mm6_wget10_backdrop(b); break;
     default: break;
     }
 }
@@ -180,6 +189,7 @@ static void look_end(void)
     case 5: mm6_wget5_end(); break;
     case 7: mm6_wget7_end(); break;
     case 9: mm6_wget9_end(); break;
+    case 10: mm6_wget10_end(); break;
     default: break;
     }
 }
@@ -229,6 +239,7 @@ static void fill_w(void)
     s_w.own_light = 0x10; s_w.own_dark = 0x16;
     const int who = mm6_coop_enabled() ? MM6_CHAR_MEGA : mm6_char_who();      /* co-op: Mega Man gets it, whoever the save is */
     if (who == MM6_CHAR_BASS) { s_w.own_light = 0x27; s_w.own_dark = 0x00; }  /* [BASS] orange and grey */
+    s_w.who = who;
     s_w.proto = who != MM6_CHAR_MEGA;                                              /* his colours on the big picture until the flash */
 }
 /* MM6's own screen: what it types (list $60 + $51 of bank $3D: YOU GET, a name of 8 letters, its adaptors), in Japanese */
@@ -310,6 +321,7 @@ static void demo_present(void)
     const unsigned page = R(M_FB) ? (R(M_FA) & 1) : (R(M_F8) & 1);   /* the screen MM6's scroll shows */
     cyc_mod_ciram_upload(page * 0x400u, S.bg.nt, sizeof S.bg.nt);
     W(0x47, 0);                                                     /* MM6's own nametable uploads are dropped */
+    if (S.game == 10) mm6_wget10_colours((int)S.frames, S.bg.pal);   /* its grid goes on changing */
     int dirty = 0;                                                  /* (MM6's NMI sends graphics only in frames without a
                                                                        palette upload: $46 only when a colour changed) */
     for (int i = 0; i < 16; ++i) if (R(0x0360 + i) != S.bg.pal[i]) { W(0x0360 + i, S.bg.pal[i]); dirty = 1; }
@@ -361,10 +373,11 @@ void mm6_wget_frame_end(void)
             else { S.hold = 0; demo_begin(); }
         }
         mm6_wget_bass_step(S.state == ST_INTRO ? S.game : 0);
-        return;
+    } else {
+        demo_present();
+        mm6_wget_bass_step(0);
     }
-    demo_present();
-    mm6_wget_bass_step(0);
+    if (S.state == ST_DEMO && S.game == 10) mm6_wget10_show(2);
 }
 /* after the last shot MM6 takes him off its list and waits, his last sprites still on the screen: Proto Man and Bass stay too */
 int mm6_wget_held(void) { return S.show == SHOWN && R(0x03A0) != 4; }

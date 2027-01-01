@@ -34,10 +34,15 @@ static const struct {
 enum { BOSSES = sizeof k_boss / sizeof *k_boss };
 
 int mm6_intro7_end(void) { return T_END; }
+/* Kept once it is so (the sheets stay loaded): the wide picture asks for every dot at its sides, and three sheets looked up by name each time
+ * took 89 ms a frame, on the select page too after one of its stages (F9 report 20270101-160018-3d505f). */
 int mm6_intro7_ready(int stage)
 {
+    static uint8_t is[BOSSES];
     int w, h;
-    return stage >= 0 && stage < BOSSES && mm6_rm7_sheet("sel_start1", &w, &h) && w == 256 && h == BAND_H && mm6_rm7_sheet("bosstext", &w, &h) && w == 80 &&
+    if (stage < 0 || stage >= BOSSES) return 0;
+    if (is[stage]) return 1;
+    return is[stage] = mm6_rm7_sheet("sel_start1", &w, &h) && w == 256 && h == BAND_H && mm6_rm7_sheet("bosstext", &w, &h) && w == 80 &&
            h >= 16 * (k_boss[stage].cell + 1) && mm6_rm7_sheet(k_boss[stage].sheet, &w, &h) && w >= k_boss[stage].w && h >= k_boss[stage].h;
 }
 static uint8_t dot_of(uint8_t c) { c &= 63; return c == 48 ? 1 : c == 33 ? 2 : c == 17 ? 3 : 0; }

@@ -64,6 +64,10 @@ Here where and when each tree was lit is kept (`ram7` 22-31), the rest follows f
 slots. The ladder is a switch group (`slash_change7`, `M10_SW_EXIT`) with new kinds of the other state: 6 a ladder, 7 its top. **Different:** the flames have
 the trunk's two colours; the ladder is white on page 26 (its own colours on 27); after a restart the trees are whole again.
 
+What is burnt is put over MM6's columns after each upload (`tr_draw7`). The nametable is as wide as the picture, so a cell half out of it may no longer have its place there: only the columns that are still the camera's are written
+(`en_cell_parts`). Until 2027-01-01 all were, and every second column of the next trees was sky. To the left MM6 brings a column in 4 px late; until then a burnt leaf takes the place of the right edge's last column, which is out of the picture
+(`tr_parts7`). Nothing is put there while the pause menu is open (`on_sent9`).
+
 ## The cage (TJail $482FB8)
 
 64 x 48 px on seven links. Shots bounce off, each a push of 20 (60 at most) the way it flies; angle + v / 300 rad a frame, v one less a frame, a fifth less near

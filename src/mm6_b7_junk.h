@@ -11,7 +11,7 @@ enum { JB7_SPRAY = 1, JB7_ROCK, JB7_BIT, JB7_PILE, JB7_LOOSE, JB7_TOP, JB7_GROW,
 /* of ram7: the frames of his entrance, FFFF done; 1 landed in it; the shaking; for each of two players: his height while he is stuck in the floor, 1 not this time */
 enum { JB_IN7 = JK_END7, JB_INH7, JB_DOWN7, JB_SHAKE7, JB_KNEE7, JB_SPARED7 = JB_KNEE7 + 2, JB_END7 = JB_SPARED7 + 2 };
 _Static_assert(JB_END7 <= OWN7, "Junk Man's bytes");
-enum { JB_FLOOR7 = 209, JB_X7 = 200, JB_SINK7 = 6 };
+enum { JB_FLOOR7 = 193, JB_X7 = 200, JB_SINK7 = 6 };
 static int jb_dust7(void) { return run7(T_JK_DUST7, "junk_dust2"); }
 static void jb_go7(Obj *o, int move, int step) { o->phase = move << 4 | step; o->timer = 0; if (en_trace()) fprintf(stderr, "[junk7] move %d.%d\n", move, step); }
 static void jb_turn7(Obj *o) { o->x += (o->right ? -4 : 4) * 256; o->right = !o->right; }   /* (468518) */

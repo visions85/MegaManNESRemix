@@ -109,9 +109,10 @@ static int on_ltop(uint16_t a)
 {
     (void)a;
     if (!on()) return 0;
-    /* flipped feet at y - 13; the virtual lower half of the top cell = real offsets 1-8 */
+    /* flipped feet at y - 13; the virtual lower half of the top cell = real offsets 0-7 (offset 0 was taken for the upper half: he let go
+     * as his feet came to the last cell, fell back and took hold again, so nobody got onto that end; F9 184112) */
     uint8_t y = R(0x04CB);
-    int want = (((y - 14) & 8) == 0) ? 8 : 0;
+    int want = (((y - 13) & 8) == 0) ? 8 : 0;
     if (((y + 13) & 8) != want) { s_y83 = (uint16_t)(y + 1); W(0x04CB, (uint8_t)(y + 8)); }
     return 0;
 }

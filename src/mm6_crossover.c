@@ -402,6 +402,9 @@ static int mm2_cell_type(int k, int page, int x16, int y16)
 {
     if (x16 < 0 || x16 > 15 || y16 < 0 || y16 > 15) return -1;
     unsigned cls = (unsigned)mm2_cell_class(k, page, x16, y16);
+    /* The hole under the ledge: MM2 has no slide, so nobody gets in there. A slide does, and the ledge leaves no room to jump out again. The
+     * only one of its kind in the games without a slide (F9 185250). */
+    if (k == METAL && page == 19 && x16 == 0 && y16 == 9) return T_WALL;
     return cls < 2 ? (int)cls : k_class23[mm6x_mm2_stage(k)][cls - 2];
 }
 

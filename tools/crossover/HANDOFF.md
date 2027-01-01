@@ -3182,3 +3182,26 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
   Not tried: widescreen, two players, a rematch in the rematch room, Endless, Windows, Mac, Android. The colours behind the doors follow MM2's code; MM2 itself was not run beside them.
 - Not looked at: MM6 keeps its list of things gone for good over a death, so an Anko beaten once stays away after one. Whether MM2 brings it back was not compared.
 - Merged into main 2027-01-01 (user: "Merge and push"), nothing else had come in since 0.99.16. Not released.
+
+## Sixteen F9 reports (2027-01-01, branch `crossover/f9-sixteen`)
+All times below are the reports' (`20270101-…`).
+- **Metal Man, page 19** (`185250`): a slide took him into the hole under a ledge, and nobody gets out of it. MM2 has no slide, so nobody gets in there. The hole's cell is a wall now (`mm2_cell_type`).
+  It is the only such hole in the stages of the games without a slide. **The built cartridge changes by it: save states (F7) of 0.99.16 and before do not load in the next version** (saved games do). Say it in the release notes.
+- **Square Machine, two players** (`094606`): its blocks pushed and carried the nearer player only; the other went through them (`scroll`, `mm6_boss4w_square.c`).
+- **Gravity Man's ladder with the 1-up** (`184112`): upside down he let go at the last cell, fell and took hold again. Off by one pixel in `on_ltop` (`mm6_gravity5.c`). The 1-up can be taken.
+- **Bass upside down** (`184641`, `184802`): UP and DOWN and his shots went as if he stood on the floor. Over his head is DOWN there now, his shots leave from the turned gun (`TURNED`, `mm6_bass.c`).
+- **Plug Man's shadow** (`185856`): it took three frames to land, ran on in its jumping pose and forgot the wall. Now: 32 frames at a wall, then it paces 30 px and jumps about half the time, as in MM9 (`ai_shadow`).
+- **Plug Man's dark shafts** (`190105`): MM9's colour handlers get the view's top left corner, not its middle (`$8009E06C`), so every zone was half a room out. Plug Man's lights, Splash Woman's water (`k_depth`) and Wily 1's sky (`k_zone`) are moved.
+  Wily 1's page 9 is black now and lights up for 6 frames: the bolts drawn in that room show only then. The thunder MM9 plays with it (sound `$3A`) is still missing.
+- **Enker's stage, two Mets in the air** (`192323`, `192330`): MM10 moves one that hangs up to the ceiling over it (`$800A55C0`). Also in Pump Man's stage, Wily 4 and Hard Mode, where only the sums were checked.
+- **Junk Man: feet in front of the scrap, and he himself 16 px too low** (`172333`, `172813`): `mm7/STAGE_junk.md`.
+- **Slash Man: trees on the pause menu, trees in stripes** (`171828`): `mm7/STAGE_slash.md`.
+- **Hornet Chaser** (`173206`): three hornets for one enemy, and two flew past it. MM9's rule (`$800BD4D4`, `prey` in `mm6_wpn9.c`): what it is after already; the nearest no other is after; one that another is after; an item only without any enemy.
+  An enemy whose middle has left the picture is taken away by MM6 until it is back, so for that time a hornet has no target.
+- **The select song in Bass's shop** (`190815`): MM9's went on under his own (`mm6_music_shop`).
+- **Choppy MM7 intros in widescreen** (`160018`): each dot beside the picture looked three sheets up by name, 89 ms a frame, on the select page too after one of MM7's stages (`mm6_intro7_ready`, `mm6_intro9_beside7`).
+- **Wish: MM10's weapon-get screen, and a choice which one comes** (`102235`): `wget/WGET_MM10.md`, `wget/WGET.md` ("The option"). OPTIONS, GAMEPLAY, WEAPON GET. Online it stays random and without MM10's.
+- Checked on Linux, headless, against main before it: the recordings or a fresh start for every report; burnt trees walked past both ways; the shadow at a wall for 700 frames; Junk Man in his stage, in Wily 4 and in the rematch room;
+  the shop opened and closed from three select pages; every room whose front tiles changed. stock_regress 168/168 the same, crossover_regress 258/258 (6333 pictures).
+- Not tried: a real window, Windows, Mac, Android, two copies online; the Square Machine's lifts, and winning it with two players; Bass upside down on a ladder, with Treble, or with two players; burnt trees in widescreen; Junk Man in Endless.
+- Not merged, not released.

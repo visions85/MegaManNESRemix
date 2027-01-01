@@ -40,4 +40,6 @@ int mm6_bass_objects(void);
 void mm6_bass_draw(uint32_t *out, int width, int origin);
 void mm6_bass_shop(void (*dot)(void *ctx, int x, int y, uint32_t color), void *ctx);   /* the shop's two, over its screen */
 void mm6_view_dot(uint32_t *out, int width, int origin, int x, int y, uint32_t color);   /* mm6_view.c: behind what is drawn already */
+int mm6_bass_plot(unsigned set, int frame, int x, int y, void (*dot)(void *ctx, int x, int y, int c), void *ctx);   /* a sprite set's picture, dot by dot; the first one at a place is in front */
+uint32_t mm6_bass_own_color(unsigned set, int c);   /* its colour c (16 and up: its further rows) */
 const uint32_t *mm6_bass_portrait(int *w, int *h);   /* MM10's picture of him (set $57), whole; 0 = clear; NULL without its files */

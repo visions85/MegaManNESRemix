@@ -3,8 +3,8 @@
  * above his feet. Shot power = the shot byte's nibble. An enemy that a shot kills does not stop it ("through what it kills").
  * 51 Magma Bazooka ($800BC76C): three shots at 0 and +-39 degrees, $4C0, power 1, half a unit; B held 32 frames and let go:
  *    big ones, $3C0, power 3, 3 units. One volley at a time. A shield bounces them up and back.
- * 52 Hornet Chaser: 1 unit, at most 3, $200; 34 degrees up for 16 frames, then it turns 11 degrees a frame to the nearest
- *    enemy no other hornet is after, or to an item, which it carries to Mega Man. Power 1.
+ * 52 Hornet Chaser ($800BD2F0): 1 unit, at most 3, $200; 34 degrees up for 16 frames, then it turns 11 degrees a frame to the
+ *    nearest enemy, or without one to an item, which it carries to Mega Man (prey). Power 1.
  * 53 Black Hole Bomb: 4 units, one; $C0, Up / Down steer it; B again opens it: 64 x 64 px for 240 frames, power 4, hits each
  *    enemy once and swallows small shots. An ordinary enemy it touches is dragged to its middle and dies there, whatever its hp
  *    ($800450DC: wpn_drag, mm6_weapons.c; user, 2026-12-26). The open hole breaks MM2's Crash Bomber walls, as every other game's
@@ -145,15 +145,29 @@ static int chased(int self, int t)
     for (int s = 1; s <= 7; ++s) if (s != self && wpn_find(52, 0, -1) > 0 && wpn_mine(s) && R(O_TYPE + s) == 0x81 && R(O_HP + s) == t) return 1;
     return 0;
 }
-static int nearest(const Shot *o)
+/* t can be gone after ($800BDD9C): its middle is in the picture, or at most 8 px beside it */
+static int in_reach(int t)
 {
-    int best = 0; long bd = 1L << 40;
-    for (int t = wpn_foe() ? 0 : 0x15; t >= (wpn_foe() ? 0 : 8); --t) {
-        if (!(wpn_hittable(t) || (t && is_item(t))) || (t && chased(o->slot, t))) continue;
+    int x, y;
+    if (!(wpn_hittable(t) || (t && is_item(t))) || (t && R(O_YPAGE + t))) return 0;
+    at(t, &x, &y);
+    return wpn_on_screen_x(x, 8);
+}
+/* What a hornet goes after ($800BD4D4-$800BD558): what it is after already, as long as that is there; the nearest enemy no other hornet is after; an
+ * enemy that one is after, when there is no other (three hornets for a single enemy: two of them flew on past it, F9 report 20270101-173206-b02427);
+ * only without any enemy an item. */
+static int prey(const Shot *o)
+{
+    if (wpn_foe()) return in_reach(0) ? -1 : 0;
+    if (o->aux >= 8 && o->aux <= 0x15 && in_reach(o->aux)) return o->aux;
+    int best = 0, rank = 3; long bd = 0;
+    for (int t = 0x15; t >= 8; --t) {
+        if (!in_reach(t)) continue;
+        const int item = !wpn_hittable(t), taken = chased(o->slot, t), r = item ? 2 : taken;
+        if (item && taken) continue;
         int x, y; at(t, &x, &y);
-        if (!wpn_on_screen_x(x, 0) || (t && R(O_YPAGE + t))) continue;
-        long dx = x - wpx(o->x), dy = y - wpx(o->y), d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; best = t ? t : -1; }
+        const long dx = x - wpx(o->x), dy = y - wpx(o->y), d = dx * dx + dy * dy;
+        if (r < rank || (r == rank && d < bd)) { rank = r; bd = d; best = t; }
     }
     return best;                                  /* 0 none, -1 Mega Man */
 }
@@ -168,7 +182,7 @@ static void hornet_shot(Shot *o)
         wpn_player_pos(&tx, &ty); ty -= 10; aim = 1;
     } else if (o->timer < 16) ++o->timer;
     else {
-        int t = nearest(o);
+        int t = prey(o);
         if (t) { aim = 1; if (t < 0) wpn_player_pos(&tx, &ty); else at(t, &tx, &ty); }
         o->aux = t > 0 ? t : 0;
     }
