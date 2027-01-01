@@ -2014,6 +2014,11 @@ int mm6_crossover_choose(int k)
     return 1;
 }
 int mm6_crossover_current(void) { return s_current; }
+/* The scroll object ($8F) with a way out stands on the page the way is on. MM6 compares only the player's x in his own page, $F0 and up (or $10
+ * and down): its rooms beside a door or a gate are one page, but where a row of them scrolls he can go back to the page before, and with the
+ * object still in the picture the last 16 px of that one were a way out too. The next room came with the camera between two pages, and he
+ * was left beside the picture (F9 report 20270101-040040-1ea5a8, MM10 Wily 1; most boss doors with a corridor of more pages). */
+int mm6_crossover_exit_beside(int page) { return s_current >= 0 && !R(0x51) && page != R(0x046F + R(0x8F)); }
 int mm6_crossover_list_from(int k, int page, int x)      /* [MM7] stage k's list (scroll objects, enemies, items): the first at page:x or behind it, as $0649 / $064A count */
 {
     size_t size;

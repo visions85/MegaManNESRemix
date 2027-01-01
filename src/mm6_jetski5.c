@@ -441,11 +441,11 @@ static int on_cam_end(uint16_t a)
  * MM6 asks only for the player's x in his page, $F0 and up: with its own camera he is at the room's end then. With
  * a screen that scrolls by itself he may be anywhere on it (at its left edge he crosses into the last page with the
  * camera still on the way): only at the screen's right edge. To the left (x $10 and below in his page: again and
- * again, carried along the left edge) never. */
+ * again, carried along the left edge) never. In the other rooms: only on the page the way is on. */
 static int on_side(uint16_t a)
 {
-    if (cyc_mod_isolated() || !mm6_jetski5_scrolling() || (a != 0xD6AF && R(O_X) < 0xF0)) return 0;
-    if (a != 0xD6AF && (R(O_XPAGE) << 8 | R(O_X)) - CAM_X >= 0xF0) return 0;
+    if (cyc_mod_isolated() || (a != 0xD6AF && R(O_X) < 0xF0)) return 0;
+    if (mm6_jetski5_scrolling() ? a != 0xD6AF && (R(O_XPAGE) << 8 | R(O_X)) - CAM_X >= 0xF0 : !mm6_crossover_exit_beside(R(O_XPAGE))) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     r.p &= (uint8_t)~1;                                     /* carry clear: no exit (as 3E:D647) */
     if (a != 0xD441) { W(0x72, 0); W(0x73, 0); r.a = 0; r.p = (uint8_t)((r.p & ~0x80) | 2); }

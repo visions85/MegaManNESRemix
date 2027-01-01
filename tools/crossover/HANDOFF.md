@@ -2981,3 +2981,13 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Measured against MM6's shooting pose at the same frame, whose body is the same: every outline dot fits at no shift, standing, running both ways and in the air; on a ladder by eye too (its black rungs are counted with him). Seen as well: Gravity Man's reversed gravity, widescreen.
 - **Left as it is:** without his helmet, and as Bass, a throw in the air (not a buster shot) is one dot lower than the jump. That is so in MM9's and MM10's own sets (frame 13), where all of his pictures are from. Proto Man's are his sheet's and were not touched.
 - Only pictures changed: F7 states of the build before load. Not tried: two players (the same drawing).
+
+## Exits to the side that fired a screen early (2026-12-31, branch `crossover/f9-wily10-limbo`, F9 `20270101-040040-1ea5a8`)
+- The player: "Going from screen to screen... the game left me stuck in this limbo in MM10 Willy Stage 1". Page 10 there is a fork, entered from above: right to page 19, or left over pages 9 and 8 and down. **The left way never worked:** at `9:FF` the exit to
+  the right fired, the camera scrolled its 256 px from `9:D6` and ended at `19:D6`. Pages 19 and 20 loaded at once, page 20's scroll object took page 19's place, and one more step put the picture on a page he was not on.
+- Why: MM6's exits to the side (`3E:D441` boss door, `D64F` right, `D6AF` left) look at the low byte of his x only (`>= $F0`, `<= $10`). In MM6 he is always on the room's own page there. Here the exit can stand on the last page of a row that scrolls; while its scroll
+  object is still in the picture, the last 16 px of the page before count as the exit as well. `mm6_crossover_exit_beside` asks for the page too: in `on_side` (`mm6_jetski5.c`, the hooks that were there) and for the partner in `room_candidate` (`mm6_coop.c`).
+  Crossover stages only: MM6's own stages take the old path (read in the code, not run), Wave Man's jet ski is as before (its route). The exits up and down ask for his height and are not part of this.
+- Checked, old program beside new: all 143 rooms of all games with such an exit or door, and 20 more in rooms of one page. A screen early: the old one fired in most of them (in every game), the new one in none. At the edge itself: the same in all. Turbo Man's two
+  exits to the left; two players in four rooms; the left way in Wily 1 down to page 11 and the right way to page 19; 12 recorded routes, 398 pictures, all the same. Not tried: online play, Windows, Linux, Android.
+- QA trap: a route that holds him in the air (`HOLD 04CB`) gets him hit or stuck in a wall after a while, and he is back at the restart point: look at the first 60 frames, not at the end.
