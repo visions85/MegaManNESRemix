@@ -363,6 +363,9 @@ looks wrong there, please open an issue.
 **Next: Mega Man 8.** It is on the roadmap for after the current bugs are ironed out. Its stages will come from Rockman 8 FC, a free fan game by
 βの人 (BETA), as the Mega Man 7 stages come from Rockman 7 FC. Work on it hasn't started, and there is no date yet.
 
+**Also on the roadmap: Normal and Difficult for every stage.** Mega Man 2 has both now, and Mega Man 9 has its own Hero and Superhero versions.
+The stages of all the other games are to get a Difficult version too. Work on this hasn't started either.
+
 ## For the curious
 
 - [Notes on how the remix is made](tools/crossover/HANDOFF.md)
