@@ -2250,6 +2250,12 @@ length = 8
 crc32 = 0xA39532D2
 
 [[mod_function_hook]]
+id = "mm6.cheats.life"
+addr = 0x8E8A
+length = 8
+crc32 = 0xBBA2205B
+
+[[mod_function_hook]]
 id = "mm6.cheats.fill"
 addr = 0xE47E
 length = 8

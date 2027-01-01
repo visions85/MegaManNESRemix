@@ -1,4 +1,4 @@
-/* INFINITE HEALTH and INFINITE AMMO (issue 125; OPTIONS' CHEATS page, mm6_options.c).
+/* INFINITE HEALTH and INFINITE AMMO (issue 125), INFINITE LIVES (issue 133; OPTIONS' CHEATS page, mm6_options.c).
  *
  * Health: a hit is a hit. It throws him back, ends a hold or a stun, and costs him his energy, but never the last of it
  * (38:8F86, the store after the subtraction), and it is full again at the end of the next frame. Not at once: what lets go
@@ -9,10 +9,17 @@
  * Ammo: a shot costs nothing, MM6's own (38:9E8E, A = what is added) and the remix's (wpn_use), and the weapons
  * he has are filled up, for a cheat switched on with empty ones. The jet's fuel is no ammo: it comes back by itself.
  *
+ * Lives: he dies as ever and starts again at his restart point, but the life stays (38:8E8A, the DEC), so there is never a
+ * game over. The Megalopolis tells a death by the life that is gone: it is told (mm6_megal_spared), and leaving a stage there
+ * costs none either. An Endless run still ends with a death: it has no lives.
+ *
+ * (INFINITE SCREWS, issue 133: mm6_shop.c.)
+ *
  * Both players in co-op. Off online: both computers must agree. */
 #include "mm6_cheats.h"
 #include "mm6_coop.h"
 #include "mm6_keep.h"
+#include "mm6_megal.h"
 #include "mm6_save.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
@@ -21,11 +28,12 @@
 #include <stdint.h>
 
 #define R(a) cyc_mod_peek((uint16_t)(a))
-enum { HP = 0x03E5, TYPE = 0x03A0, FULL = 0x1B, OWN = 0x0688, OWN_N = 10, NOT_OWNED = 0x80 };
+enum { LIVES = 0xA9, HP = 0x03E5, TYPE = 0x03A0, FULL = 0x1B, OWN = 0x0688, OWN_N = 10, NOT_OWNED = 0x80 };
 
 static uint8_t s_low[2];   /* each player's energy was not full at the end of the frame before */
 
 int mm6_cheats_ammo(void) { return mm6_save_cheat(MM6_CHEAT_AMMO, -1); }
+int mm6_cheats_lives(void) { return mm6_save_cheat(MM6_CHEAT_LIVES, -1); }
 static int health(void) { return mm6_save_cheat(MM6_CHEAT_HEALTH, -1); }
 int mm6_cheats_hp(int hp) { return hp < FULL && health() ? FULL : hp; }
 
@@ -56,6 +64,15 @@ static int on_shot(uint16_t addr)
     r.a = 0; cyc_mod_set_regs(&r);
     return 0;
 }
+/* 38:8E8A (DEC $A9; BPL: $F0 = 2, a death, else 3, the game over): one more to take away */
+static int on_life(uint16_t addr)
+{
+    (void)addr;
+    if (cyc_mod_isolated() || !mm6_cheats_lives()) return 0;
+    mm6_megal_spared();
+    cyc_mod_poke(LIVES, (uint8_t)(R(LIVES) + 1));
+    return 0;
+}
 /* 3F:E47E: every object has had its turn, and each player's bytes are his own again */
 static int on_objects_done(uint16_t addr)
 {
@@ -78,7 +95,7 @@ static int on_objects_done(uint16_t addr)
 }
 static const struct { const char *id; uint16_t addr; NESModFunctionEntryCallback call; } k_hooks[] = {
     {"mm6.cheats.hit", 0x8F86, on_hit}, {"mm6.cheats.meter", 0xCF6C, on_meter},
-    {"mm6.cheats.shot", 0x9E8E, on_shot}, {"mm6.cheats.fill", 0xE47E, on_objects_done},
+    {"mm6.cheats.shot", 0x9E8E, on_shot}, {"mm6.cheats.life", 0x8E8A, on_life}, {"mm6.cheats.fill", 0xE47E, on_objects_done},
 };
 enum { HOOKS = sizeof k_hooks / sizeof k_hooks[0] };
 void mm6_cheats_enable(int on)

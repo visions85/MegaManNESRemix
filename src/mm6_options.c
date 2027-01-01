@@ -30,7 +30,8 @@
  *   While one of these three pages listens, Backspace takes the row's key and button away, as in the launcher (user, 2026-12-31);
  *     player 1's A stays: nobody could choose a row without it.
  *   CHEATS (user, 2026-12-27): ALL CHARACTERS lets PLAYER SELECT offer Proto Man and Bass without the shop, for every save
- *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125): mm6_cheats.c. All of them off online.
+ *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125), INFINITE LIVES (issue 133): mm6_cheats.c;
+ *     INFINITE SCREWS (issue 133): mm6_shop.c. All of them off online.
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
  *   LOCALIZATION and LANGUAGE on GAMEPLAY (user, 2026-12-31): MEGA MAN or ROCKMAN, English or Japanese (mm6_lang.c). Everything this screen writes goes
  *     through put_text, which asks for it in that language. Japanese letters get their tiles as they are drawn, behind the others; the
@@ -99,7 +100,9 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define WHEEL_STICK 105    /* WEAPON WHEEL: the right stick's directions (the engine's setting, config.ini) */
 #define CHEAT_HEALTH 106   /* .. INFINITE HEALTH, INFINITE AMMO (mm6_cheats.c) */
 #define CHEAT_AMMO 107
-#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || (r)->video == CHEAT_HEALTH || (r)->video == CHEAT_AMMO)   /* (fallback = MM6_CHEAT_*) */
+#define CHEAT_LIVES 108    /* .. INFINITE LIVES (mm6_cheats.c), INFINITE SCREWS (mm6_shop.c) */
+#define CHEAT_SCREWS 109
+#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS))   /* (fallback = MM6_CHEAT_*) */
 #define LANGUAGE 114       /* GAMEPLAY: what the texts are written in (mm6_lang.c) */
 #define LOCALIZATION 115   /* and whose names and titles */
 #define IS_LANG(r) ((r)->video == LANGUAGE || (r)->video == LOCALIZATION)
@@ -187,6 +190,8 @@ static const Row k_rows[] = {
     {H "ALL CHARACTERS", 0, CHEAT_PLAYERS, NULL, NULL, NULL, 2, MM6_CHEAT_PLAYERS, {0}, {"OFF", "ON"}},
     {H "INFINITE HEALTH", 0, CHEAT_HEALTH, NULL, NULL, NULL, 2, MM6_CHEAT_HEALTH, {0}, {"OFF", "ON"}},
     {H "INFINITE AMMO", 0, CHEAT_AMMO, NULL, NULL, NULL, 2, MM6_CHEAT_AMMO, {0}, {"OFF", "ON"}},
+    {H "INFINITE LIVES", 0, CHEAT_LIVES, NULL, NULL, NULL, 2, MM6_CHEAT_LIVES, {0}, {"OFF", "ON"}},
+    {H "INFINITE SCREWS", 0, CHEAT_SCREWS, NULL, NULL, NULL, 2, MM6_CHEAT_SCREWS, {0}, {"OFF", "ON"}},
     {D "PAGE", 0, CREDITS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
     SHORT("QUICK SAVE", CYC_SC_QUICK_SAVE), SHORT("QUICK LOAD", CYC_SC_QUICK_LOAD), SHORT("SAVE STATES", CYC_SC_STATE_MENU),
     SHORT("REWIND", CYC_SC_REWIND), SHORT("FAST FWD", CYC_SC_FAST_FORWARD), SHORT("SETTINGS", CYC_SC_MENU),
@@ -216,6 +221,8 @@ static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the r
     {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."},
     {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE.", ""},
     {"WEAPONS NEVER RUN OUT.", "", "", ""},
+    {"DYING COSTS NO LIFE.", "THE GAME IS NEVER OVER.", "", ""},
+    {"THE SHOP COSTS NOTHING.", "YOUR OWN SCREWS ARE KEPT.", "", ""},
 };
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS, MSG_TAKEN, MSG_NEEDED };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",

@@ -166,6 +166,12 @@ int mm6x_mm3_sky_nt(int k, uint8_t nt[0x400]);   /* mm6_crossover.c: screen 0 as
 extern unsigned mm6x9_bank0;
 int mm6_crossover_mm9_modes(void);               /* bit m: mode m can be chosen (0 normal, 1 Hero, 2 Superhero) */
 int mm6_crossover_mm9_mode(void);
+/* [M2] Mega Man 2's Robot Master stages in Normal (0) or Difficult (1), asked on its select page (issue 131): the version chosen last. Difficult: its
+ * enemies take twice the hits (mm6_enemies.c hits2), its bosses are the same in both (they have Difficult's damage tables since ever) */
+int mm6_crossover_mm2_mode(void);
+void mm6_crossover_set_mm2_mode(int mode);
+int mm6_crossover_mm2_fixed(void);               /* QA: MM6_MM2_MODE=0 / 1 is the version, and nobody asks (routes and reports from before) */
+int mm6_crossover_mm2_difficult(void);           /* this stage is one of them, in Difficult; never in an Endless, the Megalopolis or a rematch */
 int mm6_crossover_set_mm9_mode(int mode);        /* 0 = not there; between stages only */
 #define MM6X_MM9_FIRST   76
 #define MM6X_MM9_STAGES  55    /* the Robot Masters', then Wily 1-4 (84-87 = st09-st0c), the special stage (88 = st0e), Endless Attack (89-130, st0d) */

@@ -60,7 +60,7 @@
  * version 7 (no MM1 byte), version 8 (no Wily byte), version 9 (no hub / fortress bytes), version 10 (no capsules),
  * version 11 (no MM3 endgame bytes), version 12 (no MM4 endgame bytes), version 13 (no MM1 Wily byte), version 14 (no rematch room bytes), version 15 (no MM5 endgame bytes), version 16 (no shop bytes),
  * version 17 (no MM9 castle bytes), version 18 (no Hero / Superhero bytes), version 19 (no special stage byte), version 20 (no Endless Attack record),
- * version 21 (no character bytes), version 24 (no third character), version 31 (no MM7), version 32 (no castle in it), version 33 (no MM7 in the rematch room and Endless), version 34 (no RUSH plates).
+ * version 21 (no character bytes), version 24 (no third character), version 31 (no MM7), version 32 (no castle in it), version 33 (no MM7 in the rematch room and Endless), version 34 (no RUSH plates), version 35 (one version of MM2's stages).
  * [PM] Version 22 adds 52 bytes after them (file bytes 64-115, mm6_char.c): bit 0 Proto Man plays, then the other character's clears.
  * [E10] Version 27 adds nine before the collected tanks (file bytes 178-186): MM10's Endless Attack record, then the other two characters'. From it on MM9's (61-63) is the character's too.
  * [MM10] Version 23 adds one after them (file byte 116): MM10's weapons won (mm6_weapons_mm10: bit 0 Triple Blade).
@@ -72,6 +72,8 @@
  * [MM7] Version 34 adds twelve after them (file bytes 402-413): the rematches won against its Robot Masters (mm6_hub.c: bit 0 Burst Man), the other two
  * characters'; the records in its Endless (mm6_endnes.c), Mega Man's, Proto Man's, Bass's.
  * [MM7] Version 35 adds one after them (file byte 414): its letter plates R, U, S, H (bits 0-3), every character's.
+ * [M2] Version 36 adds six after it (file bytes 415-420): MM2's stages completed in Normal and in Difficult (bit 0 Heat Man), then the other two characters'.
+ * In older ones what is beaten is Normal's.
  * [MG] Version 31 adds 135 after them (file bytes 257-391, mm6_megal.c): WILY'S MEGALOPOLIS, for each character and each difficulty 15:
  * stages won, lives, the order's seed (3), deaths (2), game overs, seconds (3); the most stages won, the fastest clear in seconds (3). */
 #include "mm6_words.h"
@@ -133,15 +135,15 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-enum { SAVE_BYTES = 410, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 35 };
+enum { SAVE_BYTES = 416, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 36 };
 /* the collected-tank count's file byte (versions 7-21) */
-static int got_at(int v) { return v > 34 ? 415 : v > 33 ? 414 : v > 32 ? 402 : v > 31 ? 393 : v > 30 ? 392 : v > 29 ? 257 : v > 28 ? 251 : v > 27 ? 241 : v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
+static int got_at(int v) { return v > 35 ? 421 : v > 34 ? 415 : v > 33 ? 414 : v > 32 ? 402 : v > 31 ? 393 : v > 30 ? 392 : v > 29 ? 257 : v > 28 ? 251 : v > 27 ? 241 : v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
 /* file size of version v (1-11): the mask has v bytes (1-4), version 5 adds the letters, 6 the W / M tanks,
  * 7 the collected tanks (got = their count), 8 the MM1 byte, 9 the Wily byte, 10 the hub and fortress bytes,
  * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1), 21 [E9] the Endless Attack record (3), 22 [PM] the character and the other one's clears (52), 23 [MM10] its weapons (1), 24 [MM10] its castle (6), 29 [ES] Super Endless and MM6 completed (10), 30 [MM10] MM10's in the rematch room (6), 31 [MG] the Megalopolis (135) */
 static size_t file_bytes(int v, int got)
 {
-    return (size_t)(4 + 1 + 6 + (v > 34 ? 404 : v > 33 ? 403 : v > 32 ? 391 : v > 31 ? 382 : v > 30 ? 381 : v > 29 ? 246 : v > 28 ? 240 : v > 27 ? 230 : v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
+    return (size_t)(4 + 1 + 6 + (v > 35 ? 410 : v > 34 ? 404 : v > 33 ? 403 : v > 32 ? 391 : v > 31 ? 382 : v > 30 ? 381 : v > 29 ? 246 : v > 28 ? 240 : v > 27 ? 230 : v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
 }
 static char s_path[1024];
 static int s_explicit, s_on;
@@ -215,7 +217,7 @@ const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
 int mm6_save_slot(void) { return s_slot; }
 static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
 static uint8_t s_cheat[MM6_CHEATS];   /* OPTIONS' CHEATS */
-static const char *const k_cheat[MM6_CHEATS] = {"cheat-players", "cheat-health", "cheat-ammo"};   /* (in the settings file) */
+static const char *const k_cheat[MM6_CHEATS] = {"cheat-players", "cheat-health", "cheat-ammo", "cheat-lives", "cheat-screws"};   /* (in the settings file) */
 int mm6_save_cheat(int which, int on)
 {
     static int qa = -1;                                    /* QA, and the replay of a report made with them: MM6_CHEATS=6 (1 << which) */
@@ -484,6 +486,7 @@ static void write_save(void)
     b[393] = mm6_wily7_beaten(); b[394] = mm6_wily7_flags(); b[395] = mm6_wily7_refights(); mm6_char_save7(b + 396);   /* [MM7] version 33: its castle */
     b[402] = (uint8_t)mm6_hub_won7(); mm6_char_save_hub7(b + 403); mm6_endnes_save7(b + 405);   /* [MM7] version 34 */
     b[414] = (uint8_t)mm6_weapons_mm7_plates();                             /* [MM7] version 35 */
+    b[415] = mm6_bosses_clears2(0); b[416] = mm6_bosses_clears2(1); mm6_char_save_mm2(b + 417);   /* [M2] version 36 */
     mm6_megal_real(b);                                                      /* (during a run: the castles as they were before it) */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
@@ -870,7 +873,9 @@ static int on_password_entry(uint16_t addr)
     mm6_wily7_set_progress(b[388], b[389], b[390]); mm6_char_load7(b + 391);   /* [MM7] version 33; older: 0 */
     mm6_hub_set_won7(b[397]); mm6_char_load_hub7(b + 398); mm6_endnes_load7(b + 400);   /* [MM7] version 34; older: 0 */
     mm6_weapons_set_mm7_plates(b[409]);                                /* [MM7] version 35; older: 0 */
-    mm6_crossover_set_mm9_mode(0);
+    const int v2 = s_file_version > 35;                                 /* [M2] version 36; older: beaten is Normal's */
+    mm6_bosses_set_clears2(0, v2 ? b[410] : b[6]); mm6_bosses_set_clears2(1, v2 ? b[411] : 0); mm6_char_load_mm2(v2 ? b + 412 : NULL);
+    mm6_crossover_set_mm9_mode(0); mm6_crossover_set_mm2_mode(0);
     mm6_stats_load(s_slot);                                            /* [ST] */
     s_pending = 1;
     return 1;                                                              /* RTS: start from the save */
@@ -1030,6 +1035,7 @@ static int on_new_game(uint16_t addr)
         { static const uint8_t none[7]; mm6_hub_load(none); mm6_hub_load10(none); mm6_hub_set_won7(0); }               /* [HUB] */
         { static const uint8_t none[MM6_SHOP_SAVE]; mm6_shop_restore(none);}   /* [MM9] */
         mm6_crossover_set_mm9_mode(0);                                      /* [MM9] */
+        mm6_crossover_set_mm2_mode(0); mm6_bosses_set_clears2(0, 0); mm6_bosses_set_clears2(1, 0);   /* [M2] */
         mm6_wily5_set_progress(0, 0, 0);                                    /* [S5] */
         mm6_char_load(NULL);                                                /* [PM] */
         mm6_stats_new();                                                    /* [ST] */

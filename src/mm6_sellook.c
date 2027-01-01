@@ -54,7 +54,8 @@ static struct {
 } L;
 static SelPic s_pic;
 SelKeep mm6_selkeep = {-1, 0, UINT32_MAX, 1, {0}};
-static int s_menu_top = -1, s_menu_bottom, s_menu_arrow = -1;   /* (mm6_select.c redraws it after a load) */                    /* the look's picture (a pure function of L.st and the ROMs) */
+static int s_menu_top = -1, s_menu_bottom, s_menu_arrow = -1, s_menu_x = 48;
+static struct { int16_t x, y; int32_t on; } s_mark[2];              /* on: 1 an outline, 2 the trophy */   /* (mm6_select.c redraws it after a load) */                    /* the look's picture (a pure function of L.st and the ROMs) */
 static int s_on;
 static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_SELLOOK_DEBUG") != NULL; return d; }
 
@@ -116,6 +117,7 @@ static void sfx(int page, uint8_t id)
 }
 
 static void arrow_tile(uint8_t *chr, uint8_t tile, int left);
+static void mark_tiles(uint8_t *chr, uint8_t tile);
 
 /* ---- the picture --------------------------------------------------------------------------------------------- */
 static int build(const SelState *s)
@@ -128,6 +130,7 @@ static int build(const SelState *s)
     for (int c = 'A'; c <= 'Z'; ++c) if (s_pic.font[c]) letter[s_pic.font[c]] = (uint8_t)c;
     mm6_words_names(s_pic.nt, 3, 30, letter, s_pic.blank, s_pic.word, s_pic.mark);
     if (s_pic.arrow_tile) { arrow_tile(s_pic.chr, s_pic.arrow_tile, 1); arrow_tile(s_pic.chr, (uint8_t)(s_pic.arrow_tile + 1), 0); }
+    if (s_pic.mark_tile) mark_tiles(s_pic.chr, s_pic.mark_tile);
     const char *dump = getenv("MM6_SELLOOK_DUMP");      /* QA: the picture (CHR, nametable, colours) to DIR/lookN.bin */
     if (dump && *dump) {
         char path[512];
@@ -196,7 +199,7 @@ void mm6_sellook_snapshot(void)
 }
 void mm6_sellook_ready(void)
 {
-    s_menu_top = -1;
+    mm6_sellook_menu(-1, 0, 0, -1);
     if (L.up && L.have6) {                              /* a look is up (Proto Man's SELECT redraws the select): MM6 loads only
                                                            part of its graphics again, the rest must be its own, not the look's */
         for (unsigned a = 0; a < 0x2000; ++a) cyc_mod_chr_poke((uint16_t)a, L.chr6[a]);
@@ -247,7 +250,21 @@ uint8_t mm6_sellook_font(char c)
     if (!mm6_sellook_up() || (unsigned char)c >= 128) return 0;
     return c == ' ' ? s_pic.blank : s_pic.font[(unsigned char)c];
 }
-void mm6_sellook_menu(int top, int bottom, int arrow_y) { s_menu_top = top; s_menu_bottom = bottom; s_menu_arrow = arrow_y; }
+void mm6_sellook_menu(int top, int bottom, int arrow_x, int arrow_y)
+{
+    s_menu_top = top; s_menu_bottom = bottom; s_menu_x = arrow_x; s_menu_arrow = arrow_y;
+    if (top < 0) memset(s_mark, 0, sizeof s_mark);
+}
+void mm6_sellook_menu_mark(int i, int x, int y, int done)
+{
+    if (!s_mark[i].on && s_pic.mark_tile) {              /* the menu opens: a state from before the marks came without their tiles and colours */
+        const unsigned at = (s_pic.ctrl & 0x08 ? 0x1000u : 0u) + s_pic.mark_tile * 16u;
+        for (unsigned b = at; b < at + 6 * 16; ++b) cyc_mod_chr_poke((uint16_t)b, s_pic.chr[b]);
+        for (int c = 0x11 + 4 * s_pic.mark_attr; c < 0x14 + 4 * s_pic.mark_attr; ++c) W(PAL + c, s_pic.pal[c]);
+        W(PAL_DIRTY, 1);
+    }
+    s_mark[i].x = (int16_t)x; s_mark[i].y = (int16_t)y; s_mark[i].on = done ? 2 : 1;
+}
 /* MM1's empty cells: the cursor MM6 moved onto one goes on the same way, or back to where it came from */
 static int skip_empty(const SelLook *lk, int cell)
 {
@@ -284,6 +301,41 @@ static void arrow_tile(uint8_t *chr, uint8_t tile, int left)   /* as mm6_select.
         chr[base + r] = lo; chr[base + 8 + r] = hi;
     }
 }
+/* a trophy, and its outline (one half of it: the other is the same turned over), from `tile` on: 6 sprite tiles */
+static void mark_tiles(uint8_t *chr, uint8_t tile)
+{
+    static const char *const k_cup[16] = {
+        "................", "...3333333333...", "...3122222223...", ".33312222222333.",
+        ".3.3122222223.3.", ".3.3122222223.3.", ".33312222222333.", "...3122222223...",
+        "....31222223....", ".....322223.....", "......3223......", "......3223......",
+        ".....312223.....", "....31222223....", "....33333333....", "................"};
+    static const char *const k_empty[16] = {
+        "................", "...3333333333...", "...3........3...", ".333........333.",
+        ".3.3........3.3.", ".3.3........3.3.", ".333........333.", "...3........3...",
+        "....3......3....", ".....3....3.....", "......3..3......", "......3..3......",
+        ".....3....3.....", "....3......3....", "....33333333....", "................"};
+    const unsigned base = (s_pic.ctrl & 0x08 ? 0x1000u : 0u) + tile * 16u;
+    for (int t = 0; t < 6; ++t)
+        for (int y = 0; y < 8; ++y) {
+            const char *row = (t < 4 ? k_cup : k_empty)[(t < 4 ? t / 2 : t - 4) * 8 + y] + (t < 4 ? t % 2 * 8 : 0);
+            uint8_t lo = 0, hi = 0;
+            for (int x = 0; x < 8; ++x) { const int c = row[x] == '.' ? 0 : row[x] - '0'; lo = (uint8_t)(lo << 1 | (c & 1)); hi = (uint8_t)(hi << 1 | c >> 1); }
+            chr[base + 16u * (unsigned)t + (unsigned)y] = lo; chr[base + 16u * (unsigned)t + 8u + (unsigned)y] = hi;
+        }
+}
+static int marks(uint8_t *oam, int n)
+{
+    for (int i = 0; i < 2; ++i) {
+        if (!s_mark[i].on || !s_pic.mark_tile || n > 58) continue;
+        for (int q = 0; q < 4; ++q) {
+            uint8_t *o = oam + 4 * n++;
+            o[0] = (uint8_t)(s_mark[i].y + q / 2 * 8 - 1); o[3] = (uint8_t)(s_mark[i].x + q % 2 * 8);
+            o[1] = (uint8_t)(s_pic.mark_tile + (s_mark[i].on == 2 ? q : 4 + q / 2));
+            o[2] = (uint8_t)(s_pic.mark_attr | (s_mark[i].on == 1 && q % 2 ? 0x40 : 0));
+        }
+    }
+    return n;
+}
 void mm6_sellook_frame_end(void)
 {
     if (!mm6_sellook_up() || cyc_mod_isolated() || mm6_shop_is_open()) return;
@@ -317,8 +369,9 @@ void mm6_sellook_frame_end(void)
             for (int i = n; i < 64; ++i) oam[4 * i] = 0xF8;
             if (s_menu_arrow >= 0 && s_pic.arrow_tile && n < 62) {
                 uint8_t *o = oam + 4 * n++;
-                o[0] = (uint8_t)(s_menu_arrow - 1); o[1] = (uint8_t)(s_pic.arrow_tile + 1); o[2] = s_pic.arrow_attr; o[3] = (uint8_t)(48 + (R(0xF3) >> 4 & 1));
+                o[0] = (uint8_t)(s_menu_arrow - 1); o[1] = (uint8_t)(s_pic.arrow_tile + 1); o[2] = s_pic.arrow_attr; o[3] = (uint8_t)(s_menu_x + (R(0xF3) >> 4 & 1));
             }
+            n = marks(oam, n);
         }
         if (L.choosing == C_NONE && L.t && cell != L.last_cell && L.up == L.last_page) sfx(L.up, lk->move_sfx);
         if (s_pic.arrow_tile) {                          /* the page arrows (the pages wrap: both always) */
@@ -378,6 +431,7 @@ void mm6_sellook_register(void)
 {
     MM6_KEEP("sellook", mm6_selkeep);
     MM6_KEEP("sellook.menu-top", s_menu_top); MM6_KEEP("sellook.menu-bottom", s_menu_bottom); MM6_KEEP("sellook.menu-arrow", s_menu_arrow);
+    MM6_KEEP("sellook.menu-x", s_menu_x); MM6_KEEP("sellook.menu-marks", s_mark);
     nes_mod_register_savestate_hook("mm6.sellook", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.sellook", ss_valid);
 }

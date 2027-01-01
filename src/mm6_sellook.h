@@ -35,7 +35,8 @@ typedef struct {
     uint8_t arrow_tile, arrow_attr;   /* two sprite tiles for the page arrows (the host draws them), their palette */
     uint8_t arrow_fg, arrow_shadow;   /* the arrow's colour (1-3) and its shadow's down-right (0 none) */
     uint8_t arrow_y;            /* the line the arrows begin on, the title's (0: line 16) */
-    uint8_t black;              /* a BG tile all colour 0 (the remix's boxes, MM9's version menu) */
+    uint8_t mark_tile, mark_attr;   /* six sprite tiles for the version menu's marks (MM2's: a trophy, or its outline), their palette: 1 light, 2 gold, 3 dark */
+    uint8_t black;              /* a BG tile all colour 0 (the remix's boxes, the version menus) */
     uint8_t dirty;              /* the look changed nt: the host uploads it again */
     uint8_t font[128];          /* ASCII -> BG tile (0 = none): the remix's text in the game's letters */
     uint8_t blank;              /* the BG tile behind letters */
@@ -92,9 +93,10 @@ int mm6_sellook9_face(uint8_t px[32 * 32]);
 int mm6_sellook10_face(uint8_t px[32 * 32]);
 uint8_t mm6_sellook_black(void);                /* the look's all-backdrop tile */
 uint8_t mm6_sellook_font(char c);               /* the look's letter (0: none / no look) */
-int mm6_sellook_mute(uint8_t id);
-void mm6_sellook_menu(int top, int bottom, int arrow_y);   /* mm6_select.c's MM9 version menu over the look: no sprites on lines
-                                                   top..bottom, its pointer at arrow_y (-1 none); top < 0: no menu */               /* mm6_music.c: MM6's select sounds, not heard under a look */
+int mm6_sellook_mute(uint8_t id);               /* mm6_music.c: MM6's select sounds, not heard under a look */
+void mm6_sellook_menu(int top, int bottom, int arrow_x, int arrow_y);   /* mm6_select.c's version menu over the look: no sprites on lines
+                                                   top..bottom, its pointer at arrow_x, arrow_y (-1 none); top < 0: no menu */
+void mm6_sellook_menu_mark(int i, int x, int y, int done);   /* version i's mark (0, 1) beside its line, 16x16 at (x, y), until the menu closes */
 void mm6_sellook_frame_end(void);               /* mm6_host.c */
 void mm6_sellook_ready(void);                   /* the select opens (3F:F100) */
 void mm6_sellook_register(void);

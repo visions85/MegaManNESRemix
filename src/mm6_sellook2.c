@@ -23,7 +23,7 @@ enum {
     A_INDEX = 0x865F,                   /* stage_select_index_table: position -> stage */
     A_CHR_LOAD = 0xC644,                /* $0F chr_ram_bank_load (its table operands) */
     T_BLANK = 0x20, T_STRIPE = 0x21, T_BLACK = 0x00, T_TWO = 0xC0, T_DIGIT = 0xA0,
-    T_ARROW = 0xFE,                     /* two sprite tiles MM2's select doesn't show */
+    T_ARROW = 0xFE, T_MARK = 0xF8,      /* two and six sprite tiles MM2's select doesn't show (it has $00-$2F on screen) */
     BLINK = 48,
 };
 static const uint8_t k_pos[9] = {1, 2, 3, 8, 0, 4, 7, 6, 5};   /* remix cell -> MM2's cursor position */
@@ -71,6 +71,7 @@ static int build(SelPic *p, const SelState *s)
     p->nt[2 * 32 + 8] = p->nt[2 * 32 + 23] = T_BLANK;
     p->pal[0x1D] = 0x30;                                  /* sprite palette 3, unused on MM2's screen */
     p->arrow_tile = T_ARROW; p->arrow_attr = 3; p->arrow_fg = 1; p->arrow_shadow = 0;
+    p->mark_tile = T_MARK; p->mark_attr = 3; p->pal[0x1E] = 0x28; p->pal[0x1F] = 0x0F;   /* [M2] the version menu's trophies: gold, black */
     for (int cell = 0; cell < 9; ++cell) {                /* stage_select_init's beaten loop */
         if (cell == 4 || !(s->beaten >> cell & 1)) continue;
         const int row = 4 + cell / 3 * 8, col = 6 + cell % 3 * 8;

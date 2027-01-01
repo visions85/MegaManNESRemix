@@ -419,8 +419,13 @@ static int same_frame(const Mm2Frame *a, const Mm2Frame *b)
     }
     return 1;
 }
-/* MM2: the hits a damage table entry needs (20 hp, damage doubled on Normal) */
-static int hits2(int d) { return (20 + 2 * d - 1) / (2 * d); }
+/* MM2: the hits a damage table entry needs (20 hp, damage doubled on Normal, as it is on Difficult: 0F:apply_difficulty_modifier) */
+static int hits2(int d, int hard) { const int n = hard ? 1 : 2; return (20 + n * d - 1) / (n * d); }
+/* [M2] the plain shots the enemy `local` takes in the version being played: its hp, + 1 (proof against them: 4, twice on Difficult) */
+static int full2(const StageSprites *st, int local, int buster)
+{
+    return !mm6_crossover_mm2_difficult() ? st->hp[local] + 1 : buster ? hits2(buster, 1) : 2 * (st->hp[local] + 1);
+}
 
 static int build_stage(uint8_t *img, unsigned k)
 {
@@ -442,7 +447,7 @@ static int build_stage(uint8_t *img, unsigned k)
         st->hitbox[local] = (uint8_t)nearest_hitbox(img, kd->hit_w, kd->hit_h);
         if (kd->game >= 3 || kd->game == 1) st->hp[local] = kd->hp >= 0x7F ? 0x7F : kd->hp;   /* MM3-MM5 hp; $7F: cannot be hurt; MM1 20 */
         else {
-            st->hp[local] = (uint8_t)(kd->buster ? hits2(kd->buster) - 1 : 3);   /* MM2: the plain shots it takes, less 1 */
+            st->hp[local] = (uint8_t)(kd->buster ? hits2(kd->buster, 0) - 1 : 3);   /* MM2: the plain shots it takes on Normal, less 1 (full2) */
         }
         int dup = -1;                     /* MM4: a kind with the same frames (Ring's bridges) shares them */
         for (int l = 0; l < local && kd->game == 4; ++l)
@@ -1973,11 +1978,16 @@ int en_offscreen(const Obj *o)
 }
 
 static int shaken2(int s) { return (R(O_FLAGS + s) & EN2_SHAKEN) >> 2; }
+/* A weapon weaker than the buster, `hits` for an enemy of `full` hp: does this hit take none? The first ones do not. More than the two bits can
+ * count (Difficult: Bubble Lead's 10 on a Shotman of 5) are shared out: so many for each hp */
+enum { SHAKEN_MAX = EN2_SHAKEN >> 2 };
+static int free2(int s, int hits, int full) { return shaken2(s) < (hits - full <= SHAKEN_MAX ? hits - full : hits / full - 1); }
 /* does the MM2 enemy in slot s live through a hit of table damage d without losing hp? */
 int mm6_enemies_mm2_shakes(int s, int d)
 {
     if (d <= 0 || mm6_enemies_mm2_type(s) < 0) return 0;
-    return shaken2(s) < hits2(d) - (s_st[stage_now()].hp[s_local_of_type[R(O_TYPE + s)]] + 1);
+    const int stage = stage_now(), local = s_local_of_type[R(O_TYPE + s)];
+    return free2(s, hits2(d, mm6_crossover_mm2_difficult()), full2(&s_st[stage], local, kind_of(stage, local)->buster));
 }
 static int take_hits(Obj *o);
 /* Weapon hits from MM6's shots ($056C = weapon << 4 | damage). 1 = hurt, 2 = killed.
@@ -2113,13 +2123,18 @@ static int take_hits(Obj *o)
         /* MM2: 20 hp, damage doubled on Normal; ours: the buster hits it takes
          * (hp + 1 of them). As many hits as in MM2: a weapon weaker than the buster (Quick
          * Boomerang on a Tanishi) takes no hp with its first ones (counted in EN2_SHAKEN). */
-        int hits = hits2(d2), full = s_st[o->stage].hp[o->local] + 1;
-        if (shaken2(o->slot) < hits - full) {
+        const int hard = mm6_crossover_mm2_difficult(), hits = hits2(d2, hard), full = full2(&s_st[o->stage], o->local, o->kd->buster);
+        if (free2(o->slot, hits, full)) {
             W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) + 0x04);
             o->flash = 1; SOUND(0x35);
             return 1;
         }
         dmg = (full + hits - 1) / hits;
+        if (hard && hits <= full) {                           /* (rounded each time it would be a hit short: 3 on 4 hp) */
+            const int left = ((o->hp + 1) * hits + full - 1) / full;   /* the hits it has left, this one too */
+            dmg = o->hp + 1 - (left - 1) * full / hits;
+        }
+        if (hits - full > SHAKEN_MAX) W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) & ~EN2_SHAKEN);
     }
     o->flash = 1; SOUND(0x35);
     o->hp -= dmg;
@@ -2544,7 +2559,7 @@ static void init_obj(int s, int stage, int local)
     W(O_HITBOX + s, st->hitbox[local]);
     /* the boss keeps the filled bar ($1B); so do a castle boss's and a refight's own pieces (MM1's kinds $80 on, made by en_spawn):
      * what the maker wrote there is theirs (the Wily Machine's orbiter lost its carrier and phase 2 never shot, issue 129) */
-    if (local != st->boss && !(kd->game == 1 && kd->type >= 0x80 && R(O_INDEX + s) == 0xFF)) W(O_HP + s, st->hp[local]);
+    if (local != st->boss && !(kd->game == 1 && kd->type >= 0x80 && R(O_INDEX + s) == 0xFF)) W(O_HP + s, kd->game == 2 ? full2(st, local, kd->buster) - 1 : st->hp[local]);
     int id = R(O_INDEX + s);
     if ((s_keep_hp[stage] >> local & 1) && id < 128 && s_list_hp[id]) W(O_HP + s, s_list_hp[id] - 1);   /* MM2: child hp */
     W(O_CLASS + s, kd->contact ? 0x10 | (kd->contact > 15 ? 15 : kd->contact) : 0);

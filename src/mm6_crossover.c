@@ -2206,6 +2206,14 @@ static int install9(uint8_t *img, int m)
     }
     return ok;
 }
+static uint8_t s_mode2;                                  /* [M2] */
+int mm6_crossover_mm2_fixed(void) { const char *qa = getenv("MM6_MM2_MODE"); return qa && *qa; }
+int mm6_crossover_mm2_mode(void) { return mm6_crossover_mm2_fixed() ? atoi(getenv("MM6_MM2_MODE")) == 1 : s_mode2; }
+void mm6_crossover_set_mm2_mode(int m) { s_mode2 = m == 1; }
+int mm6_crossover_mm2_difficult(void)
+{
+    return s_current >= 0 && s_current < 8 && mm6_crossover_mm2_mode() && !mm6_endnes_run() && !mm6_megal_run() && !mm6_hub_rematch();
+}
 int mm6_crossover_mm9_modes(void) { return s_modes9; }
 int mm6_crossover_mm9_mode(void) { return s_mode9; }
 int mm6_crossover_set_mm9_mode(int m)
@@ -2663,22 +2671,24 @@ int mm6_crossover_json(char *out, size_t cap)
                     mm6_crossover_has_mm5() ? "true" : "false", mm6_crossover_has_mm1() ? "true" : "false", s_current >= 0 ? k_names[s_current] : "");
 }
 
-/* Savestate: which MM2 stage MM6's stage 0 slot reads (one byte, 0xFF = stock). */
+/* Savestate: which MM2 stage MM6's stage 0 slot reads (one byte, 0xFF = stock), MM9's version, MM2's (older states: two bytes). */
 static int ss_get(uint8_t *out, int cap)
 {
-    if (cap < 2) return -1;
+    if (cap < 3) return -1;
     out[0] = s_current < 0 ? 0xFF : (uint8_t)s_current;
     out[1] = (uint8_t)s_mode9;                           /* [MM9] */
-    return 2;
+    out[2] = s_mode2;                                    /* [M2] */
+    return 3;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    return in && len == 2 && in[1] < MM6X_MM9_MODES && (s_modes9 >> in[1] & 1) && (in[0] == 0xFF || mm6_crossover_stage_ready(in[0]));
+    return in && (len == 2 || (len == 3 && in[2] <= 1)) && in[1] < MM6X_MM9_MODES && (s_modes9 >> in[1] & 1) && (in[0] == 0xFF || mm6_crossover_stage_ready(in[0]));
 }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len) || !mm6_crossover_set_mm9_mode(len ? in[1] : 0)) return 0;
+    s_mode2 = len > 2 ? in[2] : 0;
     if (!mm6_crossover_choose(!len || in[0] == 0xFF ? -1 : in[0])) return 0;
     tsa_part(s_current);   /* (as at the end of the frame it was saved in) */
     return 1;

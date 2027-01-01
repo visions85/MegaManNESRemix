@@ -82,11 +82,13 @@
 {"WEAPON SORT", "武器の ならび"}, {"BY GAME", "ゲームじゅん"}, {"BY TYPE", "しゅるい別"}, {"COLOR", "いろ"}, {"ORIGINAL", "オリジナル"},
 {"RED", "あか"}, {"GREEN", "みどり"}, {"BLUE", "あお"},
 /* .. cheats */
-{"ALL CHARACTERS", "全キャラクター"}, {"INFINITE HEALTH", "ライフ むげん"}, {"INFINITE AMMO", "武器エネルギー むげん"},
+{"ALL CHARACTERS", "全キャラクター"}, {"INFINITE HEALTH", "ライフ むげん"}, {"INFINITE AMMO", "武器エネルギー むげん"}, {"INFINITE LIVES", "のこりライフ むげん"}, {"INFINITE SCREWS", "ネジ むげん"},
 {"PLAY AS PROTO MAN OR BASS", "ブルースと フォルテを"}, {"WITHOUT BUYING THEM FIRST.", "かわなくても 使えます。"},
 {"CHOOSE AFTER NEW GAME", "ゲームを 始める前に"}, {"OR CONTINUE.", "えらんでください。"},
 {"HITS NEVER WEAR YOU DOWN.", "ダメージで ライフが へりません。"}, {"PITS, SPIKES AND CRUSHING", "あな、トゲ、つぶされたときは"}, {"STILL COST A LIFE.", "ミスに なります。"},
 {"WEAPONS NEVER RUN OUT.", "武器エネルギーが へりません。"},
+{"DYING COSTS NO LIFE.", "ミスしても のこりが へりません。"}, {"THE GAME IS NEVER OVER.", "ゲームオーバーに なりません。"},
+{"THE SHOP COSTS NOTHING.", "ショップで ネジが へりません。"}, {"YOUR OWN SCREWS ARE KEPT.", "集めた ネジは そのままです。"},
 /* .. stats */
 {"SHOW", "ひょうじ"}, {"PAGE", "ページ"}, {"SAVE SLOT", "セーブスロット"}, {"THIS GAME", "このゲーム"}, {"NOTHING YET", "まだ ありません"},
 {"TOTALS", "ごうけい"}, {"DEATHS", "ミス"}, {"SHOTS", "うったかいすう"}, {"WEAPON TIME", "武器の しようじかん"}, {"STAGES", "ステージ"},
@@ -111,7 +113,7 @@
 /* ---- the stage select's pages (mm6_select.c, mm6_sellook*.c) ---- */
 {"SPECIAL", "スペシャル"}, {"MEGALOPOLIS", "メガロポリス"}, {"DR.WILY", "DR.ワイリー"}, {"DR.COSSACK", "DR.コサック"}, {"CASTLE", "キャッスル"}, {"CLEAR", "クリア"},
 {"BREAK", "ブレイク"}, {"MAN", "マン"}, {"WOMAN", "ウーマン"}, {"DOC", "ドクロボット"}, {"BOSS", "ボス"}, {"REMATCH", "ラッシュ"}, {"STAGE", "ステージ"}, {"SELECT", "セレクト"},
-{"NORMAL", "ノーマル"}, {"HERO", "ヒーロー"}, {"SUPERHERO", "スーパーヒーロー"}, {"%d OF %d", "%d／%d"},
+{"NORMAL", "ノーマル"}, {"DIFFICULT", "むずかしい"}, {"HERO", "ヒーロー"}, {"SUPERHERO", "スーパーヒーロー"}, {"%d OF %d", "%d／%d"},
 {"BEAT ALL BOSSES FOR REMATCH", "全ボスを たおすと ボスラッシュ"}, {"COMPLETE ALL MEGA MAN 9", ""}, {"DIFFICULTIES FOR FAKE MAN", "ロックマン9を 全なんいど クリアで フェイクマン"},
 {"COMPLETE ALL MM9", "ロックマン9の 全なんいどを"}, {"DIFFICULTIES", "クリアしよう"},
 /* .. Endless */

@@ -275,7 +275,7 @@ static int s_want_set = -1, s_want_frame, s_want_small, s_want_pal, s_pass;   /*
 
 static int trace(void) { static int on = -1; if (on < 0) on = getenv("MM6_SHOP_TRACE") != NULL; return on; }   /* QA */
 #define TRACE(...) do { if (trace()) fprintf(stderr, "[shop] " __VA_ARGS__); } while (0)
-int mm6_shop_screws(void) { return S.own.screws; }
+int mm6_shop_screws(void) { return mm6_save_cheat(MM6_CHEAT_SCREWS, -1) ? SCREWS_MAX : S.own.screws; }   /* (INFINITE SCREWS, issue 133: his own are kept, and there again without it) */
 void mm6_shop_add_screws(int n) { mm6_stats_add(STAT_SCREWS, n); int v = S.own.screws + n; S.own.screws = (uint16_t)(v > SCREWS_MAX ? SCREWS_MAX : v); TRACE("screws %d\n", S.own.screws); }
 void mm6_shop_beat_calls(void) { S.own.beat = 3; TRACE("beat calls %d\n", S.own.beat); }   /* [MM7] */
 static int drop_forced(void) { static int force = -1; if (force < 0) { const char *e = getenv("MM6_SCREW_DROP"); force = !e ? 0 : atoi(e) == 2 ? MM6_TANK_SCREW_L : MM6_TANK_SCREW_S; } return force; }   /* QA: 2 big ones */
@@ -680,7 +680,7 @@ void mm6_shop_show(void)
     mm6_words_aside();
     for (int i = 0; i < PAL_BYTES; ++i) S.pal[i] = R(PAL_BUF + i);
     for (int i = 0; i < OAM_BYTES; ++i) S.oam[i] = R(OAM + i);
-    S.open = 1; S.row = S.col = S.view = 0; s_slide_t = 0; S.mode = M_SAY; S.say = SAY_WELCOME; S.shown = S.own.screws;
+    S.open = 1; S.row = S.col = S.view = 0; s_slide_t = 0; S.mode = M_SAY; S.say = SAY_WELCOME; S.shown = (uint16_t)mm6_shop_screws();
     S.tick = S.turn_tick = 0; S.roll_turn = S.mega_turn = 0;
     S.closing = 0;
     mm6_music_shop(1);
@@ -708,7 +708,7 @@ static void wear(int i, int on)                         /* and the two in the sh
 }
 static void buy(int i)
 {
-    S.own.screws = (uint16_t)(S.own.screws - price(i));
+    if (!mm6_save_cheat(MM6_CHEAT_SCREWS, -1)) S.own.screws = (uint16_t)(S.own.screws - price(i));
     switch (i) {
     case I_1UP: W(LIVES, R(LIVES) + 1); break;
     case I_ETANK: W(ETANKS, R(ETANKS) + 1); break;
@@ -736,9 +736,9 @@ void mm6_shop_select_frame(uint8_t pressed)
         return;
     }
     ++S.tick; ++S.turn_tick;
-    if (S.shown != S.own.screws) {                           /* MM9 counts down by 4 a frame */
-        int d = S.shown - S.own.screws;
-        S.shown = (uint16_t)(d > 4 ? S.shown - 4 : S.own.screws);
+    if (S.shown != mm6_shop_screws()) {                           /* MM9 counts down by 4 a frame */
+        int d = S.shown - mm6_shop_screws();
+        S.shown = (uint16_t)(d > 4 ? S.shown - 4 : mm6_shop_screws());
         redraw = 1;
     }
     if (S.col >= row_len(S.row)) S.col = 0;                  /* (a state from before the rows scrolled) */
@@ -748,7 +748,7 @@ void mm6_shop_select_frame(uint8_t pressed)
     if (S.mode == M_ASK) {
         if (pressed & PAD_A) {
             S.mode = M_SAY;
-            if (S.own.screws < price(it)) { S.say = SAY_POOR; sfx(SE9_ERROR, SFX_ERROR); }
+            if (mm6_shop_screws() < price(it)) { S.say = SAY_POOR; sfx(SE9_ERROR, SFX_ERROR); }
             else { buy(it); S.say = SAY_THANKS; sfx(SE9_BUY, SFX_ITEM); }
             redraw = 1;
         } else if (pressed & PAD_B) { S.mode = M_SAY; S.say = SAY_NO; sfx(SE9_CANCEL, SFX_CURSOR); redraw = 1; }

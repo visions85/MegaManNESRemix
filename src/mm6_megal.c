@@ -22,6 +22,7 @@
 #include "mm6_endsup.h"
 #include "mm6_net.h"
 #include "mm6_save.h"
+#include "mm6_cheats.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
 #include "mm6_wily1.h"
@@ -314,6 +315,8 @@ int mm6_megal_clear(void)
     mm6_save_write();
     return 1;
 }
+void mm6_megal_spared(void) { if (s_on && S.run && S.live) S.lives = (uint8_t)(R(0xA9) + 1); }   /* (_result: one is gone) */
+static int strict(void) { return S.run - 1 != MEGAL_NORMAL && !mm6_cheats_lives(); }   /* leaving a stage costs something */
 int mm6_megal_result(void)
 {
     const int f = R(0xF0);
@@ -385,7 +388,7 @@ void mm6_megal_frame(void)
 }
 int mm6_megal_exit_ask(const char **a, const char **b)
 {
-    if (!S.run || S.run - 1 == MEGAL_NORMAL) return 0;
+    if (!S.run || !strict()) return 0;
     const int over = S.run - 1 == MEGAL_EXPERT || !R(0xA9);
     *a = over ? "END OF" : "LOSE 1";
     *b = over ? "RUN? A" : "LIFE?A";
@@ -395,8 +398,8 @@ int mm6_megal_exit_stage(void)
 {
     Rec *r = rec();
     S.live = 0; S.fall = 0;
-    if (S.run - 1 == MEGAL_EXPERT || (S.run - 1 == MEGAL_HARD && !R(0xA9))) { end_run(0); return 1; }
-    r->lives = (uint8_t)(R(0xA9) - (S.run - 1 == MEGAL_HARD));
+    if (strict() && (S.run - 1 == MEGAL_EXPERT || !R(0xA9))) { end_run(0); return 1; }
+    r->lives = (uint8_t)(R(0xA9) - strict());
     TR("left MM%d %s (lives %u)\n", game_of(stage_at(r)), name_of(stage_at(r)), r->lives);
     leave_run();
     return 0;

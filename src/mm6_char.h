@@ -34,6 +34,9 @@ void mm6_char_load_e10(const uint8_t *in);   /* after mm6_char_load */
 void mm6_char_save7(uint8_t out[MM6_CHAR_SAVE_7]);
 void mm6_char_load7(const uint8_t *in);
 #define MM6_CHAR_SAVE_HUB7 2  /* [MM7] save version 34: the other two's rematches won against MM7's (mm6_hub_won7) */
+#define MM6_CHAR_SAVE_MM2 4   /* [M2] save version 36: the other two's stages of MM2 completed in Normal and Difficult (mm6_bosses_clears2) */
+void mm6_char_save_mm2(uint8_t out[MM6_CHAR_SAVE_MM2]);
+void mm6_char_load_mm2(const uint8_t *in);   /* after the others' blobs; NULL: from before the two versions */
 void mm6_char_save_hub7(uint8_t out[MM6_CHAR_SAVE_HUB7]);
 void mm6_char_load_hub7(const uint8_t *in);
 #define MM6_CHAR_SAVE_HUB10 4 /* [MM10] save version 30: the other two's rematches won against MM10's (mm6_hub_save10) */

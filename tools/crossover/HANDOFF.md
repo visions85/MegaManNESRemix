@@ -2939,3 +2939,19 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - In his last 136 frames he blinks, 4 on and 4 off. There the tail goes at half the speed, or only one of its two places would be seen.
 - Not for the Jet (MM9's has a flame, and a still tail), the Marine, the sprung Rush, or Bass's Treble.
 - Checked, one run each: the wait to its end, a bounce, looking left, 16:9, two players, Proto Man, Bass. Not tried: Windows and Android.
+
+## Infinite lives and screws, and Mega Man 2's Difficult (2026-12-31, branch `crossover/issues-131-133`, issues 133 and 131)
+- **OPTIONS -> CHEATS: INFINITE LIVES, INFINITE SCREWS** (`cheat-lives 1`, `cheat-screws 1`; QA: `MM6_CHEATS` 8 and 16). An F9 report's `Cheats:` line has both.
+  - Lives: a hook at 38:8E8A, MM6's `DEC $A9` of a death, adds one first. Megalopolis counts the death all the same (`mm6_megal_spared`), an Expert run goes on after it, and EXIT STAGE costs nothing there. An Endless run still ends with a death. Such runs set records, as with the other cheats.
+  - Screws: the shop shows 999 and takes none. The player's own count is kept, saved, and back when the cheat is off.
+- **Mega Man 2: NORMAL or DIFFICULT** (user: a popup when one of its Robot Masters is picked, with an icon beside each version completed; not an option). `menu2_draw` in `mm6_select.c`; gold cup or its outline from `mm6_sellook.c` (`mark_tiles`). Every character gets it and has cups of his own.
+  The castle does not ask and is Normal's. Endless, Megalopolis and the rematch room are always Normal (`mm6_crossover_mm2_difficult`).
+  - In MM2 all enemies have 20 hp; the damage tables are Difficult's and Normal doubles them, for enemies only (`0F:apply_difficulty_modifier`). So the bosses are the same in both. The remix counts an enemy's hp in plain shots: `full2`, `hits2` and `free2` in `mm6_enemies.c` give MM2's number of hits
+    for each weapon in both versions. Normal's arithmetic is as it was.
+  - Not taken over: Difficult's own table of what enemies leave behind. MM2's enemies leave what MM6's do here, in both versions.
+  - QA: `MM6_MM2_MODE=0` or `1` sets the version and skips the popup. **Routes and F9 recordings from before this that pick a Mega Man 2 Robot Master need `MM6_MM2_MODE=0`,** or the popup takes their next button. A report says which version was on.
+- **Save version 36** (416 bytes; file bytes 415-420: what the one who plays has completed on Normal and Difficult, then the other two). In older saves what is beaten counts as Normal. 0.99.14 and older do not read it.
+- F7 states of 0.99.14 load (tried: the select, Air Man's stage). The select's own had no cups' tiles, so the popup puts them in itself when it opens.
+- Checked: with Normal and the cheats off, the 254 routes are as 0.99.14's (`x-exit-stage` picks Heat Man from Mega Man 2's page and has `MM6_MM2_MODE=0` now), and MM6's eight stages frame by frame. 910 hits with the buster and all seven of MM2's weapons that hurt, 33 pairs of enemy and weapon: every one as MM2's own tables ask for.
+  Air Man won on each version, by Mega Man and by Proto Man, and each one's cups after a restart; a save of 0.99.14; an F7 state made in the popup and on Difficult; Endless and the rematch room the same with either version; Japanese, 16:9, without the games' own select screens; MM9's popup as before.
+  Lives: five deaths from the last life, two players, an Expert run with two deaths to its end. Screws: one thing bought, the own count in the save. Not tried: online play, a real window or controller, Windows, Linux, Android, the cheats switched on in the pause menu, EXIT STAGE in Megalopolis with the lives cheat.

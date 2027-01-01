@@ -21,6 +21,7 @@ int mm6_megal_run(void);
 int mm6_megal_column(void);                     /* the select page opens on the difficulty played last; -1: none */
 int mm6_megal_clear(void);                 /* 3E:CD84, a castle's stage is won: 1 = the run goes on from here ($F0, $51 set) */
 int mm6_megal_result(void);                /* 3E:CD84, before every other result: deaths, game overs, MM6's own stages; 1 = likewise */
+void mm6_megal_spared(void);               /* INFINITE LIVES, before 38:8E8A's DEC: this death costs none (mm6_cheats.c) */
 int mm6_megal_ending(void);                /* 3E:D1F3, MM6's ending would start: 1 = the hook returns 1 */
 void mm6_megal_stage_begin(void);          /* 3E:CDC3, before the others' */
 void mm6_megal_frame(void);

@@ -564,7 +564,9 @@ static void report_info(void *ctx,FILE *f){
     mm6_stats_where(stage,sizeof stage);
     fprintf(f,"Stage (the last one chosen): %s, screen %u, player x %u y %u, state %u\n",stage,cyc_mod_peek(0x46F),cyc_mod_peek(0x486),cyc_mod_peek(0x4CB),cyc_mod_peek(0x94));
     fprintf(f,"Character: %s, energy %u of 28, crossover weapon %d (0: buster or MM6's own)\n",c>=0&&c<MM6_CHARS?who[c]:"?",cyc_mod_peek(0x3E5)>28?0u:cyc_mod_peek(0x3E5),mm6_weapons_selected());
-    fprintf(f,"Cheats: infinite health %s, infinite ammo %s\n",mm6_save_cheat(MM6_CHEAT_HEALTH,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_AMMO,-1)?"on":"off");
+    fprintf(f,"Cheats: infinite health %s, infinite ammo %s, infinite lives %s, infinite screws %s\n",mm6_save_cheat(MM6_CHEAT_HEALTH,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_AMMO,-1)?"on":"off",
+        mm6_save_cheat(MM6_CHEAT_LIVES,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_SCREWS,-1)?"on":"off");
+    fprintf(f,"Mega Man 2's version: %s\n",mm6_crossover_mm2_mode()?"difficult":"normal");
     mm6_crossover_json(json,sizeof json);fprintf(f,"Crossover: %s\n",json);
     mm6_select_json(json,sizeof json);fprintf(f,"Select: %s\n",json);
     if(mm6_coop_enabled()){mm6_coop_json(json,sizeof json);fprintf(f,"Co-op: view %d, %s\n",mm6_coop_view_mode(),json);}
