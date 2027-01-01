@@ -42,51 +42,108 @@ games: you need your own copies.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/boss-guts-dozer.png" width="384" alt="Mega Man jumps at the Guts-Dozer, a giant tank shaped like Guts Man"><br>The Guts-Dozer, Mega Man 2</td>
-    <td align="center"><img src="docs/images/boss-mecha-dragon.png" width="384" alt="The Mecha Dragon breathes fire at Mega Man"><br>The Mecha Dragon, Mega Man 2</td>
+    <td align="center"><img src="docs/images/boss-guts-dozer.png" width="384" alt="Mega Man jumps at the face of the Guts-Dozer, a giant tank shaped like Guts Man"><br>The Guts-Dozer, Mega Man 2</td>
+    <td align="center"><img src="docs/images/boss-mecha-dragon.png" width="384" alt="The Mecha Dragon breathes fire at Mega Man, who stands on floating blocks"><br>The Mecha Dragon, Mega Man 2</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/boss-yellow-devil.png" width="384" alt="Mega Man hits the Yellow Devil with the Thunder Beam"><br>The Yellow Devil, Mega Man 1</td>
-    <td align="center"><img src="docs/images/boss-gamma.png" width="384" alt="Gamma, a giant robot with Dr. Wily in its helmet"><br>Gamma, Mega Man 3</td>
+    <td align="center"><img src="docs/images/boss-air-man.png" width="384" alt="Air Man blows a wall of tornadoes at Mega Man, high in the clouds"><br>Air Man, Mega Man 2</td>
+    <td align="center"><img src="docs/images/boss-toad-man.png" width="384" alt="Mega Man fires the Thunder Beam under a leaping Toad Man"><br>Toad Man and the Thunder Beam, Mega Man 4</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/boss-twin-devil.png" width="384" alt="Mega Man between the two halves of the Twin Devil"><br>The Twin Devil, Mega Man 9</td>
-    <td align="center"><img src="docs/images/boss-wily-machine-10.png" width="384" alt="Dr. Wily's machine, a skull with a pirate hat"><br>Dr. Wily's pirate machine, Mega Man 10</td>
+    <td align="center"><img src="docs/images/boss-gamma.png" width="384" alt="Gamma, a giant robot with Dr. Wily in its helmet, pushes its fist into the room"><br>Gamma, Mega Man 3</td>
+    <td align="center"><img src="docs/images/boss-yellow-devil.png" width="384" alt="Mega Man hits the Yellow Devil with the Thunder Beam while its pieces fly across the room"><br>The Yellow Devil, Mega Man 1</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/boss-air-man.png" width="384" alt="Air Man fires a wall of tornadoes at Mega Man"><br>Air Man, Mega Man 2</td>
-    <td align="center"><img src="docs/images/boss-centaur-man.png" width="384" alt="Centaur Man and Mega Man in front of a waterfall"><br>Centaur Man, Mega Man 6</td>
+    <td align="center"><img src="docs/images/boss-blizzard-man.png" width="384" alt="Mega Man throws fire at Blizzard Man in front of snowy mountains"><br>Blizzard Man and the Fire Storm, Mega Man 6</td>
+    <td align="center"><img src="docs/images/boss-star-man.png" width="384" alt="Mega Man fires the Thunder Beam while Star Man leaps with his shield of stars"><br>Star Man and the Thunder Beam, Mega Man 5</td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/images/boss-wily-machine-7.png" width="384" alt="Mega Man fires at Dr. Wily's walking skull machine"><br>Dr. Wily's machine, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-freeze-man.png" width="384" alt="Freeze Man jumps in front of a frozen dinosaur skeleton while icicles fall"><br>Freeze Man, Mega Man 7</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-shark.png" width="384" alt="Mega Man jumps between the torpedoes of a giant robot shark"><br>The giant shark, Mega Man 9</td>
     <td align="center"><img src="docs/images/boss-splash-woman.png" width="384" alt="Splash Woman sings and calls fish"><br>Splash Woman, Mega Man 9</td>
-    <td align="center"><img src="docs/images/boss-strike-man.png" width="384" alt="Strike Man leaps at Mega Man in his stadium"><br>Strike Man, Mega Man 10</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/boss-wily-machine-7.png" width="384" alt="Mega Man fires under Dr. Wily's walking skull machine"><br>Dr. Wily's machine, Mega Man 7</td>
-    <td align="center"><img src="docs/images/boss-ned.png" width="384" alt="A giant demon head on rockets hovers over the floor"><br>Hannya Ned, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-wily-machine-10.png" width="384" alt="Dr. Wily's machine, a skull with a pirate hat, loads its cannon"><br>Dr. Wily's pirate machine, Mega Man 10</td>
+    <td align="center"><img src="docs/images/boss-strike-man.png" width="384" alt="Strike Man leaps at Mega Man in his stadium"><br>Strike Man, Mega Man 10</td>
   </tr>
 </table>
 
 <details>
-<summary><b>More bosses</b></summary>
+<summary><b>18 more Robot Masters</b></summary>
 <br>
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/boss-gemini-man.png" width="384" alt="Mega Man fights both Gemini Men"><br>Gemini Man, Mega Man 3</td>
-    <td align="center"><img src="docs/images/boss-pharaoh-man.png" width="384" alt="Pharaoh Man throws a shot in his tomb"><br>Pharaoh Man, Mega Man 4</td>
+    <td align="center"><img src="docs/images/boss-guts-man.png" width="384" alt="Guts Man throws a boulder at Mega Man"><br>Guts Man, Mega Man 1</td>
+    <td align="center"><img src="docs/images/boss-bomb-man.png" width="384" alt="Bomb Man jumps with a bomb over his head while another one explodes"><br>Bomb Man, Mega Man 1</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/boss-gravity-man.png" width="384" alt="Gravity Man on the floor, Mega Man on the ceiling"><br>Gravity Man, Mega Man 5</td>
+    <td align="center"><img src="docs/images/boss-wood-man.png" width="384" alt="Wood Man behind his shield of leaves"><br>Wood Man, Mega Man 2</td>
+    <td align="center"><img src="docs/images/boss-metal-man.png" width="384" alt="Metal Man throws saw blades among turning gears"><br>Metal Man, Mega Man 2</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-gemini-man.png" width="384" alt="Mega Man between the two Gemini Men"><br>Gemini Man, Mega Man 3</td>
+    <td align="center"><img src="docs/images/boss-top-man.png" width="384" alt="Mega Man throws Metal Blades while Top Man sends three tops at him"><br>Top Man and the Metal Blade, Mega Man 3</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-pharaoh-man.png" width="384" alt="Pharaoh Man leaps with a ball of light over Mega Man in his tomb"><br>Pharaoh Man, Mega Man 4</td>
+    <td align="center"><img src="docs/images/boss-skull-man.png" width="384" alt="Skull Man behind his shield of skulls, among dinosaur bones"><br>Skull Man, Mega Man 4</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-gravity-man.png" width="384" alt="Gravity Man fires at Mega Man, who falls upside down to the ceiling"><br>Gravity Man, Mega Man 5</td>
+    <td align="center"><img src="docs/images/boss-wave-man.png" width="384" alt="Wave Man and his water bubbles"><br>Wave Man, Mega Man 5</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-knight-man.png" width="384" alt="Mega Man fires the Triple Blade under a leaping Knight Man"><br>Knight Man and the Triple Blade, Mega Man 6</td>
+    <td align="center"><img src="docs/images/boss-centaur-man.png" width="384" alt="Centaur Man and Mega Man in front of a waterfall"><br>Centaur Man, Mega Man 6</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-shade-man.png" width="384" alt="Shade Man flies above Mega Man in his castle"><br>Shade Man, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-turbo-man.png" width="384" alt="Turbo Man surrounded by flames in his garage"><br>Turbo Man, Mega Man 7</td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/images/boss-magma-man.png" width="384" alt="Magma Man fires three flames"><br>Magma Man, Mega Man 9</td>
+    <td align="center"><img src="docs/images/boss-tornado-man.png" width="384" alt="Tornado Man flies among his whirlwinds over a glass roof"><br>Tornado Man, Mega Man 9</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-sheep-man.png" width="384" alt="Sheep Man, turned into a cloud, strikes with lightning"><br>Sheep Man, Mega Man 10</td>
+    <td align="center"><img src="docs/images/boss-pump-man.png" width="384" alt="Pump Man behind his shield of water"><br>Pump Man, Mega Man 10</td>
+  </tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>12 more bosses from the castles and stages</b></summary>
+<br>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/boss-wily-machine-3.png" width="384" alt="Mega Man jumps beside Dr. Wily's walking machine"><br>Dr. Wily's machine, Mega Man 3</td>
+    <td align="center"><img src="docs/images/boss-wily-machine-4.png" width="384" alt="Mega Man fires at Dr. Wily's skull machine"><br>Dr. Wily's machine, Mega Man 4</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/boss-mothraya.png" width="384" alt="Mothraya hovers over Mega Man"><br>Mothraya, Mega Man 4</td>
-    <td align="center"><img src="docs/images/boss-wily-machine-5.png" width="384" alt="Mega Man fires at Dr. Wily's machine"><br>Dr. Wily's machine, Mega Man 5</td>
+    <td align="center"><img src="docs/images/boss-wily-machine-5.png" width="384" alt="Mega Man fires at Dr. Wily in his flying machine"><br>Dr. Wily's machine, Mega Man 5</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/boss-t-rex.png" width="384" alt="A giant robot dinosaur spits fire at Mega Man"><br>The T. rex in Slash Man's stage, Mega Man 7</td>
-    <td align="center"><img src="docs/images/boss-shade-man.png" width="384" alt="Shade Man flies above Mega Man in his castle"><br>Shade Man, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-circring-q9.png" width="384" alt="Mega Man fires at Circring Q9, a robot inside a spinning ring"><br>Circring Q9, Mega Man 5</td>
+    <td align="center"><img src="docs/images/boss-x-crusher.png" width="384" alt="Mega Man jumps beside the X Crusher, a round machine covered in spikes"><br>The X Crusher, Mega Man 6</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-turtle.png" width="384" alt="A giant robot turtle flies through the room"><br>The giant turtle, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-ned.png" width="384" alt="A giant demon head on rockets hovers over the floor"><br>Hannya Ned, Mega Man 7</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-t-rex.png" width="384" alt="Mega Man fires at a giant robot dinosaur that runs after him"><br>The T. rex in Slash Man's stage, Mega Man 7</td>
+    <td align="center"><img src="docs/images/boss-twin-devil.png" width="384" alt="Mega Man between the two halves of the Twin Devil"><br>The Twin Devil, Mega Man 9</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-crab.png" width="384" alt="A giant robot crab snaps at Mega Man"><br>The giant crab, Mega Man 10</td>
+    <td align="center"><img src="docs/images/boss-wily-capsule-10.png" width="384" alt="Dr. Wily and his double in two capsules, high above the Earth"><br>Dr. Wily's last stand in space, Mega Man 10</td>
   </tr>
 </table>
 
@@ -101,7 +158,15 @@ games: you need your own copies.
   </tr>
   <tr>
     <td align="center"><img src="docs/images/stage-wood-man.png" width="384" alt="Wood Man's stage"><br>Wood Man's stage, Mega Man 2</td>
+    <td align="center"><img src="docs/images/stage-tomahawk-man.png" width="384" alt="Two robots with plants for arms guard a fence in Tomahawk Man's desert"><br>Tomahawk Man's stage, Mega Man 6</td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/images/stage-toad-man.png" width="384" alt="Toad Man's stage"><br>Toad Man's stage, Mega Man 4</td>
+    <td align="center"><img src="docs/images/stage-wave-man.png" width="384" alt="Mega Man rides the water bike past snowy mountains"><br>Wave Man's stage, Mega Man 5</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/stage-gemini-penguin.png" width="384" alt="Mega Man slides towards a giant robot penguin in Gemini Man's stage"><br>Gemini Man's stage, Mega Man 3</td>
+    <td align="center"><img src="docs/images/stage-solar-man.png" width="384" alt="Mega Man jumps over lava among balls of fire in Solar Man's stage"><br>Solar Man's stage, Mega Man 10</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/stage-splash-woman.png" width="384" alt="Splash Woman's stage"><br>Splash Woman's stage, Mega Man 9</td>
@@ -109,7 +174,7 @@ games: you need your own copies.
   </tr>
   <tr>
     <td align="center"><img src="docs/images/stage-cloud-man.png" width="384" alt="Cloud Man's stage"><br>Cloud Man's stage, Mega Man 7</td>
-    <td align="center"><img src="docs/images/stage-turbo-man.png" width="384" alt="Mega Man on the truck in Turbo Man's stage"><br>Turbo Man's stage, Mega Man 7</td>
+    <td align="center"><img src="docs/images/stage-turbo-man.png" width="384" alt="Turbo Man's stage"><br>Turbo Man's stage, Mega Man 7</td>
   </tr>
 </table>
 
@@ -117,12 +182,20 @@ games: you need your own copies.
 
 <table>
   <tr>
+    <td align="center"><img src="docs/images/intro.png" width="384" alt="All 73 Robot Masters stand in a dark hall, lit up"><br>The game's own intro: Dr. Wily switches them all on</td>
+    <td align="center"><img src="docs/images/rematch-room.png" width="384" alt="The hall of unmarked capsules"><br>The boss rematch room</td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/images/proto-man.png" width="384" alt="Proto Man in Skull Man's stage"><br>Proto Man in Skull Man's stage</td>
-    <td align="center"><img src="docs/images/bass.png" width="384" alt="Bass in Gemini Man's stage"><br>Bass in Gemini Man's stage</td>
+    <td align="center"><img src="docs/images/bass.png" width="384" alt="Bass in Gemini Man's stage, a ringed planet in the sky"><br>Bass in Gemini Man's stage</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/two-players.png" width="384" alt="Mega Man and Proto Man together in Strike Man's stage"><br>Two players on one screen</td>
-    <td align="center"><img src="docs/images/rematch-room.png" width="384" alt="The hall of unmarked capsules"><br>The boss rematch room</td>
+    <td align="center"><img src="docs/images/megalopolis.png" width="384" alt="The Megalopolis page of the stage select"><br>Wily's Megalopolis: every castle stage in random order</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/weapon-wheel.png" width="384" alt="Eight weapons in a ring around Mega Man, one of them chosen"><br>The weapon wheel: eight favorites on the right stick</td>
+    <td align="center"><img src="docs/images/jukebox.png" width="384" alt="The jukebox"><br>The jukebox, with the songs of all the games</td>
   </tr>
 </table>
 
@@ -130,12 +203,24 @@ games: you need your own copies.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/select-mm3.png" width="384" alt="Stage select in Mega Man 3's style"><br>Each game keeps its own stage select</td>
-    <td align="center"><img src="docs/images/player-select.png" width="384" alt="Choosing Proto Man on the player select screen"><br>Choosing Proto Man, on Mega Man 10's screen</td>
+    <td align="center"><img src="docs/images/title-mm9.png" width="240" alt="The title screen in Mega Man 9's style"><br>A random game's title each time</td>
+    <td align="center"><img src="docs/images/select-mm2.png" width="240" alt="Stage select in Mega Man 2's style"><br>Each game keeps its own stage select</td>
+    <td align="center"><img src="docs/images/select-mm3.png" width="240" alt="Stage select in Mega Man 3's style"><br>Mega Man 3's stage select</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/stage-crystal-man.png" width="384" alt="Crystal Man's stage"><br>Crystal Man's stage, Mega Man 5</td>
-    <td align="center"><img src="docs/images/stage-gemini-man.png" width="384" alt="Gemini Man's stage"><br>Gemini Man's stage, Mega Man 3</td>
+    <td align="center"><img src="docs/images/select-mm7.png" width="240" alt="Stage select in Mega Man 7's style"><br>Mega Man 7's stage select</td>
+    <td align="center"><img src="docs/images/player-select.png" width="240" alt="Choosing Proto Man on the player select screen"><br>Choosing Proto Man</td>
+    <td align="center"><img src="docs/images/weapon-menu.png" width="240" alt="The pause menu, full of weapons"><br>The weapon menu</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/boss-shadow-man.png" width="240" alt="Mega Man fires the Thunder Beam between Shadow Man's stars"><br>Shadow Man, Mega Man 3</td>
+    <td align="center"><img src="docs/images/boss-hornet-man.png" width="240" alt="Hornet Man sends three hornets after Mega Man"><br>Hornet Man, Mega Man 9</td>
+    <td align="center"><img src="docs/images/boss-snake-man.png" width="240" alt="Snake Man jumps over Mega Man"><br>Snake Man, Mega Man 3</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/stage-metal-man.png" width="240" alt="Mega Man jumps over belts and gears in Metal Man's stage"><br>Metal Man's stage, Mega Man 2</td>
+    <td align="center"><img src="docs/images/stage-crystal-man.png" width="240" alt="Crystal Man's stage"><br>Crystal Man's stage, Mega Man 5</td>
+    <td align="center"><img src="docs/images/stage-gemini-man.png" width="240" alt="Gemini Man's stage, with the ringed planet in the sky"><br>Gemini Man's stage, Mega Man 3</td>
   </tr>
 </table>
 
