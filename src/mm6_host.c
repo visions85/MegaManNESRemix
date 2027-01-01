@@ -69,7 +69,7 @@ static void audio_mix(void *ctx,int16_t *s,size_t n){(void)ctx;mm6_music_mix(s,n
  * (slide = 1: press next frame). tank: the Z button (CYC_GAME_Z) was pressed, the
  * equipped tank is used at the next dispatch (mm6_tanks.c). wheel: what the weapon
  * wheel asks for at the next dispatch, with held its state (mm6_wheel.c: E1-E10), back: the
- * weapon before the favorite tool, + 1. Offline only: all but L and R read 0 in a netplay room. */
+ * weapon before the favorite tool, + 1. Offline only, with the slide and the tank: all but L, R and X read 0 in a netplay room. */
 enum {LR=CYC_GAME_L|CYC_GAME_R};     /* pending: both held is the Mega Buster (issue 107), whatever the first of the two has changed to */
 enum {BUSTER_IDLE,BUSTER_WANT,BUSTER_ON,BUSTER_RELEASED,BUSTER_RESTORE};
 typedef struct {char magic[4];uint8_t on,previous,pending,hurt;uint64_t changes;uint8_t buster,stash,slide,tank,tank_held,wheel,back,held;} Controls;
@@ -80,6 +80,8 @@ static Controls s_players[2];
 static int s_on;
 static int s_turn;       /* L / R pressed anew in this frame, for the menus' pages: -1 / 1 (issue 45) */
 int mm6_host_page_turn(void){const int n=s_turn;s_turn=0;return n;}
+static int s_random;     /* X pressed anew in this frame, for the stage select's random boss (issue 136) */
+int mm6_host_random_press(void){const int n=s_random;s_random=0;return n;}
 static struct {uint32_t at;int free;} s_loop[2];   /* the player's own loop: the frame it last ran in, and whether his weapon could be changed */
 /* The weapon wheel is open: the action stands still. */
 static int s_held;      /* the stage loop was held in this frame */
@@ -338,6 +340,8 @@ static void input(void *ctx,uint8_t buttons[2]) {
             const unsigned lr=game&(CYC_GAME_L|CYC_GAME_R),now=lr&~p->previous;
             s_turn=now&&lr!=(CYC_GAME_L|CYC_GAME_R)?now&CYC_GAME_R?1:-1:0;
         }
+        if(!i)s_random=0;
+        if((game&CYC_GAME_X) && !(p->previous&CYC_GAME_X))s_random=1;     /* either player's: the select is both's (mm6_coop_input) */
         if(menu && mm6_options_game_input(&buttons[i])){mm6_weapons_menu_pane(3);buttons[i]|=0x20;}   /* the OPTIONS over the pause menu */
         unsigned held=game&(CYC_GAME_L|CYC_GAME_R),fresh=held&~p->previous,x=game&CYC_GAME_X,y=game&CYC_GAME_Y;
         unsigned slide=y && !(p->previous&CYC_GAME_Y);

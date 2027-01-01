@@ -3070,3 +3070,15 @@ Tools in `~/play910/sides`, pictures in `/mnt/nvme/sides`; `B=` the build to use
 - Not tried: a real controller (the Back button's wait is only in `input_test.c`), a real window, Windows, Linux, Android.
 - `x-mm6-ending` wins its last fight by a fixed rhythm of shots: another frame in the select and the boss may live (5 of 7 timings won). Its last part (from 26300) chooses NEW GAME since the title has CONTINUE first.
 - Merged with main (issue 134) 2027-01-01 (user: "merge and push"). Not released. The merged build against the one before it: 60 routes the same; the window over a weapon's name, in Air Man's room with its scenery (RETRY from there), with two players; the tanks in 32:9.
+
+## A random boss on the stage select (2027-01-01, branch `crossover/issue-136`, issue 136)
+- X (the Mega Buster's button, C on the keyboard, BUSTER on a touch screen) puts the cursor on a random Robot Master who is not beaten yet, in any of the games; A plays him, X again picks another. How, and who counts: `select/SELECT.md`, last section.
+- The cursor only goes there, the stage does not start by itself: the player sees who it is, and Mega Man 2 and 9 still ask for the version.
+- Nothing new in the saves or savestates.
+- Online (2027-01-01): the engine's input rows carry X beside L and R (`NES_NETPLAY_GAME_MASK`, a spare bit of the same two bytes; not in the rows of several local players, which are full). The list is the same for both: they play on the host's save, and the optional
+  files are compared before the match. Either player may press it, offline with two as well. With X sent, **the Mega Buster's button works in online stages too**; before, only L + R did. The slide, the tank button and the wheel stay offline.
+- Online checked with two copies on one Mac, no desync and the same state at the end in each: both players pressing (six picks, the same on both sides), a wrong guess of X itself every 45 frames (`NES_RB_INJECT_BITS=1024`: the guest's cursor went elsewhere and came back), two bosses left,
+  different saves (the host's counts, the guest's file untouched), on into the stage shared and split with random buttons for 30 seconds, the Mega Buster with another weapon in hand for both players, and the C key itself in two hidden windows. Not tried: two computers, two systems, the launcher's lobby.
+- Checked on the Mac, headless: 42 presses with nobody beaten, with two, one and none left, and with everybody beaten; from the special stages', the Endless and the Megalopolis page; each frame of two page turns; with the version menu and the shop open (X does nothing);
+  A and X in the same frame (A wins); two players; 16:9. Not tried: a real controller, a touch screen, Windows, Linux, Android, Bass and Proto Man.
+- Seen on the way, older than this: in widescreen the sides of Mega Man 3's page are garbled for the one frame a page turn waits (L / R too, the same picture in the build before): `mm6_sides.c` builds them from the new page's tiles.

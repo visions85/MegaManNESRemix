@@ -10,6 +10,7 @@ uint32_t mm6_net_clock(void);
 void mm6_net_file(uint32_t hash);
 void mm6_host_power_again(void);
 int mm6_host_page_turn(void);                  /* L / R pressed anew in this frame: -1 / 1, once; for the menus' pages */
+int mm6_host_random_press(void);               /* X likewise: 1, once; for the stage select (issue 136) */
 uint32_t mm6_host_cart_hash(void);
 int mm6_net_view_allowed(int mode);
 int mm6_net_simulation_width(int local_width);

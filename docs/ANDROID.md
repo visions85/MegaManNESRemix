@@ -21,7 +21,7 @@ The app makes its own copy of what you pick, so you can delete the originals aft
 |---|---|
 | Cross | Move |
 | A / B | Jump / shoot (hold B to charge) |
-| BUSTER | Mega Buster, whatever weapon you have out |
+| BUSTER | Mega Buster, whatever weapon you have out. On the stage select: a random Robot Master you haven't beaten yet |
 | SLIDE | Slide |
 | L / R | Previous / next weapon |
 | START / SELECT | The weapon menu / continue, retry the stage, stage select, or save and quit |

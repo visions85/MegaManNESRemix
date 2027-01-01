@@ -352,7 +352,8 @@ the Mega Buster (L and R together do the same). Click the left stick for your fa
 the right stick the way you want it, or click the left stick on a tool. Weapons you win fill the empty places until you do. Each save slot has its own
 favorites. If you keep bumping the right stick, turn it off: **Options > Weapon wheel > Right stick**. The wheel doesn't work in online play.
 
-On the stage select, choose a page with Select to change games.
+On the stage select, choose a page with Select to change games. Can't decide? C (the Mega Buster's button, Y on an Xbox controller) puts the cursor on a random Robot Master you haven't
+beaten yet, in any of the games. Play the stage with Z, or press C again for another one. With two players, either of you can press it, online too.
 
 On Android there are buttons on the screen, and Bluetooth and USB controllers work too: [all of them](docs/ANDROID.md#touch-controls).
 
