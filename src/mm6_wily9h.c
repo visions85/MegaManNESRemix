@@ -10,6 +10,7 @@
  * QA: MM6_WILY9_MASK=hex rematches won, once; MM6_WILY9_REFIGHT_HP=n their energy; MM6_WILY9_TRACE=1. */
 #include "mm6_wily9h.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
 #include "mm6_wily9.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
@@ -64,7 +65,7 @@ void mm6_wily9h_leave(void) { memset(&S, 0, sizeof S); S.gate = NONE; }
 void mm6_wily9h_result(void) { S.live = 0; }
 void mm6_wily9h_loaded(int warped)
 {
-    if (!warped) mm6_wily9h_leave();
+    if (!warped) mm6_wily9h_leave(); else mm6_controls_rearm(MM6_REARM_IN);
     S.live = 1; S.body = 0;
     static int qa = 0;
     const char *e = qa ? NULL : getenv("MM6_WILY9_MASK");

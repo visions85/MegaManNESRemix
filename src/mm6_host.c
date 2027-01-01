@@ -178,6 +178,10 @@ int mm6_controls_restore_palette(void) {
     const int c=mm6_enemies_backdrop();if(c>=0)colors[16]=(uint8_t)c;
     for(int i=0;i<32;i++)P(0x360+i,colors[i]);P(0x46,R(0x46)+1);return 1;
 }
+/* A teleporter inside a stage loads the stage anew, and MM6 takes his weapon off as it does (3E:CE32). OUT notes what he has in hand; once the load
+ * says that it was a teleporter's (IN) it goes back on in the first frame he stands (two players: mm6_coop.c, initialize). Any other load, a death's or the next
+ * stage's, leaves him the buster (issues 129, 137, 140). */
+static struct {uint8_t weapon[2],noted,go;} s_rearm;   /* go: bit 0 / 1 = this player's is still to come */
 static int hurt_begin(uint16_t address) {(void)address;S.hurt=1;S.pending=0;return 0;}
 static int hurt_end(uint16_t address) {
     S.hurt=0;S.pending=0;
@@ -209,15 +213,28 @@ static int equip(int next,int cancel) {
     if(next>9)mm6_weapons_equip(next,cancel);
     S.changes++;return 1;
 }
-/* A teleporter inside a stage loads the stage anew, and MM6 takes his weapon off as it does. mm6_controls_rearm(0) at
- * the way out and (1) as he lands: what he had goes back on (two players: in each one's next turn; Mega Man 1's Wily 4, issue 129). */
-static uint8_t s_rearm[2],s_rearm_go;
-void mm6_controls_rearm(int landed){
-    if(!landed){
-        for(int i=0;i<2;i++)s_rearm[i]=(uint8_t)mm6_weapons_value_now(mm6_coop_read(i,0x699));
-        s_rearm_go=0;
-    }else if(mm6_coop_ready())s_rearm_go=3;
-    else if(s_rearm[0] && !R(0x699))equip(s_rearm[0],0);
+/* what a player has in hand as a mm6_weapons_cycle() value ($3E is several weapons, and which one is not in RAM: each player's own is kept) */
+static int in_hand(int seat){
+    const uint8_t *kept=mm6_coop_kept(seat);
+    uint8_t his[1+MM6_WEAPONS_SHARED],live[1+MM6_WEAPONS_SHARED];
+    if(!kept)return mm6_weapons_value_now(mm6_coop_read(seat,0x699));
+    memcpy(his,kept,sizeof his);
+    mm6_weapons_shared(live,0);mm6_weapons_shared(his,1);
+    const int v=mm6_weapons_value_now(mm6_coop_read(seat,0x699));
+    mm6_weapons_shared(live,1);return v;
+}
+int mm6_controls_rearm_due(void){return s_rearm.go;}
+void mm6_controls_rearm_put(int seat){
+    const int put=s_rearm.go>>seat&1?s_rearm.weapon[seat]:0;
+    s_rearm.go&=(uint8_t)~(1<<seat);
+    if(put && !R(0x699))equip(put,0);
+}
+void mm6_controls_rearm(int what){
+    if(what==MM6_REARM_OUT){
+        for(int i=0;i<2;i++)s_rearm.weapon[i]=(uint8_t)in_hand(i);
+        s_rearm.noted=1;s_rearm.go=0;
+    }else if(what==MM6_REARM_NONE)s_rearm.go=0;
+    else if(s_rearm.noted){s_rearm.noted=0;s_rearm.go=mm6_coop_enabled()?3:1;}
 }
 /* the menu name of a $0699 / mm6_weapons_cycle() value */
 static const char *weapon_name(int v) {
@@ -231,11 +248,6 @@ static int dispatch(uint16_t address) {
     if(mm6_proto_dispatch()){S.pending=0;return 1;}
     unsigned fresh=S.pending,tank=S.tank,wish=S.wheel&15;S.pending=0;S.tank=0;S.wheel&=0xF0;
     if(!s_on || !safe())return 0;
-    if((s_rearm_go>>mm6_coop_seat()&1) && !S.buster && !mm6_weapons_busy()){
-        const int put=s_rearm[mm6_coop_seat()];
-        s_rearm_go&=(uint8_t)~(1<<mm6_coop_seat());
-        if(put && !R(0x699))equip(put,0);
-    }
     mm6_wheel_frame(mm6_coop_seat());
     s_loop[mm6_coop_seat()].at=cyc_ring_frame;s_loop[mm6_coop_seat()].free=!S.buster && !mm6_weapons_busy();
     if(tank){mm6_tanks_button(mm6_coop_seat());return 0;}
@@ -386,7 +398,7 @@ static void power(void *ctx) {
     }
     if(again)mm6_stats_power();
     again=1;
-    memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_wheel_power();mm6_retry_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
+    memset(s_players,0,sizeof s_players);memset(&s_rearm,0,sizeof s_rearm);s_buster_weapon=0;mm6_wheel_power();mm6_retry_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
     mm6_crossover_power();
     mm6_select_power();
     mm6_psel_power();
@@ -405,11 +417,12 @@ void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
     (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_retry_frame();mm6_view_overlay_wheel(mm6_retry_paint(NULL,0) || mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
+    if(s_rearm.go && !mm6_coop_enabled() && !R(0xF0) && R(0x3A0)==4)mm6_controls_rearm_put(0);      /* (before the arenas' intros, which keep his colours) */
     if(!s_held)mm6_crossover_frame(cyc_ring_frame);            /* (the stages' own clocks: colours, appearing blocks, layers) */
     mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_words_frame();mm6_stats_frame();mm6_save_room_frame();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
-    if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"boss\":%d,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
-        cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x642)?R(0x3ed):-1,R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
+    if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"boss\":%d,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"in_hand\":[%d,%d],\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
+        cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x642)?R(0x3ed):-1,R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,in_hand(0),in_hand(1),R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
 }
 static bool option(void *ctx,const char *name,const char *value) {
     (void)ctx;
@@ -667,5 +680,5 @@ const CycHostExtras *cyc_host_extras(void) {
 NES_MOD_CONSTRUCTOR(keep_mm6_host)
 {
     MM6_KEEP("host.buster-weapon", s_buster_weapon);
-    MM6_KEEP("host.rearm", s_rearm); MM6_KEEP("host.rearm-go", s_rearm_go);
+    MM6_KEEP("host.rearm", s_rearm);
 }

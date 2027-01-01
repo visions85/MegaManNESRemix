@@ -36,6 +36,7 @@
  * QA: MM6_WILY4_REFIGHT_HP=n sets each refight boss's hp when it appears; MM6_WILY4_TRACE=1. */
 #include "mm6_wily4h.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
 #include "mm6_set4.h"
 #include "mm6_wily4.h"
 #include "mm6_crossover.h"
@@ -250,7 +251,7 @@ void mm6_wily4h_loaded(void)
     S.live = cur() == W3;
     S.beam = 0; S.tick = 0;
     if (!S.live) { S.arena = AR_NONE; S.rm = NONE; S.page = NONE; S.land = 0; S.hp = 0; return; }
-    if (S.hp & 0x80) W_(0x03E5, S.hp & 0x7F);
+    if (S.hp & 0x80) { W_(0x03E5, S.hp & 0x7F); mm6_controls_rearm(MM6_REARM_IN); }
     S.hp = 0;
     if (S.page == NONE) { S.arena = AR_NONE; S.rm = NONE; S.land = 0; S.warped = 0; }   /* a death's restart */
     else W_(0x0684, S.page >= page_of(HUB) ? page_of(HUB) : 0);       /* a death after a warp: MM4's checkpoint */

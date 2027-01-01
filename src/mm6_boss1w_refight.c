@@ -262,7 +262,6 @@ static void warp(Obj *o)
     s[R_WARP] = WARP_OUT; s[R_WPAGE] = (uint8_t)((px(o->x) >> 8) + 1); s[R_CNT] = 0;
     W(0x060D, 0); W(0x0624, 0); W(0x05DF, 0); W(0x05F6, 0); W(0x05B1, 0); W(0x05C8, 0);
     s_hp = (uint8_t)(0x80 | mm6_coop_warp());         /* one stage in MM1: energy and weapon go with him (issue 129) */
-    mm6_controls_rearm(0);
     mm6_coop_lead();                                  /* co-op: he leads (the beam-up is watched at the frame's end) */
     b1w_lock_input(0);                                /* (the orbs' lock may still park him: ended first) */
     W(0x0441, 0x38); W(0x0413, 0x92); W(0x042A, 0x3A);   /* MM6's teleport out (38:923A) */
@@ -284,8 +283,9 @@ void b1w_refight_frame(int k)
     if (s[R_WARP] == WARP_LAND && R(0xF0) == 2 && R(0x0684) != s[R_WPAGE]) {
         W(0x0684, s[R_WPAGE]); W(0x0685, 0); W(0x0686, 0);  /* (mm6x1_frame's checkpoint pass puts back this arena's page) */
     }
+    if (s[R_WARP] == WARP_LAND && R(0xF0) == 0) mm6_controls_rearm(MM6_REARM_IN);
     /* (he stands already: the frame below that ends the landing was missed; the arena waits for it) */
-    if (s[R_WARP] == WARP_LAND && R(0xF0) == 0 && R(0x03A0) == 0x04) { s[R_WARP] = WARP_NONE; s_hp = 0; mm6_controls_rearm(1); }
+    if (s[R_WARP] == WARP_LAND && R(0xF0) == 0 && R(0x03A0) == 0x04) { s[R_WARP] = WARP_NONE; s_hp = 0; }
     if (s[R_WARP] == WARP_LAND && R(0xF0) == 0 && R(0x03A0) == 0x03) {
         /* scroll_right's $B0 arrival: x $10, y $B4, standing, facing right, no READY (H4's landing cut). An arena's wall is shut
          * behind him there: MM6 kills who jumps with his side in a wall, so he stands before it, x $17 (issue 129) */
@@ -295,7 +295,7 @@ void b1w_refight_frame(int k)
         if (s_hp & 0x80) W(0x03E5, s_hp & 0x7F);
         if (c == 0x8DFD) W(0x05B1, 1);
         else if (c != 0x8DFD && c != 0x8DE2 && R(0x04CB) < 0xB4 - 9) W(0x04CB, 0xB4 - 9);
-        else if (c != 0x8DFD && c != 0x8DE2) { s[R_WARP] = WARP_NONE; s_hp = 0; mm6_controls_rearm(1); if (b1w_tracing()) fprintf(stderr, "[b1w-refight] %u landed\n", FN); }
+        else if (c != 0x8DFD && c != 0x8DE2) { s[R_WARP] = WARP_NONE; s_hp = 0; if (b1w_tracing()) fprintf(stderr, "[b1w-refight] %u landed\n", FN); }
     }
 }
 

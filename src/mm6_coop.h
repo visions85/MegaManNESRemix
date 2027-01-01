@@ -71,7 +71,7 @@ uint8_t *mm6_coop_bytes_of(int seat,uint8_t *at);
 int mm6_coop_touch(int (*act)(void));
 int mm6_coop_swap(void);
 int mm6_coop_other(int (*act)(void));
-int mm6_coop_warp(void);
+int mm6_coop_warp(void);                      /* he leaves by a teleporter that reloads the stage: his energy; both players' energy, ammo and weapons are noted */
 #define MM6_EACH_PLAYER for(int each_=1;each_;each_=each_==1 && mm6_coop_swap()?2:each_==2?(mm6_coop_swap(),0):0)
 int mm6_coop_test_poke(const char *value);
 int mm6_coop_read(int seat,int address);

@@ -45,6 +45,7 @@
  * refight mask at the first Wily 3 load. */
 #include "mm6_wily5h.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
 #include "mm6_wily5.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -309,6 +310,7 @@ void mm6_wily5h_stage_begin(void)
     S.live = R(0x51) == 0 && (k == W3 || (S.rm < 8 && k == 24 + S.rm));
     S.beam = 0; S.tick = 0; s_map_n = 0;
     if (!S.live) { S.land = 0; S.hp = 0; if (k != W3) { S.rm = NONE; S.st = ST_NONE; } return; }
+    if (S.land == 1) mm6_controls_rearm(MM6_REARM_IN);                 /* (a death leaves no landing) */
     static int qa_mask = 0;                                      /* QA: MM6_WILY5H_MASK=hex, once */
     if (!qa_mask && k == W3) { const char *e = getenv("MM6_WILY5H_MASK"); qa_mask = 1; if (e && *e) mm6_wily5_set_refights((uint8_t)strtoul(e, NULL, 16)); }
     /* a restart in the Press room (the exit pad set $0684 to it): MM6's beam comes down at x $80, over the

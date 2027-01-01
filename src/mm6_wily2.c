@@ -300,7 +300,7 @@ static int on_loaded(uint16_t addr)
     S.land = 0; S.arena = AR_NONE; S.machine = 0;
     S.beam = 0; S.held = 0; S.pose = 0; S.islot = 0xFF; S.body = 0; S.intro = 0; S.bt = 0;
     int refight = mm6_wily2_refight();
-    if ((S.hp & 0x80) && (cur() == WILY5 || refight >= 0)) W_(0x03E5, S.hp & 0x7F);
+    if ((S.hp & 0x80) && (cur() == WILY5 || refight >= 0)) { W_(0x03E5, S.hp & 0x7F); mm6_controls_rearm(MM6_REARM_IN); }
     S.hp = 0;
     if (cur() == WILY5 && R(0x0684) == PAGE_MACHINE) {
         W_(0x0684, PAGE_GATE);                                      /* a death restarts in the gate room */

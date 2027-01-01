@@ -1,5 +1,6 @@
 /* Each personal coroutine runs on the real clock; shared actors run once. */
 #include "mm6_coop.h"
+#include "mm6_hub.h"
 #include "mm6_water.h"
 #include "mm6_set4.h"
 #include "mm6_proto.h"
@@ -268,7 +269,9 @@ void mm6_coop_write(int seat,int a,int v){
     if(C.initialized && (seat!=C.owner || (C.target_active && !target_field(a))) && s_index[a])put(&C.player[seat],a,v);else P(a,v);
 }
 /* what mm6_weapons_shared keeps for a seat whose turn it is not; NULL: his is the live one */
-uint8_t *mm6_coop_kept(int seat){return C.initialized && seat>=0 && seat<2 && seat!=C.owner?C.player[seat].shared:NULL;}
+uint8_t *mm6_coop_kept(int seat){                 /* (in an object's turn only the target's body is in RAM: the live one is still the leader's) */
+    return C.initialized && seat>=0 && seat<2 && seat!=(C.target_active?C.target_owner:C.owner)?C.player[seat].shared:NULL;
+}
 void mm6_coop_menu_copy(int seat,uint8_t out[MM6_PERSONAL_CAP]){
     memset(out,0,MM6_PERSONAL_CAP);for(int i=0;i<s_count;i++)out[i]=(uint8_t)mm6_coop_read(seat,s_addr[i]);
 }
@@ -521,6 +524,7 @@ int mm6_coop_other(int (*act)(void)){
     return 0;
 }
 int mm6_coop_warp(void){
+    mm6_controls_rearm(MM6_REARM_OUT);
     if(!mm6_coop_ready()){const int hp=R(0x3E5);return hp>27?27:hp;}   /* (more than 27 and the pause menu's bar runs over MM6's memory) */
     C.warp=1;
     for(int seat=0;seat<2;seat++){
@@ -827,6 +831,7 @@ static int global_scene(uint16_t address){
         capture(&C.player[C.owner]);C.inventory_pending=(uint8_t)(R(0xF0)==1);
         if(C.inventory_pending)for(int seat=0;seat<2;seat++)for(int i=0;i<10;i++)
             C.inventory_ammo[seat][i]=(uint8_t)mm6_coop_read(seat,0x688+i);
+        if(R(0xF0)==1 && mm6_hub_rematch())mm6_controls_rearm(MM6_REARM_OUT);   /* (mm6_hub_result, next, finds one player only) */
         finish_wait();C.playing=C.initialized=C.eligible=C.guest_round=C.scene=0;
         memset(C.riders,0,sizeof C.riders);
         C.carry_active=0;
@@ -884,6 +889,16 @@ static void initialize(void){
     C.withdrawn=C.arriving=C.revive_pending=C.deactivate_pending=0;C.checkpoint=R(0x684);
     finish_wait();
     memset(C.teleport,0,sizeof C.teleport);memset(C.select_hold,0,sizeof C.select_hold);memset(C.select_armed,0,sizeof C.select_armed);
+    if(mm6_controls_rearm_due()){                          /* through a teleporter: each one's own weapon */
+        capture(&C.player[0]);
+        for(int seat=1;seat>=0;seat--){
+            C.owner=(uint8_t)seat;
+            for(int i=0;i<s_count;i++)P(s_addr[i],C.player[seat].ram[i]);
+            mm6_weapons_shared(C.player[seat].shared,1);
+            mm6_controls_rearm_put(seat);capture(&C.player[seat]);
+        }
+        project(&C.player[0]);
+    }
 }
 static int begin(uint16_t address){
     (void)address;if(cyc_mod_isolated())return 0;

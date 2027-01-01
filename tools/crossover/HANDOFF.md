@@ -3133,3 +3133,19 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
 - Checked on Linux, headless, against 0.99.15: both recordings; how much of the picture changes in ten frames in the teleporters' room and all eight rooms (Slash 27 %, Cloud 47 %, Turbo 43 % before, 0 now; the others the same as before);
   each Archive won, a death right behind the first. Not tried: listened to by ear, without Mega Man 10's music file, two players.
 - Merged with main (Strike Man's nine reports) 2027-01-01 (user: "Merge and push"). Not released. The merged build: the nine recordings of Strike Man's stage the same as in that branch's build (184 pictures), this issue's checks again.
+
+## The weapon stays in hand through the boss rush teleporters (2027-01-01, branch `crossover/issue-137`, issues 137 and 140)
+- A teleporter of ours loads the stage anew, and MM6 takes the weapon off as it does (3E:CE32). Only MM1's Wily 4 put it back. Now MM2's, MM3's, MM4's, MM5's, MM7's, MM9's and MM10's do as well, and the rematch room: into a room and back.
+  MM6's own teleporters load nothing and always kept it. Megalopolis runs the same castle code (not played for this).
+- `mm6_controls_rearm` (`mm6_host.c`): OUT notes what each player has in hand (`mm6_coop_warp` calls it, so every teleporter that keeps the energy does), IN is said by the load that is its other end, NONE by every stage load before that.
+  It goes back on in the first frame he stands, before the boss's entrance. A new castle with teleporters needs `mm6_coop_warp` at the way out and IN at the load.
+- After a death, after a rematch lost and in the next stage he has the buster, as before.
+- **Two players:** each gets his own back, in `initialize` of `mm6_coop.c`, where the energy and ammo go back too. In MM1's Wily 4 player 2 came out with player 1's weapon since 0.99.10: it was put on before the two were told apart.
+  - `$3E` is several weapons and which one is not in RAM: `in_hand(seat)` asks for the player's own. `mm6_coop_kept` took the leader's for the other player's in an object's turn.
+  - A rematch won in the rematch room is noted in `global_scene`: `mm6_hub_result` comes after the two are made one.
+  - `"in_hand":[a,b]` in `--mm6-controls-log` is new, for tests.
+- In savestates (`host.rearm`), so online play can step back over a teleporter.
+- Left as it was: a Rush adapter comes off; Endless starts each room with the buster.
+- Checked on the Mac, headless, against main before it: a weapon into a room and back out in MM1 (on to the next two rooms), MM2, MM4, MM5, MM7, MM9, MM10 and the rematch room, in MM3 through seven teleports in a row, and the pod that ends the stage; a rematch lost in MM9 and in the rematch room;
+  L / R switching off; savestates from four moments of a teleport; two players with two different `$3E` weapons into a room in MM1-MM5, MM7 and MM9, in the rematch room there and back (a weapon and the buster); MM6's own teleporters. All 258 crossover routes the same pixel for pixel (6333 pictures; they teleport with the buster).
+  Not tried: two copies online, a real window, Windows, Linux, Android, Bass and Proto Man.

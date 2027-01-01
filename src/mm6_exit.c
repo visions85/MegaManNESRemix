@@ -47,6 +47,7 @@
 #include "mm6_wily5.h"   /* [S5] */
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_wily5h.h"   /* [H5] */
+#include "mm6_proto.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "mod_function_hooks.h"
@@ -253,6 +254,7 @@ static int on_stage_begin(uint16_t addr)
     (void)addr;
     if (!s_on || cyc_mod_isolated()) return 0;
     M.leaving = 0;
+    mm6_controls_rearm(MM6_REARM_NONE);                             /* before the teleporters' own, below */
     mm6_megal_stage_begin();                                        /* [MG] before all: its $51 */
     mm6_endnes_stage_begin();                                       /* [EN] first: its page and $51 */
     mm6_wily1_stage_begin();                                        /* [S1] first: puts $51 back after MM1's intro */

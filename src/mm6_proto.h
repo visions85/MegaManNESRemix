@@ -45,7 +45,10 @@ int mm6_view_panel_painting(void);
 void mm6_view_ride(const Mm6ProtoBody *body,int from,int to);   /* he is drawn so in place of the OAM's bytes from-to (his own sprites are hidden) */
 const uint8_t *mm6_ski5_picture(int pose);                 /* mm6_jetski5.c: 64 x 64, his place (32, 40); 1-7 his own colours, 8 + v the ski's; NULL: no such pose */
 int mm6_controls_hurt(void);
-void mm6_controls_rearm(int landed);  /* a warp that reloads the stage, at its start (0) and its landing (1): his weapon goes back on */
+enum {MM6_REARM_OUT,MM6_REARM_IN,MM6_REARM_NONE};
+void mm6_controls_rearm(int what);    /* a teleporter that reloads the stage takes his weapon along: OUT he leaves (mm6_coop_warp calls it), IN the load now is its other end (before he arrives), NONE a stage loads */
+int mm6_controls_rearm_due(void);     /* (two players) nonzero: weapons are to go back on, each with mm6_controls_rearm_put while his state is in RAM */
+void mm6_controls_rearm_put(int seat);
 int mm6_controls_buster_fire(void);   /* the X buster fires through 38:856A: 1 = MM6's buster runs */
 int mm6_controls_buster_held(void);   /* the X buster is on (held or just let go) */
 int mm6_controls_buster_out(void);    /* ...or one of its shots is out */

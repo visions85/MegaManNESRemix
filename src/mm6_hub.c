@@ -29,6 +29,7 @@
  * MM6 $51 + 38, 46-54 MM9's and Fake Man, 55-65 MM10's, 66-73 MM7's; 99 = the exit) beams him into that capsule. */
 #include "mm6_hub.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
 #include "mm6_bosses.h"
@@ -462,6 +463,7 @@ int mm6_hub_result(void)
     int s = S.back;
     if (f == 1) {                                                    /* won */
         bit_set(bit_of(S.rm));
+        if (!mm6_coop_enabled()) mm6_controls_rearm(MM6_REARM_OUT);   /* (two players: mm6_coop.c, global_scene) */
         refill();
         if (trace()) fprintf(stderr, "[hub] rematch %d won (%d/%d)\n", S.rm, mm6_hub_won_count(), mm6_hub_total());
         to_hall(s);
@@ -482,6 +484,7 @@ int mm6_hub_result(void)
 void mm6_hub_stage_begin(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
+    if (rematch_stage() || (cur() == MM6X_HUB && S.land)) mm6_controls_rearm(MM6_REARM_IN);   /* a capsule's other end, or back from a rematch won (after a lost one nothing is noted) */
     if (cur() != MM6X_HUB || R(0x51) != 0) { S.live = 0; return; }
     if (!S.qa) {
         const char *e = getenv("MM6_HUB_WON");
@@ -510,6 +513,7 @@ static int player_free(void)
 /* MM6's teleport out where he stands (38:923A; mm6_wily3h.c's beam_out), then CD84 */
 static void beam_out(int s)
 {
+    mm6_controls_rearm(MM6_REARM_OUT);                               /* (his energy is full at every capsule: no mm6_coop_warp) */
     S.slot = (uint8_t)s;
     W_(0x060D, 0); W_(0x0624, 0);
     W_(0x05DF, 0); W_(0x05F6, 0); W_(0x05B1, 0); W_(0x05C8, 0);

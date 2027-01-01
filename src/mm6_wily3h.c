@@ -38,6 +38,7 @@
  * with a few shots); MM6_WILY3_TRACE=1 traces. */
 #include "mm6_wily3h.h"
 #include "mm6_coop.h"
+#include "mm6_proto.h"
 #include "mm6_wily3.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies.h"
@@ -204,7 +205,7 @@ void mm6_wily3h_loaded(void)
     S.live = cur() == WILY4;
     S.beam = 0; S.tick = 0;
     if (!S.live) { S.arena = AR_NONE; S.rm = NONE; S.page = NONE; S.land = 0; S.hp = 0; return; }
-    if (S.hp & 0x80) W_(0x03E5, S.hp & 0x7F);
+    if (S.hp & 0x80) { W_(0x03E5, S.hp & 0x7F); mm6_controls_rearm(MM6_REARM_IN); }
     S.hp = 0;
     if (S.page == NONE) { S.arena = AR_NONE; S.rm = NONE; S.land = 0; }   /* a death's restart */
     else W_(0x0684, S.page >= HUB ? HUB : 0);                         /* a death after a warp: MM3's checkpoint */
