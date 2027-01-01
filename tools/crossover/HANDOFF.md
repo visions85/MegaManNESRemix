@@ -2709,7 +2709,11 @@ The players' own recordings were played again in the old and the new program (`B
   now, beside the picture too (`bob_ctrl`, `mm6x4_layer_repeats`). To compare a later screen in MM5's port, hold `$EA` / `$EB` = `90` / `F8`: the stage's tile banks change on screen 4, and a jump leaves that out.
 - **`235052-b90350`, Air Man's clouds:** he began to fall while he walked on one that went down: two different y fractions, as with Splash Woman's bubbles (issue 102). `en_carry_y` does it for every platform that had its own copy of the
   code: Snake Man's clouds, Spark Man's lifts, Crash Man's rail lift, Top Man's tops, Bright Man's hoppers, Pharaoh Man's sand blocks. Each ridden once, old and new.
-- **Not reproduced:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke": the picture moves as Rockman 7 FC's rule says, every frame measured) and `224703-e0f3cc` (Metal Blade slows the game down: no slow frame in the recording).
+- **No fault found:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke"): the recording ends pixel for pixel on the player's picture, and the picture moves as Rockman 7 FC's rule says. What he saw is most likely that rule: it goes up 35 px
+  with one jump there, and down 21 px in 3 frames when he comes down on the springs.
+- **`224703-e0f3cc`, "using a Metal Blade slows down the action"** (looked at again 2026-12-31, branch `crossover/f9-throw-step`): no slow frame in the recording (8 in 6880: a stage's start, the pause menu), but each throw on the run cost him 22 frames, in MM2 16. MM2 keeps him in his run
+  with no speed (issue 99's stop is right); here he stood, and MM6 begins every walk with a step of 6 frames in one place (38:8069). `stand_still` in `mm6_weapons.c` takes it off for who ran into the throw or held the direction through it. Time Stopper and Items 1-3 too.
+  Measured beside MM2's own port; Proto Man, Bass, 16:9, two players, turning round, out of a jump, two throws in a row, a save state in a throw; nine routes as before. Not tried: online play, Windows, Android.
 - Not run: the whole regression set, two players, Enker's room with the other characters.
 
 ## Issue 111, the rest: menu clicks, quick states, the wheel's switch, a lost clink (2026-12-30, branch `crossover/issue-111`, engine `mod/issue-111`)
