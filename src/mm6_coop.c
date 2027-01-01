@@ -702,6 +702,7 @@ static int room_candidate(int seat,uint16_t address){
      * shutter. Match its actual 256-pixel contact window, not page equality. */
     if(world-camera<4 || world-camera>255)return 0;
     int x=mm6_coop_read(seat,0x486),y=mm6_coop_read(seat,0x4CB);
+    if((address==0xD441 || address==0xD64F || address==0xD6AF) && !mm6_jetski5_scrolling() && mm6_crossover_exit_beside(world>>8))return 0;
     if(address==0xD441 || address==0xD64F)return x>=240 && (world-camera>=240 || !mm6_jetski5_scrolling());
     if(address==0xD6AF)return x<17 && !mm6_jetski5_scrolling();
     if(address==0xD53C || address==0xD583)return y>=227;

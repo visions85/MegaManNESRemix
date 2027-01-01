@@ -458,6 +458,7 @@ int mm6_crossover_set_dump(const char *path);
  * k - 32, 38-43 MM2 Wily 1-6) or stock Blizzard Man (-1). The select page calls this. */
 int mm6_crossover_choose(int k);
 int mm6_crossover_current(void);
+int mm6_crossover_exit_beside(int page);   /* 1: the way out to the side that MM6 asks about now (3E:D441, D64F, D6AF) is another page's, not that of a player on this one */
 int mm6_crossover_list_from(int k, int page, int x);
 void mm6_crossover_part(int page);
 int mm6_crossover_beam_from(int x);      /* the Y from which the teleport tests the floor at this x (3F:E083-E093 as the game reads them now) */
