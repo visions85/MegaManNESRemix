@@ -2181,7 +2181,8 @@ void en_set_speed(int s, int vx, int vy)
  * Crossover balance (not from the games): MM1-MM3 Robot Masters take 1 per plain buster shot
  * (BB), 28 shots for the bar and 10 with full charges, as MM4 / MM5's do; their own games'
  * buster damage (b->dmg1[0], b->buster: 2-3 per shot) is not used. Weapons are unchanged; the
- * fallbacks that do "the buster's damage" do BB too, as MM4 / MM5's do. */
+ * fallbacks that do "the buster's damage" do BB too, as MM4 / MM5's do. MM2's take double from everything on
+ * Normal, as in MM2 (mm6_crossover_mm2_boss): 14 plain shots, 28 on Difficult. */
 #define BB 1
 static int boss_hits(Obj *o);
 int en_boss_hits(Obj *o)
@@ -2319,6 +2320,7 @@ static int boss_hits(Obj *o)
     else if (w == 0xE && (dmg = mm6_weapons_mm2_damage(-1, o->stage, v)) >= 0) {}   /* MM2 weapon: MM2's table */
     else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
     if (!dmg) return 0;
+    dmg = mm6_crossover_mm2_boss(dmg);
     boss_sound(bg, 0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;
     o->hp -= dmg;
     if (o->hp < 0) { o->hp = 0; o->fate = 4; return 2; }

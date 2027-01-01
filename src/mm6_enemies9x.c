@@ -2467,7 +2467,8 @@ enum { CM_INIT, CM_SHOOT, CM_RUN, CM_JUMP, C_AIR = 0x80, C_HARDEN, C_WET, C_BLOC
 #define SHAKE_X 0x069D
 #define CTRACE(...) do { if (en_trace()) fprintf(stderr, "[concrete] " __VA_ARGS__); } while (0)
 static int con_alive(void) { return en_slot_kind(8) == T_CONC && R(O_BANK + 8) == 0x39; }
-static int pl_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
+/* (0 is his last bar: MM6 kills him below it, 38:8EE5) */
+static int pl_alive(void) { return R(O_TYPE) && !(R(O_HP) & 0x80); }
 /* no input reaches Mega Man (slot 0 runs last); last: the first free frame, buttons still held are not new presses */
 static void held_input(int last)                             /* (he himself is held, or carried) */
 {

@@ -152,7 +152,7 @@ static const Row k_rows[] = {
     {G "NO FLICKER", 0, MOD, "mega-man-6-usa.enhancement.noflicker", "noflicker", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LESS SLOWDOWN", 0, MOD, "mega-man-6-usa.enhancement.slowdown", "slowdown", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LOCALIZATION", 0, LOCALIZATION, NULL, NULL, NULL, 2, 0, {0}, {"MEGAMAN", "ROCKMAN"}},
-    {G "LANGUAGE", 0, LANGUAGE, NULL, NULL, NULL, MM6_LANGS, 0, {0}, {"ENGLISH", "JAPANESE"}},
+    {G "LANGUAGE", 0, LANGUAGE, NULL, NULL, NULL, MM6_LANGS, 0, {0}, {"ENGLISH", "JAPANESE", "SPANISH LAT", "SPANISH SPAIN"}},
 #ifndef __ANDROID__   /* (always the whole screen) */
     {V "SCREEN", 0, CYC_MOD_VIDEO_FULLSCREEN, NULL, NULL, NULL, 3, 0, {0}, {"WINDOW", "FULLSCREEN", "EXCLUSIVE"}},
     {V "WINDOW SIZE", 1, CYC_MOD_VIDEO_WINDOW_SCALE, NULL, NULL, NULL, 8, 2, {0},
@@ -227,7 +227,8 @@ static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the r
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS, MSG_TAKEN, MSG_NEEDED };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET", "ALREADY IN USE", "A IS NEEDED HERE"};
-static const char *const k_lang_help[2 + MM6_LANGS][2] = {{"MEGA MAN, PROTO MAN, BASS.", ""}, {"JAPANESE NAMES AND TITLES.", ""}, {"ALL TEXTS IN ENGLISH.", ""}, {"ALL TEXTS IN JAPANESE.", ""}};
+static const char *const k_lang_help[2 + MM6_LANGS][2] = {{"MEGA MAN, PROTO MAN, BASS.", ""}, {"JAPANESE NAMES AND TITLES.", ""}, {"ALL TEXTS IN ENGLISH.", ""}, {"ALL TEXTS IN JAPANESE.", ""},
+    {"SPANISH, LATIN AMERICA.", ""}, {"SPANISH, SPAIN.", ""}};
 static const char k_clear_hint[] = "BACKSPACE CLEARS IT";   /* in EXIT's row, which does nothing while a page listens */
 enum { KEY_COL = 15, PAD_COL = 24, SHORTCUT_COL = 22, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
 enum { SPR_TILE = 0xC0, SPR_CHR = 0x1000 + SPR_TILE * 16, SPR_BYTES = 0x40 * 16, SPR_PAL = 0x0370 };
@@ -353,7 +354,8 @@ static int row_live(int i)
     const Row *r = &k_rows[i];
     if (r->video == SHORTCUT) return cyc_mod_input_family() >= 0;   /* (a run without a window has none) */
     if (S.game && (r->video == MOD || IS_LANG(r))) return 0;
-    if (IS_LANG(r)) return mm6_lang_rockman_can() && !mm6_net_locked();   /* (it needs the six Japanese games: the launcher's last row) */
+    if (r->video == LOCALIZATION) return mm6_lang_rockman_can() && !mm6_net_locked();   /* (it needs the six Japanese games: the launcher's last row) */
+    if (r->video == LANGUAGE) return !mm6_net_locked();                     /* (only Japanese needs them: it is passed over without) */
     if (r->video == THEME_RGB) return mm6_menu_theme.on;
     if (r->video == STATS_PAGE) return stats_pages() > 1;
     if (r->video == STATS_SLOT) return !S.game;                           /* (over the pause menu: the game being played) */
@@ -414,7 +416,7 @@ static void add_chars(const char *s, int *next)
         if (s_poke) poke_tile(s_tile[c], g);
     }
 }
-static int s_ja_first, s_ja_next;     /* the Japanese letters' tiles, from draw() to draw() */
+static int s_ja_first, s_ja_next;     /* the tiles of letters that are not ASCII, from draw() to draw() */
 static uint16_t s_ja[256];            /* tile -> its letter, or KEY_MARK + the mark */
 enum { KEY_MARK = 1 };
 static void load_font(int poke)
@@ -453,6 +455,7 @@ static void put_text(uint8_t *nt, int row, int col, const char *s)
 {
     int c, mark;
     for (s = mm6_tr(s), row = text_row(row); col < 32 && (c = mm6_lang_next(&s, &mark)) != 0; ++col) {
+        if (c < 128) c = mm6_lang_wide(c, s_tile[c] != 0);
         nt[row * 32 + col] = c < 128 ? s_tile[c] : tile_ja(c);
         if (mark) nt[(row - 1) * 32 + col] = tile_ja(KEY_MARK + mark);
     }
@@ -1137,7 +1140,7 @@ void mm6_options_title_frame(uint8_t pressed)
     else if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_A) && i >= 0 && i < OPTION_ROWS && row_live(i)) {
         const Row *r = &k_rows[i];
         int v = s_value[i] >= r->count ? 0 : s_value[i];   /* from CUSTOM: the first preset either way */
-        if (s_value[i] < r->count) v = (v + (pressed & PAD_LEFT ? r->count - 1 : 1)) % r->count;
+        if (s_value[i] < r->count) do v = (v + (pressed & PAD_LEFT ? r->count - 1 : 1)) % r->count; while (r->video == LANGUAGE && !mm6_lang_can(v));
         S.pending_row = (int8_t)i;
         S.pending_value = (int8_t)v;
         W(0x00DC, SFX_CURSOR);

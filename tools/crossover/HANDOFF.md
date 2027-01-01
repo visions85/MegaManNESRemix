@@ -108,9 +108,10 @@ weapon-get screen (user, 2026-12-21). No MM9 code or data goes in the repo.
   `mm6_scene{1..5,9}.c` (castle-map scenes), `mm6_ending{1..5,9}.c`, `mm6_boss{1,3,4,5}w_*.c` (castle bosses).
   Rematch room: `mm6_hub.c` (`tools/crossover/hub/BOSSROOM_DESIGN.md`). MM9: `mm6_crossover9.c`, `mm6_music9.c`,
   `mm6_end9.c` (Endless Attack), see `mm9/MM9_STAGES.md`.
-- Japanese text and Rockman's names: `mm6_lang.c` (setting, `mm6_tr`, `mm6_names`), `mm6_lang_ja.inc` (the texts), `mm6_words.c` (Japanese
-  letters over the console's own screens), `mm6_title_rock.c` (ROCKMAN titles from the player's Japanese ROMs). Every new text for the player needs
-  an entry: `tools/crossover/lang/README.md`, `check.py`, `untold.py`.
+- Japanese and Spanish text and Rockman's names: `mm6_lang.c` (setting, `mm6_tr`, `mm6_names`), `mm6_lang_ja.inc`, `mm6_lang_es.inc` and
+  `mm6_lang_es_es.inc` (the texts; the last only what Spain says differently), `mm6_words.c` (letters over the console's own screens that these
+  have no tiles for), `mm6_title_rock.c` (ROCKMAN titles from the player's Japanese ROMs). Every new text for the player needs an entry in
+  Japanese and in Spanish: `tools/crossover/lang/README.md`, `check.py`, `untold.py`.
 - Per-game research (from each game's code; exact numbers, offsets, no ROM bytes): `tools/crossover/mm1/`,
   `bosses/` (MM2), `mm3/`, `mm4/`, `mm5/`, `mm9/`. Disassemblies (read-only, never build them into a ROM):
   `/home/david/code/mega-mega-man/{mm1-plasticsmoke,mm1-lsmmega,mm2,mm4,mm5-lsmmega,mm6-rl}`.
@@ -2709,7 +2710,11 @@ The players' own recordings were played again in the old and the new program (`B
   now, beside the picture too (`bob_ctrl`, `mm6x4_layer_repeats`). To compare a later screen in MM5's port, hold `$EA` / `$EB` = `90` / `F8`: the stage's tile banks change on screen 4, and a jump leaves that out.
 - **`235052-b90350`, Air Man's clouds:** he began to fall while he walked on one that went down: two different y fractions, as with Splash Woman's bubbles (issue 102). `en_carry_y` does it for every platform that had its own copy of the
   code: Snake Man's clouds, Spark Man's lifts, Crash Man's rail lift, Top Man's tops, Bright Man's hoppers, Pharaoh Man's sand blocks. Each ridden once, old and new.
-- **Not reproduced:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke": the picture moves as Rockman 7 FC's rule says, every frame measured) and `224703-e0f3cc` (Metal Blade slows the game down: no slow frame in the recording).
+- **No fault found:** `230017-c506d1` (Spring Man, screen 23, "the scroll is broke"): the recording ends pixel for pixel on the player's picture, and the picture moves as Rockman 7 FC's rule says. What he saw is most likely that rule: it goes up 35 px
+  with one jump there, and down 21 px in 3 frames when he comes down on the springs.
+- **`224703-e0f3cc`, "using a Metal Blade slows down the action"** (looked at again 2026-12-31, branch `crossover/f9-throw-step`): no slow frame in the recording (8 in 6880: a stage's start, the pause menu), but each throw on the run cost him 22 frames, in MM2 16. MM2 keeps him in his run
+  with no speed (issue 99's stop is right); here he stood, and MM6 begins every walk with a step of 6 frames in one place (38:8069). `stand_still` in `mm6_weapons.c` takes it off for who ran into the throw or held the direction through it. Time Stopper and Items 1-3 too.
+  Measured beside MM2's own port; Proto Man, Bass, 16:9, two players, turning round, out of a jump, two throws in a row, a save state in a throw; nine routes as before. Not tried: online play, Windows, Android.
 - Not run: the whole regression set, two players, Enker's room with the other characters.
 
 ## Issue 111, the rest: menu clicks, quick states, the wheel's switch, a lost clink (2026-12-30, branch `crossover/issue-111`, engine `mod/issue-111`)
@@ -2946,7 +2951,7 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
   - Screws: the shop shows 999 and takes none. The player's own count is kept, saved, and back when the cheat is off.
 - **Mega Man 2: NORMAL or DIFFICULT** (user: a popup when one of its Robot Masters is picked, with an icon beside each version completed; not an option). `menu2_draw` in `mm6_select.c`; gold cup or its outline from `mm6_sellook.c` (`mark_tiles`). Every character gets it and has cups of his own.
   The castle does not ask and is Normal's. Endless, Megalopolis and the rematch room are always Normal (`mm6_crossover_mm2_difficult`).
-  - In MM2 all enemies have 20 hp; the damage tables are Difficult's and Normal doubles them, for enemies only (`0F:apply_difficulty_modifier`). So the bosses are the same in both. The remix counts an enemy's hp in plain shots: `full2`, `hits2` and `free2` in `mm6_enemies.c` give MM2's number of hits
+  - In MM2 all enemies have 20 hp; the damage tables are Difficult's and Normal doubles them (`0F:apply_difficulty_modifier`). The same for its bosses (`0B:A929`; user, after the first build had them alike: "Make bosses take double damage on normal"): `mm6_crossover_mm2_boss` doubles every hit, whatever the weapon, in `boss_hits`, `b2w_hits` and the Alien's `hits`. A plain shot takes 2, on Difficult 1 as before: 14 or 28 shots. All that is always Normal has it too: the castle with its rematches, the rematch room, Endless and Megalopolis. Time Stopper's drain is not doubled, as in MM2; Picopico-kun and the Boobeams count as enemies and had it already. The remix counts an enemy's hp in plain shots: `full2`, `hits2` and `free2` in `mm6_enemies.c` give MM2's number of hits
     for each weapon in both versions. Normal's arithmetic is as it was.
   - Not taken over: Difficult's own table of what enemies leave behind. MM2's enemies leave what MM6's do here, in both versions.
   - QA: `MM6_MM2_MODE=0` or `1` sets the version and skips the popup. **Routes and F9 recordings from before this that pick a Mega Man 2 Robot Master need `MM6_MM2_MODE=0`,** or the popup takes their next button. A report says which version was on.
@@ -2955,6 +2960,54 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Checked: with Normal and the cheats off, the 254 routes are as 0.99.14's (`x-exit-stage` picks Heat Man from Mega Man 2's page and has `MM6_MM2_MODE=0` now), and MM6's eight stages frame by frame. 910 hits with the buster and all seven of MM2's weapons that hurt, 33 pairs of enemy and weapon: every one as MM2's own tables ask for.
   Air Man won on each version, by Mega Man and by Proto Man, and each one's cups after a restart; a save of 0.99.14; an F7 state made in the popup and on Difficult; Endless and the rematch room the same with either version; Japanese, 16:9, without the games' own select screens; MM9's popup as before.
   Lives: five deaths from the last life, two players, an Expert run with two deaths to its end. Screws: one thing bought, the own count in the save. Not tried: online play, a real window or controller, Windows, Linux, Android, the cheats switched on in the pause menu, EXIT STAGE in Megalopolis with the lives cheat.
+- Checked for the bosses: 287 hits on the eight Robot Masters, plain, charged and with six of MM2's weapons, on both versions, each as the tables ask for (Metal Man dies of one Metal Blade on Normal, two on Difficult); the Dragon and Guts-Dozer 14 shots (0.99.14: 28), the Alien 2 a hit; the rematch room and a castle rematch
+  take Normal's damage with Difficult chosen; six stages of other games as 0.99.14's. Not tried: a whole fight by hand, the weakness chart's picks from other games one by one, Endless and Megalopolis. `x-air-boss`, `x-metal-boss`, and the other routes in which one of MM2's bosses is hit, differ from older builds now.
+- **Roadmap (user, 2026-12-31): a Normal and a Difficult version of each stage, in the games that have nothing like it yet.** That is all but MM2 and MM9 (Normal, Hero, Superhero). MM10 has an Easy and a Hard of its own (difficulty byte 0, 1, 3; the numbers are in `mm10/BOSS_*.md`), but the remix plays only its Normal. Not started.
+
+## Spanish (2026-12-31)
+
+- User: "lets work on spanish translation"; both kinds, Latin America's and Spain's, as two choices under LANGUAGE; the weapons keep their English names.
+- `MM6_LANG_SPANISH_LA` (2 in the settings file) and `MM6_LANG_SPANISH_ES` (3). `told()` looks in Spain's short list first, then in the shared one. Spanish needs no Japanese games, so LANGUAGE is never grey; only its Japanese is refused without them.
+- Accents, Ñ, ¿ and ¡ come from MM9's `font_pal.bin`; all other letters are the screen's own tiles. A Spanish letter's number is below 256, as a tile's is: where both can stand (`Mm6Letter`), `mm6_words_read` adds 0xF000 to it. Forgetting that lost the accents in the widescreen jukebox.
+- An overlay letter shows only where the cell holds the line's blank tile. So a line that is longer than the English one is cut where other tiles begin (MM6's newspaper, MM1's ending, MM3's and MM4's weapon-get screens): shorten the text.
+- MM9's story and ending: Capcom's `m_demo01_sp`, `dm00_txt_sp` and `dm04_txt_sp` (Spain's) from the player's files, 30 story pages in place of 28. Latin America has its own words for nine of them (`MM9 SAY n`, `MM9 PAGE n`). MM10 has none: `MM10 PAGE n`, `MM10 SAY n` (a long one goes on under `n+`), `MM10 DAYS n`.
+- Still English, as in Japanese: the launcher, staff rolls, online matches, letters in pictures (PLAYER SELECT, OK, BACK, STAGE SELECT on MM9's page).
+- QA: `MM6_LANG=4` Latin America, `5` Spain, `6` Rockman with Latin America's.
+- Checked on Linux: almost every kind of screen by eye; English and Japanese the same as before in 45 scenes each; states saved before load. Not tried: Windows, Mac, Android, a real window beyond the launcher. Nobody who speaks Spanish has read it: the release notes must say that it is a machine translation.
+
+## The weapon poses sat a pixel off (2026-12-31, branch `crossover/issue-135`, issue 135)
+- With his helmet on, Mega Man is MM6's own sprite, and only a weapon's pose is a picture of MM9's or MM3's (`mm6_wpose.c`). He stands a dot lower in MM6, so each throw and each Hard Knuckle lifted him by one, on the ground, running and on a ladder; the
+  running throw also put him two dots back, and the wet concrete picture was one too high. All are moved where they are loaded (`move`, in `load`). In the air they were right.
+- Measured against MM6's shooting pose at the same frame, whose body is the same: every outline dot fits at no shift, standing, running both ways and in the air; on a ladder by eye too (its black rungs are counted with him). Seen as well: Gravity Man's reversed gravity, widescreen.
+- **Left as it is:** without his helmet, and as Bass, a throw in the air (not a buster shot) is one dot lower than the jump. That is so in MM9's and MM10's own sets (frame 13), where all of his pictures are from. Proto Man's are his sheet's and were not touched.
+- Only pictures changed: F7 states of the build before load. Not tried: two players (the same drawing).
+
+## Exits to the side that fired a screen early (2026-12-31, branch `crossover/f9-wily10-limbo`, F9 `20270101-040040-1ea5a8`)
+- The player: "Going from screen to screen... the game left me stuck in this limbo in MM10 Willy Stage 1". Page 10 there is a fork, entered from above: right to page 19, or left over pages 9 and 8 and down. **The left way never worked:** at `9:FF` the exit to
+  the right fired, the camera scrolled its 256 px from `9:D6` and ended at `19:D6`. Pages 19 and 20 loaded at once, page 20's scroll object took page 19's place, and one more step put the picture on a page he was not on.
+- Why: MM6's exits to the side (`3E:D441` boss door, `D64F` right, `D6AF` left) look at the low byte of his x only (`>= $F0`, `<= $10`). In MM6 he is always on the room's own page there. Here the exit can stand on the last page of a row that scrolls; while its scroll
+  object is still in the picture, the last 16 px of the page before count as the exit as well. `mm6_crossover_exit_beside` asks for the page too: in `on_side` (`mm6_jetski5.c`, the hooks that were there) and for the partner in `room_candidate` (`mm6_coop.c`).
+  Crossover stages only: MM6's own stages take the old path (read in the code, not run), Wave Man's jet ski is as before (its route). The exits up and down ask for his height and are not part of this.
+- Checked, old program beside new: all 143 rooms of all games with such an exit or door, and 20 more in rooms of one page. A screen early: the old one fired in most of them (in every game), the new one in none. At the edge itself: the same in all. Turbo Man's two
+  exits to the left; two players in four rooms; the left way in Wily 1 down to page 11 and the right way to page 19; 12 recorded routes, 398 pictures, all the same. Not tried: online play, Windows, Linux, Android.
+- QA trap: a route that holds him in the air (`HOLD 04CB`) gets him hit or stuck in a wall after a while, and he is back at the restart point: look at the first 60 frames, not at the end.
+
+## Energy 0 is the last bar, not death; a guard for off the picture (2026-12-31, branch `crossover/f9-wily`)
+- **`20270101-043052-0187f4`, MM9 Wily 4: stuck after the rematch with Concrete Man.** Energy 0 is his last bar: MM6 kills him when it goes below that (38:8EE5, `BPL`). Our code asked for more than 0 in some 30 places, so on the last bar a won rematch did not count and nothing came after it.
+  The same slip shut teleporters (MM2, MM3, MM4, MM5, MM7, MM9, MM10 castles, rematch room, Endless), MM3's shutters and the beam out after a win, and switched off much of MM7's, MM9's and MM10's stages (`pl_alive`: lifts, currents, belts of their own, holds and quakes).
+  All say `!(energy & 0x80)` now. **Never test the player's energy for 0.** `mm6_coop_warp` takes the last bar along; before, it filled him up.
+  - Checked: the report's own frozen game goes on: the win counts, back to the teleporters, the next rematch begins, all on the last bar. **The other places have the same change but were not tried on the last bar.**
+  - Tried since, the program before this fix (`65d3fb8`) beside the new one, with one bar (branch `crossover/f9-last-bar`): rematches and teleporters of MM2, MM3 (all eight each), MM4, MM5, MM7, MM9, MM10 and the rematch room, two of MM3's shutters, the end of MM7's Wily 2, Endless of MM3 and MM9. The old one stands
+    still in every one of them, the new one goes on. His energy through a teleporter with 16 bars and with one; two players (one bar stays one bar, a fallen partner comes back full); three real deaths; 18 recorded fights with normal energy, the same log line for line. Not tried: MM10's Endless, online.
+  - Three of MM7's attacks write his energy themselves and killed him one bar early: Guts Man's machine at the ceiling, Turbo Man's car at the wall, Shade Man's drain. Now only below 0, each tried one bar above, at and below. The F9 report's "energy n of 28" counted one too few.
+  - His other complaint, the quakes and the concrete again and again, is as our notes have MM9's numbers (70 frames' stun on landing, not in the air; 40 presses out of the concrete). In his 4:3 picture the quake's frames are clean. Nothing changed there. Guts Man's (MM1) looked at since, with the player's options: off by exactly MM1's 8 px or still. While it is up the lowest 8 lines are black: known, see `shake()` in `mm6_boss1_guts.c`.
+- **`20270101-040040-1ea5a8`, MM10 Wily 1:** its cause is the exit that fired a screen early, found and fixed in the section above. This branch had looked only at screens 19 and 20 and not at the way left from page 10.
+  - From before that was known there is a guard in `on_cam_end` (`mm6_jetski5.c`), kept as a net: camera at rest on a page and he on another: back to the edge he went over. 38:8F2A corrects only the low byte of his x and would leave him in the page before for good.
+    It writes `[crossover] off the picture at ...` to the log. If that line ever comes, something else has put him there: look for it.
+  - Checked: a step put in by hand over either edge; the report's frozen game (he comes back inside screen 20's wall, loses a life and starts again at the checkpoint). Silent in 10 wins of MM9 / MM10 stages and 18 of the crossover routes.
+- Not tried: two players, Windows, Mac, Android. F7 states keep loading (code only).
+- QA trap: most crossover routes from before the select had its many pages stand in the select now, and a comparison of two programs says "same". They need `MM6_SELECT_PAGE=6`, `MM6_WPN_BEATEN=FFFFFFFF`, and `1530 LEFT`, `1600 A` in place of `1600 START`. Look at the pages he was on, not only at "same".
+
 
 ## Item 2's garbled picture and the Air Tikis (2026-12-31, branch `crossover/issue-134`, issue 134, F9 `20270101-015542-8373a4`)
 - **A weapon fired while its name is up was drawn with the letters** for 2-3 frames (every weapon, MM6's own too; the report was Item 2's). The name borrows `$71-$78`, the weapon's own tiles, and gave them back two frames after the shot. They go back in the NMI now, right after the first sprite
@@ -2971,6 +3024,7 @@ User: "i'd like to extend the R side of each boss room like this. lets go boss b
 
 **State, 2027-01-01**
 - Committed and merged into main with issue 134's fixes 2027-01-01 (user: "Merge and push"). Not released.
+  The merged build (`new29.exe`) against the one before (`new28.exe`): 40 rooms, the flight over the Air Tikis, Air Man's fight and seven weapons' names the same, but for Mega Man's own pictures, which sit a pixel lower since issue 135 (throws, the punch, in Concrete Man's concrete). Every file compiles for Windows too.
 - **Done, approved and in the table:** the Robot Masters of MM1 to MM7, MM9 and MM10, with Enker, Punk, Ballade and Fake Man, 74 in all. MM6's second boss rooms (Yamato, Tomahawk, Knight, Centaur) have the same as their first.
 - **MM10's eight, Enker, Punk, Ballade and Fake Man went in 2027-01-01** ("Your picks"): Blade A, Pump A, Chill A, Commando B, Sheep B, Strike A, Nitro A, Solar A, Enker B, Punk A, Ballade A, Fake Man A. Lines: `~/play910/sides/mm10/*.inc`, made by `mm10/make.py`; cards `/mnt/nvme/sides/cards/mm10-*.png` (`cards10.py`); build `new28.exe`.
   Checked with the table built in: all twelve the same as the approved pictures at 16:9 and 32:9, the 28 rooms of earlier games in `b27` unchanged; every picture of the way in (`wayf.py`) and of seven seconds of each fight, no flashes; Enker's drop (`drop63.py`); colours against the real stages (`ref7.py`).

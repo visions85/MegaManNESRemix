@@ -103,7 +103,7 @@ enum { FZ7 = MM6X_X9_MM7 + 2 };
 enum { FZ7_MELT = 6, FZ7_FLOOR = 7 };                    /* mm6_stage7.h's (fz_change7) */
 enum { FZ7_SHAKE, FZ7_SHOTS, FZ7_FIRED, FZ7_IN, FZ7_INH, FZ7_DOWN };   /* ram7(): the quake's frames; which of his shots were out; one is new; Freeze Man's entrance */
 /* ---- small things ---- */
-static int fz_alive7(void) { return R(O_TYPE) && !(R(O_HP) & 0x80); }   /* (pl_alive says no at energy 0, his last bit) */
+static int fz_alive7(void) { return R(O_TYPE) && !(R(O_HP) & 0x80); }
 enum { FX7_PIECE = 0x90, FX7_CHIP, FX7_THIUN, FX7_BOOM };
 static int fz_free7(void) { int n = 0; for (int s = 9; s <= LAST_SLOT; ++s) n += !R(O_TYPE + s); return n; }
 static int fz_fx7(const Obj *o, int x, int y, int phase) { return child_as(o, T_FZFX7, px(o->x) + x, px(o->y) + y, 0, phase); }

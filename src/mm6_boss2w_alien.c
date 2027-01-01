@@ -23,8 +23,8 @@
  * $9CC0 / $9CC8 / $9CD0; bit 3 of the step = moving right), the BG scrolls by MM2's camera offset
  * (+$01.60 a frame: here the split layer shows a copy of the room, x scroll = -offset), every $3E
  * frames shot $6F aimed at the player at 4 px/f; the boss faces the player; 20 contact damage.
- * Damage: Bubble Lead its table damage (1 a hit, MM2's Difficult values as the other MM2 bosses
- * here: 28 hits); the weakness chart's themed picks from the other games (mm6_weak.c, Ice
+ * Damage: Bubble Lead its table damage, 1 a hit, doubled on Normal as all damage to MM2's bosses
+ * (the castle is always Normal's: 14 hits); the weakness chart's themed picks from the other games (mm6_weak.c, Ice
  * Slasher, Gemini Laser, Rain Flush, Crystal Eye, Blizzard Attack: b2w_themed, 1 a hit, as
  * Bubble Lead: there is nothing between 1 and the buster's refill); every other weapon, the
  * buster and the other MM2 weapons refill its health (the $FF entries, boss_restore_full_hp
@@ -147,6 +147,7 @@ static int hits(Obj *o)
     int d = (v >> 4) == 0xE && mm6_weapons_selected() == 4 ? mm6_weapons_mm2_damage(-1, BOSS_ID, v) : -1;
     int td = b2w_themed(BOSS_ID, v);                          /* the weakness chart's themed picks */
     if (td >= 0) d = td;
+    if (d > 0) d = mm6_crossover_mm2_boss(d);
     if (en_trace()) fprintf(stderr, "[boss2w] Alien shot $%02X dmg %d hp %d\n", v, d, o->hp);
     if (d <= 0) { o->hp = HP_FULL; return 0; }               /* $FF / not Bubble Lead or a pick: full health */
     if (t) return 0;

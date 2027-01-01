@@ -8,6 +8,7 @@
 #include "mm6_scene10_int.h"
 #include "mm6_music10.h"
 #include "mm6_shop.h"
+#include <stdio.h>
 #include <string.h>
 
 enum { PAD_START = 0x10, FULL = 32, LINE = 0x8F, FX = 0, BLAST = 0x93 };
@@ -419,7 +420,12 @@ void mm6_y10_draw(const Sty10 *y)
     if (y->page) {
         mm6_s9_palette(F10_STXT, 0);
         mm6_s9_colors(F10_STXT, 0, y->txt, 4);
-        mm6_s9_screen(F10_STXT, y->page - 1, 0, 0, y->page > 2 ? 21 : 0, 0, 0, NULL, 0);
+        char key[24];                                                /* [ES] our own pages: Mega Man 10 has none in Spanish */
+        snprintf(key, sizeof key, "MM10 PAGE %d", y->page - 1);
+        const int own = y->page == 1 ? mm6_s9_own_page(key, 104, 176) : mm6_s9_own_page(key, y->page > 10 && y->page < 19 ? -1 : 32, 168);
+        if (own && y->page == 1) mm6_s9_clip(0, 176);                /* (the list of the games: only its last line, AND..., is ours) */
+        if (!own || y->page == 1) mm6_s9_screen(F10_STXT, y->page - 1, 0, 0, y->page > 2 ? 21 : 0, 0, 0, NULL, 0);
+        mm6_s9_clip(0, P9_LINES);
     }
     if (y->boom == 2) for (int i = 3; i >= 0; --i) if (y->blast_t[i]) mm6_s9_sprite(S10(BLAST), i, y->blast_t[i] - 1, 128, 112, 0, 0);
     draw(y, Y10_RUSH); draw(y, Y10_WILY);                            /* these two stand behind the others */

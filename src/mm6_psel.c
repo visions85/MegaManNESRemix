@@ -126,7 +126,7 @@ void mm6_psel_frame_end(void)
 }
 
 /* ---- the picture ------------------------------------------------------------------------------------ */
-static void help_ja(void)                                     /* [JA] the same line in Japanese: MM10's files have it in English only */
+static void help_ja(void)                                     /* [JA] the same line in another language: MM10's files have it in English only. 46 letters at most */
 {
     static const char *const k_help[3] = {"PLAYER SELECT: NAME", "PLAYER SELECT: OK", "PLAYER SELECT: BACK"};
     static const uint16_t k_white[4] = {0, 0xFFFF, 0xFFFF, 0xFFFF};
@@ -160,7 +160,7 @@ int mm6_psel_draw(void)
     mm6_s9_palette(F10_PLAYER, 0);
     mm6_s9_screen(F10_PLAYER, 0, 0, 0, 0, 0, 0, NULL, 0);
     mm6_s9_screen(F10_PLAYER, 1 + S.who, 0, 0, 2, 0, 0, NULL, 0);
-    if (mm6_lang() == MM6_LANG_JAPANESE) help_ja(); else help();
+    if (mm6_lang() != MM6_LANG_ENGLISH) help_ja(); else help();
     mm6_s9_sprite(S10(SET_NAME), (mm6_lang_rockman() ? 0 : 3) + S.who, S.t, 128, 144, 0, 0);
     if (choices() > 1 && (S.row != R_NAME || S.t & 16)) {
         mm6_s9_sprite(S10(SET_CURSOR), 0, S.t, 184, 140, 0, 0);

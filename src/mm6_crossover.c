@@ -548,7 +548,7 @@ int mm6x_mm3_room_of(int k, int page)
 void mm6_beam_keep(void)
 {
     const int hp = cyc_mod_peek(0x03E5);
-    if (cyc_mod_peek(0x03A0) != 0x04 || cyc_mod_peek(0x0441) != 0x38 || cyc_mod_peek(0x0413) == 0x92 || cyc_mod_peek(0xF0) || !hp || (hp & 0x80)) return;
+    if (cyc_mod_peek(0x03A0) != 0x04 || cyc_mod_peek(0x0441) != 0x38 || cyc_mod_peek(0x0413) == 0x92 || cyc_mod_peek(0xF0) || (hp & 0x80)) return;
     const int air = cyc_mod_peek(0x05C8) != 0 || cyc_mod_peek(0x05B1) != 0 || cyc_mod_peek(0x94) > 2;
     static const uint16_t still[] = {0x060D, 0x0624, 0x05DF, 0x05F6, 0x05B1, 0x05C8};
     for (int i = 0; i < 6; ++i) cyc_mod_poke(still[i], 0);
@@ -2035,6 +2035,11 @@ int mm6_crossover_choose(int k)
     return 1;
 }
 int mm6_crossover_current(void) { return s_current; }
+/* The scroll object ($8F) with a way out stands on the page the way is on. MM6 compares only the player's x in his own page, $F0 and up (or $10
+ * and down): its rooms beside a door or a gate are one page, but where a row of them scrolls he can go back to the page before, and with the
+ * object still in the picture the last 16 px of that one were a way out too. The next room came with the camera between two pages, and he
+ * was left beside the picture (F9 report 20270101-040040-1ea5a8, MM10 Wily 1; most boss doors with a corridor of more pages). */
+int mm6_crossover_exit_beside(int page) { return s_current >= 0 && !R(0x51) && page != R(0x046F + R(0x8F)); }
 int mm6_crossover_list_from(int k, int page, int x)      /* [MM7] stage k's list (scroll objects, enemies, items): the first at page:x or behind it, as $0649 / $064A count */
 {
     size_t size;
@@ -2235,6 +2240,8 @@ int mm6_crossover_mm2_difficult(void)
 {
     return s_current >= 0 && s_current < 8 && mm6_crossover_mm2_mode() && !mm6_endnes_run() && !mm6_megal_run() && !mm6_hub_rematch();
 }
+/* a hit on one of MM2's bosses: doubled on Normal, whatever the weapon (0B:A929 weapon_difficulty_scale; user, 2026-12-31) */
+int mm6_crossover_mm2_boss(int dmg) { return mm6_crossover_mm2_difficult() ? dmg : 2 * dmg; }
 int mm6_crossover_mm9_modes(void) { return s_modes9; }
 int mm6_crossover_mm9_mode(void) { return s_mode9; }
 int mm6_crossover_set_mm9_mode(int m)

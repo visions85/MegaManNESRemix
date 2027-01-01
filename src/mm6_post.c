@@ -279,13 +279,14 @@ static void draw_mm5(void)
 
 /* ---- MM6: its own screen, still there after its own look; the box reads GAME OVER, as after a game over ------- */
 static uint8_t font6(char c) { return (uint8_t)(0x0B + c - 'A'); }
+static unsigned over_col(unsigned col);
 static void draw_mm6(void)
 {
     for (unsigned r = 22; r <= 26; ++r)
         for (unsigned c = 6; c <= 28; ++c) nt(r, c, 0x00);
     static const char over[] = "GAME OVER";
     const char *const ja = mm6_tr(over);
-    if (ja[0] & 0x80) mm6_words_line(24 * 32 + 12, ja, mm6_lang_cells(ja, 0), 0, font6, ppu);
+    if (mm6_told(over)) mm6_words_line((int)(24 * 32 + over_col(12)), ja, mm6_lang_cells(ja, 0), 0, font6, ppu);
     else for (unsigned i = 0; over[i]; ++i) if (over[i] != ' ') nt(24, 12 + i, font6(over[i]));
     for (unsigned i = 0; i < 32; ++i) S.target[i] = R(0x0360 + i);
     S.ctrl = s_ctrl6; S.mask = s_mask6 ? s_mask6 : 0x1E;
@@ -299,9 +300,11 @@ static uint8_t font(char c)
 static void text(unsigned row, unsigned col, const char *s)
 {
     const char *const ja = mm6_tr(s);
-    if (ja[0] & 0x80) { mm6_words_line((int)(row * 32 + col), ja, mm6_lang_cells(ja, 0), nt_get(row, col), font, ppu); return; }
+    if (mm6_told(s)) { mm6_words_line((int)(row * 32 + col), ja, mm6_lang_cells(ja, 0), nt_get(row, col), font, ppu); return; }
     for (; *s; ++s, ++col) if (*s != ' ') nt(row, col, font(*s));
 }
+/* ... GAME OVER in the middle of where its 9 letters stand, when it is longer */
+static unsigned over_col(unsigned col) { return mm6_lang_spanish() ? col - (unsigned)(mm6_lang_cells(mm6_tr("GAME OVER"), 0) - 9) / 2 : col; }
 /* MM5's box has three rows inside (22-24), for one line; three lines need five: its top goes a row up, its bottom a row
  * down, and row 24's sides fill in (issue 109: the first and last line stood on the pipes) */
 static void mm5_box(void)
@@ -314,9 +317,9 @@ static void lines(void)
 {
     switch (S.game) {
     case 1:
-        if (S.over) text(9, 12, "GAME OVER");
+        if (S.over) text(9, over_col(12), "GAME OVER");
         text(16, 12, "CONTINUE"); text(18, 12, "RETRY STAGE"); text(20, 12, "SAVE AND QUIT"); break;
-    case 2: text(12, 10, "CONTINUE"); text(14, 10, "RETRY STAGE"); text(16, 10, "SAVE AND QUIT"); break;
+    case 2: text(12, 10, "CONTINUE"); text(14, 10, "RETRY STAGE"); text(16, 10, mm6_lang_spanish() ? "MM2: SAVE AND QUIT" : "SAVE AND QUIT"); break;   /* (14 cells in its box) */
     case 3:                                                         /* a row up, a column left: three in its box */
         text(22, 9, "CONTINUE"); text(24, 9, "RETRY STAGE"); text(26, 9, "SAVE AND QUIT"); break;
     case 5: mm5_box();                                              /* fall through */
@@ -329,10 +332,10 @@ static void lines(void)
 static void over_line(void)
 {
     switch (S.game) {
-    case 1: text(9, 12, "GAME OVER"); break;
-    case 2: text(14, 12, "GAME OVER"); break;
-    case 3: text(24, 10, "GAME OVER"); break;
-    case 4: case 5: text(23, 12, "GAME OVER"); break;
+    case 1: text(9, over_col(12), "GAME OVER"); break;
+    case 2: text(14, over_col(12), "GAME OVER"); break;
+    case 3: text(24, over_col(10), "GAME OVER"); break;
+    case 4: case 5: text(23, over_col(12), "GAME OVER"); break;
     default: break;
     }
 }

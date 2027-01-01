@@ -60,15 +60,14 @@ static const char *extra(void)                                       /* "AND" + 
 {
     static char b[80];
     if (!s_w.extra_name) return NULL;
-    if (s_w.extra_ja) { snprintf(b, sizeof b, "%s %s", mm6_tr("AND"), s_w.extra_ja); return b; }
-    snprintf(b, sizeof b, "AND %s", s_w.extra_name);
+    snprintf(b, sizeof b, "%s %s", mm6_tr("AND"), s_w.extra_ja ? s_w.extra_ja : s_w.extra_name);
     return b;
 }
 static int glyph_of(char c)                                          /* font_pal.bin */
 {
     if (c >= 'A' && c <= 'Z') return 11 + c - 'A';
     if (c >= '0' && c <= '9') return 1 + c - '0';
-    return c == '-' ? 49 : c == '.' ? 50 : 0;
+    return c == '-' ? 49 : c == '.' ? 50 : c == '!' ? 37 : 0;
 }
 /* a line typed as MM9 types its line 2: centred at (32 - len) / 2, a cell every 4 frames from column 2 from tick t0;
  * opaque: a typed cell hides the stars behind it (row 20 lies in the lower star strips) */
@@ -104,8 +103,9 @@ static void picture(int t)
     static uint8_t dot[240][256];
     uint8_t band[15];
     mm6_intro9_picture(t, dot, band);
-    if (s_w.ja && t >= T_GOT) type_line(dot, mm6_tr("YOU GOT A NEW WEAPON!"), LINE_GOT, T_GOT, t, 0);
-    for (int k = 0; !s_w.ja && k < CELLS && t >= T_GOT + EVERY * k; ++k) mm6_intro9_got(FIRST_COL + k, LINE_GOT, dot);
+    const int other = mm6_lang() != MM6_LANG_ENGLISH;
+    if (other && t >= T_GOT) type_line(dot, mm6_tr("YOU GOT A NEW WEAPON!"), LINE_GOT, T_GOT, t, 0);
+    for (int k = 0; !other && k < CELLS && t >= T_GOT + EVERY * k; ++k) mm6_intro9_got(FIRST_COL + k, LINE_GOT, dot);
     if (t >= T_NAME) type_line(dot, name(), LINE_NAME, T_NAME, t, 0);
     if (extra() && t >= T_EXTRA) type_line(dot, extra(), LINE_EXTRA, T_EXTRA, t, 1);
     memset(s_chr, 0, sizeof s_chr);

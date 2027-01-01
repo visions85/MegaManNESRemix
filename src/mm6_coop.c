@@ -522,10 +522,10 @@ int mm6_coop_other(int (*act)(void)){
     return 0;
 }
 int mm6_coop_warp(void){
-    if(!mm6_coop_ready()){const int hp=R(0x3E5);return !hp || hp>27?27:hp;}   /* (more than 27 and the pause menu's bar runs over MM6's memory) */
+    if(!mm6_coop_ready()){const int hp=R(0x3E5);return hp>27?27:hp;}   /* (more than 27 and the pause menu's bar runs over MM6's memory) */
     C.warp=1;
     for(int seat=0;seat<2;seat++){
-        int hp=mm6_coop_read(seat,0x3E5);C.warp_hp[seat]=(uint8_t)(C.dead[seat] || !hp || hp>27?27:hp);
+        int hp=mm6_coop_read(seat,0x3E5);C.warp_hp[seat]=(uint8_t)(C.dead[seat] || hp>27?27:hp);
         for(int i=0;i<10;i++)C.warp_ammo[seat][i]=(uint8_t)mm6_coop_read(seat,0x688+i);
         extra(seat,0);
     }
@@ -702,6 +702,7 @@ static int room_candidate(int seat,uint16_t address){
      * shutter. Match its actual 256-pixel contact window, not page equality. */
     if(world-camera<4 || world-camera>255)return 0;
     int x=mm6_coop_read(seat,0x486),y=mm6_coop_read(seat,0x4CB);
+    if((address==0xD441 || address==0xD64F || address==0xD6AF) && !mm6_jetski5_scrolling() && mm6_crossover_exit_beside(world>>8))return 0;
     if(address==0xD441 || address==0xD64F)return x>=240 && (world-camera>=240 || !mm6_jetski5_scrolling());
     if(address==0xD6AF)return x<17 && !mm6_jetski5_scrolling();
     if(address==0xD53C || address==0xD583)return y>=227;

@@ -295,14 +295,14 @@ static int on_sprite(uint16_t addr)
         for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + (TILE0 + t) * 16 + i), s_src[GAME(k)][s_tiles[k][t] + (uint32_t)i]);
     return 0;
 }
-/* The four lines of words in Japanese (mm6_words.c): MM6 types the English ones, from its own data for its own eight */
+/* The four lines of words in another language (mm6_words.c): MM6 types the English ones, from its own data for its own eight */
 static uint8_t letter_of(uint8_t t) { return t >= 0x0B && t <= 0x24 ? (uint8_t)('A' + t - 0x0B) : t >= 1 && t <= 10 ? (uint8_t)('0' + t - 1) : t == 0x25 ? '.' : t == 0x26 ? '-' : ' '; }
-static void japanese(int k)
+static void translate(int k)
 {
     static const struct { uint16_t at; uint8_t width, centre; } k_line[4] = {{0x0F1, 13, 0}, {0x126, 20, 1}, {0x2E6, 19, 1}, {0x2AA, 12, 1}};
     uint8_t own[TEXT_LEN], *t = own;
     const unsigned stage = cyc_mod_peek(0x51);
-    if (mm6_lang() != MM6_LANG_JAPANESE || (k < 0 && stage > 7)) return;
+    if (mm6_lang() == MM6_LANG_ENGLISH || (k < 0 && stage > 7)) return;
     if (k >= 0) (void)text_block(&k_text[k], own);
     else {
         const unsigned at = mm6_controls_prg(0x3C, 0x8606 + stage) | mm6_controls_prg(0x3C, 0x860E + stage) << 8;
@@ -320,7 +320,7 @@ static void japanese(int k)
             char name[48];
             snprintf(name, sizeof name, l == 8 && b - a > 3 ? "%.*s MAN" : "%.*s", l == 8 && b - a > 3 ? b - a - 3 : b - a, s + a);   /* "HEATMAN" */
             const char *ja = mm6_tr(name);
-            mm6_words_watch(k_line[l - 5].at, t, n, 0, ja, k_line[l - 5].centre ? (k_line[l - 5].width - mm6_lang_cells(ja, 0)) / 2 : 0);
+            if (!mm6_lang_spanish() || mm6_told(name)) mm6_words_watch(k_line[l - 5].at, t, n, 0, ja, k_line[l - 5].centre ? (k_line[l - 5].width - mm6_lang_cells(ja, 0)) / 2 : 0);
         }
         t += n + 1;
     }
@@ -330,7 +330,7 @@ static int on_palette(uint16_t addr)
 {
     (void)addr;
     int k = boss();
-    japanese(k);
+    translate(k);
     if (k < 0) return 0;
     for (int p = 0; p < 4; ++p)
         for (int i = 1; i < 4; ++i) cyc_mod_poke((uint16_t)(0x370 + p * 4 + i), k_intro_bosses[k].pal[p][i]);

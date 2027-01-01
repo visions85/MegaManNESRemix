@@ -137,6 +137,8 @@ int mm6_s10_length(unsigned set, int motion)
 }
 const uint8_t *mm6_s10_message(int i, int *len)
 {
+    const uint8_t *const own = mm6_s9_own("MM10", i, len);              /* [ES] */
+    if (own) return own;
     const int ja = s_text_ja && mm6_s9_ja();
     const uint8_t *d = ja ? s_text_ja : s_file[TEXTS];
     const uint32_t at = 0x66 + be16(d + 4 + 2 * i);

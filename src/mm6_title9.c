@@ -64,7 +64,7 @@ void mm6_t9_menu_text(int file, const char *s, int x, int y)
     static const uint8_t k_tile[26] = {0x10, 0x1D, 0x19, 0x17, 0x0D, 0, 0x0F, 0x1F, 0x18, 0, 0x1A, 0x15, 0x11, 0x0C, 0x16, 0x1C, 0, 0x14, 0x12, 0x13, 0x1E, 0, 0x0E, 0, 0, 0};
     static const uint8_t k_j[16] = {0x00, 0x06, 0x06, 0x06, 0x06, 0xC6, 0xC6, 0x7C}, k_x[16] = {0x00, 0xC6, 0xEE, 0x7C, 0x38, 0x7C, 0xEE, 0xC6};
     const uint16_t ink = mm6_s9_tile_color(file, 0, k_tile['O' - 'A'], 1), c[4] = {0, ink, ink, ink};
-    if (mm6_tr(s)[0] & 0x80) {                               /* Japanese letters, with the dots above them */
+    if (mm6_lang_spanish() || mm6_tr(s)[0] & 0x80) {         /* other letters, with the dots above Japanese ones */
         uint8_t t[16] = {0}, m[16] = {0};
         for (s = mm6_tr(s); mm6_lang_dots(&s, t + 8, m + 8); x += 8) { mm6_s9_nes_tile(t, x, y, c); mm6_s9_nes_tile(m, x, y - 8, c); }
         return;

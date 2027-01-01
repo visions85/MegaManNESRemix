@@ -12,6 +12,7 @@
  * Open (MM9_STORY.md 8): the backdrop is taken as black; the song stops read as fades from their shape. */
 #include "mm6_scene9_int.h"
 #include "mm6_music9.h"
+#include <stdio.h>
 #include <string.h>
 
 enum { SET_STORY = 0x60, HOLD = 240, PAD_START = 0x10 };
@@ -70,8 +71,8 @@ static const uint8_t k_in[] = {2, 0xF, 0x14, 0x1E, 0x23, 0x28, 0x2D}, k_hold[] =
                      k_hold_pop[] = {0x15, 0x1A, 0x1F, 0x24, 0x29, 0x2E}, k_next[] = {4, 9, 0xC, 0x11, 0x16, 0x1B, 0x20, 0x25, 0x2A, 0x2F},
                      k_out[] = {5, 0xD, 0x12, 0x1C, 0x21, 0x26, 0x2B};
 #define G(a) in_group(st, a, (int)sizeof a)
-/* [JA] how many pages follow a scene's first: the Japanese text has fewer, 24 in the same ten scenes */
-static int more(int english, int japanese) { return mm6_s9_has_ja(F9_STXT) ? japanese : english; }
+/* [JA] how many pages follow a scene's first: the Japanese text has fewer, 24 in the same ten scenes, the Spanish 30 */
+static int more(int english, int japanese, int spanish) { return mm6_s9_has_ja(F9_STXT) ? japanese : mm6_s9_has_es(F9_STXT) ? spanish : english; }
 /* one call of fn_800389DC; 1 = mode 5 (the title) */
 static int run(Sty9 *y)
 {
@@ -119,7 +120,7 @@ static int run(Sty9 *y)
         }
         switch (st) {
         case 6:                                                      /* the city: 32x56, its page at map row 51 */
-            setpic(y, 1, 1); y->vofs = 0; page(y); y->pages = (uint8_t)more(4, 2); start_txt(y, 0); y->timer = 60; y->timer_b = 60; y->st = 7; continue;
+            setpic(y, 1, 1); y->vofs = 0; page(y); y->pages = (uint8_t)more(4, 2, 4); start_txt(y, 0); y->timer = 60; y->timer_b = 60; y->st = 7; continue;
         case 7:
             if (y->bright < 0x20) { ++y->bright; return 0; }
             if (y->timer) { --y->timer; return 0; }
@@ -142,11 +143,11 @@ static int run(Sty9 *y)
             stop0(y); y->tv = 5; y->tvc = 0xFF; y->timer = 60; y->st = 0x19; continue;
         case 0x19:
             if (y->timer) { --y->timer; return 0; }
-            page(y); ++y->next; y->pages = (uint8_t)more(2, 3); y->timer = HOLD; y->st = 0x1A; continue;
-        case 0x1D: setpic(y, 6, 4); page(y); ++y->next; y->pages = (uint8_t)more(4, 3); start_txt(y, 2); y->timer = 60; spawn(y, 0); y->st = 0x1E; continue;
-        case 0x22: setpic(y, 7, 3); page(y); ++y->next; y->pages = 3; start_txt(y, 2); y->timer = 60; y->st = 0x23; continue;
-        case 0x27: setpic(y, 8, 5); page(y); ++y->next; y->pages = (uint8_t)more(4, 3); start_txt(y, 2); y->timer = 60; spawn(y, 1); y->st = 0x28; continue;
-        case 0x2C: setpic(y, 9, 6); page(y); ++y->next; y->pages = (uint8_t)more(4, 3); start_txt(y, 2); y->timer = 60; mm6_s9_song(0x20); y->st = 0x2D; continue;
+            page(y); ++y->next; y->pages = (uint8_t)more(2, 3, 3); y->timer = HOLD; y->st = 0x1A; continue;
+        case 0x1D: setpic(y, 6, 4); page(y); ++y->next; y->pages = (uint8_t)more(4, 3, 4); start_txt(y, 2); y->timer = 60; spawn(y, 0); y->st = 0x1E; continue;
+        case 0x22: setpic(y, 7, 3); page(y); ++y->next; y->pages = (uint8_t)more(3, 3, 4); start_txt(y, 2); y->timer = 60; y->st = 0x23; continue;
+        case 0x27: setpic(y, 8, 5); page(y); ++y->next; y->pages = (uint8_t)more(4, 3, 4); start_txt(y, 2); y->timer = 60; spawn(y, 1); y->st = 0x28; continue;
+        case 0x2C: setpic(y, 9, 6); page(y); ++y->next; y->pages = (uint8_t)more(4, 3, 4); start_txt(y, 2); y->timer = 60; mm6_s9_song(0x20); y->st = 0x2D; continue;
         case 0x30:
             if (y->timer_b) { --y->timer_b; return 0; }
             if (y->bright) { --y->bright; return 0; }
@@ -224,7 +225,9 @@ void mm6_y9_draw(const Sty9 *y)
     if (y->page) {
         mm6_s9_palette(F9_STXT, 0);
         mm6_s9_colors(F9_STXT, 0, y->txt, 4);
-        mm6_s9_screen(F9_STXT, y->page, 0, 0, 21, 0, 0, NULL, 0);
+        char key[24];                                                /* [ES] (a page in our own words: Latin America's, where Spain says it in another way) */
+        snprintf(key, sizeof key, "MM9 PAGE %d", y->page);
+        if (!mm6_s9_has_es(F9_STXT) || !mm6_s9_own_page(key, 32, 168)) mm6_s9_screen(F9_STXT, y->page, 0, 0, 21, 0, 0, NULL, 0);
     }
     for (int i = 0; i < 4; ++i) {
         const Obj9 *o = &y->obj[i];
@@ -237,7 +240,7 @@ void mm6_y9_draw(const Sty9 *y)
 }
 int mm6_y9_valid(const Sty9 *y)
 {
-    return (y->st <= 0x30 || y->st == 0x32) && y->bright <= 0x20 && y->next <= 29 && y->page <= 28 && y->pic <= 9 && y->font <= 6 &&
+    return (y->st <= 0x30 || y->st == 0x32) && y->bright <= 0x20 && y->next <= 31 && y->page <= 30 && y->pic <= 9 && y->font <= 6 &&
            (y->tv == 0 || y->tv == 4 || y->tv == 5) && y->vofs <= 240 && y->slot.which <= W_TV && y->slot.sc < 4 && y->slot.pos < 8 &&
            (y->city == 0xFF || y->city < 12) && (y->tvc == 0xFF || y->tvc < 2) && y->txt < 4;
 }

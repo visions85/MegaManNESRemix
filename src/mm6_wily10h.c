@@ -106,7 +106,7 @@ static int drop_life(void)
 static int player_free(void)
 {
     const int hp = R(0x03E5);
-    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && hp && !(hp & 0x80);
+    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && !(hp & 0x80);
 }
 static int grounded(void) { return R(0x94) <= 2 && R(0x05C8) == 0 && R(0x05B1) == 0; }
 static void rematch(void)

@@ -887,7 +887,7 @@ static void nt_text(int row, int col0, int col1, int centre, const char *text)
     if (start < 0) start = 0;
     nt_write(row, col0, line, n);
     const unsigned table = cyc_mod_peek(0xFC) & 0x10 ? 0x1000u : 0u;
-    if (n > start) mm6_words_put(row * 32 + col0 + start, text, n - start, font(' '), len < (int)strlen(text) ? mm6_words_ink_at(table, font('A'), font(' ')) : 0, font, line + start);
+    if (n > start) mm6_words_put(row * 32 + col0 + start, text, n - start, font(' '), mm6_lang_spanish() || len < (int)strlen(text) ? mm6_words_ink_at(table, font('A'), font(' ')) : 0, font, line + start);
     cyc_mod_ciram_upload((size_t)(row * 32 + col0), line, (size_t)n);
 }
 /* [MM9] The page's eight portraits use 18 colours; three BG palettes cannot hold them (Magma Man's red came out
@@ -1417,6 +1417,8 @@ static void inject_sprites(void)
 /* [MM9] The version menu: choosing one of MM9's stages (or its castle) asks normal, Hero or Superhero, each with CLEAR when
  * that version was cleared (the castle: or the stage it goes on from). It covers the middle row of portraits; A / START plays, B goes back. */
 enum { MENU_ROW = 11, MENU_ROWS = 9, MENU_COL = 2, MENU_COLS = 28 };
+#define VERSION_CELLS (mm6_lang_spanish() ? 10 : 9)     /* SUPERHÉROE, COMPLETO */
+#define CLEAR_CELLS(n) (mm6_lang_spanish() ? 8 : (n))
 enum { MENU_MM9 = 1, MENU_SHUT, MENU_MM2 };              /* S.menu */
 static void menu_draw(int cell)
 {
@@ -1439,7 +1441,7 @@ static void menu_draw(int cell)
         if (cell != 4) snprintf(s, sizeof s, "%s", mm6_bosses_clears9(m) >> (cell_stage(PAGE_MM9, cell) - MM6X_MM9_FIRST) & 1 ? "CLEAR" : "");
         else if (f & 3) snprintf(s, sizeof s, "STAGE %d", (f & 3) + 1);
         else if (f & 0x80) snprintf(s, sizeof s, "CLEAR");
-        snprintf(t, sizeof t, "%s  %s", mm6_lang_pad(mm6_tr(name[m]), 9), mm6_lang_pad(mm6_tr(s), 7));
+        snprintf(t, sizeof t, "%s  %s", mm6_lang_pad(mm6_tr(name[m]), VERSION_CELLS), mm6_lang_pad(mm6_tr(s), CLEAR_CELLS(7)));
         nt_text(MENU_ROW + 3 + 2 * m, c0, c1, 17, t);
     }
 }
@@ -1489,7 +1491,7 @@ static void shut_draw(void)
         if (!(mm6_crossover_mm9_modes() >> m & 1)) continue;
         for (int i = 0; i < 8; ++i) n += mm6_bosses_clears9(m) >> i & 1;
         if (version_done(m)) snprintf(s, sizeof s, "CLEAR"); else if (n == 8) snprintf(s, sizeof s, "CASTLE"); else snprintf(s, sizeof s, mm6_tr("%d OF %d"), n, 8);
-        snprintf(t, sizeof t, "%s  %s", mm6_lang_pad(mm6_tr(name[m]), 9), mm6_lang_pad(mm6_tr(s), 6));
+        snprintf(t, sizeof t, "%s  %s", mm6_lang_pad(mm6_tr(name[m]), VERSION_CELLS), mm6_lang_pad(mm6_tr(s), CLEAR_CELLS(6)));
         nt_text(MENU_ROW + 4 + m, c0, c1, 16, t);
     }
 }

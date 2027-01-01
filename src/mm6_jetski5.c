@@ -435,17 +435,25 @@ static int on_cam_end(uint16_t a)
         else if (d >= 0xF4 && d < 0x110) x = CAM_X + 0xF4;
         if (x >= 0) { W(O_XPAGE, x >> 8); W(O_X, x); }
     }
+    /* A net: with the camera at rest on a page he can only be on that page. 8F2A corrects the low byte alone, so whatever puts him past the
+     * picture's edge by more than those $10 / $0C px leaves him in the page beside it, unseen, every way shut (F9 report 20270101-040040-1ea5a8;
+     * that one's cause is gone, see on_side). Back to the edge he went over. */
+    else if (!R(O_YPAGE) && mm6_crossover_current() >= 0 && !R(0x56) && !R(0x71) && R(O_TYPE) == 4 && R(O_XPAGE) != R(0x57)) {
+        const int left = pl_x() < CAM_X;
+        fprintf(stderr, "[crossover] off the picture at %04X, camera %04X: put back\n", pl_x(), CAM_X);
+        W(O_XPAGE, R(0x57)); W(O_X, left ? R(0xA8) : 0xF4); W(0x9F, R(O_X));
+    }
     return 0;
 }
 /* ---- the ways out to the sides (3E:D441 doors, 3E:D64F, 3E:D6AF) -----------------------------
  * MM6 asks only for the player's x in his page, $F0 and up: with its own camera he is at the room's end then. With
  * a screen that scrolls by itself he may be anywhere on it (at its left edge he crosses into the last page with the
  * camera still on the way): only at the screen's right edge. To the left (x $10 and below in his page: again and
- * again, carried along the left edge) never. */
+ * again, carried along the left edge) never. In the other rooms: only on the page the way is on. */
 static int on_side(uint16_t a)
 {
-    if (cyc_mod_isolated() || !mm6_jetski5_scrolling() || (a != 0xD6AF && R(O_X) < 0xF0)) return 0;
-    if (a != 0xD6AF && (R(O_XPAGE) << 8 | R(O_X)) - CAM_X >= 0xF0) return 0;
+    if (cyc_mod_isolated() || (a != 0xD6AF && R(O_X) < 0xF0)) return 0;
+    if (mm6_jetski5_scrolling() ? a != 0xD6AF && (R(O_XPAGE) << 8 | R(O_X)) - CAM_X >= 0xF0 : !mm6_crossover_exit_beside(R(O_XPAGE))) return 0;
     CycModRegs r; cyc_mod_regs(&r);
     r.p &= (uint8_t)~1;                                     /* carry clear: no exit (as 3E:D647) */
     if (a != 0xD441) { W(0x72, 0); W(0x73, 0); r.a = 0; r.p = (uint8_t)((r.p & ~0x80) | 2); }

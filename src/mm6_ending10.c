@@ -290,7 +290,8 @@ static void days_draw(const End10 *e)
     } else if (c >= t && c < t + D_HOLD) {
         mm6_s9_palette(F10_DAYS, 0);
         mm6_s10_colors(F10_DAYS, 0, 2, c - t, 4);
-        mm6_s9_screen(F10_DAYS, k, 0, 0, 0, 0, 0, NULL, 0);
+        static const char *const k_own[3] = {"MM10 DAYS 1", "MM10 DAYS 2", "MM10 DAYS 3"};
+        if (!mm6_s9_own_page(k_own[k], k == 1 ? 64 : -1, k == 1 ? 80 : 104)) mm6_s9_screen(F10_DAYS, k, 0, 0, 0, 0, 0, NULL, 0);
     }
     if (e->quit) mm6_s9_fade(e->n < 16 ? 32 - 2 * e->n : 0);
 }

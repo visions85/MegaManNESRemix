@@ -80,6 +80,7 @@ void mm6_sellook_text(SelPic *p, int row, int col, const char *s)
     int c, mark;
     for (s = mm6_tr(s); (c = mm6_lang_next(&s, &mark)) != 0; ++col) {
         if (col < 0 || col > 31 || row < 0 || row > 29) continue;
+        if (c < 128) c = mm6_lang_wide(c, p->font[c] != 0);
         const uint8_t t = c < 128 ? p->font[c] : 0;
         p->nt[row * 32 + col] = c == ' ' || !t ? p->blank : t;
         p->word[row * 32 + col] = (uint16_t)(c < 128 ? 0 : c); p->mark[row * 32 + col] = (uint8_t)mark;
@@ -140,7 +141,7 @@ static int build(const SelState *s)
     }
     return 1;
 }
-static void words(void)                                 /* the picture's Japanese letters */
+static void words(void)                                 /* the picture's letters without tiles */
 {
     const unsigned table = s_pic.ctrl & 0x10 ? 0x1000u : 0u;
     const int ink = mm6_words_ink(s_pic.chr + table + s_pic.font['A'] * 16u, s_pic.chr + table + s_pic.blank * 16u);

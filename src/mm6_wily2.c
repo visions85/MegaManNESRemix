@@ -467,7 +467,7 @@ static void beam_out(int hold)
 static int touch_return(void)
 {
     int hp = R(0x03E5);
-    if (R(0x04B4) == 0 && hp && !(hp & 0x80) && R(0x0441) == 0x38 && R(0x03A0) == 0x04 &&
+    if (R(0x04B4) == 0 && !(hp & 0x80) && R(0x0441) == 0x38 && R(0x03A0) == 0x04 &&
         caps_touch(0x7D, S.lx, S.ly, R(0x0486), R(0x04CB))) {
         S.arena = AR_LEAVE;
         S.hp = (uint8_t)(0x80 | mm6_coop_warp());
@@ -485,7 +485,7 @@ static int touch_hub(void)
     const uint8_t *gx = gate_x(), *gy = gate_y();
     int hp = R(0x03E5);
     /* touches only in play: his code in bank $38 (READY and the beam-in run in $3B) */
-    if (!gx || R(0x04B4) != 0 || hp == 0 || (hp & 0x80) || R(0x0441) != 0x38) return 0;
+    if (!gx || R(0x04B4) != 0 || (hp & 0x80) || R(0x0441) != 0x38) return 0;
     int x = R(0x0486), y = R(0x04CB);
     if (gate) {                                                      /* the Wily Machine gate $7E */
         if (caps_touch(0x7E, GATE_X, GATE_Y, x, y)) {

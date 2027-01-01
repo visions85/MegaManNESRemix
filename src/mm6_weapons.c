@@ -951,22 +951,34 @@ static int mm2_deflect(int s, int k, const Shot *o)
     return 0;
 }
 /* Mega Man's turn begins: on Rush Jet in flight he stands (issue 80, MM4 3C:$820C), and on the ground he does while he throws one of MM2's weapons
- * (issue 99); he may turn round then, as in MM2. $99 is Left / Right for MM6's walk; $40 stays, a throw is aimed with it. */
+ * (issue 99); he may turn round then, as in MM2. $99 is Left / Right for MM6's walk; $40 stays, a throw is aimed with it.
+ * MM2 only takes his speed away (0E:$880D): he is still in his run, and goes on at full speed after the 16 frames. Here he stands, and MM6 begins
+ * every walk with a step of 6 frames in one place (38:8069, $95): 22 frames a throw. Who ran into the throw has that step behind him, and so has
+ * who held the direction for as long in it. */
 int mm6_rush_jet_rider(void);
 int mm6_wpn1_arm_holds(void);
 void mm6_wpn1_magnet_under(int slot);
+enum { FIRST_STEP = 6 };
+static uint8_t s_stepped[2];                                     /* by seat: frames of that step a throw has taken off */
+NES_MOD_CONSTRUCTOR(keep_stepped) { MM6_KEEP("weapons.stepped", s_stepped); }
 static void stand_still(void)
 {
+    uint8_t *step = &s_stepped[mm6_coop_seat() & 1];
     /* a block in his hands (Super Arm): no ladder, and Down and A is a jump (issue 117) */
     if (R(O_TYPE) == 4 && R(0x94) != 4 && R(0x94) != 5 && mm6_wpn1_arm_holds()) W(0x40, R(0x40) & ~0x0C);
-    if (R(O_TYPE) != 4 || R(0x94) > 2 || R(0x03E5) >= 0x80) return;
+    if (R(O_TYPE) != 4 || R(0x94) > 2 || R(0x03E5) >= 0x80) { *step = 0; return; }
     if (mm6_rush_jet_rider()) {
+        *step = 0;
         if (R(0x9A)) W(0x40, R(0x40) & ~4);                     /* Down and A: a jump, no slide */
         W(0x99, 0);
     } else if (mm6_wpose_stops()) {
         const int to = R(0x99);
         if (to && to != R(0x03CE)) { W(0x03CE, to); W(O_FLAGS, (R(O_FLAGS) & ~0x40) | (to == 1 ? 0x40 : 0)); }
+        *step = (uint8_t)(!to ? 0 : R(0x94) == 2 || *step >= FIRST_STEP ? FIRST_STEP : *step + 1);
         W(0x99, 0);
+    } else if (*step) {
+        if (R(0x94) == 1 && R(0x95) > FIRST_STEP - *step) W(0x95, *step < FIRST_STEP ? FIRST_STEP - *step : 1);
+        if (R(0x94) || !R(0x99)) *step = 0;                     /* (he still stands in the turn in which the step begins) */
     }
 }
 static int on_object(uint16_t addr)
@@ -1605,7 +1617,7 @@ static void draw_hint(void)
 {
     enum { ROW = 28, COL = 9, N = 15, TILE = 0x80, BORDER = 0x10 };
     const char *const k = s_fill ? "CHOOSE A WEAPON" : "SELECT: OPTIONS", *const ja = mm6_tr(k);
-    if (ja[0] & 0x80) {
+    if (mm6_lang() == MM6_LANG_JAPANESE && ja[0] & 0x80) {
         Mm6Letter w[N];
         for (int i = 0; i < N; ++i) w[i] = BORDER;
         const int cells = mm6_lang_cells(ja, 0);
@@ -1618,11 +1630,15 @@ static void draw_hint(void)
     const uint8_t *chr = cyc_chr_ram(&len);
     uint8_t t[N];
     if (!chr || len < 0x1000) return;
-    for (int i = 0; i < N; ++i) {
-        const int a = (TILE + i) * 16;
-        t[i] = k[i] == ' ' ? BORDER : (uint8_t)(TILE + i);
-        for (int y = 0; y < 8 && k[i] != ' '; ++y) {
-            const int g = k[i] == ':' ? colon[y] : chr[font(k[i]) * 16 + y] | chr[font(k[i]) * 16 + 8 + y];
+    const int lead = (N - mm6_lang_cells(ja, 0)) / 2;           /* (the English ones fill it) */
+    const char *next = ja;
+    for (int i = 0, mark; i < N; ++i) {
+        const int a = (TILE + i) * 16, c = i < lead ? ' ' : mm6_lang_next(&next, &mark), blank = !c || c == ' ';
+        uint8_t own[8] = {0};
+        if (c > 127) (void)mm6_lang_glyph(c, own);
+        t[i] = blank ? BORDER : (uint8_t)(TILE + i);
+        for (int y = 0; y < 8 && !blank; ++y) {
+            const int g = c > 127 ? own[y] : c == ':' ? colon[y] : chr[font((char)c) * 16 + y] | chr[font((char)c) * 16 + 8 + y];
             cyc_mod_chr_poke((uint16_t)(a + y), 0xFF); cyc_mod_chr_poke((uint16_t)(a + 8 + y), (uint8_t)~g);
         }
     }
@@ -1673,9 +1689,12 @@ static void draw_labels(void)
         put_words(9, c ? 21 : 7, t, 8);
     }
     const int side = s_view < s_main;
-    text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8);
+    text(20, 4, !s_main ? "" : side ? "" : "< ITEMS", 8 + mm6_lang_spanish());   /* (< OBJETOS) */
     text(20, 14, side ? "     WEAPONS >" : "", 14);
     if (side) rush_plates();
+    size_t len = 0;                                             /* [ES] over the energy bar MM6 has written LIFE */
+    const uint8_t *const ci = mm6_told("MENU: LIFE") ? cyc_ppu_ciram(&len) : NULL;
+    if (ci && len >= 0x400 && ci[5 * 32 + 22] == font('L') && ci[5 * 32 + 23] == font('I') && ci[5 * 32 + 24] == font('F') && ci[5 * 32 + 25] == font('E')) text(5, 22, "MENU: LIFE", 4);
     draw_hint();
     draw_screws();
 }
@@ -2552,7 +2571,7 @@ int mm6_weapons_foe_energy(int k)
     if (k >= 1 && k <= WPN_COUNT) return wpn_energy(k);
     if (k) return -1;
     int v = R(0x0699);                                          /* MM6's own: the buster gates on Mega Man's hp (MM1) */
-    if (!v) return R(0x03E5) && !(R(0x03E5) & 0x80) ? R(0x03E5) : -1;
+    if (!v) return R(0x03E5) & 0x80 ? -1 : R(0x03E5);
     uint8_t e = v <= 9 ? R(0x0688 + v) : 0xFF;
     return e >= 0x80 ? -1 : e;
 }

@@ -33,6 +33,7 @@
 #include "mm6_wily5.h"
 #include "mm6_wily7.h"
 #include "mm6_wily9.h"
+#include "mm6_lang.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
@@ -423,7 +424,7 @@ static int options(const char *out[3])
     if (S.ask) { out[0] = "NO"; out[1] = "YES"; return 2; }
     int n = 0;
     switch (S.kind) {
-    case MEGAL_NEW: out[n++] = "START"; break;
+    case MEGAL_NEW: out[n++] = mm6_tr_in("MEGALOPOLIS", "START"); break;
     case MEGAL_RETRY: out[n++] = "RETRY STAGE"; break;
     case MEGAL_OVER: out[n++] = "NEW RUN"; break;
     case MEGAL_DONE: break;

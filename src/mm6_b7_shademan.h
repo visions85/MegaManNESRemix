@@ -227,7 +227,7 @@ static void sh_boss_each7(void)
     int n = SH(SH_HELD) - 1;
     for (int b = (mm6_coop_ready() ? mm6_coop_pressed() : SH(SH_PAD) & ~SH(SH_KEYS)) & 0xCF; b; b &= b - 1) n -= 5;
     SH(SH_KEYS) = SH(SH_PAD);
-    if (!SH(SH_SUCK)) { const int hp = R(O_HP); W(O_HP, hp > 1 ? hp - 1 : 0x80); SFX7(damage, 0x2B); }
+    if (!SH(SH_SUCK)) { const int hp = R(O_HP); W(O_HP, hp > 0 ? hp - 1 : 0x80); SFX7(damage, 0x2B); }
     SH(SH_SUCK) = (SH(SH_SUCK) + 1) % 30;
     sh_hold7(n <= 0);
     const int right = (R(O_FLAGS + 8) & 0x40) != 0, x = R(O_XPAGE + 8) * 256 + R(O_X + 8) + (right ? 8 : -8);

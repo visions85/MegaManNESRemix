@@ -172,6 +172,7 @@ int mm6_crossover_mm2_mode(void);
 void mm6_crossover_set_mm2_mode(int mode);
 int mm6_crossover_mm2_fixed(void);               /* QA: MM6_MM2_MODE=0 / 1 is the version, and nobody asks (routes and reports from before) */
 int mm6_crossover_mm2_difficult(void);           /* this stage is one of them, in Difficult; never in an Endless, the Megalopolis or a rematch */
+int mm6_crossover_mm2_boss(int dmg);      /* what a hit of table damage dmg takes from one of its bosses: twice that on Normal */
 int mm6_crossover_set_mm9_mode(int mode);        /* 0 = not there; between stages only */
 #define MM6X_MM9_FIRST   76
 #define MM6X_MM9_STAGES  55    /* the Robot Masters', then Wily 1-4 (84-87 = st09-st0c), the special stage (88 = st0e), Endless Attack (89-130, st0d) */
@@ -457,6 +458,7 @@ int mm6_crossover_set_dump(const char *path);
  * k - 32, 38-43 MM2 Wily 1-6) or stock Blizzard Man (-1). The select page calls this. */
 int mm6_crossover_choose(int k);
 int mm6_crossover_current(void);
+int mm6_crossover_exit_beside(int page);   /* 1: the way out to the side that MM6 asks about now (3E:D441, D64F, D6AF) is another page's, not that of a player on this one */
 int mm6_crossover_list_from(int k, int page, int x);
 void mm6_crossover_part(int page);
 int mm6_crossover_beam_from(int x);      /* the Y from which the teleport tests the floor at this x (3F:E083-E093 as the game reads them now) */

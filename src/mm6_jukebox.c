@@ -267,7 +267,7 @@ enum { ROWS = 30, WIDE_COLS = 108, SIDE_W = 23, PLAYER_ROW = LIST_ROW + LIST_ROW
 enum { P_QUEUE, P_NEXT };                               /* the panes: the queue, what plays next */
 typedef struct {
     uint8_t *t;
-    Mm6Letter *ja;                                      /* Japanese letters (0 none: the tile), their colours << 24 */
+    Mm6Letter *ja;                                      /* letters without tiles: Japanese ones, accents (0 none: the tile), their colours << 24 */
     int w, x;                                           /* columns; the first list's */
     int lists, list_w, mark, name, arrow;               /* a list's width, and its parts' columns */
     int both;                                           /* the lists of several games show game and time */
@@ -282,6 +282,7 @@ static void put(Sheet *c, int row, int col, int color, const char *s)
 {
     int l, mark;
     for (s = mm6_tr(s); col < c->w && (l = mm6_lang_next(&s, &mark)) != 0; ++col) if (col >= 0) {
+        if (l < 128) l = mm6_lang_wide(l, tile((char)l, color) != 0);
         c->t[row * c->w + col] = l < 128 ? tile((char)l, color) : 0;
         c->ja[row * c->w + col] = l < 128 ? 0 : (Mm6Letter)l | (Mm6Letter)mark << 16 | (Mm6Letter)color << 24;
     }
@@ -414,7 +415,7 @@ static void draw_sheet(Sheet *c)
     memset(c->t, 0, (size_t)(ROWS * c->w)); memset(c->ja, 0, (size_t)(ROWS * c->w) * sizeof *c->ja);
     put_mid(c, 2, WHITE, "JUKEBOX");
     for (int t = 0; t < TABS; ++t) if (tab_live(t)) col += width_of(name[t]) + 1;
-    col = c->w > 32 ? (c->w - col + 1) / 2 : 3;
+    col = c->w > 32 ? (c->w - col + 1) / 2 : 3 - mm6_lang_spanish();   /* (TODO is a cell more) */
     for (int t = 0; t < TABS; ++t) {
         if (!tab_live(t)) continue;
         put(c, 4, col, t == S.tab ? BRIGHT : DIM, name[t]);
@@ -435,7 +436,7 @@ static void draw(void)
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
     for (int i = 0; i < NT_BYTES; i += 32) if (!ci || len < NT_BYTES || memcmp(ci + i, nt + i, 32)) cyc_mod_ciram_upload((size_t)i, nt + i, 32);
-    if (mm6_lang() == MM6_LANG_JAPANESE) for (int i = 0; i < ROWS * 32; ++i) mm6_words_letter(i, (int)(ja[i] & 0xFFFF), (int)(ja[i] >> 16 & 0xFF), 0, (int)(ja[i] >> 24));
+    if (mm6_lang() != MM6_LANG_ENGLISH) for (int i = 0; i < ROWS * 32; ++i) mm6_words_letter(i, (int)(ja[i] & 0xFFFF), (int)(ja[i] >> 16 & 0xFF), 0, (int)(ja[i] >> 24));
 }
 /* [WIDE] The jukebox over a widescreen picture's whole width (user, 2026-12-27): the page's songs, and beside them the queue or
  * what plays next, as much as fits. The presented picture only, as mm6_menu_wide.c: the console's own 32 columns stay

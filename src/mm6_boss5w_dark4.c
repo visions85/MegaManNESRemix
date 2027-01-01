@@ -259,12 +259,12 @@ static void fake_shot(Obj *o)                                      /* $A3 03:$A2
     show_sub(o);
     if (d5b_offscreen(o)) { o->fate = 2; return; }
     if (SUB(o) != A_SHOT_FAKE) return;
-    if (!d5b_touches(o, 0x00) || (int8_t)R(O_HP) <= 0) return;      /* EF87; [G1] shape $0408 = 0 (read in the MM5 port: 16 x 20) */
+    if (!d5b_touches(o, 0x00) || (int8_t)R(O_HP) < 0) return;       /* EF87; [G1] shape $0408 = 0 (read in the MM5 port: 16 x 20) */
     o->fate = 2;
     mm6_music_mm5_sfx(0x1C);
     if (mm6_pose5_anim() == 0x11) return;                          /* [G1] (MM5: already hit, no new hp) */
     mm6_pose5_set(0x11);                                           /* [G1] the player's anim $11 */
-    if (R(O_HP) != 1) W(O_HP, 1);                                  /* $B0 = $81 */
+    if (R(O_HP) > 1) W(O_HP, 1);                                   /* $B0 = $81 */
     D5B_TR("[dm4] frame %u the fake's shot: player hp 1\n", (unsigned)cyc_ring_frame);
 }
 static void real_shot(Obj *o)                                      /* $A3 sub $A5: 03:$A297 */

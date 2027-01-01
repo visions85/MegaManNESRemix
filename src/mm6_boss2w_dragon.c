@@ -424,7 +424,7 @@ static int on_lag(uint16_t addr)
     if (R(0x0101 + (r.s & 0xFF)) != 0x58 || R(0x0102 + (r.s & 0xFF)) != 0xCD) return 0;
     s_br.after = s_br.lag; s_br.lag = 0;
     int hp = R(O_HP);
-    if (s_br.after || sr()[SR_FIGHT] != 1 || R(0x51) != 0 || !R(O_TYPE) || !hp || (hp & 0x80) || !overran()) return 0;
+    if (s_br.after || sr()[SR_FIGHT] != 1 || R(0x51) != 0 || !R(O_TYPE) || (hp & 0x80) || !overran()) return 0;
     s_br.lag = 1;
     if (trace()) fprintf(stderr, "[dragon] lag (MM2 overran its fc %02X: %s, flags %02X) F3 %02X\n", s_br.lfc, s_br.lfl & L_P5 ? "P5" : "P6", s_br.lfl, R(0xF3));
     return 1;

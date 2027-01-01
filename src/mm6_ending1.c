@@ -336,7 +336,7 @@ void m1_ending_start(void)
     Q1.pc = 0;
 }
 
-/* The epilogue's three pages in Japanese, or with Rockman's name (mm6_words.c). The game's letters are small ones; '~' is its "r." */
+/* The epilogue's three pages in another language, or with Rockman's name (mm6_words.c). The game's letters are small ones; '~' is its "r." */
 static uint8_t small_font(char c)
 {
     if (c >= 'A' && c <= 'Z') return (uint8_t)(c + 0x20);
@@ -356,7 +356,8 @@ static void page_words(unsigned text)
     for (unsigned i = 0; i < sizeof k / sizeof *k; ++i) {
         if (k_first[k[i].page] != at) continue;
         const int cells = mm6_lang_cells(mm6_tr(k[i].s), 0);
-        mm6_words_watch_text(k[i].at, k[i].s, 0x04, small_font, NULL, (32 - cells) / 2 - (k[i].at & 31));
+        const int from = (32 - cells) / 2 - (k[i].at & 31);
+        mm6_words_watch_text(k[i].at, k[i].s, 0x04, small_font, NULL, from < 0 && cells <= (int)strlen(k[i].s) ? 0 : from);   /* (beside page 1's lines are other blanks) */
     }
 }
 

@@ -57,7 +57,7 @@ static void hold(int tick)
      * started (MM6's knockback takes over, as MM3's damage state does) */
     int dx = R(P_X) - R(W_MISC + 1), dy = R(P_Y) - R(W_MISC + 2);
     if (n > 16 || R(W_MISC + 6) != check() || R(P_XPAGE) != R(W_MISC) || dx < -16 || dx > 16 || dy < -16 || dy > 16 ||
-        !R(0x03A0) || R(0x03E5) == 0 || (R(0x03E5) & 0x80) || mm6_controls_hurt()) { W(W_TIMER, 0); return; }
+        !R(0x03A0) || (R(0x03E5) & 0x80) || mm6_controls_hurt()) { W(W_TIMER, 0); return; }
     for (int i = 0; i < 4; ++i) W(k_held[i], R(W_MISC + i));
     W(P_FLAGS, (R(P_FLAGS) & ~0x40) | (R(W_CHARGE) & 0x40));
     W(0xEB, 0); W(0xED, 0);                       /* x speed: 8B0F sets it, then calls 856A, then moves */

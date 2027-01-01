@@ -638,7 +638,7 @@ static int s_menu = -1;   /* this title's menu: -1 not drawn yet, 0 NEW GAME + J
 static int s_row;         /* the cursor's row, 0 at the top */
 static uint8_t s_slot_continue;   /* the slot screen was opened by CONTINUE (1) or NEW GAME (0) */
 
-static uint8_t s_ja[4];                                  /* (this drawing's rows that are Japanese) */
+static uint8_t s_ja[4];                                  /* (this drawing's rows that are in another language) */
 static uint8_t no_letter(char c) { (void)c; return 0; }
 static void draw_menu(void)
 {
@@ -669,7 +669,7 @@ static void draw_menu(void)
     const uint8_t newg[11] = {N, 0x07, 0x0E, 0x00, G, 0x04, 0x08, 0x07, 0, 0, 0};       /* NEW GAME */
     const uint8_t juke[9] = {J, U, K, 0x07, B, 0x09, X, 0, 0};                          /* JUKEBOX */
     const uint8_t opts[9] = {0x09, 0x0A, 0x0D, I, 0x09, N, 0x0C, 0, 0};                 /* OPTIONS */
-    if (mm6_lang() == MM6_LANG_JAPANESE) {                  /* the letters over blanks (mm6_words.c), an N's colour */
+    if (mm6_lang() != MM6_LANG_ENGLISH) {                   /* the letters over blanks (mm6_words.c), an N's colour */
         const size_t at[4] = {at1 - 64, at1, at2, at2 + 64};
         for (int i = save ? 0 : 1; i < 4; ++i) {
             uint8_t t[11] = {0};

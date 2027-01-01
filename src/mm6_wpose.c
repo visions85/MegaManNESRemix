@@ -12,7 +12,11 @@
  *  MM3's two are of Mega Man alone. The others punch with their open hand, and spin as they did, mirrored, with MM3's lines.
  *
  * MM3's pictures are read from the player's ROM by its own tables: anim -> count, ticks, frame ids ($8000 / $8080); id -> pieces - 1 and
- * layout, tile and attribute each ($8100 / $8200); layout -> y, x each ($BE00 / $BF00). MM6 has him a dot lower in the air: down. */
+ * layout, tile and attribute each ($8100 / $8200); layout -> y, x each ($BE00 / $BF00).
+ *
+ * They come and go between MM6's own pictures of him, so they have to sit where those do (issue 135; measured against MM6's shooting ones, whose
+ * body is the same dot for dot, and its hurt one): a dot lower than in MM3 and MM9, but for MM9's in the air, and its running ones two dots further ahead too.
+ * (Without his helmet and as Bass he is of MM9's and MM10's sets altogether, and stays as he is there.) */
 #include "mm6_wpose.h"
 #include "mm6_bass.h"
 #include "mm6_coop.h"
@@ -58,7 +62,7 @@ int mm6_wpose_stops(void) { return mm6_wpose_now() == MM6_WPOSE_THROW && (S[mm6_
 /* ---- the pictures ---- */
 static uint8_t s_pic[MM6_WPOSE_SIT][MM6_BASS_W * MM6_BASS_W];
 static int s_loaded;                           /* 0 not tried, 1 there, 2 only MM9's (no MM3), -1 no MM9 files */
-static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, uint8_t *pic)
+static int mm3_picture(const uint8_t *d, int anim, int at, int bank, uint8_t *pic)
 {
 #define PRG(b, a) d[(b) * 0x2000 + ((a) & 0x1FFF)]
 #define ANIM(a) PRG((a) < 0xA000 ? 0x1B : 0x19, a)
@@ -71,7 +75,7 @@ static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, u
         const uint8_t *c = d + 0x40000 + (t < 0x40 ? t * 16 : t < 0x80 ? bank * 0x400 + (t - 0x40) * 16 : 0x2000 + (t - 0x80) * 16);
         for (int b = 0; b < 64; ++b) {
             const int u = b & 7, v = b >> 3, sv = a & 0x80 ? 7 - v : v, su = a & 0x40 ? u : 7 - u;
-            const int col = (c[sv] >> su & 1) | (c[sv + 8] >> su & 1) << 1, px = MM6_BASS_OX + x + u, py = MM6_BASS_OY - 10 + down + y + v;
+            const int col = (c[sv] >> su & 1) | (c[sv + 8] >> su & 1) << 1, px = MM6_BASS_OX + x + u, py = MM6_BASS_OY - 9 + y + v;
             if (!col || px < 0 || px >= MM6_BASS_W || py < 0 || py >= MM6_BASS_W) continue;
             pic[py * MM6_BASS_W + px] = (uint8_t)(a & 3 && col > 1 ? col + 4 : col);   /* his face: white 6, skin 7 */
             ++dots;
@@ -81,14 +85,21 @@ static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, u
 #undef ANIM
 #undef PRG
 }
+static void move(uint8_t *pic, int ahead, int down)   /* (he faces left; there is room at the edges) */
+{
+    const int by = down * MM6_BASS_W - ahead;
+    memmove(pic + by, pic, (size_t)(MM6_BASS_W * MM6_BASS_W - by));
+    memset(pic, 0, (size_t)by);
+}
 static int load(void)
 {
     const uint8_t *d = en_mm3();
     if (!mm6_bass_pictures(0x140, MM6_WPOSE_FRAMES, s_pic)) return -1;
+    for (int i = 12; i <= 18; ++i) if (i != 13) move(s_pic[i], i >= 15 && i <= 17 ? 2 : 0, 1);   /* (13: in the air; 15-17: running) */
     if (!d) return 2;
     static const uint8_t punch[3] = {0xAA, 0xAB, 0xAD};
-    for (int i = 0; i < 3; ++i) if (!mm3_picture(d, punch[i], 0, 3, i == 1, s_pic[MM6_WPOSE_PUNCH + i])) return 2;
-    for (int i = 0; i < 4; ++i) if (!mm3_picture(d, 0xA3, i, 7, 1, s_pic[MM6_WPOSE_SPIN + i])) return 2;
+    for (int i = 0; i < 3; ++i) if (!mm3_picture(d, punch[i], 0, 3, s_pic[MM6_WPOSE_PUNCH + i])) return 2;
+    for (int i = 0; i < 4; ++i) if (!mm3_picture(d, 0xA3, i, 7, s_pic[MM6_WPOSE_SPIN + i])) return 2;
     /* the lines: the light dots beside him in the second */
     for (int i = 0; i < MM6_BASS_W * MM6_BASS_W; ++i) {
         const int x = i % MM6_BASS_W - MM6_BASS_OX;
