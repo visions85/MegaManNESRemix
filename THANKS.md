@@ -17,11 +17,11 @@ In the order they first wrote to us.
 - **[Pathz0rum](https://github.com/Pathz0rum)** tracked down why the launcher refused good ROMs and why PLAY crashed on Windows
   ([pull request 1](https://github.com/visions85/MegaManNESRemix/pull/1)). Both were real bugs, fixed in 0.97.1 and 0.97.2.
 - **[theanhlk95](https://github.com/theanhlk95)** has sent more reports than anyone, about every part of the game. Their ideas in it now
-  include the weapon wheel, screws from every enemy, L/R to turn pages, the screw count in the pause menu, and weapons that work on
-  the walls, ice and blocks of other games' stages.
+  include the weapon wheel, screws from every enemy, L/R to turn pages, the screw count in the pause menu, a random boss on the
+  stage select, and weapons that work on the walls, ice and blocks of other games' stages.
 - **[AVortexFlying](https://github.com/AVortexFlying)** reported that online matches never started.
 - **[justaderp6482](https://github.com/justaderp6482)** reported the broken conveyor belts, save states and boss door sound, music that
-  dropped out, and many bugs in Bomb Man's and Guts Man's stages.
+  dropped out, and many bugs in Bomb Man's and Guts Man's stages, and suggested the cheats for lives and screws.
 - **[PrincessZelda2020](https://github.com/PrincessZelda2020)** reported Proto Man's jump shot, the Proto Shield freezing Bomb Man and the
   missing Mega Man 1 castle intro, and drew Proto Man and Bass on the jet ski and offered us the sprites.
 - **[Sigmaroid](https://github.com/Sigmaroid)** reported the freeze on the stage select, shield enemies that nothing could hurt, and bugs in
@@ -29,7 +29,8 @@ In the order they first wrote to us.
 - **[XenoStar54](https://github.com/XenoStar54)** compared the stages closely with the originals and reported wrong enemy behavior,
   checkpoints, colors and graphics, most of all in the Mega Man 3 and 4 stages.
 - **[granfalloon](https://github.com/granfalloon)** suggested Rockman's names and titles, and wrote the list of them that the game follows.
-- **[JCollins2048](https://github.com/JCollins2048)** suggested L and R together for the Mega Buster and the floor in Fire Man's hole,
+- **[JCollins2048](https://github.com/JCollins2048)** suggested L and R together for the Mega Buster, the floor in Fire Man's hole,
+  Mega Man 2's Difficult mode and the menu to retry or quit inside a stage,
   reported controls that came back after they were cleared in the launcher, and compared Mega Man 1's stages closely with the
   original, most of all its castle.
 
