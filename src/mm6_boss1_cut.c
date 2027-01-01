@@ -218,7 +218,8 @@ static void body(Obj *o)
     }
     int t = R(0x0640), hit = t >= 0x1F;
     if (k_ram()[K_44]) track_cutter(o);
-    if (hit) { int keep = k_seq(o); k_set_seq(o, 25); state(o); if (k_seq(o) == 25) k_set_seq(o, keep); }
+    if (mm6_boss1_over()) {                          /* (nobody alive: he stands still, issue 129) */
+    } else if (hit) { int keep = k_seq(o); k_set_seq(o, 25); state(o); if (k_seq(o) == 25) k_set_seq(o, keep); }
     else state(o);
     o->cls = (uint8_t)(0x10 | (o->kd->contact & 0x0F));
     k_body_draw(o);

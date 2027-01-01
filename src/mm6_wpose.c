@@ -56,7 +56,7 @@ int mm6_wpose_now(void)
 int mm6_wpose_stops(void) { return mm6_wpose_now() == MM6_WPOSE_THROW && (S[mm6_coop_seat() & 1].type & STOPS); }
 
 /* ---- the pictures ---- */
-static uint8_t s_pic[MM6_WPOSE_COUNT][MM6_BASS_W * MM6_BASS_W];
+static uint8_t s_pic[MM6_WPOSE_SIT][MM6_BASS_W * MM6_BASS_W];
 static int s_loaded;                           /* 0 not tried, 1 there, 2 only MM9's (no MM3), -1 no MM9 files */
 static int mm3_picture(const uint8_t *d, int anim, int at, int bank, int down, uint8_t *pic)
 {
@@ -97,19 +97,24 @@ static int load(void)
     return 1;
 }
 /* MM1's (6:$8000 frame -> pieces, layout, tile and attribute each; $82AA layout -> places; $833A y, $843A x), of the tiles its stage puts in
- * ($8D00: count, page and pages each): anim $13's one frame, $07 */
-static const uint8_t *sit_picture(void)
+ * ($8D00: count, page and pages each): anim $13's one frame, $07; and the anims two after his stand, step, run and jump ($02, $05, $08, $0B),
+ * which the draw shows while anim_ctrl is $2F, as it is with a block in his hands (guts_flight, 05:$A5D3) */
+static const uint8_t *mm1_picture(int n)
 {
-    static uint8_t pic[MM6_BASS_W * MM6_BASS_W], chr[0x1000];  /* ROM cache (no state) */
-    static int have;
-    if (have || !mm6_crossover_mm1()) return have > 0 ? pic : NULL;
+    enum { N = MM6_WPOSE_COUNT - MM6_WPOSE_SIT };
+    static const uint8_t anim[N] = {0x13, 0x02, 0x05, 0x08, 0x08, 0x08, 0x0B}, at_[N] = {0, 0, 1, 0, 1, 2, 0};
+    static uint8_t pics[N][MM6_BASS_W * MM6_BASS_W], chr[0x1000];   /* ROM cache (no state) */
+    static int8_t had[N];
+    if (n < 0 || n >= N) return NULL;
+    uint8_t *const pic = pics[n];
+    if (had[n] || !mm6_crossover_mm1()) return had[n] > 0 ? pic : NULL;
 #define W6(a) (unsigned)(en1_rd(6, a) | en1_rd(6, (a) + 1) << 8)
     unsigned at = 0;
     for (unsigned k = 0; k < en1_rd(5, 0x8D00) && at < sizeof chr; ++k) {
         const unsigned ref = en1_rd(5, 0x8D01 + 2 * k), n = en1_rd(5, 0x8D02 + 2 * k) * 256u;
         for (unsigned i = 0; i < n && at < sizeof chr; ++i) chr[at++] = en1_rd(ref & 3, 0x8000 + (ref >> 2) * 256u + i);
     }
-    const unsigned fr = W6(0x8000 + 2u * en1_rd(6, W6(0x8186 + 2 * 0x13) + 1));
+    const unsigned fr = W6(0x8000 + 2u * en1_rd(6, W6(0x8186 + 2u * anim[n]) + 1 + at_[n]));
     const unsigned lay = W6(0x82AA + 2 * en1_rd(6, fr + 1));
     int dots = 0;
     for (int i = en1_rd(6, fr) - 1; i >= 0; --i) {            /* (the first is in front) */
@@ -125,21 +130,21 @@ static const uint8_t *sit_picture(void)
         }
     }
 #undef W6
-    have = dots ? 1 : -1;
+    had[n] = dots ? 1 : -1;
     return dots ? pic : NULL;
 }
 const uint8_t *mm6_wpose_picture(int pose)
 {
-    if (pose == MM6_WPOSE_SIT) return sit_picture();
+    if (pose >= MM6_WPOSE_SIT) return mm1_picture(pose - MM6_WPOSE_SIT);
     if (!s_loaded) s_loaded = load();
-    return s_loaded > 0 && pose >= 0 && pose < (s_loaded == 1 ? MM6_WPOSE_COUNT : MM6_WPOSE_FRAMES) ? s_pic[pose] : NULL;
+    return s_loaded > 0 && pose >= 0 && pose < (s_loaded == 1 ? MM6_WPOSE_SIT : MM6_WPOSE_FRAMES) ? s_pic[pose] : NULL;
 }
 
 /* ---- which one ---- */
 int mm6_wpose_stone(void) { return R(0x0371) == MM6_STONE_LINE && R(0x0372) == MM6_STONE && R(0x0373) == MM6_STONE; }
 int mm6_wpose_body(Mm6ProtoBody *b)
 {
-    static const uint8_t run[4] = {15, 16, 17, 16};
+    static const uint8_t run[4] = {15, 16, 17, 16}, carry[4] = {2, 3, 4, 3};
     const int type = mm6_wpose_now(), stone = mm6_wpose_stone(), spin = stone ? -1 : mm6_wpn3_top_phase(), kind = R(STATE);
     int pose;
     if (R(ADAPTOR) || mm6_proto_beaming() || (mm6_controls_hurt() && !stone) || R(0x03A0) != 4 || R(0x03E5) >= 28) return 0;
@@ -149,6 +154,10 @@ int mm6_wpose_body(Mm6ProtoBody *b)
     else if (type == MM6_WPOSE_NONE || kind == 3) return 0;    /* (3: the slide) */
     else if (type == MM6_WPOSE_FIST) pose = MM6_WPOSE_PUNCH + (kind == 7 ? 1 : kind == 4 || kind == 5 ? 2 : 0);
     else pose = kind == 7 ? 13 : kind == 4 || kind == 5 ? 14 : kind == 2 ? run[R(0x0510) >> 1 & 3] : 12;
+    if (pose >= 12 && pose <= 17 && kind != 4 && kind != 5 && mm6_wpn1_arm_holds()) {   /* a Guts block: his hand goes up to it, it was on his head */
+        const int up = MM6_WPOSE_CARRY + (kind == 7 ? 5 : kind == 2 ? carry[R(0x0510) >> 1 & 3] : kind == 1 ? 1 : 0);
+        if (mm6_wpose_picture(up)) pose = up;
+    }
     if (!mm6_wpose_picture(pose)) return 0;
     memset(b, 0, sizeof *b);
     b->who = MM6_BODY_POSE; b->active = 1; b->pose = (uint8_t)pose;

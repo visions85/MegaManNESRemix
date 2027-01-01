@@ -220,6 +220,7 @@ int mm6_wpn4_rain_left(void);                 /* mm6_wpn4_rain.c: frames of rain
 void mm6_wpn4_rain_show_draw(void);           /* mm6_wpn4_rain.c: Toad's drops, from the sprite pass */
 /* copy sprite tile t of weapon k's set ($71-$7F) to sprite tile dst; on = 0 blanks dst */
 void wpn_tile_copy(int k, int t, int dst, int on);
+int wpn_sheet_tiles(int k, uint8_t *out);          /* weapon k's tiles as its sheet has them (15 x 16 bytes): how many */
 /* MM6 hitbox id's half width / height (3F:F7DC / F845), 0 out of range */
 int wpn_hb_w(int id);
 int wpn_hb_h(int id);

@@ -118,7 +118,7 @@ static void body(Obj *o)
         o->phase = 5; o->timer = 0; o->aux = 0; o->vx = 0; o->vy = 0x40;   /* row $C4: yvel FF.C0 */
         r[K_ANIM] = (uint8_t)(en1_rd(7, 0xED91u + 1u) - 1); r[K_44] = 0; r[K_3F] = 0; r[K_43] = 0;
     }
-    state(o);
+    if (!mm6_boss1_over()) state(o);                 /* (nobody alive: he stands still, issue 129) */
     o->cls = (uint8_t)(0x10 | (o->kd->contact & 0x0F));
     k_body_draw(o);
 }

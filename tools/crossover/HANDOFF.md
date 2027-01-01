@@ -2539,7 +2539,7 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
 - Seen (the old build beside it for Mega Man's Metal Blade, Shadow Blade, Hard Knuckle and Top Spin): in the air, standing, running and on a ladder as Mega Man, no helmet, Proto Man and Bass; every other weapon above as
   Mega Man (the Super Arm with a block of Elec Man's room); two players; Gravity Man's reversed gravity; widescreen; the weapon-get demos of Metal Blade and Hard Knuckle (Top Spin's shows him standing, as before: it only presses B on the ground); save states in the middle of a pose. **Not tried:** the X button's
   buster right after a throw (headless runs cannot press it; MM6's own shot right after one was, by changing the weapon).
-- Not done: MM1's carrying pose while the Super Arm holds a block; Rockman 7 FC's poses for Wild Coil, Junk Shield, Scorch Wheel and Slash Claw.
+- MM1's carrying pose while the Super Arm holds a block: done on 2026-12-31 (issue 129, at the end of this file). Not done: Rockman 7 FC's poses for Wild Coil, Junk Shield, Scorch Wheel and Slash Claw.
 
 ## Issues 94 and 97: Air Man's stage, every game's colours, the CONTINUE screen's song (2026-12-29)
 - **94, Lightning Lords out of step in widescreen** (`mm6_enemies_air.c`): they come into play up to 85 px early there and set off at once. `kaminari_waits`: a cloud stands where it
@@ -2918,3 +2918,24 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Checked, 0.99.12.1 to 0.99.12.2 with a key of its own: the button, every refusal, a failure, no power, a read-only folder, unpacked, without FUSE, five first starts at once (15 cases); the `.tar.gz` updater (31 of 31); 6000 frames of the route chill, the same state and picture as the `.tar.gz`; a real window beside the `.tar.gz`, a bug
   report kept in the right folder (the `.tar.gz` still keeps its own beside the game, 0.99.12 beside it); settings, `saves` and `mods/state.toml` moved over from a `.tar.gz` as the README says; that it starts on Ubuntu 24.04, Fedora, Arch and Debian 12, with our FreeType and HarfBuzz where there are none; the Windows and Mac compile check of the changed files. Not tried: a Steam Deck, Ubuntu 22.04 itself, a controller, a whole game by hand in it, a real `.progress` file moved over. "Update now" on a Mac with the changed `spawn` works.
 - For the next test with F9: a press by `xdotool` in Xvfb is lost about every second time, in 0.99.12 too. Look for "bug report open" in the log and press again. A report that could not be sent goes out at the next start of that copy: rename its `not-sent` file.
+
+## The rest of the Mega Man 1 list (2026-12-31, branch `crossover/issue-129-rest`, issue 129)
+- **Yashichi (Wily 4):** it was there again after a look away. Taken, it now sets its bit in `$0650` as MM6's own items do (`mm6_boss1x_stub.c`).
+- **Copy of Guts Man, the wrong head in a jump:** the arena needed 107 sprite tiles of the 96 there are, so ids were shared, and two that show together had the same one. The frames of the first game's kind that none of his anims shows any more take no tiles now (`mm6_enemies1x.c`).
+  Wily 2's room 10 (copy of Mega Man) still has 124; nobody has reported anything there.
+- **A Robot Master after your death:** MM1 runs `boss_fight_controller` only while `$2F` is 0 (7:C219), so all six stop where they are, Guts Man in mid-leap too, and shots fly on. Here Guts Man went on hopping, and faster, as the quake he waits for ended at once. `mm6_boss1_over`
+  (`mm6_boss1_guts.c`): nobody alive, no turn. With two players: when both are gone. Compared with MM1 in fceux for Cut Man and Guts Man; the other four by MM1's code.
+- **Super Arm:** MM1's own pictures with a hand up at the block: stand, step, run, jump (`MM6_WPOSE_CARRY`, `mm6_wpose.c`), read from the player's ROM. Only Mega Man with his helmet; Proto Man, Bass and Mega Man without it keep the throwing pose, there are no pictures for them.
+- **Sliding on a Magnet Beam or an Item:** he fell through the beam and the Item cut the slide short, as his feet were counted 3 px too low in the slide (box 3 is lower by as much as it is flatter). `feet_down` in `mm6_weapons.c`, for every platform of a weapon. A slide works there now as on the ground.
+- **Left as it is, being the original's:** the lift of Wily 4 has no engine sound: `$23` is asked for in one place only (05:$BA6E), in Guts Man's stage. Read in the code, not heard: the lift never came into view in the fceux runs. Rush's tail was here too; he wags it since (next section).
+- **F7 states: the cartridge image changed (the copy's frames), so older ones do not load** (tried: "save state of another program"). The release notes must say so.
+- Checked, one run each, the build before beside it: every changed point; all six Robot Masters, a fight and a death; the block as Proto Man and Bass; Guts Man's copy with two players. Not tried: the carrying pose in widescreen (he was hit before he got the block), Rush and the balloons under a slide,
+  Windows and Android.
+
+## Rush wags his tail (2026-12-31, branch `crossover/rush-tail`, issue 129; user: "Let's make rush wag his tail")
+- **Rush Coil, while he waits:** tail up, tail back, 4 frames each, as MM9 and MM10 do it (`obj_dat.bin`, set `$109`, motion 0). MM3 and MM4 hold him still, so this is a choice, not a fault of the remix.
+- The picture is MM3's own: the sprung Rush has his tail to the back, in two tiles (`$7D`, `$7F`) which, without the coil's edge, take the place of the waiting picture's (`$73`, `$76`). `tiles` in `mm6_wpn3_coil.c` does it each frame in CHR-RAM: no new picture in the source, nothing in the
+  cartridge image, and older F7 states are not touched by it.
+- In his last 136 frames he blinks, 4 on and 4 off. There the tail goes at half the speed, or only one of its two places would be seen.
+- Not for the Jet (MM9's has a flame, and a still tail), the Marine, the sprung Rush, or Bass's Treble.
+- Checked, one run each: the wait to its end, a bounce, looking left, 16:9, two players, Proto Man, Bass. Not tried: Windows and Android.

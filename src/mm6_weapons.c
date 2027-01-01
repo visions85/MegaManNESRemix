@@ -800,11 +800,14 @@ void wpn_plat_frame(int s, int k, int kind, int anim)
     W(O_FLAGS + s, (R(O_FLAGS + s) & ~1) | (s_fs_empty[bank_of(ki)][fs] ? 1 : 0));   /* MM2's blank frames */
 }
 void wpn_plat_solid(int s, int on) { mm6_coop_solid(s, on); solid_from_above(s, on); }
+/* What his box puts his feet lower than standing. In the slide (box 3) it is as much lower as it is flatter, so they stay where they are
+ * (counted 3 px too low, he fell through a Magnet Beam or an Item when he slid: issue 129) */
+static int feet_down(void) { return R(O_HITBOX) == 3 ? 0 : R(O_HITBOX); }
 static void solid_from_above(int s, int on)
 {
     int h = R(O_HITBOX + s);
     int rest = 11 + (h < 0x69 ? s_hbh[h] : 4);                  /* 38:8F96: player half-height 12 + h - 1 */
-    int feet = (int)(int8_t)R(O_YPAGE) * 256 + R(O_Y) + R(O_HITBOX);
+    int feet = (int)(int8_t)R(O_YPAGE) * 256 + R(O_Y) + feet_down();
     int top = (int)(int8_t)R(O_YPAGE + s) * 256 + R(O_Y + s);
     W(O_CLASS + s, on && feet - top <= -rest && R(0x05C8) < 0x80 ? 0x50 : 0);
 }
@@ -815,7 +818,7 @@ void wpn_plat_carry(int s)
 {
     int h = R(O_HITBOX + s);
     int rest = 11 + (h < 0x69 ? s_hbh[h] : 4);
-    int y = (int)(int8_t)R(O_YPAGE + s) * 256 + R(O_Y + s) - rest - R(O_HITBOX);
+    int y = (int)(int8_t)R(O_YPAGE + s) * 256 + R(O_Y + s) - rest - feet_down();
     W(O_YPAGE, (uint8_t)(y >> 8)); W(O_Y, (uint8_t)y); W(0x04E2, 0);
 }
 /* Rush (MM3) and MM4's balloons: removed when the menu opens (MM4 clears slots 1-4) */
@@ -1130,6 +1133,13 @@ static void poke_tile(int k, uint32_t off, int raw, uint16_t addr)
     tile_bytes(k, off, raw, t);
     if (s_tiles_out) { memcpy(s_tiles_out + addr - 0x1000, t, 16); return; }
     for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(addr + b), t[b]);
+}
+/* weapon k's tiles as its sheet has them, for a WpnDef.tiles that changes some: how many */
+int wpn_sheet_tiles(int k, uint8_t *out)
+{
+    if (k < 1 || k > WPN_COUNT || !src_of(k)) return 0;
+    for (int t = 0; t < k_wpn[k - 1].ntiles; ++t) tile_bytes(k, k_wpn[k - 1].tile[t], 0, out + 16 * t);
+    return k_wpn[k - 1].ntiles;
 }
 void wpn_tile_copy(int k, int t, int dst, int on)
 {
