@@ -17,6 +17,7 @@
 #include "cyc_ring.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include "mm6_edge.h"
 #include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
@@ -116,8 +117,10 @@ int mm6_sprites_capture(void){
     s_capture=1;s_body=0;cyc_mod_allow_isolated_hooks(true);int ok=1;
     for(int order=22;order>=0 && ok && !s_failed;order--){
         int slot=R(0x7D9+order);if(slot>22){s_failed=1;break;}
-        if(!R(0x3A0+slot) || (R(0x3B7+slot)&3) || R(0x4B4+slot))continue;
+        int past=-1,past_y=0;if(B.world && (R(0x3B7+slot)&3)==1)past=mm6_edge_sprite_at(slot,&past_y);   /* (a boss's part past the console's edge) */
+        if(!R(0x3A0+slot) || ((R(0x3B7+slot)&3) && past<0) || R(0x4B4+slot))continue;
         s_world_x=(R(0x46F+slot)<<8)|R(0x486+slot);
+        if(past>=0){s_world_x=past;P(0x3B7+slot,R(0x3B7+slot)&~1);P(0x46F+slot,past>>8);P(0x486+slot,past);P(0x4CB+slot,past_y);}
         int relative=B.world?128:(R(0x486+slot)-R(0xF7))&255;if(relative<4)continue;
         if(B.world)P(0xF7,s_world_x-128);
         if(!slot && mm6x_player_upside())P(0x3B7,R(0x3B7)|128);
@@ -205,16 +208,17 @@ void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *bod
         if(limited && emitted++>=64)break;
         uint8_t allowed[8]={0};int visible=0;
         for(int y=0;y<8 && p->y+y<240;y++){allowed[y]=(uint8_t)(!limited || lines[p->y+y]++<8);visible|=allowed[y];}
-        if(!visible)continue;
+        if(!visible || (p->owner>7 && left>=origin+256 && F.world && mm6_edge_walled()))continue;
         if(replace && !p->owner){if(!drawn){mm6_view_draw_character(out,width,origin,body,0);drawn=1;}continue;}
         if(!p->owner && body->active==2 && !drawn){mm6_view_draw_adapter_head(out,width,origin,body);drawn=1;}
         uint8_t now[64];const uint8_t *shown=pixels(p,now);
+        int past_y;const int past=F.world && p->owner && left>=origin+256 && mm6_edge_sprite_at(p->owner,&past_y)>=0;
         for(int y=0;y<8;y++)for(int x=0;x<8;x++){
             int v=shown[y*8+x],px=left+x,py=p->y+y;if(!allowed[y])continue;
             if(!v || px<0 || px>=width || py>=240 || !(cyc_render_line_mask(py)&16) || (!mm6_view_panel_painting() && px<8 && !(cyc_render_line_mask(py)&4)))continue;
             if(!p->owner && mm6_view_adapter_head_mask(body,px-origin,py))continue;
             int at=py*width+px;if(claimed[at])continue;claimed[at]=1;
-            if(!(p->attr&32) || !opaque[at])out[at]=color(p,v);
+            if(!(p->attr&32) || !opaque[at])out[at]=past?mm6_edge_light(color(p,v)):color(p,v);
         }
     }
 }

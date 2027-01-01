@@ -20,6 +20,7 @@
  * and a Neo Metall $34 is launched (at most two out; MM2's Wily 3 Met: b2w_guts_met); nearer: a $35 shell is lobbed (x speed by
  * the distance). Death: the 13-step palette fade of dragon_phase7_ai, then MM6's ending. */
 #include "mm6_boss2w.h"
+#include "mm6_edge.h"
 #include "mm6_music.h"
 #include "mm6_keep.h"
 #include <stdio.h>
@@ -34,6 +35,16 @@ static int s_ran;
 static int tank_x(void) { return sr()[SR_OFF] ? sr()[SR_OFF] : 256; }
 
 /* ---- the art ---- */
+static int pal_of(int row, int col)                       /* the tank's own attributes: 5 rows of 6 from tile row 4 on */
+{
+    if (row < 4 || row >= 24 || col >= 24) return 0;
+    return b2w_rd(11, 0xAA91u + (unsigned)((row / 4 - 1) * 6 + col / 4)) >> (2 * ((row >> 1 & 1) * 2 + (col >> 1 & 1))) & 3;
+}
+static void put(int t, int ncol, int col, int row, int tile)   /* (what is right of the console's picture is for the wide one) */
+{
+    if (col < ncol) b2w_canvas_put(col, row, (uint8_t)tile);
+    mm6_edge_put(col + (t + 7) / 8 - 32, row, tile, pal_of(row, col));
+}
 static void draw_canvas(int t)
 {
     size_t len = 0;
@@ -41,14 +52,15 @@ static void draw_canvas(int t)
     uint8_t blank = ci && len >= 0x800 ? ci[(size_t)(R(0xFA) & 1) * 0x400u + 2 * 32 + 16] : 0;
     b2w_canvas_clear(blank);
     int ncol = (256 - t + 7) / 8;                             /* the columns on screen (no wrap) */
+    mm6_edge_begin(mm6_crossover_current()); mm6_edge_band(0, 30, -t);
     unsigned tile = 0x10;
     for (unsigned i = 0; i < 11; ++i) {
         unsigned a = b2w_rd(11, 0xA9C0u + i) << 8 | b2w_rd(11, 0xA9CBu + i), n = b2w_rd(11, 0xA9D6u + i);
         int row = (int)((a - 0x2000u) / 32), col = (int)((a - 0x2000u) % 32);
-        for (unsigned j = 0; j < n; ++j, ++tile) if (col + (int)j < ncol) b2w_canvas_put(col + (int)j, row, (uint8_t)tile);
+        for (unsigned j = 0; j < n; ++j, ++tile) put(t, ncol, col + (int)j, row, (int)tile);
     }
     for (int r = 0; r < 8; ++r)
-        for (int c = 0; c < 22 && c < ncol; ++c) b2w_canvas_put(c, 16 + r, b2w_rd(11, 0xA9E1u + (unsigned)(r * 22 + c)));
+        for (int c = 0; c < 22; ++c) put(t, ncol, c, 16 + r, b2w_rd(11, 0xA9E1u + (unsigned)(r * 22 + c)));
     for (int r = 0; r < 5; ++r)
         for (int c = 0; c < 6; ++c) {
             uint8_t v = b2w_rd(11, 0xAA91u + (unsigned)(r * 6 + c));
@@ -197,6 +209,8 @@ static void ai_guts(Obj *o)
         if (o->timer > 0 && o->phase != P_PAUSE_L && o->phase != P_PAUSE_R) --o->timer;
         en_hold(o, o->phase < P_DEATH && o->timer > 0 && o->phase != P_PAUSE_L && o->phase != P_PAUSE_R ? 1 : 0);
     } else if (o->phase < P_ROLL) o->x = (int32_t)(b2w_cam_x() + 0x80) << 8;
+    else if (o->phase == P_ROLL) en_hold(o, 0);
+    mm6_edge_sprite(o->slot, o->phase == P_ROLL && o->hidden ? b2w_cam_x() + t + HEAD_DX : -1, HEAD_Y);   /* (the jaw, before the head is his target) */
     if (o->phase >= P_DRAW && o->phase < P_DEATH) cycle_palette(o->stage);
     if (o->phase >= P_DRAW) ask_layer(o->stage);
 }

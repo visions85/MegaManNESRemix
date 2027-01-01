@@ -3019,7 +3019,7 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Checked, the build before beside it: the report's own recording; seven of the other games' weapons and six of MM6's own, a quick double switch, the pause menu with the name up, two players; the flight over the first six Tikis and back in 16:9, a death between them, three shots at a face with the sound; the same flight in 4:3, 202 pictures, all the same.
   Air Man's room: the fight in 16:9 and 32:9, and the way in through its door. Save states made before load. Not tried: 21:9 and 32:9, the split picture of two players over the Tikis, online play, Windows and Android.
 
-## Scenery right of every boss room (2026-12-31 to 2027-01-01, same branch `crossover/issue-134`): all but the castles
+## Scenery right of every boss room (2026-12-31 to 2027-01-01, same branch `crossover/issue-134`): the Robot Masters
 User: "i'd like to extend the R side of each boss room like this. lets go boss by boss so i can approve the design" (after Air Man's clouds).
 
 **State, 2027-01-01**
@@ -3028,7 +3028,7 @@ User: "i'd like to extend the R side of each boss room like this. lets go boss b
 - **Done, approved and in the table:** the Robot Masters of MM1 to MM7, MM9 and MM10, with Enker, Punk, Ballade and Fake Man, 74 in all. MM6's second boss rooms (Yamato, Tomahawk, Knight, Centaur) have the same as their first.
 - **MM10's eight, Enker, Punk, Ballade and Fake Man went in 2027-01-01** ("Your picks"): Blade A, Pump A, Chill A, Commando B, Sheep B, Strike A, Nitro A, Solar A, Enker B, Punk A, Ballade A, Fake Man A. Lines: `~/play910/sides/mm10/*.inc`, made by `mm10/make.py`; cards `/mnt/nvme/sides/cards/mm10-*.png` (`cards10.py`); build `new28.exe`.
   Checked with the table built in: all twelve the same as the approved pictures at 16:9 and 32:9, the 28 rooms of earlier games in `b27` unchanged; every picture of the way in (`wayf.py`) and of seven seconds of each fight, no flashes; Enker's drop (`drop63.py`); colours against the real stages (`ref7.py`).
-- **Left: the castles' boss rooms.** Nothing is designed for them yet.
+- **The castles' boss rooms:** see the next section; 23 with a wall at the right still wait for a design.
   Rooms whose stage goes on to the right, and bosses pulled to one side, stay as they are. MM8 gets the same when its stages come.
 - Not tried with the scenery: Windows, Android, online play, two players and the split picture, 21:9.
 - For the release notes: the MM6 fault below was in every release up to v0.99.14.
@@ -3056,3 +3056,20 @@ Tools in `~/play910/sides`, pictures in `/mnt/nvme/sides`; `B=` the build to use
 - **A Robot Master's shake** (Guts Man's landing) now moves both sides with the room (`jolt`); before, only the room moved. Castle rooms keep their sides still: there a scroll moves a boss drawn in the background.
 - Checked: the picks of MM2 to MM7, MM9 and MM10 from the table against the approved pictures, all the same (Air Man and MM1's six: no such comparison on record); the ways into the rooms of all these games; MM7's and MM9's fights for eight seconds or more, Cloud Man's storm among them; MM9's colours against its real stages.
 - Seen, older than this and left alone: Tornado Man's clouds and Plug Man's screen change colour the moment he is in the room (Solar Man's lava, green until then, too; the room behind the door is drawn in the corridor's colours; MM5 and MM7 have `s_beside` for that, set in `picture_new`; MM9 and MM10 do not).
+
+## The castles' boss rooms in a wide picture (2027-01-01, branch `crossover/castle-sides`)
+User: "Let's look into widening castle boss rooms where needed, as with the robot master rooms"; of three groups, "Yes, both" to the first two; then "can we make the boss not disappear on the right side of the screen? but still not allow mega man to go to the side"; for Mega Man 3's Gamma "lets draw in a wall on the right side of the screen", "actually just mirror the left side".
+
+- **The floor goes on** in 22 rooms where only the floor ended at the console's edge: lines at the end of `src/mm6_beyond.inc`. Where such a floor is the room's own page over and over (`s_floor`) it moves with the room's scroll (`slid`: MM6's tank and skull machine shake or slide the whole picture).
+  MM7's Wily Machine is drawn in its room's own page, so the floor is taken from the stage without it (`s_plain`).
+- **Some 50 rooms one drops into** keep their wall at the right, which fades in the fight as the left side does (`reach`).
+- **Gamma's room:** a line with w -1 mirrors the room's left side, dot by dot and before the fade. What of him waits past the wall (the hand, its spikes) is behind it (`mm6_edge_walled`, `mm6_sprites.c`).
+- **Bosses whole past the console's right edge** (`src/mm6_edge.h`, `beside` in `mm6_world.c`): Guts Tank, MM1's and MM3's Wily Machines, the Square Machine, MM7's Wily Machine and capsule hand over the columns of their picture past the edge; MM6's walker stands in the other nametable whole and is read from there. Drawing only: Mega Man's limits, contact and the bosses' ways are as before (with RIGHT held for 240 pictures in seven rooms he stands where he stood).
+  - The console's picture can be up to two frames older than the last one made: four are kept, a line takes the one that had its scroll. MM7's is made of dots and is known again by comparing it with the console's (`dots_shown`, 0 dots off).
+  - Parts that are sprites and hidden past the edge (the jaw of Guts Tank, legs and turret of MM3's machine, the Square Machine's lifts): `mm6_edge_sprite`, asked for in every frame, drawn by `mm6_sprites_capture` without a change in play.
+  - Who all at once stands there (on a TV he waits out of sight) comes up out of the dark in 24 pictures (`mm6_edge_light`).
+  - MM6's other machines (tank, ball, skull) have one nametable: past the edge they would be seen twice, so they stay as they are.
+- Left alone: Gamma's shoulders and Tako Trash's back have no more art; the Square Machine's middle still comes out from behind the wall at the left; a boss at the far right is under his energy bar.
+- Checked: 28 castle rooms and all 49 Robot Master rooms against the builds before (only the meant rooms differ), 4:3 the same in 28 of 28, every picture of the seven bosses at the edge, the way into Gamma's room, a Windows compile. Not tried: two players, 21:9 and 32:9 for the bosses past the edge.
+- Tools in `~/play910/sides`: `castle.py BUILD TAG NAME..` (`FROM=`, `UNTIL=`, `EVERY=`), `film.py` (as `try.py`, but only into new folders), `filmr.py` (RIGHT held), `castles/edge.py` and `move.py` (does the part beside jump, does it move with the rest), `castles/pick.py` (a sheet). `castles/names.txt` has the rooms.
+- **Left: 23 castle boss rooms with a wall** at the right, for which the user wants two or three versions each.

@@ -25,6 +25,7 @@
  * Stage RAM (Wily 5: all 16 bytes): see SR_*. Tables read at run time from bank $12 (ROM offsets
  * $24000 + addr - $A000): A_* below. */
 #include "mm6_boss3w.h"
+#include "mm6_edge.h"
 #include "mm6_coop.h"
 #include "mm6_enemies.h"
 #include "mm6_boss2w.h"
@@ -69,6 +70,8 @@ static int hitbox_of(int hb)              /* MM3 hitbox index -> the MM6 hitbox 
 }
 /* screen x of MM3 var3 v at the current offset, -1 when off the screen */
 static int screen_x(int v) { int s = v + 0x100 - off_now(); return s >= 0 && s <= 0xFF ? s : -1; }
+/* a part past the console's right edge: only to look at (mm6_edge.h) */
+static void past(const Obj *o, int v, int shown) { const int s = v + 0x100 - off_now(); mm6_edge_sprite(o->slot, shown && s > 0xFF ? page_x() + s : -1, px(o->y)); }
 static void place(Obj *o, int sx) { o->x = (int32_t)((px(o->x) & ~0xFF) + (sx < 0 ? 0x80 : sx)) << 8; }   /* (its own page) */
 
 /* ---- the layer and the canvas ---------------------------------------------------------- */
@@ -82,7 +85,6 @@ static void body_cell(int row, int col, uint8_t *tile, uint8_t *pal)
 }
 void b3w_machine_frame(int k)
 {
-    (void)k;
     if (!s_ran) return;                                           /* (the stage RAM is ours only then) */
     s_ran = 0;
     uint8_t *m = sr();
@@ -107,6 +109,8 @@ void b3w_machine_frame(int k)
         }
     b2w_canvas_clear(0);
     int c0 = off_now() >> 3, f = off_now() & 7;
+    mm6_edge_begin(k); mm6_edge_band(0, 30, off_now());
+    for (int e = 0; c0 + e < 32; ++e) for (int r = 7; r < 22; ++r) mm6_edge_put(e, r, nt[r][c0 + e], pl[r >> 1][(c0 + e) >> 1]);   /* (virtual column c0 + 32 + e) */
     for (int j = 0; j <= 32; ++j) {                  /* j = 32 last: the right edge's column wins */
         int v = (c0 + j) & 63, pc = v & 31;
         for (int r = 7; r < 22; ++r) {
@@ -389,7 +393,8 @@ static void ai_ctrl(Obj *o)
             int h = b3w_hits(o, 0xE3, B3W_WM3);
             if (h == B3W_KILLED) { die(o); break; }
         }
-        if (!o->hidden) en_anim(o, 0x6B, R(0xF3), 1);
+        if (!o->hidden || m[SR_FORM] == FORM2) en_anim(o, 0x6B, R(0xF3), 1);
+        past(o, o->aux, m[SR_FORM] == FORM2);
         break;
     case ST_DYING:                                                /* player_victory (state $0C) */
         place(o, sx);
@@ -518,6 +523,7 @@ static void ai_part(Obj *o)
     place(o, sx);
     o->hidden = sx < 0;
     o->cls = 0;
+    past(o, o->aux, m[SR_ST] >= ST_FIGHT && (!leg || (R(0xF3) & 1) == (unsigned)(t == T_LEG2L || t == T_LEG2R)) && (t != T_TARGET || m[SR_FORM] == FORM1));
     if (t == T_FOOT) {                                            /* the pole: behind the BG (flags $B4), contact 4 */
         W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) | 0x20);
         if (!o->hidden) { o->cls = (uint8_t)(0xD0 | (b3w_row(B3W_T_CONTACT, 0xED) & 15)); o->hitbox = (uint8_t)hitbox_of(0x94); }

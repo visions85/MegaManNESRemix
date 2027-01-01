@@ -63,6 +63,7 @@ static int w4_there7(void)
 
 /* ---- drawn into the background ---- */
 static uint8_t s_w4px[240 * 256];                        /* this frame's picture: NES colours, 0 nothing (made anew each time) */
+static uint8_t *s_w4ex;                                  /* ... and what of it is right of the console's picture (mm6_edge.h) */
 static void w4_put7(const char *sheet, int x, int y, int sx, int sy, int w, int h, int left)
 {
     int W_ = 0, H_ = 0;
@@ -71,7 +72,9 @@ static void w4_put7(const char *sheet, int x, int y, int sx, int sy, int w, int 
     for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i) {
         const uint8_t v = p[(sy + j) * W_ + sx + (left ? w - 1 - i : i)];
         const int X = x + i, Y = y + j;
-        if (v != 255 && X >= 0 && X < 256 && Y >= 0 && Y < W4_FLOOR) s_w4px[Y * 256 + X] = (v & 15) >= 13 ? 0x0F : (v & 0x3F) == 0x20 ? 0x30 : v & 0x3F;
+        if (v == 255 || X < 0 || X >= 256 + MM6_EDGE_W || Y < 0 || Y >= W4_FLOOR) continue;
+        uint8_t *to = X < 256 ? s_w4px + Y * 256 + X : s_w4ex ? s_w4ex + Y * MM6_EDGE_W + X - 256 : NULL;
+        if (to) *to = (v & 15) >= 13 ? 0x0F : (v & 0x3F) == 0x20 ? 0x30 : v & 0x3F;
     }
 }
 /* the cells: each has the one of the three rows that loses the least. white: as wmachine.pc has it, all but the dark blue */
@@ -101,6 +104,20 @@ static void w4_show7(int k, int s, const uint8_t row[3][3], int white)
         }
         far_[r][0] = far_[r][0x0F] = 0; fit[r][0] = 0; fit[r][0x0F] = row[r][2] == 0x0F ? 3 : 0;   /* (black of its own, while what is behind changes) */
     }
+    for (int c = 0; s_w4ex && c < 13 * (MM6_EDGE_W / 16); ++c) {   /* (the part right of the console's picture: no tiles, but the same three rows) */
+        uint8_t *from = s_w4ex + c / (MM6_EDGE_W / 16) * 16 * MM6_EDGE_W + c % (MM6_EDGE_W / 16) * 16;
+        int best = 0, least = 1 << 30;
+        for (int r = 0; r < 3; ++r) {
+            int lost = 0;
+            for (int i = 0; i < 256; ++i) lost += far_[r][from[(i >> 4) * MM6_EDGE_W + (i & 15)]];
+            if (lost < least) { least = lost; best = r; }
+        }
+        for (int i = 0; i < 256; ++i) {
+            uint8_t *q = from + (i >> 4) * MM6_EDGE_W + (i & 15);
+            const int f = *q ? fit[best][*q] : 0, full = f ? row[best][f - 1] : 0x0F;
+            if (*q) *q = (uint8_t)(f && white && full != 0x11 && full != 0x37 ? 0x30 : full);
+        }
+    }
     for (int near_ = 0; near_ <= 10; near_ += 2) {       /* more tiles than there are: small differences go */
         s_bt.used = s_bt.lost = 0; s_bt.near_ = near_;
         for (int c = 0; c < 13 * 16; ++c) {
@@ -123,6 +140,10 @@ static void w4_show7(int k, int s, const uint8_t row[3][3], int white)
             }
             bt_cell(v, tiles[c]);
             rows[c] = bg[best];
+            for (int i = 0; s_w4ex && i < 256; ++i) {
+                const int full = v[i] ? row[best][v[i] - 1] : 0;
+                mm6_edge_inside()[((c >> 4) * 16 + (i >> 4)) * 256 + (c & 15) * 16 + (i & 15)] = (uint8_t)(v[i] && white && full != 0x11 && full != 0x37 ? 0x30 : full);
+            }
         }
         if (!s_bt.lost) break;
     }

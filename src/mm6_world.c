@@ -1,5 +1,6 @@
 /* Native D284/D29B terrain, including the shared metatile replacement bitmap. */
 #include "mm6_world.h"
+#include "mm6_edge.h"
 #include "mm6_proto.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -183,9 +184,10 @@ static uint32_t side_color(int wx,int entry){
 void mm6_world_colors(void){picture_new();}
 uint32_t mm6_world_color(int wx,int entry){return entry?side_color(wx,entry):cyc_render_color(0);}
 /* [MM7] what the stage draws into its background over the map (mm6_en9x_cell): its tiles are in the console's own slots */
+static int s_plain;                                             /* 1: the stage as it is without him (block_color) */
 static int over7(int x,int y,Mm6WorldTile *t){
     uint8_t q[4],pal;
-    if(s_mm7<0 || x<0 || y<0 || !mm6x7_lent() || !mm6_en9x_cell(s_mm7,x>>8,(x>>4)&15,y>>4,q,&pal))return 0;
+    if(s_mm7<0 || s_plain || x<0 || y<0 || !mm6x7_lent() || !mm6_en9x_cell(s_mm7,x>>8,(x>>4)&15,y>>4,q,&pal))return 0;
     if(t){t->tile=q[((y>>3)&1)*2+((x>>3)&1)];t->palette=pal;}
     return 1;
 }
@@ -418,7 +420,7 @@ typedef struct { int k,page,c0,c1,r0,r1,sp,sc,sr,w,h,ph; } Beyond;
 static const Beyond k_beyond[]={
 #include "mm6_beyond.inc"
 };
-static struct { uint8_t page,cell; } s_beyond[15][BEYOND];static int s_beyond_of=-1;
+static struct { uint8_t page,cell; } s_beyond[15][BEYOND];static int s_beyond_of=-1,s_mirror,s_walled,s_floor;   /* s_floor: it is the room's own floor, over and over */
 static Beyond s_own[24];static int s_owns;                       /* the room's lines about colours */
 static struct { int page,t;uint8_t tiles[3][0x1000]; } s_art[6];static int s_arts;   /* pages with their own tiles */
 static void art_set(uint8_t *to,int set){                       /* 37:8000 + 4 n: [how many, 0: all][to][from][the 4 KB] */
@@ -443,6 +445,8 @@ static const uint8_t *art(int page){                            /* page `page`'s
 static void beyond_line(const Beyond *b){
     if(b->c0<0 && b->c1==-2){art_line(b);return;}
     if(b->c0<0){if(s_owns<(int)(sizeof s_own/sizeof *s_own))s_own[s_owns++]=*b;return;}
+    if(b->w<0){s_mirror=1;return;}                                /* (the room's left side, mirrored) */
+    s_floor|=!b->c0 && b->sp==b->page && !b->sc && b->w==16;
     for(int r=b->r0;r<=b->r1 && r<15;r++)for(int c=b->c0;c<=b->c1 && c<BEYOND;c++){
         s_beyond[r][c].page=(uint8_t)b->sp;s_beyond[r][c].cell=(uint8_t)((b->sr+(r-b->r0)%(b->h?b->h:1))*16+b->sc+(c-b->c0+b->ph)%(b->w?b->w:1));
     }
@@ -451,7 +455,7 @@ static int beyond(int far_r){                                   /* 1: the room h
     const int k=stage_key(),page=(far_r>>8)-1,of=(k+32)*64+page;static int has;
     static const char *qa=NULL;static int asked;if(!asked){asked=1;qa=getenv("MM6_BEYOND");}   /* QA: a file with lines to try, in place of the table */
     if(of==s_beyond_of)return has;
-    s_beyond_of=of;has=s_owns=s_arts=0;memset(s_beyond,DARK,sizeof s_beyond);
+    s_beyond_of=of;has=s_owns=s_arts=s_mirror=s_floor=0;memset(s_beyond,DARK,sizeof s_beyond);
     for(unsigned i=0;i<sizeof k_beyond/sizeof *k_beyond;i++)if(k_beyond[i].k==k && k_beyond[i].page==page && !qa){beyond_line(k_beyond+i);has=1;}
     FILE *f=qa?fopen(qa,"r"):NULL;char line[256];
     while(f && fgets(line,sizeof line,f)){
@@ -486,18 +490,21 @@ static uint32_t page_color(int page,int entry){
 }
 /* (the longer stages of MM9 and MM10 have their maps in parts, and only the boss's is there: their blocks come from the stage's own data) */
 static int block_tile(int wx,int sy,Mm6WorldTile *t){
-    uint8_t q[4],pal;if(s_mm9<0 || s_mm7>=0)return picture_tile(wx,sy,t);
+    uint8_t q[4],pal;
+    if(s_plain){if(!mm6x7_beyond(s_mm7,wx,sy,&t->tile,&t->palette))return stage_tile(real_page(wx>>8)<<8|(wx&255),sy,t,PAGES);t->metatile=t->flags=0;return 1;}
+    if(s_mm9<0 || s_mm7>=0)return picture_tile(wx,sy,t);
     if(wx<0 || mm6x9_cell(mm6x_x9_stage(s_mm9),wx>>8,(wx>>4)&15,sy>>4,q,&pal)<0)return 0;
     t->tile=q[((sy>>3)&1)*2+((wx>>3)&1)];t->palette=pal;return 1;
 }
 static uint32_t block_color(int wx,int line,int sy,uint8_t *solid){   /* stage x wx, height sy, as line `line` of the picture has its tiles */
     Mm6WorldTile t;int value=0;
+    s_plain=s_mm7>=0 && mm6x7_lent() && wx>>8==R(0x57);          /* (MM7's big bosses are drawn in their room's own page: its floor right of the room without them) */
     if(cyc_render_line_mask(line)&8 && block_tile(wx,sy,&t)){
         const int bit=7-(wx&7);const uint8_t *own=art(wx>>8);if(own)own+=t.tile*16;
         value=own?((own[sy&7]>>bit)&1)|(((own[8+(sy&7)]>>bit)&1)<<1):
             ((tile_byte(wx,line,t.tile,sy&7)>>bit)&1)|(((tile_byte(wx,line,t.tile,8+(sy&7))>>bit)&1)<<1);
     }
-    *solid=(uint8_t)(value!=0);return page_color(wx>>8,value?t.palette*4+value:0);
+    s_plain=0;*solid=(uint8_t)(value!=0);return page_color(wx>>8,value?t.palette*4+value:0);
 }
 static uint32_t beyond_color(int d,int line,int sy,uint8_t *solid){   /* d: px right of the wall */
     const int page=d>>4<BEYOND && sy<240?s_beyond[sy>>4][d>>4].page:DARK,cell=page<DARK?s_beyond[sy>>4][d>>4].cell:0;*solid=0;
@@ -531,13 +538,89 @@ static int centered(int left,int width,int camera,int fight){
     return left+(camera-(width-256)/2-left)*at/STEPS;
 }
 /* While the boss's meter is shown the light goes down beside the room: the way in is dim, and so is a room at the right (the Doc
- * Robots'); where the stage ends it is black. 0 to DIM. */
+ * Robots'), or the wall of a room he drops into, which goes on at both sides (the castles' rematches). Right of a boss room with a door it is
+ * black, or what mm6_beyond.inc has for it. 0 to DIM. */
 enum { DIM=32 };
 static int dimmed(int fight){
     static int at;static unsigned frame;
     unsigned gone=cyc_ring_frame-frame;frame=cyc_ring_frame;if(gone>8)gone=8;
     for(;gone && at!=(fight?DIM:0);gone--)at+=fight?1:-1;
     return at;
+}
+/* A boss beside the console's picture (mm6_edge.h). The picture on the screen may be two frames older than the last one made: four are kept, and a
+ * line looks for the one that had its scroll. One who all at once stands there (on a TV he waits out of sight) comes up out of the dark;
+ * one who goes out over the console's edge in the fight is lit all the way. */
+enum { EDGES=4,EDGE_UP=24 };
+typedef struct { int k;uint8_t any,far,x[30],is[30][MM6_EDGE_COLS],tile[30][MM6_EDGE_COLS]; } Edge;
+static Edge s_edge[EDGES];static int s_edge_at;
+static struct { int k;uint8_t any,far,px[240*MM6_EDGE_W],in[240*256]; } s_dots[EDGES];static int s_dots_at;
+static unsigned s_edge_new;                                     /* the frame he appeared there */
+static void edge_new(int any,int k,int far,int k_now){if(far && (!any || k!=k_now))s_edge_new=cyc_ring_frame;}
+void mm6_edge_begin(int k){
+    const Edge *a=s_edge+s_edge_at,*b=s_edge+(s_edge_at+EDGES-1)%EDGES;edge_new(b->any,b->k,a->far,a->k);
+    s_edge_at=(s_edge_at+1)%EDGES;memset(s_edge+s_edge_at,0,sizeof *s_edge);s_edge[s_edge_at].k=k+1;
+}
+void mm6_edge_band(int r0,int r1,int x){for(int r=r0;r<r1 && r<30;r++)s_edge[s_edge_at].x[r]=(uint8_t)x;}
+void mm6_edge_put(int e,int row,int tile,int pal){
+    Edge *q=s_edge+s_edge_at;if(e<0 || e>=MM6_EDGE_COLS || row<0 || row>=30)return;
+    q->is[row][e]=(uint8_t)(1+(pal&3));q->tile[row][e]=(uint8_t)tile;if(tile){q->any=1;q->far|=e>1;}
+}
+uint8_t *mm6_edge_picture(int k){
+    const int last=(s_dots_at+EDGES-1)%EDGES;
+    for(int i=0;i<(int)sizeof s_dots->px;i++)if(s_dots[s_dots_at].px[i]){s_dots[s_dots_at].any=1;s_dots[s_dots_at].far|=i%MM6_EDGE_W>15;}
+    edge_new(s_dots[last].any,s_dots[last].k,s_dots[s_dots_at].far,s_dots[s_dots_at].k);
+    s_dots_at=(s_dots_at+1)%EDGES;memset(s_dots+s_dots_at,0,sizeof *s_dots);s_dots[s_dots_at].k=k+1;return s_dots[s_dots_at].px;
+}
+uint32_t mm6_edge_light(uint32_t c){                            /* as bright as he is there now */
+    const unsigned n=cyc_ring_frame-s_edge_new;if(n>=EDGE_UP)return c;
+    return 0xFF000000u|((c>>16&255)*n/EDGE_UP)<<16|((c>>8&255)*n/EDGE_UP)<<8|((c&255)*n/EDGE_UP);
+}
+uint8_t *mm6_edge_inside(void){return s_dots[s_dots_at].in;}
+static int dots_shown(const uint32_t *native,const uint8_t *opaque){   /* which of them is on the screen: the one most like it in the console's half beside him */
+    int at=s_dots_at,least=1<<30;
+    for(int i=0;i<EDGES;i++){
+        const int n=(s_dots_at+EDGES-i)%EDGES;int off=0;if(!s_dots[n].k || !s_dots[n].far)continue;
+        for(int y=17;y<206;y+=3){
+            const int sy=cyc_render_line_scroll_y(y)%240;
+            for(int x=128;x<256;x++){const int c=s_dots[n].in[sy*256+x];off+=c?!opaque[y*256+x] || native[y*256+x]!=cyc_render_color_value((uint8_t)c):opaque[y*256+x]!=0;}
+        }
+        if(off<least){least=off;at=n;}
+    }
+    return at;
+}
+static int s_dots_now;
+int mm6_edge_walled(void){return s_walled;}
+static struct { int16_t x;uint8_t y,type; } s_past[23];
+void mm6_edge_sprite(int slot,int x,int y){if(slot>=0 && slot<23){s_past[slot].x=(int16_t)(x<0?0:x);s_past[slot].y=(uint8_t)y;s_past[slot].type=R(0x3A0+slot);}}
+int mm6_edge_sprite_at(int slot,int *y){if(slot<0 || slot>22 || !s_past[slot].x || s_past[slot].type!=R(0x3A0+slot))return -1;*y=s_past[slot].y;return s_past[slot].x;}
+static void beside(uint32_t *out,uint8_t *solid,int y,int from,int width,int camera,int actual,int span){   /* line y, from the console's right edge on */
+    const int k=stage_key(),sx=cyc_render_line_scroll_x(y)&255,v=cyc_render_line_scroll_y(y),sy=v%240,row=sy>>3;
+    if(!(cyc_render_line_mask(y)&8))return;
+    if(s_mm7>=0){
+        const uint8_t *px=s_dots[s_dots_now].k==k+1 && mm6x7_lent()?s_dots[s_dots_now].px+sy*MM6_EDGE_W:NULL;
+        for(int x=from;px && x<width && x-from<MM6_EDGE_W;x++)if(px[x-from]){out[x]=mm6_edge_light(cyc_render_color_value(px[x-from]));solid[x]=1;}
+        return;
+    }
+    const Edge *e=NULL;
+    static const uint8_t ago[EDGES]={2,1,3,0};
+    for(int i=0;i<EDGES && !e;i++){const Edge *q=s_edge+(s_edge_at+EDGES-ago[i])%EDGES;if(k>=0 && q->k==k+1 && v>=240 && mm6x4_layer_shown() && q->x[row]==sx)e=q;}
+    /* (MM6's own walker stands in the other nametable whole: up to that one's end. Its other machines have one nametable, and would be seen twice) */
+    const int own=k<0 && span==512 && actual!=camera,end=actual>camera?camera+512:camera;if(!e && !own)return;
+    if(own && actual!=camera-256){static unsigned was;static int stage;if(stage!=k || cyc_ring_frame-was>60)s_edge_new=cyc_ring_frame;was=cyc_ring_frame;stage=k;}
+    for(int x=own?from:from-7;x<width;x++){                     /* (7 px sooner: MM1's canvas ends with its last whole column) */
+        const int nx=256+x-from,c=(((sx&7)+nx)>>3)-32;Mm6WorldTile t;
+        if(own){
+            if(actual+nx>=end)break;
+            shown(y,nx,&t);
+        }else{
+            if(c>=MM6_EDGE_COLS)break;
+            if(c<0 || x<0 || !e->is[row][c])continue;
+            t.tile=e->tile[row][c];t.palette=(uint8_t)(e->is[row][c]-1);
+        }
+        const int a=cyc_render_line_bg_table(y)+t.tile*16+(sy&7),bit=7-((sx+nx)&7);
+        const int value=((cyc_render_chr((uint16_t)a)>>bit)&1)|(((cyc_render_chr((uint16_t)(a+8))>>bit)&1)<<1);
+        if(value){out[x]=nx<256?cyc_render_color(t.palette*4+value):mm6_edge_light(cyc_render_color(t.palette*4+value));solid[x]=1;}
+    }
 }
 static uint32_t shade(uint32_t c,int beside,int reach,int at){  /* beside: px from the room's wall; reach 0: all dark */
     const int k=256-(256-(reach?184-128*(beside<reach?beside:reach)/reach:0))*at/DIM;
@@ -853,6 +936,8 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
     static int was;static unsigned moved;if(camera!=was){was=camera;moved=cyc_ring_frame;}
     const int rest=still && cyc_ring_frame-moved>2,shake=rest && fight?jolt():0;
     const int black=!side && ends(far_r),open=black && beyond(far_r),dim=dimmed(fight && !side);
+    s_walled=open && s_mirror;
+    if(s_mm7>=0 && black && mm6x7_lent())s_dots_now=dots_shown(native,native_opaque);
     /* (a fight at the end of a longer room, MM2's dragon: what is beside it was drawn with the dragon's tiles, and goes dark too) */
     const int reach=!narrow?0:width<258?1:(width-256)/2<128?(width-256)/2:128,dim_l=narrow?lo:cam,dim_r=narrow?hi:cam+256;
     const int repeats=mm6x4_layer_repeats(),rolls=s_mm7>=0 || mm6x4_layer_rolls(),alone=mm6x4_layer_alone();
@@ -861,7 +946,8 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
         int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;Mm6WorldTile none;line_tile(-1,0,&none);
         const int ry=!rest?sy:y+shake<240?y+shake:239,under=rest && y+shake>=240;   /* (under: what a shake lifts into the picture) */
-        const int at_x=narrow && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
+        const int slid=open && s_floor && rest && actual!=camera?actual-camera:0;   /* (two bosses of MM6 move with the whole picture, the floor too: what goes on of it at the right goes along) */
+        const int at_x=narrow && !slid && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
         /* a line of a second background: Dive Man's sky over the moving water (its sides came from the stage's rows at that height) */
         const int sky=repeats && cyc_render_line_scroll_y(y)>=240;int cell_sky=0;
         uint32_t edge[2][16],own[16];uint8_t solid[2][16],own_solid[16];
@@ -931,14 +1017,16 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
             }
             out[at]=color;opaque[at]=(uint8_t)(value!=0);
         }
-        for(int x=*origin+far_r-at_x;black && x<width;x++)if(x>=0){
-            if(open)out[y*width+x]=beyond_color(at_x+x-*origin-far_r,y,under?240:ry,opaque+y*width+x);
+        for(int x=*origin+far_r-at_x,l=*origin+lo-at_x-1;black && x<width;x++,l--)if(x>=0){
+            if(open && s_mirror){const int i=y*width+(l<0?0:l);out[y*width+x]=out[i];opaque[y*width+x]=opaque[i];continue;}
+            if(open)out[y*width+x]=beyond_color(slid?(at_x+x-*origin-far_r+slid)&255:at_x+x-*origin-far_r,y,under?240:s_floor && sy-ry>=-8 && sy-ry<=8?sy:ry,opaque+y*width+x);   /* (.. and a step up or down with it) */
             else{out[y*width+x]=0xFF000000u;opaque[y*width+x]=0;}
         }
         if(dim)for(int x=0;x<width;x++){
             const int wx=at_x+x-*origin;if(wx>=dim_l && wx<dim_r){x+=dim_r-wx-1;continue;}
-            out[y*width+x]=shade(out[y*width+x],wx<dim_l?dim_l-1-wx:wx-dim_r,wx<far_r || open?reach:0,dim);
+            out[y*width+x]=shade(out[y*width+x],wx<dim_l?dim_l-1-wx:wx-dim_r,reach,dim);
         }
+        if(black && still && narrow && !s_walled)beside(out+y*width,opaque+y*width,y,*origin+256,width,camera,actual,span);
     }
     return 1;
 }

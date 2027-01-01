@@ -440,3 +440,52 @@
 {146, 24, 0, 14, 0, 14, 1, 1, 0, 15, 15, 0},
 {146, 24, 15, 28, 0, 14, 2, 0, 0, 14, 15, 0},
 {146, 24, 29, 31, 0, 14, 1, 1, 0, 3, 15, 0},
+/* The castles' boss rooms where only the floor goes on (the machines stand before nothing): each room's own floor, over and over */
+/* Guts Tank (MM2 Wily 3) */
+{40, 15, 0, 31, 12, 14, 15, 0, 12, 16, 3, 0},
+/* MM2's Wily Machine */
+{42, 2, 0, 31, 12, 14, 2, 0, 12, 16, 3, 0},
+/* MM3's Wily Machine */
+{53, 1, 0, 31, 11, 14, 1, 0, 11, 16, 4, 0},
+/* Gamma */
+/* Mothraya (Cossack 1) */
+{55, 18, 0, 31, 11, 12, 18, 0, 11, 16, 2, 0},
+/* Square Machine (Cossack 2) */
+{56, 16, 0, 31, 12, 14, 16, 0, 12, 16, 3, 0},
+/* Cossack Catcher (Cossack 4): the high part of his floor */
+{58, 21, 0, 31, 9, 14, 21, 8, 9, 8, 6, 0},
+/* Metall Daddy (MM4 Wily 1) */
+{59, 20, 0, 31, 12, 14, 20, 0, 12, 16, 3, 0},
+/* Tako Trash (MM4 Wily 2) */
+{60, 21, 0, 31, 9, 14, 21, 13, 9, 3, 6, 0},
+/* MM4's Wily Machine */
+{61, 14, 0, 31, 12, 14, 14, 0, 12, 16, 3, 0},
+/* MM1's Wily Machine */
+{66, 15, 0, 31, 12, 14, 15, 0, 12, 16, 3, 0},
+/* Big Pets (MM5 Wily 1) */
+{72, 27, 0, 31, 12, 14, 27, 0, 12, 16, 3, 0},
+/* Circring Q9 (MM5 Wily 2) */
+{73, 24, 0, 31, 12, 14, 24, 0, 12, 16, 3, 0},
+/* Wily Press (MM5 Wily 3): the floor without its pit */
+{74, 4, 0, 31, 12, 14, 4, 10, 12, 6, 3, 0},
+/* MM5's Wily Machine and capsule */
+{75, 7, 0, 31, 12, 14, 7, 0, 12, 16, 3, 0},
+/* MM6, Mr. X 3 */
+{-11, 17, 0, 31, 12, 14, 17, 0, 12, 16, 3, 0},
+/* MM6, Mr. X 4 */
+{-12, 21, 0, 31, 12, 14, 21, 0, 12, 16, 3, 0},
+/* MM6, Wily 2 */
+{-14, 15, 0, 31, 12, 14, 15, 0, 12, 16, 3, 0},
+/* MM6's Wily Machine */
+{-16, 6, 0, 31, 12, 14, 6, 0, 12, 16, 3, 0},
+/* MM7, Wily 3: six columns of it, not the door's foot in its first */
+{199, 37, 0, 31, 12, 14, 37, 4, 12, 6, 3, 0},
+/* MM7's Wily Machine */
+{200, 15, 0, 31, 12, 14, 15, 0, 12, 16, 3, 0},
+/* MM10's Wily capsule: the Earth and the floor */
+{143, 18, 0, 31, 0, 12, 18, 15, 0, 1, 13, 0},
+{143, 18, 0, 31, 13, 14, 18, 0, 13, 16, 2, 0},
+
+/* MM3's Gamma, as wide as the console's picture: a wall where his shoulders and the hand that waits end, the room's left side mirrored
+ * (w -1; user, 2027-01-01) */
+{54, 2, 0, 31, 0, 14, 2, 0, 0, -1, 15, 0},

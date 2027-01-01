@@ -20,6 +20,7 @@
  * start for the hit whiteout), byte 15 = 1 once saved, | 2 while whited out. Lifts: phase = ent_dir, timer = ent_hp (96-frame
  * reverse count), aux = 1 once set up, hp = part index (8 / 9). Tables are read from the MM4 ROM (A_*). */
 #include "mm6_boss4w.h"
+#include "mm6_edge.h"
 #include "mm6_layer4.h"
 #include "mm6_boss2w.h"
 #include "cyc_ring.h"
@@ -83,11 +84,14 @@ static int probe(int x, int y)
 static void draw_band(int k, int off, int r0, int r1)
 {
     int c0 = (off & 511) >> 3;
-    for (int j = 0; j <= 32; ++j) {
+    mm6_edge_band(r0, r1, off);
+    for (int j = 0; j < 64; ++j) {                          /* (from 32 on: right of the console's picture, mm6_edge.h) */
         int v = (c0 + j) & 63, scr = v < 32 ? 0x10 : 0x11, x16 = (v & 31) >> 1;
         for (int r = r0; r < r1; ++r) {
             uint8_t t[4], pal = 0;
             if (en4_metatile(k, scr, x16, r >> 1, t, &pal) < 0) memset(t, 0, sizeof t);
+            if (j >= 32) mm6_edge_put(j - 32, r, t[(r & 1) * 2 + (v & 1)], pal);
+            if (j > 32) continue;
             b2w_canvas_put(v & 31, r, t[(r & 1) * 2 + (v & 1)]);
             if (!(r & 1) && !(v & 1) && (j < 32 || (c0 & 1))) b2w_canvas_pal((v & 31) >> 1, r >> 1, pal);
         }
@@ -97,6 +101,7 @@ static void ask_layer(int k, int c)
 {
     int o = offset_of(c);
     b2w_canvas_clear(0);
+    mm6_edge_begin(k);
     draw_band(k, o, 0, 8);
     draw_band(k, -o, 8, 18);
     draw_band(k, o, 18, 24);
@@ -382,6 +387,8 @@ static void place_lifts(const Obj *o)
         W(O_XPAGE + s, (uint8_t)(px(o->x) >> 8)); W(O_X + s, (uint8_t)(x >= 0 ? x : 0x80));
         W(O_FLAGS + s, on ? (R(O_FLAGS + s) & ~1) : (R(O_FLAGS + s) | 1));
         W(O_CLASS + s, on ? 0x50 : 0);
+        x = (rd(A_HOME + (unsigned)(int8_t)R(O_HP + s)) + offset_of(o->slot) + 256) & 511;   /* its place on the 512 px strip, past 255: right of the room */
+        mm6_edge_sprite(s, !on && o->phase >= S_SCROLL && x > 255 ? (px(o->x) & ~255) + x : -1, R(O_Y + s));
     }
 }
 static void ai(Obj *o)

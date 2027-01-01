@@ -41,6 +41,7 @@
 #include "mm6_layer4.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
+#include "mm6_edge.h"
 #include "cyc_ring.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -408,13 +409,16 @@ static void palettes(int k)
     }
     b1w_bg_row(k, 1, r1); b1w_bg_row(k, 2, r2);
 }
-static void put_strings(unsigned bank, unsigned addr, int n, int sh)
+static void put_strings(unsigned bank, unsigned addr, int n, int sh, const uint8_t *at)   /* at: the room's attributes */
 {
     for (int i = 0; i < n; ++i) {
         unsigned len = b1w_rd(bank, addr), a = b1w_rd(bank, addr + 1) << 8 | b1w_rd(bank, addr + 2);
         for (unsigned j = 0; j < len; ++j) {
             unsigned t = (a + j) & 0x3FF;
-            if (t < 0x3C0) b2w_canvas_put((int)(t & 31) - sh, (int)(t >> 5), b1w_rd(bank, addr + 3 + j));
+            if (t >= 0x3C0) continue;
+            const int col = (int)(t & 31), row = (int)(t >> 5);
+            b2w_canvas_put(col - sh, row, b1w_rd(bank, addr + 3 + j));
+            mm6_edge_put(col - sh - 32, row, b1w_rd(bank, addr + 3 + j), at[(row >> 2) * 8 + (col >> 2)] >> (2 * ((row >> 1 & 1) * 2 + (col >> 1 & 1))) & 3);
         }
         addr += len + 3;
     }
@@ -443,8 +447,9 @@ void b1w_machine_frame(int k)
                     if (r16 < 15) b2w_canvas_pal(c16, r16, v >> (2 * q) & 3);
                 }
             }
-            put_strings(5, 0x8EA1u, m[R_STR] > 12 ? 12 : m[R_STR], sh);
-            put_strings(7, 0xF348u, m[R_DMG] > 7 ? 7 : m[R_DMG], sh);
+            mm6_edge_begin(k); mm6_edge_band(0, 30, s & 7);
+            put_strings(5, 0x8EA1u, m[R_STR] > 12 ? 12 : m[R_STR], sh, ci + nt + 0x3C0);
+            put_strings(7, 0xF348u, m[R_DMG] > 7 ? 7 : m[R_DMG], sh, ci + nt + 0x3C0);
             b2w_canvas_upload(0);
         }
         m[R_LAYER] = 0;

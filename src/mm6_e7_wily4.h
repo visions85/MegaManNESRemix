@@ -73,7 +73,7 @@ static void w4_draw7(int k, int s)
     const int mine = m[W4_WHO] == W4_MACHINE || m[W4_WHO] == W4_CAPSULE;
     if (R(0x57) != W4_PAGE || !mine) { if (mm6x7_lent()) { if (R(0x57) == W4_PAGE) w4_clear7(k, s); else mm6x7_lend(k, NULL); } return; }
     if (cyc_mod_isolated() || R(0x51) || R(0x0698) || (R(O_TYPE + 0x16) != 0x80 && R(O_TYPE) != 3 && R(O_TYPE) != 4)) return;
-    memset(s_w4px, 0, sizeof s_w4px);
+    memset(s_w4px, 0, sizeof s_w4px); s_w4ex = mm6_edge_picture(k);
     int white = 0, any = 0;
     if (m[W4_WHO] == W4_MACHINE) any = wm_put7(&white); else any = wc_put7(&white);
     if (m[W4_WHO] == W4_CAPSULE && m[W4_RING]) { w4_ring7(); any = 1; }
