@@ -311,10 +311,9 @@ int b2w_part_themed(uint8_t type, uint8_t v)
     if (en_trace()) fprintf(stderr, "[boss2w] part $%02X themed shot $%02X: %d hits (buster %d, best MM2 %d)\n", type, v, t, mm2_hits(bb), mm2_hits(best));
     return d;
 }
-/* bank $0B weapon_boss_collision_check: the boss table entry of an MM2 weapon (difficult, as the
- * other MM2 bosses here), the buster entry per power unit (a full charge 3x as MM6), other
- * games' weapons the buster entry, Plant Barrier / Centaur Flash nothing; 18 frames of
- * invulnerability ($0640) */
+/* bank $0B weapon_boss_collision_check: the boss table entry of an MM2 weapon, the buster entry per power unit (a full charge 3x as MM6), other
+ * games' weapons the buster entry, Plant Barrier / Centaur Flash nothing, all doubled on Normal;
+ * 18 frames of invulnerability ($0640) */
 int b2w_hits(Obj *o, int boss_id)
 {
     uint8_t v = R(O_INBOX + o->slot);
@@ -328,6 +327,7 @@ int b2w_hits(Obj *o, int boss_id)
     else if (w == 0xE && (dmg = mm6_weapons_mm2_damage(-1, boss_id, v)) >= 0) {}
     else dmg = (w == 0x9 || w == 0xC) ? 0 : bb;
     { int td = b2w_themed(boss_id, v); if (td >= 0) dmg = td; }   /* [A] the weakness chart */
+    dmg = mm6_crossover_mm2_boss(dmg);                       /* (the castle is Normal's) */
     if (en_trace()) fprintf(stderr, "[boss2w] boss %d shot $%02X dmg %d hp %d\n", boss_id, v, dmg, o->hp);
     if (!dmg) return 0;
     SOUND(0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;

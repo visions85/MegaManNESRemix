@@ -2214,6 +2214,8 @@ int mm6_crossover_mm2_difficult(void)
 {
     return s_current >= 0 && s_current < 8 && mm6_crossover_mm2_mode() && !mm6_endnes_run() && !mm6_megal_run() && !mm6_hub_rematch();
 }
+/* a hit on one of MM2's bosses: doubled on Normal, whatever the weapon (0B:A929 weapon_difficulty_scale; user, 2026-12-31) */
+int mm6_crossover_mm2_boss(int dmg) { return mm6_crossover_mm2_difficult() ? dmg : 2 * dmg; }
 int mm6_crossover_mm9_modes(void) { return s_modes9; }
 int mm6_crossover_mm9_mode(void) { return s_mode9; }
 int mm6_crossover_set_mm9_mode(int m)

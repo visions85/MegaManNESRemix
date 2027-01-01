@@ -19,8 +19,8 @@ games: you need your own copies.
 - **Proto Man and Bass.** Play the whole game as either of them, once you have bought them in the shop. To play as them from the start, open OPTIONS, turn to the CHEATS page and switch on ALL CHARACTERS. Bass can also buy a double jump there.
 - **Cheats, if you want them.** The CHEATS page in OPTIONS also has INFINITE HEALTH, INFINITE AMMO, INFINITE LIVES and INFINITE SCREWS, on the title screen and in the pause menu.
   Pits and spikes still kill, whatever your health.
-- **Mega Man 2 on Normal or Difficult.** Pick one of its Robot Masters and choose. On Difficult most enemies take twice the hits, as in the
-  original. A gold cup beside each shows what you have completed.
+- **Mega Man 2 on Normal or Difficult.** Pick one of its Robot Masters and choose. On Difficult most enemies and all bosses take twice the
+  hits, as in the original. A gold cup beside each shows what you have completed.
 - **The shop.** The screws you collect buy tanks, helpers and upgrades, as in Mega Man 9.
 - **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
 - **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.
