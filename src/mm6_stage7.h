@@ -1015,6 +1015,20 @@ static void turn7(int s, int page, uint8_t out[16])
     for (int i = 0; i < 16; ++i)
         for (int q = 0; q < s_turn7.rows; ++q) if (out[i] == (s_turn7.c[q][0] & 0x3F)) { out[i] = s_turn7.c[q][f] & 0x3F; break; }
 }
+static int moving7(int s, int page)                      /* the rows of a page that move (mm6x9_moving) */
+{
+    int rows = 0;
+    for (int n = 0; n < NCYC7; ++n) {
+        const Rm7Cycle *c = &s_cyc7[n];
+        if (k_cycle7[n].i7 != s - MM7 || !c->rows) continue;
+        for (int i = 0; i < 16; ++i) {
+            const int src = s_src[s][page][i];
+            const uint8_t own = src == 0xFF ? 0 : s_own7c[s - MM7][src >> 4][src & 15];
+            for (int q = 0; q < c->rows; ++q) if (own && own == c->c[q][0]) rows |= 1 << (i >> 2);
+        }
+    }
+    return rows;
+}
 static void colours7(int s, int page, uint8_t out[16])
 {
     turn7(s, page, out);

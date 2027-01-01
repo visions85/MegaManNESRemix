@@ -1249,6 +1249,12 @@ static void qa_equip(void)
             mm6_weapons_equip(is_shared(qk) ? 0xA0 + qk - 33 : val_of(qk), 1);   /* VIRT5 (below) */
     }
 }
+/* mm6_wname.c, in the NMI: the name's letters have left the tiles of the weapon in use */
+void mm6_weapons_retile(void)
+{
+    const int k = s_on ? sel() : 0;
+    if (k && src_of(k) && R(0x07F8) == R(0x07F9) && !buster_tiles()) poke_tiles(k);
+}
 static int on_frame(uint16_t addr)
 {
     (void)addr;

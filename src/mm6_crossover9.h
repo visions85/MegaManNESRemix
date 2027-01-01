@@ -18,6 +18,8 @@ void mm6_crossover_forget_wii(int game);   /* before another folder is named (mm
 const uint8_t *mm6x7_tile(int k, int x, int tile);   /* [MM7] the 16 bytes BG tile slot `tile` has now about stage x of crossover stage k; NULL: not one of MM7's */
 int mm6x7_beyond(int k, int x, int y, uint8_t *tile, uint8_t *pal);   /* [MM7] 1: the cell at stage x, y is in none of the pages the map has at the moment; what it shows */
 int mm6x7_colours(int k, int page, uint8_t out[16]);   /* [MM7] a page's own 16 colours; the rows it uses, -1 not one of MM7's */
+int mm6x9_colours(int k, int page, uint8_t out[16]);   /* the same for any stage of MM9, MM10 and MM7 */
+int mm6x9_moving(int k, int page);                     /* the rows of them that move by themselves */
 int mm6_e7_glow(int s, int n, int page, unsigned t);   /* [MM7] (mm6_e7.h) the step of palette cycle n of the stage there, -1 it rests, -2 by the clock */
 int mm6_e7_step(int s, int who, unsigned t);          /* [MM7] (mm6_e7.h) which step a cell's own picture (mm6_stage7.h: E7_CELLS) shows now */
 int mm6_e7_liquid(int s);                  /* [MM7] (mm6_e7.h) the screen y of the liquid that rises and falls, 192 at rest */

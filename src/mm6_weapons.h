@@ -210,6 +210,7 @@ typedef struct { uint8_t from, to, view;                 /* this side's columns,
 int mm6_weapons_menu_strip(Mm6MenuStrip *m);              /* 0 (and m as it was): not open */
 void mm6_weapons_menu_label(const Mm6MenuStrip *m, int c, int prev, Mm6Letter t[8]);   /* over column c; prev: the column before it shows too */
 int mm6_weapons_menu_open(void);          /* the pause menu is open */
+void mm6_weapons_retile(void);              /* its tiles now: the letters of its name are out of them (mm6_wname.c) */
 int mm6_weapons_menu_scene(void);         /* ... and gone for the screen where Rush joins him */
 int mm6_weapons_menu_slid(int y);         /* the menu, on its way out there: px to the left on line y (0: at its place, 256: gone) */
 /* co-op: each player has his own weapon (mm6_coop.c, mm6_host.c, mm6_hud.c) */

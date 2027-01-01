@@ -1929,13 +1929,27 @@ static void page_colours(int s, int page, uint8_t out[16])
 }
 /* [MM7] the colours of a page of crossover stage k; which of its four rows it uses, -1: not one of MM7's. A wide picture shows the pages beside the camera's in
  * their own (mm6_world.c): a boss's room behind the door has others than the corridor */
-int mm6x7_colours(int k, int page, uint8_t out[16])
+int mm6x9_colours(int k, int page, uint8_t out[16])
 {
     const int s = mm6x_x9_stage(k);
-    if (s < MM7 || !s_have[s] || R(0x51) || page < 0 || page >= s_lay[s].pages) return -1;
+    if (s < 0 || !s_have[s] || R(0x51) || page < 0 || page >= s_lay[s].pages) return -1;
     page_colours(s, page, out);
     return s_own[s][page] & 15;
 }
+/* ...and which of the four rows move by themselves (lava, water): the console has them a picture later than mm6x9_colours says */
+int mm6x9_moving(int k, int page)
+{
+    const int s = mm6x_x9_stage(k);
+    int rows = 0;
+    if (s < 0 || !s_have[s] || page < 0 || page >= s_lay[s].pages) return 0;
+    if (s >= MM7) return moving7(s, page);
+    for (int n = 0; n < NCYCLE; ++n) {
+        if (k_cycle[n].stage != cycle_stage(s) || !s_cycle[n].ok) continue;
+        for (int i = 0; i < 16; ++i) if (in_cycle(n, s_src[s][page][i])) rows |= 1 << (i >> 2);
+    }
+    return rows;
+}
+int mm6x7_colours(int k, int page, uint8_t out[16]) { return mm6x_x9_stage(k) < MM7 ? -1 : mm6x9_colours(k, page, out); }
 /* the clocks are the only state here the NES does not have */
 static int ss_get(uint8_t *out, int cap)
 {

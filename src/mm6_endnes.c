@@ -333,6 +333,7 @@ void mm6_endnes_stage_begin(void)
     W_(0x51, IS_OWN(s) ? s & 15 : 0);                      /* (from the select: 0) */
     W_(0x0684, is_arena(S.at) ? IS_OWN(s) ? k_mm6_corr[s & 7] : mm6_crossover_boss_corridor(s) : at_gate() ? seg(S.at)->last : seg(S.at)->first);
     W_(0x0685, 0); W_(0x0686, 0);
+    if (IS_OWN(s) && (s & 15) < 8) mm6_crossover_own_sets(s & 7, R(0x0684));
     W_(0x71, 1);                                           /* the camera may go right, as on a room's first page. MM6 sets this at a room's first and last page
                                                             * only (39:8264): a piece that begins between them had the last stage's, or 0 (from the select), and
                                                             * the camera stood still */
@@ -386,6 +387,9 @@ void mm6_endnes_frame(void)
     if (S.land && R(0x03A0) == 0x03) {                   /* READY cut to its last frame, the beam just above the place (as mm6_hub.c) */
         const unsigned c = (unsigned)R(0x0413) << 8 | R(0x042A);
         if (S.hp & 0x80) W_(0x03E5, S.hp & 0x7F);
+        if (stage_of(S.at) == OWN + 4 && R(0x0684) >= 16 && R(0x0684) <= 18 && R(0x0365) == 0x20) {
+            W_(0x0365, 0x27); W_(0x0366, 0x17); W_(0x0367, 0x07); W_(0x46, 1);   /* Yamato Man's brown mesh: the second of two colour sets there ($0686 has room for one) */
+        }
         if (c == 0x8DFD && R(0x05B1) > 1) W_(0x05B1, 1);
         if (ar) return;                                  /* (the corridor: MM6's own landing) */
         int lx = at_gate() ? g->gx : g->sx, ly = at_gate() ? g->gy : g->sy;
