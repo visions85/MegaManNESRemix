@@ -3225,7 +3225,8 @@ All times below are the reports' (`20270101-…`).
 - **The select song in Bass's shop** (`190815`): MM9's went on under his own (`mm6_music_shop`).
 - **Choppy MM7 intros in widescreen** (`160018`): each dot beside the picture looked three sheets up by name, 89 ms a frame, on the select page too after one of MM7's stages (`mm6_intro7_ready`, `mm6_intro9_beside7`).
 - **Wish: MM10's weapon-get screen, and a choice which one comes** (`102235`): `wget/WGET_MM10.md`, `wget/WGET.md` ("The option"). OPTIONS, GAMEPLAY, WEAPON GET. Online it stays random and without MM10's.
-- Checked on Linux, headless, against main before it: the recordings or a fresh start for every report; burnt trees walked past both ways; the shadow at a wall for 700 frames; Junk Man in his stage, in Wily 4 and in the rematch room;
+- Checked on Linux, headless, against main before it: the recordings or a fresh start for every report; burnt trees walked past both ways, in 4:3 and 16:9; the shadow at a wall for 700 frames; Junk Man in his stage, in Wily 4 and in the rematch room;
   the shop opened and closed from three select pages; every room whose front tiles changed. stock_regress 168/168 the same, crossover_regress 258/258 (6333 pictures).
-- Not tried: a real window, Windows, Mac, Android, two copies online; the Square Machine's lifts, and winning it with two players; Bass upside down on a ladder, with Treble, or with two players; burnt trees in widescreen; Junk Man in Endless.
-- Not merged, not released.
+- Not tried: a real window, Windows, Mac, Android, two copies online; the Square Machine's lifts, and winning it with two players; Bass upside down on a ladder, with Treble, or with two players; Junk Man in Endless.
+- The recording of `185250` starts with him in the hole, so he is crushed there in a build that has the wall: start on page 18 and slide at the ledge.
+- Merged into main 2027-01-01 (user: "Merge and push") after the rest of issue 140; the merged build against that main: stock_regress 168/168 and crossover_regress 258/258 the same.
