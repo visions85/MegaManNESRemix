@@ -415,6 +415,8 @@ static int ends(int far_r){
  * And with c1 -2 about tiles, which MM6 changes along its own stages: {k, page, -1, -2, sp, s1, s2, s3, a1, a2, a3, t}: page sp has the
  * stage's first tiles with MM6's tile sets s1, s2 and s3 (0: none) loaded over them, whatever the boss's room has; for t > 0 then a1, a2
  * and a3 in turn, t frames each (the top of Centaur Man's sea).
+ * In another game's stage it is {k, page, -1, -2, sp, 0, ...}: page sp has the tiles that stage starts with (the Yellow Devil's are drawn over
+ * the grass outside).
  * And with c1 -3, for MM5, MM7, MM9 and MM10, whose pages have their own colours: {k, page, -1, -3, sp, 0, ...}: page sp has the boss's room's instead,
  * whatever they are now (Cloud Man's evening sky goes dark with his storm). */
 enum { EMPTY=255,DARK=254,BEYOND=32 };
@@ -430,7 +432,8 @@ static void art_set(uint8_t *to,int set){                       /* 37:8000 + 4 n
     for(int i=0;i<(n?n:256)*16;i++){const int a=kb*0x1000+from*16+i;to[(d*16+i)&0xFFF]=(uint8_t)prg((unsigned)a>>13,0x8000|(a&0x1FFF));}
 }
 static void art_line(const Beyond *b){
-    if(s_arts==(int)(sizeof s_art/sizeof *s_art) || stage_key()>=0)return;
+    if(s_arts==(int)(sizeof s_art/sizeof *s_art))return;
+    if(stage_key()>=0){uint8_t colors[16];s_art[s_arts].page=b->r0;s_art[s_arts].t=0;if(mm6_crossover_stage_art(s_art[s_arts].tiles[0],colors)>=0)s_arts++;return;}
     const int more[3]={b->r1,b->sp,b->sc},moves[3]={b->sr,b->w,b->h};
     s_art[s_arts].page=b->r0;s_art[s_arts].t=b->ph;
     for(int m=0;m<(b->ph?3:1);m++){
