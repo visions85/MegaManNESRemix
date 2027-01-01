@@ -119,7 +119,7 @@ static int doc_busy(void)
     }
     return 0;
 }
-static int player_ok(void) { return R(O_TYPE) && (int8_t)R(O_HP) > 0; }
+static int player_ok(void) { return R(O_TYPE) && !(R(O_HP) & 0x80); }
 
 /* co-op with ROOM EXITS on BOTH: the shutter waits for the two of them, as MM6's own */
 static int both_here(int p)

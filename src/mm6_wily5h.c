@@ -207,7 +207,7 @@ static void draw5(int type, int sub, int flags, int wx, int y)
 static int player_free(void)
 {
     int hp = R(0x03E5);
-    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && hp && !(hp & 0x80);
+    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && !(hp & 0x80);
 }
 static int touch(int wx, int y, int shape)        /* F:$EF87 */
 {

@@ -2565,7 +2565,7 @@ int mm6_weapons_foe_energy(int k)
     if (k >= 1 && k <= WPN_COUNT) return wpn_energy(k);
     if (k) return -1;
     int v = R(0x0699);                                          /* MM6's own: the buster gates on Mega Man's hp (MM1) */
-    if (!v) return R(0x03E5) && !(R(0x03E5) & 0x80) ? R(0x03E5) : -1;
+    if (!v) return R(0x03E5) & 0x80 ? -1 : R(0x03E5);
     uint8_t e = v <= 9 ? R(0x0688 + v) : 0xFF;
     return e >= 0x80 ? -1 : e;
 }

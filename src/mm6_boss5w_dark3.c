@@ -73,7 +73,7 @@ static int body_alive(void)
 static int player_parked(void) { return R(O_BANK) == IDLE_BANK && R(O_CONT_HI) == IDLE_HI && R(O_CONT_LO) == IDLE_LO; }
 static void park(Obj *h)
 {
-    if (mm6_coop_ready() || player_parked() || (int8_t)R(O_HP) <= 0) return;
+    if (mm6_coop_ready() || player_parked() || (int8_t)R(O_HP) < 0) return;
     h->vx = (int16_t)(R(O_CONT_HI) << 8 | R(O_CONT_LO));
     h->vy = (int16_t)(R(O_BANK) << 8);
     W(O_BANK, IDLE_BANK); W(O_CONT_HI, IDLE_HI); W(O_CONT_LO, IDLE_LO);
@@ -124,7 +124,7 @@ static void stopper(Obj *h)
 {
     h->cls = 0; h->hidden = 1;
     W(O_INBOX + h->slot, 0);
-    if (!body_alive() || (int8_t)R(O_HP) <= 0) { stop_end(h, 1); return; }
+    if (!body_alive() || (int8_t)R(O_HP) < 0) { stop_end(h, 1); return; }
     if (!h->aux && h->phase == R_STOP && h->vx == 0 && h->vy == 0 && !player_parked()) park(h);   /* (not while he is let go to be hit: parked again, he stayed so for ever, issue 128) */
     if (h->aux) {                                                      /* let go last frame to be hit */
         int hurt = (int8_t)R(O_HP) < h->aux - 1;
@@ -192,7 +192,7 @@ static void bubble(Obj *o)                                            /* $95 09:
     /* [G1] MM5's DFC3 deletes it at the frame's end, after the body's $A2B5 "while a $95 exists" ran;
      * MM6 runs this slot first: kept (hidden, no contact) one more frame */
     if (d5b_offscreen(o)) { o->aux = 1; o->hidden = 1; W(O_INBOX + o->slot, 0); return; }
-    if ((int8_t)R(O_HP) > 0 && d5b_touches(o, 0x06)) paralyse(o);
+    if ((int8_t)R(O_HP) >= 0 && d5b_touches(o, 0x06)) paralyse(o);
 }
 static void fire_shot(Obj *o)                                         /* $A1C7 */
 {

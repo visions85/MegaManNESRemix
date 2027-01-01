@@ -548,7 +548,7 @@ int mm6x_mm3_room_of(int k, int page)
 void mm6_beam_keep(void)
 {
     const int hp = cyc_mod_peek(0x03E5);
-    if (cyc_mod_peek(0x03A0) != 0x04 || cyc_mod_peek(0x0441) != 0x38 || cyc_mod_peek(0x0413) == 0x92 || cyc_mod_peek(0xF0) || !hp || (hp & 0x80)) return;
+    if (cyc_mod_peek(0x03A0) != 0x04 || cyc_mod_peek(0x0441) != 0x38 || cyc_mod_peek(0x0413) == 0x92 || cyc_mod_peek(0xF0) || (hp & 0x80)) return;
     const int air = cyc_mod_peek(0x05C8) != 0 || cyc_mod_peek(0x05B1) != 0 || cyc_mod_peek(0x94) > 2;
     static const uint16_t still[] = {0x060D, 0x0624, 0x05DF, 0x05F6, 0x05B1, 0x05C8};
     for (int i = 0; i < 6; ++i) cyc_mod_poke(still[i], 0);

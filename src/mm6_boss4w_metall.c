@@ -178,7 +178,7 @@ static int player_grounded(void)                                 /* (as mm6_boss
 }
 static void freeze_player(Obj *h)
 {
-    if (mm6_coop_ready() || player_frozen() || (int8_t)R(O_HP) <= 0) return;
+    if (mm6_coop_ready() || player_frozen() || (int8_t)R(O_HP) < 0) return;
     h->vx = (int16_t)(R(O_CONT_HI) << 8 | R(O_CONT_LO));
     h->vy = (int16_t)(R(O_BANK) << 8);
     W(O_BANK, IDLE_BANK); W(O_CONT_HI, IDLE_HI); W(O_CONT_LO, IDLE_LO);
@@ -210,7 +210,7 @@ static void quake_helper(Obj *h)
 {
     h->cls = 0; h->hidden = 1;
     W(O_INBOX + h->slot, 0);
-    if ((int8_t)R(O_HP) <= 0 || en_slot_kind(8) != BOSS || R(O_PHASE + 8) >= B4W_PH_DEATH) { release_player(h); h->fate = 2; return; }
+    if ((int8_t)R(O_HP) < 0 || en_slot_kind(8) != BOSS || R(O_PHASE + 8) >= B4W_PH_DEATH) { release_player(h); h->fate = 2; return; }
     if (!(h->phase & 1)) { h->phase |= 1; h->aux = 0; freeze_player(h); }   /* first frame */
     if (h->aux) {                                                   /* let go last frame to be hit */
         int hurt = (int8_t)R(O_HP) < h->aux - 1;

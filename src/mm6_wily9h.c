@@ -112,7 +112,7 @@ void mm6_wily9h_intro(void)
     if (!ok) fprintf(stderr, "[wily9h] the Robot Master's intro object failed\n");
 }
 /* everyone who lives has his picture ($03B7 bit 6; the beam's end has none) */
-int mm6_wily9h_seen(void) { int n = 1; MM6_EACH_PLAYER if (R(0x03E5) & 0x7F) n &= R(0x03B7) >> 6; return n & 1; }
+int mm6_wily9h_seen(void) { int n = 1; MM6_EACH_PLAYER if (!(R(0x03E5) & 0x80)) n &= R(0x03B7) >> 6; return n & 1; }
 /* MM6's large life $39 where he was beaten: its slot, -1 none free */
 int mm6_wily9h_drop_life(int page, int x, int y)
 {
@@ -132,10 +132,10 @@ int mm6_wily9h_drop_life(int page, int x, int y)
     return s;
 }
 static int drop_life(void) { return mm6_wily9h_drop_life(S.bpage, S.bx, S.by); }
-static int player_free(void)
+static int player_free(void)                             /* (energy 0 is his last bar: MM6 kills him below it) */
 {
     const int hp = R(0x03E5);
-    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && hp && !(hp & 0x80);
+    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && !(hp & 0x80);
 }
 static int grounded(void) { return R(0x94) <= 2 && R(0x05C8) == 0 && R(0x05B1) == 0; }
 static void rematch(void)

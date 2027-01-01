@@ -505,7 +505,7 @@ void mm6_hub_stage_begin(void)
 static int player_free(void)
 {
     int hp = R(0x03E5);
-    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && hp && !(hp & 0x80);
+    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && !(hp & 0x80);
 }
 /* MM6's teleport out where he stands (38:923A; mm6_wily3h.c's beam_out), then CD84 */
 static void beam_out(int s)

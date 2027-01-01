@@ -185,7 +185,7 @@ static void shots(Obj *o, uint8_t *m)                     /* 1D:$AF66 -> $B039 *
 }
 static void crush(uint8_t *m)
 {
-    if ((m[M_FL] & 0x80) || R(0x95) || (int8_t)R(O_HP) <= 0 || R(O_TYPE) != 0x04 || !scroll(m)) return;
+    if ((m[M_FL] & 0x80) || R(0x95) || (int8_t)R(O_HP) < 0 || R(O_TYPE) != 0x04 || !scroll(m)) return;
     int x, y; en_player_pos(&x, &y);
     int r = probe(x, (y & 0xFF) - 5);
     if (r < 0 || ((y & 0xFF) - 5) >= 192) return;

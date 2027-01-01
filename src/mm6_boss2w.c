@@ -197,7 +197,7 @@ int b2w_fill_bar(Obj *o)
  * a restart, the teleport) drops it unrestored; his hp gone hands him back to his own code. */
 static struct { uint8_t on, parked, ttl, bank, hi, lo, stage; } s_lock;
 enum { LOCK_LEN = 7, LOCK_TTL = 2 };   /* (MM6 skips the object loop while he beams in: only a mask is dropped there) */
-static int lock_alive(void) { int hp = R(O_HP); return R(O_TYPE) && hp && !(hp & 0x80); }
+static int lock_alive(void) { int hp = R(O_HP); return R(O_TYPE) && !(hp & 0x80); }
 static int lock_still_parked(void) { return R(O_BANK) == 0x39 && R(O_CONT_HI) == 0x80 && R(O_CONT_LO) == 0x03; }
 static void lock_end(int restore)
 {

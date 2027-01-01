@@ -59,7 +59,7 @@ void d3_flash(Obj *o, int touched)
     }
     if (m[D3_SR_AID] == 0x06) {                       /* time stop: the pose loops once */
         if (!d3_anim_looped()) return;
-        if ((int8_t)R(O_HP) > 0) d3_freeze(1);        /* flash_copy_explosion_oam: stars, player state $07 */
+        if ((int8_t)R(O_HP) >= 0) d3_freeze(1);        /* flash_copy_explosion_oam: stars, player state $07 */
         d3_anim(0x02);
         d3_face_player(o); d3_hflip(o);
         return;

@@ -96,7 +96,7 @@ static int jump_speed(const Obj *o)
  * (direction $99, jump press $9A); a charge ($9E) is dropped (no charged shot
  * on the "release"). release = the first free frame: buttons still held from
  * the stun are not new presses. */
-static int player_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
+static int player_alive(void) { return R(O_TYPE) && !(R(O_HP) & 0x80); }
 static void stun_input(int release)
 {
     if (mm6_coop_stun(release)) return;

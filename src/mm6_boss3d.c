@@ -193,7 +193,7 @@ void d3_freeze(int on)
     uint8_t *sr = d3_sr();
     if (on) {
         if (!sr[D3_SR_STARS]) { sr[D3_SR_STARS] = 1; sr[D3_SR_STAR_T] = 30; sr[D3_SR_STAR_N] = 0; }
-        if (mm6_coop_ready() || parked() || (int8_t)R(O_HP) <= 0 || !R(O_TYPE)) return;
+        if (mm6_coop_ready() || parked() || (int8_t)R(O_HP) < 0 || !R(O_TYPE)) return;
         sr[D3_SR_PARK_B] = R(O_BANK); sr[D3_SR_PARK_H] = R(O_CONT_HI); sr[D3_SR_PARK_L] = R(O_CONT_LO);
         W(O_BANK, 0x39); W(O_CONT_HI, 0x80); W(O_CONT_LO, 0x03);
         if (en_trace()) fprintf(stderr, "[boss3d] time stop: player parked\n");
@@ -425,7 +425,7 @@ void mm6_boss3d_frame(int k)
         d3_freeze(0); sr[D3_SR_ST] = 0; sr[D3_SR_WIND] = 0;
     }
     mm6_boss3d_door_frame(k);                                     /* MM3's shutters (mm6_boss3d_door.c) */
-    if (sr[D3_SR_ST] <= 2 && sr[D3_SR_WIND] && R(O_TYPE) && (int8_t)R(O_HP) > 0) {   /* Air: the prelude's platform push ($36-$38) */
+    if (sr[D3_SR_ST] <= 2 && sr[D3_SR_WIND] && R(O_TYPE) && (int8_t)R(O_HP) >= 0) {   /* Air: the prelude's platform push ($36-$38) */
         int d = sr[D3_SR_WSPD] << 4;
         MM6_EACH_PLAYER en_push_player(k, sr[D3_SR_WIND] & 1 ? d : -d);
     }

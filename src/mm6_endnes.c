@@ -341,7 +341,7 @@ void mm6_endnes_stage_begin(void)
        IS_OWN(s) ? "$" : "", IS_OWN(s) ? s & 15 : s, R(0x0684), (unsigned)S.count, S.level, S.bosses, S.segs);
 }
 
-static int player_alive(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x04 && hp && !(hp & 0x80); }
+static int player_alive(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x04 && !(hp & 0x80); }
 static void enter_room(int page)
 {
     const uint16_t room = (uint16_t)(S.at << 8 | page);

@@ -157,7 +157,7 @@ static void won(void)
     if (S.won == 2) b4w_lock_input(1);
     if (S.down && --S.down) return;
     if (S.won == 1) {
-        if (R(0x03E5) & 0x80 || !R(0x03E5)) return;      /* (he died with it) */
+        if (R(0x03E5) & 0x80) return;      /* (he died with it) */
         S.won = 2; S.down = JINGLE; SOUND(0x13); W_(0x0642, 0);
     } else if (S.won == 2 && R(0x94) != 7) {             /* (standing first) */
         S.won = 3; b4w_lock_input(0); mm6_wily7_beam_out();

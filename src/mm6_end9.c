@@ -367,7 +367,7 @@ void mm6_end9_stage_begin(void)
     S.live = 1; S.warp = 0; S.land = 1; S.frames = 0; ++S.stages; S.fight = F_NONE; S.body = 0;
     TR("stage %d loads (count %u, level %u, boss %u/8, segment %u/5)\n", e, S.count, S.level, S.bosses, S.segs);
 }
-static int player_free(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x04 && R(0x04B4) == 0 && hp && !(hp & 0x80); }
+static int player_free(void) { const int hp = R(0x03E5); return R(0x03A0) == 0x04 && R(0x04B4) == 0 && !(hp & 0x80); }
 static int touch(void)                                   /* this player at the teleporter: 1 */
 {
     const int e = here();

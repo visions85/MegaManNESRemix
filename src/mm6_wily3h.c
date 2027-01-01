@@ -139,7 +139,7 @@ static int page_live(int page)
 static int player_free(void)
 {
     int hp = R(0x03E5);
-    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && hp && !(hp & 0x80);
+    return R(0x03A0) == 0x04 && R(0x0441) == 0x38 && R(0x04B4) == 0 && !(hp & 0x80);
 }
 /* teleporter_collision: check_player_collision (hitbox $0B: fixed $FB5B widths / $FB3B heights) and
  * |dx| < 2. MM3's standing y is the floor top - 20, MM6's - 12. */

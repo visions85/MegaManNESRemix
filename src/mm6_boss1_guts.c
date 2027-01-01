@@ -67,7 +67,7 @@ static void quake_start(const Obj *o)
     if (s < 0) return;
     W(O_PHASE + s, P1_HELPER); W(O_TIMER + s, 0x20);
 }
-static int player_alive(void) { return R(O_TYPE) && R(O_HP) && !(R(O_HP) & 0x80); }
+static int player_alive(void) { return R(O_TYPE) && !(R(O_HP) & 0x80); }
 /* player_death_sequence 7:C219: boss_fight_controller runs only while $2F is 0, so the Robot Masters have no turn from the first of its $C0
  * frames on. They stop where they are, Guts Man in the middle of a leap too, and the shots fly on (seen in fceux; issue 129: he went on
  * hopping, faster, as the quake he waits for was over at once). With two players: when both are gone. */

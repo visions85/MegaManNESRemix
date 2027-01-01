@@ -435,6 +435,14 @@ static int on_cam_end(uint16_t a)
         else if (d >= 0xF4 && d < 0x110) x = CAM_X + 0xF4;
         if (x >= 0) { W(O_XPAGE, x >> 8); W(O_X, x); }
     }
+    /* With the camera at rest on a page he can only be on that page. A step past the picture's edge that is longer than those $10 / $0C px went
+     * round the low byte: 8F2A put him at $F4 of the page before, where he walked about unseen, every way shut (F9 report
+     * 20270101-040040-1ea5a8, MM10's Wily 1; what made the step is not known). Back to the edge he went over. */
+    else if (!R(O_YPAGE) && mm6_crossover_current() >= 0 && !R(0x56) && !R(0x71) && R(O_TYPE) == 4 && R(O_XPAGE) != R(0x57)) {
+        const int left = pl_x() < CAM_X;
+        fprintf(stderr, "[crossover] off the picture at %04X, camera %04X: put back\n", pl_x(), CAM_X);
+        W(O_XPAGE, R(0x57)); W(O_X, left ? R(0xA8) : 0xF4); W(0x9F, R(O_X));
+    }
     return 0;
 }
 /* ---- the ways out to the sides (3E:D441 doors, 3E:D64F, 3E:D6AF) -----------------------------

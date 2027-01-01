@@ -2981,3 +2981,15 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Measured against MM6's shooting pose at the same frame, whose body is the same: every outline dot fits at no shift, standing, running both ways and in the air; on a ladder by eye too (its black rungs are counted with him). Seen as well: Gravity Man's reversed gravity, widescreen.
 - **Left as it is:** without his helmet, and as Bass, a throw in the air (not a buster shot) is one dot lower than the jump. That is so in MM9's and MM10's own sets (frame 13), where all of his pictures are from. Proto Man's are his sheet's and were not touched.
 - Only pictures changed: F7 states of the build before load. Not tried: two players (the same drawing).
+
+## Two F9 reports of Wily stages: the last bar of energy, and off the picture (2026-12-31, branch `crossover/f9-wily`)
+- **`20270101-043052-0187f4`, MM9 Wily 4: stuck after the rematch with Concrete Man.** Energy 0 is his last bar: MM6 kills him when it goes below that (38:8EE5, `BPL`). Our code asked for more than 0 in some 30 places, so on the last bar a won rematch did not count and nothing came after it.
+  The same slip shut teleporters (MM2, MM3, MM4, MM5, MM7, MM9, MM10 castles, rematch room, Endless), MM3's shutters and the beam out after a win, and switched off much of MM7's, MM9's and MM10's stages (`pl_alive`: lifts, currents, belts of their own, holds and quakes).
+  All say `!(energy & 0x80)` now. **Never test the player's energy for 0.** `mm6_coop_warp` takes the last bar along; before, it filled him up.
+  - Checked: the report's own frozen game goes on: the win counts, back to the teleporters, the next rematch begins, all on the last bar. **The other places have the same change but were not tried on the last bar.**
+  - His other complaint, the quakes and the concrete again and again, is as our notes have MM9's numbers (70 frames' stun on landing, not in the air; 40 presses out of the concrete). In his 4:3 picture the quake's frames are clean. Nothing changed there. Guts Man not looked at.
+- **`20270101-040040-1ea5a8`, MM10 Wily 1: the picture on screen 20, he unseen on screen 19, every way shut.** 38:8F2A keeps him in the picture by the low byte of x alone: one step of more than 16 px over the left edge, and it puts him at `$F4` of the page before, for good.
+  **What made that step is not known.** The recording begins after it. Not reproduced in about 220 random runs on the two screens and over the change between them (at 20's left edge all 76 weapons once, else the Wheel Cutter he held), nor with the menu opened in each frame of the change.
+  - So a guard only, in `on_cam_end` (`mm6_jetski5.c`): camera at rest on a page and he on another: back to the edge he went over. It writes `[crossover] off the picture at ...` to the log; that line is the lead to the cause.
+  - Checked: a step put in by hand over either edge; his frozen game (he comes back inside screen 20's wall, loses a life and starts again at the checkpoint). Silent in 10 wins of MM9 / MM10 stages and 18 of the crossover routes.
+- Not tried: two players, Windows, Mac, Android. F7 states keep loading (code only).
