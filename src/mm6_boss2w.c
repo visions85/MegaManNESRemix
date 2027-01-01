@@ -88,11 +88,12 @@ int mm6_boss2w_build(const uint8_t *mm2, unsigned nkind, unsigned nframe, unsign
             unsigned op = b2w_rd(10, 0x8400u + oid) | b2w_rd(10, 0x8500u + oid) << 8;
             if (s_nspr + n > MAX_SPR) return 0;
             for (unsigned i = 0; i < n; ++i) {
+                if (b2w_rd(10, q + 2 + 2 * i) == 0x8F) continue;   /* MM2's empty sprite tile, MM6's is not (Dragon's chin, Guts-Dozer's fist, Picopico; issue 140) */
                 Mm2Spr *sp = &s_spr[s_nspr++];
                 sp->chr = b2w_rd(10, q + 2 + 2 * i); sp->attr = (uint8_t)(b2w_rd(10, q + 3 + 2 * i) & 0xC3);
                 sp->y = (int8_t)b2w_rd(10, op + 2 + 2 * i); sp->x = (int8_t)b2w_rd(10, op + 3 + 2 * i);
             }
-            fr->n = (uint8_t)n;
+            fr->n = (uint8_t)(s_nspr + s_spr0 - fr->spr);
         }
         int bid = boss_id_of(df->type);
         if (bid >= 0) {                                    /* bank $0B boss_contact_damage_table, weapon_base_damage_table */
@@ -100,7 +101,7 @@ int mm6_boss2w_build(const uint8_t *mm2, unsigned nkind, unsigned nframe, unsign
             kd->buster = b2w_rd(11, 0xA942u + (unsigned)bid);
         } else {                                           /* bank $0F contact_damage_to_player_tbl, weapon_dmg_buster_tbl */
             kd->contact = b2w_rd(15, 0xED5Cu + df->type);
-            kd->buster = b2w_rd(15, 0xF998u + df->type);
+            kd->buster = df->type <= 0x77 ? b2w_rd(15, 0xE998u + df->type) : 0;   /* (it read $F998, a sprite table: Picopico's robots took 1 hit; issue 140) */
         }
         if (df->hw) { kd->hit_w = df->hw; kd->hit_h = df->hh; }
         else {
@@ -209,6 +210,13 @@ static void lock_end(int restore)
     } else if (en_trace()) fprintf(stderr, "[boss2w] input lock dropped (parked %d, restore %d, ttl %d, F3 %02X)\n", s_lock.parked, restore, s_lock.ttl, R(0xF3));
     memset(&s_lock, 0, sizeof s_lock);
 }
+/* Floor under him. Walked through the shutter of Wily 6 he comes out 16 px above the floor of the Alien's room, in his standing loop: parked at
+ * once he hung there until the fight (issue 140). Without a floor the pad is only masked, and his own code lets him fall */
+static int lock_floor(int k)
+{
+    const int x = R(0x046F) << 8 | R(0x0486), y = R(0x04CB) + 13;
+    return en_solid(en_tile(k, x - 6, y)) || en_solid(en_tile(k, x, y)) || en_solid(en_tile(k, x + 6, y));
+}
 void b2w_lock_input(int on)
 {
     int k = mm6_crossover_current();
@@ -223,7 +231,7 @@ void b2w_lock_input(int on)
         return;
     }
     if (!lock_alive()) return;
-    if (R(O_BANK) == 0x38 && R(O_CONT_HI) == 0x80 && R(O_CONT_LO) == 0x55) {   /* his standing loop */
+    if (R(O_BANK) == 0x38 && R(O_CONT_HI) == 0x80 && R(O_CONT_LO) == 0x55 && lock_floor(k) && !R(0x98)) {   /* his standing loop, and his arm is down ($98: it stayed up through the scene, issue 140) */
         s_lock.bank = R(O_BANK); s_lock.hi = R(O_CONT_HI); s_lock.lo = R(O_CONT_LO);
         W(O_BANK, 0x39); W(O_CONT_HI, 0x80); W(O_CONT_LO, 0x03);
         W(O_FLAGS, R(O_FLAGS) & ~1);
@@ -261,6 +269,7 @@ void b2w_lock_register(void)
     nes_mod_register_savestate_hook("mm6.boss2w.lock", lock_ss_get, lock_ss_set);
     nes_mod_register_savestate_validator("mm6.boss2w.lock", lock_ss_valid);
     b2w_machine_register();                                   /* [M2] */
+    b2w_boobeam_register();
 }
 /* [A] The weakness chart's Wily Castle rows (mm6_weak.c k_fort): a themed pick from MM1 / MM3-MM6
  * does the chart's damage, kept above the boss's buster entry and below its best MM2 entry
@@ -311,15 +320,20 @@ int b2w_part_themed(uint8_t type, uint8_t v)
     if (en_trace()) fprintf(stderr, "[boss2w] part $%02X themed shot $%02X: %d hits (buster %d, best MM2 %d)\n", type, v, t, mm2_hits(bb), mm2_hits(best));
     return d;
 }
+static void backdrop(uint8_t c) { W(0x0360, c); W(0x0370, c); W(0x46, 1); }
 /* bank $0B weapon_boss_collision_check: the boss table entry of an MM2 weapon, the buster entry per power unit (a full charge 3x as MM6), other
  * games' weapons the buster entry, Plant Barrier / Centaur Flash nothing, all doubled on Normal;
- * 18 frames of invulnerability ($0640) */
+ * no second hit for 1 or 18 frames ($0640) */
 int b2w_hits(Obj *o, int boss_id)
 {
     uint8_t v = R(O_INBOX + o->slot);
     W(O_INBOX + o->slot, 0);
     uint8_t t = R(0x0640);
-    if (t) { W(0x0640, t - 1); o->flash = (t & 2) != 0; return 0; }
+    if (t) {
+        W(0x0640, t - 1); o->flash = (t & 2) != 0;
+        if (t == 1) backdrop(0x0F);
+        return 0;
+    }
     if (!v || v == 0x20 || v == 0x30 || v == 0x40 || (o->cls >> 4) == 6 || o->cls == CLS_DEFLECT) return 0;
     int w = v >> 4, bb = b2w_rd(11, 0xA942u + (unsigned)boss_id), dmg;
     if (v == 0x14) dmg = 2 * bb;
@@ -330,9 +344,13 @@ int b2w_hits(Obj *o, int boss_id)
     dmg = mm6_crossover_mm2_boss(dmg);                       /* (the castle is Normal's) */
     if (en_trace()) fprintf(stderr, "[boss2w] boss %d shot $%02X dmg %d hp %d\n", boss_id, v, dmg, o->hp);
     if (!dmg) return 0;
-    SOUND(0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;
+    /* MM2 has no time in which the castle's bosses take no second hit: the shot is used up, and that is all. The backdrop is white for a
+     * frame (palette_sprite $30). Weapons of other games may stay in him, so those keep the 18 frames of the Robot Masters. (issue 140) */
+    const int k = mm6_weapons_selected(), once = (w == 1 && v != 0x14) || (w == 0xE && k >= 1 && k <= 8);
+    SOUND(0x35); W(0x0640, once ? 1 : 18); W(0x063F, 2); o->flash = !once;
     o->hp -= dmg;
     if (o->hp < 0) { o->hp = -1; return 2; }
+    if (once) backdrop(0x30);
     return 1;
 }
 /* MM6's boss room ending (3F:F95A, the scroll object's coroutine): it waits for slot 8 to be
@@ -350,6 +368,13 @@ void b2w_land_teleport(void)
     W(O_CONT_LO, 0x3A);
     if (en_trace()) fprintf(stderr, "[boss2w] teleport out off the terrain at y %d\n", R(O_Y));
 }
+/* every frame from the kill on: MM2's boss_fight_frame clears the pad, and picopico_palette_flash makes the backdrop white for one frame in
+ * eight, with sound $2B (Dragon, Picopico, Guts-Dozer, Boobeam Trap; issue 140) */
+void b2w_defeat_frame(void)
+{
+    b2w_lock_input(1);
+    if (!(R(0xF3) & 7)) { backdrop(0x30); mm6_music_mm2(0x2B); } else backdrop(0x0F);
+}
 void b2w_end_fight(Obj *o)
 {
     W(O_CONT_HI + SCROLL_SLOT, 0xF9); W(O_CONT_LO + SCROLL_SLOT, 0x5A);
@@ -357,15 +382,8 @@ void b2w_end_fight(Obj *o)
     o->fate = 2;
     if (en_trace()) fprintf(stderr, "[boss2w] fight over: MM6's ending from 3F:F95A\n");
 }
-/* MM2 calc_velocity_toward_player: speed along the line to the target */
-void b2w_aim(int fx, int fy, int tx, int ty, int speed, int *vx, int *vy)
-{
-    int dx = tx - fx, dy = ty - fy;
-    int ax = abs(dx), ay = abs(dy);
-    int d = ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8;     /* |v| ~ max + 3/8 min */
-    if (!d) { *vx = 0; *vy = 0; return; }
-    *vx = dx * speed / d; *vy = dy * speed / d;
-}
+/* MM2 calc_velocity_toward_player (en2_aim) */
+void b2w_aim(int fx, int fy, int tx, int ty, int speed, int *vx, int *vy) { en2_aim(tx - fx, ty - fy, speed, vx, vy); }
 /* [B2] the player's y as MM2's enemies see it: MM2 moves the player before its boss and entity
  * AI (main_game_loop), MM6 after its objects. In the air MM6 moves him this frame by his y speed
  * ($05C8.$05B1, + = down) plus gravity $40 (checked on MM6's own jumps); standing (speed 0) he
@@ -425,9 +443,19 @@ void b2w_layer(int k, int y, int x)
     mm6x4_layer(k, &l);
 }
 
+/* After the fight MM6 waits $F0 frames for the jingle (3F:F971, $05B1). MM2's castle bosses ($05A7, up to $FD): 141 from the Dragon's and
+ * Guts-Dozer's $70, 125 from Picopico's and the Boobeam Trap's $80, and no control in them either (from the jingle on MM6 takes it itself). */
+static void end_wait(int k)
+{
+    if (R(O_CONT_HI + SCROLL_SLOT) != 0xF9 || R(O_CONT_LO + SCROLL_SLOT) != 0x74) return;
+    const int n = k == MM6X_WILY2_FIRST || k == MM6X_WILY2_FIRST + 2 ? 141 : 125;
+    if (R(0x05B1 + SCROLL_SLOT) > n) W(0x05B1 + SCROLL_SLOT, n);
+    if (R(0x05B1 + SCROLL_SLOT) > 1) b2w_lock_input(1);
+}
 void mm6_boss2w_frame(int k)
 {
     if (cyc_mod_isolated()) return;
+    if (k >= MM6X_WILY2_FIRST && k <= MM6X_WILY2_FIRST + 3) end_wait(k);
     lock_frame(k);                                            /* [M] */
     if (k >= MM6X_WILY2_FIRST && k <= MM6X_WILY2_FIRST + 2) b2w_land_teleport();
     if (k == MM6X_WILY2_FIRST) b2w_dragon_frame(k);

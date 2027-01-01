@@ -56,6 +56,7 @@ void b2w_lock_register(void);                         /* mm6_crossover.c: its sa
 int b2w_hits(Obj *o, int boss_id);                    /* 0 none, 1 hurt, 2 killed (o->hp < 0) */
 void b2w_land_teleport(void);                         /* MM6's teleport out also off the terrain */
 void b2w_end_fight(Obj *o);                           /* hand over to MM6's ending; deletes o */
+void b2w_defeat_frame(void);                          /* from the kill until then: no control, the white flash and its sound */
 void b2w_aim(int fx, int fy, int tx, int ty, int speed, int *vx, int *vy);   /* speed in 1/256 px */
 int b2w_rng(void);
 int b2w_player_y_now(void);                           /* [B2] his y after this frame's move (MM2 order) */
@@ -89,6 +90,7 @@ int b2w_themed(int boss_id, uint8_t v);
 int b2w_part_themed(uint8_t type, uint8_t v);
 int b2w_slot_boss(int t);                      /* the fortress boss of slot t's object, -1 none */
 AiFn b2w_boobeam_ai(uint8_t type);
+void b2w_boobeam_register(void);                      /* mm6_boss2w.c: its sprite-pass hook (the shots without a slot) */
 AiFn b2w_alien_ai(uint8_t type);
 AiFn b2w_drip_ai(uint8_t type);
 void b2w_alien_frame(int k);

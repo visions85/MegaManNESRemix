@@ -3182,3 +3182,27 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
   Not tried: widescreen, two players, a rematch in the rematch room, Endless, Windows, Mac, Android. The colours behind the doors follow MM2's code; MM2 itself was not run beside them.
 - Not looked at: MM6 keeps its list of things gone for good over a death, so an Anko beaten once stays away after one. Whether MM2 brings it back was not compared.
 - Merged into main 2027-01-01 (user: "Merge and push"), nothing else had come in since 0.99.16. Not released.
+
+## The rest of the long Mega Man 2 list (2027-01-01, branch `crossover/issue-140-rest`, issue 140)
+The claims about MM2 were read in its code, and most of them played in the original too (fceux on the gaming PC, `~/play910/i140/fc/o.sh`). What was right is fixed:
+- **Everywhere:** enemies wait, unseen, until he has landed; aimed shots use MM2's own division (`en2_aim`, `en2_div16`); the height he beams in at; the closed boss door is a wall for the Robot Master and for shots (`mm2_shut`: Crash Man
+  walked in the sky); breath bubbles end at the picture's edge (`breath_edge`); he stays behind Air Man's clouds while the picture scrolls down.
+- **Weapons:** each of MM2's shots bounces off in its own way (`bounce_start` / `bounce_run`), what a shot does after a kill, no damage where MM2's table has 0, bosses healed by the wrong weapon, Quick Man reels from a shot that does nothing.
+  Time Stopper: goes on through a screen change, items can be picked up, Quick Man loses energy in the refight too; what stands still and is left behind is gone (`stands_still`; it came in again at the other side, with MM4's Flash Stopper too).
+  "AND ITEM-1" / "-2" / "-3" on the GET EQUIPPED page.
+- **Stages:** Crash Man's pipe lifts hold from above only; Goro's clouds turn; Scworm's pipes stop at a ceiling; Presses come back up in Wily 2; the Springer leaves the screen; Crash Man's blasts open the right cells.
+- **Castle bosses:** no hit timer where MM2 has none, MM2's flash at the end. Dragon: chin, wings, tail, 1x1 blocks, carried while he jumps, its fire gone in the pause menu. Picopico: two or three hits, no wrong frame, the dark circuit tile
+  where a half came out (`erase`), no items. Guts-Dozer: fist, narrower deck, spit falls. Boobeam: **all five turrets fire** with the five barriers up. MM6 has 14 slots, MM2 16: two shots live in `en_stage_ram` (`beam_*`), the boss's invisible
+  object hurts for the nearer one, `on_sprites` draws them (two new hooks in `game.toml`, `mm6.boss2w.beams` and `-full`). Wily Machine and the copy rooms without the wrong colour cycle; each refight's entrance once; the Alien's room.
+- **Wily 3, 4, 6:** the shutters; Crash Barriers can be seen, shots bounce off, no slide through, one bomb one block; Big Fish bounces shots; the red drops' sounds.
+- **Endings:** no junk before it, no MM6 flash after it.
+- **F7 states: the cartridge image changed (doors, wall cells and kinds of Wily 3, 4, 6, Crash Man's row), so older ones do not load, in any stage** (tried in six: "save state of another program"). The release notes must say so. Saved games are not touched.
+- Not changed, because MM2 does the same: music goes on at the Dragon's and Guts-Dozer's defeat; an Anko beaten once stays away after a death; the words at the top in the ending; the water in the copy of Bubble Man's room.
+  Crash Man's sky after a death: the original shows it blue at once, ours stays black; left.
+- Not done: a few pixels of Guts-Dozer at the left edge as it rolls in; the capsule that fills him up when there are too many sprites (an MM2 bug); what the reporter calls MM6's own (walk to the middle after a win, Rush in a pit, half steps on
+  moving platforms, top of a ladder, Atomic Fire's mouth, Metal Man's long jump). Our shots bounce off a Crash Barrier about 9 px sooner than MM2's (its box there is narrower than the picture).
+- Checked on the MacBook, headless, old build beside new, one short run each. Against the original: Crash Man at the left wall, the barriers with Crash Bomber, Air Shooter, Leaf Shield and Quick Boomerang, Boobeam, Picopico's wall, the Dragon, Guts-Dozer, the refight room, the drops, the Time Stopper.
+  Two players: Boobeam and a pipe lift. Proto Man: Crash Man. Bass: a pipe lift. 16:9: Picopico, Air Man's clouds. An F7 state made in the middle of Boobeam's volley comes back with all five shots.
+  Other games: MM1, MM3, MM4, MM6 stages, 440 pictures each, the same as before; only the Flash Stopper's differ (above).
+- Not tried: online play, Windows, Linux, Android; the Japanese "AND", and ITEM-2 / -3 (only ITEM-1 was seen); how long the black picture before the ending lasts in MM2; the tornado's new box measured; the edges of Guts-Dozer's deck; the sounds of the door and the blasts by ear; the other Robot Masters at their closed doors; MM3's Spark Shock.
+- Merged into main 2027-01-01 (user: "Merge and push"), nothing else had come in since the colours. Not released.

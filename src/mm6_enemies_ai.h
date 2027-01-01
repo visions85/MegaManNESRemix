@@ -378,6 +378,11 @@ int en_become(Obj *o, unsigned mm2);                              /* its own slo
 void en_screw(int x, int y);                 /* a death without fate 1 / 7 (their explosions roll for it themselves): MM9's 24/256 for a small screw there */
 int en_run_now(int slot);                    /* its update now (first frame: drawn this frame); 1 ran */
 void en_set_speed(int slot, int vx, int vy);
+/* MM2's divide_16bit (0F), its fault included: n * 256 / d, the low byte of what is left over is never written back (stx $09, not $0B) */
+int en2_div16(int n, int d);
+/* MM2's calc_entity_velocity / calc_velocity_toward_player: the longer way gets sp (1/256 px/f; a tie: y), the other sp * short / long by
+ * two such divisions, so what flies at him goes straight for a while and then aslant (issue 140); + = right / down */
+void en2_aim(int dx, int dy, int sp, int *vx, int *vy);
 const uint8_t *en_mm2(void);
 const uint8_t *en_mm3(void);
 const uint8_t *en_mm4(void);                  /* MM4 PRG, 512 KB, no header (MM4 has no CHR-ROM) */

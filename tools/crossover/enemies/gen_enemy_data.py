@@ -915,6 +915,9 @@ def main():
                 for k in room_kinds[ri]:
                     free -= tiles(k)
                 free -= taken.get(ri, set())
+            if not free and name == "crash" and c in (0x85, 0x86):   # two of the flying bomb's tiles, uploaded with the blasts (mm6_boss_crash.c)
+                lowmap.append("{0x%02X,0x%02X,0x%05X}" % (c, c + 0x6F, low[c]))
+                continue
             if not free:   # MM6's own tile of that number (its items/explosions at $80-$9F)
                 print(f"stage {name}: no free tile for shared MM2 tile ${c:02X}: MM6's tile ${c:02X} is drawn")
                 lowmap.append("{0x%02X,0x%02X,0x%05X}" % (c, c, low[c]))

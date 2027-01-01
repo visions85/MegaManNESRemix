@@ -692,7 +692,8 @@ static void drop_health(void)
     W_(0x03B7 + s, 1); W_(0x03FC + s, 0xFF); W_(0x03E5 + s, 0xFF);
     static const uint16_t clr[] = {0x05DF, 0x05F6, 0x060D, 0x0624, 0x0583, 0x056C, 0x04B4, 0x05B1, 0x05C8, 0x049D, 0x04E2};
     for (unsigned c = 0; c < sizeof clr / sizeof clr[0]; ++c) W_(clr[c] + s, 0);
-    W_(0x046F + s, S.bpage); W_(0x0486 + s, S.bx); W_(0x04CB + s, S.by);
+    W_(0x046F + s, S.bpage); W_(0x04CB + s, S.by);
+    W_(0x0486 + s, S.bx < 0x18 ? 0x18 : S.bx > 0xE8 ? 0xE8 : S.bx);   /* (clear of the walls: MM6's item has a box and shook there, issue 140) */
     S.islot = (uint8_t)s; S.ifall = 1; S.iy = S.by; S.iwait = 0;
 }
 
@@ -999,6 +1000,9 @@ static int on_chr(uint16_t addr)
 static int on_rows(uint16_t addr)
 {
     (void)addr;
+    /* (MM6 takes the arena for a boss room behind a shutter and keeps in $EF that it is shut: 3E:DCB2 drew it into the hub's left wall, a black
+     * gap; issue 140. Wily 5 has no shutters) */
+    if (s_on && !cyc_mod_isolated() && cur() == WILY5) W_(0xEF, 0);
     if (!fast_load() || R(0x57) != 0) return 0;
     size_t n = 0;
     const uint8_t *c = cyc_ppu_ciram(&n);

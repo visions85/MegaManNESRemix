@@ -19,24 +19,6 @@ enum { START = 0, WALK = 1, JUMP = 2, DIR_RIGHT = 0x80 };
 #define BOMB_SPEED 0x624
 #define NES_B 0x40                    /* MM6 joypad bits: A $80, B $40, Select $20, Start $10 */
 
-/* bank0F divide_16bit, bug included: [n:0] / d -> 8.8; the low byte of the
- * remainder is never written back (stx $09 instead of $0B). */
-static int div16(int n, int d)
-{
-    uint8_t a = 0, b = (uint8_t)n, t10 = 0, t11 = 0;
-    if (!n && !d) return 0;
-    for (int i = 0; i < 16; ++i) {
-        int c = t10 >> 7; t10 <<= 1;
-        int c2 = a >> 7; a = (uint8_t)(a << 1 | c);
-        c = b >> 7; b = (uint8_t)(b << 1 | c2);
-        t11 = (uint8_t)(t11 << 1 | c);
-        int lo = b - (d & 0xFF), borrow = lo < 0;
-        int hi = t11 - (d >> 8) - borrow;
-        if (hi >= 0) { t11 = (uint8_t)hi; t10 |= 1; }
-    }
-    return a << 8 | t10;
-}
-
 static int room_x(const Obj *o) { return px(o->x) & 0xFF; }
 
 /* boss_wall_collision_check (half sizes 11, 12) + boss_floor_collision_check:
@@ -68,6 +50,15 @@ static void boss_physics(Obj *o, int gravity)
     if (x > 248) o->x = (int32_t)(room + 248) << 8;
 }
 
+/* The blast's two small pictures (MM2's tiles $85, $86): his room has two sprite tiles to spare, and the big ones have those. They take
+ * the places of the flying bomb's first two (k_mm2_stage: $F4, $F5) from the first blast to the next throw; MM6's own tiles $85 and $86
+ * stood there before (issue 140). */
+static void small_blast(int on)
+{
+    const uint8_t *rom = en_mm2() + (on ? 0x01850 : 0x17340);  /* (the room's own page at $F4) */
+    for (unsigned i = 0; i < 32; ++i) cyc_mod_chr_poke((uint16_t)(0x1F40 + i), rom[i]);
+}
+
 /* crashman_check_anim_fire: one bomb at the player, 06.24 on the major axis
  * (calc_velocity_toward_player $A38C) */
 static void throw_bomb(Obj *o)
@@ -75,13 +66,10 @@ static void throw_bomb(Obj *o)
     if (en_count(o->stage, BOMB)) return;
     int s = en_spawn(o->stage, BOMB, px(o->x), px(o->y), o->right);
     if (s < 0) return;
-    int x, y; en_player_pos(&x, &y);
-    int dx = (x & 0xFF) - room_x(o), dy = y - px(o->y);
-    int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, vx, vy;
-    ax &= 0xFF; ay &= 0xFF;
-    if (ay < ax) { vx = BOMB_SPEED; vy = div16(ay, div16(ax, BOMB_SPEED)); }
-    else { vy = BOMB_SPEED; vx = div16(ax, div16(ay, BOMB_SPEED)); }
-    en_set_speed(s, dx >= 0 ? vx : -vx, dy >= 0 ? vy : -vy);
+    int x, y, vx, vy; en_player_pos(&x, &y);
+    en2_aim((x & 0xFF) - room_x(o), y - px(o->y), BOMB_SPEED, &vx, &vy);
+    en_set_speed(s, vx, vy);
+    small_blast(0);
 }
 
 static void ai_crash(Obj *o)
@@ -114,7 +102,7 @@ static void ai_crash(Obj *o)
             int d = (x & 0xFF) - room_x(o); if (d < 0) d = -d;
             int t = (d + 0x20) & 0xFF;
             if (R(0xDF) & 1) t = t >= 0x40 ? t - 0x40 : 0;
-            int v = div16(t, 0x3700);
+            int v = en2_div16(t, 0x3700);
             o->vx = o->right ? v : -v; o->vy = -0x6ED;
             o->aux = 0;
             o->phase = JUMP | dir;
@@ -154,6 +142,8 @@ static void ai_crash(Obj *o)
  * frames, then 8 waves of blasts 8 frames apart. Shots pass through. */
 static void blast_wave(Obj *o)
 {
+    SFX(2, 0x2B);
+    small_blast(1);
     const uint8_t *rom = en_mm2();
     const uint8_t *ty = rom + 0x3E11F, *txl = rom + 0x3E12F, *txh = rom + 0x3E13F;
     int start = (o->timer >> 1) & 0x0C;
@@ -183,6 +173,7 @@ static void ai_bomb(Obj *o)
             o->y = (int32_t)y << 8;
             o->vx = o->vy = 0;
             o->timer = 31; o->phase = 1; o->aux = 0;
+            SFX(2, 0x2E);
             break;
         }
         en_move_free(o);

@@ -2,7 +2,7 @@
  * MM2_WEAPONS.md). A new B press with none active starts it: a sparkle
  * object (MM2 type $37, no hits) sits at the screen centre while every
  * object in slots 8-$15 is stopped (wpn_set_frozen; Flash Man's body is
- * exempt). 1 unit per 15 frames until the bar is empty; it cannot be
+ * exempt, and so are the pickups: 0E:$93F0 is 0 for them, they can be taken while time stands still, issue 140). 1 unit per 15 frames until the bar is empty; it cannot be
  * cancelled. Robot Masters (MM2 boss_spawn_check, bank0B): Flash Man's HP is
  * held full; Quick Man loses 1 HP every 30 frames (counter starts at 1, not
  * doubled on Normal) and when that empties him the stop ends and he dies.
@@ -20,7 +20,14 @@ enum { B_TYPE = 0x03A0, B_HP = 0x03E5, B_INBOX = 0x056C, HIT_TIMER = 0x0640 };
 static int fire(int k)
 {
     int n = wpn_count(k, -1);
-    if (!n && wpn_frozen()) wpn_set_frozen(0);               /* the object was lost (death, scene) */
+    if (!n && wpn_frozen()) {
+        /* MM6 empties the slots for another screen; MM2's sparkle goes along and time stands still there too, to the end of the bar (issue 140).
+         * (mm6_weapons.c clears W_FROZEN when he dies or beams in) */
+        const int c = R(0x57) << 8 | R(0x56);
+        if (R(B_TYPE) != 4 || (R(B_HP) & 0x80) || wpn_energy(k) < 0 ||
+            wpn_spawn(k, 0, c + 0x80, 0x80, wpn_player_right(), 0, wpn_hitbox(8, 8), 1, 3) < 0) wpn_set_frozen(0);
+        return 0;
+    }
     if (!(wpn_buttons_new() & 0x40) || n || wpn_energy(k) < 0 || !wpn_can_shoot()) return 0;
     int cx = R(0x57) << 8 | R(0x56);
     if (wpn_spawn(k, 0, cx + 0x80, 0x80, wpn_player_right(), 0, wpn_hitbox(8, 8), 1, 3) < 0) return 0;
@@ -31,7 +38,7 @@ static int fire(int k)
 /* slot 8 is this MM2 stage's Robot Master body (its AI has started) */
 static int boss_is(int stage)
 {
-    return R(0x51) == 0 && mm6_crossover_mm2_current() == stage && mm6_enemies_boss_type(stage) >= 0 &&
+    return R(0x51) == 0 && mm6_enemies_stage_now() == stage && mm6_enemies_boss_type(stage) >= 0 &&
            R(B_TYPE + 8) == mm6_enemies_boss_type(stage);
 }
 
@@ -64,7 +71,7 @@ static void shot(Shot *s)
     s->x = (int32_t)(cx + 0x80) << 8; s->y = 0x80 << 8;
     if (boss_is(5)) W(B_HP + 8, 0x1B);                        /* Flash Man: HP forced full */
     else {                                                    /* Quick Man: -1 per 30 frames; chart picks per 60 */
-        int st = mm6_crossover_current(), n = mm6_weak_time_drain(st), b = n ? (st == 4 ? (boss_is(4) ? 8 : -1) : boss_slot(st)) : -1;
+        int st = mm6_enemies_stage_now(), n = mm6_weak_time_drain(st), b = n ? (st == 4 ? (boss_is(4) ? 8 : -1) : boss_slot(st)) : -1;
         if (b >= 0 && ++s->aux >= n) {
             s->aux = 0;
             int hp = (int8_t)R(B_HP + b) - 1;

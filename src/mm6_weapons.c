@@ -574,13 +574,19 @@ int mm6_weapons_drag_end(int s, int killed)
     if (killed) d->xpage = 0xFF;
     return killed ? 0 : ++d->xpage;
 }
+/* MM6's own items: the energies, the 1-UP, the tanks */
+static int pickup(int slot)
+{
+    const int t = R(O_TYPE + slot);
+    return R(O_BANK + slot) != 0x39 && (t == 0x1D || (t >= 0x37 && t <= 0x39) || t == 0x49 || t == 0x4A);
+}
 static int freezes(int slot)
 {
     if (s_mm3 && k_wpn[14].nkinds > 1)
         for (int s = 1; s <= 7; ++s)
             if (is_ours(s) && R(S_KIND + s - 1) - 1 == kind_index(15, 1) && R(S_AUX + s - 1) == slot) return 1;
     int f = R(W_FROZEN);
-    if (f == 1) return !(slot == 8 && R(0x51) == 0 && mm6_crossover_mm2_current() == 5 && R(O_TYPE + 8) == mm6_enemies_boss_type(5));
+    if (f == 1) return !pickup(slot) && !(slot == 8 && R(0x51) == 0 && mm6_enemies_stage_now() == 5 && R(O_TYPE + 8) == mm6_enemies_boss_type(5));
     if (!s_built4 || R(W_GET) || !R(O_TYPE + slot) || is_plat(slot)) return 0;
     if (mm6_wpn4_rain_left() > 0 && rain_freezes(slot)) return 1;
     if (f == 2) return !R(O_INBOX + slot) && flash_freezable(slot);   /* hits still land (MM4: damage while frozen) */
@@ -902,16 +908,86 @@ static int on_fire(uint16_t addr)
 }
 
 /* ---- shots (3F:E482, X = $8F) -------------------------------------------- */
-/* MM2: a weapon that does 0 damage to an enemy bounces off it. MM6's 8FDF
- * would delete the shot (class-1 target that survives), so the first target
- * 8FDF would test is checked here: an MM2 enemy immune to the weapon gets
- * MM6's own deflect (38:90D6) instead, as with a buster shot on a shield.
- * Crash Bomber is left alone (MM2 attaches it; mm6_wpn_crash.c). */
 int mm6_boss3w_routine(int slot);   /* [D3] mm6_boss3w.h */
 int b3w_row(int table, int routine);
-static int mm2_deflect(int s, int k, const Shot *o)
+int b2w_themed(int boss_id, uint8_t v);      /* mm6_boss2w.h */
+int wpn_mm2_wards(int t, int shot_x, uint8_t shot)
 {
-    if (!o->shot || o->nohit || k == 8 || k == 30 || mm6_crossover_current() < 0) return 0;   /* (MM4 Skull Barrier: deleted, not deflected) */
+    const int c = R(O_CLASS + t) >> 4, m = mm6_enemies_mm2_type(t), b = m < 0 ? mm6_enemies_mm2_boss(t) : -1;
+    if (m < 0 && b < 0) return -1;
+    if (c == 2 || c == 6 || c == 8) return 1;
+    if (c == 3) return ((R(O_FLAGS + t) & 0x40) != 0) == (shot_x > (R(O_XPAGE + t) << 8 | R(O_X + t)));   /* a shield in front */
+    if (b < 0) return mm6_weapons_mm2_damage(m, -1, shot) == 0;
+    if (R(0x0640) || mm6_weapons_mm2_heals(b, shot) || b2w_themed(b, shot) > 0 || (b < 8 && mm6_weak_hit(b, shot) > 0)) return 0;
+    return mm6_weapons_mm2_damage(-1, b, shot) == 0;
+}
+/* MM2's own shots, each bounces off in its way, from enemies and bosses alike (0F weapon_*_deflect, 0B boss_hit_*; sound $2D; issue 140):
+ * Atomic Fire is gone, Air Shooter stops there for 16 frames and is gone ($3D), Leaf Shield (type $3B) flutters down, Bubble Lead goes straight up, Quick
+ * Boomerang ($3C) turns round and falls in a bow, Metal Blade goes up and on. Crash Bomber sticks (mm6_wpn_crash.c). */
+#define BOUNCED 0xFC                           /* S_AUX of such a shot */
+static void bounce_start(Shot *o)
+{
+    WSOUND(2, 0x2D, 0x27);
+    o->shot = 0; o->aux = BOUNCED; o->phase = 0; o->timer = 0;
+    switch (o->k) {
+    case 1: o->fate = 2; break;
+    case 2: o->vx = o->vy = 0; o->timer = 16; break;
+    case 3: o->kind = 1; o->anim = 0; o->vx = o->vy = 0; break;
+    case 4: o->vx = 0; o->vy = -0x400; break;
+    case 5: o->kind = 1; o->anim = 0; o->right = !o->right; o->vx = o->right ? 0xC0 : -0xC0; o->vy = -0x400; break;
+    case 7: o->vx = o->right ? 0x187 : -0x187; o->vy = -0x3B2; break;
+    }
+}
+static void bounce_run(Shot *o)
+{
+    if (o->k == 3) {                                           /* type3B_bounce_ai: 2 frames still, 17 down and aside, faster and faster, to and fro */
+        if (!o->phase && !o->timer) {
+            o->right = !o->right; o->anim = o->right ? 2 : 1;
+            o->vx = o->right ? 0x100 : -0x100; o->vy = 0x200; o->timer = 0x10; o->phase = 1;
+        } else if (o->phase) {
+            o->vx += o->right ? 0x40 : -0x40;
+            if (!o->timer) { o->anim = 0; o->vx = o->vy = 0; o->timer = 2; o->phase = 0; }
+        }
+        o->timer--;
+    } else if (o->k == 2) { o->loop = 1; if (--o->timer <= 0) o->fate = 2; }
+    else if (o->k == 5 && o->vy < 0x0C00) o->vy += 0x40;
+    o->x += o->vx; o->y += o->vy;
+}
+/* An MM2 weapon's shot and the first thing 8FDF would find in its way: 0 MM6 goes on with its hit test, 1 it bounced, 2 no hit test (it
+ * went through what it killed, as in MM2; a blast goes on over what it does nothing to) */
+static int mm2_meets(int s, Shot *o)
+{
+    const int k = o->k;
+    if (!o->shot || o->nohit || o->fate || k > 8 || o->hitbox >= 0x69 || mm6_crossover_current() < 0) return 0;
+    const int bw = s_hbw[o->hitbox], bh = s_hbh[o->hitbox], x = wpx(o->x), y = wpx(o->y);
+    for (int t = 0x15; t >= 8; --t) {
+        const int c = R(O_CLASS + t) >> 4;
+        if (!R(O_TYPE + t) || c == 5 || c == 7 || c == 0xD || !R(O_CLASS + t)) continue;
+        const int h = R(O_HITBOX + t), dx = (R(O_XPAGE + t) << 8 | R(O_X + t)) - x, dy = R(O_Y + t) - (y & 0xFF);
+        if (h >= 0x69 || abs(dx) > bw + s_hbw[h] || abs(dy) > bh + s_hbh[h]) continue;
+        const int wards = wpn_mm2_wards(t, x, o->shot);
+        if (wards > 0) {
+            if (k == 8) return o->kind ? 2 : 0;
+            if (mm6_enemies_mm2_boss(t) == 4) W(0x056C + t, 0xF0);   /* Quick Man reels (mm6_boss_quick.c) */
+            bounce_start(o);
+            return 1;
+        }
+        const int m = wards < 0 ? -1 : mm6_enemies_mm2_type(t), d = m < 0 ? 0 : mm6_weapons_mm2_damage(m, -1, o->shot);
+        if (d <= 0 || c == 6) return 0;
+        if (mm6_enemies_mm2_kills(t, d)) { W(0x056C + t, o->shot); return 2; }
+        /* (8FDF lets a shot go on when its nibble > hp + 1: one that this enemy lives through is used up; not Atomic, its nibble is the charge) */
+        if (k != 1 && mm6_enemies_mm2_shakes(t, d)) o->shot = 0xE1;
+        return 0;
+    }
+    (void)s;
+    return 0;
+}
+/* MM3-MM5: a weapon that does 0 damage to an enemy bounces off it. MM6's 8FDF would delete the shot (class-1 target that survives), so the
+ * first target 8FDF would test is checked here: an enemy immune to the weapon gets MM6's own deflect (38:90D6) instead, as with a buster
+ * shot on a shield. */
+static int other_deflect(int s, int k, const Shot *o)
+{
+    if (!o->shot || o->nohit || k <= 8 || k == 30 || mm6_crossover_current() < 0) return 0;   /* (MM4 Skull Barrier: deleted, not deflected) */
     if (k >= MM6_WEAPONS_MM1_FIRST) return 0;                  /* MM1: no generic deflect (0 = no effect, MM1_WEAPONS.md 1.3) */
     int bw = s_hbw[o->hitbox], bh = s_hbh[o->hitbox], x = wpx(o->x), y = wpx(o->y);
     for (int t = 0x15; t >= 8; --t) {
@@ -925,13 +1001,6 @@ static int mm2_deflect(int s, int k, const Shot *o)
         } else if (k >= 23) {                                   /* MM4: 0 in its table = tink */
             int m = mm6_enemies_mm4_type(t);
             if (m < 0 || mm6_weapons_mm4_damage(m, o->shot) != 0) return 0;
-        } else if (k <= 8) {
-            int m = mm6_enemies_mm2_type(t), d = m < 0 ? -1 : mm6_weapons_mm2_damage(m, -1, o->shot);
-            if (d) {                                            /* 8FDF hits it normally */
-                /* (8FDF lets a shot go on when its nibble > hp + 1: one that this enemy lives through is used up; not Atomic, its nibble is the charge) */
-                if (k != 1 && mm6_enemies_mm2_shakes(t, d)) W(O_CLASS + s, 0xE1);
-                return 0;
-            }
         } else {                                                /* MM3: 0 = tink; $58 (freeze) is Spark's */
             int rt = mm6_boss3w_routine(t);                     /* [D3] an MM3 endgame boss: its live routine */
             if (rt >= 0) { if (k > 16 || b3w_row(2 + k - 9, rt) != 0) return 0; }   /* (b3w tables 2-9: Needle-Shadow) */
@@ -1051,7 +1120,8 @@ static int shot_run(int s)
     o.shot = R(O_CLASS + s); o.hitbox = R(O_HITBOX + s); o.anim = -1;
     int kind0 = o.kind;
     if (s_foe) s_foe_x = wpx(o.x);                              /* [B1b] */
-    d->shot(&o);
+    if (k <= 8 && o.aux == BOUNCED && !o.shot) bounce_run(&o); else d->shot(&o);
+    const int met = s_foe ? 0 : mm2_meets(s, &o);
     if (o.fate == 2) { W(O_TYPE + s, 0); W(0x03FC + s, 0xFF); W(S_KIND + i, 0); W(S_AUX + i, 0); return 1; }
     if (o.kind != kind0 && o.kind >= 0 && o.kind < k_wpn[k - 1].nkinds) {   /* shot() switched sprite kind */
         ki = k_wpn[k - 1].kind + o.kind;
@@ -1075,7 +1145,8 @@ static int shot_run(int s)
         const int x = wpx(o.x), y = wpx(o.y), bw = s_hbw[o.hitbox], bh = s_hbh[o.hitbox];
         mm6_cells_melt(x - bw, y - bh, x + bw, y + bh);
     }
-    if (mm2_deflect(s, k, &o)) return 0;
+    if (met) return met == 2;
+    if (other_deflect(s, k, &o)) return 0;
     /* a bomb on one of MM3's walls (every other shot bounces off them): no hit test, it blows up there */
     if ((k == 8 || k == 25 || k == 29 || k == 39 || k == 46) && !o.nohit && o.hitbox < 0x69) {
         const int x = wpx(o.x), y = wpx(o.y), w = s_hbw[o.hitbox] + 1, h = s_hbh[o.hitbox] + 1;
@@ -1281,6 +1352,7 @@ static int on_frame(uint16_t addr)
     if (s_on && k != s_tbl_k) boss_tables(1);
     if (s_on) frz_tick();
     if (s_on && R(W_FROZEN) == 2 && !wpn_count(23, -1)) W(W_FROZEN, 0);   /* Flash Stopper lost (death, scene) */
+    if (s_on && R(W_FROZEN) == 1 && ((R(O_TYPE) != 4 && !wpn_count(6, -1)) || (R(0x03E5) & 0x80))) W(W_FROZEN, 0);   /* Time Stopper: he died or beams in */
     return 0;
 }
 
@@ -2227,6 +2299,11 @@ static int on_scene(uint16_t addr)
 /* MM2 damage tables (headerless PRG offsets): enemies by MM2 type, bosses by boss id */
 static const uint32_t k_enemy_tbl[9] = {0x3E998, 0x3EA14, 0x3EA8C, 0x3EB04, 0x3EB7C, 0x3EBF4, 0, 0x3ECE4, 0x3EC6C};
 static const uint32_t k_boss_tbl[9] = {0x2E942, 0x2E950, 0x2E95E, 0x2E96C, 0x2E97A, 0x2E988, 0, 0x2E9A4, 0x2E996};
+int mm6_weapons_mm2_heals(int boss, uint8_t shot)
+{
+    const int k = mm6_weapons_selected();
+    return s_mm2 && k >= 1 && k <= 8 && k != 6 && (shot >> 4) == 0xE && boss >= 0 && boss <= 13 && s_mm2[k_boss_tbl[k] + boss] == 0xFF;
+}
 int mm6_weapons_mm2_damage(int mm2_type, int boss, uint8_t shot)
 {
     int k = mm6_weapons_selected();

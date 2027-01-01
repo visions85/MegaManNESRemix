@@ -3,8 +3,8 @@
  * (7 bombs from full). The bomb (kind 0, MM2 type $35) flies straight at 4.00
  * from x+16; each frame it probes (x +-6, y-8) and (x +-6, y+8) and sticks on
  * solid terrain (sound $2E, no damage, fuse 126). A target that would
- * deflect it (MM6 classes 2/6/8, class 3 from the front: MM2's shielded case)
- * makes it attach there with a 56-frame fuse. Hitting an enemy that survives
+ * deflect it (MM6 classes 2/6/8, class 3 from the front: MM2's shielded case;
+ * one that it does no damage to) makes it attach there with a 56-frame fuse. Hitting an enemy that survives
  * deletes it without exploding (MM6's 8FDF does that: shot byte piercing
  * rule), a kill lets it fly on. When the fuse runs out it goes blank and for
  * 57 frames sets off a burst every 8 frames (hp 56, 48 .. 0): 4 explosions
@@ -45,7 +45,9 @@ static int shielded(const Shot *s)
         if (!R(O_TYPE + t)) continue;
         int c = R(O_CLASS + t) >> 4;
         int tx = R(O_XPAGE + t) << 8 | R(O_X + t), ty = R(O_Y + t);
-        if (c == 3) {                                          /* shield in front only */
+        if (c == 5 || c == 7 || c == 0xD || !R(O_CLASS + t)) continue;
+        if (wpn_mm2_wards(t, bx, BOMB_SHOT) > 0) ;             /* MM2's: 0 in the weapon's table too (issue 140) */
+        else if (c == 3) {                                          /* shield in front only */
             int face_r = (R(O_FLAGS + t) & 0x40) != 0;
             if (face_r != (bx > tx)) continue;
         } else if (c != 2 && c != 6 && c != 8) continue;
@@ -69,7 +71,7 @@ static void burst(Shot *s)
         if (y < 0 || y > 0xEF) continue;
         /* [worker T] MM2 Crash Bomber walls ($57/$2D, Flash Man's stage): an explosion
          * (16x16) that overlaps a wall breaks it (mm6_crossover.c) */
-        mm6_crossover_crash_blast(bx + k_dx[g + i] - 8, y - 8, bx + k_dx[g + i] + 8, y + 8);
+        mm6_crossover_crash2_blast(bx + k_dx[g + i], y);
         int e = wpn_spawn(s->k, 1, bx + k_dx[g + i], y, s->right, EXPL_SHOT, wpn_hitbox(16, 16), 1, 7);
         if (e < 0) break;
     }

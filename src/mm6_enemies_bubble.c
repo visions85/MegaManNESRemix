@@ -49,9 +49,7 @@ static void ai_shrink(Obj *o)
         int x, y; en_player_pos(&x, &y);
         en_face_player(o);
         if (rnd() & 3) {
-            int dx = x - px(o->x), dy = y - px(o->y), ax = abs(dx), ay = abs(dy), sp = 0x20C;
-            int vx = ax >= ay ? sp : (ay ? sp * ax / ay : 0), vy = ay > ax ? sp : (ax ? sp * ay / ax : 0);
-            o->vx = o->right ? vx : -vx; o->vy = dy < 0 ? -vy : vy;
+            en2_aim(x - px(o->x), y - px(o->y), 0x20C, &o->vx, &o->vy);
         } else { o->vx = o->right ? 0x1E3 : -0x1E3; o->vy = -0xC7; }
     } else if (o->phase == 1 && o->timer == 0) {              /* sink */
         o->phase = 2; o->aux = 0; o->vx = 0; o->vy = 0xC4;

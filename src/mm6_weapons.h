@@ -22,6 +22,7 @@ void mm6_weapons_get(int k);                  /* MM6's weapon-get screen will sh
 /* MM2 damage (difficult) of the selected MM2 weapon's shot byte against an MM2
  * enemy type (boss < 0) or MM2 boss id 0-13; -1 = not an MM2 weapon shot */
 int mm6_weapons_mm2_damage(int mm2_type, int boss, uint8_t shot);
+int mm6_weapons_mm2_heals(int boss, uint8_t shot);   /* $FF in MM2's table: this weapon gives the boss his full energy */
 /* MM3 table damage of the selected MM3 weapon's shot byte against an MM3 enemy
  * (global id); 0 tink, $58 Spark freeze, -1 = not an MM3 weapon shot */
 int mm6_weapons_mm3_damage(int mm3_type, uint8_t shot);

@@ -66,14 +66,6 @@ static void pal(int i, uint8_t c) { if (R(0x0360 + i) != c) { W(0x0360 + i, c); 
 static void backdrop(uint8_t c) { pal(0, c); pal(0x10, c); }
 static void hold_input(void) { b2w_lock_input(1); }
 
-/* MM2 calc_velocity_toward_player: the longer axis gets `speed` (1/256 px, + = right / down) */
-static void mm2_aim(int fx, int fy, int tx, int ty, int speed, int *vx, int *vy)
-{
-    int dx = tx - fx, dy = ty - fy, ax = abs(dx), ay = abs(dy);
-    if (ax > ay) { *vx = dx < 0 ? -speed : speed; *vy = ax ? speed * ay / ax * (dy < 0 ? -1 : 1) : 0; }
-    else { *vy = dy < 0 ? -speed : speed; *vx = ay ? speed * ax / ay * (dx < 0 ? -1 : 1) : 0; }
-}
-
 /* ---- the shown sprite: the boss slot's own ($77) or a form object's ---- */
 static const Mm2Kind *kind_of_type(uint8_t t)
 {
@@ -151,7 +143,8 @@ static int hits(Obj *o)
     if (en_trace()) fprintf(stderr, "[boss2w] Alien shot $%02X dmg %d hp %d\n", v, d, o->hp);
     if (d <= 0) { o->hp = HP_FULL; return 0; }               /* $FF / not Bubble Lead or a pick: full health */
     if (t) return 0;
-    SOUND(0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;
+    const int k = mm6_weapons_selected(), once = (v >> 4) == 0xE && k >= 1 && k <= 8;   /* (as in b2w_hits: MM2 has no time without a second hit) */
+    SOUND(0x35); W(0x0640, once ? 1 : 18); W(0x063F, 2); o->flash = !once;
     o->hp -= d;
     if (o->hp < 0) { o->hp = -1; return 2; }
     return 1;
@@ -233,7 +226,7 @@ static void fight(Obj *o)
     if (--sr()[SR_SHOT] == 0) {
         sr()[SR_SHOT] = 0x3E;
         int s = en_spawn(o->stage, SHOT, px(o->x), px(o->y), o->right);
-        if (s >= 0) { int vx, vy; mm2_aim(px(o->x), px(o->y), x, y, 0x400, &vx, &vy); en_set_speed(s, vx, vy); }
+        if (s >= 0) { int vx, vy; en2_aim(x - px(o->x), y - px(o->y), 0x400, &vx, &vy); en_set_speed(s, vx, vy); }
     }
     show(o, B2W_ALIEN, anim(o, B2W_ALIEN));
 }
@@ -241,6 +234,7 @@ static void reveal(Obj *o)
 {
     hold_input();
     o->cls = 0;
+    o->hidden = 1;                                            /* (the boss slot is gone: he stayed on the screen while the tiles changed under him, issue 140) */
     switch (sr()[SR_SUB]) {
     case 1:                                                   /* P4: the CHR upload */
         flash_bg();
@@ -345,6 +339,7 @@ static void reveal(Obj *o)
         if (--sr()[SR_REPEAT]) break;
         o->phase = A_OVER;
         W(0x0642, 0);
+        for (int i = 0; i < 0x20; ++i) pal(i, 0x0F);          /* (MM6 fades out now, with the tiles under our layer in place of the room: junk, issue 140) */
         W(0xF0, 1);                                           /* boss_phase $FF: the castle is cleared (mm6_wily2.c) */
         if (en_trace()) fprintf(stderr, "[boss2w] Wily 6 over: stage clear\n");
         break; }

@@ -125,7 +125,7 @@ static void ai_press(Obj *o)
         break;
     case 3:
         o->y += o->vy;
-        if (en_solid(en_tile(o->stage, px(o->x), px(o->y) - 8))) { o->vy = 0; o->phase = 0; }
+        if (px(o->y) < 8 || en_solid(en_tile(o->stage, px(o->x), px(o->y) - 8))) { o->vy = 0; o->phase = 0; }   /* (no ceiling, as in Wily 2: the screen's top is one; issue 140) */
         break;
     }
 }
@@ -374,12 +374,13 @@ static void ai_met(Obj *o)
 }
 
 /* $12 Rail lift: follows MM2's waypoint loop for its screen (4-6) at 0.895
- * px/f; phase = byte index of the current (target, dir) pair. Solid platform;
- * carries the player standing on it. Outside Crash Man's stage (Wily 4) MM2 takes
+ * px/f; phase = byte index of the current (target, dir) pair. It holds who comes
+ * from above, and only him (platform_ai_h14; issue 140), and carries him. Outside Crash Man's stage (Wily 4) MM2 takes
  * path screen - $1B (3-6) from its Wily path table (rail_platform_ai). */
 static void ai_rail_lift(Obj *o)
 {
-    o->cls = 0x50; o->hitbox = 0x4F;                          /* 24x8 box: MM2's 40-px landing range */
+    const int on = en_oneway(o);
+    o->hitbox = 0x4F;                                         /* 24x8 box: MM2's 40-px landing range */
     en_loop_all(o);
     const uint8_t *m = en_mm2();
     int wily = mm6x_is_wily2(o->stage);
@@ -401,12 +402,11 @@ static void ai_rail_lift(Obj *o)
     o->right = dir == 3;
     int32_t x0 = o->x, y0 = o->y;
     en_move_free(o);
-    if (R(O_INBOX + o->slot) == 0x20 && px(en_get_y(0)) < px(y0)) {   /* rider: move by the delta */
+    if (on) {                                                 /* rider: move by the delta */
         int32_t pxv = en_get_x(0) + (o->x - x0);
         W(O_XPAGE, (uint8_t)(pxv >> 16)); W(O_X, (uint8_t)(pxv >> 8)); W(O_XSUB, (uint8_t)pxv);
         en_carry_y(y0, o->y);
     }
-    W(O_INBOX + o->slot, 0);
 }
 
 /* $56 Palette changer: darkens the sky (BG palettes 2-3) for its screen 10-12; in Wily 3

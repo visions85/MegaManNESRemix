@@ -26,10 +26,8 @@ static void ai_telly(Obj *o)
     en_take_hits(o);
     if (o->timer == 0) {
         int x, y; en_player_pos(&x, &y);
-        int dx = x - px(o->x), dy = y - px(o->y), ax = abs(dx), ay = abs(dy), sp = 0x42;
-        int vx = ax >= ay ? sp : (ay ? sp * ax / ay : 0), vy = ay > ax ? sp : (ax ? sp * ay / ax : 0);
-        o->vx = dx < 0 ? -vx : vx; o->vy = dy < 0 ? -vy : vy;
-        o->right = dx > 0;
+        en2_aim(x - px(o->x), y - px(o->y), 0x42, &o->vx, &o->vy);
+        o->right = x >= px(o->x);
         o->timer = 0x10;
     }
     o->timer--;
@@ -76,7 +74,10 @@ static void ai_springer(Obj *o)
     if (o->phase == 0) {
         en_hold(o, 0);
         int dir = o->right ? 1 : -1;
-        if (!en_tile(o->stage, px(o->x) + 8 * dir, px(o->y) + 9) || (en_tile(o->stage, px(o->x) + 8 * dir, px(o->y)) & ~8))
+        int l, r; en_sides(&l, &r);
+        const int ahead = px(o->x) + 8 * dir - (R(0x57) << 8 | R(0x56));   /* out of the picture it goes (MM2 takes it away 8 px before the edge; issue 140) */
+        if (ahead >= -l && ahead < 256 + r &&
+            (!en_tile(o->stage, px(o->x) + 8 * dir, px(o->y) + 9) || (en_tile(o->stage, px(o->x) + 8 * dir, px(o->y)) & ~8)))
             { o->right = !o->right; dir = -dir; }
         int level = abs((y + PLAYER_FEET) - (px(o->y) + 8)) < 6;
         o->vx = dir * (level ? 0x200 : 0x41);
@@ -144,7 +145,11 @@ static void ai_block_b(Obj *o) { appearing_block(o, 187); }
 static void ai_block_c(Obj *o) { appearing_block(o, 250); }
 
 /* $35 generic enemy shot: straight line; flags $81: not shootable, shots fly through it. */
-static void ai_shot(Obj *o) { en_unshootable(o); en_move_free(o); en_hold(o, 0); }
+static void ai_shot(Obj *o)
+{
+    en_unshootable(o); en_move_free(o); en_hold(o, 0);
+    if (o->kd->type == 0x35 && o->aux) en_gravity(o);         /* spat by the Guts-Dozer: it comes down on him (issue 140: it flew up and away) */
+}
 
 /* $4E Sniper Armor: hops at the player; level with him, fires a fan of 5. */
 static void ai_sniper_armor(Obj *o)

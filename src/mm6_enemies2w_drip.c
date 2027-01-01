@@ -7,8 +7,8 @@
  * barely down) and counts again from 1. $72 and $73 behave the same (same AI, same sprite def).
  * The drip falls with MM2's gravity (flags $85) until the cell under it (y + 4, x +- 3) is solid,
  * then splashes (anims 1-2, 10 contact damage, flags kept) and is gone with its empty anim 3. MM2
- * plays sound flash_hazard_bank_table[ent_state] there, an opcode byte read as data whose id is
- * not a sound: no sound here. */
+ * plays sound $BC35[ent_state] there: the drip's ent_state is its dripper's type, so $BCA7 / $BCA8,
+ * sound $3D for $72's and $3E for $73's (issue 140; read and heard in the original). */
 #include "mm6_boss2w.h"
 
 enum { DRIP = 0x74 };
@@ -28,7 +28,10 @@ static void ai_dripper(Obj *o)
     if (o->phase == 0x3E) {
         if (id == 5 && tick == 0) {
             int s = en_spawn(o->stage, DRIP, px(o->x), px(o->y) + 4, o->right);
-            if (s >= 0) en_set_speed(s, 0, 1);               /* MM2 y speed $FF.FF (+ = up) */
+            if (s >= 0) {
+                en_set_speed(s, 0, 1);                       /* MM2 y speed $FF.FF (+ = up) */
+                W(O_PHASE + s, o->kd->type & 1);             /* whose it is: its sound */
+            }
             o->phase = 1;
         }
     } else {
@@ -55,6 +58,7 @@ static void ai_drip(Obj *o)
             o->y = (int32_t)((((px(o->y) + 4) & ~15) - 5) << 8);   /* onto the cell's top */
             o->vy = 0;
             o->aux = 1;
+            SFX(2, o->phase ? 0x3E : 0x3D);
             en_hold(o, 1);
             return;
         }
