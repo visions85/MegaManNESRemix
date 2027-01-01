@@ -120,8 +120,8 @@ static void w1_guts_each7(void)
     if (!last && m[W1_GRAM7] == 1) {                     /* into the ceiling */
         const int hp = R(O_HP) - 2 * (1 + m[W1_DROPS7]);
         m[W1_GRAM7] = 2;
-        W(O_HP, hp > 0 ? hp : 0x80); SFX7(athit, 0x2B); W(0xA2, 90);
-        if (hp <= 0) { m[W1_GSEAT7] = 0; gu_hold7(1); return; }
+        W(O_HP, hp >= 0 ? hp : 0x80); SFX7(athit, 0x2B); W(0xA2, 90);
+        if (hp < 0) { m[W1_GSEAT7] = 0; gu_hold7(1); return; }
     }
     if (last) {                                          /* he falls (speed 0 is standing, to MM6) */
         m[W1_GSEAT7] = 0; W(0xA2, 90); W(O_VXSUB, 0x40);

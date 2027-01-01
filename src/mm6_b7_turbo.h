@@ -207,7 +207,7 @@ static void tm_room7(int k, int s)
         if (tm_shove7(k, v * 64)) {
             const int hp = R(O_HP);
             v = 0;
-            W(O_HP, hp & 0x7F ? hp > 2 ? hp - 2 : 0x80 : hp);
+            W(O_HP, hp & 0x80 ? hp : hp >= 2 ? hp - 2 : 0x80);
             SFX7(damage, 0x2A);
         } else v -= v > 0 ? 1 : -1;
     }
