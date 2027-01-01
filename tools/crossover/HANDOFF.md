@@ -2974,3 +2974,10 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Still English, as in Japanese: the launcher, staff rolls, online matches, letters in pictures (PLAYER SELECT, OK, BACK, STAGE SELECT on MM9's page).
 - QA: `MM6_LANG=4` Latin America, `5` Spain, `6` Rockman with Latin America's.
 - Checked on Linux: almost every kind of screen by eye; English and Japanese the same as before in 45 scenes each; states saved before load. Not tried: Windows, Mac, Android, a real window beyond the launcher. Nobody who speaks Spanish has read it: the release notes must say that it is a machine translation.
+
+## The weapon poses sat a pixel off (2026-12-31, branch `crossover/issue-135`, issue 135)
+- With his helmet on, Mega Man is MM6's own sprite, and only a weapon's pose is a picture of MM9's or MM3's (`mm6_wpose.c`). He stands a dot lower in MM6, so each throw and each Hard Knuckle lifted him by one, on the ground, running and on a ladder; the
+  running throw also put him two dots back, and the wet concrete picture was one too high. All are moved where they are loaded (`move`, in `load`). In the air they were right.
+- Measured against MM6's shooting pose at the same frame, whose body is the same: every outline dot fits at no shift, standing, running both ways and in the air; on a ladder by eye too (its black rungs are counted with him). Seen as well: Gravity Man's reversed gravity, widescreen.
+- **Left as it is:** without his helmet, and as Bass, a throw in the air (not a buster shot) is one dot lower than the jump. That is so in MM9's and MM10's own sets (frame 13), where all of his pictures are from. Proto Man's are his sheet's and were not touched.
+- Only pictures changed: F7 states of the build before load. Not tried: two players (the same drawing).
