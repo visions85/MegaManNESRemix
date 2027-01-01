@@ -57,8 +57,10 @@ Words there: 「ロックマン、こんかいは おれたちの まけだ…�
 
 ## The moving background
 
-`[ChipAnim]` of Wily 4 (8 chips, 10 frames a step) is done by `mm6_stage7.h`. `wily4.pc` (60 frames; colours 140, 155, 171) starts with scene 1 and ends with
-scene 10: pages 3-11 (`w4_glow7`). The rain (fb_D2D) falls only in Cloud Man's rematch.
+`[ChipAnim]` of Wily 4 (8 chips, 10 frames a step) is done by `mm6_stage7.h`. `wily4.pc` (60 frames; colours 140, 155, 171) runs in
+scene 1 alone, page 3 (`w4_glow7`): $4D910F starts it there again each time its clock is at 0, and backwards ($4CC844: 60 down to 0). In the rematches' rooms (scenes 2-9)
+nobody starts it, so it stands at its first step; the walls of Slash Man's, Cloud Man's and Turbo Man's rooms have the same three colour numbers and flashed here until
+2027-01-01 (issue 137). Scene 10 takes it away. The rain (fb_D2D) falls only in Cloud Man's rematch.
 
 ## The ending (not built)
 

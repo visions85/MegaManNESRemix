@@ -335,7 +335,10 @@ Stages 84-87 (`wily9-1` .. `wily9-4` for `--mm2-stage`). Routes [8]-[11] in `k_r
   background, into every tile id the room does not use (the camera is locked). The wall's open cells are switch group 7, picture only.
   Test: `--mm2-checkpoint 2410:22`, walk right. Tornado Blow (weapon 54) is the quickest way to win it.
 - **Wily 4's teleporters and rematches** (`src/mm6_wily9h.c`, like `src/mm6_wily4h.c`; DOL class `$80280310`, links `$80281EB0`, flags `$80280340`):
-  page 9, nine lights (01051200, `ai_gate`), the ninth only when all eight are beaten. A rematch is a guest: `mm6_wily9h_guest` makes `stage_now` /
+  page 9, nine lights (01051200, `ai_gate`), the ninth only when all eight are beaten. In MM9 the ninth is its light alone: the map has eight blank
+  blocks there ($32, $33 .. $62, $63, beside the other tubes' $30, $31 .. $60, $61), and nothing else reads the eight wins ($80280340) or changes that room. Here it has a tube like the others
+  (user, issue 137: "Add a tube"): switch group `M9_SW_TUBE`, `tube` in `mm6_crossover9.c` and `mm6_wily9h.c`; head and base solid, the glass in front of him (`mm6x9_front`). It waits while a player
+  stands in its place (a savestate from before it: he would be crushed). A rematch is a guest: `mm6_wily9h_guest` makes `stage_now` /
   `page_now` in `mm6_enemies.c` answer with the Robot Master's own stage and its last page, so his kinds, sprites, colours and damage are his; all eight
   together would not fit in one stage's sprite bank (25 KB of 14). The terrain stays Wily 4's (`mm6_crossover_mm2_tile`). `guest()` must also call
   `mm6_enemies_choose`, or the sprites come from the wrong bank. Won: the large life he leaves is the way back, to the teleporter he was entered by.

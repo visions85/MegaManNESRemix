@@ -52,8 +52,14 @@
 enum { W47 = MM6X_X9_MM7 + 11 };
 #include "mm6_b7_machine.h"
 #include "mm6_b7_capsule.h"
-/* the lamps' colours: from the capsules' room (scene 1) until the shaft (scene 10) */
-static int w4_glow7(int s, int n, int page, unsigned t) { (void)s; (void)n; (void)t; return page >= 3 && page <= 11 ? -2 : -1; }
+/* the lamps' colours ($4D910F): started again and again in scene 1, the capsules' room, and there backwards ($4CC844: 60 down to 0). In the rematches' rooms
+ * it stands at its first step: the walls of Slash Man's, Cloud Man's and Turbo Man's have the same colour numbers */
+static int w4_glow7(int s, int n, int page, unsigned t)
+{
+    (void)s; (void)n;
+    const int left = 59 - (int)(t % 60);
+    return page == 3 ? (left > 0 ? (left - 1) / 10 : 0) : -1;
+}
 static void w4_tick7(int k, int s)
 {
     uint8_t *m = ram7();

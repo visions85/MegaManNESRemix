@@ -648,7 +648,7 @@ static void ai_archive10(Obj *o)
         o->phase = ARX_FILL; o->timer = 0; o->aux = 0;
         for (int i = 0; i < 3; ++i) child(o, page * 256 + 64 * (i + 1), ARC_HOME, 0, ARX_BALL | i << 5);
         b4w_start_bar(o);
-        if (v == 2) SOUND(0x0C);                         /* ($80089948; the others keep the stage's song) */
+        SOUND(0x0C);                                     /* (each of the three: st09's scripts $80304940, $803049D0, $80304A60) */
         o->slot = b4w_to_slot8(o->slot);
         MTRACE("Weapons Archive %d\n", v);
         return;
@@ -664,6 +664,7 @@ static void ai_archive10(Obj *o)
     switch (o->phase) {
     case ARX_FILL:                                        /* (MM10's room gets light first: 20 frames) */
         b2w_lock_input(1);
+        if (o->timer == 8 && mm6_music10_ready() && mm6_music10_song() != M10_WILYBOSS) SOUND(0x0C);   /* (another sound took the request) */
         if (o->timer >= 20 && o->timer % 4 == 0 && o->hp < 0x1B) { ++o->hp; SFX10(SE10_GAGE, 6, 0x31); }
         if (++o->timer < 136 || o->hp < 0x1B) return;
         b2w_lock_input(0); o->phase = ARX_PICK; o->timer = 0;
@@ -688,6 +689,7 @@ static void ai_archive10(Obj *o)
         W(0x0642, 0); m[ARM_ON] = 0; m[ARM_DONE] |= (uint8_t)(1 << v);
         for (int i = 0; i < ARM_DONE; ++i) m[i] = 0;
         o->fate = 2;
+        if (v < 2) SOUND(0x01);                          /* ($80304B20: the stage's second song, mm10_song_for) */
         if (v < 2) W(0x71, 0);                           /* (its page is its room: the door, or the way down, takes the picture on; let go to the right it was ahead of him behind the door) */
         if (v == 1) {
             mm6_crossover_switch_group(k, M10_SW_ARCHIVE);
@@ -714,6 +716,7 @@ int mm6_c10_archive_light(int page)
     if (m[ARM_ON] != 1) return 0;
     return ar_phase() != ARX_FILL || R(O_TIMER + 8) >= 20 ? 2 : R(O_TIMER + 8) / 10;
 }
+int mm6_c10_archives(void) { return sram()[ARM_DONE]; }  /* Wily 1: those beaten since the last restart, a bit each */
 /* once a frame in the stage: an Archive that is on has the stage RAM (1); a restart ends its fight and puts all three back */
 static int tick_archive10(int k)
 {

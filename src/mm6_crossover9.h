@@ -51,6 +51,7 @@ int mm6x9_door_row(int s, int b);          /* the first of boss door A's 4 rows 
 uint8_t mm6x9_beam_y(int s, int page, int (*solid_top)(int s, int page, int x16, int y16));
 int mm6x9_front(int x, int y);             /* an 8 x 8 sprite part at stage x, screen y is behind what MM9 draws in front */
 int mm6_e10_plug(int x, int y);             /* [MM10] ... but not there: a docked pipe robot closes the water's gap (mm6_e10_pump.h) */
+int mm6_c10_archives(void);                 /* [MM10] Wily 1: the Weapons Archives beaten since the last restart, a bit each (its song) */
 int mm6_c10_archive_light(int page);        /* [MM10] Wily 1: how far the light of a Weapons Archive's room is on, 0-2 (mm6_c10_archive.h) */
 void mm6x9_register(void);                 /* hooks and savestate record */
 void mm6x9_frame(int k);                   /* per frame while crossover stage k (76-83) is chosen */
@@ -60,6 +61,7 @@ enum { MM9_LAVA_ROW = 2 };
 typedef struct { int8_t page, x, y; uint8_t lava[4], self[4]; } Mm9Lava;
 const Mm9Lava *mm6x9_lava(int page, int x16, int y16);
 enum { M9_SW_BREAK = 2, M9_SW_SHUT = 3, M9_SW_HATCH = 4, M9_SW_BLOCK = 5, M9_SW_PAINT = 6, M9_SW_WALL = 7, M9_SW_PIT = 8, M10_SW_ICE = 10 };               /* switch groups: blocks Hornet Man's pitcher plants break; the shutters of Jewel Man's mini-boss room */
+enum { M9_SW_TUBE = 1 };                                 /* Wily 4: the ninth teleporter's tube (mm6_wily9h.c) */
 enum { M10_SW_EXIT = 1, M10_SW_GOAL = 11 };              /* [MM10] what a mini-boss's defeat opens; the front of Strike Man's goals (mm6_e10_mini.h) */
 /* [MM10] Sheep Man's vanishing blocks: switch groups M10_SW_CYBER + set (above mm6_crossover.c's SW_CRASH walls); a set's trigger box
  * lies on cells x0 .. x1 - 1 of row y (stage cells); the tiles of the white blink, of a block or of a hazard */

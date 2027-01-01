@@ -3099,3 +3099,13 @@ User: "Let's look into widening castle boss rooms where needed, as with the robo
 - Checked: 28 castle rooms and all 49 Robot Master rooms against the builds before (only the meant rooms differ), 4:3 the same in 28 of 28, every picture of the seven bosses at the edge, the way into Gamma's room, a Windows compile. Not tried: two players, 21:9 and 32:9 for the bosses past the edge.
 - Tools in `~/play910/sides`: `castle.py BUILD TAG NAME..` (`FROM=`, `UNTIL=`, `EVERY=`), `film.py` (as `try.py`, but only into new folders), `filmr.py` (RIGHT held), `castles/edge.py` and `move.py` (does the part beside jump, does it move with the rest), `castles/pick.py` (a sheet). `castles/names.txt` has the rooms.
 - **Left: 23 castle boss rooms with a wall** at the right, for which the user wants two or three versions each.
+
+## Flashing rematch rooms, the Archives' songs, the ninth teleporter (2027-01-01, branch `crossover/issue-137`, issue 137)
+- **MM7 Wily 4** (F9 `20270101-060438-bd1551`): the walls of Slash Man's, Cloud Man's and Turbo Man's rematch rooms flashed through three colours. The lamps' colour cycle runs in the teleporters' room alone, and backwards: `mm7/STAGE_wily4.md`, "The moving background".
+- **MM10 Wily 1** (F9 `20270101-072015-91099d`): the boss song plays at each of the three Archives, and the stage's second song starts when one of the first two is beaten, not only after a death. The notes said otherwise: `mm10/MM10_SOUND.md`.
+  `mm10_song_for` asks `mm6_c10_archives` (those beaten since the last restart), so dying before the first restart gives the first song again, as in MM10.
+- **MM9 Wily 4's ninth teleporter** (F9 `20270101-070446-576b5d`, "invisible but usable"): MM9 shows only a blinking light there, as we did. It now has a tube like the other eight (user: "Add a tube"), which MM9 has not: `mm9/MM9_STAGES.md`, `mm9/DIFFERENCES.md`.
+  Checked: seven and eight won, the eighth win in three rooms, a death in the last fight, falling in from above, into the tube from both sides of the platform, 16:9 and 21:9, the recording (an old savestate, with him in the tube's place too), ten pages of the stage the same as before.
+- The fourth fault of the issue, MM10's bomb that does not go off, was fixed in 0.99.15 (`pl_alive`).
+- Checked on Linux, headless, against 0.99.15: both recordings; how much of the picture changes in ten frames in the teleporters' room and all eight rooms (Slash 27 %, Cloud 47 %, Turbo 43 % before, 0 now; the others the same as before);
+  each Archive won, a death right behind the first. Not tried: listened to by ear, without Mega Man 10's music file, two players.

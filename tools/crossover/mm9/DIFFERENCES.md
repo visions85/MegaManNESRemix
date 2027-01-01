@@ -115,6 +115,7 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Wily 1 | Lava turned to stone blinks in the lava's colours in its last second; MM9's two colours there were not compared | choice |
 | Wily 1 | Police robot: one hurt box with its shield in front, where MM9 has body, head and shield | choice |
 | Wily 4 | Teleporters: MM9 fades out and in; here MM6 loads the room, and Mega Man ends the way as the last bit of its beam | choice |
+| Wily 4 | The ninth teleporter has a glass tube like the other eight, once they are beaten; MM9 shows only its blinking light over the platform (user, 2027-01-01, issue 137) | choice |
 | Wily 4 | Rematches: the Robot Master comes in with MM6's drop and energy bar, as in his own stage | choice |
 | Wily 4 | Rematches: the life he leaves comes two seconds after him, when his explosion is over; it is MM6's large life | choice |
 | Wily 4 | Beams: the damage box is one 16 px piece that follows Mega Man up and down, so nothing but him is hit by them | choice |
