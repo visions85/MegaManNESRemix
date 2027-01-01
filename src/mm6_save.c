@@ -111,6 +111,7 @@
 #include "mm6_wily1.h"
 #include "mm6_crossover.h"
 #include "mm6_exit.h"
+#include "mm6_retry.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"   /* cyc_ring_frame */
@@ -251,6 +252,7 @@ void mm6_save_settings_load(void)
         else if (sscanf(line, "localization %d", &v) == 1) mm6_lang_restore(-1, v == 1);
         else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
         else if (sscanf(line, "cheat-%*s %d", &v) == 1) { for (int i = 0; i < MM6_CHEATS; ++i) if (!strncmp(line, k_cheat[i], strlen(k_cheat[i]))) s_cheat[i] = v != 0; }
+        else if (sscanf(line, "retry-tip-seen %d", &v) == 1) mm6_retry_tip_seen(v != 0);
         else if (sscanf(line, "intro-seen %d", &v) == 1) { if (s_room_sort < 0) s_intro_seen = v != 0; }
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
@@ -271,6 +273,7 @@ void mm6_save_settings_store(void)
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
     for (int i = 0; i < MM6_CHEATS; ++i) if (s_cheat[i]) fprintf(f, "%s 1\n", k_cheat[i]);
     if (s_intro_seen) fprintf(f, "intro-seen 1\n");
+    if (mm6_retry_tip_seen(-1)) fputs("retry-tip-seen 1\n", f);
     mm6_wheel_settings_write(f);
     mm6_jukebox_settings_write(f);
     fclose(f);
@@ -606,7 +609,7 @@ static int room_set(const uint8_t *in, int len)
 void mm6_save_write(void) { if (s_on) write_save(); }
 
 /* ---- hooks ---------------------------------------------------------------- */
-static int on_password_shown(uint16_t addr) { (void)addr; write_save(); mm6_wget_done(); mm6_post_arm(); return 0; }
+static int on_password_shown(uint16_t addr) { (void)addr; if (mm6_exit_retry_screen()) return 1; write_save(); mm6_wget_done(); mm6_post_arm(); return 0; }
 
 /* The title menu has no passwords. Without a save it starts with NEW GAME; with one, with CONTINUE
  * (the cursor's start) over it. MM6's lines are P R E S S _ S T A R T (cursor

@@ -1355,12 +1355,6 @@ length = 8
 crc32 = 0x4A136D57
 
 [[mod_function_hook]]
-id = "mm6.tank.menu-open"
-addr = 0x9366
-length = 8
-crc32 = 0x19844E7A
-
-[[mod_function_hook]]
 id = "mm6.tank.menu-press"
 addr = 0x9521
 length = 8
@@ -1747,27 +1741,35 @@ addr = 0xC081
 length = 8
 crc32 = 0xFB5756E9
 
-# mm6_exit.c (worker X): EXIT STAGE in the pause menu. 38:9363 (before the fade-in) and 3E:C5F6
-# (its second step, still black) draw it, 38:960E skips the menu
-# close's fade-in when leaving, 3E:CD84 sends MM6 to its stage select (CD41), 3E:CDC3 notes the MM6
-# fortress stage reached and puts a left castle / fortress stage's weapon energy back.
+# mm6_tanks.c: the pause menu's tank row. 38:9363 (before the fade-in) and 3E:C5F6 (its second step,
+# still black) draw it.
 [[mod_function_hook]]
-id = "mm6.exit.menu-open"
+id = "mm6.tank.menu-built"
 addr = 0x9363
 length = 8
 crc32 = 0xCE9B6E43
 
 [[mod_function_hook]]
-id = "mm6.exit.fade-wait"
+id = "mm6.tank.menu-dark"
 addr = 0xC5F6
 length = 8
 crc32 = 0x2C0BE165
 
+# mm6_retry.c: the window SELECT opens during a stage. 38:924D, where MM6 asks for START: the player is in play.
 [[mod_function_hook]]
-id = "mm6.exit.fade-in"
-addr = 0x960E
+id = "mm6.retry.play"
+addr = 0x924D
 length = 8
-crc32 = 0xADE1112A
+crc32 = 0x765A3C40
+
+# mm6_exit.c: leaving a stage by that window. 3E:CD84 before every other hook there (mm6.exit.left: no chain, refight or
+# map pending), then after the castles' (mm6.exit.result) sends MM6 to its stage select (CD41); 3E:CDC3 notes the MM6
+# fortress stage reached and puts a left castle / fortress stage's weapon energy back.
+[[mod_function_hook]]
+id = "mm6.exit.left"
+addr = 0xCD84
+length = 8
+crc32 = 0xE5B24009
 
 [[mod_function_hook]]
 id = "mm6.exit.result"

@@ -19,6 +19,22 @@
   them: Jet and Power Mega Man stand there. Without the MM9 files there is no shop and no count.
 - Without the MM9 files there is no gear; in co-op the menu is MM6's own.
 
+- The tank row (`mm6_tanks.c`; user, 2027-01-01) shows E, W and M at once, where the E-tank box and EXIT STAGE were: the line between the two boxes is
+  taken out. The arrow is before the kind that is equipped (the Use-tank button's), Left / Right choose, the chosen one is lit while the cursor is there. Eddie's
+  call and the guard power up stand over them when he has one, the Energy Balancer over the M-tank. Split co-op's own menus keep MM6's row.
+
+## The window SELECT opens (`src/mm6_retry.c`, `mm6_exit.c`; user, 2027-01-01, issue 138)
+CONTINUE, RETRY STAGE, STAGE SELECT, SAVE AND QUIT over the picture, as in Mega Man 9 and 10. It took the place of the pause menu's EXIT STAGE.
+- The action stands still as with the weapon wheel (3E:CD52 is held in `mm6_host.c`), the stage's music goes on. It opens where START would: in the
+  player's own loop (38:924D). CONTINUE, B or SELECT close it; what was pressed in it is not the game's until it is let go.
+- Two players: a short SELECT is the beam, held for 30 frames it is the window, and either player works it. The first SELECT ever shows HOLD FOR RETRY MENU
+  for 5 seconds ("retry-tip-seen 1" in the settings file).
+- RETRY STAGE: the stage from its start, not from a checkpoint. No CONTINUE / RETRY screen, no life, no game over in the statistics; the weapons keep their
+  energy as after EXIT STAGE. In a castle the stage he is in, as after a game over. Grey in the endless modes and the Megalopolis.
+- STAGE SELECT: what EXIT STAGE did. SAVE AND QUIT: the same, then a GAME OVER picture and the title, as the CONTINUE screen's.
+- On a controller SELECT is also the first half of the shortcuts (Back + LB, Back + Y ..): it acts when it is let go without one, or after 20 frames (so two players hold it for 50)
+  (`cyc_input_tap_pad` in the engine). On the keyboard it acts at once.
+
 ## Options inside a stage (`src/mm6_options.c`)
 L and R turn the page, as SELECT does (issue 45); on the title too, and on the stage select.
 The title's OPTIONS screen over the menu; MM6 waits. Its pictures and palette are put back on leaving. Rows that switch a mod (co-op,

@@ -1,7 +1,7 @@
 # args: --mm2-stage wily1-2 --frames 6400
 # env: MM6_WPN_BEATEN=3F00000000
-# [S1] EXIT STAGE from an MM1 Wily stage (mm6_exit.c, mm6_wily1.c): MM1 Robot Masters counted as beaten. Wily 2 from
-# the QA start, pause at 3400, EXIT STAGE (Down x3, A, A): the select on the MM1 page. START on the centre: Wily 2
+# [S1] Leaving by the SELECT window from an MM1 Wily stage (mm6_exit.c, mm6_wily1.c): MM1 Robot Masters counted as beaten. Wily 2 from
+# the QA start, SELECT at 3400, STAGE SELECT (Down x2, A): the select on the MM1 page. START on the centre: Wily 2
 # again (the stage reached is kept, no intro; its weapon energy as left); then run right.
 300 START
 305 -
@@ -15,20 +15,16 @@
 1505 -
 1530 LEFT
 1535 -
-1600 START
+1600 A
 1605 -
 3200 RIGHT
 3300 -
-3400 START
+3400 SELECT
 3405 -
+3460 DOWN
+3465 -
 3500 DOWN
 3505 -
-3520 DOWN
-3525 -
-3540 DOWN
-3545 -
-3580 A
-3585 -
 3620 A
 3625 -
 4300 START

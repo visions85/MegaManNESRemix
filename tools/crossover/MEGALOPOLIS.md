@@ -11,7 +11,8 @@ User, 2026-12-26. Every castle stage of every game in one run, in a random order
 - NORMAL: a game over gives the stage again. HARD: a game over ends the run. EXPERT: one life, the first death ends it.
 
 Chosen here, not by the user:
-- EXIT STAGE: free on NORMAL, one life on HARD, the end of the run on EXPERT. The pause menu says so before the second A.
+- Leaving a stage (the window SELECT opens, `mm6_retry.c`: STAGE SELECT or SAVE AND QUIT): free on NORMAL, one life on HARD, the end of the run on EXPERT.
+  The window asks first: LOSE A LIFE? / END THE RUN?, then A again. Its RETRY STAGE is grey in a run.
 - A run starts with 2 lives and keeps its own count; the player's own lives come back after it. Weapons are full at the start of every stage.
 - Two players: a stage is lost when both are down, as everywhere.
 - Each character has a run, a best count and a fastest clear for each difficulty.

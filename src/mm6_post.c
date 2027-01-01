@@ -69,7 +69,7 @@ static Post S;
 static uint8_t s_pick;                                  /* this screen's game (1-6, 9), picked when the screen opens
                                                            (F2B4) or at its song request if that came first; 0 none */
 static uint8_t s_dark;                                  /* F2B4 to F473: MM6's colours black (another game's look) */
-static uint8_t s_mup, s_mrow, s_quit;                   /* MM6's menu is up; its row 0-2; SAVE AND QUIT chosen */
+static uint8_t s_mup, s_mrow, s_quit;                   /* MM6's menu is up; its row 0-2; SAVE AND QUIT chosen (2: in the window of mm6_retry.c) */
 static uint8_t s_ctrl6 = 0x90, s_mask6 = 0x1E;          /* MM6's own screen's PPUCTRL / mask shadows (at F473) */
 static int dbg(void) { static int v = -1; if (v < 0) v = getenv("MM6_POST_DEBUG") != NULL; return v; }
 
@@ -505,9 +505,11 @@ static int quit_begin(void)
     if (dbg()) fprintf(stderr, "[post] frame %u: SAVE AND QUIT: MM%d's game over\n", (unsigned)cyc_ring_frame, g);
     return 1;                                                       /* "RTS": to C5F6 */
 }
+/* a stage was left to quit: the next time MM6 comes to its stage select (a Megalopolis run's card may be first) */
+void mm6_post_quit(void) { s_quit = 2; }
 static int on_return(uint16_t addr)
 {
-    if (addr == 0xCD49 && s_quit && !cyc_mod_isolated()) return quit_begin();
+    if ((addr == 0xCD49 ? s_quit : s_quit == 2) && !cyc_mod_isolated()) return quit_begin();
     if (!cyc_mod_isolated()) mm6_stats_post();
     end(); s_pick = 0; s_dark = 0; s_mup = s_mrow = s_quit = 0;
     return 0;
@@ -585,7 +587,7 @@ void mm6_post_frame_end(void)
 typedef struct { uint32_t fp; Post s; uint8_t pick, dark, mup, mrow, quit, ctrl6, mask6; } Saved;
 static int ss_get(uint8_t *out, int cap)
 {
-    if (!S.run && !s_pick && !s_dark && !s_mup) return 0;
+    if (!S.run && !s_pick && !s_dark && !s_mup && !s_quit) return 0;
     if (cap < (int)sizeof(Saved)) return -1;
     Saved v = {POST_FINGERPRINT, S, s_pick, s_dark, s_mup, s_mrow, s_quit, s_ctrl6, s_mask6};
     memcpy(out, &v, sizeof v);

@@ -107,3 +107,10 @@ call `turn_begin()` before it.
 MM6's eight beaten (`mm6_select_icon`, 2026-12-25): MM6's select flashes and then writes Mr. X's icon into the centre of whichever page
 shows; on another game's page those tile ids are letters. The look's frame notices the 16 ids, keeps them for MM6's own page and paints
 its own picture again.
+
+A random boss (issue 136, 2027-01-01; [RND] in `src/mm6_select.c`): X, the Mega Buster's button, turns to the page of a boss who still stands and puts the
+cursor on him, from any page; A plays him as ever (Mega Man 2's and 9's version menus too), X again goes to another one. Who counts: every portrait still
+shown on the pages of MM1-MM7, MM9 and MM10 whose stage can be played, the Doc Robots too; not the centres, nor the special stages. With everybody beaten it is
+anyone. The pick comes from MM6's RAM (`mm6_tanks_random`), so a replay picks the same. MM6 draws its cursor only where it moves it, so the code puts him one
+cell to the left and hands MM6 a Right. Either player may press it, as the select is both's. Online too: X is in the engine's input rows since then. QA: `MM6_SELLOOK_DEBUG=1` prints each pick,
+route `select-random.route`.

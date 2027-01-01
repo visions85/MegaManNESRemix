@@ -1,0 +1,32 @@
+# args: --mm2-stage wily3-4 --frames 4800
+# env: MM6_WPN_BEATEN=FFFFFFFF
+# RETRY STAGE in an MM3 castle stage (mm6_retry.c, mm6_exit.c): SELECT at 3000, Down, A at 3100: the same castle
+# stage from its start, the weapons' energy as it was (stderr "entered again: energy as left"). Run right from 4200.
+300 START
+305 -
+600 START
+605 -
+900 A
+905 -
+1200 START
+1205 -
+1500 UP
+1505 -
+1530 LEFT
+1535 -
+1600 A
+1605 -
+3000 SELECT
+3005 -
+3050 DOWN
+3055 -
+3100 A
+3105 -
+4200 RIGHT+B
+4230 RIGHT+A+B
+4260 RIGHT
+4300 -
+4320 RIGHT+B
+4350 RIGHT+A+B
+4380 RIGHT
+4420 -

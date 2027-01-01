@@ -4,8 +4,8 @@
  * The user's rules: NORMAL, a game over begins the stage again; HARD, a game over ends the run; EXPERT, one life. It opens when every
  * game has been completed (by any character), as the Endless modes do.
  * The rest is this file's: three lives at the start, kept from stage to stage; every stage begins with full weapons; the save's weapons
- * and tanks. A run stays in the save between its stages, one for each difficulty and character. EXIT STAGE goes back to the select page:
- * on NORMAL for nothing, on HARD for a life, on EXPERT it ends the run (the pause menu says so).
+ * and tanks. A run stays in the save between its stages, one for each difficulty and character. Leaving a stage (mm6_retry.c) goes back to the select page:
+ * on NORMAL for nothing, on HARD for a life, on EXPERT it ends the run (its window asks first).
  *
  * The stages are the castles' own: their modules (mm6_wily1.c .. mm6_wily10.c, MM6's code) play them, and ask mm6_megal_clear() when one
  * is won, before they go on to their own next stage. Between two stages a card stands in MM6's castle-map screen (3B:BB4C, as the other
@@ -387,13 +387,9 @@ void mm6_megal_frame(void)
     if (clear_at < 0) clear_at = QA("CLEAR") ? atoi(QA("CLEAR")) : 0;
     if (clear_at > 0 && S.frames == (uint32_t)clear_at) W(0xF0, 1);
 }
-int mm6_megal_exit_ask(const char **a, const char **b)
+int mm6_megal_leave_cost(void)
 {
-    if (!S.run || !strict()) return 0;
-    const int over = S.run - 1 == MEGAL_EXPERT || !R(0xA9);
-    *a = over ? "END OF" : "LOSE 1";
-    *b = over ? "RUN? A" : "LIFE?A";
-    return 1;
+    return !S.run || !strict() ? 0 : S.run - 1 == MEGAL_EXPERT || !R(0xA9) ? 2 : 1;
 }
 int mm6_megal_exit_stage(void)
 {

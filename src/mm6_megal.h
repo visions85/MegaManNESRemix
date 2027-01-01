@@ -26,7 +26,7 @@ int mm6_megal_ending(void);                /* 3E:D1F3, MM6's ending would start:
 void mm6_megal_stage_begin(void);          /* 3E:CDC3, before the others' */
 void mm6_megal_frame(void);
 int mm6_megal_exit_stage(void);            /* EXIT STAGE: 1 = the run is over, its card comes; 0 = back to the select page */
-int mm6_megal_exit_ask(const char **a, const char **b);   /* what the pause menu asks (6 letters each); 0: as ever */
+int mm6_megal_leave_cost(void);          /* mm6_retry.c: what leaving the stage costs: 0 nothing, 1 a life, 2 the run */
 
 /* ---- the card, in MM6's castle-map screen (mm6_scene2.c) */
 int mm6_megal_on_map(void);

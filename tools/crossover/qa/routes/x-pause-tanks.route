@@ -1,0 +1,39 @@
+# args: --mm2-stage heat --frames 4000
+# env: MM6_MM2_MODE=0 MM6_TANKS=3,2 MM6_SHOP=500,2,1,1 MM6_WPN_BEATEN=FFFFFFFF
+# The pause menu's tank row (mm6_tanks.c): E, W and M side by side, no EXIT STAGE. E-tanks poked to 3, life to 4; pause
+# at 2700, Down x2 (the row, E lit), A: an E-tank, 03 -> 02, the cursor to the forms. Up (3200): the row again, Right:
+# W, Right: M, A (3280): the M-tank if anything needs it. START at 3600.
+300 START
+305 -
+600 START
+605 -
+900 A
+905 -
+1200 START
+1205 -
+1500 UP
+1505 -
+1530 LEFT
+1535 -
+1600 A
+1605 -
+2600 POKE 06A1 03
+2650 POKE 03E5 04
+2700 START
+2705 -
+2850 DOWN
+2855 -
+2880 DOWN
+2885 -
+2910 A
+2915 -
+3200 UP
+3205 -
+3230 RIGHT
+3235 -
+3255 RIGHT
+3260 -
+3280 A
+3285 -
+3600 START
+3605 -

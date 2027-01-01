@@ -147,8 +147,7 @@
 {"< ITEMS", "< アイテム"}, {"     WEAPONS >", "       武器 >"}, {"SELECT: OPTIONS", "セレクト：せってい"}, {"CHOOSE A WEAPON", "武器を えらんでください"},
 {"BALANCER", "バランサー"}, {"P.SHIELD", "パワーシールド"}, {"S.BOOST", "Sブースター"}, {"CHARGER", "缶チャージャー"}, {"HAIR", "ヘアスタイル"}, {"COSTUME", "コスチューム"}, {"EDDIE", "エディコール"},
 {"GUARD UP", "ガードアップ"}, {"S.GUARD", "ショックガード"}, {"T.ITEM", "Gアイテム"}, {"T.RESCUE", "Gレスキュー"}, {"D.JUMP", "2だんジャンプ"}, {"HAVE", "しょじ"}, {"BROWN", "ちゃいろ"},
-{"EXIT BOX: EXIT", "ステージを"}, {"EXIT BOX: STAGE", "出る"}, {"EXIT BOX: EXIT?", "出ますか？"}, {"EXIT BOX: PUSH A", "Aボタン"},
-{"EXIT BOX: END OF", "ここで"}, {"EXIT BOX: RUN? A", "おわる？ A"}, {"EXIT BOX: LOSE 1", "1人 へる"}, {"EXIT BOX: LIFE?A", "いい？ A"}, {"HELMET", "ヘルメット"}, {"IN USE", "使用中"},
+{"HOLD FOR RETRY MENU", "ながおしで リトライメニュー"}, {"LOSE A LIFE?", "1人 へるが いい？"}, {"END THE RUN?", "ここで おわる？"}, {"PAUSE: CONTINUE", "つづける"}, {"HELMET", "ヘルメット"}, {"IN USE", "使用中"},
 /* ---- the shop: names as Mega Man 9's and 10's have them; what a thing does, in one line ---- */
 {"1-UP", "1UP"}, {"ONE MORE LIFE.", "残りにんずうが 1人 ふえます。"}, {"ENERGY TANK", "エネルギー缶"}, {"FILLS THE LIFE ENERGY.", "ライフエネルギーが 全て 回復します。"}, {"KEPT UNTIL USED.", ""},
 {"MYSTERY TANK", "ミステリー缶"}, {"FILLS LIFE AND EVERY WEAPON.", "ライフと 全武器の エネルギーが 回復します。"}, {"WEAPON TANK", "ウェポン缶"}, {"FILLS ONE WEAPON.", "えらんだ 武器の エネルギーが 全て 回復します。"},

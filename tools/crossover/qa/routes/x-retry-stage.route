@@ -1,0 +1,39 @@
+# args: --mm2-stage heat --mm2-checkpoint 2440:8 --frames 4800
+# env: MM6_MM2_MODE=0 MM6_WPN_BEATEN=FFFFFFFF
+# RETRY STAGE in the window SELECT opens (mm6_retry.c, mm6_exit.c): Heat Man from a checkpoint (page 8), lives poked
+# to 7 at 2900; SELECT at 3000, Down, A at 3100: black, the stage from its start (not the checkpoint), no CONTINUE /
+# RETRY screen, lives still 7 (the pause menu at 3600: 07), no game over counted. Run right from 4200.
+300 START
+305 -
+600 START
+605 -
+900 A
+905 -
+1200 START
+1205 -
+1500 UP
+1505 -
+1530 LEFT
+1535 -
+1600 A
+1605 -
+2450 POKE 03E5 80
+2900 POKE 00A9 07
+3000 SELECT
+3005 -
+3050 DOWN
+3055 -
+3100 A
+3105 -
+3600 START
+3605 -
+3800 START
+3805 -
+4200 RIGHT+B
+4230 RIGHT+A+B
+4260 RIGHT
+4300 -
+4320 RIGHT+B
+4350 RIGHT+A+B
+4380 RIGHT
+4420 -

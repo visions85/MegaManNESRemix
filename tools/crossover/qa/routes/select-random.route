@@ -1,0 +1,28 @@
+# args: --frames 1500
+# env: MM6_SELECT_PAGE=3 MM6_TITLE_GAME=6 MM6_SELLOOK_DEBUG=1 MM6_WPN_BEATEN=FFFFFFFEFFFFFFEF
+# A random boss (issue 136): X on the stage select, four times. Of MM1-MM5 only Quick Man (page 2, cell 2) and Cut Man (page 1, cell 0) still stand,
+# and MM6's eight are poked beaten: the picks go to and fro between the two (without --mm7-dir, --mm9-dir, --mm10-dir). A at 1400 plays the last one.
+300 START
+305 -
+420 START
+425 -
+540 START
+545 -
+700 RIGHT
+705 -
+760 A
+765 -
+900 HOLD 0692 03
+900 HOLD 0693 03
+900 HOLD 0694 03
+900 HOLD 0695 03
+1000 X1:X
+1006 X1:-
+1100 X1:X
+1106 X1:-
+1200 X1:X
+1206 X1:-
+1300 X1:X
+1306 X1:-
+1400 A
+1405 -

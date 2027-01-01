@@ -1,7 +1,7 @@
 # args: --mm2-stage wily4-2 --frames 6400
 # env: MM6_WPN_BEATEN=FF0000
-# [S4] EXIT STAGE from an MM4 castle stage (mm6_exit.c, mm6_wily4.c): MM4 Robot Masters counted as beaten.
-# Wily 2 from the QA start (the Wily map scene, the stage), pause at 3400, EXIT STAGE (Down x3, A, A): the select
+# [S4] Leaving by the SELECT window from an MM4 castle stage (mm6_exit.c, mm6_wily4.c): MM4 Robot Masters counted as beaten.
+# Wily 2 from the QA start (the Wily map scene, the stage), SELECT at 3400, STAGE SELECT (Down x2, A): the select
 # on the MM4 page. START on the centre: the Wily map for Wily 2 (the stage reached is kept), Wily 2 again from
 # its start (energy refilled: MM4's rule); then run right.
 300 START
@@ -16,20 +16,16 @@
 1505 -
 1530 LEFT
 1535 -
-1600 START
+1600 A
 1605 -
 3200 RIGHT
 3300 -
-3400 START
+3400 SELECT
 3405 -
+3460 DOWN
+3465 -
 3500 DOWN
 3505 -
-3520 DOWN
-3525 -
-3540 DOWN
-3545 -
-3580 A
-3585 -
 3620 A
 3625 -
 4300 START

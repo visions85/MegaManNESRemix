@@ -3008,7 +3008,6 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
 - Not tried: two players, Windows, Mac, Android. F7 states keep loading (code only).
 - QA trap: most crossover routes from before the select had its many pages stand in the select now, and a comparison of two programs says "same". They need `MM6_SELECT_PAGE=6`, `MM6_WPN_BEATEN=FFFFFFFF`, and `1530 LEFT`, `1600 A` in place of `1600 START`. Look at the pages he was on, not only at "same".
 
-
 ## Item 2's garbled picture and the Air Tikis (2026-12-31, branch `crossover/issue-134`, issue 134, F9 `20270101-015542-8373a4`)
 - **A weapon fired while its name is up was drawn with the letters** for 2-3 frames (every weapon, MM6's own too; the report was Item 2's). The name borrows `$71-$78`, the weapon's own tiles, and gave them back two frames after the shot. They go back in the NMI now, right after the first sprite
   list without the letters is sent (`on_sent` at 3E:C02E, `mm6_wname.c`; `mm6_weapons_retile` puts the weapon's tiles in at once).
@@ -3056,6 +3055,33 @@ Tools in `~/play910/sides`, pictures in `/mnt/nvme/sides`; `B=` the build to use
 - **A Robot Master's shake** (Guts Man's landing) now moves both sides with the room (`jolt`); before, only the room moved. Castle rooms keep their sides still: there a scroll moves a boss drawn in the background.
 - Checked: the picks of MM2 to MM7, MM9 and MM10 from the table against the approved pictures, all the same (Air Man and MM1's six: no such comparison on record); the ways into the rooms of all these games; MM7's and MM9's fights for eight seconds or more, Cloud Man's storm among them; MM9's colours against its real stages.
 - Seen, older than this and left alone: Tornado Man's clouds and Plug Man's screen change colour the moment he is in the room (Solar Man's lava, green until then, too; the room behind the door is drawn in the corridor's colours; MM5 and MM7 have `s_beside` for that, set in `picture_new`; MM9 and MM10 do not).
+
+## The window SELECT opens, and all tanks at once (2027-01-01, branch `crossover/issue-138`, issue 138)
+- User: "How about select button brings up the retry menu"; "the select menu should pause action"; "in coop, press select is beam, hold is menu"; "a tooltip first time select is pressed in coop outside menu that says hold for retry menu", 5 seconds;
+  "remove exit stage from the start menu, and use the space to show all 3 tank types at once". What it does: PAUSE_MENU.md.
+- `mm6_retry.c` is the window, `mm6_exit.c` the leaving. `mm6.exit.left` (3E:CD84) is registered before all the castles' hooks there, so that they see what it decides: nothing pending, or for RETRY `$F0` = 3, with which each castle picks the stage to start
+  again. At 3F:F2B4 a RETRY goes on to CD49 instead of MM6's screen. The statistics look at `$F0` when the play loop ends, where it is 2: no game over.
+- Save version and savestate records are as before (`mm6_exit.c`'s has the same size; `sel` is now how he leaves). The window's own state is in `MM6_KEEP` records.
+- The engine has a new function, `cyc_input_tap_pad`, with its tests in `input_test.c`.
+- QA: routes `x-exit-stage` (the window's buttons), `x-retry-stage`, `x-retry-castle`, `x-retry-coop`, `x-pause-tanks`; the exit routes use the window. They press A on the select (`1600 A`).
+- Checked against the build before it: 245 crossover routes, MM6's eight stages and the rematch room pixel for pixel the same (the routes with `1600 A` and `MM6_WPN_BEATEN=FFFFFFFF` put in, see the QA trap above); the 13 routes that press SELECT differ. RETRY in twelve castle stages, the rematch room and behind
+  a checkpoint (lives kept); every way out of Endless, Super Endless and the three Megalopolis runs; SAVE AND QUIT and CONTINUE with a real save; a state saved inside the window; a state of the build before; 4:3, 16:9, 21:9, split view, Spanish, Japanese, a custom colour. Online: two copies on one
+  Mac, split and shared, up to 49 forced corrections, the same state at the end.
+- Not tried: a real controller (the Back button's wait is only in `input_test.c`), a real window, Windows, Linux, Android.
+- `x-mm6-ending` wins its last fight by a fixed rhythm of shots: another frame in the select and the boss may live (5 of 7 timings won). Its last part (from 26300) chooses NEW GAME since the title has CONTINUE first.
+- Merged with main (issue 134) 2027-01-01 (user: "merge and push"). Not released. The merged build against the one before it: 60 routes the same; the window over a weapon's name, in Air Man's room with its scenery (RETRY from there), with two players; the tanks in 32:9.
+
+## A random boss on the stage select (2027-01-01, branch `crossover/issue-136`, issue 136)
+- X (the Mega Buster's button, C on the keyboard, BUSTER on a touch screen) puts the cursor on a random Robot Master who is not beaten yet, in any of the games; A plays him, X again picks another. How, and who counts: `select/SELECT.md`, last section.
+- The cursor only goes there, the stage does not start by itself: the player sees who it is, and Mega Man 2 and 9 still ask for the version.
+- Nothing new in the saves or savestates.
+- Online (2027-01-01): the engine's input rows carry X beside L and R (`NES_NETPLAY_GAME_MASK`, a spare bit of the same two bytes; not in the rows of several local players, which are full). The list is the same for both: they play on the host's save, and the optional
+  files are compared before the match. Either player may press it, offline with two as well. With X sent, **the Mega Buster's button works in online stages too**; before, only L + R did. The slide, the tank button and the wheel stay offline.
+- Online checked with two copies on one Mac, no desync and the same state at the end in each: both players pressing (six picks, the same on both sides), a wrong guess of X itself every 45 frames (`NES_RB_INJECT_BITS=1024`: the guest's cursor went elsewhere and came back), two bosses left,
+  different saves (the host's counts, the guest's file untouched), on into the stage shared and split with random buttons for 30 seconds, the Mega Buster with another weapon in hand for both players, and the C key itself in two hidden windows. Not tried: two computers, two systems, the launcher's lobby.
+- Checked on the Mac, headless: 42 presses with nobody beaten, with two, one and none left, and with everybody beaten; from the special stages', the Endless and the Megalopolis page; each frame of two page turns; with the version menu and the shop open (X does nothing);
+  A and X in the same frame (A wins); two players; 16:9. Not tried: a real controller, a touch screen, Windows, Linux, Android, Bass and Proto Man.
+- Seen on the way, older than this: in widescreen the sides of Mega Man 3's page are garbled for the one frame a page turn waits (L / R too, the same picture in the build before): `mm6_sides.c` builds them from the new page's tiles.
 
 ## The castles' boss rooms in a wide picture (2027-01-01, branch `crossover/castle-sides`)
 User: "Let's look into widening castle boss rooms where needed, as with the robot master rooms"; of three groups, "Yes, both" to the first two; then "can we make the boss not disappear on the right side of the screen? but still not allow mega man to go to the side"; for Mega Man 3's Gamma "lets draw in a wall on the right side of the screen", "actually just mirror the left side".

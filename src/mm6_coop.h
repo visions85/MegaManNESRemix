@@ -3,6 +3,7 @@
 void mm6_coop_register(void);
 void mm6_coop_power(void);
 void mm6_coop_input(uint8_t buttons[2]);
+void mm6_coop_beam_tap(int seat);             /* a short SELECT: he beams out, or back in */
 void mm6_coop_end(void);
 void mm6_coop_arrival(void);
 void mm6_coop_set(int enabled,int roster);

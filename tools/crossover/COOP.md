@@ -13,7 +13,8 @@ to it. Everything the remix added was written for one player; since 2026-12-23 i
   (`mm6_crossover_beam_from`: a read override, which a plain read does not see) and its own idea of floor: ice and belts too. That also holds after a lost life and in a boss's room, where both used to stand on one spot. The same
   check decides where a partner may come back with SELECT: until 0.98.7 it knew plain floor and air only, so nobody could come back on ice, on belts or
   in water (all of Star Man's stage). `MM6X_DEBUG=1` prints both places; `~/play910/i22/beams.py` checks every stage. A won stage: the leader beams out (Proto Man in his colours), the partner stays, as before.
-- Holding SELECT beams a player out; SELECT again beside the other one brings him back. On one screen a guest who walks off alone leaves the
+- A short SELECT beams a player out (let go within half a second; until 2027-01-01: hold it); SELECT again beside the other one brings him back. Held
+  for half a second it opens the retry window (`mm6_retry.c`, PAUSE_MENU.md); the first SELECT ever in co-op shows a tip that says so, for 5 seconds. On one screen a guest who walks off alone leaves the
   picture (the camera is the leader's).
 - Rides with one seat (jet ski, some capsules): the leader has it, the other beams out until it is over.
 - Off in co-op: PLAYER SELECT (co-op has its own PLAYER 1 option), the wide menu and the shop's gear, the no-helmet and other looks. In split

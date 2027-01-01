@@ -49,6 +49,7 @@
 #include "mm6_hub.h"   /* [HUB] */
 #include "mm6_music.h"   /* [SEL] */
 #include "mm6_net.h"
+#include "mm6_tanks.h"   /* mm6_tanks_random */
 int mm6_scene4_centre_draw(int state) __attribute__((weak));   /* [S4] C4's (mm6_scene4.c), optional */
 int mm6_scene5_centre_draw(int state) __attribute__((weak));   /* [S5] C5's (mm6_scene5.c), optional */
 void mm6_scene4_centre_sprites(void) __attribute__((weak));    /* [C4] hides MM6's centre face sprites */
@@ -1649,6 +1650,41 @@ static int end_input(uint8_t press)
     if (at != was) cyc_mod_poke(0xDC, 0x32);
     return 0;
 }
+/* [RND] A random boss (issue 136): X, the Mega Buster's button, puts the cursor on one of those who still stand, whichever of the games'
+ * pages he is on; A plays his stage, X again goes to another. With everybody beaten it is anyone. Not the castles, nor the special
+ * stages, which are no Robot Masters' page. Either player may press it, online as well (the engine's input rows carry X). */
+static int mm6_cell_beaten(int cell)                 /* MM6's own, as 3F:F52F asks */
+{
+    static const int8_t stage[9] = {0, 1, 3, 2, -1, 5, 4, 6, 7};      /* 3F:F22E */
+    static const uint8_t at[8] = {0, 1, 3, 2, 1, 0, 3, 2}, bit[8] = {1, 1, 1, 1, 2, 2, 2, 2};   /* 3F:F6AF, F6B7 */
+    const int k = stage[cell];
+    return k >= 0 && (cyc_mod_peek((uint16_t)(0x0692 + at[k])) & bit[k]) != 0;
+}
+static int random_boss(int here, int *page, int *cell)   /* here: page * 16 + cell, where the cursor is */
+{
+    static const uint8_t pages[] = {1, 2, 3, 4, 5, PAGE_MM6, PAGE_MM7, PAGE_MM9, PAGE_MM10};
+    uint8_t list[sizeof pages * 8];
+    for (int any = 0; any < 2; ++any) {
+        int n = 0, at = -1;
+        for (unsigned i = 0; i < sizeof pages; ++i) {
+            const int p = pages[i];
+            if (!page_there(p)) continue;
+            for (int c = 0; c < 9; ++c) {
+                if (c == 4 || (p != PAGE_MM6 && cell_stage(p, c) < 0) || !playable(p, c)) continue;
+                if (!any && (p == PAGE_MM6 ? mm6_cell_beaten(c) : beaten(p, c))) continue;
+                if (p * 16 + c == here) at = n;
+                list[n++] = (uint8_t)(p * 16 + c);
+            }
+        }
+        if (!n) continue;
+        if (at >= 0 && n > 1) list[at] = list[--n];          /* another one than he is on */
+        const int pick = list[mm6_tanks_random() % (unsigned)n];
+        *page = pick / 16; *cell = pick % 16;
+        if (getenv("MM6_SELLOOK_DEBUG")) fprintf(stderr, "[select] frame %u: random boss of %d: page %d cell %d\n", (unsigned)cyc_ring_frame, n, *page, *cell);
+        return 1;
+    }
+    return 0;
+}
 static void turn_commit(void)
 {
     if (!s_turn.on) return;
@@ -1665,7 +1701,7 @@ static int select_input(void)
     else if (!mm6_sellook_up() && !S.menu && !mm6_shop_is_open() && mm6_select_icon()) draw_page(S.page);   /* Mr. X's icon came over a page without a look of its own */
     uint8_t press = cyc_mod_peek(0x42), col = cyc_mod_peek(0x04), row = cyc_mod_peek(0x05);
     int handed = 0;
-    const int turn = mm6_host_page_turn();
+    const int turn = mm6_host_page_turn(), any = mm6_host_random_press();
     if (mm6_sellook_input(&press)) {               /* [SL] the look's choosing effect: input held, then the press back */
         cyc_mod_poke(0x42, press);
         if (!press) return 0;
@@ -1689,6 +1725,19 @@ static int select_input(void)
         if (S.menu) { inject_sprites(); menu_sprites(); return 0; }
     }
     if ((press & (handed || chosen ? 0x40 : 0x50)) && mm6_shop_ready()) { mm6_shop_show(); cyc_mod_poke(0x42, 0); return 0; }   /* [MM9] START (user 2026-12-21) or B: the shop, from any page; A picks the stage */
+    int page, cell;
+    if (any && !(press & 0xF0) && !step && !handed && !chosen && random_boss(S.page * 16 + row * 3 + col, &page, &cell)) {   /* [RND] */
+        if (page != S.page) {
+            const int was = S.page;
+            s_turning = turn_begin();                /* [TURN] */
+            S.page = (uint8_t)page;
+            mm6_music_select_page(was, page);        /* [SEL] */
+            draw_page(page);
+        }
+        col = (uint8_t)(cell % 3); row = (uint8_t)(cell / 3);
+        cyc_mod_poke(0x04, (uint8_t)((col + 2) % 3)); cyc_mod_poke(0x05, row);   /* MM6 puts its cursor down only where it moves it: */
+        cyc_mod_poke(0x42, press = 0x01);                                        /* from the cell before him, to the right */
+    }
     if (step) {
         int was = S.page;
         s_turning = turn_begin();                    /* [TURN] */

@@ -47,7 +47,8 @@ typedef struct {
     uint8_t target_active,target_owner,target_actor,target_input[4];
     uint8_t carry_active,carry_owner,carry_actor;uint32_t carry_before[2];
     uint64_t targets[2];
-    uint8_t withdrawn,teleport[2],arriving,select_hold[2],select_armed[2],checkpoint,revive_pending,deactivate_pending;
+    uint8_t withdrawn,teleport[2],arriving,select_hold[2],select_armed[2],      /* _hold: frames a short SELECT still counts; _armed: not used since 2027-01-01 */
+        checkpoint,revive_pending,deactivate_pending;
     uint8_t wait_mode,waiting,wait_page;uint16_t wait_address;
     uint64_t withdrawals[2],rejoins[2],revivals[2];
     /* the crossover stages (mm6_coop.h): no input for both (world ticks left), for one seat, an object's own pad for a seat,
@@ -390,12 +391,10 @@ static void life_tick(void){
         }else if((C.withdrawn&C.solo_out)&(1u<<seat)){      /* a ride with one seat (mm6_coop_solo): back after it */
             int x,y;if(!C.solo && mm6_coop_live(seat^1) && safe_arrival(&x,&y)){C.solo_out&=(uint8_t)~(1u<<seat);start_arrival(seat,x,y,0);}
         }else if(C.withdrawn&(1u<<seat)){
-            if(C.select_armed[seat] && (C.pending[seat]&0x20) && mm6_coop_live(seat^1)){
+            if(C.select_hold[seat] && mm6_coop_live(seat^1)){
                 int x,y;if(safe_arrival(&x,&y))start_arrival(seat,x,y,0);
             }
-        }else if(mm6_coop_live(seat) && mm6_coop_live(seat^1) && (C.raw[seat]&0x20)){
-            if(C.select_hold[seat]<90 && ++C.select_hold[seat]==90)depart(seat);
-        }else C.select_hold[seat]=0;
+        }else if(C.select_hold[seat] && mm6_coop_live(seat) && mm6_coop_live(seat^1))depart(seat);
     }
 }
 static int suspended_body(uint16_t address){
@@ -984,6 +983,8 @@ static int retry(uint16_t address){
      * original actor caller; no guest clocks, stack or bank state are copied. */
     P(0x3A0,0);P(0x3FC,255);P(0x3E5,255);return 1;
 }
+/* A short SELECT (mm6_retry.c, as it is let go): out, or back in. For a few frames: he may be in the middle of a turn */
+void mm6_coop_beam_tap(int seat){if(mm6_coop_ready())C.select_hold[seat&1]=8;}
 void mm6_coop_input(uint8_t buttons[2]){
     if(!s_on && !C.deactivate_pending)return;
     /* A native world iteration can span several output frames. Scheduled
@@ -995,12 +996,12 @@ void mm6_coop_input(uint8_t buttons[2]){
         if(C.initialized && !(R(0x3B7)&2))C.pending[i]|=(uint8_t)(buttons[i]&~C.previous[i]);
         else C.pending[i]=0;
         C.previous[i]=buttons[i];
-        if((C.withdrawn&(1u<<i)) && !(buttons[i]&0x20))C.select_armed[i]=1;
+        if(C.select_hold[i])C.select_hold[i]--;
     }
     /* Title, stage selection and the completed team-wipe menu belong to
      * both controllers. A live personal inventory keeps its pauser's input. */
     int global=!C.initialized || (C.dead[0] && C.dead[1]);
-    buttons[0]=global?(uint8_t)(C.raw[0]|C.raw[1]):((C.withdrawn|C.waiting)&(1u<<C.owner)) || C.teleport[C.owner]?0:C.raw[C.owner]&(mm6_weapons_menu_open()?0xFF:0xDF);buttons[1]=0;   /* Select: the open menu's; in play it withdraws */
+    buttons[0]=global?(uint8_t)(C.raw[0]|C.raw[1]):((C.withdrawn|C.waiting)&(1u<<C.owner)) || C.teleport[C.owner]?0:C.raw[C.owner]&(mm6_weapons_menu_open()?0xFF:0xDF);buttons[1]=0;   /* Select: the open menu's; in play mm6_retry.c has it */
     if(global){
         if((buttons[0]&3)==3)buttons[0]&=(uint8_t)~3;
         if((buttons[0]&12)==12)buttons[0]&=(uint8_t)~12;

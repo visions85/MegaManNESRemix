@@ -1,0 +1,38 @@
+# args: --mm2-stage heat --coop on --frames 4800
+# env: MM6_MM2_MODE=0 MM6_WPN_BEATEN=FFFFFFFF
+# SELECT with two players (mm6_retry.c, mm6_coop.c): player 2's short SELECT at 2650 beams him out, the one at 2900
+# back in; the first shows the tip HOLD FOR RETRY MENU for 5 seconds. Held from 3100 the window opens after 30 frames;
+# player 1 goes down in it (3200), player 2 closes it with B (3300). Run right from 4200.
+300 START
+305 -
+600 START
+605 -
+900 A
+905 -
+1200 START
+1205 -
+1500 UP
+1505 -
+1530 LEFT
+1535 -
+1600 A
+1605 -
+2400 HOLD 03E5 1B
+2650 2:SELECT
+2656 2:-
+2900 2:SELECT
+2906 2:-
+3100 2:SELECT
+3160 2:-
+3200 DOWN
+3205 -
+3300 2:B
+3305 2:-
+4200 RIGHT+B
+4230 RIGHT+A+B
+4260 RIGHT
+4300 -
+4320 RIGHT+B
+4350 RIGHT+A+B
+4380 RIGHT
+4420 -

@@ -28,6 +28,7 @@
 #include "mm6_ending2.h"
 #include "mm6_hud.h"
 #include "mm6_wheel.h"
+#include "mm6_retry.h"
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
@@ -399,9 +400,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int intro=(s_overlay&32) && H==240 && mm6_remix_paint(NULL,0,0);
     int words=(s_overlay&512) && H==240 && !s_paneled && !scene && !intro && mm6_words_paint(NULL,0,0);   /* Japanese letters on the console's screens */
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
-    int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0);
+    int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0),retry=H==240 && mm6_retry_paint(NULL,0);
     const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke && !(portraits && mm6_select_whole());   /* a screen of 256 px */
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words && !retry) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -427,6 +428,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(marks)mm6_menu_marks_paint(out,W,origin);
     if(juke)mm6_jukebox_wide_paint(out,W,origin);
     if(options)mm6_options_paint(out,W,origin);
+    if(retry)mm6_retry_paint(out,W);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
