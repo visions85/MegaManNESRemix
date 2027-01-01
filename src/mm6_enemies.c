@@ -1974,6 +1974,31 @@ int mm6_enemies_shrugs(int s)
     if (kd->game == 1) return (s_guards >> s & 1) || !kd->dmg1[0];
     return kd->game > 2 && kd->hp >= 0x7F ? 1 : kd->game < 6 && !kd->buster;
 }
+/* [MM9] Does a hornet only waste itself on the object of slot s? What turns shots away and has no open pose at all, by its routine: a list, because the
+ * record does not tell (Pharaoh Man's sand creature has its spawner's hp $7F and opens all the same; a skater has no buster damage and is hurt by other
+ * weapons). Not here: what is closed for a moment (a Met), what another weapon kills (Gabyoalls), bosses and their pieces. */
+int mm6_enemies_proof(int s)
+{
+    static const uint8_t k2[] = {0x33, 0x44},                 /* Blocky's blocks, the Goblins' horns */
+        k3[] = {0x21, 0x22, 0x23},                            /* Wanaan, the Needle Presses */
+        k3c[] = {0x03, 0x0E, 0x1A, 0x1F},                     /* thrown: Hammer Joe's hammer, Gyoraibo's torpedo, the bees' hive */
+        k4[] = {0x5F, 0x78, 0xB6, 0xC7, 0xCA},                /* Dive's smasher, Cossack's crawlers, the floating bomb, the jaws in the walls */
+        k5[] = {0x26, 0x59};                                  /* the falling crystal, the big walker's body (its head opens) */
+    const int stage = stage_now(), local = s >= FIRST_SLOT && s <= LAST_SLOT ? s_local_of_type[R(O_TYPE + s)] : -1;
+    if (stage < 0 || local < 0 || R(O_BANK + s) != 0x39 || local >= s_st[stage].nkinds || local == s_st[stage].boss) return 0;
+    const Mm2Kind *kd = kind_of(stage, local);
+    if (kd->game == 1) {                                      /* (no weapon hurts it: the shot is used up all the same) */
+        int any = kd->type >= 0x80;
+        for (int i = 0; i < 7; ++i) any |= kd->dmg1[i];
+        return !any;
+    }
+    if ((R(O_CLASS + s) >> 4) != 6) return 0;
+    const int child = R(O_INDEX + s) == 0xFF;
+    if (kd->game == 9) return mm6_en9x_proof(kd->type, child);
+    #define IN(k) (memchr(k, kd->type, sizeof k) != 0)
+    return kd->game == 2 ? IN(k2) : kd->game == 3 ? IN(k3) || (child && IN(k3c)) : kd->game == 4 ? IN(k4) : kd->game == 5 && IN(k5);
+    #undef IN
+}
 /* [MM9] may the Black Hole Bomb drag the object of slot s in (mm6_weapons.c wpn_drag)? */
 int mm6_enemies_drag(int s)
 {

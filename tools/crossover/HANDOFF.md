@@ -3230,3 +3230,18 @@ All times below are the reports' (`20270101-…`).
 - Not tried: a real window, Windows, Mac, Android, two copies online; the Square Machine's lifts, and winning it with two players; Bass upside down on a ladder, with Treble, or with two players; Junk Man in Endless.
 - The recording of `185250` starts with him in the hole, so he is crushed there in a build that has the wall: start on page 18 and slide at the ledge.
 - Merged into main 2027-01-01 (user: "Merge and push") after the rest of issue 140; the merged build against that main: stock_regress 168/168 and crossover_regress 258/258 the same.
+
+## Two F9 reports from Cossack 3: the Hornet Chaser and the restart (2027-01-01, branch `crossover/f9-hornets`)
+Both by one player, most likely with v0.99.16.
+- **Hornet Chaser** (`20270101-213456-68eb9e`, "doesn't chase enemies or objects"). The recording shows him standing still with nothing in the picture, so it was looked for in the stage: on pages 2 to 5 nearly every hornet went for
+  the small spiked crawlers (MM4 `$78`), which nothing hurts, and burst on them; since 0.99.17 (an item only without any enemy) they also kept hornets from fetching. MM9 leaves out of the search what a hornet has no business with:
+  bit 4 of +$0C, read only there in the whole program (`$800BDDCC`), set on shots, loose parts, the elephant's ball and pieces of bosses. The other games have no such mark, so `mm6_enemies_proof` (`mm6_enemies.c`; MM9, MM10 and MM7:
+  `mm6_en9x_proof`) lists what turns shots away and has no open pose at all. `prey` takes those last, after the items.
+  - The record of a kind (hp $7F, no buster damage) does not tell: Pharaoh Man's sand creature has its spawner's record and opens all the same, the skater has no buster damage and is hurt by other weapons, MM9's and MM7's Gabyoalls
+    turn the buster away and die of other weapons. A first version went by the record and made hornets burst on the sand creature too early. A new enemy that never opens has to be put in the list by hand.
+  - Checked against 0.99.17 (`hsweep.py`, `hbad.py`, `hpos.py` in `~/play910/f9`): Cossack 3 pages 2-5, hornet frames after a crawler with a better target in reach 179 before, 0 now. Page 14's item fetched from every place as before, but not
+    from the left edge looking out. The Cockroach Twins: 12 of 12, the same. 31 pages of other stages: 27 the same (some had nothing for a hornet);
+    Dive 3 and 6 (the smasher), Hard 5 (Wanaan) and Fire 4 (a flame pillar: MM1's kinds that no weapon hurts) differ: the hornets pass over those for an item or an enemy they can hurt. The cartridge is the same: save states still load.
+  - Not tried: the elephant's ball, MM7's coffins, presses and glove blocks, the needle presses, MM5's crystals, thrown things, online play, a real window, Windows, Mac, Android. Pieces of bosses are not in the list.
+- **Restart after a death in the boss's corridor** (`20270101-213608-7a3249`, "sent to the start of the scrolling section"). True, and MM4's own rule: Cossack 3 has one checkpoint, screen 8 (`$C88B` for stage `$0A`: `08 FF`), and MM4 itself restarts
+  there too, with his screen set to $0F and $10. None of Cossack 1 to 3 or Wily 1 and 2 of MM4 has one at the boss; MM5's Wily 1 and 2, the Dark Men and MM9's Wily 1 do. Not changed: MM4's rule stays (user, 2027-01-01).
