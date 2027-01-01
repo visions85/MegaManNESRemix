@@ -10,6 +10,8 @@ name when it has arrived and has it in `sent.txt`, so they can quote it in an is
 
 Reading one:
 1. `report.txt` (what the player wrote, stage, character, options) and `screenshot.png` (the frozen picture).
+   A `GitHub:` line under `Game:` is the username the player gave (after v0.99.17, and only if they filled it in): look for their issue by it.
+   Nobody checks it, and anyone can type any name: name or @mention somebody on GitHub for a report only where their own issue speaks of it.
 2. Replay up to the bug, with pictures (the `OPTION` lines are passed on by the tool):
    `python3 -I nesrecomp/tools/cyc/replay_diagnostic.py <folder>/replays --exe build/MegaManNESRemix --rom <MM6 ROM> --keep-going --screenshot-every 30 --work-dir <new folder>`
 3. Only the last moment: the `load it:` line of report.txt (the state is refused without its `--replay-video` values).
