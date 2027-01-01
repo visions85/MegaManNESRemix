@@ -3007,3 +3007,17 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
   - Checked: a step put in by hand over either edge; the report's frozen game (he comes back inside screen 20's wall, loses a life and starts again at the checkpoint). Silent in 10 wins of MM9 / MM10 stages and 18 of the crossover routes.
 - Not tried: two players, Windows, Mac, Android. F7 states keep loading (code only).
 - QA trap: most crossover routes from before the select had its many pages stand in the select now, and a comparison of two programs says "same". They need `MM6_SELECT_PAGE=6`, `MM6_WPN_BEATEN=FFFFFFFF`, and `1530 LEFT`, `1600 A` in place of `1600 START`. Look at the pages he was on, not only at "same".
+
+## The window SELECT opens, and all tanks at once (2027-01-01, branch `crossover/issue-138`, issue 138)
+- User: "How about select button brings up the retry menu"; "the select menu should pause action"; "in coop, press select is beam, hold is menu"; "a tooltip first time select is pressed in coop outside menu that says hold for retry menu", 5 seconds;
+  "remove exit stage from the start menu, and use the space to show all 3 tank types at once". What it does: PAUSE_MENU.md.
+- `mm6_retry.c` is the window, `mm6_exit.c` the leaving. `mm6.exit.left` (3E:CD84) is registered before all the castles' hooks there, so that they see what it decides: nothing pending, or for RETRY `$F0` = 3, with which each castle picks the stage to start
+  again. At 3F:F2B4 a RETRY goes on to CD49 instead of MM6's screen. The statistics look at `$F0` when the play loop ends, where it is 2: no game over.
+- Save version and savestate records are as before (`mm6_exit.c`'s has the same size; `sel` is now how he leaves). The window's own state is in `MM6_KEEP` records.
+- The engine has a new function, `cyc_input_tap_pad`, with its tests in `input_test.c`.
+- QA: routes `x-exit-stage` (the window's buttons), `x-retry-stage`, `x-retry-castle`, `x-retry-coop`, `x-pause-tanks`; the exit routes use the window. They press A on the select (`1600 A`).
+- Checked against the build before it: 245 crossover routes, MM6's eight stages and the rematch room pixel for pixel the same (the routes with `1600 A` and `MM6_WPN_BEATEN=FFFFFFFF` put in, see the QA trap above); the 13 routes that press SELECT differ. RETRY in twelve castle stages, the rematch room and behind
+  a checkpoint (lives kept); every way out of Endless, Super Endless and the three Megalopolis runs; SAVE AND QUIT and CONTINUE with a real save; a state saved inside the window; a state of the build before; 4:3, 16:9, 21:9, split view, Spanish, Japanese, a custom colour. Online: two copies on one
+  Mac, split and shared, up to 49 forced corrections, the same state at the end.
+- Not tried: a real controller (the Back button's wait is only in `input_test.c`), a real window, Windows, Linux, Android.
+- `x-mm6-ending` wins its last fight by a fixed rhythm of shots: another frame in the select and the boss may live (5 of 7 timings won). Its last part (from 26300) chooses NEW GAME since the title has CONTINUE first.

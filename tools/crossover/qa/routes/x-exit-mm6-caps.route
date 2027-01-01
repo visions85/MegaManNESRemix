@@ -1,10 +1,11 @@
 # args: --mm2-checkpoint 4600:9 --progress-file {save} --frames 10800
-# EXIT STAGE keeps MM6 Wily 3's refight capsules (mm6_exit.c; save v11 bytes 22-25 = $0348-$034B). As
-# x-exit-mm6 to the EXIT STAGE at 2920 with $51 = $0E (Wily 3): the centre enters Wily 3 (~4300). Checkpoint
+# env: MM6_WPN_BEATEN=FFFFFFFF
+# Leaving by the SELECT window keeps MM6 Wily 3's refight capsules (mm6_exit.c; save v11 bytes 22-25 = $0348-$034B). As
+# x-exit-mm6 to the STAGE SELECT at 2920 with $51 = $0E (Wily 3): the centre enters Wily 3 (~4300). Checkpoint
 # page 9 + HP $80 at 4610: respawn in the Blizzard Man refight room (~5000); hp / lives held, buster, his
 # HP ($03ED) poked to 1 at 5600 (down ~5800); RIGHT at 6000 takes the item he leaves: back in the capsule
-# hub (page 8, ~6100), Blizzard's capsule (bottom left) closed, $034A = $0F. Pause at 7400, EXIT STAGE
-# (UP, DOWN, A, A at 7620): saved with byte 24 = $0F. START on the centre at 8100: Wily 3 again (~8800,
+# hub (page 8, ~6100), Blizzard's capsule (bottom left) closed, $034A = $0F. SELECT at 7400, STAGE SELECT
+# (DOWN, DOWN, A at 7620): saved with byte 24 = $0F. START on the centre at 8100: Wily 3 again (~8800,
 # stderr "[exit] MM6 Wily 3: capsules 00 00 0F 00 put back"). Restart page 7 + HP $80 at 9210: respawn
 # before the hub's teleporter, RIGHT (10000) into it: the hub (~10300) with Blizzard's capsule still
 # closed (before: open again, the refight reset).
@@ -22,14 +23,12 @@
 1205 -
 1600 START
 1605 -
-2700 START
+2700 SELECT
 2705 -
-2800 UP
+2760 DOWN
+2765 -
+2800 DOWN
 2805 -
-2840 DOWN
-2845 -
-2880 A
-2885 -
 2918 POKE 0051 0E
 2920 A
 2925 -
@@ -158,14 +157,12 @@
 5996 B
 6000 RIGHT
 6060 -
-7400 START
+7400 SELECT
 7405 -
-7500 UP
+7460 DOWN
+7465 -
+7500 DOWN
 7505 -
-7540 DOWN
-7545 -
-7580 A
-7585 -
 7620 A
 7625 -
 8100 START

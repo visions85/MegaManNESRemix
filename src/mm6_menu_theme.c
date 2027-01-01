@@ -82,10 +82,11 @@ void mm6_menu_theme_paint(uint32_t *out, int width, int origin)
         }
     }
 }
+uint32_t mm6_menu_theme_line(void) { return mm6_menu_theme.on ? shade(120, 1, 1) : cyc_render_color_value(LINE); }
 void mm6_menu_theme_preview(uint32_t *out, int width, int x0, int y0)
 {
     enum { PW = 128, PH = 56 };
-    const uint32_t line = mm6_menu_theme.on ? shade(120, 1, 1) : cyc_render_color_value(LINE);
+    const uint32_t line = mm6_menu_theme_line();
     const uint32_t border = mm6_menu_theme.on ? shade(0, 1, 1) : cyc_render_color_value(BORDER);
     if (x0 < 0 || x0 + PW > width || y0 < 0 || y0 + PH > H) return;
     for (int y = 0; y < PH; ++y)

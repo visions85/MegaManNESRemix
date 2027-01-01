@@ -336,7 +336,7 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | 9 | Your favorite tool; again: back to the weapon you had |
 | 0, or A and S together | Switch to the Mega Buster |
 | Enter | Start: the weapon menu |
-| \\ | Select |
+| \\ | Select: continue, retry the stage, stage select, or save and quit. With two players: tap to beam out or back in, hold for that menu |
 | F5 / F6 | Quick save / quick load: one state, without a menu (Back + RB / Back + LB on a controller) |
 | F7 / F8 | Save states / rewind (Back + left / right stick click) |
 | F9 | Report a bug (Back + Y) |

@@ -49,7 +49,7 @@ int mm6_menu_wide_paint(uint32_t *out, int width, int origin)
 {
     static uint32_t src[H][256];
     /* where each band of the picture is pulled apart: lines up to `to`, half of the room at a, half at b */
-    static const struct { short to, a, b; } k_band[] = {{64, 152, 152}, {176, 104, 104}, {224, 90, 160}, {H, 8, 248}};
+    static const struct { short to, a, b; } k_band[] = {{64, 152, 152}, {176, 104, 104}, {224, 68, 116}, {H, 8, 248}};
     if (mm6_coop_enabled() || !on_screen()) return 0;
     if (!out) return 1;
     if (width < MIN_W || width > MAX_W || origin < 0 || origin + 256 > width) return 1;

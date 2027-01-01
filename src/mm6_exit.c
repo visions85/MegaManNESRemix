@@ -1,25 +1,15 @@
-/* EXIT STAGE: leave the stage from the pause menu, back to the stage select (mm6_exit.h).
+/* Leaving a stage by the window SELECT opens (mm6_retry.c): STAGE SELECT, RETRY STAGE, SAVE AND QUIT (mm6_exit.h). Until
+ * 2027-01-01 the pause menu had an EXIT STAGE entry, which was the first of these.
  *
- * Menu (MM6's inventory, bank $38). The bottom row has three boxes: the E-tank row (38:94FC,
- * cursor section $06A4 = 2), an empty middle box (MM6 draws only the Energy Balancer there,
- * list $46 at 38:92E5, cols 15-16 rows 24-25) and the lives. The entry is drawn in the middle
- * box in MM6's menu font: "EXIT" / "STAGE" at cols 12-16 of rows 24-25, the way a weapon cell
- * puts its name over its bar; the balancer moves to cols 18-19. It is reached by Down from the
- * tank row (MM6's Down there wraps to the forms row: now that happens from EXIT STAGE), Up goes
- * back to the tank row. Selected, its text takes palette 2 (attribute bytes $3F3 / $3F4), the
- * selected weapon name's yellow; the tank icon's attribute ($3F1) goes back to its unselected
- * value. MM6 has no confirm step in its menu (A acts at once), so A asks first: the text
- * becomes "EXIT?" / "PUSH A"; A again leaves, B or a direction cancels.
- * While it is selected MM6 sits in the tank row's wait loop (38:950F-9514) with the presses
- * taken away at 38:9512; Up / Down are handed back to MM6 there ($10: a press the row ignores,
- * which redraws the tank's highlight at 9509; $04: MM6's own Down to the forms row).
- *
- * Leaving. The confirm jumps to 38:958A, MM6's own menu close (sound $33, fade out, the stage
- * redrawn). At 38:960E (JSR CA89, the fade-in) the fade-in is skipped (the screen stays black)
- * and $F0 = 2 ends the play loop after the frame (3E:CD63); at 3E:CD84 (the result dispatch)
- * MM6 goes to CD41, the stage select (return address $CD40 pushed, as mm6_ending2.c does at
- * CDC0): no death, no lives lost, no password / continue screen, no weapon get, no beaten bit.
- * The select opens on the stage's game page (Wily stages and refights: MM2).
+ * mm6_exit_leave() sets $F0 = 2, which ends MM6's play loop after the frame (3E:CD63): the music stops, the picture fades out. At
+ * 3E:CD84 (the result dispatch), before the castles' own hooks, mm6.exit.left takes over:
+ * STAGE SELECT: what the castles and runs have pending is dropped (mm6_*_leave), and mm6.exit.result goes to CD41, the stage
+ *   select (return address $CD40 pushed, as mm6_ending2.c does at CDC0): no death, no lives lost, no password / continue screen,
+ *   no weapon get, no beaten bit. The select opens on the stage's game page (Wily stages and refights: MM2).
+ * SAVE AND QUIT: the same, but at CD41 mm6_post.c takes MM6 out to the title (mm6_post_quit).
+ * RETRY STAGE: $F0 = 3, as a game over, so that every castle and refight chooses the stage it starts again with; at 3F:F2B4 (the
+ *   CONTINUE / RETRY screen) mm6_exit_retry_screen() goes on to CD49, the stage from its start. MM6's lives ($A9 = 2 behind that
+ *   screen) stay as they are, and the statistics count no game over (they look at $F0 when the play loop ends: 2).
  *
  * Progress. MM2's Wily castle (mm6_wily2.c) keeps the Wily stage reached in save v9 and the hub's
  * capsules (save v10); the centre cell enters that stage again (Wily 5 with all eight capsules
@@ -30,16 +20,14 @@
  * Wily 3's refight capsule room keeps the capsules done in MM6's map-change bitmap ($0348-$034B, set by
  * 39:8F42 after a refight win; CE58 clears $0340-$035F on every new stage): they are kept (save v11) and
  * put back when Wily 3 loads again; MM6's ending and a new game forget them.
- * Weapon energy of a castle / fortress stage left this way is kept as it was and put back when the
- * same stage loads again from the select (weapons owned since then keep their energy).
+ * Weapon energy of a castle / fortress stage left this way, or started again, is kept as it was and put back when the
+ * same stage loads again (weapons owned since then keep their energy).
  *
  * State: savestate record "mm6.exit" (no NES RAM claimed). */
 #include "mm6_exit.h"
 #include "mm6_megal.h"   /* [MG] */
 #include "mm6_stats.h"
-#include "mm6_coop.h"
-#include "mm6_words.h"
-#include "mm6_lang.h"
+#include "mm6_post.h"
 #include "mm6_crossover.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
@@ -71,17 +59,6 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-#define ROW_A 24
-#define ROW_B 25
-#define COL 12
-#define WIDTH 6
-#define BAL_FROM 15          /* MM6's balancer icon (list $46): cols 15-16 */
-#define BAL_TO 18
-#define AT_TANK 0x3F1        /* attribute byte of the E-tank icon (rows 24-27, cols 4-7) */
-#define AT_A 0x3F3           /* cols 12-15: bits 0-3 (rows 24-25) */
-#define AT_B 0x3F4           /* cols 16-19: bits 0-1 (rows 24-25, cols 16-17) */
-#define PAL_SEL 2            /* the selected weapon's palette (yellow name) */
-#define QMARK 0xAC           /* BG tile for '?' (free in the menu, after mm6_tanks.c's $A4-$AB) */
 #define WPN_N 49
 #define WILY5 MM6X_WILY5
 #define NO_STAGE 0xFF        /* stage codes: crossover k (below MM6_CODE) or MM6_CODE | MM6 $51 */
@@ -94,11 +71,10 @@
 
 static struct {
     uint8_t version;
-    uint8_t sel;             /* 0 not selected, 1 selected, 2 confirm asked */
-    uint8_t skip;            /* the next 9521 press is our own Down to the forms row */
-    uint8_t leaving;         /* 1 confirmed (closing), 2 closed ($F0 set), until CD84 */
-    uint8_t pending;         /* menu opened: C5F6 calls until the entry is drawn */
-    uint8_t tank_attr, attr_a, attr_b;   /* unselected attribute bytes, taken at the open */
+    uint8_t how;             /* MM6_LEAVE_*, while leaving */
+    uint8_t spare1;          /* (the pause menu's entry, until 2027-01-01) */
+    uint8_t leaving;         /* 1 wanted ($F0 set), 2 on its way (CD84), until the next stage or the select */
+    uint8_t spare2[4];
     uint8_t fort;            /* MM6 fortress stage reached ($51 8-15), 0 none */
     uint8_t stage;           /* the stage being left */
     uint8_t snap;            /* stage code of the energy snapshot, NO_STAGE none */
@@ -115,100 +91,8 @@ _Static_assert(offsetof(__typeof__(M), xw9) == SS_V2_SIZE, "xw9 is last");
 
 static int s_on;
 
-static int ok(void) { return s_on && !mm6_coop_independent() && !cyc_mod_isolated(); }
+int mm6_exit_ready(void) { return s_on && !M.leaving; }
 
-/* ---- drawing -------------------------------------------------------------------- */
-static uint8_t glyph(char c)          /* MM6's menu font (as mm6_weapons.c): digits 1.., letters $20.. */
-{
-    if (c >= 'A' && c <= 'Z') return (uint8_t)(0x20 + c - 'A');
-    if (c >= '0' && c <= '9') return (uint8_t)(1 + c - '0');
-    return c == '?' ? QMARK : 0;
-}
-static void text(int row, const char *s)
-{
-    uint8_t t[WIDTH] = {0};
-    mm6_words_wipe(row * 32 + COL, WIDTH);
-    (void)mm6_words_put(row * 32 + COL, mm6_tr_in("EXIT BOX", s), WIDTH, 0, 1, glyph, t);
-    cyc_mod_ciram_upload((size_t)(row * 32 + COL), t, WIDTH);
-}
-static void attrs(int on)
-{
-    uint8_t a = M.attr_a, b = M.attr_b;
-    if (on) { a = (uint8_t)((a & 0xF0) | PAL_SEL | PAL_SEL << 2); b = (uint8_t)((b & 0xFC) | PAL_SEL); }
-    cyc_mod_ciram_upload(AT_A, &a, 1);
-    cyc_mod_ciram_upload(AT_B, &b, 1);
-}
-static void draw(void)
-{
-    const char *a = "EXIT?", *b = "PUSH A";
-    if (M.sel == 2) mm6_megal_exit_ask(&a, &b);                     /* [MG] what it costs in a run */
-    text(ROW_A, M.sel == 2 ? a : "EXIT");
-    text(ROW_B, M.sel == 2 ? b : "STAGE");
-    attrs(M.sel != 0);
-}
-/* '?' in the font's style (colour 1, rows 1-6), into BG tile QMARK */
-static void make_qmark(void)
-{
-    static const uint8_t q[8] = {0x00, 0x3C, 0x66, 0x0C, 0x18, 0x00, 0x18, 0x00};
-    for (int y = 0; y < 8; ++y) {
-        cyc_mod_chr_poke((uint16_t)(QMARK * 16 + y), q[y]);
-        cyc_mod_chr_poke((uint16_t)(QMARK * 16 + 8 + y), 0);
-    }
-}
-/* the balancer icon (if MM6 drew it) to cols 18-19, out of the text's way, in its own palette
- * (that of cols 14-15, $3F3 bits 2-3; cols 18-19 are $3F4 bits 2-3) */
-static void move_balancer(const uint8_t *ci)
-{
-    int moved = 0;
-    for (int r = ROW_A; r <= ROW_B; ++r) {
-        uint8_t t[2] = {ci[r * 32 + BAL_FROM], ci[r * 32 + BAL_FROM + 1]}, z[2] = {0, 0};
-        if (!t[0] && !t[1]) continue;
-        cyc_mod_ciram_upload((size_t)(r * 32 + BAL_TO), t, 2);
-        cyc_mod_ciram_upload((size_t)(r * 32 + BAL_FROM), z, 2);
-        moved = 1;
-    }
-    if (moved) M.attr_b = (uint8_t)((M.attr_b & ~0x0C) | (M.attr_a & 0x0C));
-}
-
-/* ---- menu hooks --------------------------------------------------------------------- */
-/* 38:9363 (JSR CA89): the menu is built, still black, part of it (the balancer, list $46) still
- * in MM6's VRAM queue; the fade-in follows, then the section's code (38:9366) */
-static int on_menu_open(uint16_t addr)
-{
-    (void)addr;
-    if (!ok()) return 0;
-    M.sel = 0; M.skip = 0; M.leaving = 0;
-    M.pending = 2;
-    return 0;
-}
-/* 3E:C5F6 (wait A frames): CA89's second step starts. The first step's 4 frames at fade level $50
- * (black) flushed the queue, and the screen is still black ($48 = $40): the entry goes in now. */
-static int on_wait(uint16_t addr)
-{
-    (void)addr;
-    if (!M.pending || !ok() || --M.pending) return 0;
-    size_t len = 0;
-    const uint8_t *ci = cyc_ppu_ciram(&len);
-    if (!ci || len < 0x400) return 0;
-    M.tank_attr = ci[AT_TANK]; M.attr_a = ci[AT_A]; M.attr_b = ci[AT_B];
-    move_balancer(ci);
-    make_qmark();
-    draw();
-    return 0;
-}
-/* 38:9521, a press in the tank row ($2C has unhighlighted the tank) */
-int mm6_exit_menu_press(void)
-{
-    if (!ok() || M.leaving) return 0;
-    if (M.skip) { M.skip = 0; return 0; }
-    if (M.sel || !(R(0x42) & 0x04)) return 0;
-    M.sel = 1;
-    draw();
-    W(0xDC, 0x32);                                                  /* MM6's cursor sound (956F) */
-    W(0x42, 0);                                                     /* MM6: back to 9509, the wait loop */
-    return 1;
-}
-int mm6_exit_menu_chosen(void) { return ok() && (M.sel || M.leaving); }
 /* continue at addr (a return address addr - 1 pushed; the hook then returns 1 = RTS) */
 static void go(uint16_t addr)
 {
@@ -220,42 +104,6 @@ static void go(uint16_t addr)
     r.s = s;
     cyc_mod_set_regs(&r);
 }
-/* 38:9512, each frame of the tank row's wait loop (after the frame wait, before LDA $42) */
-int mm6_exit_menu_wait(int *ret)
-{
-    *ret = 0;
-    if (!ok() || !M.sel || M.leaving) return 0;
-    uint8_t keep = M.tank_attr;
-    cyc_mod_ciram_upload(AT_TANK, &keep, 1);                        /* 9509's $2B highlighted the tank */
-    int b = R(0x42);
-    W(0x42, 0);
-    if (!b) return 1;
-    if (M.sel == 2) {
-        if (b & 0x80) {                                             /* confirmed: MM6's menu close */
-            M.leaving = 1;
-            go(0x958A);
-            *ret = 1;
-            fprintf(stderr, "[exit] EXIT STAGE\n");
-            return 1;
-        }
-        if (b & 0xCF) { M.sel = 1; draw(); W(0xDC, 0x32); }        /* B or a direction: cancel */
-        return 1;
-    }
-    if (b & 0x80) { M.sel = 2; draw(); W(0xDC, 0x32); return 1; }
-    if (b & 0x08) {                                                 /* Up: the tank row */
-        M.sel = 0; draw(); W(0xDC, 0x32);
-        W(0x42, 0x10);                                              /* ignored by the row: 9509 redraws its highlight */
-        return 1;
-    }
-    if (b & 0x04) {                                                 /* Down: MM6's Down to the forms row */
-        M.sel = 0; draw();
-        M.skip = 1;
-        W(0x42, 0x04);
-        return 1;
-    }
-    return 1;
-}
-
 /* ---- leaving -------------------------------------------------------------------------- */
 static int code_now(void)
 {
@@ -266,14 +114,35 @@ static int code_now(void)
 /* a stage whose progress is kept (MM2 Wily stage, MM6 fortress): energy snapshot */
 static int kept(int code) { return IS_MM6(code) ? (code & 8) != 0 : mm6x_is_wily2(code) || mm6x_is_wily3(code) || mm6x_is_wily1(code) || mm6x_is_mm5x(code); }   /* [S3] MM3 Wily too; [S1] MM1's (energy carries over there); [S5] MM5's castle (as MM5) */
 
-/* 38:960E (JSR CA89, the menu close's fade-in) */
-static int on_fade_in(uint16_t addr)
+static void keep_energy(int code)
+{
+    uint8_t e[WPN_N + 8];
+    M.snap = (uint8_t)code;
+    for (int i = 0; i < 9; ++i) M.mm6[i] = R(0x0689 + i);
+    mm6_weapons_energies(e, WPN_N + 8);
+    memcpy(M.xw, e, WPN_N); memcpy(M.xw9, e + WPN_N, 8);
+}
+void mm6_exit_leave(int how)
+{
+    static const char *const k_how[] = {"STAGE SELECT", "RETRY STAGE", "SAVE AND QUIT"};
+    if (!mm6_exit_ready() || how < 0 || how > MM6_LEAVE_QUIT) return;
+    M.leaving = 1; M.how = (uint8_t)how;
+    if (how != MM6_LEAVE_RETRY) mm6_stats_add(STAT_EXITS, 1);
+    W(0xF0, 2);                                                     /* the play loop ends after this frame */
+    fprintf(stderr, "[exit] %s\n", k_how[how]);
+}
+/* 3E:CD84, before every other hook there: the screen is black */
+static int on_left(uint16_t addr)
 {
     (void)addr;
     if (!s_on || cyc_mod_isolated() || M.leaving != 1) return 0;
     M.leaving = 2;
-    mm6_stats_add(STAT_EXITS, 1);
     M.stage = (uint8_t)code_now();
+    if (M.how == MM6_LEAVE_RETRY) {
+        if (kept(M.stage)) keep_energy(M.stage);
+        W(0xF0, 3);
+        return 0;
+    }
     mm6_wily2_leave();                                              /* no chain, refight or map pending */
     mm6_wily3_leave();                                              /* [S3] */
     mm6_wily4_leave();                                              /* [S4] (MM4's castle: energy refilled on entry, not kept) */
@@ -287,16 +156,29 @@ static int on_fade_in(uint16_t addr)
     mm6_end10_leave();
     mm6_end9_leave();                                               /* [E9] Endless Attack: the run ends, its count kept */
     mm6_hub_leave();                                                /* [HUB] (the select shows the room's page) */
-    W(0xF0, 2);                                                     /* the play loop ends after this frame */
-    go(0x9611);                                                     /* skip the fade-in: stays black */
+    return 0;
+}
+/* 3F:F2B4 (JSR from 3E:CD8A), the CONTINUE / RETRY screen: none for a RETRY from the window; 1: the hook's RTS is taken */
+int mm6_exit_retry_screen(void)
+{
+    if (!s_on || cyc_mod_isolated() || M.leaving != 2 || M.how != MM6_LEAVE_RETRY) return 0;
+    CycModRegs r;
+    cyc_mod_regs(&r);
+    r.s = (uint8_t)(r.s + 2);                                       /* (the JSR's) */
+    cyc_mod_set_regs(&r);
+    M.leaving = 0;
+    W(0xF0, 0);
+    fprintf(stderr, "[exit] the stage again, from its start\n");
+    go(0xCD49);
     return 1;
 }
+
 /* 3E:CD84 (LDA $F0 after the play loop, the screen faded out) */
 static int on_result(uint16_t addr)
 {
     (void)addr;
     if (!s_on || cyc_mod_isolated()) return 0;
-    if (M.leaving != 2) {
+    if (M.leaving != 2 || M.how == MM6_LEAVE_RETRY) {
         if (mm6_megal_result()) return 0;                           /* [MG] its card comes ($F0 = 4) */
         const int en = mm6_endnes_result();                         /* [EN] MM1-6's Endless: first, its stages are the others' */
         if (en) return en == 2;
@@ -320,8 +202,9 @@ static int on_result(uint16_t addr)
         if (mm6_wily5_result()) return 1;                           /* [S5] MM5's castle flow (no hooks of its own) */
         return mm6_wily1_result();                                  /* [S1] MM1's castle flow (no hooks of its own) */
     }
-    M.leaving = 0; M.sel = 0;
+    M.leaving = 0;
     int code = M.stage;
+    if (M.how == MM6_LEAVE_QUIT) mm6_post_quit();
     if (mm6_megal_run()) {                                          /* [MG] a run: nothing of its stage is kept here */
         if (mm6_megal_exit_stage()) return 0;                       /* over: its card */
         fprintf(stderr, "[exit] left the Megalopolis -> stage select\n");
@@ -329,13 +212,7 @@ static int on_result(uint16_t addr)
         return 1;
     }
     const int endless = mm6_endnes_take_left();                     /* [EN] a run: nothing of its stage is kept */
-    if (kept(code) && !endless) {
-        M.snap = (uint8_t)code;
-        for (int i = 0; i < 9; ++i) M.mm6[i] = R(0x0689 + i);
-        uint8_t e[WPN_N + 8];
-        mm6_weapons_energies(e, WPN_N + 8);
-        memcpy(M.xw, e, WPN_N); memcpy(M.xw9, e + WPN_N, 8);
-    }
+    if (kept(code) && !endless) keep_energy(code);
     if (IS_MM6(code)) {
         if (code & 8) {                                             /* else $51 stays (MM6 stage) */
             W(0x51, 0);
@@ -375,6 +252,7 @@ static int on_stage_begin(uint16_t addr)
 {
     (void)addr;
     if (!s_on || cyc_mod_isolated()) return 0;
+    M.leaving = 0;
     mm6_megal_stage_begin();                                        /* [MG] before all: its $51 */
     mm6_endnes_stage_begin();                                       /* [EN] first: its page and $51 */
     mm6_wily1_stage_begin();                                        /* [S1] first: puts $51 back after MM1's intro */
@@ -462,20 +340,17 @@ static int ss_set(const uint8_t *in, int len)
     return 1;
 }
 
-static const char *const k_hooks[] = {"mm6.exit.menu-open", "mm6.exit.fade-wait", "mm6.exit.fade-in", "mm6.exit.result", "mm6.exit.stage-begin",
-                                      "mm6.exit.ending"};
+static const char *const k_hooks[] = {"mm6.exit.left", "mm6.exit.result", "mm6.exit.stage-begin", "mm6.exit.ending"};
 void mm6_exit_enable(int on)
 {
     s_on = on != 0;
     reset();
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; ++i) nes_mod_set_function_hook_enabled(k_hooks[i], s_on);
 }
+void mm6_exit_register_first(void) { nes_mod_register_function_entry_plugin("mm6.exit.left", 0xCD84, on_left); }
 void mm6_exit_register(void)
 {
     reset();
-    nes_mod_register_function_entry_plugin("mm6.exit.menu-open", 0x9363, on_menu_open);
-    nes_mod_register_function_entry_plugin("mm6.exit.fade-wait", 0xC5F6, on_wait);
-    nes_mod_register_function_entry_plugin("mm6.exit.fade-in", 0x960E, on_fade_in);
     nes_mod_register_function_entry_plugin("mm6.exit.result", 0xCD84, on_result);
     nes_mod_register_function_entry_plugin("mm6.exit.stage-begin", 0xCDC3, on_stage_begin);
     nes_mod_register_function_entry_plugin("mm6.exit.ending", 0xD1F3, on_ending);

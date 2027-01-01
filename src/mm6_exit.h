@@ -1,17 +1,18 @@
-/* EXIT STAGE: a pause-menu entry that leaves the stage for the stage select (mm6_exit.c). */
+/* Leaving a stage by the window SELECT opens: to the stage select, to its start again, to the title (mm6_exit.c). */
 #ifndef MM6_EXIT_H
 #define MM6_EXIT_H
 #include <stdint.h>
 
+void mm6_exit_register_first(void);       /* before the castles' modules: its hook at 3E:CD84 comes first */
 void mm6_exit_register(void);
 void mm6_exit_enable(int on);
 
-/* mm6_tanks.c's tank-row hooks call these first.
- * 38:9521 (a press in the tank row): 1 = handled, the tank code does nothing more. */
-int mm6_exit_menu_chosen(void);           /* the cursor is on it */
-int mm6_exit_menu_press(void);
-/* 38:9512 (the tank row's wait loop, every frame): 1 = handled, *ret is the hook's return value. */
-int mm6_exit_menu_wait(int *ret);
+/* mm6_retry.c, while the stage loop is held: the stage ends now */
+enum { MM6_LEAVE_SELECT, MM6_LEAVE_RETRY, MM6_LEAVE_QUIT };
+int mm6_exit_ready(void);
+void mm6_exit_leave(int how);
+/* mm6_save.c, 3F:F2B4 (the CONTINUE / RETRY screen): 1 = not shown, the stage starts again */
+int mm6_exit_retry_screen(void);
 
 /* mm6_select.c, 3F:F18A on MM6's page: A = $08 (the centre: Mr. X Fortress 1) becomes the MM6
  * fortress stage reached ($51 8-15) when one was left by EXIT STAGE or saved. */

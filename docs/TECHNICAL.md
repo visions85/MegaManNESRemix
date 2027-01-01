@@ -2,7 +2,8 @@
 
 These notes describe the project the remix is built on: the Mega Man 6 recompilation and its co-op, widescreen, Proto Man and
 online play. They were the README until December 2026. In the remix some of this works differently: all six games are required, and
-Proto Man is chosen on the PLAYER SELECT screen instead of with Select. The remix's own notes are in
+Proto Man is chosen on the PLAYER SELECT screen instead of with Select, and in co-op a short press of Select beams a player out or back in,
+because holding it opens the retry menu. The remix's own notes are in
 [tools/crossover](../tools/crossover/HANDOFF.md). For an introduction, see the [README](../README.md).
 
 

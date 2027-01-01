@@ -2797,6 +2797,7 @@ void mm6_crossover_register(void)
     mm6_options_register();
     mm6_jukebox_register();                                /* [JB] */
     mm6_title_register();
+    mm6_exit_register_first();                          /* (its hook at CD84 before all others) */
     mm6_wily2_register();
     mm6_wily3_register();                               /* [S3] */
     mm6_wily4_register();                               /* [S4] */

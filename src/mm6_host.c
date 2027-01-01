@@ -46,6 +46,7 @@
 #include "mod_savestate.h"
 #include "mm6_save.h"
 #include "mm6_wheel.h"
+#include "mm6_retry.h"
 #include "mm6_music.h"
 #include "mm6_options.h"
 #include "mm6_psel.h"
@@ -294,37 +295,40 @@ void mm6_controls_refresh(void) {
     nes_mod_set_function_hook_enabled("mm6.controls.arrival",1);
     nes_mod_set_function_hook_enabled("mm6.controls.buster",s_on);
     nes_mod_set_function_hook_enabled("mm6.controls.buster-entry",s_on);
-    nes_mod_set_function_hook_enabled("mm6.controls.stage-loop",s_on);
+    nes_mod_set_function_hook_enabled("mm6.retry.play",1);
+    nes_mod_set_function_hook_enabled("mm6.controls.stage-loop",1);      /* (the retry window is there without the weapons too) */
 }
 static void enabled(int on) {s_on=on!=0;mm6_wname_enable(s_on);for(int i=0;i<2;i++)s_players[i].previous=s_players[i].pending=0;mm6_controls_refresh();}
 /* 3E:CD52, the top of the stage loop (objects, sprites, scrolling, a frame's wait): with the wheel open only the wait. He may
  * be in a blink's dark half, or the last weapon's name over him: a few frames more, until he is seen and it is gone. MM6's other tasks (the scenery's moving colours) sleep on:
  * the NMI counts $25-$28 down, so they get the frame back. */
+static uint8_t s_late;
+static int stopped(void){return wheel_open() || mm6_retry_open();}            /* the action is to stand still */
 static int stage_loop(uint16_t address){
-    static int late;(void)address;
+    (void)address;
     if(cyc_mod_isolated())return 0;
-    if(!wheel_open()){late=0;return 0;}
+    if(!stopped()){s_late=0;return 0;}
     s_astray=0;
-    if(late<8 && (mm6_wname_clear() || !mm6_view_player_drawn())){late++;return 0;}
+    if(s_late<8 && (mm6_net_locked()?(R(0x3B7)&1)!=0:(mm6_wname_clear() || !mm6_view_player_drawn()))){s_late++;return 0;}   /* (online: only what both computers know) */
     for(int task=0;task<4;task++)if(task!=R(0x33) && R(0x21+task)==1)P(0x25+task,R(0x25+task)+1);
     CycModRegs r;cyc_mod_regs(&r);r.s=(uint8_t)(r.s-2);
-    P(0x100+(uint8_t)(r.s+1),0x5F);P(0x100+(uint8_t)(r.s+2),0xCD);cyc_mod_set_regs(&r);s_held=1;return 1;      /* on at CD60 */
+    P(0x100+(uint8_t)(r.s+1),0x5F);P(0x100+(uint8_t)(r.s+2),0xCD);cyc_mod_set_regs(&r);s_held=1;mm6_retry_held();return 1;      /* on at CD60 */
 }
 static void input(void *ctx,uint8_t buttons[2]) {
-    (void)ctx;s_held=0;
-    if(!wheel_open())s_astray=0;
-    else if(++s_astray>4)for(int i=0;i<2;i++){s_players[i].wheel&=0xC0;s_players[i].held=0;s_loop[i].free=0;}     /* shut; it opens after the change */
+    (void)ctx;s_held=0;mm6_retry_input(buttons);
+    if(!stopped())s_astray=0;
+    else if(++s_astray>4){mm6_retry_drop();for(int i=0;i<2;i++){s_players[i].wheel&=0xC0;s_players[i].held=0;s_loop[i].free=0;}}     /* shut; it opens after the change */
     for(int i=0;i<2;i++){                                      /* the weapon wheel (mm6_wheel.c) */
         Controls *p=&s_players[i];
         const unsigned bits=(i && !mm6_coop_enabled()?0:nes_input_game_buttons(i+1))/CYC_GAME_E(1);
         if(!mm6_weapons_menu_open()){
             const int loop=(p->held>>4) || (s_loop[i].free && cyc_ring_frame-s_loop[i].at<=4);   /* not in a room change, nor with Rush out.. */
-            mm6_wheel_play(i,&p->wheel,&p->held,bits,s_on && loop && safe_for(i) && !mm6_tanks_busy());
+            mm6_wheel_play(i,&p->wheel,&p->held,bits,s_on && loop && safe_for(i) && !mm6_tanks_busy() && !mm6_retry_open());
             if(!safe_for(i))p->wheel&=0xF0;                   /* (else what he picked waits: a room change may come between) */
         }else if(i==mm6_coop_seat() && !(mm6_coop_enabled() && !mm6_coop_ready()) && s_on && !mm6_options_open())mm6_wheel_menu(i,&p->wheel,&p->held,bits);
         else p->wheel=p->held=0;
     }
-    const int still=wheel_open();
+    const int still=stopped();
     if(still && !s_astray)s_astray=1;                         /* until the stage loop comes by, in this frame as a rule */
     for(int i=0;i<2;i++){
         Controls *p=&s_players[i];
@@ -378,7 +382,7 @@ static void power(void *ctx) {
     }
     if(again)mm6_stats_power();
     again=1;
-    memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_wheel_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
+    memset(s_players,0,sizeof s_players);s_buster_weapon=0;mm6_wheel_power();mm6_retry_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
     mm6_crossover_power();
     mm6_select_power();
     mm6_psel_power();
@@ -396,7 +400,7 @@ static void state_loaded(void *ctx){(void)ctx;budget();}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
-    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_view_overlay_wheel(mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
+    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_retry_frame();mm6_view_overlay_wheel(mm6_retry_paint(NULL,0) || mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
     if(!s_held)mm6_crossover_frame(cyc_ring_frame);            /* (the stages' own clocks: colours, appearing blocks, layers) */
     mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_words_frame();mm6_stats_frame();mm6_save_room_frame();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
@@ -533,6 +537,8 @@ NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     mm6_wide_register();
     mm6_crossover_register();
     mm6_select_register();
+    mm6_retry_register();                                                 /* (its look at 924D before those that may take it) */
+    MM6_KEEP("host.held",s_held);MM6_KEEP("host.astray",s_astray);MM6_KEEP("host.late",s_late);
     nes_mod_register_function_entry_plugin("mm6.player.inventory",0x924d,dispatch);
     nes_mod_register_function_entry_plugin("mm6.controls.hurt",0x84b0,hurt_begin);
     nes_mod_register_function_entry_plugin("mm6.controls.hurt-end",0x851a,hurt_end);
@@ -611,7 +617,7 @@ const CycHostExtras *cyc_host_extras(void) {
     mm6_selfupdate_start();   /* (called once, before anything reads the program's files) */
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
             "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
-        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
+        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.tap_pad=0x20,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
     static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, L + R is the Mega Buster, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},

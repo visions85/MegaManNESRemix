@@ -26,8 +26,8 @@
  * the menu's E-tank icon (BG $4E $4F / $5E $5F) with the same plate, in BG
  * tiles $A4-$AB (free in the menu); black there is colour 0.
  *
- * Menu (tank row, 38:94FC): Left / Right at 38:9521 cycle the shown tank
- * E -> W -> M (it is the equipped tank for the Use-tank button); A on W / M
+ * Menu (tank row, 38:94FC): all kinds side by side (draw_box). Left / Right at 38:9521 go
+ * E -> W -> M (the chosen one is the equipped tank for the Use-tank button); A on W / M
  * starts a refill driven from the wait loop 38:9512 (input muted, +1 every 4
  * frames, sound $31, then Down to the forms row as MM6's E-tank does). For the
  * W-tank the cursor first goes up to the weapons and A chooses one (issue 132,
@@ -38,7 +38,7 @@
  * called from the stage loop 3E:CD56) and the bar ticks +1 every 4 frames.
  *
  * [MM9] Two more kinds are screws (mm6_shop.c): placed ones by s_list, dropped ones by $03FC = $FE small / $FD large.
- * The menu's tank box goes on to the shop's Eddie call and guard power up (K_ITEM..) when he has one.
+ * The menu's row goes on to the shop's Eddie call and guard power up (K_ITEM.., over the tanks) when he has one.
  *
  * State: counts, equipped tank and the running refill are C state with a
  * savestate record ("mm6.tanks"); the stage-list marks are built at install. */
@@ -46,7 +46,8 @@
 #include "mm6_endnes.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
-#include "mm6_exit.h"
+#include "mm6_keep.h"
+#include "mm6_options.h"
 #include "mm6_proto.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
@@ -290,18 +291,53 @@ static void menu_bars(void)
         bar_at((11 + 2 * (i % 5)) * 32 + (i / 5 ? 21 : 7), e);
     }
 }
+/* The row has the room of two of MM6's boxes (user, 2027-01-01: EXIT STAGE, which was in the middle one, went to the window
+ * SELECT opens): the line between them is taken out, and every kind stands there at once, with a small arrow before the one
+ * that is equipped. Column of each icon, its first row; the count right beside it (MM6 writes the E-tanks' one column further on:
+ * mm6_tanks_frame). Shop items only when he has one. */
+static const struct { uint8_t col, row; } k_place[K_ITEM + 2] = {{4, 24}, {10, 24}, {16, 24}, {4, 22}, {10, 22}};
+enum { E_DIGIT = 25 * 32 + 8, ARROW = 0xAC, WALL = 10, WALL_TOP = 21, WALL_END = 27, BALANCER_ROW = 24, BALANCER_COL = 15, BALANCER_TO_ROW = 22, BALANCER_TO_COL = 16 };
+/* the 2 x 2 cells' palette at row, col (both even) */
+static void color(int row, int col, int pal)
+{
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    const int at = 0x3C0 + row / 4 * 8 + col / 4, shift = (row & 2) * 2 + (col & 2);
+    if (!ci || len < 0x400) return;
+    const uint8_t v = (uint8_t)((ci[at] & ~(3 << shift)) | pal << shift);
+    if (v != ci[at]) cyc_mod_ciram_upload((size_t)at, &v, 1);
+}
+static uint8_t s_pending, s_lit, s_drawn;             /* the menu is being built: waits until it is drawn; the cursor is in the row (counts down) */
+static void light(int on) { for (int k = 0; k < K_ITEM + 2; ++k) color(k_place[k].row, k_place[k].col, on && k == s_equip ? 2 : 0); }
 static void draw_box(void)
 {
-    uint8_t top[2] = {0x4E, 0x4F}, bot[2] = {0x5E, 0x5F};
-    if (s_equip) {
-        uint8_t t = (uint8_t)(s_equip >= K_ITEM ? ICON_ITEM + 4 * (s_equip - K_ITEM) : ICON_W + 4 * (s_equip - 1));
-        top[0] = t; top[1] = (uint8_t)(t + 1); bot[0] = (uint8_t)(t + 2); bot[1] = (uint8_t)(t + 3);
+    const int seat = mm6_coop_seat();
+    for (int k = 0; k < K_ITEM + 2; ++k) {
+        const int at = k_place[k].row * 32 + k_place[k].col, t = k >= K_ITEM ? ICON_ITEM + 4 * (k - K_ITEM) : ICON_W + 4 * (k - 1), n = count(seat, k);
+        const int there = k < K_ITEM || n || k == s_equip;
+        const uint8_t top[2] = {(uint8_t)(!there ? 0 : k ? t : 0x4E), (uint8_t)(!there ? 0 : k ? t + 1 : 0x4F)};
+        const uint8_t bot[2] = {(uint8_t)(!there ? 0 : k ? t + 2 : 0x5E), (uint8_t)(!there ? 0 : k ? t + 3 : 0x5F)};
+        const uint8_t digits[2] = {(uint8_t)(there ? 1 : 0), (uint8_t)(there ? 1 + n : 0)}, arrow = k == s_equip ? ARROW : 0;
+        put(at, top, 2); put(at + 32, bot, 2); put(at + 34, digits, 2); put(at + 31, &arrow, 1);
     }
-    put(0x304, top, 2); put(0x324, bot, 2);
-    uint8_t digit = (uint8_t)(count(0, s_equip) + 1);
-    put(0x328, &digit, 1);
+    const uint8_t none = 0;
+    put(E_DIGIT, &none, 1);
 }
-void mm6_tanks_menu_box(void) { if (s_equip) draw_box(); }
+void mm6_tanks_menu_box(void) { draw_box(); }
+static void open_room(const uint8_t *ci)     /* the line between the two boxes goes; MM6's Energy Balancer goes up, over the M-tank */
+{
+    static const uint8_t none = 0, top = 0x1A, bottom = 0x15;
+    for (int r = WALL_TOP; r <= WALL_END; ++r) put(r * 32 + WALL, r == WALL_TOP ? &top : r == WALL_END ? &bottom : &none, 1);
+    color(22, WALL, 0); color(24, WALL, 0);
+    for (int r = 0; r < 2; ++r) {
+        const int from = (BALANCER_ROW + r) * 32 + BALANCER_COL;
+        const uint8_t t[2] = {ci[from], ci[from + 1]}, z[2] = {0, 0};
+        if (!t[0] && !t[1]) continue;
+        put((BALANCER_TO_ROW + r) * 32 + BALANCER_TO_COL, t, 2);
+        put(from, z, 2);
+        color(BALANCER_TO_ROW, BALANCER_TO_COL, ci[0x3F3] >> 2 & 3);      /* (its own, that of cols 14-15) */
+    }
+}
 /* the menu's E-tank icon (BG $4E $4F / $5E $5F) with the W / M plate -> BG $A4-$AB */
 static void build_icons(void)
 {
@@ -333,22 +369,36 @@ static void build_icons(void)
             }
     }
 }
-static int on_menu_open(uint16_t addr)
+/* 38:9363 (JSR CA89): the menu is built, still black, part of it (the balancer, list $46) still in MM6's VRAM queue */
+static int on_menu_built(uint16_t addr)
 {
     (void)addr;
-    if (!menu_ok() || cyc_mod_isolated()) return 0;
+    if (menu_ok() && !cyc_mod_isolated()) { s_pending = 2; s_lit = s_drawn = 0; }
+    return 0;
+}
+/* 3E:C5F6 (wait A frames): CA89's second step starts. The first step's 4 frames at fade level $50 (black) flushed the queue, and
+ * the screen is still black ($48 = $40): the row goes in now. */
+static int on_menu_dark(uint16_t addr)
+{
+    (void)addr;
+    if (!s_pending || cyc_mod_isolated() || !menu_ok() || --s_pending) return 0;
     static int qa_done;
     const char *qa = getenv("MM6_TANKS");                          /* QA: "W,M" counts at the first menu */
     if (qa && !qa_done) { int w = 0, m = 0; sscanf(qa, "%d,%d", &w, &m); mm6_tanks_set_counts(w, m); qa_done = 1; }
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    if (!ci || len < 0x400) return 0;
     build_icons();
     if (mm6_shop_ready()) {
-        size_t len = 0;
-        const uint8_t *ci = cyc_ppu_ciram(&len);
-        uint8_t pal[4] = {0x0F, 0x30, 0x16, 0x0F};
-        for (int i = 0; ci && len >= 0x400 && i < 4; ++i) pal[i] = R(0x0360 + 4 * (ci[0x3F1] & 3) + i);
+        uint8_t pal[4];
+        for (int i = 0; i < 4; ++i) pal[i] = R(0x0360 + i);
         for (int i = 0; i < 2; ++i) mm6_shop_item_icon(i, (uint8_t)(ICON_ITEM + 4 * i), pal);
     }
-    if (s_equip) draw_box();
+    static const uint8_t arrow[8] = {0x00, 0x20, 0x30, 0x38, 0x30, 0x20, 0x00, 0x00};
+    for (int y = 0; y < 8; ++y) { cyc_mod_chr_poke((uint16_t)(ARROW * 16 + y), arrow[y]); cyc_mod_chr_poke((uint16_t)(ARROW * 16 + 8 + y), 0); }
+    open_room(ci);
+    draw_box();
+    s_drawn = 1;
     return 0;
 }
 /* 38:9521: a press in the tank row (A not taken here falls to MM6's E-tank) */
@@ -358,11 +408,10 @@ static int on_menu_press(uint16_t addr)
     if (!menu_ok() || cyc_mod_isolated()) return 0;
     int b = R(0x42);
     if (s_r.active) { W(0x42, 0); return 0; }
-    if (mm6_exit_menu_press()) return 0;                            /* Down: EXIT STAGE (mm6_exit.c) */
     if (b & 3) {                                                    /* bit 0 Right, bit 1 Left */
         do s_equip = (uint8_t)((s_equip + (b & 1 ? 1 : K_ITEM + 1)) % (K_ITEM + 2));
         while (s_equip >= K_ITEM && !count(0, s_equip));
-        draw_box();
+        draw_box(); light(1);
         W(0xDC, 0x32); W(0x42, 0);
         return 0;
     }
@@ -390,10 +439,9 @@ void mm6_tanks_fill(int cell) { start(K_W, mm6_coop_seat(), 1, cell); draw_box()
 static int on_menu_wait(uint16_t addr)
 {
     (void)addr;
-    int ret;
     if (!cyc_mod_isolated()) mm6_weapons_fill_end();
-    if (s_on && !s_r.active && !cyc_mod_isolated() && !mm6_exit_menu_chosen()) mm6_weapons_menu_select();
-    if (s_on && !s_r.active && mm6_exit_menu_wait(&ret)) return ret;   /* EXIT STAGE selected (mm6_exit.c) */
+    if (s_on && !s_r.active && !cyc_mod_isolated()) mm6_weapons_menu_select();
+    if (menu_ok() && !cyc_mod_isolated() && !mm6_options_open()) { light(1); s_lit = 2; }   /* (MM6's own list, 9509, lights the E-tank) */
     if (!s_on || !s_r.active || !s_r.menu || cyc_mod_isolated()) return 0;
     W(0x42, 0);
     if (!tick(menu_bars) && s_r.kind != K_W) W(0x42, 0x04);          /* done: Down -> forms ($32), as 956F */
@@ -497,7 +545,11 @@ void mm6_tanks_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
     send_back();
+    if (s_lit && !mm6_options_open() && !--s_lit) light(0);         /* the cursor has left the row */
     size_t len = 0;
+    const uint8_t *ci = s_drawn ? cyc_ppu_ciram(&len) : NULL;
+    if (s_drawn && !mm6_weapons_menu_open()) s_drawn = 0;
+    else if (ci && len >= 0x400 && ci[E_DIGIT] && !mm6_options_open()) draw_box();      /* (MM6 wrote a new count of E-tanks) */
     const uint8_t *chr = cyc_chr_ram(&len);
     if (!chr || len < 0x2000) return;
     const uint8_t *cur = chr + 0x1000 + PLATE * 16;
@@ -643,7 +695,7 @@ static int ss_set(const uint8_t *in, int len)
     return 1;
 }
 
-static const char *const k_hooks[] = {"mm6.tank.menu-open", "mm6.tank.menu-press", "mm6.tank.menu-wait", "mm6.tank.freeze",
+static const char *const k_hooks[] = {"mm6.tank.menu-built", "mm6.tank.menu-dark", "mm6.tank.menu-press", "mm6.tank.menu-wait", "mm6.tank.freeze",
                                       "mm6.tank.sprites", "mm6.tank.pickup", "mm6.tank.drop"};
 void mm6_tanks_enable(int on)
 {
@@ -654,7 +706,9 @@ void mm6_tanks_enable(int on)
 }
 void mm6_tanks_register(void)
 {
-    nes_mod_register_function_entry_plugin("mm6.tank.menu-open", 0x9366, on_menu_open);
+    nes_mod_register_function_entry_plugin("mm6.tank.menu-built", 0x9363, on_menu_built);
+    nes_mod_register_function_entry_plugin("mm6.tank.menu-dark", 0xC5F6, on_menu_dark);
+    MM6_KEEP("tank.pending", s_pending); MM6_KEEP("tank.lit", s_lit); MM6_KEEP("tank.drawn", s_drawn);
     nes_mod_register_function_entry_plugin("mm6.tank.menu-press", 0x9521, on_menu_press);
     nes_mod_register_function_entry_plugin("mm6.tank.menu-wait", 0x9512, on_menu_wait);
     nes_mod_register_function_entry_plugin("mm6.tank.freeze", 0xE41C, on_freeze);
