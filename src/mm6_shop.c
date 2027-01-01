@@ -1097,11 +1097,11 @@ static void show_play(unsigned set, int frame, int x, int y, int mirror, int pal
     }
 }
 /* The screw or balloon in slot s: its sprites, x in the stage. (MM6 keeps the low byte of x alone: in a wide picture one beside the
- * console's 256 px was shown 256 px away from its place.) */
+ * console's 256 px was shown 256 px away from its place.) Not before he is there: READY's letters are in the same tiles (F9 report 062016). */
 static int small_item(int s, Mm6Aside o[4])
 {
     const int k = mm6_tanks_kind(s), x = R(0x046F + s) << 8 | R(0x0486 + s), y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
-    if (k < MM6_TANK_SCREW_S || R(0x03B7 + s) & 2 || (R(0x03B7 + s) & 1 && !(s_hidden >> s & 1)) || s_want_set >= 0 || R(0x04B4 + s)) return 0;
+    if (k < MM6_TANK_SCREW_S || R(0x03A0) == 3 || R(0x03B7 + s) & 2 || (R(0x03B7 + s) & 1 && !(s_hidden >> s & 1)) || s_want_set >= 0 || R(0x04B4 + s)) return 0;
     if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 1}; return 1; }
     for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE ? 2 : 1};
     return 4;

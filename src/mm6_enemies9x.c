@@ -636,6 +636,7 @@ static int frame_dy(int t, unsigned i)
     int own = i < 32 ? k_type[t].free >> i & 1 : (k_type[t].type == T_PIERO && i >= 48) || k_type[t].type == T_PLANT || k_type[t].type == T_PLANTC;
     if (k_type[t].type == T_PLANT || k_type[t].type == T_PLANTC) own &= i < 30 || i > 33;
     if (k_type[t].type == T_BALLOON && (i == 2 || i == 3)) return 12;   /* (the balloon alone: its own box) */
+    if (k_type[t].type == T_SPRING10 && i < 6) return -k_type[t].cy - 2;   /* (its lowest row is where Mega Man's is, in MM10; F9 report 061612) */
     return own ? 0 : -k_type[t].cy;
 }
 /* The kind of k_type[t]: every frame of its sprite set. 0 = not decoded. */

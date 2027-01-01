@@ -87,6 +87,7 @@ static void mini_tick(int k, int st)
     if (st && st != 4 && st != 5 && (st < 7 || st > 13 || st == 11)) return;
     if (!en_player_placed()) {                           /* a restart: MM10 loads its map again */
         mm6_crossover_unswitch_group(k, M10_SW_EXIT); mm6_crossover_unswitch_group(k, M10_SW_GOAL); mm6_crossover_unswitch_group(k, M9_SW_SHUT);
+        if (st == 5) mm6_crossover_unswitch_group(k, M9_SW_BLOCK);   /* (Strike Man's lockers) */
         if (st == 7 || st == 9) sram()[MINI_DONE] = 0;
         return;
     }
@@ -133,6 +134,13 @@ static void goal_fist(const Obj *o, int left, int more)
     const int c = child(o, (px(o->x) & ~255) + (left ? 44 : 212), px(o->y) + 40, left, more & 4 || !(more & 2) || (px(o->x) >> 8) == 5 ? GF_IN : GF_DELAY);
     if (c >= 0) W(O_AUX + c, (uint8_t)(left | more));
 }
+/* a fist that is solid now, with the point (x, y) in it; 0 none */
+static int fist_at(int x, int y)
+{
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s)
+        if (en_slot_kind(s) == T_GOAL10 && R(O_PHASE + s) >= GF_CROSS && R(O_PHASE + s) <= GF_WAIT && abs(x - px(en_get_x(s))) < 13 && abs(y - px(en_get_y(s))) < 13) return s;
+    return 0;
+}
 static void goal_part(Obj *o)
 {
     const int page = px(o->x) >> 8, x0 = page * 256, head = mini_slot(T_GOAL10);
@@ -153,8 +161,15 @@ static void goal_part(Obj *o)
             o->vx = o->aux & 1 ? -o->vx : -2 * o->vx; o->aux |= 1;
             SND10(SE10_EM_BOUNCE);
         }
-        if (o->vy > 0 && (o->aux >> 1) < 2 && px(o->y) + 8 >= 208) {
-            o->y = 200 * 256; o->vy = -o->vy * 0xF4 / 256; o->vx = o->vx * 0x9C / 256; o->aux += 2;
+        /* MM10 asks for solid objects with the walls ($8005D7E8, $8005DAC4) and the floor ($8005D208): the fists */
+        const int fist = o->timer < 10 ? fist_at(to, px(o->y)) : 0, top = o->vy > 0 ? fist_at(px(o->x), px(o->y) + 8) : 0;
+        if (fist && (px(en_get_x(fist)) > px(o->x)) == (o->vx > 0)) {
+            o->vx = o->aux & 1 ? -o->vx : -2 * o->vx; o->aux |= 1;
+            SND10(SE10_EM_BOUNCE);
+        }
+        const int floor = top && px(en_get_y(top)) > px(o->y) ? px(en_get_y(top)) - 13 : 208;
+        if (o->vy > 0 && (o->aux >> 1) < 2 && px(o->y) + 8 >= floor) {
+            o->y = (floor - 8) * 256; o->vy = -o->vy * 0xF4 / 256; o->vx = o->vx * 0x9C / 256; o->aux += 2;
             SND10(SE10_EM_BOUNCE);
         }
         if (en_offscreen(o)) o->fate = 2;

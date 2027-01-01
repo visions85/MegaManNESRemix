@@ -182,10 +182,19 @@ static void ai_prop10(Obj *o)
  * ($8003B810): its head bounces (motion 1: frames 4 5 4 3 0 2 0 1, 3 5 3 7 3 5 3 7 ticks) and at steps 1, 5, 1, 5 it
  * throws a pellet from 33 px up, 18 px to alternate sides (the first side by chance): up-right / up-left at $400
  * (angles $D8 / $AA of 256), then $300 ($E0 / $A0), +$40 a frame down; after the fourth, at step 4, it waits 30
- * frames and walks on. Walking: frame 3. The pellet is the common one (set 0 frame 26, our frame 6).
+ * frames and walks on. Walking: frame 3. The pellet is the common one (set 0 frame 26, our frame 6). Shots bounce off its
+ * shell ($802E8EC0's mask $FFFFFE9F), but for weapons 5, 6 (Chill Spike) and 8 (Commando Bomb's blast); it springs all the same.
  * phase SG_*; timer: wait / the step's ticks; aux: step | throws << 3 | side << 6; vx speed; vy the placement's x. */
 enum { SG_INIT, SG_WAIT, SG_WALK, SG_SPRING, SG_PELLET = 0x80 };
 static const uint8_t k_spring_f[8] = {4, 5, 4, 3, 0, 2, 0, 1}, k_spring_t[8] = {3, 5, 3, 7, 3, 5, 3, 7};
+/* the weapon in hand gets through the shell: MM10's two, and by the same rule the other games' ice (Ice Slasher, Freeze Cracker,
+ * Blizzard Attack) and explosives (Crash Bomber, Drill Bomb, Dive Missile, Napalm Bomb, Hyper Bomb, Black Hole Bomb, Danger Wrap) */
+static int shell10(int unused)
+{
+    const int k = mm6_weapons_selected();
+    (void)unused;
+    return k == 60 || k == 61 || k == 45 || k == 71 || (!k && R(0x0699) == 3) || k == 8 || k == 25 || k == 29 || k == 39 || k == 46 || k == 53 || k == 69;
+}
 static void ai_spring10(Obj *o)
 {
     if (o->phase >= SG_PELLET) {
@@ -204,10 +213,12 @@ static void ai_spring10(Obj *o)
     }
     int x, y; en_player_pos(&x, &y);
     if (o->phase == SG_INIT) { settle(o); o->right = x > px(o->x); o->vy = px(o->x); o->phase = SG_WALK; o->vx = 0; }
-    box(o, 1, 3, 17, 13);
-    const int hit = en_take_hits(o);
-    if (hit == 2) return;
-    if (o->phase != SG_SPRING && (hit || touches_player(o, 17, 13))) {
+    const uint8_t in = R(O_INBOX + o->slot);
+    const int shot = in && in != 0x20 && in != 0x30 && in != 0x40;
+    if (shot && (in >> 4 == 1 || !shell10(0))) W(O_INBOX + o->slot, 0);
+    box(o, mm6_coop_any(shell10, 0) ? 1 : 6, 3, 17, 13);
+    if (en_take_hits(o) == 2) return;
+    if (o->phase != SG_SPRING && (shot || touches_player(o, 17, 13))) {
         o->phase = SG_SPRING; o->aux = (rnd(o) & 1) << 7; o->timer = k_spring_t[0];
         SND10(SE10_EM_SPRINGER);                          /* ($8003B8C0) */
     }
@@ -399,7 +410,8 @@ static void ai_seesaw10(Obj *o)
  * ($800A9A14): from $40 / $10, x $140 / $120 of 256 a frame up to $1C0 / $280, until 44 / 30 px up; then x $F0 / $F4 a frame down to
  * $80, until 60 px up as well; 10 / 5 frames there; a ceiling 29 px over it ends the rise. It falls ($800A9D58) from $100, + $40 up
  * to $500, or at $180. Falling it has a second attack box, 24 x 24, 14 px under the body (5 / 3 damage, $802F4620 / $802F4680): it hits him
- * on the head and rises again at full speed. The spike: 8 x 8, 23 px up, 5 damage.
+ * on the head and rises again at full speed: once MM6 has hurt him ($30: its box for this reaches 6 px less far), or while he blinks.
+ * The spike: 8 x 8, 23 px up, 5 damage.
  * phase WV_*; vy; aux the floor's y; timer the frames up there, and the animation's; hp counts them. A spike: aux its ball. */
 enum { WV_INIT, WV_REST, WV_RISE, WV_SLOW, WV_TOP, WV_FALL, WV_SPIKE = 0x80 };
 static void ai_wave10(Obj *o)
@@ -425,7 +437,7 @@ static void ai_wave10(Obj *o)
     const int under = pl_alive() && !ride && y > px(o->y);
     W(O_INBOX + o->slot, 0);
     if (o->phase == WV_REST && shot) { o->phase = WV_RISE; o->vy = lift ? -0x10 : -0x40; o->timer = 0; SND10(SE10_WAVE); }
-    else if (o->phase == WV_FALL && under && (in == 0x30 || touches_player(o, 24, 52))) { o->phase = WV_RISE; o->vy = lift ? -0x280 : -0x1C0; o->timer = 0; }
+    else if (o->phase == WV_FALL && under && (in == 0x30 || touches_player(o, 24, R(0xA2) ? 52 : 30))) { o->phase = WV_RISE; o->vy = lift ? -0x280 : -0x1C0; o->timer = 0; }
     if (o->phase == WV_RISE || o->phase == WV_SLOW) {
         o->y += o->vy;
         if (o->phase == WV_RISE) {

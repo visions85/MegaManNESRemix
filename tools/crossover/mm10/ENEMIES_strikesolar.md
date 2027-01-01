@@ -9,7 +9,7 @@ Code: `src/mm6_e10_strike.h`, `src/mm6_e10_solar.h` (each AI's comment has its a
 |---|---|---|---|---|
 | 01021000 PITCHER_STRAIGHT (red) | throws a ball that dips to the ground before Mega Man and rises past him; the next one when it is gone | $1B | $802F4490, ball $802F4568 | seen |
 | 01021001 PITCHER_INDUCTION (blue) | its ball stops after rising and flies straight at him | $1B | same | seen. On page 2 it has the springer's purple until that is out of view |
-| 01021D00-03 LOCKER | a locker opens for 125 of every 256 frames (64 later per number), a robot looks out and shoots once; shot, the locker stays empty | $3F | $80302EE0 | seen, both colours (type record parameter 1: light blue, page 3). The flash of the door half open is black, not green: no colour row left |
+| 01021D00-03 LOCKER | a locker opens for 125 of every 256 frames (64 later per number), a robot looks out and shoots once; shot, the locker stays empty until he starts again | $3F | $80302EE0 | seen, both colours (type record parameter 1: light blue, page 3). The flash of the door half open is black, not green: no colour row left |
 | 01021E00 BASKET_BALL | throws a ball out of its back that hops 48 px at a time | $40 | $80302FA0, ball $80303000 | seen |
 | 01021E01 RUGBY | the ball's hops are 64 x 16 and 40 x 40 px in turn | $40 | same | seen |
 
