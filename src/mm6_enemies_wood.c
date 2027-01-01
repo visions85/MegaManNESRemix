@@ -10,14 +10,6 @@ static uint8_t base_cls(const Obj *o)
     return (uint8_t)(c ? 0x10 | (c > 15 ? 15 : c) : 0);
 }
 
-/* MM2 calc_entity_velocity: the larger axis gets sp, the other sp * minor / major */
-static void aim(int dx, int dy, int sp, int *vx, int *vy)
-{
-    int ax = abs(dx), ay = abs(dy);
-    int x = ax >= ay ? sp : (ay ? sp * ax / ay : 0), y = ay > ax ? sp : (ax ? sp * ay / ax : 0);
-    *vx = dx < 0 ? -x : x; *vy = dy < 0 ? -y : y;
-}
-
 /* move x freely, then y with MM2's vertical tile probe (no wall check); 1 = landed */
 static int move_vert(Obj *o, int hx, int hy)
 {
@@ -71,7 +63,7 @@ static void ai_batton(Obj *o)
             if (o->phase == 3) {
                 int x, y; en_player_pos(&x, &y);
                 int dx = x - px(o->x), dy = y - px(o->y);
-                aim(dx, dy, 0x83, &o->vx, &o->vy);
+                en2_aim(dx, dy, 0x83, &o->vx, &o->vy);
                 o->right = dx > 0;
             }
         }
@@ -108,7 +100,7 @@ static void ai_robbit(Obj *o)
         int j = en_spawn(o->stage, 0x18, px(o->x), px(o->y), o->right);
         if (j >= 0) {
             int x, y, vx, vy; en_player_pos(&x, &y);
-            aim(x - px(o->x), y - px(o->y), 0x20C, &vx, &vy);
+            en2_aim(x - px(o->x), y - px(o->y), 0x20C, &vx, &vy);
             en_set_speed(j, vx, vy);
         }
         o->timer = 0x3E;

@@ -290,7 +290,9 @@ static void bomb_shot(Shot *o)
     if (ending(o)) return;
     if (unequipped(K_BOMB)) { o->fate = 2; return; }
     if (!o->phase) {
-        int hit = flying_hit(o, 4, 4);
+        /* (MM2's Crash Bomber walls first: shots bounce off those, this one breaks them and flies on) */
+        const int broke = mm6_crossover_crash_blast(wpx(o->x) - 8, wpx(o->y) - 8, wpx(o->x) + 8, wpx(o->y) + 8);
+        int hit = broke ? 0 : flying_hit(o, 4, 4);
         if (hit) { end_shot(o); return; }
         bomb_steer(o);
         o->anim = R(CB_WAY);

@@ -132,7 +132,7 @@ static void ai_air(Obj *o)
  * it takes his wind speed in its facing. Shots bounce off; leaves at screen x < 8 / >= 248. */
 static void ai_tornado(Obj *o)
 {
-    o->cls = 0x64;
+    o->cls = 0x64; o->hitbox = 0x2A;      /* 7x7, with a shot's 4x4: under 12 off, as MM2's tables have it ($D504 / $D5A4 + 7), issue 140 */
     en_loop_all(o);
     if (R(O_TYPE + BODY_SLOT) == 0 || R(O_BANK + BODY_SLOT) != 0x39) { o->fate = 2; return; }   /* Air Man died */
     if (o->timer && --o->timer == 0) o->vx = o->vy = 0;

@@ -328,6 +328,7 @@ typedef struct { int first, last; uint8_t exit; } Room;   /* exit: $20 right, $4
  * of MM6 page 0. A Robot Master stage starts at room 0 / screen 0; a Wily stage where MM2
  * starts it, at checkpoint slot 3 (game_init_checkpoint; checkpoint_respawn): room
  * chk_cur_screen[3] ($BB30 + 3), screen chk_screen[3] ($BB06 + 3). MM6 page = MM2 screen - first. */
+#define DOOR2_Y 0x9045                /* 0E:stage_attr_base_table, the top of each stage's shutters */
 static unsigned mm2_bank(int k) { return (unsigned)mm6x_mm2_stage(k) & 7u; }
 static int mm2_screen(int k, int page) { return mm6x_mm2_screen(s_mm2, k, page); }   /* [H] Wily 5's extra pages */
 static int mm2_rooms(int k, Room *rooms, int cap)
@@ -379,6 +380,7 @@ int mm6x2_air_behind(int x, int y)
 {
     int k = s_current;
     if (!s_mm2 || mm6x_mm2_stage(k) != 1 || cyc_mod_peek(0x51) != 0 || y >= 240) return 0;
+    if (cyc_mod_peek(0xF9)) return 1;     /* the picture moves to the screen below (3E:D7AF): no cell is where it will be; all behind, as MM2 has it (he was in front, issue 140) */
     int cam = cyc_mod_peek(0x57) << 8 | cyc_mod_peek(0x56), cloud = 0;
     for (int dy = 0; dy <= 7; dy += 7)
         for (int dx = 0; dx <= 7; dx += 7) {
@@ -733,6 +735,15 @@ static int has_belts(int k)
     }
     return 0;
 }
+/* MM2's closed boss door is a wall to the boss and to shots: its two halves (type $2F) put their cells on the list tile_lookup reads first
+ * (0F:$CB92). The cells themselves are air: Crash Man jumped into the doorway and walked on at its height, in the sky (issue 140) */
+static int mm2_shut(int stage, int x, int y)
+{
+    if (stage > 7 || (x & 0xF0) || stage != s_current || R(0x51) || (x >> 8) != R(0x57) || R(0x56)) return 0;
+    if (R(0x03A0 + 8) == 0 || R(0x0441 + 8) != 0x39 || R(0x03A0 + 8) != mm6_enemies_boss_type(stage)) return 0;
+    const int top = mm2_at(14, DOOR2_Y)[stage];
+    return y >= top && y < top + 64;
+}
 int mm6_crossover_mm2_tile(int stage, int x, int y)
 {
     if (stage >= 0 && stage == mm6_wily2_guest()) stage = MM6X_WILY5;   /* [H2] the refight arena's boss: its terrain */
@@ -752,6 +763,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y)
     int t = cell_type(stage, x >> 8, (x & 255) >> 4, y >> 4);
     if (t == T_AIR && mm6_wily2_water(stage, x)) t = T_WATER;            /* [H2] Bubble Man's refight */
     if (t == T_CONV_L || t == T_CONV_R) t = T_WALL;      /* a belt is floor to all others */
+    if ((t == T_AIR || t == T_WATER) && mm2_shut(stage, x, y)) t = T_WALL;
     return t < 0 ? 0 : t;
 }
 
@@ -910,6 +922,23 @@ int mm6_crossover_crash_blast(int x0, int y0, int x1, int y1)
     return mm6_en10x_ice_blast(k, x0, y0, x1, y1) + mm6_en10x_bomb_blast(k, x0, y0, x1, y1)   /* [MM10] Chill Man's ice blocks */
          + mm6_crossover_fist_blast(x0, y0, x1, y1);
 }
+/* A blast of the Crash Bomber at cx, cy. On MM2's walls it reaches as in MM2 (0F check_weapon_collision, $D4E4 / $D584 + $20 for the walls'
+ * size $10: nearer than 8 px / 20 px to the wall's middle), so the wall behind the first stands (issue 140) */
+int mm6_crossover_crash2_blast(int cx, int cy)
+{
+    const int k = mm6_crossover_current();
+    if (!mm6x_is_game(k, 2)) return mm6_crossover_crash_blast(cx - 8, cy - 8, cx + 8, cy + 8);
+    uint8_t sc, x, y, t; int n = 0;
+    for (int i = 0, w = 0; mm6_enemies_placement(k, i, &sc, &x, &y, &t); ++i) {
+        if (t != 0x57 && t != 0x2D) continue;
+        const int g = SW_CRASH + w++;
+        if (abs(sc * 256 + x - cx) >= 8 || abs(y - cy) >= 20 || mm6x_group_on(k, g)) continue;
+        mm6_crossover_switch_group(k, g);
+        if (getenv("MM6_CRASH_TRACE")) fprintf(stderr, "[crossover] crash wall %d broken by a bomb at %d,%d\n", g - SW_CRASH, cx, cy);   /* QA */
+        ++n;
+    }
+    return n;
+}
 int mm6_crossover_crash_wall_closed(int k, int x, int y0, int y1)
 {
     if (k == mm6_crossover_current() && mm6_set3_wall_at(x, y0, x + 1, y1) >= 0) return 1;
@@ -1050,7 +1079,9 @@ static int mm2_switch_kind(int stage, int page, int x16, int y16)
     for (int i = 0, w = 0; mm6_enemies_placement(stage, i, &sc, &x, &y, &t); ++i) {
         if (t != 0x57 && t != 0x2D) continue;
         int top = y & (t == 0x2D ? 0xC0 : 0xE0), h = t == 0x2D ? 64 : 32;
-        if (sc == page && (x >> 4) == x16 && y16 * 16 >= top && y16 * 16 < top + h &&
+        /* (and where it is seen: Wily 3's at y $3F hangs out of its band by a cell, enough for a slide; issue 140) */
+        const int seen = y16 == (y - 15) >> 4 || y16 == (y + 16) >> 4;
+        if (sc == page && (x >> 4) == x16 && ((y16 * 16 >= top && y16 * 16 < top + h) || seen) &&
             mm2_cell_type(stage, page, x16, y16) == T_AIR) return SW_CRASH + w;
         ++w;
     }
@@ -1192,7 +1223,7 @@ static uint8_t mm3_beam_start_y(int k, int page)
  * player ended up inside the ledge and died). Otherwise MM6's stock value. */
 static uint8_t mm2_beam_start_y(int k, int page, uint8_t stock)
 {
-    const int slot = mm2_restart_slot(k, page);
+    const int slot = page || k == MM6X_WILY5 || !s_mm2 ? mm2_restart_slot(k, page) : mm6x_mm2_stage(k) >= 8 ? 3 : 0;   /* (page 0: the start; Crash Man's has a ledge over the floor, issue 140) */
     if (slot >= 0) return (uint8_t)(((mm2_at(mm2_bank(k), 0xBB00)[slot] + 0x0C) & 0xF0) - 0x0B - 15);   /* MM2's own landing Y, past higher floors (Metal Man's belt) */
     for (int y16 = 6; y16 <= 7; ++y16)
         for (int x16 = 7; x16 <= 8; ++x16) {
@@ -1323,6 +1354,13 @@ static int convert_stage(int stage, Stage *out)
     if (mm9 && !nodoor4) door_row = mm6x9_door_row(s9, 0);          /* [MM9] 4 cells */
     const int door_rowb = mm9 && !nodoor4 ? mm6x9_door_row(s9, 1) : door_row;   /* [MM7] door B is not as high as door A */
     if (mm1) door_row = mm6x1_door_row(s1);             /* MM1's door: 4 cells (an override trigger over air) */
+    /* MM2's castle: the one exit of kind $20 is a shutter as in a Robot Master stage (0E:transition_screen_right), 4 solid cells in column 15,
+     * top at stage_attr_base_table (DOOR2_Y + 8..): Wily 3, 4 and 6, in front of the boss. MM6's door A (issue 140) */
+    int door2 = -1;
+    if (mm6x_is_wily2(stage) && stage != MM6X_WILY5)
+        for (int r = 0; r + 1 < nrooms; ++r) if (rooms[r].exit == 0x20) door2 = r;
+    const int top2 = door2 < 0 ? -1 : mm2_at(14, DOOR2_Y)[8 + stage - MM6X_WILY2_FIRST];
+    if (door2 >= 0) { door_page = rooms[door2].last; door_row = top2 / 16; }
 
     int blank = -1;                                     /* an all-zero BG tile */
     for (int t = 0; t < 256 && blank < 0; ++t) {
@@ -1374,7 +1412,7 @@ static int convert_stage(int stage, Stage *out)
                     int type = cell_type(stage, page, x16, y16);
                     /* [D3] Doc stages: every shutter stays solid, a switch cell (SW_SHUT3, mm6_boss3d_door.c opens it) */
                     int shut3 = mm6x_is_doc3(stage) && x16 == 15 && page < 64 && (shut >> page & 1) && y16 >= shut_row[page] && y16 < shut_row[page] + 4;
-                    if (door_row >= 0 && x16 == 15 && (page == door_page || (page == door_page + 1 && !mm1)) &&
+                    if (door_row >= 0 && x16 == 15 && (page == door_page || (page == door_page + 1 && !mm1 && door2 < 0)) &&
                         y16 >= (page == door_page ? door_row : door_rowb) && y16 < (page == door_page ? door_row : door_rowb) + door_rows && !mm6x_is_doc3(stage)) type = T_AIR;
                     if (x16 == 15 && page < 64 && (shut >> page & 1) && y16 >= shut_row[page] && y16 < shut_row[page] + 4 && !shut3) type = T_AIR;
                     /* MM2: the topmost cell of a ladder is the standable top, unless
@@ -1546,6 +1584,7 @@ static int convert_stage(int stage, Stage *out)
         uint8_t prev = r ? rooms[r - 1].exit : 0;
         uint8_t back = prev == 0x40 ? 4 : prev == 0x80 ? 3 : 0;
         uint8_t door = wily || mm6x_is_doc3(stage) ? 0 : r == nrooms - 3 ? 1 : r == nrooms - 2 ? 2 : r == nrooms - 1 ? 3 : 0;   /* [D3] Doc: MM3's shutters (mm6_boss3d_door.c), no MM6 boss room */
+        if (r == door2) door = 1;
         if (door) exit = 0;                                  /* the door scrolls to the next page */
         if (out->objects + 2 > 64) return fail(stage, 5);
         /* entries: the exit, then the way back */
@@ -1571,7 +1610,7 @@ static int convert_stage(int stage, Stage *out)
     /* Door graphics: closed = MM2's shutter cell (door A page, column 15, its
      * second cell), open = a blank cell (an all-zero BG tile). */
     {
-        int page = door_page, top = mm9 ? door_row * 16 : mm1 ? mm6x1_door_top(s1) : mm5 ? mm6x5_door_top(s5) : mm4 ? mm4_door_top(s4, page) : mm3 ? mm3_door_top(s3, page) : mm6_enemies_door_top(stage);
+        int page = door_page, top = mm9 ? door_row * 16 : mm1 ? mm6x1_door_top(s1) : mm5 ? mm6x5_door_top(s5) : mm4 ? mm4_door_top(s4, page) : mm3 ? mm3_door_top(s3, page) : door2 >= 0 ? top2 : mm6_enemies_door_top(stage);
         if (top < 0 && mm3x && wily) top = 0x60;         /* [S3] fortress / Break Man: no MM6 doors drawn */
         if (nodoor4) top = 0x60;                         /* [S4] (no door objects: nothing draws one) */
         if (top < 0 && getenv("MM6X_DEBUG")) fprintf(stderr, "[crossover] %s: no door on page %d\n", k_names[stage], page);

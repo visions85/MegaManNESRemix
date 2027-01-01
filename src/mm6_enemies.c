@@ -582,7 +582,7 @@ static int build_stage(uint8_t *img, unsigned k)
 
 /* The MM2 types MM6 draws itself or the converter makes terrain (gen_enemy_data.py NOT_DRAWN),
  * and the objects an MM2 enemy creates (its CHILDREN): (parent, child) */
-static const uint8_t k_not_drawn2[] = {0x06, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x2D, 0x2F};
+static const uint8_t k_not_drawn2[] = {0x06, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x2F};   /* ($2D, the Crash Bomber walls, is a sprite: Wily 3's were not seen, issue 140) */
 static const uint8_t k_children2[][2] = {
     {0x02, 0x01}, {0x03, 0x04}, {0x07, 0x08}, {0x0A, 0x0B}, {0x0C, 0x0D}, {0x14, 0x15}, {0x17, 0x18},
     {0x1C, 0x19}, {0x1C, 0x1A}, {0x1C, 0x1B}, {0x1C, 0x2E}, {0x19, 0x1B}, {0x1E, 0x1F}, {0x21, 0x22},
@@ -1222,12 +1222,24 @@ static int on_packet(uint16_t addr)
     if (c >= 0) W(0x0370, c);
     return 0;
 }
+/* His breath (MM6's type $40, 3B:965C) rises as long as there is water, a pixel a frame, and knows neither pages nor the picture's sides:
+ * MM6's own stages have a surface everywhere. In Bubble Man's it came in again at the bottom, and at the other side as he ran (issue 140) */
+static void breath_edge(void)
+{
+    for (int s = 1; s <= 0x15; ++s) {
+        if (R(O_TYPE + s) != 0x40 || R(O_BANK + s) != 0x3B || (R(O_CONT_HI + s) == 0x96 && R(O_CONT_LO + s) == 0x47)) continue;   /* (not at his mouth yet) */
+        int l, r; const int x = (R(O_XPAGE + s) << 8 | R(O_X + s)) - CAM_X, y = R(O_Y + s);
+        en_sides(&l, &r);
+        if (y <= 1 || y >= 0xF0 || x < -l || x > 255 + r) { W(O_TYPE + s, 0); W(0x03FC + s, 0xFF); }
+    }
+}
 static int on_frame(uint16_t addr)
 {
     (void)addr;
     int stage = stage_now();
     if (stage < 0 || cyc_mod_isolated()) return 0;
     if (!in_play()) return 0;
+    breath_edge();
     /* $3F10 mirrors the backdrop $3F00 and MM6 writes it last: keep sprite colour 0
      * equal to the stage's backdrop (MM2 skies are not black) */
     if (R(0x0370) != R(0x0360)) { W(0x0370, R(0x0360)); W(0x46, 1); }
@@ -1238,8 +1250,9 @@ static int on_frame(uint16_t addr)
     if (mm6_wily3h_guest() >= 0 && room >= 0) mm3_pal_anim(stage, room);
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */
-    if (game_of(stage) == 2) mm2_pal_anim(stage);
-    if (mm6x_mm2_stage(stage) == 1) mm6_tick2_air();
+    const int copy2 = mm6_wily2_refight() >= 0;                          /* Wily 5's arena: Air Man's sky pulsed there, Flash Man's glints ran (issue 140) */
+    if (game_of(stage) == 2 && !copy2 && !(stage == MM6X_WILY5 && page_now() == 2)) mm2_pal_anim(stage);   /* (page 2: the Wily Machine, his tail blinked blue) */
+    if (mm6x_mm2_stage(stage) == 1 && !copy2) mm6_tick2_air();
     if (game_of(stage) == 3 && room >= 0 && !mm6_shadow_dark(stage)) mm3_pal_anim(stage, room);
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) mm6_gemini3_sky(stage);
     if (game_of(stage) == 1) {
@@ -1416,6 +1429,7 @@ static const Mm2Anim *anim_of(const Obj *o, int id);
 static void store(Obj *o)
 {
     int s = o->slot;
+    if (o->fate == 1 && mm6x_is_wily2(o->stage) && s != 8 && b2w_slot_boss(8) >= 0) o->fate = 5;   /* MM2 (0F:item_drop_rng): no items while a boss is there (issue 140) */
     if (o->fate == 2) {                                   /* as 3F:E456 */
         W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF);
         return;
@@ -2001,6 +2015,29 @@ int en_offscreen(const Obj *o)
     return y < -over || y >= 0xF8 + over || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
 }
 
+/* An object of ours that time stands still for: its AI does not run, but he walks on, and what the picture leaves behind is gone all the same
+ * (MM2 0F:$EFAF; it came in again at the other side: MM6's drawer knows no pages, issue 140) */
+static AiFn kind_ai(const Mm2Kind *kd);
+static void stands_still(int s)
+{
+    const int local = s_local_of_type[R(O_TYPE + s)], stage = stage_now();
+    if (local < 0 || R(O_BANK + s) != 0x39 || !R(O_CONT_LO + s) || (R(O_FLAGS + s) & EXPL_FLAG)) return;
+    if (stage < 0 || local >= s_st[stage].nkinds || !kind_ai(kind_of(stage, local))) return;
+    Obj o;
+    load(&o, s, stage, local);
+    o.hp = (int8_t)R(O_HP + s);
+    if (en_offscreen(&o)) {
+        const int id = R(O_INDEX + s);
+        o.fate = 2; mm6_wide_left(id);
+        if ((s_keep_hp[stage] >> local & 1) && id < 128) s_list_hp[id] = o.hp >= 0 ? (uint8_t)(o.hp + 1) : 0;
+        store(&o);
+        return;
+    }
+    int l, r; const int sx = px(o.x) - CAM_X;
+    kind_sides(o.kd, &l, &r);
+    if (sx < -l || sx > 255 + r) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
+}
+
 static int shaken2(int s) { return (R(O_FLAGS + s) & EN2_SHAKEN) >> 2; }
 /* A weapon weaker than the buster, `hits` for an enemy of `full` hp: does this hit take none? The first ones do not. More than the two bits can
  * count (Difficult: Bubble Lead's 10 on a Shotman of 5) are shared out: so many for each hp */
@@ -2012,6 +2049,23 @@ int mm6_enemies_mm2_shakes(int s, int d)
     if (d <= 0 || mm6_enemies_mm2_type(s) < 0) return 0;
     const int stage = stage_now(), local = s_local_of_type[R(O_TYPE + s)];
     return free2(s, hits2(d, mm6_crossover_mm2_difficult()), full2(&s_st[stage], local, kind_of(stage, local)->buster));
+}
+/* what a hit of `hits` in `full` plain shots takes of an enemy with hp left */
+static int dmg2(int hp, int hits, int full)
+{
+    int dmg = (full + hits - 1) / hits;
+    if (mm6_crossover_mm2_difficult() && hits <= full) {      /* (rounded each time it would be a hit short: 3 on 4 hp) */
+        const int left = ((hp + 1) * hits + full - 1) / full;   /* the hits it has left, this one too */
+        dmg = hp + 1 - (left - 1) * full / hits;
+    }
+    return dmg;
+}
+int mm6_enemies_mm2_kills(int s, int d)
+{
+    if (d <= 0 || mm6_enemies_mm2_type(s) < 0) return 0;
+    const int stage = stage_now(), local = s_local_of_type[R(O_TYPE + s)], hp = (int8_t)R(O_HP + s);
+    const int hits = hits2(d, mm6_crossover_mm2_difficult()), full = full2(&s_st[stage], local, kind_of(stage, local)->buster);
+    return !free2(s, hits, full) && hp - dmg2(hp, hits, full) < 0;
 }
 static int take_hits(Obj *o);
 /* Weapon hits from MM6's shots ($056C = weapon << 4 | damage). 1 = hurt, 2 = killed.
@@ -2153,11 +2207,7 @@ static int take_hits(Obj *o)
             o->flash = 1; SOUND(0x35);
             return 1;
         }
-        dmg = (full + hits - 1) / hits;
-        if (hard && hits <= full) {                           /* (rounded each time it would be a hit short: 3 on 4 hp) */
-            const int left = ((o->hp + 1) * hits + full - 1) / full;   /* the hits it has left, this one too */
-            dmg = o->hp + 1 - (left - 1) * full / hits;
-        }
+        dmg = dmg2(o->hp, hits, full);
         if (hits - full > SHAKEN_MAX) W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) & ~EN2_SHAKEN);
     }
     o->flash = 1; SOUND(0x35);
@@ -2188,6 +2238,29 @@ int en_spawn(int stage, unsigned mm2, int x, int y, int right)
         return s;
     }
     return -1;
+}
+int en2_div16(int n, int d)
+{
+    uint8_t a = 0, b = (uint8_t)n, q = 0, r = 0;
+    if (!(n & 0xFF) && !d) return 0;
+    for (int i = 0; i < 16; ++i) {
+        int c = q >> 7, c2 = a >> 7; q = (uint8_t)(q << 1);
+        a = (uint8_t)(a << 1 | c);
+        c = b >> 7; b = (uint8_t)(b << 1 | c2);
+        r = (uint8_t)(r << 1 | c);
+        const int hi = r - (d >> 8) - (b < (d & 0xFF));
+        if (hi >= 0) { r = (uint8_t)hi; q |= 1; }
+    }
+    return a << 8 | q;
+}
+void en2_aim(int dx, int dy, int sp, int *vx, int *vy)
+{
+    int ax = abs(dx), ay = abs(dy), h, v;
+    while (ax > 0xFF || ay > 0xFF) { ax >>= 1; ay >>= 1; }    /* (widescreen: MM2 knows one byte) */
+    if (ay < ax) { h = sp; v = en2_div16(ay, en2_div16(ax, sp)); }
+    else { v = sp; h = en2_div16(ax, en2_div16(ay, sp)); }
+    *vx = dx >= 0 ? h : -h;
+    *vy = dy >= 0 ? v - 1 : -v;                               /* (its negation adds the carry) */
 }
 void en_set_speed(int s, int vx, int vy)
 {
@@ -2340,6 +2413,11 @@ static int boss_hits(Obj *o)
     if (v == 0x14) dmg = 2 * BB;                       /* Power punch */
     else if (w == 1) dmg = BB * (v & 0x0F);
     else if (td >= 0) dmg = td;
+    else if (mm6_weapons_mm2_heals(o->stage, v)) {   /* (boss_restore_full_hp: no sound, no hit; issue 140) */
+        if (s_trace) fprintf(stderr, "[enemies] boss healed stage %d shot $%02X hp %d -> 27\n", o->stage, v, o->hp);
+        o->hp = 0x1B;
+        return 0;
+    }
     else if (w == 0xE && (dmg = mm6_weapons_mm2_damage(-1, o->stage, v)) >= 0) {}   /* MM2 weapon: MM2's table */
     else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
     if (!dmg) return 0;
@@ -2856,12 +2934,15 @@ static int run_slot(int s)
         return 0;
     }
     int frozen1 = frozen1_runs(s);
-    if (!frozen1 && mm6_weapons_freezes(s)) {                 /* Time Stopper */
+    /* (what comes on while MM2's Time Stopper runs, in the next screen or at the edge: its first turn shows it, then it stands, issue 140) */
+    const int unseen = R(O_BANK + s) == 0x39 && !R(O_CONT_LO + s) && s_local_of_type[R(O_TYPE + s)] >= 0 && !mm6_weapons_flash_stopped();
+    if (!frozen1 && !unseen && mm6_weapons_freezes(s)) {      /* Time Stopper */
         /* the Flash Stopper: the time a boss takes no second hit runs on, and he does not blink (MM4 $DCA5, $DCFB). It stood still:
          * one pellet of a whole stop hurt Pharaoh Man (F9 report f8e27e) */
         if (s == 8 && R(0x0640) && mm6_weapons_flash_stopped() && R(O_TYPE + 8) == mm6_enemies_boss_type(stage_now())) {
             W(0x0640, R(0x0640) - 1); W(O_FLAGS + 8, R(O_FLAGS + 8) & ~1);
         }
+        stands_still(s);
         return 1;
     }
     int local = s_local_of_type[R(O_TYPE + s)];
@@ -2884,6 +2965,12 @@ static int run_slot(int s)
      * main_world_update; its $06A1 / ent_timer hold). A new object stays hidden till then;
      * the stage gimmicks (mm6_gimmick1.c: lifts, blocks, pillars) are left as they are. */
     if (game_of(stage) == 1 && R(O_TYPE) == 0x03 && !mm6_ai1_gimmick(kind_of(stage, local)->type) && local != s_st[stage].boss) {
+        if (fresh) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
+        return 1;
+    }
+    /* MM2: READY and the beam have loops of their own (0E:$80AB); the stage's own begins, and with it every object, once he has landed (issue
+     * 140: in Crash Man's stage the Tellys came down meanwhile and sat on him as he arrived) */
+    if (game_of(stage) == 2 && R(O_TYPE) == 0x03 && s != 8) {
         if (fresh) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
         return 1;
     }
@@ -3049,6 +3136,7 @@ static int on_wait(uint16_t addr)
     }
     if (r.a != 4 || caller_of(&r) != 0xEF42) return 0;
     const int old = stage >= 0 && !mm6x_is_x9(stage);
+    if (mm6_wily2_refight() >= 0) return 0;                              /* (he has posed already, mm6_wily2.c: it began again with the bar, issue 140) */
     if ((old || mm6x_is_mm9(stage)) && s_st[stage].boss >= 0 && R(O_TYPE + 8) == 0x93 && (R(O_ANIM_HI + 8) << 8 | R(O_ANIM_LO + 8)) == s_st[stage].pose_ptr) {
         const int at = old ? pose_at(stage, (R(0x3ED) + 1) & 0xFF, mm6x_is_game(stage, 1) ? 2 : 4) : mm6_en9x_pose(stage, (R(0x3ED) + 1) & 0xFF);
         if (at > 0) { W(O_ANIM_PAIR + 8, 2 * at - 2); W(O_ANIM_TIMER + 8, 1); }   /* (the draw counts to 0 and takes the next pair) */
@@ -3599,6 +3687,15 @@ int mm6_enemies_mm3_kind_type(int slot)   /* [D3] the MM3 type of the slot's kin
     for (int i = 0; i < s_st[stage].nkinds; ++i)
         if (k_types[i] == type) return kind_of(stage, i)->game != 3 ? -1 : kind_of(stage, i)->type;
     return -1;
+}
+int mm6_enemies_mm2_boss(int slot)
+{
+    const int stage = s_built ? stage_now() : -1;
+    if (stage < 0 || slot < FIRST_SLOT || slot > LAST_SLOT) return -1;
+    if (mm6x_is_wily2(stage)) return b2w_slot_boss(slot);
+    const int b = s_st[stage].boss;
+    if (b < 0 || game_of(stage) != 2 || R(O_BANK + slot) != 0x39 || R(O_TYPE + slot) != k_types[b]) return -1;
+    return kind_of(stage, b)->type >= 0x80 && kind_of(stage, b)->type < 0x88 ? kind_of(stage, b)->type & 7 : -1;
 }
 int mm6_enemies_mm2_type(int slot)
 {

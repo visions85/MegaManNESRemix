@@ -23,21 +23,82 @@
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include "mm6_weapons.h"
+#include "mod_function_hooks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { PAGE = 0x10, TURRET = 0x6D, SHOT = 0x6E };
-enum { SR_FIGHT };                                        /* en_stage_ram() (Wily 4) */
+enum { SR_FIGHT, SR_BEAMS = 2, NBEAM = 2 };               /* en_stage_ram() (Wily 4) */
 static uint8_t *sr(void) { return en_stage_ram(); }
 
-/* MM2 calc_entity_velocity (0F:6128): the longer axis gets `speed`, the other speed * short / long
- * (1/256 px, + = right / down) */
-static void mm2_aim(int fx, int fy, int tx, int ty, int speed, int *vx, int *vy)
+/* ---- the shots without a slot ----
+ * MM2 has 16 entity slots: the five turrets, the room's five Crash Barriers and five shots fit. MM6 has 14, one of them this boss's: with all
+ * the barriers up only three turrets fired (issue 140). Two more shots live here: x, y, their fractions, the speeds in 1/8 px, six bytes each
+ * (no speed: none). The boss's own object, invisible and inert, is where the nearer one is and hurts by it. */
+enum { BX, BY, BXF, BYF, BVX, BVY, BEAM };
+static uint8_t *beam(int i) { return sr() + SR_BEAMS + i * BEAM; }
+static int flies(int i) { return beam(i)[BVX] || beam(i)[BVY]; }
+static void beam_fire(const Obj *o, int vx, int vy)
 {
-    int dx = tx - fx, dy = ty - fy, ax = abs(dx), ay = abs(dy);
-    if (ax > ay) { *vx = dx < 0 ? -speed : speed; *vy = ax ? speed * ay / ax * (dy < 0 ? -1 : 1) : 0; }
-    else { *vy = dy < 0 ? -speed : speed; *vx = ay ? speed * ax / ay * (dx < 0 ? -1 : 1) : 0; }
+    for (int i = 0; i < NBEAM; ++i) {
+        uint8_t *b = beam(i);
+        if (flies(i)) continue;
+        b[BX] = (uint8_t)px(o->x); b[BY] = (uint8_t)px(o->y); b[BXF] = b[BYF] = 0;
+        b[BVX] = (uint8_t)(vx / 32); b[BVY] = (uint8_t)(vy / 32);
+        return;
+    }
+}
+static void beams_move(Obj *o)
+{
+    int x, y, near = 1 << 30; en_player_pos(&x, &y);
+    x -= b2w_cam_x();
+    o->cls = 0;
+    for (int i = 0; i < NBEAM; ++i) {
+        uint8_t *b = beam(i);
+        if (!flies(i)) continue;
+        const int nx = (b[BX] << 8 | b[BXF]) + (int8_t)b[BVX] * 32, ny = (b[BY] << 8 | b[BYF]) + (int8_t)b[BVY] * 32;
+        if (nx < 0x400 || nx > 0xFFFF || ny < 0 || ny >= 0xF000) { b[BVX] = b[BVY] = 0; continue; }
+        b[BX] = (uint8_t)(nx >> 8); b[BXF] = (uint8_t)nx; b[BY] = (uint8_t)(ny >> 8); b[BYF] = (uint8_t)ny;
+        const int d = abs(b[BX] - x) + abs(b[BY] - y);
+        if (d >= near) continue;
+        near = d;
+        o->x = (int32_t)(b2w_cam_x() + b[BX]) << 8; o->y = (int32_t)b[BY] << 8;
+        o->hitbox = (uint8_t)en_hitbox(8, 8); o->cls = 0xD0 | 4;
+    }
+}
+/* 3F:E27A (MM6's sprite pass, after the objects; E283: the OAM is full, as it is with all the barriers up): their sprites, MM2's own ($6E: one
+ * of 8x8), in the last places if there is no room */
+static int on_sprites(uint16_t addr)
+{
+    const int full = addr == 0xE283;
+    if (cyc_mod_isolated() || R(0x51) != 0 || mm6_crossover_current() != MM6X_WILY2_FIRST + 3 || sr()[SR_FIGHT] != 1 || !R(0xFB)) return 0;
+    const unsigned p = b2w_rd(15, 0xF980u + SHOT) | b2w_rd(15, 0xFA80u + SHOT) << 8, f = p < 0xC000 ? 0 : b2w_rd(15, p + 2);
+    if (!f || !en_count(MM6X_WILY2_FIRST + 3, B2W_BOOBEAM)) return 0;
+    const unsigned q = b2w_rd(10, 0x8100u + f) | b2w_rd(10, 0x8300u + f) << 8, oid = b2w_rd(10, q + 1);
+    const unsigned op = b2w_rd(10, 0x8400u + oid) | b2w_rd(10, 0x8500u + oid) << 8;
+    int o = full ? 256 : R(0x8C), n = 0;
+    for (int i = 0; i < NBEAM; ++i) n += flies(i);
+    if (!n || (o & 3)) return 0;
+    if (o + 4 * n > 256) o = 256 - 4 * n;
+    for (int i = 0; i < NBEAM; ++i) {
+        if (!flies(i)) continue;
+        const int y = beam(i)[BY] + (int8_t)b2w_rd(10, op + 2), x = beam(i)[BX] + (int8_t)b2w_rd(10, op + 3);
+        if (x < 0 || x > 0xFF || y < 0 || y >= 0xEF) continue;
+        W(0x0200 + o, y); W(0x0201 + o, b2w_rd(10, q + 2)); W(0x0202 + o, b2w_rd(10, q + 3) & 0xC3); W(0x0203 + o, x);
+        o += 4;
+    }
+    if (!full) W(0x8C, o >= 256 ? 1 : o);                     /* (1: full, as MM6's own full pass leaves it) */
+    return 0;
+}
+void b2w_boobeam_register(void)
+{
+    if (!nes_mod_register_function_entry_plugin("mm6.boss2w.beams", 0xE27A, on_sprites) ||
+        !nes_mod_set_function_hook_enabled("mm6.boss2w.beams", 1))
+        fprintf(stderr, "[boss2w] hook mm6.boss2w.beams not registered\n");
+    if (!nes_mod_register_function_entry_plugin("mm6.boss2w.beams-full", 0xE283, on_sprites) ||
+        !nes_mod_set_function_hook_enabled("mm6.boss2w.beams-full", 1))
+        fprintf(stderr, "[boss2w] hook mm6.boss2w.beams-full not registered\n");
 }
 
 /* ---- the boss slot (slot 8) ---- */
@@ -74,11 +135,11 @@ static void ai_boobeam(Obj *o)
         break;
     case P_FIGHT:                                             /* picopico_phase3_ai: wait for hp 0 */
         o->hp = (int8_t)R(O_HP + o->slot);                    /* (the turrets take from it) */
-        if (o->hp < 0) { o->phase = P_DEATH; o->timer = 187; sr()[SR_FIGHT] = 2; }
+        beams_move(o);
+        if (o->hp < 0) { o->phase = P_DEATH; o->timer = 187; sr()[SR_FIGHT] = 2; mm6_music_mm2(0xFF); }   /* picopico_phase3_ai */
         break;
     case P_DEATH:                                             /* fortress_fallback_picopico_ai */
-        if (!(R(0xF3) & 7)) { W(0x0360, 0x30); mm6_music_mm2(0x2B); } else W(0x0360, 0x0F);
-        W(0x46, 1);
+        b2w_defeat_frame();
         if (--o->timer <= 0) { W(0x0360, 0x0F); W(0x0642, 0); b2w_end_fight(o); }
         break;
     }
@@ -108,11 +169,9 @@ static void ai_turret(Obj *o)
         unsigned w = b2w_rd(15, 0xD885u + TURRET);
         c = b2w_rd(15, 0xDA01u + w) << 8 | b2w_rd(15, 0xDA02u + w);
         int s = en_spawn(o->stage, SHOT, px(o->x), px(o->y), o->right);
-        if (s >= 0) {
-            int x, y, vx, vy; en_player_pos(&x, &y);
-            mm2_aim(px(o->x), px(o->y), x, y, 0x800, &vx, &vy);
-            en_set_speed(s, vx, vy);
-        }
+        int x, y, vx, vy; en_player_pos(&x, &y);
+        en2_aim(x - px(o->x), y - px(o->y), 0x800, &vx, &vy);
+        if (s >= 0) en_set_speed(s, vx, vy); else beam_fire(o, vx, vy);
         if (id == 4) id = 0;
     } else if (c >= 0x3E) { if (id == 4) id = 0; }
     else if (id == 6) id = 4;                                 /* charging: anims 4-5 */

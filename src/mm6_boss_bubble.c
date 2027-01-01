@@ -33,16 +33,6 @@ enum { FLOOR = 0, RISE = 1, SINK = 2 };
 static int water_skip(void) { return R(0xF3) % 5 == 4; }
 static int solid(const Obj *o, int x, int y) { return en_solid(en_tile(o->stage, x, y)); }
 
-/* calc_velocity_toward_player $A38C: speed sp on the major axis (ties: y) */
-static void aim(int dx, int dy, int sp, int *vx, int *vy)
-{
-    int ax = abs(dx), ay = abs(dy);
-    int mx = ay < ax ? sp : (ay ? sp * ax / ay : 0);
-    int my = ay < ax ? sp * ay / ax : sp;
-    *vx = dx >= 0 ? mx : -mx;
-    *vy = dy >= 0 ? my : -my;
-}
-
 /* MM2: on-screen x 8..248, and the room's side walls (the closed doors too, which are no solid tiles here: he sank
  * into the doorway beside Mega Man and stood on its sill for good) */
 static void clamp_x(Obj *o)
@@ -74,7 +64,7 @@ static void ai_bubble(Obj *o)
             int s = en_spawn(o->stage, LEAD, px(o->x), px(o->y), o->right);
             if (s >= 0) en_set_speed(s, o->right ? 0x100 : -0x100, -0x376);
             if (--o->aux == 0) {                              /* last lead: swim up */
-                aim(px0 - px(o->x), 0x50 - px(o->y), 0x160, &o->vx, &o->vy);
+                en2_aim(px0 - px(o->x), 0x50 - px(o->y), 0x160, &o->vx, &o->vy);
                 o->phase = RISE; o->timer = 0; o->aux = 0;
                 /* his first move comes in this very frame: with Mega Man near he is 3 px up in the next one and fires nothing; only
                  * when he leaves the floor slowly (Mega Man 137 px away or more) does he fire a burst (issue 82) */

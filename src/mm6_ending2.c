@@ -583,18 +583,27 @@ int mm6_ending2_on_wait(void)
     return 1;
 }
 
+/* MM6 shows its own select for a frame before it fades: in black, not in the ending's colours (issue 129 for MM1's, which does it itself; 140) */
+static int dark(void)
+{
+    cyc_mod_io_write(0x2006, 0x3F); cyc_mod_io_write(0x2006, 0);     /* (the screen is off here) */
+    for (int i = 0; i < 32; ++i) { W(0x0360 + i, 0x0F); cyc_mod_io_write(0x2007, 0x0F); }
+    cyc_mod_io_write(0x2006, 0); cyc_mod_io_write(0x2006, 0);
+    return 1;
+}
 /* 3E:CDC0 (JMP CD49 after CDBD's castle map): after the ending, MM6's stage select (CD41) */
 static int on_select(uint16_t addr)
 {
     (void)addr;
-    if (mm6_scene3_on_select()) return 1;                            /* after MM3's ending (mm6_scene3.c) */
-    if (mm6_scene4_on_select()) return 1;                            /* [C4] after MM4's ending (mm6_scene4.c) */
-    if (mm6_scene5_on_select()) return 1;                            /* [C5] after MM5's ending (mm6_scene5.c) */
+    if (mm6_scene3_on_select()) return dark();                       /* after MM3's ending (mm6_scene3.c) */
+    if (mm6_scene4_on_select()) return dark();                       /* [C4] after MM4's ending (mm6_scene4.c) */
+    if (mm6_scene5_on_select()) return dark();                       /* [C5] after MM5's ending (mm6_scene5.c) */
     if (mm6_scene9_on_select()) return 1;                            /* [MM9] after MM9's ending (mm6_scene9.c) */
     if (mm6_scene1_on_select()) return 1;                            /* [C1] after MM1's ending (mm6_scene1.c) */
     if (S.phase != P_SELECT || cyc_mod_isolated()) return 0;
     memset(&S, 0, sizeof S);
     W(0x51, 0);                                                      /* stage 0's slot: no fortress path at F0F2 */
+    dark();
     mm6_select_show_mm2();
     mm6_save_write();
     CycModRegs r;

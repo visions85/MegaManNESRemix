@@ -131,7 +131,7 @@ static void attack(Obj *o)
         sr()[SR_TURRET_UP] = 0;
         int v = (d >= 0x10 ? d - 0x10 : 0) * 8;
         int s = en_spawn(o->stage, SHELL, bx, by + 0x10, 0);
-        if (s >= 0) en_set_speed(s, -v, -0x400);
+        if (s >= 0) { en_set_speed(s, -v, -0x400); W(O_AUX + s, 1); }   /* spat up, it comes down on him (MM2: flags $85) */
         o->timer = 18;                                        /* boss sprite anim 1 (2 x 9 frames) */
     }
 }
@@ -197,8 +197,9 @@ static void ai_guts(Obj *o)
             for (int i = 0; i < 16; ++i) { int v = R(0x0360 + i) - 0x10; W(0x0360 + i, v < 0 ? 0x0F : v); }
             for (int i = 8; i < 16; ++i) { int v = R(0x0370 + i) - 0x10; W(0x0370 + i, v < 0 ? 0x0F : v); }
             W(0x46, 1);
-            if (--o->timer <= 0) { W(0x0642, 0); b2w_end_fight(o); return; }
+            if (--o->timer <= 0) { W(0x0360, 0x0F); W(0x0370, 0x0F); W(0x0642, 0); b2w_end_fight(o); return; }
         }
+        b2w_defeat_frame();
         break;
     }
     t = tank_x();
@@ -206,7 +207,7 @@ static void ai_guts(Obj *o)
         o->x = (int32_t)(b2w_cam_x() + t + HEAD_DX) << 8; o->y = HEAD_Y << 8;
         o->cls = (uint8_t)(0x10 | 4);
         if (b2w_hits(o, 10) == 2) { o->phase = P_DEATH; o->timer = 0x0D; o->cls = 0; }
-        if (o->timer > 0 && o->phase != P_PAUSE_L && o->phase != P_PAUSE_R) --o->timer;
+        if (o->timer > 0 && o->phase != P_PAUSE_L && o->phase != P_PAUSE_R && o->phase != P_DEATH) --o->timer;
         en_hold(o, o->phase < P_DEATH && o->timer > 0 && o->phase != P_PAUSE_L && o->phase != P_PAUSE_R ? 1 : 0);
     } else if (o->phase < P_ROLL) o->x = (int32_t)(b2w_cam_x() + 0x80) << 8;
     else if (o->phase == P_ROLL) en_hold(o, 0);
@@ -233,8 +234,8 @@ void b2w_guts_deck(Obj *o)
     if (sr()[SR_FIGHT] != 1) { o->fate = 2; return; }
     int32_t x0 = o->x, y0 = o->y;
     int ride = en_rider(o);
-    /* two halves 120 px wide (MM6 hit box $53) cover MM2's 176 px deck: centres T + 88 -/+ 28 */
-    int sx = tank_x() + 88 + (o->aux ? 28 : -28);
+    /* two halves 120 px wide (MM6 hit box $53) cover MM2's 176 px deck ($58: his middle, so 8 px less to each side; issue 140): centres T + 88 -/+ 20 */
+    int sx = tank_x() + 88 + (o->aux ? 20 : -20);
     o->x = (int32_t)(b2w_cam_x() + (sx > 255 ? 255 : sx)) << 8;   /* (kept on screen while it rolls in) */
     o->hidden = 1;
     o->hitbox = 0x53;

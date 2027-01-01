@@ -28,10 +28,8 @@ static void move_player(int dx, int dy)
 static void aim(Obj *o, int sp)
 {
     int x, y; en_player_pos(&x, &y);
-    int dx = x - px(o->x), dy = y - px(o->y), ax = abs(dx), ay = abs(dy);
-    int vx = ax >= ay ? sp : (ay ? sp * ax / ay : 0), vy = ay > ax ? sp : (ax ? sp * ay / ax : 0);
-    o->vx = dx < 0 ? -vx : vx; o->vy = dy < 0 ? -vy : vy;
-    o->right = dx > 0;
+    en2_aim(x - px(o->x), y - px(o->y), sp, &o->vx, &o->vy);
+    o->right = x >= px(o->x);
 }
 
 /* Is the player touching the box (|dx| < rx, |dy| < ry, MM2 contact ranges)? */
@@ -224,6 +222,7 @@ static void ai_kaminari_cloud(Obj *o)
         int s = o->aux & 15, dx = dir[s][0], dy = dir[s][1];
         o->vx = dx < 0 ? -mag[-dx] : mag[dx];
         o->vy = dy < 0 ? -mag[-dy] : mag[dy];
+        o->right = s >= 4 && s < 12;                          /* circular_flags_table */
         o->aux = (s + 1) & 15; o->timer = 42;
     }
     o->timer--;
@@ -450,8 +449,7 @@ static void ai_scworm(Obj *o)
     case 1:
         en_cycle(o, 6, 9, o->aux);
         en_gravity(o);
-        if (o->vy <= 0) en_move_free(o);
-        else if (en_move_terrain(o, 6, 8)) { o->vx = 0; o->phase = 2; o->timer = 0x5D; }
+        if (en_move_terrain(o, 6, 8)) { o->vx = 0; o->phase = 2; o->timer = 0x5D; }   /* (a ceiling stops it: Wily 1's tower, issue 140) */
         break;
     case 2:
         en_cycle(o, 6, 9, o->aux);

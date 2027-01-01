@@ -265,11 +265,11 @@ static void ai_shotman(Obj *o)
  * draws MM2's 16x32 sprite and, once its cells are open, dies like MM2's
  * (explosion, item drop); a wall already broken never reappears (MM2 keeps its
  * hp in ent_child_hp until the stage is entered again; MM6's $0340 bits too).
- * Class 0: no contact, shots pass. phase 1 = seen standing. */
+ * Shots bounce off it (MM2: 0 in every weapon's table but the bomb's), no contact. phase 1 = seen standing. */
 static void ai_crash_wall(Obj *o)
 {
     W(O_INBOX + o->slot, 0);
-    o->cls = 0; o->hitbox = 0x02;                              /* 8x16 half-size = 16x32 */
+    o->cls = CLS_DEFLECT; o->hitbox = 0x02;                    /* 8x16 half-size = 16x32 */
     o->vx = o->vy = 0;
     int tall = o->kd->type == 0x2D, top = px(o->y) & (tall ? 0xC0 : 0xE0);
     if (!mm6_crossover_crash_wall_closed(o->stage, px(o->x), top, top + (tall ? 64 : 32))) {

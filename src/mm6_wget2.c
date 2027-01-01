@@ -15,7 +15,7 @@
  * 14 letters is split Quick-style ("QUICK" / "-BOOMERANG"); a line of 13-14 letters starts one record cell earlier
  * or takes a 15th cell. The marker is MM2's letter for MM2's eight, -n- for ITEM-n, else the name's initial. The
  * colours are the weapon's light / dark; Proto Man's (light $10, dark $16) stand for the default ones until the
- * flip ends. A second thing won: typed on row 14 as one more record when both names take one line, else a second
+ * flip ends. A second thing won: "AND <it>" typed on row 14 as one more record when both names take one line, else a second
  * page as MM2's item path ends (weapon_get_clear_nt, the marker, GET EQUIPPED / WITH / its name, 125 frames of the
  * flip between its colours and the weapon's, ending on its), without Dr. Light's message. No menu: the picture is
  * held HOLD frames and the look is over; MM6's demo then plays over the backdrop (the BG half, the screen, the BG
@@ -233,7 +233,7 @@ static void step(void)
     char l[2][16], x[2][16];
     const char *xs = xname();
     const int nl = split(wname(), l), nx = xs ? split(xs, x) : 0;
-    const int inline_extra = nx == 1 && nl == 1;
+    const int inline_extra = nx == 1 && nl == 1 && strlen(x[0]) + 4 <= 14;
     uint8_t a, b;
     switch (S.pc) {
     case 0:
@@ -258,7 +258,13 @@ static void step(void)
         rec_rom(REC_WITH); TYPE();
         rec_line(ROW_NAME, l[0], s_w.ja); TYPE();
         if (nl > 1) { rec_line(ROW_NAME2, l[1], s_w.ja ? "" : NULL); TYPE(); }
-        if (inline_extra) { rec_line(ROW_NAME2, x[0], s_w.extra_ja); TYPE(); }   /* the second thing, one more line */
+        if (inline_extra) {                                        /* the second thing, one more line: "AND ITEM-1" (issue 140) */
+            static char and_ja[64];
+            char and_[20];
+            snprintf(and_, sizeof and_, "AND %.14s", x[0]);
+            snprintf(and_ja, sizeof and_ja, "%s %s", mm6_tr("AND"), s_w.extra_ja ? s_w.extra_ja : "");
+            rec_line(ROW_NAME2, and_, s_w.extra_ja ? and_ja : NULL); TYPE();
+        }
         for (S.gc = FLIP; S.gc; --S.gc) {                          /* weapon_get_name_blink */
             if (S.gc & 1) colours(s_w.light, s_w.dark); else { normal(&a, &b); colours(a, b); }
             YIELD();

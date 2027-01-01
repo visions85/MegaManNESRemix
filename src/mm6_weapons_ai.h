@@ -182,6 +182,8 @@ int wpn_spawn(int k, int kind, int x, int y, int right, uint8_t shot, int hitbox
 int wpn_count(int k, int kind);               /* live shots of that kind (-1 = any) */
 int wpn_hitbox(int w, int h);                 /* MM6 hitbox id nearest w x h px */
 void wpn_set_speed(int slot, int vx, int vy); /* for a shot just spawned */
+/* what MM2's object in slot t does to this shot of an MM2 weapon: 1 wards it off (a shield, or 0 in MM2's table), 0 takes it, -1 not MM2's */
+int wpn_mm2_wards(int t, int shot_x, uint8_t shot);
 int wpn_solid(int x, int y);                  /* MM6 terrain at world px */
 int wpn_spike(int x, int y);
 void wpn_set_frozen(int on);

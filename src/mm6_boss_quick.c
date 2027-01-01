@@ -20,16 +20,6 @@ enum { JUMP = 0, AIR = 1, RUN = 2, STUN = 3, RECOVER = 4 };
 
 static int solid(const Obj *o, int x, int y) { return en_solid(en_tile(o->stage, x, y)); }
 
-/* calc_velocity_toward_player $A38C / calc_entity_velocity: sp on the major axis (ties: y) */
-static void aim(int dx, int dy, int sp, int *vx, int *vy)
-{
-    int ax = abs(dx), ay = abs(dy);
-    int mx = ay < ax ? sp : (ay ? sp * ax / ay : 0);
-    int my = ay < ax ? sp * ay / ax : sp;
-    *vx = dx >= 0 ? mx : -mx;
-    *vy = dy >= 0 ? my : -my;
-}
-
 /* boss_wall_collision_check ($A2D4) with x 8 / y 12: wall on the facing side
  * snaps x; then the floor (falling) or ceiling (rising) snaps y and sets the
  * y speed to 0.25 px/f down. 1 = landed. */
@@ -65,11 +55,13 @@ static void physics(Obj *o)
 }
 
 /* MM2 stuns him with every hit that is deflected (0 damage): with MM6's
- * weapons that is weapon 9 (en_boss_hits gives it no damage here) */
+ * weapons that is weapon 9 (en_boss_hits gives it no damage here), and with its own
+ * those that bounce off him ($F0 from mm6_weapons.c mm2_meets; issue 140) */
 static int deflected(const Obj *o)
 {
     uint8_t v = R(O_INBOX + o->slot);
-    return !R(0x0640) && v && (v >> 4) == 9;
+    if (v == 0xF0) W(O_INBOX + o->slot, 0);
+    return !R(0x0640) && ((v >> 4) == 9 || v == 0xF0);
 }
 
 static void throw_boomerangs(Obj *o)
@@ -79,7 +71,7 @@ static void throw_boomerangs(Obj *o)
         int s = en_spawn(o->stage, BOOM, px(o->x), px(o->y), o->right);
         if (s < 0) break;
         int vx, vy;
-        aim(x - px(o->x), y - 24 + 24 * i - px(o->y), 0x400, &vx, &vy);
+        en2_aim(x - px(o->x), y - 24 + 24 * i - px(o->y), 0x400, &vx, &vy);
         en_set_speed(s, vx, vy);
         W(O_TIMER + s, 0x25);
     }
@@ -162,7 +154,7 @@ static void ai_boom(Obj *o)
     else if (o->phase == 1 && --o->timer <= 0) {
         o->phase = 2;
         int x, y; en_player_pos(&x, &y);
-        aim(x - px(o->x), y - px(o->y), 0x400, &o->vx, &o->vy);
+        en2_aim(x - px(o->x), y - px(o->y), 0x400, &o->vx, &o->vy);
     }
     o->x += o->vx; o->y += o->vy;
     int sx = px(o->x) - CAM_X;

@@ -27,6 +27,7 @@
  * MM2 entering the room 0-3 frames apart). */
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
+#include "mm6_coop.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "mm6_keep.h"
@@ -36,7 +37,7 @@
 
 enum { PAGE = 0x12, ART_ROW = 10 };
 /* en_stage_ram() bytes (Wily 1) */
-enum { SR_FIGHT, SR_BG, SR_MOVE, SR_FALL, SR_FALLRND, SR_CTRL_DONE, SR_APPEAR, SR_DX, SR_DY, SR_RAN };
+enum { SR_FIGHT, SR_BG, SR_MOVE, SR_FALL, SR_FALLRND, SR_CTRL_DONE, SR_APPEAR, SR_DX, SR_DY, SR_RAN, SR_RODE, SR_AIR, SR_AIRV };
 enum { BLOCK = 0x63, CTRL = 0x64, PART_A = 0x65, PART_B = 0x66, APPEAR = 0x67, BREATH = 0x68 };
 static uint8_t *sr(void) { return en_stage_ram(); }
 static int s_ran;                      /* the dragon's AI ran this frame (not state: frame-local) */
@@ -111,9 +112,22 @@ static void ai_block(Obj *o)
         en_gravity(o);
         en_move_free(o);
     }
-    o->hitbox = (uint8_t)en_hitbox(32, 16);
+    o->hitbox = (uint8_t)en_hitbox(16, 16);                   /* he stands while his middle is nearer than 16 px (MM2's $10; his own 8 are in it; issue 140) */
     en_oneway(o);
     en_carry(o, ride, x0, y0);
+    if (ride && o->x != x0) { const int b = 1 << mm6_coop_seat(); sr()[SR_RODE] |= b; sr()[SR_AIR] |= b; sr()[SR_AIRV] = (uint8_t)((o->x - x0) >> 8); }
+}
+/* A jump off a block keeps the block's way until he lands (MM2's conveyor_type, 0E:player_handle_conveyor; issue 140: he stood still against
+ * the blocks while he jumped). After the objects of the frame */
+static void air_carry(int k)
+{
+    MM6_EACH_PLAYER {
+        const int b = 1 << mm6_coop_seat();
+        if (!(sr()[SR_AIR] & b) || (sr()[SR_RODE] & b)) continue;
+        if (R(0x94) != 7) { sr()[SR_AIR] &= (uint8_t)~b; continue; }
+        en_push_player(k, (int8_t)sr()[SR_AIRV] * 0x100);
+    }
+    sr()[SR_RODE] = 0;
 }
 
 /* ---- the dragon (slot 8) ---- */
@@ -147,6 +161,7 @@ static void upload_chr(void)
 void b2w_dragon_frame(int k)
 {
     lag_end();
+    if (sr()[SR_AIR]) air_carry(k);
     if (!s_ran) return;
     s_ran = 0;
     if (!sr()[SR_BG]) return;
@@ -374,7 +389,7 @@ static int on_sprites(uint16_t addr)
 {
     int full = addr == 0xE283;                                /* MM6's objects filled the OAM (E283 then INCs $8C) */
     if (cyc_mod_isolated() || R(0x51) != 0 || mm6_crossover_current() != MM6X_WILY2_FIRST) return 0;
-    if (!s_br.on || sr()[SR_FIGHT] != 1 || !pool_count()) return 0;
+    if (!s_br.on || sr()[SR_FIGHT] != 1 || !pool_count() || !R(0xFB)) return 0;   /* ($FB 0: the pause menu is up; the fire was on it, issue 140) */
     unsigned p = b2w_rd(15, 0xF980u + BREATH) | b2w_rd(15, 0xFA80u + BREATH) << 8;
     if (p < 0xC000) return 0;
     int n0 = full ? 256 : R(0x8C), hud = R(0x06F1) & 0xFC, odd = R(0xF3) & 1, end = n0, limit = 256;
@@ -522,7 +537,7 @@ static void ai_dragon(Obj *o)
     case P_DEATH:                                             /* dragon_phase7_ai: 13 fades, one per 16 frames */
         sr()[SR_FIGHT] = 2;
         o->cls = 0;
-        if (o->timer <= 0) { W(0x0642, 0); b2w_end_fight(o); return; }   /* (the frame after the last fade) */
+        if (o->timer <= 0) { W(0x0360, 0x0F); W(0x0370, 0x0F); W(0x46, 1); W(0x0642, 0); b2w_end_fight(o); return; }   /* (the frame after the last fade) */
         o->flash = (R(0xF3) & 4) != 0;
         if (!(R(0xF3) & 0x0F)) {
             for (int i = 0; i < 16; ++i) { int v = R(0x0360 + i) - 0x10; W(0x0360 + i, v < 0 ? 0x0F : v); }
@@ -530,6 +545,7 @@ static void ai_dragon(Obj *o)
             W(0x46, 1);
             --o->timer;
         }
+        b2w_defeat_frame();                                   /* (after the fade: it is not part of it) */
         break;
     }
     /* the art follows the boss: canvas row ART_ROW at screen y 8 * row + (y - $6B) */
@@ -552,7 +568,8 @@ static void ai_part(Obj *o)
     int ox = o->kd->type == PART_A ? -0x30 : -0x38, oy = o->kd->type == PART_A ? 0x1C : 0x54;
     o->x = (int32_t)(bx + ox) << 8; o->y = (int32_t)(by + oy) << 8;
     o->right = 0;
-    en_hold(o, 0);
+    /* the wings flap all the time, the tail follows the way he flies (dragon_body_facing_setup; issue 140) */
+    if (o->kd->type == PART_A) en_loop_all(o); else en_hold(o, (int8_t)R(O_VX + d) >= 0 && (R(O_VX + d) | R(O_VXSUB + d)));
     en_shield(o);
     en_take_hits(o);
 }

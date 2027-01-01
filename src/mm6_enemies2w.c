@@ -28,7 +28,9 @@ static void ai_fish(Obj *o)
         o->vy = -0x200; o->phase = F_JUMP; o->aux = 0;
     }
     o->hidden = 0;
-    o->cls = (uint8_t)(0x10 | 10);
+    int hurts = 0;                                            /* a shot on its way that does; all others bounce off (issue 140) */
+    for (int s = 1; s < 8; ++s) hurts |= R(O_TYPE + s) && R(O_CLASS + s) >> 4 == 0xE && mm6_weapons_mm2_damage(FISH, -1, R(O_CLASS + s)) > 0;
+    o->cls = (uint8_t)((hurts ? 0x10 : 0x60) | 10);
     if (o->aux) en_gravity(o);                                /* gravity from the top of the jump */
     else if (px(o->y) < 0x80) { o->vy = 1; o->aux = 1; }
     en_move_free(o);

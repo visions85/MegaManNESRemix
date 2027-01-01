@@ -21,22 +21,21 @@
 #include <string.h>
 
 enum { PAGE = 0x11, PICO = 0x6A };
-enum { SR_FIGHT, SR_ERASED_LO, SR_ERASED_HI, SR_BLANK, SR_BLANK_PAL };
+enum { SR_FIGHT, SR_ERASED_LO, SR_ERASED_HI };
 static uint8_t *sr(void) { return en_stage_ram(); }
 
 /* ---- the controller (slot 8) ---- */
 enum { P_WAIT, P_FILL, P_SPAWN, P_LAST, P_DEATH };
-static uint8_t blank_tile(void)
-{
-    size_t len = 0;
-    const uint8_t *ci = cyc_ppu_ciram(&len);
-    size_t nt = (size_t)(R(0xFA) & 1) * 0x400u;
-    return ci && len >= 0x800 ? ci[nt + 14 * 32 + 16] : 0;   /* the room's middle: empty */
-}
+/* The hole a half leaves in the wall: MM2's fill mode (0F:attr_update_fill_mode) writes $E4-$E7 there, a dark circuit, in the wall's own colours (it was
+ * black, issue 140) */
 static void erase(int x, int y)
 {
-    uint8_t t = sr()[SR_BLANK], tiles[4] = {t, t, t, t};
-    en_put_cell(b2w_cam_x() + (x & 0xF0), y, tiles, sr()[SR_BLANK_PAL]);
+    static const uint8_t tiles[4] = {0xE4, 0xE6, 0xE5, 0xE7};
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    const size_t a = (size_t)(R(0xFA) & 1) * 0x400u + 0x3C0u + (size_t)(y >> 5) * 8u + (size_t)(x >> 5);
+    const int pal = ci && len >= 0x800 ? ci[a] >> (((y & 16) ? 4 : 0) | ((x & 16) ? 2 : 0)) & 3 : 0;
+    en_put_cell(b2w_cam_x() + (x & 0xF0), y, tiles, pal);
 }
 static void reerase(void)                                    /* the erased cells stay erased */
 {
@@ -71,7 +70,7 @@ static void ai_pico(Obj *o)
     case P_WAIT:
         if (!b2w_locked(PAGE)) return;
         memset(sr(), 0, EN_STAGE_RAM);
-        sr()[SR_FIGHT] = 1; sr()[SR_BLANK] = blank_tile();
+        sr()[SR_FIGHT] = 1;
         o->slot = b2w_to_slot8(o->slot);                      /* (the framework stores o into o->slot) */
         b2w_start_bar(o);
         SOUND(0x0C);                                          /* MM2 $0B */
@@ -92,12 +91,11 @@ static void ai_pico(Obj *o)
             }
         }
         o->hp = (int8_t)R(O_HP + o->slot);                    /* (the robots take from it) */
-        if (o->hp < 0) { o->phase = P_DEATH; o->timer = 187; sr()[SR_FIGHT] = 2; }
+        if (o->hp < 0) { o->phase = P_DEATH; o->timer = 187; sr()[SR_FIGHT] = 2; mm6_music_mm2(0xFF); }   /* picopico_phase3_ai */
         break;
     case P_DEATH:
         reerase();
-        if (!(R(0xF3) & 7)) { W(0x0360, 0x30); mm6_music_mm2(0x2B); } else W(0x0360, 0x0F);
-        W(0x46, 1);
+        b2w_defeat_frame();
         if (--o->timer <= 0) { W(0x0360, 0x0F); W(0x0642, 0); b2w_end_fight(o); }
         break;
     }
