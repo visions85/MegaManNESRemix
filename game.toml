@@ -161,6 +161,13 @@ addr = 0xE40E
 length = 8
 crc32 = 0x9F3F81CB
 
+# the weapon's name has left the sprites: its tiles are the weapon's again (mm6_wname.c)
+[[mod_function_hook]]
+id = "mm6.wname.sent"
+addr = 0xC02E
+length = 8
+crc32 = 0x7B8E9CD9
+
 [[mod_function_hook]]
 id = "mm6.view.dma"
 addr = 0xC02E

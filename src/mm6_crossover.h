@@ -495,6 +495,7 @@ int mm6_crossover_mm2_tile(int stage, int x, int y);
  * blank (MM6's $0340 bit: kept until the stage is entered again). */
 int mm6_crossover_switch_at(int k, int x, int y, int group);
 int mm6_crossover_boss_corridor(int k);   /* [HUB] the page before stage k's boss room */
+void mm6_crossover_own_sets(int stage, int page);   /* MM6's own stage 0-7 is to start at `page`: the tiles and colours that part has */
 int mm6_crossover_switch_id(int k, int page, int x16, int y16);   /* [HUB] a switch cell's $0340 id, or -1 */
 void mm6_crossover_hub_hide(int mask);   /* [MM9] the rematch room: guest g's cubicle drawn empty (bit g) or as it is */
 void mm6_crossover_switch_set(int k, int x, int y, int group, int on);   /* [MM10] the cell's bit alone */

@@ -514,6 +514,7 @@ AiFn mm6_boss1_bomb(uint8_t type);
 AiFn mm6_boss1_fire(uint8_t type);
 AiFn mm6_boss1_elec(uint8_t type);
 AiFn mm6_boss1_guts(uint8_t type);
+void mm6_tick2_air(void);                     /* Air Man: the Tikis' colours in a wide picture (mm6_enemies_air.c) */
 void mm6_tick1_cut(void);
 void mm6_tick1_ice(void);
 void mm6_tick1_bomb(void);

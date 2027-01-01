@@ -53,6 +53,9 @@ void mm6_enemies_choose(int k);       /* [F] stage entry: switch the shared $C0-
 /* Placement i of crossover stage `stage` (the game's own list, every type):
  * screen, x, y, MM2/MM3 type; 0 past the end. */
 int mm6_enemies_placement(int stage, int i, uint8_t *screen, uint8_t *x, uint8_t *y, uint8_t *type);
+/* [WIDE] Air Man's stage, Air Tiki i: its middle and BG palette; 0 in the console's picture (the palette is its own), outside it 1 not
+ * faded in yet, 2 faded in; -1: there are no more (mm6_enemies_air.c) */
+int mm6_enemies_tiki(int i, int *x, int *pal);
 /* [WIDE] a list entry's type on a page: -1 not a crossover kind, 1 may come into play at a wide picture's sides, 0 not */
 int mm6_enemies_side(int type, int page);
 void mm6_enemies_pierce(int slot);            /* the shot it gets now goes through a shield it holds: the Laser Trident (mm6_enemies_ai.h en_pierce) */

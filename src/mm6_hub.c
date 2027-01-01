@@ -451,7 +451,7 @@ int mm6_hub_result(void)
             if (!mm6_crossover_choose(k)) { to_hall(s); return 1; }
             W_(0x51, 0); W_(0x0684, mm6_crossover_boss_corridor(k));
         }
-        else { mm6_crossover_choose(-1); W_(0x51, rm - 38); W_(0x0684, k_mm6_corr[rm - 38]); }
+        else { mm6_crossover_choose(-1); W_(0x51, rm - 38); W_(0x0684, k_mm6_corr[rm - 38]); mm6_crossover_own_sets(rm - 38, k_mm6_corr[rm - 38]); }
         refill();
         S.rm = (uint8_t)rm; S.back = (uint8_t)s; S.land = 0;
         W_(0xF0, 2);

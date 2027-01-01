@@ -16,6 +16,7 @@
 #include "cyc_ring.h"
 #include "cyc_core.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 static FILE *s_audit;
@@ -112,33 +113,56 @@ int mm6_world_tile(int x,int y,Mm6WorldTile *out){return stage_tile(x,y,out,32);
 static uint32_t s_picture=1;
 static int s_mm7=-1;                                            /* the stage, one of MM7's; -1: another */
 static int s_mm5=-1;                                            /* the same for MM5's */
+static int s_mm9=-1;                                            /* the same for MM9's, MM10's and MM7's */
 /* [MM7] the pages beside the camera's (two to a side) in their own colours, while its own are as they should be (not in a fade) */
 static uint32_t s_beside[5][16];static int s_beside_at=-9;
 static int s_lit=-1;                                            /* [MM10] the stage, while blocks in it blink white (mm6_en9x_lit); -1: none do */
 /* MM5: a room that changes its colours on the way (Napalm Man's cave: the ground on its first screen went dark with the last one's, issue 85) */
 static uint32_t faded5(uint8_t c,int fade){const int d=c-fade;return cyc_render_color_value(d<0?15:d&63);}
+/* how much darker than room (its colours; still: its rows that stand still, any: those the console may be about to change) the picture is
+ * now, in a fade: 0 to $40; more: other colours are up, the menu's */
+static int as_dark(const uint8_t *room,int rows,int fade){
+    for(int i=0;i<16;i++)if(i&3 && rows>>(i>>2)&1 && cyc_render_color(i)!=faded5(room[i],fade))return 0;
+    return 1;
+}
+static int fade5(const uint8_t *room,int still,int any){
+    int fade=0,rows=still&~any;
+    while(fade<=0x40 && !as_dark(room,rows,fade))fade+=16;      /* as dark as the rows that never change are now, in a fade */
+    if(!rows){                                                  /* (every row changes: as dark as they are now) */
+        rows=still;for(fade=0;fade<0x40 && !as_dark(room,rows,fade);)fade+=16;
+        if(fade==0x40 && !as_dark(room,rows,fade))fade=0;
+    }
+    while(fade && fade<0x40 && as_dark(room,rows,fade+16))fade+=16;   /* (all of it black: to the end, for what is brighter beside it) */
+    return fade;
+}
 static void beside5(int k,int cam){
-    uint8_t c[5][16];int rows[5],any=0,fade=0;
+    uint8_t c[5][16];int rows[5],any=0,fade;
     const int still=mm6x5_colours(k,cam,0,c[2]);if(still<0)return;
     for(int p=0;p<5;p++)if(p!=2){rows[p]=mm6x5_colours(k,cam-2+p,p-2,c[p]);if(rows[p]>0)any|=rows[p];}
     if(!any)return;
     rows[2]=any;                                                /* (the console's own colours come a frame after the camera) */
-    for(;fade<=0x40;fade+=16){                                  /* as dark as the rows that never change are now, in a fade */
-        int same=1;for(int i=0;i<16;i++)same&=!(i&3) || !(still>>(i>>2)&~any>>(i>>2)&1) || cyc_render_color(i)==faded5(c[2][i],fade);
-        if(same)break;
-    }
-    if(!(still&~any))for(fade=0;fade<=0x40;fade+=16){           /* (every row changes: as dark as they are now) */
-        int same=1;for(int i=0;i<16;i++)same&=!(i&3) || !(still>>(i>>2)&1) || cyc_render_color(i)==faded5(c[2][i],fade);
-        if(same)break;
-        if(fade==0x40){fade=0;break;}
-    }
+    fade=fade5(c[2],still,any);
     if(fade>0x40)return;                                        /* the menu's */
     for(int p=0;p<5;p++)for(int i=0;i<16;i++)s_beside[p][i]=i&3 && rows[p]>0 && rows[p]>>(i>>2)&1?faded5(c[p][i],fade):cyc_render_color(i);
     s_beside_at=cam-2;
 }
+/* MM2's Air Tikis outside the console's picture, each as it is itself: not faded in yet, or in its colours (mm6_enemies_air.c; issue 134) */
+static struct { int x,pal; uint32_t c[4]; } s_tiki[8];static int s_tikis;
+static void tikis(int k){
+    static const uint8_t lit[4]={0x21,0x30,0x15,0x0F};int fade=0,x,pal,is;s_tikis=0;
+    if(mm6x_mm2_stage(k)!=1)return;
+    while(fade<=0x40 && cyc_render_color(0)!=faded5(0x21,fade))fade+=16;   /* as dark as the sky is now, in a fade */
+    if(fade>0x40)return;                                        /* the menu's */
+    for(int i=0;s_tikis<8 && (is=mm6_enemies_tiki(i,&x,&pal))>=0;i++)if(is){
+        s_tiki[s_tikis].x=x;s_tiki[s_tikis].pal=pal;
+        for(int e=0;e<4;e++)s_tiki[s_tikis].c[e]=is==2?faded5(lit[e],fade):cyc_render_color(0);
+        s_tikis++;
+    }
+}
 static void picture_new(void){
     if(!++s_picture)s_picture=1;
-    const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);s_mm7=mm6x_is_mm7(k)?k:-1;s_mm5=mm6x_is_game(k,5) && mm6x5_tiles_now(k)?k:-1;s_beside_at=-9;
+    const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);
+    tikis(k);s_mm7=mm6x_is_mm7(k)?k:-1;s_mm9=mm6x_x9_stage(k)>=0?k:-1;s_mm5=mm6x_is_game(k,5) && mm6x5_tiles_now(k)?k:-1;s_beside_at=-9;
     s_lit=mm6x_is_mm10(k) && mm6_en9x_lit(k,-1,0,0,NULL,NULL)?k:-1;
     if(mm6x_is_game(k,5)){beside5(k,cam);return;}
     uint8_t c[16];const int own=s_mm7<0?-1:mm6x7_colours(k,cam,c);if(own<0)return;
@@ -151,6 +175,7 @@ static void picture_new(void){
 }
 /* entry of the BG's colours at stage x wx, outside the console's picture */
 static uint32_t side_color(int wx,int entry){
+    for(int i=0;i<s_tikis;i++)if(entry>>2==s_tiki[i].pal && entry&3 && wx>=s_tiki[i].x-48 && wx<s_tiki[i].x+48)return s_tiki[i].c[entry&3];
     const int p=(wx>>8)-s_beside_at;
     return s_beside_at>-9 && p>=0 && p<5?s_beside[p][entry]:cyc_render_color(entry);
 }
@@ -316,6 +341,15 @@ static int arena(int lo){
     if(on<2)door_rows(lo-16,&n);
     return on==2 || (n>1 && n<6);
 }
+/* A Robot Master's landing shakes the whole picture (Guts Man): how far up it stands now, for what is beside the room to shake with it.
+ * (Not in the castles: there a scroll in a fight moves a boss drawn in the background.) */
+static int jolt(void){
+    const int k=stage_key(),d=cyc_render_line_scroll_y(0);
+    if(!((k>=-8 && k<38) || (k>=76 && k<84) || (k>=131 && k<139) || (k>=189 && k<197)) || d<1 || d>8)return 0;
+    for(int y=8;y<240;y+=8)if(cyc_render_line_scroll_y(y)!=y+d)return 0;
+    return d;
+}
+
 /* The picture's left edge for a camera at rest in a room: the camera in the middle, but no further than the room, or the row of
  * joined rooms, goes. A row narrower than the picture is in the middle, and so is a boss room, wherever its row ends. */
 static int view(int width,int camera,int lo,int hi){
@@ -360,9 +394,134 @@ static int boss_tiles(int left,int right,int lo,int hi){
     /* (few of them, in the stage's colours: tiles that move, as water) */
     return other*8>cells || (other*16>cells && recolored>=4);
 }
-/* A boss room is in the middle of the picture, and the stage has nothing behind its far wall: the picture is black there. */
+/* A boss room is in the middle of the picture, and the stage has nothing behind its far wall: the picture is black there. (Enker's is no
+ * arena, he comes in through a hatch in its ceiling: it is one by its lines in mm6_beyond.inc.) */
+static int beyond(int far_r);
 static int ends(int far_r){
-    int first,last,on;return room_of((far_r>>8)-1,&first,&last,&on) && arena(first*256);
+    int first,last,on;return room_of((far_r>>8)-1,&first,&last,&on) && (arena(first*256) || beyond(far_r));
+}
+/* A boss's room with something right of its wall all the same (user, 2026-12-31; it was black): blocks of its own stage, put together for
+ * that room in mm6_beyond.inc. Only to look at, and dim in the fight (shade). A line fills columns c0-c1 (from the wall) and rows r0-r1 with
+ * the w x h blocks at column sc, row sr of page sp, over and over (the first column is the ph-th of them); later lines lie over earlier
+ * ones. Blocks are 16 px. sp EMPTY: the backdrop, DARK: black.
+ * A line with c0 -1 is about colours, where the boss's room has others than that part of the stage (Skull Man's sky is blue outside):
+ * {k, page, -1, sp, row, c1, c2, c3, i, n, t, 0}: row `row` of the background's colours is c1-c3 (the console's numbers) on page sp, for
+ * n > 0 only as the i-th of n steps of t frames. With sp -1: {k, page, -1, -1, entry, c, ...}: the room's own colour `entry` is c and never
+ * moves; how much darker it is tells how far a fade is.
+ * And with c1 -2 about tiles, which MM6 changes along its own stages: {k, page, -1, -2, sp, s1, s2, s3, a1, a2, a3, t}: page sp has the
+ * stage's first tiles with MM6's tile sets s1, s2 and s3 (0: none) loaded over them, whatever the boss's room has; for t > 0 then a1, a2
+ * and a3 in turn, t frames each (the top of Centaur Man's sea).
+ * And with c1 -3, for MM5, MM7, MM9 and MM10, whose pages have their own colours: {k, page, -1, -3, sp, 0, ...}: page sp has the boss's room's instead,
+ * whatever they are now (Cloud Man's evening sky goes dark with his storm). */
+enum { EMPTY=255,DARK=254,BEYOND=32 };
+typedef struct { int k,page,c0,c1,r0,r1,sp,sc,sr,w,h,ph; } Beyond;
+static const Beyond k_beyond[]={
+#include "mm6_beyond.inc"
+};
+static struct { uint8_t page,cell; } s_beyond[15][BEYOND];static int s_beyond_of=-1;
+static Beyond s_own[24];static int s_owns;                       /* the room's lines about colours */
+static struct { int page,t;uint8_t tiles[3][0x1000]; } s_art[6];static int s_arts;   /* pages with their own tiles */
+static void art_set(uint8_t *to,int set){                       /* 37:8000 + 4 n: [how many, 0: all][to][from][the 4 KB] */
+    const int at=0x8000+set*4,n=prg(0x37,at),d=prg(0x37,at+1),from=prg(0x37,at+2),kb=prg(0x37,at+3);
+    for(int i=0;i<(n?n:256)*16;i++){const int a=kb*0x1000+from*16+i;to[(d*16+i)&0xFFF]=(uint8_t)prg((unsigned)a>>13,0x8000|(a&0x1FFF));}
+}
+static void art_line(const Beyond *b){
+    if(s_arts==(int)(sizeof s_art/sizeof *s_art) || stage_key()>=0)return;
+    const int more[3]={b->r1,b->sp,b->sc},moves[3]={b->sr,b->w,b->h};
+    s_art[s_arts].page=b->r0;s_art[s_arts].t=b->ph;
+    for(int m=0;m<(b->ph?3:1);m++){
+        uint8_t *to=s_art[s_arts].tiles[m];art_set(to,prg(0x3E,0xDF81+R(0x51)));   /* (the stage's first: 3E:DBD7) */
+        for(int i=0;i<3;i++)if(more[i])art_set(to,more[i]);
+        if(b->ph)art_set(to,moves[m]);
+    }
+    s_arts++;
+}
+static const uint8_t *art(int page){                            /* page `page`'s own tiles now, or NULL */
+    for(int i=0;i<s_arts;i++)if(s_art[i].page==page)return s_art[i].tiles[s_art[i].t?cyc_ring_frame/s_art[i].t%3:0];
+    return NULL;
+}
+static void beyond_line(const Beyond *b){
+    if(b->c0<0 && b->c1==-2){art_line(b);return;}
+    if(b->c0<0){if(s_owns<(int)(sizeof s_own/sizeof *s_own))s_own[s_owns++]=*b;return;}
+    for(int r=b->r0;r<=b->r1 && r<15;r++)for(int c=b->c0;c<=b->c1 && c<BEYOND;c++){
+        s_beyond[r][c].page=(uint8_t)b->sp;s_beyond[r][c].cell=(uint8_t)((b->sr+(r-b->r0)%(b->h?b->h:1))*16+b->sc+(c-b->c0+b->ph)%(b->w?b->w:1));
+    }
+}
+static int beyond(int far_r){                                   /* 1: the room has one, in s_beyond */
+    const int k=stage_key(),page=(far_r>>8)-1,of=(k+32)*64+page;static int has;
+    static const char *qa=NULL;static int asked;if(!asked){asked=1;qa=getenv("MM6_BEYOND");}   /* QA: a file with lines to try, in place of the table */
+    if(of==s_beyond_of)return has;
+    s_beyond_of=of;has=s_owns=s_arts=0;memset(s_beyond,DARK,sizeof s_beyond);
+    for(unsigned i=0;i<sizeof k_beyond/sizeof *k_beyond;i++)if(k_beyond[i].k==k && k_beyond[i].page==page && !qa){beyond_line(k_beyond+i);has=1;}
+    FILE *f=qa?fopen(qa,"r"):NULL;char line[256];
+    while(f && fgets(line,sizeof line,f)){
+        Beyond b;if(sscanf(line," { %i , %i , %i , %i , %i , %i , %i , %i , %i , %i , %i , %i",&b.k,&b.page,&b.c0,&b.c1,&b.r0,&b.r1,&b.sp,&b.sc,&b.sr,&b.w,&b.h,&b.ph)==12 && b.k==k && b.page==page){beyond_line(&b);has=1;}
+    }
+    if(f)fclose(f);
+    static int told=-1;if(qa && has && of!=told)fprintf(stderr,"[beyond] stage %d page %d: %s\n",k,page,has?"drawn":"black");
+    if(has)told=of;
+    return has;
+}
+/* The colours of a page that is not beside the camera's: in MM5, MM7, MM9 and MM10 each part of a stage has its own (Napalm Man's jungle is green under an
+ * orange dusk, his bunker's colours made it pink), and its water moves. As dark as the room is now. */
+static uint32_t page_color(int page,int entry){
+    static uint32_t of[PAGES][16],at[PAGES];
+    if((s_mm5<0 && s_mm9<0 && !s_owns) || !(entry&3) || page<0 || page>=PAGES)return cyc_render_color(entry);
+    if(at[page]!=s_picture){
+        uint8_t room[16],c[16];int rows=0,fade=0,same=0;at[page]=s_picture;
+        for(int i=0;i<s_owns;i++)same|=s_own[i].c1==-3 && s_own[i].r0==page;
+        if(same);
+        else if(s_mm5>=0){const int still=mm6x5_colours(s_mm5,R(0x57),0,room);rows=still<0?0:mm6x5_colours(s_mm5,page,1,c);if(rows>0)fade=fade5(room,still,0);}
+        else if(s_mm9>=0){const int own=mm6x9_colours(s_mm9,R(0x57),room);rows=own<0?0:mm6x9_colours(s_mm9,page,c);if(rows>0)fade=fade5(room,own,mm6x9_moving(s_mm9,R(0x57)));}
+        else for(int i=0;i<s_owns;i++){
+            const Beyond *b=s_own+i;const int step=b->sr,steps=b->w,t=b->h;
+            if(b->c1<0)for(fade=0;fade<=0x40 && cyc_render_color(b->r0&15)!=faded5((uint8_t)b->r1,fade);)fade+=16;
+            else if(b->c1==page && (steps<1 || t<1 || (int)(cyc_ring_frame/t%steps)==step)){
+                const int r=b->r0&3;c[r*4+1]=(uint8_t)b->r1;c[r*4+2]=(uint8_t)b->sp;c[r*4+3]=(uint8_t)b->sc;rows|=1<<r;
+            }
+        }
+        for(int i=0;i<16;i++)of[page][i]=rows>0 && fade<=0x40 && rows>>(i>>2)&1?faded5(c[i],fade):cyc_render_color(i);
+    }
+    return of[page][entry];
+}
+/* (the longer stages of MM9 and MM10 have their maps in parts, and only the boss's is there: their blocks come from the stage's own data) */
+static int block_tile(int wx,int sy,Mm6WorldTile *t){
+    uint8_t q[4],pal;if(s_mm9<0 || s_mm7>=0)return picture_tile(wx,sy,t);
+    if(wx<0 || mm6x9_cell(mm6x_x9_stage(s_mm9),wx>>8,(wx>>4)&15,sy>>4,q,&pal)<0)return 0;
+    t->tile=q[((sy>>3)&1)*2+((wx>>3)&1)];t->palette=pal;return 1;
+}
+static uint32_t block_color(int wx,int line,int sy,uint8_t *solid){   /* stage x wx, height sy, as line `line` of the picture has its tiles */
+    Mm6WorldTile t;int value=0;
+    if(cyc_render_line_mask(line)&8 && block_tile(wx,sy,&t)){
+        const int bit=7-(wx&7);const uint8_t *own=art(wx>>8);if(own)own+=t.tile*16;
+        value=own?((own[sy&7]>>bit)&1)|(((own[8+(sy&7)]>>bit)&1)<<1):
+            ((tile_byte(wx,line,t.tile,sy&7)>>bit)&1)|(((tile_byte(wx,line,t.tile,8+(sy&7))>>bit)&1)<<1);
+    }
+    *solid=(uint8_t)(value!=0);return page_color(wx>>8,value?t.palette*4+value:0);
+}
+static uint32_t beyond_color(int d,int line,int sy,uint8_t *solid){   /* d: px right of the wall */
+    const int page=d>>4<BEYOND && sy<240?s_beyond[sy>>4][d>>4].page:DARK,cell=page<DARK?s_beyond[sy>>4][d>>4].cell:0;*solid=0;
+    return page==DARK?0xFF000000u:page==EMPTY?cyc_render_color(0):block_color(page*256+(cell&15)*16+(d&15),line,(cell&0xF0)+(sy&15),solid);
+}
+/* QA: MM6_STAGE_MAP=FILE, the stage's 32 pages (from MM6_STAGE_MAP_FROM on) as the boss's room has the tiles and colours, 8 to a row (PPM), once in the fight */
+static void stage_map(void){
+    static const char *to;static int asked;if(!asked){asked=1;to=getenv("MM6_STAGE_MAP");}
+    if(!to || !R(0x642))return;
+    FILE *f=fopen(to,"wb");to=NULL;if(!f)return;
+    const char *from=getenv("MM6_STAGE_MAP_FROM");const int first=from?atoi(from):0;
+    fprintf(f,"P6\n2048 960\n255\n");
+    for(int y=0;y<960;y++)for(int x=0;x<2048;x++){uint8_t solid;const uint32_t c=block_color((first+y/240*8+x/256)*256+x%256,120,y%240,&solid);fputc(c>>16&255,f);fputc(c>>8&255,f);fputc(c&255,f);}
+    fclose(f);
+}
+/* QA: MM6_COLOURS=1, the background's 16 colours (the console's numbers) each time they change, with the page and the frame */
+static void colours_log(int cam){
+    static int on=-1;static uint8_t was[17];uint8_t now[17];if(on<0)on=getenv("MM6_COLOURS")!=NULL;
+    if(!on)return;
+    now[16]=(uint8_t)(cam>>8);for(int i=0;i<16;i++)now[i]=(uint8_t)(cyc_render_palette(i)&63);
+    if(!memcmp(now,was,17))return;
+    memcpy(was,now,17);fprintf(stderr,"[colours] stage %d page %d frame %u fight %d:",stage_key(),cam>>8,cyc_ring_frame,R(0x642)!=0);
+    for(int i=0;i<16;i++)fprintf(stderr," %02X",now[i]);
+    fputc('\n',stderr);
 }
 /* A fight in any other room (one with no door, or the end of a longer one): the view glides to the middle for it, and back. */
 static int centered(int left,int width,int camera,int fight){
@@ -542,7 +701,7 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
     for(int y=0;y<240;y++){
         int cell=-1,low=0,high=0;
         const int v=cyc_render_line_scroll_y(y),k=v>=240,sy=v%240,show=cyc_render_line_mask(y)&8,old=(width-256)/2;
-        uint32_t *o=out+y*width;uint8_t *q=opaque+y*width;
+        const int open=black[k] && beyond(r[k]);uint32_t *o=out+y*width;uint8_t *q=opaque+y*width;
         if((k<<5|sy>>3)!=kept){if(off && (kept<0 || kept>>5!=k))mm6_crossover_part(page[k]);kept=k<<5|sy>>3;memset(known,0,sizeof known);}
         memcpy(row,o+old,sizeof row);memcpy(solid,q+old,sizeof solid);
         for(int x=0;x<width;x++){
@@ -553,7 +712,7 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
                 o[x]=color[value?door.palette*4+value:0];q[x]=(uint8_t)(value!=0);continue;
             }
             if(!s_turn && nx>=(off?16:0) && nx<(off?240:256) && (nx>=8 || (cyc_render_line_mask(y)&2))){o[x]=row[nx];q[x]=solid[nx];continue;}
-            if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
+            if(wx>=r[k] && black[k]){if(open)o[x]=beyond_color(wx-r[k],y,sy,q+x);else{o[x]=0xFF000000u;q[x]=0;}continue;}
             if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);
             const int at=(wx>>3)&127;
             if(show && (wx>>3)!=cell){
@@ -684,6 +843,7 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
             if(!narrow)joined(width,hi-256,hi,&first,&far_r);
         }
     }
+    stage_map();colours_log(cam);
     const int fight=R(0x642)!=0;left=pulled(centered(left,width,cam,fight && !side),width,cam,side);
     *origin=cam-left;
     if(!still)seen(camera);
@@ -691,8 +851,8 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
     const int kept=still && (far_l<lo || far_r>hi) && boss_tiles(left>far_l?left:far_l,left+width<far_r?left+width:far_r,lo,hi);
     /* Beside a room at rest the scenery stands still, whatever a boss drawn in the background does with the scroll. */
     static int was;static unsigned moved;if(camera!=was){was=camera;moved=cyc_ring_frame;}
-    const int rest=still && cyc_ring_frame-moved>2;
-    const int black=!side && ends(far_r),dim=dimmed(fight && !side);
+    const int rest=still && cyc_ring_frame-moved>2,shake=rest && fight?jolt():0;
+    const int black=!side && ends(far_r),open=black && beyond(far_r),dim=dimmed(fight && !side);
     /* (a fight at the end of a longer room, MM2's dragon: what is beside it was drawn with the dragon's tiles, and goes dark too) */
     const int reach=!narrow?0:width<258?1:(width-256)/2<128?(width-256)/2:128,dim_l=narrow?lo:cam,dim_r=narrow?hi:cam+256;
     const int repeats=mm6x4_layer_repeats(),rolls=s_mm7>=0 || mm6x4_layer_rolls(),alone=mm6x4_layer_alone();
@@ -700,30 +860,31 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
     for(int y=0;y<240;y++){
         int actual=line_x(y,camera,span);
         int sy=cyc_render_line_scroll_y(y)%240;Mm6WorldTile none;line_tile(-1,0,&none);
+        const int ry=!rest?sy:y+shake<240?y+shake:239,under=rest && y+shake>=240;   /* (under: what a shake lifts into the picture) */
         const int at_x=narrow && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
         /* a line of a second background: Dive Man's sky over the moving water (its sides came from the stage's rows at that height) */
         const int sky=repeats && cyc_render_line_scroll_y(y)>=240;int cell_sky=0;
         uint32_t edge[2][16],own[16];uint8_t solid[2][16],own_solid[16];
         if(narrow){int l=y<floor?from_l:0,g=y<floor?from_r:240;
-            if(l<0 && far_l==lo && at_x==lo && beamed(y,rest?y:sy,lo,0))l=0;
-            if(g<0 && far_r==hi && at_x==lo && beamed(y,rest?y:sy,hi-16,240))g=240;
-            side_line(y,rest?y:sy,far_l,l,edge[0],solid[0]);side_line(y,rest?y:sy,far_r-16,g,edge[1],solid[1]);side_line(y,rest?y:sy,lo,l,own,own_solid);
+            if(l<0 && far_l==lo && at_x==lo && beamed(y,ry,lo,0))l=0;
+            if(g<0 && far_r==hi && at_x==lo && beamed(y,ry,hi-16,240))g=240;
+            side_line(y,ry,far_l,l,edge[0],solid[0]);side_line(y,ry,far_r-16,g,edge[1],solid[1]);side_line(y,ry,lo,l,own,own_solid);
         }
         for(int x=0;x<width;x++){
             int nx=x-*origin,at=y*width+x;
             if(nx==16 && !s_doors_n && x+224<=width){          /* (the middle of the console's picture, as it is) */
                 memcpy(out+at,native+y*256+16,224*sizeof *out);memcpy(opaque+at,native_opaque+y*256+16,224);x+=223;continue;
             }
-            if(y<alone && (nx<8 || nx>=256)){out[at]=0xFF000000u;opaque[at]=0;continue;}
+            if((y<alone && (nx<8 || nx>=256)) || (under && (nx<0 || nx>=256))){out[at]=0xFF000000u;opaque[at]=0;continue;}
             if(narrow && (nx<0 || nx>=256) && (at_x+nx<far_l || at_x+nx>=far_r)){
                 int r=at_x+nx>=far_r,i=(at_x+nx-lo)&15;out[at]=edge[r][i];opaque[at]=solid[r][i];continue;
             }
             if(rest && (nx<0 || nx>=256)){
                 const int wx=camera+nx;Mm6WorldTile t;int value=0;uint32_t color=0xFF000000u;
-                if(door_tile(wx,y,&t) || line_tile(wx,y,&t)){
-                    const int a=t.tile*16+(y&7),bit=7-(wx&7);
+                if(door_tile(wx,ry,&t) || line_tile(wx,ry,&t)){
+                    const int a=t.tile*16+(ry&7),bit=7-(wx&7);
                     if(kept)value=((s_tiles[a]>>bit)&1)|(((s_tiles[a+8]>>bit)&1)<<1);
-                    else if(cyc_render_line_mask(y)&8)value=((tile_byte(wx,y,t.tile,y&7)>>bit)&1)|(((tile_byte(wx,y,t.tile,8+(y&7))>>bit)&1)<<1);
+                    else if(cyc_render_line_mask(y)&8)value=((tile_byte(wx,y,t.tile,ry&7)>>bit)&1)|(((tile_byte(wx,y,t.tile,8+(ry&7))>>bit)&1)<<1);
                     const int entry=value?t.palette*4+value:0;color=kept?cyc_render_color_value(s_colors[entry]):side_color(wx,entry);
                 }
                 out[at]=color;opaque[at]=(uint8_t)(value!=0);continue;
@@ -770,10 +931,13 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
             }
             out[at]=color;opaque[at]=(uint8_t)(value!=0);
         }
-        for(int x=*origin+far_r-at_x;black && x<width;x++)if(x>=0){out[y*width+x]=0xFF000000u;opaque[y*width+x]=0;}
+        for(int x=*origin+far_r-at_x;black && x<width;x++)if(x>=0){
+            if(open)out[y*width+x]=beyond_color(at_x+x-*origin-far_r,y,under?240:ry,opaque+y*width+x);
+            else{out[y*width+x]=0xFF000000u;opaque[y*width+x]=0;}
+        }
         if(dim)for(int x=0;x<width;x++){
             const int wx=at_x+x-*origin;if(wx>=dim_l && wx<dim_r){x+=dim_r-wx-1;continue;}
-            out[y*width+x]=shade(out[y*width+x],wx<dim_l?dim_l-1-wx:wx-dim_r,wx<far_r?reach:0,dim);
+            out[y*width+x]=shade(out[y*width+x],wx<dim_l?dim_l-1-wx:wx-dim_r,wx<far_r || open?reach:0,dim);
         }
     }
     return 1;

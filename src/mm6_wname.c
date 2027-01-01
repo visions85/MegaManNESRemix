@@ -13,11 +13,12 @@
  * re-poked by mm6_weapons.c every frame (3F:E41C) anyway.
  *
  * Drawn at 3F:E1E1 (MM6's sprite draw, before its objects: the name wins the
- * sprite priority), re-poked every frame it shows. A frame's sprites reach
- * the screen up to two frames later (the buffer is DMA'd in a later NMI), so
- * the letters stay in $71-$78 for GAP frames after the last drawn frame
- * before the tiles go back or a new name's letters go in. State: the savestate
- * record "mm6.wname". */
+ * sprite priority), re-poked every frame it shows. The letters stay in
+ * $71-$78 as long as sprites with them are on the screen: until the NMI
+ * (3E:C02E) that sends the first list drawn without them. The tiles go back
+ * there, with that list: the shot that ended the name is in it already (an
+ * Item was drawn with the letters for some frames: issue 134). State: the
+ * savestate record "mm6.wname". */
 #include "mm6_wname.h"
 #include "mm6_proto.h"
 #include "mm6_coop.h"
@@ -36,10 +37,11 @@
 #define MAX_CHARS 8
 #define GAP 2
 
-/* name: the letters in $71-$78; timer: frames left to draw it; hold: frames
- * left to keep its letters in $71-$78 undrawn (its last sprites are still on
- * their way, and mm6_weapons.c re-pokes a crossover weapon's tiles every
- * frame); next: a name waiting for hold to end */
+/* name: the letters in $71-$78; timer: frames left to draw it; hold: its
+ * letters stay in $71-$78 undrawn (mm6_weapons.c re-pokes a crossover weapon's
+ * tiles every frame): GAP = a list with them may still go out, 1 = the list
+ * without them is made and the NMI sends it next; next: a name waiting for
+ * hold to end */
 typedef struct { char name[MAX_CHARS + 1], next[MAX_CHARS + 1]; uint8_t timer, hold; } Name;
 static Name s_name[2];                          /* (each player's in co-op; else the first) */
 #define s s_name[mm6_coop_seat()]
@@ -177,6 +179,21 @@ static void draw_name(const uint8_t tile[MAX_CHARS])
 }
 /* the sprite at OAM index i is one of this frame's letters (they are no part of the scene: mm6_crossover.c's clouds leave them) */
 int mm6_wname_letter(int i) { return i >= s_at && i < s_end; }
+/* the letters are off the screen: $71-$78 are the weapon's again, or the next name's (on_draw puts its letters in) */
+static void let_go(void)
+{
+    s.hold = 0;
+    if (!s.next[0]) { give_back(); mm6_weapons_retile(); return; }
+    memcpy(s.name, s.next, sizeof s.name); s.next[0] = 0;
+    s.timer = NAME_FRAMES;
+}
+/* 3E:C02E, the NMI has just sent the sprites (a slow frame's does not come here) */
+static int on_sent(uint16_t addr)
+{
+    (void)addr;
+    if (!cyc_mod_isolated() && s.hold == 1 && !mm6_weapons_menu_open()) let_go();
+    return 0;
+}
 static int on_draw(uint16_t addr)
 {
     (void)addr;
@@ -188,12 +205,11 @@ static int on_draw(uint16_t addr)
     if (s.hold) {
         poke_name(tile);
         if (--s.hold) return 0;
-        if (!s.next[0]) { give_back(); return 0; }
-        memcpy(s.name, s.next, sizeof s.name); s.next[0] = 0;
-        s.timer = NAME_FRAMES;
+        let_go();
+        if (!s.timer) return 0;
     }
     poke_name(tile);
-    if ((!mm6_coop_ready() && (R(0x42) & 0x40)) || !R(0x03A0) || !--s.timer) { s.timer = 0; s.hold = GAP; return 0; }   /* fired (co-op: mm6_coop.c says so), gone, or done */
+    if ((!mm6_coop_ready() && (R(0x42) & 0x40)) || !R(0x03A0) || !--s.timer) { s.timer = 0; s.hold = 1; return 0; }   /* fired (co-op: mm6_coop.c says so), gone, or done */
     draw_name(tile);
     return 0;
 }
@@ -236,11 +252,14 @@ void mm6_wname_enable(int on)
 {
     if (!on) memset(s_name, 0, sizeof s_name);
     nes_mod_set_function_hook_enabled("mm6.wname.draw", on);
+    nes_mod_set_function_hook_enabled("mm6.wname.sent", on);
 }
 NES_MOD_CONSTRUCTOR(register_mm6_wname)
 {
     nes_mod_register_function_entry_plugin("mm6.wname.draw", 0xE1E1, on_draw);
     nes_mod_register_savestate_hook("mm6.wname", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.wname", ss_valid);
+    nes_mod_register_function_entry_plugin("mm6.wname.sent", 0xC02E, on_sent);
     nes_mod_set_function_hook_enabled("mm6.wname.draw", 0);
+    nes_mod_set_function_hook_enabled("mm6.wname.sent", 0);
 }

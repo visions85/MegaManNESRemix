@@ -1,6 +1,9 @@
 /* Mega Man 2 enemies: Air Man's stage, plus the Pipi family (Air and Wood) and Scworm (Air, Quick, Flash).
  * Framework and helpers: mm6_enemies_ai.h. */
 #include "mm6_enemies_ai.h"
+#include "mm6_enemies.h"
+#include "mm6_keep.h"
+#include "mm6_wide.h"
 #include <stdlib.h>
 
 #define AIR_STAGE 1
@@ -264,7 +267,7 @@ static void ai_kaminari_bolt(Obj *o)
 /* ---- Goblin / Air Tikki -------------------------------------------------- */
 /* The head is BG map (already solid). $40 fades in BG palette 2, $41 palette 3, when the
  * player comes within 96 px; then puts out horns every 329 frames and Petit Goblins every
- * 64 frames while he is within 40 px. Immune: shots are absorbed.
+ * 64 frames while he is within 40 px. Once it fades in every shot bounces off it (MM2's flags $82 and a damage of 0, issue 134).
  * phase 0 hidden, 1-4 fade steps, 5 active; timer = frame counter; aux = side toggle;
  * vy = horn countdown (the goblin never moves). */
 static const uint8_t k_goblin_fade[4][3] = {{0x21, 0x21, 0x21}, {0x31, 0x35, 0x21}, {0x30, 0x25, 0x10}, {0x30, 0x15, 0x0F}};
@@ -272,6 +275,51 @@ static void goblin_palette(int pal, int step)
 {
     for (int i = 0; i < 3; ++i) W(0x0360 + pal * 4 + 1 + i, k_goblin_fade[step][i]);
     W(0x46, 1);
+}
+/* [WIDE] One palette serves several of them, and MM2 hides it again ($42, $43) just before the next one comes into its 256 px. A wide
+ * picture shows the next one before that, in the last one's colours, and it went out to fade in once more; the one passed went out
+ * at the left (issue 134). So each keeps for itself whether it has faded in: outside the console's picture it is drawn by that
+ * (mm6_world.c), and one that has keeps its colours in a wide picture, or gets them back when it comes in again. 4:3 is as in MM2. */
+enum { TIKIS = 8, TIKI_HALF = 40, TIKI_EDGE = 8 };             /* its half width; px of it in the picture that do not count yet */
+static uint8_t s_tikis;                                        /* bit = Tiki, in the order of the stage's list: it has faded in */
+NES_MOD_CONSTRUCTOR(keep_tikis) { MM6_KEEP("enemies.tikis", s_tikis); }
+static int tiki(int i, int *x, int *pal)                       /* Tiki i of the stage; 0: there are no more */
+{
+    static struct { int x, pal; } at[TIKIS]; static int n = -1;
+    if (n < 0) {
+        uint8_t screen, px_, y, type; n = 0;
+        for (int k = 0; n < TIKIS && mm6_enemies_placement(AIR_STAGE, k, &screen, &px_, &y, &type); ++k)
+            if (type == 0x40 || type == 0x41) { at[n].x = screen * 256 + px_; at[n++].pal = type == 0x40 ? 2 : 3; }
+    }
+    if (i < 0 || i >= n) return 0;
+    *x = at[i].x; *pal = at[i].pal;
+    return 1;
+}
+static int tiki_shown(int x)                                   /* it is in the console's picture */
+{
+    const int cam = R(0x57) * 256 + R(0x56);
+    return x + TIKI_HALF > cam + TIKI_EDGE && x - TIKI_HALF < cam + 256 - TIKI_EDGE;
+}
+static int tiki_keeps(int pal)                                 /* a wide picture shows one of this palette that has faded in */
+{
+    int x, p;
+    if (mm6_wide_active()) for (int i = 0; tiki(i, &x, &p); ++i) if (p == pal && s_tikis >> i & 1 && tiki_shown(x)) return 1;
+    return 0;
+}
+int mm6_enemies_tiki(int i, int *x, int *pal)
+{
+    return !tiki(i, x, pal) ? -1 : tiki_shown(*x) ? 0 : s_tikis >> i & 1 ? 2 : 1;
+}
+void mm6_tick2_air(void)
+{
+    const int beam = R(O_TYPE) == 0x03;
+    for (int pal = 2; pal < 4; ++pal) {
+        const int hidden = R(0x0360 + pal * 4 + 2) == 0x21;
+        if (hidden && beam) {                                  /* a (re)start: the stage's own colours are back */
+            int x, p;
+            for (int i = 0; tiki(i, &x, &p); ++i) if (p == pal) s_tikis &= (uint8_t)~(1u << i);
+        } else if (hidden && tiki_keeps(pal)) goblin_palette(pal, 3);
+    }
 }
 static void goblin(Obj *o, int pal)
 {
@@ -287,13 +335,14 @@ static void goblin(Obj *o, int pal)
         else if (dx < 0x60) { o->phase = 1; o->timer = 0; }
         else return;
     }
-    o->cls = 0xA0;
+    o->cls = CLS_DEFLECT;
     en_cycle(o, 0, 1, o->timer);
     if (o->phase < 5) {
         if ((o->timer & 3) == 0) { goblin_palette(pal, o->phase - 1); o->phase++; }
         if (o->phase < 5) return;
         o->vy = 0;
     }
+    for (int i = 0, tx, p; tiki(i, &tx, &p); ++i) if (o->stage == AIR_STAGE && p == pal && tx == px(o->x)) s_tikis |= (uint8_t)(1u << i);
     if (dx < 0x28 && (o->timer & 0x3F) == 0 && en_count(o->stage, 0x45) < 3) {
         int r = !(o->aux & 1);
         int j = en_spawn(o->stage, 0x45, px(o->x) + (r ? 29 : -29), px(o->y) + 3, r);
@@ -313,8 +362,8 @@ static void ai_goblin_a(Obj *o) { goblin(o, 2); }
 static void ai_goblin_b(Obj *o) { goblin(o, 3); }
 
 /* $42/$43: one shot, hides goblin palette 2 / 3 again so the next goblin can fade in. */
-static void ai_goblin_cleanup_a(Obj *o) { goblin_palette(2, 0); o->hidden = 1; o->cls = 0; o->fate = 2; }
-static void ai_goblin_cleanup_b(Obj *o) { goblin_palette(3, 0); o->hidden = 1; o->cls = 0; o->fate = 2; }
+static void ai_goblin_cleanup_a(Obj *o) { if (!tiki_keeps(2)) goblin_palette(2, 0); o->hidden = 1; o->cls = 0; o->fate = 2; }
+static void ai_goblin_cleanup_b(Obj *o) { if (!tiki_keeps(3)) goblin_palette(3, 0); o->hidden = 1; o->cls = 0; o->fate = 2; }
 
 /* $44 horn: rises 0.125 px/f for 120 frames, holds 62, drops 1.25 px/f for 11, goes.
  * Hurts; deflects every shot. */

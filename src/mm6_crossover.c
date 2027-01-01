@@ -276,8 +276,8 @@ void mm6_crossover_frame(uint32_t frame)
     }
     if (s_ckpt_page < 64 && frame == s_ckpt_frame) {
         cyc_mod_poke(0x0684, (uint8_t)s_ckpt_page);
-        cyc_mod_poke(0x0685, 0);
-        cyc_mod_poke(0x0686, 0);
+        if (s_current < 0) mm6_crossover_own_sets(R(0x51), (int)s_ckpt_page);
+        else { cyc_mod_poke(0x0685, 0); cyc_mod_poke(0x0686, 0); }
         cyc_mod_poke(0x00A9, 9);         /* lives */
     }
 }
@@ -1683,6 +1683,27 @@ int mm6_crossover_boss_corridor(int k)
     if (!mm6_crossover_stage_ready(k)) return 0;
     int page = s_corr[k] >= 0 ? s_corr[k] : s_pages[k] >= 2 ? s_pages[k] - 2 : 0;
     return k >= 32 && k < 38 ? mm6x1_restart_page(mm6x_mm1_stage(k), page) : page;   /* MM1: a floor to land on */
+}
+
+/* MM6's own stages change their tiles and colours on the way (the scroll objects' exits and routines, 39:82EB), and a restart gives the
+ * last ones again: $0685 (tile set) and $0686 (palette set), which the objects store at a restart page (39:8421, 3F:FA1C). A start anywhere
+ * else has to say them itself: with 0 and 0 Yamato Man's walls were the wrong tiles in the rematch room and in Endless, Wind Man's column
+ * green and Tomahawk Man's floor in pieces. Pages that are not listed have the stage's first. */
+void mm6_crossover_own_sets(int stage, int page)
+{
+    static const struct { uint8_t stage, first, last, tiles, colours; } k[] = {
+        {0, 13, 19, 0x85, 0x1A}, {0, 20, 24, 0x84, 0x1C},
+        {1, 2, 4, 0x8C, 0}, {1, 8, 13, 0x8D, 0}, {1, 16, 18, 0x8E, 0x87}, {1, 19, 21, 0x8E, 0x3D},
+        {2, 7, 8, 0x91, 0x33}, {2, 14, 14, 0x91, 0}, {2, 17, 23, 0x93, 0x35},
+        {3, 14, 23, 0x87, 0x1F},
+        {4, 3, 3, 0x98, 0x58}, {4, 4, 11, 0x98, 0x5B}, {4, 13, 14, 0x99, 0}, {4, 15, 15, 0x98, 0x5B}, {4, 16, 18, 0x98, 0x5C}, {4, 19, 23, 0x98, 0x5D}, {4, 24, 29, 0x98, 0x5E},
+        {5, 4, 5, 0x96, 0x51}, {5, 6, 14, 0x95, 0x95}, {5, 15, 16, 0x96, 0x51}, {5, 17, 31, 0x95, 0x95},
+        {6, 8, 16, 0, 0x78}, {6, 17, 26, 0, 0x7B},
+        {7, 6, 13, 0, 0xA7}, {7, 14, 15, 0, 0xCA},
+    };
+    W(0x0685, 0); W(0x0686, 0);
+    for (unsigned i = 0; i < sizeof k / sizeof *k; ++i)
+        if (k[i].stage == stage && page >= k[i].first && page <= k[i].last) { W(0x0685, k[i].tiles); W(0x0686, k[i].colours); }
 }
 /* [MM9] the hall's cubicles of the guests in the mask drawn empty (0: all as they are) */
 void mm6_crossover_hub_hide(int mask)

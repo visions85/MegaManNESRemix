@@ -1217,6 +1217,7 @@ static int on_frame(uint16_t addr)
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */
     if (game_of(stage) == 2) mm2_pal_anim(stage);
+    if (mm6x_mm2_stage(stage) == 1) mm6_tick2_air();
     if (game_of(stage) == 3 && room >= 0 && !mm6_shadow_dark(stage)) mm3_pal_anim(stage, room);
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) mm6_gemini3_sky(stage);
     if (game_of(stage) == 1) {
