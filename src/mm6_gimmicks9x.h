@@ -838,36 +838,52 @@ static void ai_lava(Obj *o)
     } else if (o->phase == 2) { draw_lava(o, 0, 0); o->phase = 1; }
 }
 
-/* Drawers (Hornet Man; ids $04050Cwd, d 0 = to the left, 1 = to the right): the knob stands 32 px inside the first of 8
- * cells, of which 3 are floor. Shot from its open side it shoots out at $500 (- $20 a frame, at least $80) to 92 px, pushing
- * what is in its way, the floor growing behind it; stays 70 frames (w: 24); comes back at $400 (- $10, at least $100) to
- * 32 px, stays 90 and goes in. The knob: vx = speed, vy = the way out (8.8), aux = its placement. The floor beyond the 3 cells
- * is a second object (DR_FLOOR: aux = the knob's slot, timer = half its width), its picture the stage's own drawer cell. */
-enum { DR_INIT, DR_IN, DR_OUT, DR_STAY, DR_BACK, DR_STAY2, DR_CLOSE, DR_FLOOR = 0x80, DR_WAY = 92 * 256, DR_REST = 32 * 256 };
-/* the cells that are floor now */
-static int drawer_cells(int phase, int way, int x0, int cell0, int left)
+/* Party horns (Hornet Man; "BLOW_BACK_FOOTING", ids $04050Cwd, d 0 = to the left, 1 = to the right; class $80280098, states $802800AC). The coil stands at the far
+ * end of three cells of floor, 32 px out (DR_REST). A shot from behind blows it out, away from him: at $500 (- $20 a frame, at least $80) to 124 px, the floor growing
+ * behind it; it stays 70 frames (w: 24), rolls in at $400 (- $10, at least $100) past its place to 0, the floor going with it but for the first cell (d 0: that one too),
+ * waits 90 and comes out again to 32, a px a frame. It is solid all the time and hurts nobody. way = vy (8.8), vx = speed, aux = its placement. Until 2027-01-01 (issue
+ * 141) it was the wrong way round here: at the near end, blown out by a shot from the front, and its touch threw him back.
+ * The first three cells are the stage's (switch group M9_SW_HORN: gone); the floor beyond them is a second object (DR_FLOOR: aux = the coil's slot, timer =
+ * half its width), its picture the stage's own cell. */
+enum { DR_INIT, DR_IN, DR_OUT, DR_STAY, DR_BACK, DR_STAY2, DR_CLOSE, DR_FLOOR = 0x80, DR_REST = 32 * 256, DR_WAY = DR_REST + 92 * 256 };
+/* the cells that are floor now: rolling out, up to the one 10 px behind it ($800D124C); rolling in, up to the one before that 4 px ahead ($800D13A8) */
+static int horn_cells(int phase, int way, int left)
 {
-    int x = way >> 8, lead = phase == DR_BACK || phase >= DR_STAY2 ? 4 : 10, at = left ? cell0 + 15 - (x0 - x - lead) : x0 + x + lead - cell0, n;
-    n = phase == DR_BACK || phase >= DR_STAY2 ? at >> 4 : (at >> 4) + 1;
-    return phase <= DR_IN || n < 3 ? 3 : n > 8 ? 8 : n;
+    if (phase <= DR_IN) return 3;
+    const int n = phase == DR_BACK || phase == DR_STAY2 ? (way + 16 * 256 - left) >> 12 : ((way + 2 * 256) >> 12) + 1;
+    return n > 8 ? 8 : n;
 }
-static void ai_drawer(Obj *o)
+/* a shot of his in the coil, its middle at x: 1 from behind, -1 from the front (nothing comes of it), 0 none. MM6's own are used up */
+static int horn_shot(const Obj *o, int x, int side)
 {
-    const int s = mm6x_x9_stage(o->stage), knob = o->phase >= DR_FLOOR ? o->aux : o->slot;
-    uint8_t shot = R(O_INBOX + o->slot);
+    int hit = 0;
+    for (int s = 1; s <= 7; ++s) {
+        const int t = R(O_TYPE + s), own = t >= 0x09 && t <= 0x0F, sx = px(en_get_x(s));
+        if ((!own && (t < 0x81 || t > 0x8E)) || R(O_YPAGE + s) || abs(sx - px(o->x)) >= 14 || abs(px(en_get_y(s)) - px(o->y)) >= 15) continue;
+        int shot = R(O_CLASS + s) != 0;                   /* (Rush and the Items have no damage) */
+        for (int k = 45; !shot && t == 0x81 && k < 77; k = k == 45 ? 69 : k + 1) shot = mm6_wpn_shot_in(k, px(o->x) - 14, px(o->y) - 15, px(o->x) + 14, px(o->y) + 15) == s;   /* Ice Slasher, MM7's: always 0 there */
+        if (!shot) continue;
+        if (hit < 1) hit = (sx - x) * side < 0 ? 1 : -1;
+        if (own) { W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); }
+    }
+    return hit;
+}
+static void ai_horn(Obj *o)
+{
+    const int s = mm6x_x9_stage(o->stage), coil = o->phase >= DR_FLOOR ? o->aux : o->slot, first = o->phase == DR_INIT;
     W(O_INBOX + o->slot, 0);
-    if (o->phase == DR_INIT) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = DR_IN; }
-    if (o->phase >= DR_FLOOR && (en_slot_kind(knob) != T_DRAW || R(O_PHASE + knob) <= DR_IN || R(O_PHASE + knob) >= DR_FLOOR)) { o->fate = 2; return; }
-    const int i = o->phase >= DR_FLOOR ? R(O_AUX + knob) : o->aux;
+    if (first) { int i = placed(o); if (i < 0) { o->fate = 2; return; } o->aux = i; o->phase = DR_IN; }
+    if (o->phase >= DR_FLOOR && (en_slot_kind(coil) != T_HORN || R(O_PHASE + coil) <= DR_IN || R(O_PHASE + coil) >= DR_FLOOR)) { o->fate = 2; return; }
+    const int i = o->phase >= DR_FLOOR ? R(O_AUX + coil) : o->aux;
     const Mm2Obj *b = place_of(o, i);
-    const int left = !(param(o, i) & 15), side = left ? -1 : 1, bx = b->screen * 256 + b->x, x0 = bx + 4 * side, cell0 = bx & ~15;
+    const int left = !(param(o, i) & 15), side = left ? -1 : 1, bx = b->screen * 256 + b->x, x0 = bx + 4 * side, cell0 = bx & ~15, row = (b->y + 8) >> 4;
     if (o->phase >= DR_FLOOR) {
-        int n = drawer_cells(R(O_PHASE + knob), R(O_VY + knob) << 8 | R(O_VYSUB + knob), x0, cell0, left), w = 16 * (n - 3);
+        const int q8 = horn_cells(R(O_PHASE + coil), R(O_VY + coil) << 8 | R(O_VYSUB + coil), left), n = q8 < 3 ? 3 : q8, w = 16 * (n - 3);
         o->timer = w / 2; o->hidden = 1; o->right = 0;
-        o->x = (left ? cell0 - 32 - w / 2 : cell0 + 48 + w / 2) * 256; o->y = (((b->y + 8) & ~15) + 7) * 256;
+        o->x = (left ? cell0 - 32 - w / 2 : cell0 + 48 + w / 2) * 256; o->y = (row * 16 + 7) * 256;
         if (w) solid_box(o, CLS_ONEWAY, 120, 40); else o->cls = 0;
         uint8_t in[4], pin;
-        int row = (b->y + 8) >> 4, c1 = (cell0 >> 4) + side;
+        int c1 = (cell0 >> 4) + side;
         if (mm6x9_cell(s, c1 >> 4, c1 & 15, row, in, &pin) < 0) return;
         for (int q = 3; q < 8; ++q) {
             int c = (cell0 >> 4) + side * q;
@@ -877,12 +893,11 @@ static void ai_drawer(Obj *o)
         }
         return;
     }
-    int plx, ply, way = o->vy;
-    en_player_pos(&plx, &ply);
+    int way = o->vy;
     switch (o->phase) {
     case DR_IN:
-        way = 0;
-        if (shot && shot != 0x20 && shot != 0x30 && shot != 0x40 && (plx - px(o->x)) * side > 0) {
+        way = DR_REST;
+        if (horn_shot(o, x0 + 32 * side, side) > 0) {
             mm6_music9_sfx(SE9_EXTEND); o->phase = DR_OUT; o->vx = 0x500;
             int q = child(o, x0, b->y, 0, DR_FLOOR);
             if (q >= 0) W(O_AUX + q, o->slot);
@@ -895,15 +910,24 @@ static void ai_drawer(Obj *o)
     case DR_STAY: if (!--o->timer) { o->phase = DR_BACK; o->vx = 0x400; } break;
     case DR_BACK:
         way -= o->vx; o->vx -= 0x10; if (o->vx < 0x100) o->vx = 0x100;
-        if (way <= DR_REST) { way = DR_REST; o->phase = DR_STAY2; o->timer = 90; }
+        if (way <= 0) { way = 0; o->phase = DR_STAY2; o->timer = 90; }
         break;
     case DR_STAY2: if (!--o->timer) o->phase = DR_CLOSE; break;
-    default: way -= 0x100; if (way <= 0) { way = 0; o->phase = DR_IN; } break;
+    default: way += 0x100; if (way >= DR_REST) { way = DR_REST; o->phase = DR_IN; } break;
     }
-    o->vy = way; o->x = x0 * 256 + side * way; o->y = (b->y + 4) * 256;
-    solid_box(o, o->phase == DR_IN ? 0x10 : 0x50, 20, 20);
-    o->hidden = 0; o->right = !left;                          /* mirrored on its way to the right ($800D07DC: d = 1; issue 118) */
-    en_hold(o, o->phase == DR_STAY ? 3 : way > 84 * 256 ? 2 : way >> 11 & 1);
+    const int n = horn_cells(o->phase, way, left), off = abs(way - DR_REST) >> 8;
+    for (int q = 0; q < 3; ++q) {                         /* (all three are there when it comes into view) */
+        int gone = 0;
+        const int c = mm6_crossover_cell_at(o->stage, ((cell0 >> 4) + side * q) * 16 + 8, row * 16 + 8, M9_SW_HORN, &gone);
+        if (c < 0) continue;
+        if (q >= n && !gone) mm6_crossover_switch(o->stage, c);
+        if (q < n && gone) mm6_crossover_unswitch(o->stage, c);
+    }
+    /* its box, 20 x 22, is 4 px behind its picture's middle ($804ED0B8): the picture is drawn 4 px ahead of the object (make_kind) */
+    o->vy = way; o->x = x0 * 256 + side * (way - 4 * 256); o->y = (b->y + 4) * 256;
+    solid_box(o, 0x50, 20, 22);
+    o->hidden = 0; o->right = !left;                      /* (drawn rolling out to the left; $800D07DC) */
+    en_hold(o, o->phase == DR_STAY ? 3 : (o->phase == DR_OUT && off >= 84) || (o->phase == DR_BACK && way > DR_REST && off >= 88) ? 2 : off >> 3 & 1);
 }
 
 /* Pitcher plants (Hornet Man; enemy class $80267DC0): 28 hits, no contact damage. Every time after 32 frames three drops, each
@@ -962,7 +986,7 @@ int mm6_en9x_platform(unsigned type, int slot, int *hw, int *hh)
     if (type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80) { *hw = 12; *hh = 4; return 1; }   /* [MM10] */
     if (type == T_SH_LIFT7) { *hw = 60; *hh = 16; return 1; }   /* [MM7] Shade Man's lift */
     if (type == T_CAR10) { *hw = R(O_PHASE + slot) == 0x82 ? 10 : sram()[0] > 2 ? 35 : 28; *hh = 4; return 1; }   /* [MM10] a car's cab, its roof */
-    if (type != T_SWING && !(type == T_DRAW && R(O_PHASE + slot) == DR_FLOOR)) return 0;
+    if (type != T_SWING && !(type == T_HORN && R(O_PHASE + slot) == DR_FLOOR)) return 0;
     *hw = type == T_SWING ? 39 : R(O_TIMER + slot); *hh = 7;
     return 1;
 }
@@ -1006,4 +1030,4 @@ int mm6_en9x_owned(unsigned type, int slot) { return type >= T_FIRST7 ? far7((in
 int mm6_en9x_no_hurt(unsigned type) { return type == T_JET; }
 int mm6_en9x_lands(unsigned type) { return type == T_UP || type == T_DOWN; }
 int mm6_en9x_over(unsigned type) { return type == T_WAVE10 || type == T_WAVE10L; }
-int mm6_en9x_margin(unsigned type) { return type >= T_FIRST7 ? (far7((int)type) ? far7((int)type) : -1) : type == T_STAND10 || type == T_STAND10L ? 40 : pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_DRAW || type == T_SEESAW10 ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }
+int mm6_en9x_margin(unsigned type) { return type >= T_FIRST7 ? (far7((int)type) ? far7((int)type) : -1) : type == T_STAND10 || type == T_STAND10L ? 40 : pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_HORN || type == T_SEESAW10 ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }

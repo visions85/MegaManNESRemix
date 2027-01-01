@@ -96,6 +96,7 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Concrete | Pit robot: its rubble has MM6's sound; no call for MM9's was found (its shot has MM9's since issue 96) | choice |
 | Concrete | Wet concrete: MM6's throw back (about 15 px) comes first, MM9 stops him at once | limit |
 | Concrete | The elephant's ball loses tiles while he stands on the same lines (8 sprites a line; the NO FLICKER option stops it) | limit |
+| Hornet | The floor a rolled-out party horn leaves behind it, past its first three cells, holds from above only: he can jump up through it (MM9: solid). Everything else of it is MM9's since 2027-01-01 (issue 141) | limit |
 
 ## Wily's castle
 

@@ -1639,6 +1639,10 @@ static int build_stage(int s)
         for (unsigned i = 0; s == 9 && i < sizeof k_paint / sizeof k_paint[0]; ++i)
             for (unsigned q = 0; q < k_paint[i].n; ++q) add_alt(s, k_paint[i].x + (int)q, k_paint[i].y, M9_SW_PAINT, k_paint[i].block + q);
     }
+    for (int c = 0; s == 1 && c < r->pages * 256; ++c) {  /* Hornet Man's eight party horns: $xD0-$xD7 without the floor, $xD8-$xDA with it, and $10 on for each */
+        const uint32_t b = block9[c >> 8][c >> 4 & 15][c & 15];
+        if (b >= 0xD0 && b < 0x150 && (b & 15) >= 8 && (b & 15) <= 10) add_alt_at(s, c >> 8, c & 15, c >> 4 & 15, M9_SW_HORN, b - 8);
+    }
     for (unsigned q = 0; s == WILY4_9 && q < 8; ++q)
         add_alt_at(s, MM6_WILY9H_HUB, TUBE_X + (int)(q & 1), TUBE_Y + (int)(q >> 1), M9_SW_TUBE, 0x30 + (q >> 1) * 16 + (q & 1));
     for (int k = 0; k < 9; ++k)                          /* [MM10] ... and their cells broken, as the map has them */

@@ -72,7 +72,7 @@ static int is7(int s) { return s >= MM6X_X9_MM7; }        /* [MM7] (mm6_e7.h) */
 static int s_g10;
 enum { SPECIAL = 12, FAKE_SET = 0x182, FAKE_SHOT = 21 };                 /* MM6X_SPEC9 */
 enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE, T_BARD, T_ELE, T_ELE_B, T_CONC, T_MAGMA, T_HORNET, T_GALAXY, T_TORNADO, T_JEWEL, T_SPLASH, T_PLUG, T_DRAGON, T_STONE,
-       T_BUWN0, T_BUWN1, T_BUWN2, T_BUWN3, T_WARP, T_SWING, T_MOVE, T_ROLL, T_BUB_A, T_BUB_B, T_BUB_G, T_LAVA, T_DRAW, T_UTU, T_PIERO,
+       T_BUWN0, T_BUWN1, T_BUWN2, T_BUWN3, T_WARP, T_SWING, T_MOVE, T_ROLL, T_BUB_A, T_BUB_B, T_BUB_G, T_LAVA, T_HORN, T_UTU, T_PIERO,
        T_MET, T_SHIELD, T_TELLY, T_DISC, T_WELDER, T_JOE, T_WALLC, T_SHADOW, T_NINJA, T_OCTOPUS,
        T_MINE, T_SCISSORS, T_BIGEYE, T_JET, T_EYE, T_EYE_Y, T_SAUCER, T_BALLOON, T_BOMBPOT, T_UMBRELLA, T_PLANT, T_PLANTC, T_FISH, T_PLASMA,
        T_WHEEL, T_TOTEM, T_TOTEM_G,
@@ -167,7 +167,7 @@ static const struct {
     {0x01050a01u, T_BUB_B, 16, 16, 0x29, "MM9 bubbles", 0x7F, 0, 0, {2 | OWN, 0, 0, 0}, 0, 0, -1, 0},
     {0x01050a10u, T_BUB_G, 16, 16, 0x29, "MM9 bubbles", 0x7F, 0, 0, {2 | OWN, 0, 0, 0}, 0, 0, -1, 0},
     {0x01050602u, T_LAVA, 16, 8, 0x1C, "MM9 lava fall", 0x7F, 0, 0, {2 | OWN, 3 | OWN, 0, 0}, 0, 0, -1, 0},
-    {0x04050c00u, T_DRAW, 20, 20, 0x30, "MM9 drawer", 0x7F, 0, -4, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
+    {0x04050c00u, T_HORN, 20, 22, 0x30, "MM9 party horn", 0x7F, 0, -4, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0},
     {0xFFFFFFFFu, T_CONC, 22, 33, 0x40, "Concrete Man", 28, 5, -16, {0, 0, 2 | OWN, 3 | OWN}, 0, 0, -1, 0},   /* (no spawn: build() places him) */
     /* (nor the others: mm6_masters9x.h; free: what he throws) */
     {0xFFFFFFF0u, T_MAGMA, 18, 30, 0x37, "Magma Man", 28, 4, -14, {0, 0, 2 | OWN, 3 | OWN}, 0xFFF00000u, 0, -1, 0},
@@ -677,6 +677,7 @@ static int make_kind(int s, int t, uint16_t ids[MAXID], int *nid)
     s_map10 = NULL;
     s_mix = 0;
     if (k_type[t].xset >= 0 && !foreign_frame((unsigned)k_type[t].xset, k_type[t].xframe, 0, row1, ids, nid)) return 0;
+    if (k_type[t].type == T_HORN) for (int q = s_frame[kd->frame - MM6_EN9X_FBASE].spr - MM6_EN9X_SBASE; q < s_ns; ++q) s_spr[q].x = (int8_t)(s_spr[q].x - 4);   /* (ai_horn) */
     kd->frames = (uint8_t)(frames + (k_type[t].xset >= 0));
     if (k_type[t].type == T_PIERO) {                     /* one more: the petal (48) upside down */
         const Mm2Frame *up = &s_frame[kd->frame - MM6_EN9X_FBASE + 48];
@@ -1830,10 +1831,14 @@ static int floor_at(Obj *o, int x)
     set_feet(o, y & ~15);
     return 1;
 }
-/* placed: onto the floor here or the first one below */
+/* placed: onto the floor here or the first one below. Where the place itself (MM9's y, px(o->y) as it is spawned) is inside a floor, up out of that one
+ * ($800A36F8): Hornet Man's cactus, in its platform, which fell through to the floor of the room (issue 141). Only with room over it: an ice breaker of
+ * MM10's Hard Mode is placed inside thick rock */
 static void settle(Obj *o)
 {
-    int y = feet(o);
+    int y = px(o->y);
+    if (!o->phase && wall(o, px(o->x), y) && !wall(o, px(o->x), (y & ~15) - 1)) { set_feet(o, y & ~15); return; }
+    y = feet(o);
     if (wall(o, px(o->x), y - 1)) { set_feet(o, (y - 1) & ~15); return; }
     while (y < 240 && !wall(o, px(o->x), y)) ++y;
     if (y < 240) set_feet(o, y);
@@ -2929,7 +2934,7 @@ AiFn mm6_ai9(unsigned type)
     case T_LAVA: return ai_lava;
     case T_UTU: return ai_plant;
     case T_PIERO: return ai_piero;
-    case T_DRAW: return ai_drawer;
+    case T_HORN: return ai_horn;
     case T_SWING: return ai_swing;
     case T_MOVE: return ai_move;
     case T_ROLL: return ai_roll;

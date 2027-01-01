@@ -2701,7 +2701,7 @@ F7 states of 0.99.8 do not load in this build (nor did 0.99.7's in 0.99.8: a sta
   (`mm6x_mm3_bg_palette`, page > 9 of Wily 4).
 - **A hang, found on the way (in 0.99.8 too):** a teleport out is written into slot 0 at the end of a picture. If the game's turn was not over by then (a slow frame, as when a boss bursts and he stands on the way back already), his
   own code wrote over it: he stayed in the arena for good. `mm6_beam_keep` puts it back until he is gone: MM2's, MM3's, MM4's, MM5's and MM7's rematches and the rematch room. `x-wily3-refights` stopped after six wins, now it runs through.
-- **118, Hornet Man's platforms:** the coil of those that go right was not mirrored (`ai_drawer`; MM9 `$800D07DC`).
+- **118, Hornet Man's platforms:** the coil of those that go right was not mirrored (`ai_drawer`; MM9 `$800D07DC`). The rest of it was still back to front: issue 141, below.
 - **Not reproduced:** 118's death in MM1's Wily 3, third screen (13 more falls, the screens before and after it too, 4:3 and 16:9, this build and 0.99.8). To ask: what killed him, or an F9 report.
 - Checked: every point above once, before and after; the rematch routes of MM2-MM5 and the rematch room end as in 0.99.8; `x-wily3-2-*`, `x-wily3-6-fight`. Not run: the whole regression set, two players.
 
@@ -3134,6 +3134,20 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
   each Archive won, a death right behind the first. Not tried: listened to by ear, without Mega Man 10's music file, two players.
 - Merged with main (Strike Man's nine reports) 2027-01-01 (user: "Merge and push"). Not released. The merged build: the nine recordings of Strike Man's stage the same as in that branch's build (184 pictures), this issue's checks again.
 
+## Hornet Man's rolling platforms and cactus, Gyro Man's shielded cannon (2027-01-01, branch `crossover/issues-139-141`, issues 139 and 141)
+- **141, the platforms** (`ai_horn`, was `ai_drawer`): MM9's object is a party horn (`BLOW_BACK_FOOTING`, `$800D07B0`). Ours was the wrong way round: the coil stood at the near end of its three cells, a shot from the front set it off,
+  and touching it threw him back (class 1 with no damage). Now it stands at the far end, a shot from behind blows it out away from him, and it is solid and harmless all the time. Rolling in, it goes 32 px past its place and takes the floor with it,
+  waits 90 frames and comes out again. Speeds, times and the numbers of cells are MM9's; the comment over `ai_horn` has them.
+  The first three cells are the stage's, so they are switch cells now (`M9_SW_HORN`, `build_stage`); the coil's box is 4 px behind its picture's middle (`make_kind` moves the picture).
+  Its class is 5, which takes no hits, so `horn_shot` looks for the shots itself: every player object with damage, and Ice Slasher and MM7's weapons, which have none there.
+- **141, the cactus:** it is placed inside its platform. MM9 pushes an enemy placed in a floor up out of it (`$800A36F8`); `settle` looked from the enemy's feet, already below that floor, and dropped it to the next one.
+  Only for a floor with room over it: an ice breaker of MM10's Hard Mode is placed inside thick rock, and the full rule sent it to the top of the screen. Compared cell by cell for every floor enemy of both games in
+  all modes, two placements change: the cactus, and a shield soldier in MM10's Hard Mode (stage b, (3935, 328)) that fell through its platform too. The DLC stages' own maps were not compared; the soldier was not looked at in the game.
+- **139, the cannon $2B** (Gyro Man's, Stone Man's): it holds a shield in front of itself and lifts it only to fire. Our notes had the armour on its back (1C:99D6 read the wrong way round), so it took every shot from the front and none from behind. Class 3 while it waits and in the last phase, class 1 while the shield is up.
+  Not done: after a shot has met the shield, MM5 lets shots from behind bounce too until the next firing.
+- Checked on Linux, headless, against the build before: both directions of the platform, a full cycle, a shot from the front, standing on the coil, five of the eight in 16:9, the buster, Metal Blade, Ice Slasher, Danger Wrap, Wild Coil, Freeze Cracker, Concrete Shot and Triple Blade;
+  the cactus's room; the cannon shot from the front waiting and firing, and from behind. Not tried: two players, Windows, Mac, Android, Stone Man's stage.
+
 ## The weapon stays in hand through the boss rush teleporters (2027-01-01, branch `crossover/issue-137`, issues 137 and 140)
 - A teleporter of ours loads the stage anew, and MM6 takes the weapon off as it does (3E:CE32). Only MM1's Wily 4 put it back. Now MM2's, MM3's, MM4's, MM5's, MM7's, MM9's and MM10's do as well, and the rematch room: into a room and back.
   MM6's own teleporters load nothing and always kept it. Megalopolis runs the same castle code (not played for this).
@@ -3147,5 +3161,6 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
 - In savestates (`host.rearm`), so online play can step back over a teleporter.
 - Left as it was: a Rush adapter comes off; Endless starts each room with the buster.
 - Checked on the Mac, headless, against main before it: a weapon into a room and back out in MM1 (on to the next two rooms), MM2, MM4, MM5, MM7, MM9, MM10 and the rematch room, in MM3 through seven teleports in a row, and the pod that ends the stage; a rematch lost in MM9 and in the rematch room;
-  L / R switching off; savestates from four moments of a teleport; two players with two different `$3E` weapons into a room in MM1-MM5, MM7 and MM9, in the rematch room there and back (a weapon and the buster); MM6's own teleporters. All 258 crossover routes the same pixel for pixel (6333 pictures; they teleport with the buster).
+  L / R switching off; savestates from four moments of a teleport; two players with two different `$3E` weapons into a room in MM1-MM5, MM7, MM9 and MM10, in the rematch room there and back (a weapon and the buster); MM6's own teleporters. All 258 crossover routes the same pixel for pixel (6333 pictures; they teleport with the buster).
   Not tried: two copies online, a real window, Windows, Linux, Android, Bass and Proto Man.
+- Merged with main (issues 139 and 141) 2027-01-01 (user: "Merge and push"). Not released. The merged build: the teleporter checks again, and 110 routes (the castles, Gyro Man's and Stone Man's stages among them) the same as in the build before the merge.
