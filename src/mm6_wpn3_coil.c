@@ -299,5 +299,25 @@ static void update(int s)
 void mm6_rush_platform(int s) { update(s); }
 static int fire(int k) { return mm6_rush_fire(k); }
 static void shot(Shot *o) { o->fate = 2; }
-static const WpnDef k_def = {fire, shot, 0, mm6_rush_platform};
+/* Rush wags his tail while he waits (user, 2026-12-31): MM3 and MM4 hold him still, MM9 and MM10 do it, up and back, 4 frames each (their set
+ * $109, motion 0). MM3 has the tail to the back too, in the sprung picture: its two tiles there ($7D, $7F) without the coil's edge take the
+ * place of the waiting picture's ($73, $76), which nothing else shows. While he blinks, 4 frames on and 4 off, it goes at half the speed, or
+ * only one of the two would be seen. */
+static int tiles(uint8_t *out)
+{
+    const int s = wpn_plat_find(17, 0);
+    if (s < 0 || R(O_PHASE + s) != WAIT || R(O_DIR + s)) return 0;
+    const int t = R(O_TIMER + s);
+    if (!(t & (t < 0x88 ? 8 : 4))) return 0;
+    const int n = wpn_sheet_tiles(17, out);
+    if (n < 15) return 0;
+    uint8_t *up = out + 16 * 2, *low = out + 16 * 5;
+    const uint8_t *tip = out + 16 * 12, *base = out + 16 * 14;
+    for (int r = 0; r < 16; ++r) {
+        up[r] = (r & 7) >= 6 ? tip[r] & 0x7F : 0;
+        low[r] = (r & 7) ? base[r] : base[r] & 0x7F;
+    }
+    return n;
+}
+static const WpnDef k_def = {fire, shot, 0, mm6_rush_platform, NULL, NULL, tiles};
 const WpnDef *mm6_wpn3_coil(void) { return &k_def; }

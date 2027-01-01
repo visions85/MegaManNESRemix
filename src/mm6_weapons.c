@@ -1133,6 +1133,13 @@ static void poke_tile(int k, uint32_t off, int raw, uint16_t addr)
     if (s_tiles_out) { memcpy(s_tiles_out + addr - 0x1000, t, 16); return; }
     for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(addr + b), t[b]);
 }
+/* weapon k's tiles as its sheet has them, for a WpnDef.tiles that changes some: how many */
+int wpn_sheet_tiles(int k, uint8_t *out)
+{
+    if (k < 1 || k > WPN_COUNT || !src_of(k)) return 0;
+    for (int t = 0; t < k_wpn[k - 1].ntiles; ++t) tile_bytes(k, k_wpn[k - 1].tile[t], 0, out + 16 * t);
+    return k_wpn[k - 1].ntiles;
+}
 void wpn_tile_copy(int k, int t, int dst, int on)
 {
     if (k < 1 || k > WPN_COUNT || !src_of(k) || t < 0x71 || t - 0x71 >= k_wpn[k - 1].ntiles) return;

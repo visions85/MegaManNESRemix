@@ -2924,8 +2924,15 @@ Issue 132 and a point of issue 129 that 0.99.10 had named as fixed.
   (`mm6_boss1_guts.c`): nobody alive, no turn. With two players: when both are gone. Compared with MM1 in fceux for Cut Man and Guts Man; the other four by MM1's code.
 - **Super Arm:** MM1's own pictures with a hand up at the block: stand, step, run, jump (`MM6_WPOSE_CARRY`, `mm6_wpose.c`), read from the player's ROM. Only Mega Man with his helmet; Proto Man, Bass and Mega Man without it keep the throwing pose, there are no pictures for them.
 - **Sliding on a Magnet Beam or an Item:** he fell through the beam and the Item cut the slide short, as his feet were counted 3 px too low in the slide (box 3 is lower by as much as it is flatter). `feet_down` in `mm6_weapons.c`, for every platform of a weapon. A slide works there now as on the ground.
-- **Left as they are, being the original's:** the lift of Wily 4 has no engine sound: `$23` is asked for in one place only (05:$BA6E), in Guts Man's stage. Read in the code, not heard: the lift never came into view in the fceux runs. Rush's tail while he waits: MM3 and MM4 set his anim
-  back every frame, so it does not wag there either (MM5 and later not looked at).
+- **Left as it is, being the original's:** the lift of Wily 4 has no engine sound: `$23` is asked for in one place only (05:$BA6E), in Guts Man's stage. Read in the code, not heard: the lift never came into view in the fceux runs. Rush's tail was here too; he wags it since (next section).
 - **F7 states: the cartridge image changed (the copy's frames), so older ones do not load** (tried: "save state of another program"). The release notes must say so.
 - Checked, one run each, the build before beside it: every changed point; all six Robot Masters, a fight and a death; the block as Proto Man and Bass; Guts Man's copy with two players. Not tried: the carrying pose in widescreen (he was hit before he got the block), Rush and the balloons under a slide,
   Windows and Android.
+
+## Rush wags his tail (2026-12-31, branch `crossover/rush-tail`, issue 129; user: "Let's make rush wag his tail")
+- **Rush Coil, while he waits:** tail up, tail back, 4 frames each, as MM9 and MM10 do it (`obj_dat.bin`, set `$109`, motion 0). MM3 and MM4 hold him still, so this is a choice, not a fault of the remix.
+- The picture is MM3's own: the sprung Rush has his tail to the back, in two tiles (`$7D`, `$7F`) which, without the coil's edge, take the place of the waiting picture's (`$73`, `$76`). `tiles` in `mm6_wpn3_coil.c` does it each frame in CHR-RAM: no new picture in the source, nothing in the
+  cartridge image, and older F7 states are not touched by it.
+- In his last 136 frames he blinks, 4 on and 4 off. There the tail goes at half the speed, or only one of its two places would be seen.
+- Not for the Jet (MM9's has a flame, and a still tail), the Marine, the sprung Rush, or Bass's Treble.
+- Checked, one run each: the wait to its end, a bounce, looking left, 16:9, two players, Proto Man, Bass. Not tried: Windows and Android.
