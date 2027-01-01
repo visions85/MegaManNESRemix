@@ -348,6 +348,9 @@ You can pick another key or other buttons: **Options > Shortcuts > Report bug**.
 With your text go a picture of that moment, save states of the last two minutes, what you pressed in them, and your settings. With those I can
 play your bug back. Your account's name is taken out of the folder names first. The game's own files are never sent.
 
+You can add your **GitHub username**, so I can find your issue. The game remembers it and fills it in the next time. It goes with the report as
+long as it is in that box: empty the box to leave it out.
+
 No report is sent unless you do that. To keep a report for yourself, take away the tick at **Send it to the developer**. Either way it is in the
 folder `bug-reports` beside the game (with the AppImage, in `~/.local/share/mega-man-nes-remix`). Without a connection it is sent the next time you play.
 

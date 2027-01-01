@@ -3231,6 +3231,16 @@ All times below are the reports' (`20270101-…`).
 - The recording of `185250` starts with him in the hole, so he is crushed there in a build that has the wall: start on page 18 and slide at the ledge.
 - Merged into main 2027-01-01 (user: "Merge and push") after the rest of issue 140; the merged build against that main: stock_regress 168/168 and crossover_regress 258/258 the same.
 
+## The player's GitHub username in a bug report (2027-01-01, branch `crossover/f9-github`, engine `mod/bug-github`)
+- User: "Let's give users the option to input their GitHub username in the f9 window. Make it save once entered". A field under the text, optional. "@name" and the address of the player's page are cut to the name (`cyc_settings_github_name`).
+- Kept as `BugReportGitHub` under `[Rewind]` in `config.ini`, written when the box closes, after Cancel too. In `report.txt` it is the line `GitHub:`, after `Game:`: **the server takes only a report whose text goes on with `Game: ` right after `----`**,
+  so nothing may come between those two.
+- The settings in the ZIP do not have it (`clean()` in `cyc_bug_pack.cpp`): `config.ini` and the recordings' copies of it can still hold a name the player has just taken out. The report folder on the player's disk keeps them as they are.
+- Checked on Linux in a real window (Xvfb, xdotool; a stand-in for `curl` ran the server's own `check()`, nothing was sent): typed, sent, kept after the game was killed, an address, cancelled, emptied; 640x480, 1280x960, 1600x720 and the phone's layout of the box.
+  The changed files compile for Windows. Not tried: Windows, macOS and Android running; the phone's own keyboard in the new field.
+- The `ui` picture of the TCP server is shifted in a window wider than 4:3, in this box at least; the window itself is right (`import -window root`).
+- Merged into main 2027-01-01 (user: "Merge and push"), nothing else had come in since 0.99.17. Not released.
+
 ## Two F9 reports from Cossack 3: the Hornet Chaser and the restart (2027-01-01, branch `crossover/f9-hornets`)
 Both by one player, most likely with v0.99.16.
 - **Hornet Chaser** (`20270101-213456-68eb9e`, "doesn't chase enemies or objects"). The recording shows him standing still with nothing in the picture, so it was looked for in the stage: on pages 2 to 5 nearly every hornet went for
@@ -3245,3 +3255,4 @@ Both by one player, most likely with v0.99.16.
   - Not tried: the elephant's ball, MM7's coffins, presses and glove blocks, the needle presses, MM5's crystals, thrown things, online play, a real window, Windows, Mac, Android. Pieces of bosses are not in the list.
 - **Restart after a death in the boss's corridor** (`20270101-213608-7a3249`, "sent to the start of the scrolling section"). True, and MM4's own rule: Cossack 3 has one checkpoint, screen 8 (`$C88B` for stage `$0A`: `08 FF`), and MM4 itself restarts
   there too, with his screen set to $0F and $10. None of Cossack 1 to 3 or Wily 1 and 2 of MM4 has one at the boss; MM5's Wily 1 and 2, the Dark Men and MM9's Wily 1 do. Not changed: MM4's rule stays (user, 2027-01-01).
+- Merged into main 2027-01-01 (user: "Merge and push") after the GitHub username; the merged build against that main: stock_regress 168/168 and crossover_regress 258/258 the same. Not released.
