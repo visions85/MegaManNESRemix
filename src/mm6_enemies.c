@@ -1027,6 +1027,22 @@ static void mm3_pal_anim(int stage, int room)
             if (R(0x0360 + h[2] + q) != c[h[2] + q]) { W(0x0360 + h[2] + q, c[h[2] + q]); W(0x46, 1); }
     }
 }
+/* MM2's colours behind a door (0E:transition_load_palette, as the picture starts to go to the next screen sideways): a few of the background's,
+ * by stage: $9148 the last one's place ($3F00 + n), $9156 where it stands in the list $9172, $9164 how many. Air Man's corridor and room,
+ * Crash Man's, Wily 3 and 6 have some; Bubble Man's net too, which was blue on blue here, or red and white after an Anko left alive (issue 140).
+ * Not from Bubble Man's screen 4. */
+static void mm2_door_colours(int stage, int page)
+{
+    const int s2 = mm6x_mm2_stage(stage);
+    if (s2 < 0 || !s_mm2 || (s2 == 3 && page == 4)) return;
+    const uint8_t *t = s_mm2 + 0x0E * 0x4000 + 0x1148 + s2;
+    int at = t[0], from = t[14], change = 0;
+    for (int n = at ? t[28] : 0; n > 0; --n, --at, --from) {
+        const uint8_t c = s_mm2[0x0E * 0x4000 + 0x1172 + from] & 0x3F;
+        if (R(0x0360 + at) != c) { W(0x0360 + at, c); change = 1; }
+    }
+    if (change) W(0x46, 1);
+}
 static void load_room(int stage, int room)
 {
     s_edge[0] = s_edge[1] = 0;
@@ -1078,6 +1094,7 @@ static void load_room(int stage, int room)
     for (unsigned l = 0; l < g->nlow; ++l)
         for (int i = 0; i < 16 && (rm->lowmask >> l & 1); ++i) cyc_mod_chr_poke((uint16_t)(0x1000 + g->low[l].tile * 16 + i), s_mm2[g->low[l].off + (uint32_t)i]);
     set_palettes(stage, room);
+    if (stage < 8 && page_now() >= mm6_crossover_boss_corridor(stage)) mm2_door_colours(stage, page_now());   /* a start behind the first door (Endless, the rematch room) */
     s_room = room;
 }
 
@@ -1099,6 +1116,9 @@ static int on_room_left(uint16_t addr)
     (void)addr;
     if (stage_now() >= 0 && !cyc_mod_isolated() && mm6_wide_room_change()) {
         W(0xEF, 0);
+        CycModRegs r; cyc_mod_regs(&r);
+        const int from = R(0x0100 | (uint8_t)(r.s + 1)) | R(0x0100 | (uint8_t)(r.s + 2)) << 8;
+        if (from >= 0xD71C && from < 0xD7AF) mm2_door_colours(stage_now(), R(0x57));   /* sideways (3E:D71C right, D75B left) */
         /* Needle Man's door: MM3 gives palette 3 the boss room's colours before the scroll (camera.asm), the
          * two rooms' walls are drawn with it */
         if (stage_now() == 8 && R(0x57) >= 16) {

@@ -98,7 +98,10 @@ static int on_record(uint16_t addr)
     return 1;                                   /* RTS */
 }
 /* 3F:F523 (boss room, JSR at F94D) / 3F:F52F (stage load, JSR at CDFA), Y = stage:
- * C = 1 when that boss is beaten. Other callers (stage select) keep stock. */
+ * C = 1 when that boss is beaten. Other callers (stage select) keep stock.
+ * The stage load asks for the colours only: MM6 shows its own stages in other ones once their boss is beaten ($06A0 = 1, palettes from bank $28
+ * in place of $37, 3E:C9EF). The other games' stages have one set, in bank $37, so they are never beaten there: with the bit MM2's came back
+ * in Blizzard Man's colours (issue 140; MM1's and MM3's to MM5's put their own in afterwards). */
 static int on_beaten(uint16_t addr)
 {
     int k = mm2_stage();
@@ -110,7 +113,7 @@ static int on_beaten(uint16_t addr)
         return 1;
     }
     if (k < 0 || r.y != 0 || !((addr == 0xF523 && from == 0xF950) || (addr == 0xF52F && from == 0xCDFD))) return 0;
-    r.p = (uint8_t)((r.p & ~1u) | (uint8_t)(mm6_wily2_refight() == k || k >= 64 ? 0 : s_beaten >> k & 1u));   /* [S5] k >= 64: no bit (was a shift past 63) */   /* refight: never beaten */
+    r.p = (uint8_t)((r.p & ~1u) | (uint8_t)(addr == 0xF52F || mm6_wily2_refight() == k || k >= 64 ? 0 : s_beaten >> k & 1u));   /* [S5] k >= 64: no bit (was a shift past 63) */   /* refight: never beaten */
     cyc_mod_set_regs(&r);
     return 1;
 }

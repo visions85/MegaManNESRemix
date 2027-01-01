@@ -3164,3 +3164,20 @@ One player, 426 x 240, v0.99.14; each fault seen in the player's own recording f
   L / R switching off; savestates from four moments of a teleport; two players with two different `$3E` weapons into a room in MM1-MM5, MM7, MM9 and MM10, in the rematch room there and back (a weapon and the buster); MM6's own teleporters. All 258 crossover routes the same pixel for pixel (6333 pictures; they teleport with the buster).
   Not tried: two copies online, a real window, Windows, Linux, Android, Bass and Proto Man.
 - Merged with main (issues 139 and 141) 2027-01-01 (user: "Merge and push"). Not released. The merged build: the teleporter checks again, and 110 routes (the castles, Gyro Man's and Stone Man's stages among them) the same as in the build before the merge.
+
+## Mega Man 2's colours: stages already beaten, and the rooms behind a door (2027-01-01, branch `crossover/issue-140-colours`, issue 140)
+- **A beaten stage came back in Blizzard Man's colours** (F9 `20270101-171022-57dcce`, `171133-8b3fb4`, `172517-6455ee`; all eight of MM2's Robot Masters). MM6 shows its own stages in other colours once their boss is beaten:
+  the stage load asks (3E:CDFA, 3F:F52F), sets `$06A0`, and the palette loader (3E:C9EF) reads bank $28 in place of $37. Our colours are in bank $37 only. `on_beaten` (`mm6_bosses.c`) says "not beaten" there for every stage of ours;
+  the boss room's own question (3F:F523) is as before. MM1's and MM3's to MM5's stages asked the same way, but put their colours in themselves. MM6's own stages keep their second colours.
+  `MM6_WPN_BEATEN` changes the select page only, so a test with it shows nothing of this.
+- **Bubble Man's net** (F9 `172256-9116c4`): blue on blue, or red and white after an Anko left alive. MM2 puts some colours in as the picture goes to the next screen sideways (0E:transition_load_palette, tables $9148 / $9156 / $9164 / $9172);
+  that was missing. `mm2_door_colours` (`mm6_enemies.c`) does it from the player's ROM, for every stage that has an entry:
+  - Bubble Man: the net is light and dark blue; the space under the corridor is black. Not from screen 4, as in MM2.
+  - Crash Man: the blue blocks in the corridor and the boss room are black, the walls' lines too.
+  - Wily 3: the last room's floor has its colours from the start, not only when the boss comes. Wily 6: no stars in the last room until the alien's fight, and the shutter goes dark as he walks through.
+  - Air Man: colours that no cell in those rooms shows.
+  A start behind the first door (Endless, the rematch room) gets them in `load_room`.
+- Checked on Linux, headless, 4:3, against 0.99.15: the three recordings; from the second one's file (all bosses beaten) the other six stages, wrong before and right now, Mega Man 3 and 4's upper middle stage the same in all pictures;
+  the net's recording, through the pause menu too; the doors of Bubble, Air and Crash Man, Wily 3 and 6, the alien's whole entrance.
+  Not tried: widescreen, two players, a rematch in the rematch room, Endless, Windows, Mac, Android. The colours behind the doors follow MM2's code; MM2 itself was not run beside them.
+- Not looked at: MM6 keeps its list of things gone for good over a death, so an Anko beaten once stays away after one. Whether MM2 brings it back was not compared.
