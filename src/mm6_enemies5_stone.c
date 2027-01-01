@@ -318,24 +318,22 @@ static void eddie(Obj *o)
     }
 }
 
-/* ---- $2B cannon with rear armour (1C:$9950) + $2C its shot -------------------
+/* ---- $2B cannon with a shield (1C:$9950) + $2C its shot -------------------
  * Never turns (it faces the player at spawn). IDLE: sub $56 held on phase 0, 120 frames;
  * FIRE: phases 1-6 (10 frames each, events on var3 == 8): phase 3 fires $2C (sub $57,
  * contact 4, not shootable: shots pass, Water Wave / Star Crash delete it; 2.00 px/f) from
- * (+-12, +4); phase 6 -> IDLE. Armour (1C:99CB): a player shot from behind tinks. Here:
- * while the player is behind it, every shot bounces (class 6; MM5 tests the shot's own
- * position, nearly always the player's side).
+ * (+-12, +4); phase 6 -> IDLE. Its shield (1C:99CB) is in front of it while it is idle and in phase 6, and over its head
+ * in phases 1-5: a shot from the front tinks on it (MM6's class 3), one from behind does not. (Until 2027-01-01 the armour
+ * was taken for one on its back; issue 139.) Not done: after such a tink MM5 lets those from behind tink too, until it fires.
  * phase: 0 init, 1 idle, 2 fire, $80 shot; timer = frames. */
 enum { CN_IDLE = 1, CN_FIRE, CN_SHOT = 0x80 };
 static void cannon(Obj *o)
 {
     if (o->phase == CN_SHOT) { raw_shot(o, 0x2C, 0x57, 4, 10, 8); return; }
     if (o->phase == 0) { en_face_player(o); o->phase = CN_IDLE; o->timer = 0; }
-    int x, y; en_player_pos(&x, &y);
-    int behind = o->right ? x < px(o->x) : x > px(o->x);
-    o->cls = (behind ? 0x60 : 0x10) | 5;
+    const int d = anim_tick(o, 0x56);
+    o->cls = (o->phase == CN_IDLE || o->timer >= 6 * d ? 0x30 : 0x10) | 5;
     if (en_take_hits(o)) return;
-    int d = anim_tick(o, 0x56);
     if (o->phase == CN_IDLE) {
         en_anim_hold(o, 0x56, 0);
         if (++o->timer >= 120) { o->phase = CN_FIRE; o->timer = d; }

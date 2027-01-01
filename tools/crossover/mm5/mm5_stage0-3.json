@@ -40612,7 +40612,7 @@
    "item_drop": "standard (explosion $B8 sub $42 rolls on death, see engine.item_drop)"
   },
   "2B": {
-   "name": "stationary cannon with rear armour (Stone, Gyro; name not identified)",
+   "name": "stationary cannon with a shield in front (Stone, Gyro; name not identified)",
    "mm5_id": "2B",
    "stages": [
     2,

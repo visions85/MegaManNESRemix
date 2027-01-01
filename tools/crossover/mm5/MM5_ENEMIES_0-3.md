@@ -702,19 +702,19 @@ Damage columns use R4's weapon ids: B buster (table value is a gate: nonzero = 1
 - anims: 0x53 $BCD7 2 x 9 f ids [159, 160], CHR 1K [27]
 - uncertain: name; only one child alive at a time per pod
 
-### $2B stationary cannon with rear armour (Stone, Gyro; name not identified)
+### $2B stationary cannon with a shield in front (Stone, Gyro; name not identified)
 
 - stages [2, 3]; routine 0x1C:$9950 (file 0x39960; fork: 1C:9950); anim bank 0x12
 - hp 2; contact 5; shape 0xCC (contact, shootable (size index $0C)) contact [18, 24] weapon [13, 14] hitbox [26, 28]; spawn flags 0x00 (none); death transform None; drop: standard (explosion $B8 sub $42 rolls on death, see engine.item_drop)
 - damage: B 1, Water 1, Gyro 1, Crystal 1, Napalm 1, Arrow 3, Stone 1, Gravity 1, Charge 1, Star 1, Beat 1
 - spawn: stage 2 code 0x14: flags 0x00, shape 0xCC, sub 0x56, hp 2, xvel 1.00 (1B:$9A42/$9AD2/$9B62/$9BF2/$9C82/$9D12)
-- behaviour: Never turns: its dir/flip come from the spawn engine (facing the player at spawn). IDLE (1C:9950): anim held on phase 0, $0480 counts up; at 120 ($78): anim phase 1, shape |= $40 (shootable), PC $996E. FIRE (1C:996E): on the frame var3 == 8 in phase 3 it fires one shot type $2C sub $57 shape $87 at spawn offset $0E (-12,+4) facing left / $0F (+12,+4) facing right, xvel 2.00, same dir; in phase 6 (var3 == 8) back to IDLE with $0480 = 0. ARMOUR (1C:99CB, run while idle and on the other frames of phase 6): unless the selected weapon $32 is 7 (Gravity Hold), if a player shot overlaps it (EFF8) and comes from behind (from the left while it faces right, or from the right while it faces left), its shootable bit is cleared, so that shot tinks; the bit is only set again at the next firing cycle. Shots from the front hit normally (spawn shape $CC is shootable).
+- behaviour: Never turns: its dir/flip come from the spawn engine (facing the player at spawn). IDLE (1C:9950): anim held on phase 0, $0480 counts up; at 120 ($78): anim phase 1, shape |= $40 (shootable), PC $996E. FIRE (1C:996E): on the frame var3 == 8 in phase 3 it fires one shot type $2C sub $57 shape $87 at spawn offset $0E (-12,+4) facing left / $0F (+12,+4) facing right, xvel 2.00, same dir; in phase 6 (var3 == 8) back to IDLE with $0480 = 0. ARMOUR (1C:99CB, run while idle and on the other frames of phase 6): unless the selected weapon $32 is 7 (Gravity Hold), if a player shot overlaps it (EFF8) and comes from the front (1C:99D6: from the left while bit 5 of $0528 is clear = it faces left, from the right while it is set), its shootable bit is cleared, so that shot tinks on its shield; the bit is only set again at the next firing cycle, where the shield is over its head (phases 1-5). Shots from behind hit normally (spawn shape $CC is shootable).
 - timing: {"fire_cycle": 120, "shot_speed": 2.0}
 - states: idle [anim 56] held on phase 0, 120 frames; fire [anim 56] phases 1-6, shot at phase 3
 - child $2C sub 57: spawn spawn offset $0E (-12,+4) / $0F (+12,+4) by facing (EAF5); velocity xvel 2.00, dir = parent dir; behaviour raw horizontal flight (1D:8DE2 = JMP EA65), no terrain; shape $87; hp 0; src 1C:999F-99CA
 - MM4: None; MM6: None
 - anims: 0x56 $BCE8 7 x 9 f ids [174, 175, 176, 176, 176, 176, 175], CHR 1K [32]; 0x57 $BCF1 1 x 9 f ids [177], CHR 1K [32]
-- uncertain: The armour test reads only the shot position vs its facing; the exact intent (shield on the back) is inferred.
+- (corrected 2027-01-01, issue 139: this said the armour was on its back)
 
 ### $2E drop lift: rides a fixed vector once the player stands on it, pauses, then falls (Stone, Gyro)
 
