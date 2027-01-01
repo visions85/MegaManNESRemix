@@ -39,6 +39,7 @@
 #include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music9.h"
+#include "mm6_wily9h.h"
 #include "mm6_scene9.h"
 #include "mm6_shop.h"
 #include "mm6_intro9.h"
@@ -1044,6 +1045,11 @@ static void list_cycles(int s)
     }
 }
 
+/* Wily 4's ninth teleporter: MM9 shows its light alone. Its map has eight blank blocks there, $32, $33 .. $62, $63, where the other eight have a tube, $30, $31 ..
+ * $60, $61 (head and base solid, the glass in front of Mega Man). Ours has the tube too, once the eight are beaten (user, issue 137: "Add a tube") */
+enum { WILY4_9 = 11, TUBE_X = 7, TUBE_Y = 3 };           /* 2 x 4 cells on page MM6_WILY9H_HUB */
+static int tube(int s, int page, int x16, int y16) { return s == WILY4_9 && page == MM6_WILY9H_HUB && x16 >= TUBE_X && x16 < TUBE_X + 2 && y16 >= TUBE_Y && y16 < TUBE_Y + 4; }
+
 static uint16_t s_breaks[M4_MAX_PAGES][16];             /* Hornet Man's placed blocks, a bit per cell */
 /* Jewel Man's mini-boss room (page 11): shutters, rows 10-13, at the right edge of the page before and of its own */
 /* Wily 2's corridor to the boss (page 26): rows 8-11, at its left edge and over its right one */
@@ -1232,7 +1238,7 @@ static int shutter10(int s, int p, int x, int y, unsigned b)
 int mm6x9_alt(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal)
 {
     const Alt9 *a = alt_at(s, page, x16, y16);
-    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return s >= MM7 && a->attr == M9_ICE ? 6 : s >= MM7 && (a->attr & 15) == M9_LADDER ? 7 : s >= MM7 && (a->attr & 15) == M9_LTOP ? 8 : a->group == M10_SW_BELT ? (a->attr & 0x2000 ? 4 : 5) : a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE || (a->group == M10_SW_GOAL && a->attr & 1) ? 3 : 1; }
+    if (a) { memcpy(tiles, a->c.tile, 4); *pal = a->c.pal; return s >= MM7 && a->attr == M9_ICE ? 6 : s >= MM7 && (a->attr & 15) == M9_LADDER ? 7 : s >= MM7 && (a->attr & 15) == M9_LTOP ? 8 : a->group == M10_SW_BELT ? (a->attr & 0x2000 ? 4 : 5) : a->attr & M9_WATER ? 2 : (a->attr & 15) == 4 || a->group == M10_SW_BRIDGE || (s == WILY4_9 && a->attr & 1) || (a->group == M10_SW_GOAL && a->attr & 1) ? 3 : 1; }
     if (!hatch(s, page, x16, y16)) return 0;
     const Cell9 *c = &s_hatch[hatch_no(s)][(y16 > HATCH_Y ? 3 : 0) + x16 - HATCH_X];
     memcpy(tiles, c->tile, 4); *pal = c->pal;
@@ -1633,6 +1639,8 @@ static int build_stage(int s)
         for (unsigned i = 0; s == 9 && i < sizeof k_paint / sizeof k_paint[0]; ++i)
             for (unsigned q = 0; q < k_paint[i].n; ++q) add_alt(s, k_paint[i].x + (int)q, k_paint[i].y, M9_SW_PAINT, k_paint[i].block + q);
     }
+    for (unsigned q = 0; s == WILY4_9 && q < 8; ++q)
+        add_alt_at(s, MM6_WILY9H_HUB, TUBE_X + (int)(q & 1), TUBE_Y + (int)(q >> 1), M9_SW_TUBE, 0x30 + (q >> 1) * 16 + (q & 1));
     for (int k = 0; k < 9; ++k)                          /* [MM10] ... and their cells broken, as the map has them */
         for (int j = 0, x, y; cblock10_in(s, k) && mm6_en9x_place(s, 0x42050F00u + (unsigned)k, j, &x, &y); ++j)
             for (int q = 0, wide = cblock10_wide(k) ? 2 : 1; q < 2 * wide; ++q)
@@ -1987,8 +1995,12 @@ int mm6x9_front(int x, int y)
         const int cx = x + (i & 1 ? 7 : 0), cy = y + (i & 2 ? 7 : 0);
         uint8_t t[4];
         if (cy < 0 || cy >= 240) continue;
-        const int a = mm6x9_cell(s, cx >> 8, cx >> 4 & 15, cy >> 4, t, NULL);
+        int a = mm6x9_cell(s, cx >> 8, cx >> 4 & 15, cy >> 4, t, NULL);
         if (a < 0) continue;
+        if (tube(s, cx >> 8, cx >> 4 & 15, cy >> 4) && mm6x_group_on(mm6_crossover_current(), M9_SW_TUBE)) {
+            const Alt9 *c = alt_at(s, cx >> 8, cx >> 4 & 15, cy >> 4);
+            if (c) { a = c->attr; memcpy(t, c->c.tile, 4); }
+        }
         const int w = (i & 1 ? (cx & 15) < 7 ? (cx & 15) + 1 : 8 : (cx & 15) > 8 ? 16 - (cx & 15) : 8) * (i & 2 ? (cy & 15) < 7 ? (cy & 15) + 1 : 8 : (cy & 15) > 8 ? 16 - (cy & 15) : 8);
         if (a & M9_FRONT && s >= MM7 && mm6_en9x_cell(mm6_crossover_current(), cx >> 8, cx >> 4 & 15, cy >> 4, NULL, NULL) == 2) continue;   /* (Slash Man's trees, burnt) */
         if (a & M9_FRONT) front += w;

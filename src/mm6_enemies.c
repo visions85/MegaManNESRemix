@@ -1903,12 +1903,13 @@ static int side_kind(const Mm2Kind *kd)
     return 0;
 }
 /* an entry of the running stage's list: -1 not a crossover kind, 1 may come in at the sides now, 0 not (its kind; the sprite
- * tiles in place are another room's; an arena shows a room of its own) */
+ * tiles in place are another room's; an arena shows a room of its own). MM9's, MM10's and MM7's tiles come as they are needed
+ * (mm6_en9x_dma) and a wide picture has every enemy's own colours: theirs may be of the next room, which there is often one page */
 int mm6_enemies_side(int type, int page)
 {
     const int stage = stage_now(), local = type >= 0 && type < 256 ? s_local_of_type[type] : -1;
     if (stage < 0 || local < 0 || local >= s_st[stage].nkinds) return -1;
-    return local != s_st[stage].boss && page_now() == R(0x57) && s_room >= 0 && room_of(stage, page) == s_room && side_kind(kind_of(stage, local));
+    return local != s_st[stage].boss && page_now() == R(0x57) && s_room >= 0 && (kind_of(stage, local)->game == 9 || room_of(stage, page) == s_room) && side_kind(kind_of(stage, local));
 }
 
 /* [MM9] The kinds the Black Hole Bomb drags in: every enemy of the Robot Masters' stages, in the castles too, but not what cannot
@@ -3152,6 +3153,17 @@ static int on_platform(uint16_t addr)
         if (kd && kd->type >= 0x53 && kd->type <= 0x55) return 1;   /* MM2's block that appeared around him (mm6_enemies_heat.c) */
     }
     if (junk_contact(r.y)) return 1;
+    if (r.y >= FIRST_SLOT && r.y <= LAST_SLOT && stage_now() >= 0 && (int8_t)R(0xEE) < 0) {
+        /* he stands on two at once: MM6 measures both from where he was before the first lifted him ($02, 3F:ECC4), so the second did it
+         * again, and he trembled between two balls (F9 report 062158). Here from where he is */
+        const int pen = R(0xEC) + (int8_t)(R(O_Y) - (uint8_t)(R(0x02) - R(O_HITBOX)));
+        if (pen != R(0xEC) && pen < 128) { if (pen <= 0) return 1; W(0xEC, (uint8_t)pen); W(0xEE, (uint8_t)-pen); }
+    }
+    if (r.y >= FIRST_SLOT && r.y <= LAST_SLOT && mm6x_is_x9(stage_now()) && (int8_t)R(0xEE) >= 0 && R(0xEB) >= R(0xEC) && en_slot_kind(r.y) >= 0 && mm6_en9x_over((unsigned)en_slot_kind(r.y))) {
+        /* a rocket ball over him while he stands on the floor: MM6 presses him into it. At its side it keeps him out; else it does nothing */
+        int x, y; en_player_pos(&x, &y);
+        if (en_solid(en_tile(stage_now(), x - 6, y + 13)) || en_solid(en_tile(stage_now(), x + 6, y + 13))) { if (R(0xEB) > 6) return 1; W(0xEC, 0xFF); }
+    }
     if (r.y >= 1 && r.y <= LAST_SLOT && mm6x_is_x9(stage_now()) && en_slot_kind(r.y) >= 0 && mm6_en9x_lands((unsigned)en_slot_kind(r.y))) {
         /* MM9 lands him whenever his feet were over it a frame ago ($800B8794), by however little; MM6 pushes him off its edge when that is less than he
          * has fallen into it */

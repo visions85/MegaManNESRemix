@@ -782,6 +782,7 @@ int mm6_crossover_cell_on(int k, int page, int x16, int y16, int *on)   /* [MM7]
 static int wrapped(int k, const uint8_t *ci) { return (mm6x_mm9_stage(k) >= 8 || mm6x_is_mm10(k) || mm6x_is_mm7(k) || mm6x_gemini_stars(k) || k == 18 || k == 27) && en_nt_wraps(ci); }   /* (18: Drill Man's hidden blocks, 27: Gyro Man's falling ones) */
 static void swap_cell(const uint8_t *ci, const SwCell *d, const uint8_t from[4], const uint8_t to[4], int pal_from, int pal_to)
 {
+    if (d->y16 >= 15) return;                            /* (below the picture: a nametable has 15 rows, its colours come after them) */
     const int x = d->page * 256 + d->x16 * 16, parts = en_cell_parts(x);
     const size_t nt = (size_t)(cyc_mod_peek(0xFA) & 1) * 0x400u, off = nt + (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
     int done = 0;
@@ -817,7 +818,7 @@ void mm6_crossover_switch(int k, int i)
     const int wraps = wrapped(k, ci);
     for (int j = 0; j < s_nsw[k]; ++j) {      /* every cell with this id (MM4 cells share ids) */
         const SwCell *d = &s_sw[k][j];
-        if (d->id != c->id || (j != i && mm23(k) && !gem)) continue;   /* MM2 / MM3: one cell per id */
+        if (d->id != c->id || d->y16 >= 15 || (j != i && mm23(k) && !gem)) continue;   /* MM2 / MM3: one cell per id */
         if (wraps) { swap_cell(ci, d, tl, alt, s_tsa_copy[k][0x400 + c->id] & 3, s_tsa_copy[k][0x1B00 + 0x400 + c->id] & 3); continue; }
         size_t off = (size_t)(d->y16 * 2) * 32 + (size_t)d->x16 * 2;
         int dp = d->page - cyc_mod_peek(0x57);      /* [E3] Ring: ids shared across pages, */
@@ -867,7 +868,7 @@ void mm6_crossover_unswitch(int k, int i)
     const int wraps = wrapped(k, ci);
     for (int j = 0; j < s_nsw[k]; ++j) {
         const SwCell *d = &s_sw[k][j];
-        if (d->id != c->id || (j != i && mm23(k))) continue;
+        if (d->id != c->id || d->y16 >= 15 || (j != i && mm23(k))) continue;
         if (wraps) { swap_cell(ci, d, alt, tl, s_tsa_copy[k][0x1B00 + 0x400 + c->id] & 3, s_tsa_copy[k][0x400 + c->id] & 3); continue; }   /* (as mm6_crossover_switch) */
         int dp = d->page - cyc_mod_peek(0x57);
         if (dp < 0 || dp > 1) continue;

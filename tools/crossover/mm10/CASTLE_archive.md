@@ -26,7 +26,7 @@
 | 3 (45) | Tornado | $8010D594 storm ($8010F6EC, $801151F4) | 3 Pump |
 
 One ball at a time takes a form (never one that is beaten), makes its move and flies home. It is only open to hits while it is out.
-The boss song ($10) plays for variant 2 alone. Hits use the weakness chart (`mm6_weak_hit`) with the Robot Master of the same row.
+The boss song (232) plays for all three, the stage's second song (227) after the first two (`MM10_SOUND.md`; until 2027-01-01, issue 137, only the third had it here). Hits use the weakness chart (`mm6_weak_hit`) with the Robot Master of the same row.
 
 ## Here
 

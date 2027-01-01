@@ -12,6 +12,7 @@
 #include "mm6_coop.h"
 #include "mm6_wily9.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover9.h"
 #include "mm6_enemies.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_save.h"
@@ -189,11 +190,23 @@ static int touch(void)                                   /* this player at a tel
     }
     return 0;
 }
+/* The ninth's tube (ours: mm6_crossover9.c, `tube`) stands while its light is on. Its head and base are solid: a savestate from before there was one can
+ * have a player where they come, and MM6 would crush him, so they wait until he is out */
+static void tube(void)
+{
+    const int on = open_(8);
+    if (on == mm6x_group_on(W4, M9_SW_TUBE)) return;
+    if (!on) { mm6_crossover_unswitch_group(W4, M9_SW_TUBE); return; }
+    int in = 0;
+    MM6_EACH_PLAYER if (R(0x03A0) == 0x04 && R(0x046F) == MM6_WILY9H_HUB && abs(R(0x0486) - k_gate[8].x) < 26 && abs(R(0x04CB) - k_gate[8].y) < 46) in = 1;
+    if (!in) mm6_crossover_switch_group(W4, M9_SW_TUBE);
+}
 void mm6_wily9h_frame(void)
 {
     if (!s_on || cyc_mod_isolated()) return;
     guest();
     if (!S.live || mm6_crossover_current() != W4 || R(0x51) != 0 || R(0xF0) != 0) return;
+    tube();
     if (R(0x0684) > MM6_WILY9H_HUB) W_(0x0684, MM6_WILY9H_HUB);   /* MM9 starts again at the teleporters */
     if (S.land && R(0x03A0) == 0x03) {                   /* READY cut to its last frame, the beam 9 px above his place */
         const unsigned c = (unsigned)R(0x0413) << 8 | R(0x042A);

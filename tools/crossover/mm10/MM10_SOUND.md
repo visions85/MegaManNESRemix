@@ -36,8 +36,9 @@ QA: `MM6_MUSIC_DEBUG=1` logs requests, songs and effects; `=3` also each Wii son
 The stage songs are taken by the archive's own names (MM10 starts them from stage data, `$80041648`: not decoded). One Wii
 song plays at a time: an MM9 song stops MM10's and the other way round; F0/F2 stop, F3/F4 pause and F6 fade both.
 The castle: 226 WILY1_1, 228-231 Wily 2-5; Wily 1 after a restart at a checkpoint 227 WILY1_2 (MM10's song table $802EA210; `$80041678` takes 17 for 16 when
-the restart number `$8050FFE0` is set; the song is only started at a stage's start or restart, script op $18). Bosses: 232 WILYBOSS on Wily 1-3 (Wily 1: only the
-third Archive), 224 for the rematches, 240 WILYMACHINE, 241 WILYCAPSULE. Map 249 / 250, story and ending 242-248, 251, roll 252 (`CASTLE_map.md`).
+the restart number `$8050FFE0` is set), and after the first and the second Archive: st09's own routine ($800EAF04, 14 steps in its byte $B) runs script $80304B10 when one is beaten:
+op 18 02 (stop), 18 00 with $11 (227). Script op $18: 00 a song by number (+ 210), 01 the stage's ($802EA210), 02 stop. Bosses: 232 WILYBOSS on Wily 1-3 (Wily 1: all three Archives,
+scripts $803048E8, $80304978, $80304A08: stop, 40 frames, the song, 60 frames, the Archive), 224 for the rematches, 240 WILYMACHINE, 241 WILYCAPSULE. Map 249 / 250, story and ending 242-248, 251, roll 252 (`CASTLE_map.md`).
 The DLC: Endless 236, special stages 237-239 (`DLC_STAGES.md`). Title 225 and the opening: `../title/TITLE_MM10.md`. Not used yet: 210 MENU, shops (233-235: by character, $802EACAC), 253 CHALLENGE, 254 ALLSTAGECLEAR.
 
 ## Effects
