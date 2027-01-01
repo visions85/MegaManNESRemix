@@ -2514,7 +2514,14 @@ build and is gone in the new one, except the next room's colours after the barri
   $A60E, colour sets $A58E). One counter for all four (`s_pal3`, in the save states as `enemies.mm3-colours`). Gemini Man, Spark Man and their Doc Robot stages. Top, Snake and Shadow
   Man have theirs in their own ticks. **Spark Man's lights change every 3 frames, as in MM3**; there is no slower option.
 - **92, the stars** (`mm6_gemini3_sky`): MM3's game mode 2 shows only screen 0's sky, every 256 px, at a quarter of the camera's speed, above line $A0, on screens 0-8. It is a layer of
-  `mm6_layer4.c` now (4:3 and widescreen, Doc Gemini too), and the map has the same stars there (`mm3_pic`). The planet on screen 1 is never seen in MM3: gone.
+  `mm6_layer4.c` now (4:3 and widescreen, Doc Gemini too), and the map has the same stars there (`mm3_pic`). The planet on screen 1 is never seen in MM3: gone
+  (back since 2027-01-01, see the next point).
+- **The ringed planet** (`mm6x_gemini_sky` in `mm6_crossover.c`; the user wanted it back, MM3 itself never shows it): once in the sky of screens 0-8, at its place on MM3's map (336 px
+  from the sky's start), going along with the stars; Doc Gemini's stage too. 4:3: its columns are put into the layer's nametable only while they are in the picture (`mm6x_gemini_planet`),
+  so it does not come round every 256 px. Widescreen: the whole sky is drawn by `sky_line` in `mm6_world.c` from the wide picture's own place (by the console's camera it slid to the right at
+  the start of the stage); two-player halves: each from its own place. The stage's data is as it was, so F7 states go on loading (one of 0.99.15 tried). Its colours stand still: the
+  pulse of the caves below (`mm3_colours`, two sets of three) is left out on screens 0-8, where nothing else has them. The pause menu's fades: no object asks for the sky then, `sky_fades`
+  in `mm6_layer4.c` keeps it on while the stage is still to be seen. Seen: start, page to page, pause, death, room's end and the drop, 4:3, 16:9, 32:9, two halves, both stages.
 - **92, the barrier** (page 9): it has its own tiles (CHR $42, `gemini_tiles`). Proto Man ($78, `proto_scene`) whistles, comes down, stands for 255 frames and goes; then the six blocks go
   (switch group 1). $74 is the lights on top. Until the scroll down is over the room keeps the colours of $AABE (blue ice). The orange strip at the top in the last frames of that scroll is MM3's.
 - **92, eggs of the next page stayed on the screen:** the nametable wraps, and they were looked for in the other one (`wrapped`).

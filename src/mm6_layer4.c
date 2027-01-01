@@ -28,6 +28,7 @@
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "cyc_ring.h"   /* trace only: the frame number */
+#include "mm6_keep.h"
 #include "mod_savestate.h"
 #include "mod_function_hooks.h"
 #include <stdio.h>
@@ -99,6 +100,7 @@ int mm6x4_layer_shown(void) { return S.shown; }
 /* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E; Gemini's stars; the empty strip over
  * Star Man's part that rises and sinks) */
 int mm6x4_layer_repeats(void) { return S.shown && ((S.k == 22 && S.screen == 0x1E) || (S.k == 28 && S.s_top) || mm6x_gemini_stars(S.k)) && !cyc_mod_isolated(); }
+int mm6x4_layer_gemini(void) { return S.shown && mm6x_gemini_stars(S.k) && !cyc_mod_isolated() ? S.k : 0; }
 int mm6x4_layer_alone(void) { return S.shown && S.s_top && S.k == 25 && S3.s_n == 2 && !cyc_mod_isolated() ? S3.s_sp[1].line : 0; }
 int mm6x4_layer_rolls(void) { return S.shown && !S.s_top && S4.s_on && (S.k == 25 || S.k == 29) && !cyc_mod_isolated(); }
 /* [D] */
@@ -113,6 +115,7 @@ int mm6x4_layer_y(int k, int x, int y)
  * nametable (960 tiles + 64 attribute bytes); [R] tile row r at nametable row
  * r + row (uncovered rows: metatile 0; a quadrant takes its upper row's palette), its
  * rows 0..head_rows-1 from screen head */
+static int gemini_sky(void) { return mm6x_gemini_near(R(0x57) << 8 | R(0x56), S4.x); }   /* the px of Gemini's sky at the picture's left edge */
 static int screen_nt(int s, int screen, int row, int head_rows, int head, uint8_t nt[0x400])
 {
     /* [F5] s 8-15 = MM5 stage s - 8 (bank s - 8 at $A000: $A900 layout, $B600 blocks, $B200
@@ -120,7 +123,7 @@ static int screen_nt(int s, int screen, int row, int head_rows, int head, uint8_
     int mm5 = (s >= 8 && s < 16) || (s >= 24 && s < 32);   /* [S4] s 16-23: MM4 stage s - 8 (the endgame); [S5] 24-31: MM5 stage s - 16 */
     const uint8_t *p = mm5 ? mm6_crossover_mm5() : mm6_crossover_mm4();
     int last = mm5 ? 95 : 63, s5 = s >= 24 ? s - 16 : s - 8;
-    if (s >= 100) return mm6x_mm3_sky_nt(s - 100, nt);   /* MM3: Gemini's stars, 100 + the stage */
+    if (s >= 100) return mm6x_mm3_sky_nt(s - 100, gemini_sky(), nt);   /* MM3: Gemini's stars and planet, 100 + the stage */
     if (!p || s < 0 || s > 31 || screen < 0 || screen > last || head < 0 || head > last) return 0;
     const uint8_t *b = p + (mm5 ? (unsigned)s5 : (unsigned)(0x20 | (s >= 16 ? s - 8 : s))) * 0x2000u;
     /* [S5] MM5: the layout from the stage bank, the rest from its block bank (F:$D4C2; W3's arenas F:$D793) */
@@ -157,7 +160,7 @@ static void draw(int s, int screen, int row, int head_rows, int head)
     static uint8_t img[0x400];
     static int img_s = -1, img_screen = -1, img_row = 0, img_hr = 0, img_head = 0, img_ver = 0;
     if (screen < 0) return;
-    int ver = s >= 0 && s < 32 && s_ver[s] ? s_ver[s]() : 0;   /* [D5b] */
+    int ver = s >= 100 ? mm6x_gemini_planet(gemini_sky()) : s >= 0 && s < 32 && s_ver[s] ? s_ver[s]() : 0;   /* [D5b] */
     if (img_s != s || img_screen != screen || img_row != row || img_hr != head_rows || img_head != head || img_ver != ver) {
         if (!screen_nt(s, screen, row, head_rows, head, img)) return;
         img_s = s; img_screen = screen; img_row = row; img_hr = head_rows; img_head = head; img_ver = ver;
@@ -259,7 +262,20 @@ static void kept_nt(int k)
     cyc_mod_ciram_upload(0x400u, S5.nt, sizeof S5.nt);
     S5.st = 0;
 }
-void mm6x4_layer_forget(void) { S5.st = 0; }
+/* Gemini's sky while the pause menu fades the stage out and in again. Nothing in the stage runs then that asks for it: the planet went off
+ * before the picture was dark, and came back only when the game went on. st 1: it may be the fade out (n: frames so far), 2: the menu had
+ * the screen. */
+static struct { uint8_t st, n; } S6;
+NES_MOD_CONSTRUCTOR(keep_sky) { MM6_KEEP("layer4.sky", S6); }
+static int sky_fades(int k)
+{
+    if (S.asked || !mm6x_gemini_stars(k) || S.ask_k != k || R(0x57) >= MM6X_GEMINI_SKY) { S6.st = S6.n = 0; return 0; }
+    if (mm6_crossover_menu()) { S6.st = 2; S6.n = 0; return 0; }
+    if (!S6.st && S.shown) S6.st = 1;
+    if (!S6.st || ++S6.n > 90 || (S6.st == 1 && S6.n > 4 && !R(0x48))) { S6.st = 0; return 0; }
+    return R(0x48) < 0x30;                                        /* ($48: how dark; $30 is black) */
+}
+void mm6x4_layer_forget(void) { S5.st = 0; S6.st = S6.n = 0; }
 static void release(void)
 {
     top_x(0);
@@ -279,7 +295,8 @@ void mm6x4_layer_frame(int k)
     kept_nt(k);
     /* [R] frame_end comes every video frame: in a lag frame (MM6's logic still running, its
      * NMI takes the short path) nobody has asked yet, so the last request is kept once */
-    int asked = S.asked ? S.ask_k == k : S.shown && S.k == k && !S2.miss;
+    const int fades = sky_fades(k);
+    int asked = S.asked ? S.ask_k == k : fades || (S.shown && S.k == k && !S2.miss);
     S2.miss = S.asked ? 0 : 1;
     int ok = asked && !(getenv("MM6_LAYER_OFF") && *getenv("MM6_LAYER_OFF")) && mm6_crossover_current() == k && R(0x51) == 0 && !(R(0xFA) & 1) && R(0xF9) == 0;
     if (!ok && getenv("MM6_LAYER_TRACE")) fprintf(stderr, "[layer4] off: ring %u asked %d k %d cur %d 51=%02X FA=%02X F9=%02X\n", (unsigned)cyc_ring_frame, asked, k, mm6_crossover_current(), R(0x51), R(0xFA), R(0xF9));

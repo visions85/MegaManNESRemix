@@ -90,7 +90,14 @@
 #define MM6X_GEMINI_SKY  9
 #define MM6X_GEMINI_LINE 0xA0
 static inline int mm6x_gemini_stars(int k) { return k == 10 || k == MM6X_DOC3_FIRST + 1; }
-int mm6x_mm3_sky_nt(int k, uint8_t nt[0x400]);   /* mm6_crossover.c: screen 0 as a nametable, 0 without the ROM */
+/* mm6_crossover.c: screen 0 as a nametable, with the ringed planet's columns that the picture shows when its left edge is px `sky` of the
+ * sky (a quarter of the camera's x); 0 without the ROM */
+int mm6x_mm3_sky_nt(int k, int sky, uint8_t nt[0x400]);
+int mm6x_gemini_planet(int sky);                 /* those columns, a bit each: 0 = none of them, it is out of the picture */
+/* what is at px x of the sky (the planet once, the stars every 256 px), line y < MM6X_GEMINI_LINE; 0: nothing known */
+int mm6x_gemini_sky(int k, int x, int y, uint8_t *tile, uint8_t *pal);
+const uint8_t *mm6x_gemini_tile(int tile);       /* Gemini Man's tile $80-$FF as it is before the barrier's are loaded (16 bytes) */
+static inline int mm6x_gemini_near(int cam, int x8) { const int sky = cam >> 2; return sky + (int8_t)(x8 - sky); }   /* the sky's px of scroll x8 at camera cam */
 #define MM6X_DOC3_STAGES 4
 #define MM6X_BREAK3      48
 #define MM6X_WILY3_FIRST 49

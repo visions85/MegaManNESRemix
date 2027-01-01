@@ -506,12 +506,57 @@ static int mm3_sub(int k, int page, int x16, int y16)
     return mm3_at(g, 0xB700u + mt * 4u)[(y16 & 1) * 2 + (x16 & 1)];
 }
 /* The picture of a cell: over all of the first room of Gemini Man's stage and Doc Gemini's the stars of screen 0 (mm6_gemini3_sky; MM3
- * shows nothing else of the sky, screen 1's planet neither). */
+ * shows nothing else of the sky, screen 1's planet neither; that one is drawn into the layer: mm6x_gemini_sky). */
 static int mm3_pic(int k, int page, int x16, int y16)
 {
     return mm3_sub(k, mm6x_gemini_stars(k) && page < MM6X_GEMINI_SKY && y16 * 16 < MM6X_GEMINI_LINE ? 0 : page, x16, y16);
 }
-int mm6x_mm3_sky_nt(int k, uint8_t nt[0x400])
+/* The sky of that room: the stars of screen 0 every 256 px and, once, the planet with the ring that MM3 has on screen 1 and never
+ * shows (the user wanted it back after issue 92): at its place on the map, so 336-447 px from the sky's start. The stars behind it are
+ * screen 0's. Columns 0-31: a screen of stars, 32-63: the one with the planet. */
+static struct { int k; uint8_t tile[20][64], pal[20][64]; } s_sky = {.k = -1};
+enum { PLANET_X = 10, PLANET_W = 14, PLANET_Y = 2, PLANET_H = 6 };   /* columns of 8 px; rows of 16 px */
+static int sky_made(int k)
+{
+    if (!s_mm3 || !mm6x_gemini_stars(k)) return 0;
+    if (s_sky.k == k) return 1;
+    const unsigned g = mm3_gb(k);
+    for (int y = 0; y < 10; ++y)
+        for (int x = 0; x < 32; ++x) {
+            int sub = mm3_sub(k, 0, x & 15, y), planet = 0;
+            if (x >= 16 + PLANET_X / 2 && x < 16 + (PLANET_X + PLANET_W) / 2 && y >= PLANET_Y && y < PLANET_Y + PLANET_H) {
+                const int own = mm3_sub(k, 1, x & 15, y);
+                for (int t = 0; t < 4; ++t) {                /* (a cell of it: not only empty tiles and the two stars) */
+                    const uint8_t c = mm3_at(g, 0xBB00u + 0x100u * (unsigned)t)[own];
+                    planet |= c && c != 0x76 && c != 0x77;
+                }
+                if (planet) sub = own;
+            }
+            for (int t = 0; t < 4; ++t) {
+                s_sky.tile[y * 2 + (t >> 1)][x * 2 + (t & 1)] = mm3_at(g, 0xBB00u + 0x100u * (unsigned)t)[sub];
+                s_sky.pal[y * 2 + (t >> 1)][x * 2 + (t & 1)] = mm3_at(g, 0xBF00)[sub] & 3;
+            }
+        }
+    s_sky.k = k;
+    return 1;
+}
+int mm6x_gemini_sky(int k, int x, int y, uint8_t *tile, uint8_t *pal)
+{
+    if (y < 0 || y >= MM6X_GEMINI_LINE || !sky_made(k)) return 0;
+    const int col = ((x & 255) >> 3) + (x >= 256 && x < 512 ? 32 : 0);
+    *tile = s_sky.tile[y >> 3][col]; *pal = s_sky.pal[y >> 3][col];
+    return 1;
+}
+/* A column cut by the left edge is at the right edge, too (the nametable is as wide as the picture): then it is the stars', as the
+ * left 8 px are not shown; the sides of a wide picture do not come from the nametable. */
+int mm6x_gemini_planet(int sky)
+{
+    int shown = 0;
+    for (int c = 0; c < PLANET_W; ++c) { const int x = 256 + (PLANET_X + c) * 8; if (x >= sky && x < sky + 256) shown |= 1 << c; }
+    return shown;
+}
+const uint8_t *mm6x_gemini_tile(int tile) { return s_mm3 && tile >= 0x80 ? s_mm3 + MM3_PRG_SIZE + 0x4Eu * 0x400u + (unsigned)(tile - 0x80) * 16u : NULL; }
+int mm6x_mm3_sky_nt(int k, int sky, uint8_t nt[0x400])
 {
     if (!s_mm3 || !mm6x_gemini_stars(k)) return 0;
     const unsigned g = mm3_gb(k);
@@ -522,6 +567,16 @@ int mm6x_mm3_sky_nt(int k, uint8_t nt[0x400])
             for (int t = 0; t < 4; ++t) nt[(y * 2 + (t >> 1)) * 32 + x * 2 + (t & 1)] = mm3_at(g, 0xBB00u + 0x100u * (unsigned)t)[sub];
             nt[0x3C0 + (y >> 1) * 8 + (x >> 1)] |= (uint8_t)((mm3_at(g, 0xBF00)[sub] & 3) << ((y & 1) * 4 + (x & 1) * 2));
         }
+    const int shown = sky_made(k) ? mm6x_gemini_planet(sky) : 0;
+    for (int c = 0; c < PLANET_W; ++c) {
+        if (!(shown >> c & 1)) continue;
+        for (int r = PLANET_Y * 2; r < (PLANET_Y + PLANET_H) * 2; ++r) {
+            const int x = PLANET_X + c, shift = (r & 2) * 2 + (x & 2);
+            uint8_t *at = &nt[0x3C0 + (r >> 2) * 8 + (x >> 2)];
+            nt[r * 32 + x] = s_sky.tile[r][32 + x];
+            *at = (uint8_t)((*at & ~(3 << shift)) | s_sky.pal[r][32 + x] << shift);
+        }
+    }
     return 1;
 }
 static int mm3_nib(int k, int page, int x16, int y16) { return mm3_at(mm3_gb(k), 0xBF00)[mm3_sub(k, page, x16, y16)] >> 4; }

@@ -119,6 +119,8 @@ void mm6x4_layer_cells(int k, Mm6x4LayerCell cell, Mm6x4LayerVer ver);
 int mm6x4_layer_shown(void);
 /* [77] the layer goes on beside the console's picture, the same every 256 px */
 int mm6x4_layer_repeats(void);
+/* Gemini Man's stage or Doc Gemini's while its sky is shown (mm6x_gemini_sky has what is where in it), else 0 */
+int mm6x4_layer_gemini(void);
 /* [98] the rows with an x of their own are the stage's, the same on every screen (behind Charge Man's train, the mountains of Wave
  * Man's ski run): beside the console's picture they go round, too */
 int mm6x4_layer_rolls(void);

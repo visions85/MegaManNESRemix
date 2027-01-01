@@ -976,11 +976,13 @@ static const uint8_t *mm3_room_pal(int stage, int room)
 }
 static void mm3_colours(int stage, const uint8_t *pal, uint8_t c[16])
 {
+    /* (Gemini Man's first area and Doc Gemini's: the colours that pulse in the caves are only the planet's there, and it keeps its own) */
+    const int still = mm6x_gemini_stars(stage) && page_now() < MM6X_GEMINI_SKY;
     memcpy(c, pal, 16);
     for (int i = 0; i < 4; ++i) {
         const uint8_t *h = mm3_slot(stage, pal, i);
         if (!h || h[2] > 13) continue;
-        const uint8_t *set = s_mm3 + MM3_PAL_SETS + 3u * h[3 + s_pal3 / (h[1] + 1) % (h[0] + 1)];
+        const uint8_t *set = s_mm3 + MM3_PAL_SETS + 3u * h[3 + (still ? 0 : s_pal3 / (h[1] + 1) % (h[0] + 1))];
         memcpy(c + h[2], set, 3);
     }
 }

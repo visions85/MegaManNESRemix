@@ -114,6 +114,7 @@ int mm6_world_tile(int x,int y,Mm6WorldTile *out){return stage_tile(x,y,out,32);
 static uint32_t s_picture=1;
 static int s_mm7=-1;                                            /* the stage, one of MM7's; -1: another */
 static int s_mm5=-1;                                            /* the same for MM5's */
+static int s_gemini;                                            /* Gemini Man's stage or Doc Gemini's (their sky has a planet, mm6x_gemini_sky), else 0 */
 static int s_mm9=-1;                                            /* the same for MM9's, MM10's and MM7's */
 /* [MM7] the pages beside the camera's (two to a side) in their own colours, while its own are as they should be (not in a fade) */
 static uint32_t s_beside[5][16];static int s_beside_at=-9;
@@ -163,7 +164,7 @@ static void tikis(int k){
 static void picture_new(void){
     if(!++s_picture)s_picture=1;
     const int k=mm6_crossover_stage_art(NULL,NULL),cam=R(0x57);
-    tikis(k);s_mm7=mm6x_is_mm7(k)?k:-1;s_mm9=mm6x_x9_stage(k)>=0?k:-1;s_mm5=mm6x_is_game(k,5) && mm6x5_tiles_now(k)?k:-1;s_beside_at=-9;
+    tikis(k);s_mm7=mm6x_is_mm7(k)?k:-1;s_mm9=mm6x_x9_stage(k)>=0?k:-1;s_mm5=mm6x_is_game(k,5) && mm6x5_tiles_now(k)?k:-1;s_gemini=k>=0 && mm6x_gemini_stars(k)?k:0;s_beside_at=-9;
     s_lit=mm6x_is_mm10(k) && mm6_en9x_lit(k,-1,0,0,NULL,NULL)?k:-1;
     if(mm6x_is_game(k,5)){beside5(k,cam);return;}
     uint8_t c[16];const int own=s_mm7<0?-1:mm6x7_colours(k,cam,c);if(own<0)return;
@@ -198,6 +199,7 @@ static int picture_tile(int x,int y,Mm6WorldTile *out){
         Mm6WorldTile *t=&seen_[x>>3][y>>3].t;
         seen_[x>>3][y>>3].found=s_mm7>=0 && mm6x7_beyond(s_mm7,x,y,&t->tile,&t->palette)?t->metatile=t->flags=0,1:(uint8_t)stage_tile(real_page(x>>8)<<8|(x&255),y,t,PAGES);seen_[x>>3][y>>3].at=s_picture;
         if(seen_[x>>3][y>>3].found)over7(x,y,t);
+        if(s_gemini && seen_[x>>3][y>>3].found && (x>>8)==1 && !R(0x57) && !R(0x56))mm6x_gemini_sky(s_gemini,x,y,&t->tile,&t->palette);   /* (the sky before it is a layer of its own) */
         uint8_t q[4],pal;
         if(seen_[x>>3][y>>3].found && s_lit>=0 && mm6_en9x_lit(s_lit,x>>8,(x>>4)&15,y>>4,q,&pal)){t->tile=q[((y>>3)&1)*2+((x>>3)&1)];t->palette=pal;}
     }
@@ -222,7 +224,7 @@ static int stage_key(void){int k=mm6_crossover_stage_art(NULL,NULL);return k<0?-
 static int door_art(const Mm6WorldTile *t),blank(int y,const Mm6WorldTile *t);
 /* byte i of a tile at stage x wx in line y. [MM7] its stages have more tiles than CHR-RAM: what it has now is for the console's picture. */
 static int tile_byte(int wx,int y,int tile,int i){
-    const uint8_t *own=s_mm5>=0?mm6x5_tile(s_mm5,wx>>8,(wx>>8)-R(0x57),tile):s_mm7<0 || over7(wx,cyc_render_line_scroll_y(y)%240,NULL)?NULL:mm6x7_tile(s_mm7,wx,tile);
+    const uint8_t *own=s_gemini==10 && tile>=128 && wx<8*256 && R(0x57)>=8?mm6x_gemini_tile(tile):s_mm5>=0?mm6x5_tile(s_mm5,wx>>8,(wx>>8)-R(0x57),tile):s_mm7<0 || over7(wx,cyc_render_line_scroll_y(y)%240,NULL)?NULL:mm6x7_tile(s_mm7,wx,tile);
     return own?own[i]:cyc_render_chr((uint16_t)(cyc_render_line_bg_table(y)+tile*16+i));
 }
 /* 1: the cell shows nothing but the stage at wx or the page beside it (other = wx +- 256), so the stage's data may take its
@@ -892,8 +894,9 @@ int mm6_world_turn(uint32_t *out,int width,uint8_t *opaque,int *origin){
 int mm6_world_here(void){
     {Mm6TallView v;if(mm6_tall_view(&v))return 1;}
     int lo,hi,camera,left,cells=0,alike=0;picture_new();if(!geometry(256,2,&camera,&left,&lo,&hi))return 0;
-    const int span=ring();Mm6WorldTile s,t;
+    const int span=ring(),stars=mm6x4_layer_gemini();Mm6WorldTile s,t;
     for(int y=4;y<240;y+=8){
+        if(stars && cyc_render_line_scroll_y(y)>=240)continue;   /* (Gemini's sky is not the map's) */
         const int x=line_x(y,camera,span),sy=cyc_render_line_scroll_y(y)%240;
         for(int nx=20;nx<240;nx+=8){
             if(!picture_tile(x+nx,sy,&t))return 0;
@@ -902,6 +905,17 @@ int mm6_world_here(void){
         }
     }
     return cells>=40 && alike*10>=cells*8;
+}
+/* A line of Gemini Man's sky. It goes at a quarter of the speed of the wide picture, not of the console's: that one's camera moves on its own at
+ * the start of the stage, and the planet slid to the right there over ground that stood still. */
+static void sky_line(uint32_t *out,uint8_t *opaque,int width,int y,int left){
+    uint8_t tile=0,pal=0;int lo=0,hi=0;const int show=cyc_render_line_mask(y)&8;
+    for(int x=0;x<width;x++){
+        const int at=(left>>2)+x,bit=7-(at&7);
+        if(!x || bit==7){mm6x_gemini_sky(s_gemini,at,y,&tile,&pal);lo=tile_byte(0,y,tile,y&7);hi=tile_byte(0,y,tile,8+(y&7));}
+        const int value=show?((lo>>bit)&1)|(((hi>>bit)&1)<<1):0;
+        out[x]=cyc_render_color(value?pal*4+value:0);opaque[x]=(uint8_t)(value!=0);
+    }
 }
 static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *opaque,int *origin){
     /* Drawing ignores $60: a column the NMI has yet to upload is pending after every 8 px of
@@ -940,7 +954,7 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
     if(s_mm7>=0 && black && mm6x7_lent())s_dots_now=dots_shown(native,native_opaque);
     /* (a fight at the end of a longer room, MM2's dragon: what is beside it was drawn with the dragon's tiles, and goes dark too) */
     const int reach=!narrow?0:width<258?1:(width-256)/2<128?(width-256)/2:128,dim_l=narrow?lo:cam,dim_r=narrow?hi:cam+256;
-    const int repeats=mm6x4_layer_repeats(),rolls=s_mm7>=0 || mm6x4_layer_rolls(),alone=mm6x4_layer_alone();
+    const int stars=s_gemini && R(0x57)<MM6X_GEMINI_SKY,repeats=mm6x4_layer_repeats(),rolls=s_mm7>=0 || mm6x4_layer_rolls(),alone=mm6x4_layer_alone();
     int cell_x=-1,cell_y=-1,cell_ok=0;Mm6WorldTile cell={0};   /* the last cell looked for in its column */
     for(int y=0;y<240;y++){
         int actual=line_x(y,camera,span);
@@ -950,6 +964,7 @@ static int background(uint32_t *out,int width,const uint32_t *native,uint8_t *op
         const int at_x=narrow && !slid && actual-camera>=-16 && actual-camera<=16?actual:cam;   /* (the picture is a step behind a moving camera) */
         /* a line of a second background: Dive Man's sky over the moving water (its sides came from the stage's rows at that height) */
         const int sky=repeats && cyc_render_line_scroll_y(y)>=240;int cell_sky=0;
+        if(stars && cyc_render_line_scroll_y(y)>=240){sky_line(out+y*width,opaque+y*width,width,y,left);continue;}
         uint32_t edge[2][16],own[16];uint8_t solid[2][16],own_solid[16];
         if(narrow){int l=y<floor?from_l:0,g=y<floor?from_r:240;
             if(l<0 && far_l==lo && at_x==lo && beamed(y,ry,lo,0))l=0;

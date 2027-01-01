@@ -31,6 +31,7 @@
 #include "mm6_retry.h"
 #include "mm6_menu.h"
 #include "mm6_crossover.h"
+#include "mm6_layer4.h"
 #include "mm6_crossover9.h"
 #include "mm6_intro9.h"
 #include "cyc_mod.h"
@@ -316,8 +317,13 @@ static void sprite(uint32_t *out,int W,int origin,int slot,const uint8_t *oam){s
 static void panel_scene(uint32_t *out,int seat){
     int left=s_frame.left[seat],phase=left&7;
     memset(s_opaque,0,256*240);memset(s_claimed,0,256*240);s_panel_drawing=1;
-    const uint8_t *opaque=cyc_frame_bg_opaque();
+    const uint8_t *opaque=cyc_frame_bg_opaque();const int stars=s_frame.native_scene?0:mm6x4_layer_gemini();
     for(int y=0;y<240;y++)for(int x=0;x<256;x++){
+        uint8_t tile,pal;
+        if(stars && left<MM6X_GEMINI_SKY*256 && cyc_render_line_scroll_y(y)>=240 && mm6x_gemini_sky(stars,(left>>2)+x,y,&tile,&pal)){   /* (Gemini's sky: each half from where it is) */
+            const int a=cyc_render_line_bg_table(y)+tile*16+(y&7),b=7-(((left>>2)+x)&7),v=(cyc_render_line_mask(y)&8)?((cyc_render_chr((uint16_t)a)>>b)&1)|(((cyc_render_chr((uint16_t)(a+8))>>b)&1)<<1):0;
+            out[y*256+x]=cyc_render_color(v?pal*4+v:0);s_opaque[y*256+x]=(uint8_t)(v!=0);continue;
+        }
         int at=y*256+x,value=0,sy=cyc_render_line_scroll_y(y)%240,cell=(phase+x)/8,bit=7-((phase+x)&7);
         if(s_frame.native_scene){out[at]=s_bg[at];s_opaque[at]=opaque[at];continue;}
         if(s_frame.present[seat][sy/8][cell] && (cyc_render_line_mask(y)&8)){
