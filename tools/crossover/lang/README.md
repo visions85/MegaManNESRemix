@@ -21,7 +21,8 @@ Change only the second text, and send it as a pull request or paste it into an i
 - **Length.** A line has room for about as many letters as its place on the screen: 30 at most, often fewer. か and が both take one.
 - **Line breaks.** `\n` starts a new line. Story pages have several. Some English sentences are split over two or three entries, one for each
   line on the screen. Their Japanese only has to read well from top to bottom.
-- **Names.** Write Rockman's: ロックマン, ブルース, フォルテ. When the player picks MEGAMAN, the game changes them to メガマン, プロトマン and ベース itself.
+- **Names.** Write Rockman's, as [issue 76](https://github.com/visions85/MegaManNESRemix/issues/76) lists them: ロックマン, ブルース, フォルテ. When the player
+  picks MEGAMAN, the game changes them to メガマン, プロトマン and ベース itself. Dr. Light is ライトはかせ, as in Mega Man 9: its font has no 博士.
 - **`%d` and `%s`** stand for numbers and names. Keep them in the same order.
 - **What isn't in the list.** The stories and endings of Mega Man 9 and 10 are Capcom's own Japanese texts, read from the player's files. The staff
   rolls stay in Latin letters, as in the Japanese games. The launcher is in English.

@@ -223,8 +223,9 @@ Both need the six Japanese NES games, Rockman 1 to 6, beside the USA ones. Put t
 **Rockman 1-6**. Without them the game plays as always, and both settings are grey.
 
 **The Japanese text is a machine translation.** Nobody who speaks Japanese as their first language has checked it yet, so expect lines that
-sound odd or are simply wrong. The same goes for the subtitles of the Japanese title screens in English. The stories and endings of Mega Man 9
-and 10 are the exception: they are Capcom's own Japanese texts, read from your files.
+sound odd or are simply wrong. The stories and endings of Mega Man 9 and 10 are the exception: they are Capcom's own Japanese texts, read
+from your files. Rockman's names, and his titles in English, follow the list in
+[issue 76](https://github.com/visions85/MegaManNESRemix/issues/76).
 
 **Do you speak Japanese? Your help would be very welcome,** from one better line to a full translation by hand. Open an
 [issue](https://github.com/visions85/MegaManNESRemix/issues) and say where the line is and how it should read, or edit the
