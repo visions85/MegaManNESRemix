@@ -32,6 +32,12 @@ picture on one page. Here he may leave at any x, with the picture between two pa
 - Widescreen (mm6_world.c): a scroll object in the middle of the row does not end the room (`middle`), the picture beside the console's while it scrolls is
   taken from each room's own map part, and the console's outer 16 px on both sides are drawn anew (they are the same cells of the one nametable).
 - Co-op: a coil takes both up when the leading player goes; `room_candidate` in mm6_coop.c wants a ladder ($94 = 4) of the other one, so alone they turn at the top.
+- The camera never goes further left than the first page of a row (`sp_cam7`, 2027-01-01, F9 report 18ff65). MM6 stops it there by the last scroll object that came
+  into the picture ($71), and with one on each page that is not always the row's first: 36 to 64 px into the row and back, and the camera went on to the page with the
+  number before, the right end of another row; he fell out of that picture and died ("it won't scroll"). Random play from every page, 1500 frames each: 18 of 40 runs
+  died before, none of 260 after (Mega Man, Proto Man, Bass, 4:3 and 16:9), but for spikes.
+- Which part of the map is in (`mm6x7_part`, mm6_stage7.h): for a page of a room higher and wider than the picture the one that has the page beside it and those under
+  (and over) both too. With the usual one, by the page's number alone, he was crushed in the air at the right of page 17 and 24: MM6 read leftover cells there.
 - `build_tiles7` (`big7`, `with7`, `span7`, `turn7_at`) picks the tile slots of these pages so that two rooms, one over the other, fit at any column.
 
 How he gets through (page@x range where his feet meet the thing, y of his feet), A held at every contact:

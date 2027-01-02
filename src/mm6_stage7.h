@@ -951,14 +951,43 @@ const uint8_t *mm6x7_tile(int k, int x, int tile)
     const int s = mm6x_x9_stage(k);
     return s < MM7 || !s_have[s] || x < 0 || x >= k_route[s].pages * 256 || tile < 0 || tile >= T7_SLOTS ? NULL : slot7(s - MM7, x >> 3, tile);
 }
+/* The part of the map for the camera at page `page`. It has that page, those beside it and where a way leads from it. In a room higher and wider than the picture he can be over or under
+ * the page beside it too (Spring Man's big room: the camera on page 17, he at its right, over page 21), which that part may not have: MM6 read there what it had of an older page, and he
+ * was crushed in the air (F9 report 18ff65). Then the part that has all of them; the pages over the picture's as well if one has (only he at the picture's very top looks there). */
+static int part7_has(int s, int part, int page)
+{
+    const int *sp = s_lay[s].split, to = part < M4_MAX_PARTS - 1 ? sp[part] : 0;
+    return page < 0 || mm6x9_beside(s, page, part ? sp[part - 1] : 0, to ? to : s_lay[s].pages);
+}
+int mm6x7_part(int s, int page)
+{
+    static uint8_t known[MM6X_MM7_STAGES][M4_MAX_PAGES];  /* the part + 1 (by the stage's data alone: no state) */
+    const int usual = m4_part(s_lay[s].split, page);
+    if (s < MM7 || !s_have[s] || page < 0 || page >= k_route[s].pages || !mm6_tall_same(s, page, page + 1)) return usual;
+    uint8_t *const is = &known[s - MM7][page];
+    if (*is) return *is - 1;
+    const RoomAt g = k_route[s].at[page];
+    int best = usual;
+    for (int over = 1; over >= 0; --over) for (int n = -1; n < M4_MAX_PARTS; ++n) {
+        const int part = n < 0 ? usual : n;              /* (the usual one if it will do) */
+        int all = !part || s_lay[s].split[part - 1];
+        for (int dx = 0; dx < 2 && all; ++dx) for (int dy = -over; dy < 2 && all; ++dy) {
+            const int q = mm6x9_page_of(s, g.x + dx, g.y + dy);
+            all = q < 0 || !mm6_tall_same(s, page, q) || part7_has(s, part, q);
+        }
+        if (all) { best = part; over = -1; break; }
+    }
+    *is = (uint8_t)(best + 1);
+    if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM7 stage %d page %d: part %d for %d\n", s - MM7 + 1, page, best, usual);
+    return best;
+}
 /* A wide picture sees into pages two away, which the part of the map for the camera's page may not have: those cells from the stage itself. 0: it has them */
 int mm6x7_beyond(int k, int x, int y, uint8_t *tile, uint8_t *pal)
 {
     const int s = mm6x_x9_stage(k), page = x >> 8, cam = R(0x57);
     uint8_t t[4];
-    if (s < MM7 || !s_have[s] || (page >= cam - 1 && page <= cam + 1)) return 0;
-    const int part = m4_part(s_lay[s].split, cam), to = part < M4_MAX_PARTS - 1 ? s_lay[s].split[part] : 0;
-    if (mm6x9_beside(s, page, part ? s_lay[s].split[part - 1] : 0, to ? to : s_lay[s].pages) || mm6x9_cell(s, page, x >> 4 & 15, y >> 4, t, pal) < 0) return 0;
+    if (s < MM7 || !s_have[s]) return 0;
+    if (part7_has(s, mm6x7_part(s, cam), page) || mm6x9_cell(s, page, x >> 4 & 15, y >> 4, t, pal) < 0) return 0;
     *tile = t[(y >> 2 & 2) | (x >> 3 & 1)];
     return 1;
 }

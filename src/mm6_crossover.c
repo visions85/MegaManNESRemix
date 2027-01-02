@@ -2029,7 +2029,7 @@ static int s_mm4_cfg;             /* the MM4 config redirects are set */
 static int s_tsa_part;
 static void tsa_part_at(int k, const int *split, int page)
 {
-    int part = m4_part(split, page);
+    int part = mm6x_is_mm7(k) ? mm6x7_part(mm6x_x9_stage(k), page) : m4_part(split, page);
     if (part == s_tsa_part) return;
     unsigned b = mm9_part_bank(k, part);
     if (cyc_mod_set_prg_alias(tsa_alias(k), b) && cyc_mod_set_prg_alias((uint8_t)(tsa_alias(k) + 1), b + 1)) s_tsa_part = part;

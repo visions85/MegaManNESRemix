@@ -306,6 +306,17 @@ static void sp_mark7(void)
     const int left = (R(0x57) << 8 | R(0x56)) + 8, i = mm6_crossover_list_from(mm6_crossover_current(), left >> 8, left & 255);
     if (i >= 0) { W(0x0649, i); W(0x064A, i); W(0x70, 1); }
 }
+/* The camera at the left end of a row of the big room. MM6 stops there when the last scroll object that came into the picture says so ($71); with more of them in this room (build_layout)
+ * that is not always the row's first: the camera 36 px into the row and back again, and it went on to the page with the number before, the right end of another row. He fell out of that
+ * picture and died (F9 report 18ff65). So it never goes further than the row's first page; on page 27 page 26 is beside it only at the room's top (mm6_tall_held). Stage7.cam's number */
+static int sp_cam7(int s)
+{
+    const int p = R(0x57), at = R(0x56), x = R(O_X), by = (uint8_t)(R(0x9F) - x);   /* (38:8C09: so far to the left since the last time, 8 px at most, when he is left of the middle) */
+    const M4Layout *L = mm6x9_layout(s);
+    if (!L || p < 17 || p > 29 || R(0x58) || R(0x59) || !by || by >= 128 || (uint8_t)(x - at) >= 128) return 0;
+    if (L->section[p - 1] == L->section[p] && !(p == 27 && mm6_tall_on() && !mm6_tall_end(1))) return 0;
+    return (by > 8 ? 8 : by) <= at ? 0 : -1 - at;
+}
 static int sp_room7(uint16_t a)
 {
     const int k = mm6_crossover_current();
@@ -526,5 +537,5 @@ static void sp_tick7(int k, int s)
 static void sp_each7(int k, int s) { (void)s; sp_touch7(k); }
 #endif
 #ifdef E7_STAGES
-    [1] = {.tick = sp_tick7, .each = sp_each7, .up = sp_up7, .glow = sp_glow7, .draw = sp_draw7, .intro = sp_intro7, .duel1 = sp_each7},
+    [1] = {.tick = sp_tick7, .each = sp_each7, .up = sp_up7, .cam = sp_cam7, .glow = sp_glow7, .draw = sp_draw7, .intro = sp_intro7, .duel1 = sp_each7},
 #endif
