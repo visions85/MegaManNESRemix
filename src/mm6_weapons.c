@@ -140,6 +140,7 @@ static int s_foe, s_foe_x;
 static uint8_t s_pending;
 #define NPAGES 8                               /* (old savestates' page menu: pages 0-7) */
 const uint8_t *mm6_en9x_weapon_chr(void);          /* mm6_enemies9x.h (its object names clash with ours) */
+const uint8_t *mm6_en9x_weapon_hues(unsigned tile);
 const uint8_t *mm6_rm7_weapon_chr(void);           /* [MM7] mm6_wpn7.c */
 static const uint8_t *src_of(int k)
 {
@@ -1275,6 +1276,24 @@ static void poke_tiles(int k)
         if (s_tiles_out) { memcpy(s_tiles_out + 0x710 + 16 * t, src_of(k) + w->tile[t], 16); continue; }
         for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1710 + 16 * t + b), src_of(k)[w->tile[t] + b]);
     }
+}
+/* The colours of the shot tile `tile` ($71-$7F) that are not the weapon's: MM9's and MM10's shots have white and skin of his face too (mm6_en9x_weapon_hues), which
+ * the console's one row for them has not. By what is in the tile now, so it does not matter which set is loaded, or if the X buster's are. NULL: none */
+const uint8_t *mm6_weapons_hues(int tile)
+{
+    const int k = s_on && tile >= 0x71 && tile <= 0x7F ? sel() : 0;
+    if (!k || k_wpn[k - 1].game != 9 || !src_of(k)) return NULL;
+    const WpnInfo *w = &k_wpn[k - 1];
+    uint8_t now[16];
+    unsigned any = 0;
+    for (int b = 0; b < 16; ++b) any |= now[b] = cyc_render_chr((uint16_t)(0x1000 + 16 * tile + b));
+    if (!any) return NULL;
+    const int sets = w->nsets, first = sets ? k_wpn_set[w->set].first : 0, n = sets ? k_wpn_set[w->set + sets - 1].first + k_wpn_set[w->set + sets - 1].n - first : w->ntiles;
+    for (int t = 0; t < n; ++t) {
+        const uint32_t off = sets ? k_wpn_tset[first + t] : w->tile[t];
+        if (!memcmp(src_of(k) + off, now, 16)) return mm6_en9x_weapon_hues(off / 16);
+    }
+    return NULL;
 }
 /* co-op (mm6_host.c): the tiles of the weapon in use, to CHR-RAM or into out ($1000-$17FF) */
 int mm6_weapons_tiles(uint8_t *out)

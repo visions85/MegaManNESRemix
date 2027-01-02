@@ -476,7 +476,11 @@ const uint8_t *mm6_en9x_chr(void) { return s_chr; }
 
 /* The sprite sets of MM9's weapons, one after another (gen_weapon_data.py has the same order): Concrete Shot, then weapons
  * 51-57; then [MM10]'s (tile 117 on), weapons 58-65, 66-68 (the mirror's set twice: its colour 2, then its white, 6). Colours 1-3 as they are, 5-7 as them too (the hornet's tiles with those
- * have MM6's other palette). Without MM10's files its tiles stay blank (its weapons are never won then) */
+ * have MM6's other palette). Without MM10's files its tiles stay blank (its weapons are never won then).
+ * 5-7 are the colours of his face in both games, black, white and skin: as 1-3 they came out in the weapon's (Thunder Wool was yellow and grey, not white; F9 report 276e63).
+ * s_whue has them for the picture, a NES colour for each such pixel (mm6_weapons_hues) */
+static uint8_t s_whue[347][64], s_whued[347];
+const uint8_t *mm6_en9x_weapon_hues(unsigned tile) { return tile < 347 && s_whued[tile] ? s_whue[tile] : NULL; }
 const uint8_t *mm6_en9x_weapon_chr(void)
 {
     static const struct { uint16_t set; uint8_t n, g10, only; } k[20] = {{0x108, 24, 0}, {0x101, 23, 0}, {0x102, 15, 0}, {0x103, 18, 0}, {0x104, 8, 0}, {0x105, 15, 0}, {0x106, 10, 0}, {0x107, 4, 0},
@@ -497,6 +501,7 @@ const uint8_t *mm6_en9x_weapon_chr(void)
             if (k[s].only && c != k[s].only) continue;
             uint8_t *t = chr + (base + i / 64) * 16 + (i >> 3 & 7);
             t[0] |= (uint8_t)((v & 1) << bit); t[8] |= (uint8_t)((v >> 1 & 1) << bit);
+            if (c >= 5 && c <= 7) { static const uint8_t face[3] = {0x0F, 0x20, 0x37}; s_whue[base + i / 64][i & 63] = face[c - 5]; s_whued[base + i / 64] = 1; }
         }
     }
     for (int w = 0; w < 2; ++w) for (int y = 0; y < 16; ++y) {   /* the mirror's middle, tiles 2 and 3: each colour is at most 8 px wide, one tile (from pixel 5, 4 on) */

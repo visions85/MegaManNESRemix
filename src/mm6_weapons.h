@@ -218,7 +218,8 @@ int mm6_weapons_menu_slid(int y);         /* the menu, on its way out there: px 
 int mm6_weapons_tiles(uint8_t *out);
 enum { MM6_WEAPONS_SHARED = 44 };                         /* weapons 33-76: one live energy byte */
 void mm6_weapons_shared(uint8_t *kept, int load);         /* 1 + MM6_WEAPONS_SHARED bytes: which one is live, the others' energies */
-int mm6_weapons_plat(int slot);                           /* a weapon's platform (Rush, Items, ...) */
+int mm6_weapons_plat(int slot);
+const uint8_t *mm6_weapons_hues(int tile);     /* a shot tile's pixels that are not in the weapon's colours (MM9, MM10), a NES colour each; NULL none */                           /* a weapon's platform (Rush, Items, ...) */
 void mm6_weapons_solids(uint32_t mask);
 void mm6_weapons_player_stands(void);          /* the player in RAM gets his standing picture (as 3F:E0FD with 0) */
 void mm6_weapons_hitting(int k);                          /* MM6's bosses look up the damage of weapon k */

@@ -10,6 +10,7 @@
 #include "mm6_bass.h"
 #include "mm6_coop.h"
 #include "mm6_hud.h"
+#include "mm6_weapons.h"
 #include "mm6_tanks.h"
 #include "mm6_shop.h"
 #include "cyc_mod.h"
@@ -55,6 +56,12 @@ static void item(Part *p){
     }
     p->colors[0]=FACE;
 }
+/* A shot of MM9's and MM10's with colours that are not the weapon's (mm6_weapons_hues) */
+static void shot(Part *p){
+    const uint8_t *hue=(p->attr&3)?NULL:mm6_weapons_hues(p->tile);if(!hue)return;
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++){const int h=hue[((p->attr&128)?7-y:y)*8+((p->attr&64)?7-x:x)];if(h)p->pixels[y*8+x]=(uint8_t)(64|h);}
+    p->colors[0]=OWN;
+}
 void mm6_sprites_part(void){
     if(!s_capture || !cyc_mod_isolated())return;
     CycModRegs r;cyc_mod_regs(&r);int offset=(r.x+252)&255,top=R(0x200+offset)+1;
@@ -82,6 +89,7 @@ void mm6_sprites_part(void){
                 for(int x=0;x<8;x++){int bit=(p->attr&64)?x:7-x;p->pixels[y*8+x]=extra==2 && own?each[row*8+7-bit]:(uint8_t)(((low>>bit)&1)|(((high>>bit)&1)<<1));}
             }
             if(!own && p->colors[0]==LIVE)item(p);
+            if(!own && p->colors[0]==LIVE && s_owner && s_owner<8)shot(p);
             if(!s_owner)s_body=1;
         }
     }
@@ -191,6 +199,15 @@ int mm6_sprites_item(int owner,const uint8_t *o,uint8_t px[64]){
     if(owner==255 && o[3]==0x28 && mm6_hud_edge(o,512)>=0 && mm6_en9x_bar(bar)){     /* a piece of the boss's bar (MM6 3E:CFCA) */
         const int table=cyc_render_line_sprite_table(o[0]+1)+o[1]*16;const uint8_t hue[4]={0,64|0x0F,(uint8_t)(64|bar[0]),(uint8_t)(64|bar[1])};
         for(int i=0;i<64;i++){const int y=(o[2]&128)?7-i/8:i/8,bit=(o[2]&64)?i&7:7-(i&7);px[i]=hue[(mm6_view_chr(table+y)>>bit&1)|(mm6_view_chr(table+y+8)>>bit&1)<<1];}
+        return 1;
+    }
+    const uint8_t *hue=(owner==255 || (owner>0 && owner<8)) && o[0]<239 && !(o[2]&3)?mm6_weapons_hues(o[1]):NULL;
+    if(hue){                                                                          /* a shot's, drawn without an object (wpn_oam), or while there is no list */
+        const int table=cyc_render_line_sprite_table(o[0]+1)+o[1]*16;
+        for(int i=0;i<64;i++){
+            const int y=(o[2]&128)?7-i/8:i/8,x=(o[2]&64)?7-(i&7):i&7,v=(mm6_view_chr(table+y)>>(7-x)&1)|(mm6_view_chr(table+y+8)>>(7-x)&1)<<1;
+            px[i]=(uint8_t)(!v?0:hue[y*8+x]?64|hue[y*8+x]:64|(R(0x370+v)&63));
+        }
         return 1;
     }
     const int letter=owner==255 && o[1]==0x9E && !(o[2]&3) && mm6_tanks_on_screen();
