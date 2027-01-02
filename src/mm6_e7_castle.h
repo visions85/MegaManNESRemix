@@ -111,7 +111,7 @@ static inline int cs_hits7(Obj *o, int boss, int safe)
     if (cap < 0) cap = getenv("MM6_BOSS_HP") ? atoi(getenv("MM6_BOSS_HP")) : 0;
     if (cap > 0 && o->hp > cap) o->hp = cap;
     SFX7(athit, 0x35); W(0x0640, safe); W(0x063F, 2); o->flash = 1;
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (getenv("MM6_E7_TRACE")) fprintf(stderr, "[castle7] boss %d hit $%02X by weapon %d: %d bars\n", boss, v, mm6_weapons_selected(), o->hp + 1);
     if (o->hp >= 0) return 1;
     o->hp = -1;

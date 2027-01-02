@@ -15,6 +15,7 @@
  *     and -yvel; hp 20 (MM1's spawn default), MM1's type-$3A enemy rows (b1w_part_hits; themed picks: chart's 10).
  *   - shot ($88, spawned, phase SHOT): anim $7C, aimed at 2.00 (aim_velocity_at_player), straight, gone off screen.
  * Contact: 4 for the bubble and the shot (F:$FEBB[8]). No stage RAM used. */
+#include "mm6_cheats.h"
 #include "mm6_boss1w.h"
 #include "mm6_enemies1x.h"
 #include "cyc_ring.h"
@@ -93,7 +94,7 @@ static void killed(Obj *o)                                        /* machine_dam
         W(O_AUX + c, k);
         W(O_PHASE + c, R(O_PHASE + c) + 1);
         W(O_TIMER + c, 0x7F);                                     /* ($7E; +1: slot 8 runs after the bubble this frame) */
-        W(O_HP + c, (uint8_t)(R(O_HP + c) - 4));
+        W(O_HP + c, (uint8_t)(R(O_HP + c) - mm6_cheats_dmg(4)));
         uint8_t col = rd7(0xF50Fu + (unsigned)k) & 0x3F;          /* $03EA = sprite row 2 colour 2 */
         W(0x037A, col); W(0x46, 1);
         if (en_trace() || b1w_tracing()) fprintf(stderr, "[cwu] frame %u bubble %d down, bar %d\n", (unsigned)cyc_ring_frame, k, (int8_t)R(O_HP + c));

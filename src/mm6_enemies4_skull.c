@@ -11,6 +11,7 @@
  * and its sub-frame var3): aux low nibble = anim phase, timer = var3; a frame
  * of the anim lasts (ticks + 1) frames = en_anim_len / en_anim_frames.
  * Children are spawned as the parent's type and marked phase | $80. */
+#include "mm6_cheats.h"
 #include "mm6_enemies_ai.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -89,7 +90,7 @@ static int hits4(Obj *o, int type, int buster)
     else if (w == 0xE && (d4 = mm6_weapons_mm4_damage(type, v)) >= 0) dmg = d4 >= 0x80 ? 0 : d4;
     if (!dmg || (w == 1 && !buster)) return 0;
     o->flash = 1; SOUND(0x35);
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
     return 1;
 }

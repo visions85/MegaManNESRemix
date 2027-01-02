@@ -218,7 +218,7 @@ const char *mm6_save_slot_path(int slot) { return slot_path(slot); }
 int mm6_save_slot(void) { return s_slot; }
 static uint8_t s_players;    /* [PSEL] the characters unlocked in any slot so far: bit n (Mega Man's is not needed) */
 static uint8_t s_cheat[MM6_CHEATS];   /* OPTIONS' CHEATS */
-static const char *const k_cheat[MM6_CHEATS] = {"cheat-players", "cheat-health", "cheat-ammo", "cheat-lives", "cheat-screws"};   /* (in the settings file) */
+static const char *const k_cheat[MM6_CHEATS] = {"cheat-players", "cheat-health", "cheat-ammo", "cheat-lives", "cheat-screws", "cheat-enemies", "cheat-bosses", "cheat-moon-jump"};   /* (in the settings file) */
 int mm6_save_cheat(int which, int on)
 {
     static int qa = -1;                                    /* QA, and the replay of a report made with them: MM6_CHEATS=6 (1 << which) */

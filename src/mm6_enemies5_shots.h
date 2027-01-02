@@ -19,6 +19,7 @@
 #ifndef MM6_ENEMIES5_SHOTS_H
 #define MM6_ENEMIES5_SHOTS_H
 #include <stdio.h>
+#include "mm6_cheats.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_weapons.h"
 
@@ -77,7 +78,7 @@ static inline int hits5_(Obj *o, int type, int *hp)
     if (!dmg) return 0;
     o->flash = 1; SOUND(0x35);
     W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) | EN5_STUN);
-    *hp -= dmg;
+    *hp -= mm6_cheats_dmg(dmg);
     if (*hp <= 0) { *hp = 0; return 2; }
     return 1;
 }

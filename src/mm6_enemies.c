@@ -53,6 +53,7 @@
  * despawn when off the camera's screen; $FE activate records (pseudo kind $FE) set
  * EN1_ACT on the live objects of their type; the Robot Master's bar fills in MM1's 56
  * frames and its hits use dmg1 with MM1's invulnerability (30 / 63 frames). */
+#include "mm6_cheats.h"
 #include "mm6_tall.h"
 #include "mm6_enemies.h"
 #include "mm6_coop.h"
@@ -2067,7 +2068,7 @@ static int shaken2(int s) { return (R(O_FLAGS + s) & EN2_SHAKEN) >> 2; }
 /* A weapon weaker than the buster, `hits` for an enemy of `full` hp: does this hit take none? The first ones do not. More than the two bits can
  * count (Difficult: Bubble Lead's 10 on a Shotman of 5) are shared out: so many for each hp */
 enum { SHAKEN_MAX = EN2_SHAKEN >> 2 };
-static int free2(int s, int hits, int full) { return shaken2(s) < (hits - full <= SHAKEN_MAX ? hits - full : hits / full - 1); }
+static int free2(int s, int hits, int full) { return mm6_cheats_dmg(1) == 1 && shaken2(s) < (hits - full <= SHAKEN_MAX ? hits - full : hits / full - 1); }
 /* does the MM2 enemy in slot s live through a hit of table damage d without losing hp? */
 int mm6_enemies_mm2_shakes(int s, int d)
 {
@@ -2090,7 +2091,7 @@ int mm6_enemies_mm2_kills(int s, int d)
     if (d <= 0 || mm6_enemies_mm2_type(s) < 0) return 0;
     const int stage = stage_now(), local = s_local_of_type[R(O_TYPE + s)], hp = (int8_t)R(O_HP + s);
     const int hits = hits2(d, mm6_crossover_mm2_difficult()), full = full2(&s_st[stage], local, kind_of(stage, local)->buster);
-    return !free2(s, hits, full) && hp - dmg2(hp, hits, full) < 0;
+    return !free2(s, hits, full) && hp - mm6_cheats_dmg(dmg2(hp, hits, full)) < 0;
 }
 static int take_hits(Obj *o);
 /* Weapon hits from MM6's shots ($056C = weapon << 4 | damage). 1 = hurt, 2 = killed.
@@ -2115,7 +2116,7 @@ int en4_take_hits_as(Obj *o, int type, int buster)
     if (!dmg) return 0;
     if (s_trace) fprintf(stderr, "[enemies] hit %s's child ($%02X) shot $%02X hp %d -> %d\n", o->kd->name, type, v, o->hp, o->hp - dmg);
     o->flash = 1; SOUND(0x35);
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp > 0) return 1;
     o->hp = 0; SFX(4, 0x27); o->fate = 1; s_took2 = 1; mm6_stats_kill(o->slot);
     return 2;
@@ -2153,7 +2154,7 @@ static int take_hits(Obj *o)
         mm6_music_mm1_sfx(0x1B);
         if (!dmg) return 0;
         o->flash = 1;
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp <= 0) { o->hp = 0; o->fate = 7; return 2; }
         return 1;
     }
@@ -2171,7 +2172,7 @@ static int take_hits(Obj *o)
         if (!dmg || o->kd->hp >= 0x7F || (w == 1 && !o->kd->buster)) return 0;
         o->flash = 1; SOUND(0x35);
         W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) | EN5_STUN);
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp <= 0) {
             o->hp = 0;
             if (o->slot != 8 && mm6_weapons_mm5_gravity_kill(o->slot)) {   /* Gravity Hold: falls up (1D:B119) */
@@ -2187,7 +2188,7 @@ static int take_hits(Obj *o)
         int w = v >> 4, dmg = w == 1 ? ((v & 0x0F) >= 3 ? 3 : 1) : v == 0x14 ? 2 : (v & 0x0F);
         if (!dmg || o->kd->hp >= 0x7F) return 0;
         o->flash = 1; SOUND(0x35);
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
         return 1;
     }
@@ -2201,7 +2202,7 @@ static int take_hits(Obj *o)
             dmg = d4 >= 0x80 ? 0 : d4;                        /* MM4 weapon ($FF: Flash Stopper's freeze) */
         if (!dmg || o->kd->hp >= 0x7F || (w == 1 && !o->kd->buster)) return 0;
         o->flash = 1; SOUND(0x35);
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp <= 0) { o->hp = 0; SFX(4, 0x27); o->fate = 1; return 2; }
         return 1;
     }
@@ -2214,7 +2215,7 @@ static int take_hits(Obj *o)
             dmg = d3 == 0x58 ? 0 : d3;                        /* MM3 weapon: MM3's table ($58: Spark's freeze) */
         if (!dmg || o->kd->hp >= 0x7F || (w == 1 && !o->kd->buster)) return 0;
         o->flash = 1; SOUND(0x35);
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
         return 1;
     }
@@ -2236,7 +2237,7 @@ static int take_hits(Obj *o)
         if (hits - full > SHAKEN_MAX) W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) & ~EN2_SHAKEN);
     }
     o->flash = 1; SOUND(0x35);
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp < 0) { o->fate = 1; return 2; }
     return 1;
 }
@@ -2351,7 +2352,7 @@ static int boss_hits(Obj *o)
         else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
         boss_sound(1, 0x35);
         W(0x0640, b->iframes ? b->iframes : 30); W(0x063F, 2); o->flash = 1;
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return dmg ? 1 : 0;
     }
@@ -2371,7 +2372,7 @@ static int boss_hits(Obj *o)
         else dmg = (w == 0x9 || w == 0xC) ? 0 : 1;
         if (!dmg) { boss_sound(bg, 0x27); return 0; }
         boss_sound(bg, 0x35); W(0x0640, 48); W(0x063F, 2); o->flash = 1;
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
     }
@@ -2386,7 +2387,7 @@ static int boss_hits(Obj *o)
         else dmg = (w == 0x9 || w == 0xC) ? 0 : 1;
         if (!dmg) { boss_sound(bg, 0x27); return 0; }
         boss_sound(bg, 0x35); W(0x0640, b->iframes); W(0x063F, 2); o->flash = 1;
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
     }
@@ -2410,7 +2411,7 @@ static int boss_hits(Obj *o)
         /* MM6's bar (3E:CF4A) draws hp + 1 units ($1B = all 28; $1C would draw an 8th
          * tile and run on): the body's hp is MM4's minus 1, so it starts and fills at
          * MM4's 28 and dies when MM4's would reach 0 (MM2's bosses do the same) */
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
     }
@@ -2431,7 +2432,7 @@ static int boss_hits(Obj *o)
         else dmg = (w == 0x9 || w == 0xC) ? 0 : BB;
         if (!dmg) { boss_sound(bg, 0x27); return 0; }
         boss_sound(bg, 0x35); W(0x0640, 28); W(0x063F, 2); o->flash = 1;
-        o->hp -= dmg;
+        o->hp -= mm6_cheats_dmg(dmg);
         if (o->hp < 0) { o->hp = -1; o->fate = 4; return 2; }
         return 1;
     }
@@ -2448,7 +2449,7 @@ static int boss_hits(Obj *o)
     if (!dmg) return 0;
     dmg = mm6_crossover_mm2_boss(dmg);
     boss_sound(bg, 0x35); W(0x0640, 18); W(0x063F, 2); o->flash = 1;
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp < 0) { o->hp = 0; o->fate = 4; return 2; }
     return 1;
 }

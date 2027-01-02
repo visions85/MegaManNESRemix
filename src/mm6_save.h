@@ -29,8 +29,8 @@ void mm6_save_settings_store(void);
 int mm6_save_setting(const char *key);                /* one number of the settings file, before the game has read it (the launcher); 0: not there */
 void mm6_save_setting_put(const char *key, int value);   /* the same, written; the other lines stay as they are */
 /* OPTIONS' cheats, for every slot. on < 0: only asks; always 0 online. PLAYERS: Proto Man and Bass can be chosen without
- * the shop; HEALTH, AMMO, LIVES: mm6_cheats.c; SCREWS: mm6_shop.c */
-enum { MM6_CHEAT_PLAYERS, MM6_CHEAT_HEALTH, MM6_CHEAT_AMMO, MM6_CHEAT_LIVES, MM6_CHEAT_SCREWS, MM6_CHEATS };
+ * the shop; HEALTH, AMMO, LIVES, ENEMIES, BOSSES, JUMP: mm6_cheats.c; SCREWS: mm6_shop.c */
+enum { MM6_CHEAT_PLAYERS, MM6_CHEAT_HEALTH, MM6_CHEAT_AMMO, MM6_CHEAT_LIVES, MM6_CHEAT_SCREWS, MM6_CHEAT_ENEMIES, MM6_CHEAT_BOSSES, MM6_CHEAT_JUMP, MM6_CHEATS };
 int mm6_save_cheat(int which, int on);
 int mm6_save_intro_seen(void);           /* [INTRO] the remix's intro has played on this install */
 void mm6_save_intro_mark(void);

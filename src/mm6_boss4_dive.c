@@ -34,6 +34,7 @@
  * the boss kind); then phase = M_MISSILE, timer = the homing frames left
  * (var1), aux = angle | re-aim delay << 4, vx / vy = the speed, hp = 1.
  * Tables ($B035, $F776, $F796, $FD45/$FD5D) are read from the MM4 PRG. */
+#include "mm6_cheats.h"
 #include "mm6_enemies_ai.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -80,7 +81,7 @@ static void missile_hits(Obj *o)
     }
     if (dmg <= 0) { SOUND(0x27); return; }              /* 0 in its row: the shot deflects */
     o->flash = 1; SOUND(0x35);
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp <= 0) { o->hp = 0; o->fate = 5; }        /* MM4: the generic explosion */
 }
 

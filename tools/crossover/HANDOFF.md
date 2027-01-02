@@ -3268,3 +3268,31 @@ MM5's Dark Men 1 to 4 the castle in the evening, the hall with the big columns, 
 - Checked: the 23 rooms from the table the same as the chosen pictures at 16:9 and 32:9 (before MM6's lines; these three were looked at again), every way in, 240 pictures in a row of 16 fights without a flash (`walled/flash.py`), 22 other boss rooms the same as in v0.99.17 (`walled/others.py`), `mm6_world.c` compiles for Windows.
   Not tried: two players, online, 21:9, the whole fight to its end, Windows, macOS and Android running.
 - Tools in `~/play910/sides/walled`: `st.py` and `cst17.py` (states), `make.py` (all 69 versions), `put.py ROOM=LETTER..` (into the table), `chk.py` (table against the chosen pictures), `way.py` and `way6.py` (the ways in; `strip.py` lays them out), `sheet.py` (the cards, `/mnt/nvme/sides/walled/cards`).
+
+## The Nintendo Switch version (2027-01-01, branch `crossover/switch`)
+- Homebrew, a `.zip` for the SD card (user, 2027-01-01: "Let's create a Nintendo switch release"). How to play, build and how it fits together: `docs/SWITCH.md`. The code: `src/mm6_switch.c`, `src/mm6_switch_pads.c`, `tools/switch/`, `__SWITCH__` elsewhere.
+- **It is a release of its own**, `v0.99.18-switch`, not "Latest" (user: "Publish it now"): 0.99.18 and this section's changes. It is not one of the five files; its launcher says when there is a newer version, but can't put it in place.
+- **Tested in an emulator only** (Ryujinx, TV and handheld), never on a console. After a test on one, change that line in `README.md`, `docs/SWITCH.md` and the release's text.
+- **Online identity:** the engine's sources changed for every system, so a build from here can't play online with 0.99.18. The next release has to be made for all systems from one commit, as always.
+- **The engine is about twice as fast**, for the console's 1 GHz Cortex-A57 (the slowest scene found takes 14 of 16.6 ms there, `tools/switch/sim`). What changed: `hw_rom_substitute` and its marks per page (`hw_machine.c`), eight background pixels at a time (`hw_ppu_native.inc`), spans of the
+  live sound unit (`hw_apu.c`). **Whoever changes the PRG redirects or the read overrides has to call `hw_rom_reads_refresh`**, as `cyc_mod.c` does: it marks their pages. The same results as before on all 258 `x-*` routes, and `test_native_intervals.py` passes.
+- New texts that name a button: on the Switch it is PLUS and MINUS, not START and SELECT (`START_TEXT` in `mm6_jukebox.c`, `N_START` in `mm6_options.c`), and no keys. A new menu over the stage has to be named in `in_menu()` (`mm6_host.c`), or A and B do there what they do in a stage.
+- **Not tried:** a console, two players, switching between TV and handheld while it runs, sending a bug report, the Spanish and Japanese texts there.
+
+## Cheats: one-hit enemies, one-hit bosses, moon jump (2027-01-01, branch `crossover/one-hit`)
+Issue 143 ("Make Enemies one hit kills and/or make bosses one hit kills"); then the user: "also add moon jump to the cheats menu", "a jump that keeps going up as long as you hold. the jump button". Three switches on OPTIONS -> CHEATS,
+off by default, for every slot, off online: `cheat-enemies`, `cheat-bosses`, `cheat-moon-jump` in the settings file; QA: `MM6_CHEATS` 32, 64, 128. The `Cheats:` line of an F9 report has them. All in `src/mm6_cheats.c`.
+- **One hit:** `mm6_cheats_dmg(dmg)` is what a hit takes. 0 stays 0 (shields, weapons it is proof against), else $80: enough for any energy, and what is left is below 0. **Every new place that takes energy from an enemy or a boss has to go through it.**
+  MM6's own code: 13 hooks at the instruction after the subtraction (`on_taken`); the 8 bytes of a hook's key tie it to its bank, so no bank check is needed.
+  - Which switch: a boss's energy bar is up (`$0642`) or not. What fights beside a boss is the boss's. MM3's Break Man has no bar and is counted as a boss by his stage.
+  - One hit takes one energy: a Wily Machine goes form by form, the Cockroach Twins, the Square Machine and MM10's weapon machines part by part. A part whose loss costs the one bar a fixed amount (Picopico-kun, Boobeam Trap, CWU-01P, Kamegoro Maker, MM9's totems) ends the fight.
+  - Gemini Man's double could not die before it split off (15 of 28); with the cheat it can: a killing hit on either takes both.
+  - MM10's Wily Capsule was open to hits while its energy still filled. A hit that took all of it there left the intro waiting for ever. Nothing hurts it before the bar is full now, with or without the cheat.
+- **Moon jump:** `on_move`, 38:86D5 (before gravity), in the air state only, while A is held: at least $2.F4 up a frame. The low byte leaves $..0C after gravity, the mark by which MM6 cuts a jump short when A is let go (38:811F). From y 40 up he slows down and stays in the picture.
+  Not with Treble Boost, on Wave Man's jet ski, while Beat carries him, or in a pit he is already in.
+- The page has eight rows now, so its help has three lines, not four.
+- **Checked** (headless, one short run each): every boss of the rematch room, every castle's and fortress's bosses and Break Man die of one hit per energy bar; the enemies at two places of 62 stages and in MM6's own eight
+  (kinds of MM4 stay at energy 0 until their explosion is over: dead, not survivors). MM4's Wily Capsule needs a weapon that hurts it (Pharaoh Shot), as always. Moon jump in stages of all eight games, as Proto Man and Bass,
+  for player 2 on his own button, upside down in Gravity Man's stage, in MM7's tall rooms (the view goes up with him). The page in English, Spanish and Japanese; the switches are kept after a restart.
+  With all of them off, 16 regression routes give the same pictures as v0.99.18.
+- **Not tried:** a real window, Windows, Mac, Android; the enemies of the castle stages one by one.

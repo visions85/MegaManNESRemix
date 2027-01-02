@@ -311,7 +311,7 @@ static void ai_pusher(Obj *o)
         for (int i = 0; i < 4; ++i) {
             if (!(m[PM_BROKE] >> i & 1)) continue;
             m[PM_BROKE] &= (uint8_t)~(1 << i);
-            o->hp -= 2;
+            o->hp -= mm6_cheats_dmg(2);
             m[PM_RUN] = (uint8_t)(m[PM_LAST] == i ? m[PM_RUN] + 1 : 0); m[PM_LAST] = (uint8_t)i;
             MTRACE("hp %d, lane %d, %d running\n", o->hp + 1, i, m[PM_RUN]);
         }
@@ -1084,7 +1084,7 @@ static void wily_egg(Obj *o)                             /* aux: cracks | how it
     }
     if (o->vx > 0 && abs(x - mx + 42) < 26 && abs(y - my + 54) < 23) {
         if (cracks == 2) {
-            int hp = (int8_t)R(O_HP + 8) + 1 - 4;
+            int hp = (int8_t)R(O_HP + 8) + 1 - mm6_cheats_dmg(4);
             if (hp < 0) hp = 0;
             W(O_HP + 8, (uint8_t)(hp - 1)); sram()[WM_HIT] = 16; MTRACE("hp %d\n", hp);
             wm_boom(o, px(o->x), y); o->fate = 2; harmless(o);

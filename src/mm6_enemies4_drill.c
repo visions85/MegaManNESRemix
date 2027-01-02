@@ -9,6 +9,7 @@
  * count, a child ($51, its spread shot) spawned as the parent's type and told
  * apart by phase, MM4 speeds converted to ours (+ = right / down), MM4's probes
  * through en_fall4 / en_walk4. Numbers: bank3B.asm:686-866 ($A558). */
+#include "mm6_cheats.h"
 #include "mm6_enemies_ai.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -169,7 +170,7 @@ static int hits_as(Obj *o, int type, int buster)
     else if (w == 0xE && (d4 = mm6_weapons_mm4_damage(type, v)) >= 0) dmg = d4 >= 0x80 ? 0 : d4;
     if (!dmg || (w == 1 && !buster)) return 0;
     o->flash = 1; SOUND(0x35);
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
     return 1;
 }

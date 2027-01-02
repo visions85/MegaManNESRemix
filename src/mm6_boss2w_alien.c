@@ -42,6 +42,7 @@
  * $7A), lands, faces the player and begs (sprite $7B, music $16); $FD + 128 + 256 frames later the
  * stage ends ($F0 = 1), which mm6_wily2.c turns into the castle clear and MM2's ending.
  * State: the boss slot (phase, timer = boss_action_timer, aux = anim, speeds) and en_stage_ram(). */
+#include "mm6_cheats.h"
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include "mm6_weapons.h"
@@ -145,7 +146,7 @@ static int hits(Obj *o)
     if (t) return 0;
     const int k = mm6_weapons_selected(), once = (v >> 4) == 0xE && k >= 1 && k <= 8;   /* (as in b2w_hits: MM2 has no time without a second hit) */
     SOUND(0x35); W(0x0640, once ? 1 : 18); W(0x063F, 2); o->flash = !once;
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp < 0) { o->hp = -1; return 2; }
     return 1;
 }

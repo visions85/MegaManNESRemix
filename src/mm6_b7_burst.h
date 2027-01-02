@@ -132,7 +132,7 @@ static void ai_bwrap7(Obj *o)
         }
         for (int i = 1; i <= 3; ++i) {                   /* (his buster's shots start at its rim, and only leave it: MM6 finds them there one time in two) */
             if (R(O_TYPE + i) < 0x09 || R(O_TYPE + i) > 0x0F || !R(O_CLASS + i) || abs(px(en_get_x(i)) - px(o->x)) > 30 || abs(px(en_get_y(i)) - px(o->y)) > 24) continue;
-            o->hp -= (R(O_CLASS + i) & 15) >= 3 ? 3 : 1;
+            o->hp -= mm6_cheats_dmg((R(O_CLASS + i) & 15) >= 3 ? 3 : 1);
             W(O_TYPE + i, 0); W(O_INDEX + i, 0xFF); W(O_HP + i, 0xFF); W(O_INBOX + o->slot, 0); SFX7(athit, 0x35);
         }
         if (en_take_hits(o) == 2 || o->hp <= 0) free_ = 1;

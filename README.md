@@ -17,7 +17,7 @@ games: you need your own copies.
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
 - **Proto Man and Bass.** Play the whole game as either of them, once you have bought them in the shop. To play as them from the start, open OPTIONS, turn to the CHEATS page and switch on ALL CHARACTERS. Bass can also buy a double jump there.
-- **Cheats, if you want them.** The CHEATS page in OPTIONS also has INFINITE HEALTH, INFINITE AMMO, INFINITE LIVES and INFINITE SCREWS, on the title screen and in the pause menu.
+- **Cheats, if you want them.** The CHEATS page in OPTIONS also has INFINITE HEALTH, INFINITE AMMO, INFINITE LIVES and INFINITE SCREWS, ONE-HIT ENEMIES and ONE-HIT BOSSES, and MOON JUMP (hold the jump button to keep rising), on the title screen and in the pause menu.
   Pits and spikes still kill, whatever your health.
 - **Mega Man 2 on Normal or Difficult.** Pick one of its Robot Masters and choose. On Difficult most enemies and all bosses take twice the
   hits, as in the original. A gold cup beside each shows what you have completed.

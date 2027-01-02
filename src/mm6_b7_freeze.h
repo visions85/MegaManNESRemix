@@ -98,7 +98,7 @@ static void ai_freeze7(Obj *o)
     }
     int hit = en_boss_hits(o);
     if (hit && w >= 0 && w != 2) {
-        o->hp = hp - k_fmhit7[w]; o->fate = 0; hit = 1;
+        o->hp = hp - mm6_cheats_dmg(k_fmhit7[w]); o->fate = 0; hit = 1;
         if (o->hp < 0) { o->hp = -1; o->fate = 4; hit = 2; }
     }
     if (hit == 2) return;
