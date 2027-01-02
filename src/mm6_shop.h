@@ -52,6 +52,7 @@ int mm6_shop_helper(Mm6ShopHelper out[2]);       /* the pieces to show now; moti
 int mm6_shop_rescued(void);                      /* he is being carried */
 int mm6_shop_people(int *keeper, int *customer, int *tick);   /* the shop's screen is there: motions of MM10's sets $86, $8B */
 int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx);   /* skin and fair hair on the shop's icons, painted over the picture; NULL: are they on the screen? */
+int mm6_shop_shade(uint32_t *out, int width, int origin);   /* after them: what he cannot buy in grey, the prices; NULL: are they on the screen? */
 int mm6_shop_zero(void);                      /* Zero stands at MM6_SHOP_CUSTOMER_X, painted by mm6_zero_shop */
 enum { MM6_SHOP_KEEPER_X = 80, MM6_SHOP_CUSTOMER_X = 168, MM6_SHOP_FEET = 192 };
 void mm6_shop_frame(void);                       /* host frame end: the sprite tiles */

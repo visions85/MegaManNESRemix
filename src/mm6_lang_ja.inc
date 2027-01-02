@@ -83,7 +83,7 @@
 {"RED", "あか"}, {"GREEN", "みどり"}, {"BLUE", "あお"},
 /* .. cheats */
 {"ALL CHARACTERS", "全キャラクター"}, {"INFINITE HEALTH", "ライフ むげん"}, {"INFINITE AMMO", "武器エネルギー むげん"}, {"INFINITE LIVES", "のこりライフ むげん"}, {"INFINITE SCREWS", "ネジ むげん"},
-{"PLAY AS PROTO MAN OR BASS", "ブルースと フォルテを"}, {"WITHOUT BUYING THEM FIRST.", "かわなくても 使えます。"},
+{"PLAY AS PROTO MAN, BASS OR", "ブルース、フォルテ、ゼロを"}, {"ZERO WITHOUT BUYING THEM.", "かわなくても 使えます。"},
 {"CHOOSE THEM AS YOU START.", "ゲームを 始める前に えらびます。"},
 {"HITS NEVER WEAR YOU DOWN.", "ダメージで ライフが へりません。"}, {"PITS, SPIKES AND CRUSHING", "あな、トゲ、つぶされたときは"}, {"STILL COST A LIFE.", "ミスに なります。"},
 {"WEAPONS NEVER RUN OUT.", "武器エネルギーが へりません。"},

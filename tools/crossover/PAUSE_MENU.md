@@ -61,7 +61,10 @@ Picture only: the game still runs its two columns. The 256-pixel picture is stre
 (width - 32) / 96 columns: 4 at 16:9, 5 at 21:9, 8 at 32:9.
 
 ## Shop (`src/mm6_shop.c`)
-Two rows (used up / kept), scrolling right, six shown. New:
+Two rows (used up / kept), scrolling right, six shown. They stand in the middle of the window, which is black from (24, 32) to (232, 104); the arrows are at
+its edges, and the cursor frames an icon with its price (user, 2027-01-02). What he cannot buy is grey: too dear, or he has all he can carry ("---", a
+character who is his already too). What he can put on and off keeps its colours. Grey, the yellow of the prices and the half letter by which a price of three
+digits moves are painted over the picture (`mm6_shop_shade`): `--present-out` shows them, `--screenshot` not. 252 of the 256 tiles are taken. New:
 
 | Item | Screws | Effect |
 |---|---|---|

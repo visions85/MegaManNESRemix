@@ -325,8 +325,10 @@ void mm6_shop_stage_select(void)
 /* ---- the shop's screen ------------------------------------------------------------------ */
 /* The picture's map is 32x28 (22 rows of picture); it starts two rows down, so its 16x16 colour cells stay whole.
  * BG rows: 0, 1 the picture's; 2, 3 the icons'. Colour 1 is the text: yellow on the picture, white elsewhere. */
-/* the icons are at even columns (their own colour cells); only the shown ones are among the 256 tiles */
-enum { TOP = 2, ICON_COL = 4, ICON_STEP = 4, SHOWN = 6, ICON_ROW = 6, ICON_ROWS = 4, SCREW_ROW = 14, SCREW_COL = 8, HAVE_COL = 15, TEXT_ROW = 26,
+/* The icons and their prices are in the middle of the window, which is black from (24, 32) to (232, 104) (user, 2027-01-02). That is an odd column and
+ * row: an icon's colours lie over four colour cells, its price is in the last two and so white (mm6_shop_shade makes it yellow). Only the shown icons are
+ * among the 256 tiles, and next to nothing is free there */
+enum { TOP = 2, ICON_COL = 5, ICON_STEP = 4, SHOWN = 6, ICON_ROW = 5, ICON_ROWS = 4, SCREW_ROW = 14, SCREW_COL = 8, HAVE_COL = 15, TEXT_ROW = 26,
        FEET = (TOP + 22) * 8, ROLL_X = 80, MEGA_X = 168 };
 static const uint8_t k_icon_pal[2][4] = {{0x0F, 0x30, 0x21, 0x11}, {0x0F, 0x30, 0x16, 0x1A}};
 static const uint8_t k_icon_pal_bass[2][4] = {{0x0F, 0x30, 0x27, 0x00}, {0x0F, 0x30, 0x37, 0x27}};
@@ -573,6 +575,17 @@ static int full(int i)
     return flag_of(i) ? mm6_shop_has(flag_of(i)) : have(i) >= most[i];
 }
 static int wearable(int i) { return flag_of(i) && flag_of(i) != F_PROTO && flag_of(i) != F_BASS && flag_of(i) != F_ZERO; }
+static int cannot(int i) { return full(i) ? !wearable(i) : mm6_shop_screws() < price(i); }   /* too dear, or no more of it to be had: grey (user, 2027-01-02). What he can put on and off is not */
+static int icon_at(int c)                                /* the cell column of the item in column c of its row, 0 when it is not shown */
+{
+    const int col = ICON_COL + (c - S.view) * ICON_STEP + (s_slide_t ? 2 * s_slide : 0);   /* half a step from the way they come */
+    return col < ICON_COL || col > ICON_COL + (SHOWN - 1) * ICON_STEP ? 0 : col;
+}
+static void label(int i, char t[12])
+{
+    if (full(i)) snprintf(t, 12, "%s", !wearable(i) ? "---" : mm6_shop_on(flag_of(i)) ? " ON" : "OFF");
+    else snprintf(t, 12, "%3d", price(i));
+}
 static void draw(void)
 {
     uint8_t nt[NT_BYTES];
@@ -580,20 +593,17 @@ static void draw(void)
     if (!s_built) build_screen(0);
     memcpy(nt, s_base, sizeof nt);
     mm6_words_wipe(0, 0x3C0);
-    const int off = s_slide_t ? 2 * s_slide : 0;             /* half a step from the way they come */
     for (int c = S.view; c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
         if (c >= row_len(r)) continue;
-        const int i = at_place(r, c), slot = c % SHOWN * 2 + r, row = ICON_ROW + r * ICON_ROWS, col = ICON_COL + (c - S.view) * ICON_STEP + off;
+        const int i = at_place(r, c), slot = c % SHOWN * 2 + r, row = ICON_ROW + r * ICON_ROWS, col = icon_at(c);
         if (s_in_slot[slot] != i) { s_in_slot[slot] = (uint8_t)i; for (int q = 0; q < 4; ++q) poke_tile(s_slot + 4 * slot + q, s_icon[i][q]); }
-        if (col < ICON_COL || col >= ICON_COL + SHOWN * ICON_STEP) continue;
-        for (int q = 0; q < 4; ++q) nt[(row + q / 2) * 32 + col + q % 2] = (uint8_t)(s_slot + 4 * slot + q);
-        set_attr(nt, row, col, 2 + s_icon_row[i]);
-        if (full(i)) snprintf(t, sizeof t, "%s", !wearable(i) ? "---" : mm6_shop_on(flag_of(i)) ? " ON" : "OFF");
-        else snprintf(t, sizeof t, "%3d", price(i));
+        if (!col) continue;
+        for (int q = 0; q < 4; ++q) { nt[(row + q / 2) * 32 + col + q % 2] = (uint8_t)(s_slot + 4 * slot + q); set_attr(nt, row + q / 2, col + q % 2, 2 + s_icon_row[i]); }
+        label(i, t);
         put(nt, row + 2, col - 1, t);
     }
-    if (S.view) put(nt, ICON_ROW + 3, ICON_COL, "<");
-    if (S.view + SHOWN < (row_len(0) > row_len(1) ? row_len(0) : row_len(1))) put(nt, ICON_ROW + 3, ICON_COL + SHOWN * ICON_STEP - 3, ">");
+    if (S.view) put(nt, ICON_ROW + 3, 3, "<");       /* at the window's two edges, half way down */
+    if (S.view + SHOWN < (row_len(0) > row_len(1) ? row_len(0) : row_len(1))) put(nt, ICON_ROW + 3, 28, ">");
     snprintf(t, sizeof t, "%03d", S.shown);
     put(nt, SCREW_ROW, SCREW_COL, t);
     const int c = at_place(S.row, S.col), his = flag_of(c) && full(c);
@@ -659,7 +669,7 @@ static void sprites(void)
     s_oam = 0; s_spr_tile = S.tick & 1 ? 128 : 0;            /* tiles are there at once, the sprites a frame later: never over the ones on the screen */
     if (S.mode != M_ASK || S.tick & 8)
         show(SET_ICON, motion_frame(SET_ICON, 5, t, NULL), (ICON_COL + (S.col - S.view) * ICON_STEP) * 8 + 8,
-             (ICON_ROW + S.row * ICON_ROWS) * 8 + 8, 0, 0);
+             (ICON_ROW + S.row * ICON_ROWS) * 8 + 12, 0, 0);   /* around the icon and its price */
     if (for_bass()) { for (; s_oam < 64; ++s_oam) W(OAM + 4 * s_oam, 0xF8); return; }   /* [BASS] mm6_shop_people */
     int rf = motion_frame(SET_ROLL, mm6_shop_costume() ? 8 : 6, t, NULL), mf = motion_frame(SET_MEGA, mm6_shop_hair() ? 0x24 : 0xD, t, NULL);
     if (S.roll_turn) { rf = motion_frame(SET_ROLL, mm6_shop_costume() ? 9 : 7, tt, &over); if (over) S.roll_turn = 0; }
@@ -1227,9 +1237,9 @@ int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx)
     if (!S.open || S.fade || for_bass() || !f || size < 20 || cyc_render_palette(8 + 1) != k_icon_pal[0][1]) return 0;   /* (the colours are on the screen a frame after the icons) */
     const uint32_t head = be32(f) == 12 ? 12 : 20, pal = head + be16(f + 4) * 8u;
     for (int c = S.view; dot && c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
-        const int i = at_place(r, c), col = ICON_COL + (c - S.view) * ICON_STEP + (s_slide_t ? 2 * s_slide : 0);   /* (as draw) */
+        const int i = at_place(r, c), col = icon_at(c);      /* (as draw) */
         const int x0 = 8 * col, y0 = 8 * (ICON_ROW + r * ICON_ROWS);
-        if (c >= row_len(r) || col < ICON_COL || col >= ICON_COL + SHOWN * ICON_STEP) continue;
+        if (c >= row_len(r) || !col) continue;
         uint32_t px[256];
         if (i == I_PROTO || i == I_BASS || i == I_ZERO) {
             if (face_px(i, px)) for (int b = 0; b < 256; ++b) if (px[b]) dot(ctx, x0 + (b & 15), y0 + (b >> 4), 0xFF000000u | px[b]);
@@ -1246,6 +1256,36 @@ int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx)
             if (!v || x < 0 || x > 15 || y < 0 || y > 15 || done[16 * y + x]) continue;
             done[16 * y + x] = 1;                            /* (the first sprite is in front) */
             if (v == 7 || v == 14) dot(ctx, x0 + x, y0 + y, 0xFF000000u | rgb555(be16(f + pal + 2 * v)));
+        }
+    }
+    return 1;
+}
+/* The items once more over the finished picture, faces and all: what he cannot buy is grey, and the prices get the picture's yellow. The console has no
+ * colours left for either. One of three digits also moves half a letter, to the middle under its icon. The cursor is a sprite and stays in front.
+ * NULL: are they on the screen? */
+int mm6_shop_shade(uint32_t *out, int width, int origin)
+{
+    if (!S.open || S.fade || cyc_render_palette(8 + 1) != icon_pal(0)[1]) return 0;
+    if (!out) return 1;
+    const uint32_t RGB = 0xFFFFFF, black = cyc_render_color(0) & RGB, white = cyc_render_color(8 + 1) & RGB, yellow = cyc_render_color(1) & RGB;
+    for (int c = S.view; c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
+        const int col = icon_at(c), x0 = origin + 8 * col, y0 = 8 * (ICON_ROW + r * ICON_ROWS);
+        if (c >= row_len(r) || !col || x0 < 8 || x0 + 24 > width) continue;
+        const int i = at_place(r, c), no = cannot(i);
+        for (int b = 0; no && b < 256; ++b) {
+            uint32_t *p = &out[(y0 + (b >> 4)) * width + x0 + (b & 15)];
+            if ((*p & RGB) != black) *p = 0xFF000000u | (uint32_t)(44 + light(*p & RGB) * 88 / 2550) * 0x010101u;
+        }
+        char t[12];
+        const uint32_t ink = 0xFF000000u | (no ? 0x686868u : yellow);
+        label(i, t);
+        const char *s = mm6_tr(t);
+        uint8_t g[3][8];
+        const int three = strlen(s) == 3 && glyph(s[0], g[0]) && glyph(s[1], g[1]) && glyph(s[2], g[2]);
+        for (int y = 0; y < 8; ++y) {
+            uint32_t *p = &out[(y0 + 16 + y) * width + x0 - 8];
+            for (int x = 0; x < 24; ++x) if ((p[x] & RGB) == white) p[x] = three ? 0xFF000000u | black : ink;
+            for (int x = 0; three && x < 24; ++x) if (g[x >> 3][y] >> (7 - (x & 7)) & 1 && (p[x + 4] & RGB) == black) p[x + 4] = ink;
         }
     }
     return 1;

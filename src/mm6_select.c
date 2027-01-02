@@ -1093,6 +1093,10 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
         any = 1;
         if (out) mm6_shop_faces(paint_dot, &p);
     }
+    if (mm6_shop_shade(NULL, 0, 0)) {
+        any = 1;
+        if (out) mm6_shop_shade(out, width, origin);
+    }
     const int white = cyc_render_palette(1);
     const int level = (s_turn.on ? s_turn.spot : mm6_sellook_up()) ? mm6_sellook_level() : white == 0x20 ? 4 : white == 0x10 ? 2 : white == 0x00 ? 1 : 0;   /* of 4 */
     uint8_t px[32 * 32];
