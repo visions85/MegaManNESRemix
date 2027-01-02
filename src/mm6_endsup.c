@@ -45,8 +45,9 @@ static struct {
     uint32_t recent[RECENT];                             /* the last screens: game << 16 | room, 0 none */
     uint32_t rnd, count;
     int32_t last;
-    uint32_t best[MM6_ENDSUP_CHARS];
+    uint32_t best[MM6_ENDSUP_CHARS + 1];                 /* (the last one: Zero's; not in older states) */
 } S;
+enum { OLD_LEN = sizeof S - sizeof S.best[0] };
 #define SS_VERSION 1
 static int trace(void) { static int t = -1; if (t < 0) t = QA("TRACE") != NULL; return t; }
 #define TR(...) do { if (trace()) fprintf(stderr, "[endsup] " __VA_ARGS__); } while (0)
@@ -64,7 +65,7 @@ int mm6_endsup_game_open(int g) { return mm6_endsup_there(g) && (all_open() || m
 static int played(int g) { return g <= 7 ? mm6_endnes_any_best(g) : mm6_char_any_end(g); }
 int mm6_endsup_total(void) { int n = 0; for (int g = 1; g <= GAMES; ++g) n += mm6_endsup_there(g); return n; }
 int mm6_endsup_played(void) { int n = 0; for (int g = 1; g <= GAMES; ++g) n += mm6_endsup_game_open(g) && played(g); return n; }
-static int had(void) { for (int c = 0; c < MM6_ENDSUP_CHARS; ++c) if (S.best[c]) return 1; return 0; }   /* (a game that came later does not shut it again) */
+static int had(void) { for (int c = 0; c <= MM6_ENDSUP_CHARS; ++c) if (S.best[c]) return 1; return 0; }   /* (a game that came later does not shut it again) */
 int mm6_endsup_open(void) { const int n = mm6_endsup_total(); return n > 1 && (all_open() || had() || mm6_endsup_played() == n); }
 
 /* ---- the records ------------------------------------------------------------------------------- */
@@ -85,7 +86,13 @@ void mm6_endsup_load(const uint8_t *in)
         const uint32_t n = (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16;
         S.best[c] = n > MAX_COUNT ? MAX_COUNT : n;
     }
-    S.mm6_done = *in & 7;
+    S.mm6_done = *in & 15;
+}
+void mm6_endsup_save_zero(uint8_t out[3]) { const uint32_t n = S.best[MM6_ENDSUP_CHARS]; out[0] = (uint8_t)n; out[1] = (uint8_t)(n >> 8); out[2] = (uint8_t)(n >> 16); }   /* [ZERO] */
+void mm6_endsup_load_zero(const uint8_t *in)
+{
+    const uint32_t n = in ? (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16 : 0;
+    S.best[MM6_ENDSUP_CHARS] = n > MAX_COUNT ? MAX_COUNT : n;
 }
 
 /* ---- the chooser ------------------------------------------------------------------------------- */
@@ -193,11 +200,11 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(out, &S, sizeof S);
     return (int)sizeof S;
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof S && in[0] == SS_VERSION && in[1] <= 1 && in[2] <= GAMES); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == (int)sizeof S || len == OLD_LEN) && in[0] == SS_VERSION && in[1] <= 1 && in[2] <= GAMES); }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
-    if (len) memcpy(&S, in, sizeof S); else { S.run = 0; S.last = -1; }   /* (a state from before: the records stay) */
+    if (len) memcpy(&S, in, (size_t)len); else { S.run = 0; S.last = -1; }   /* (a state from before: the records stay) */
     return 1;
 }
 void mm6_endsup_register(void)

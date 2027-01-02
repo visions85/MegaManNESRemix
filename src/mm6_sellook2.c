@@ -77,6 +77,7 @@ static int build(SelPic *p, const SelState *s)
         const int row = 4 + cell / 3 * 8, col = 6 + cell % 3 * 8;
         for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) p->nt[(row + y) * 32 + col + x] = T_BLACK;
     }
+    for (int c = 12; c < 20 && !s->open; ++c) p->nt[17 * 32 + c] = p->nt[18 * 32 + c] = T_BLANK;   /* Dr. WILY: not under who plays */
     p->icon_x = 112; p->icon_y = 96;                      /* the emblem's 4x4 (cols 14-17, rows 12-15) */
     return 1;
 }

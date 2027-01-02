@@ -14,6 +14,7 @@
  * The buster is MM6's (38:862C). The arm is its full charge shot (type $0B, slot 1-3), hidden and moved by us, its hit $14 (Power Mega
  * Man's punch); MM6 deletes it at a hit, and the way back is ours alone. Pictures: his sheets, NES colours, drawn by mm6_view.c. */
 #include "mm6_adapt.h"
+#include "mm6_zero.h"
 #include "mm6_bass.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -52,7 +53,7 @@ NES_MOD_CONSTRUCTOR(keep_adapt) { MM6_KEEP("mm6.adapt", S); }
 
 int mm6_adapt_has(void)
 {
-    return mm6_rm7_ready() && (mm6_weapons_mm7_plates() & 15) == 15 && !mm6_coop_enabled() && !mm6_bass_selected();
+    return mm6_rm7_ready() && (mm6_weapons_mm7_plates() & 15) == 15 && !mm6_coop_enabled() && !mm6_bass_selected() && !mm6_zero_selected();
 }
 int mm6_adapt_worn(void) { return S.worn && mm6_adapt_has(); }
 void mm6_adapt_wear(int on)

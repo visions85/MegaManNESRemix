@@ -17,7 +17,7 @@ int mm6_shop_screws(void);
 void mm6_shop_screw_icon(uint8_t tile);          /* the big screw as four BG tiles of the pause menu */
 /* what is bought once and stays his; most of it can be put away and taken out again (the shop; the pause menu's item page) */
 enum { MM6_SHOP_COSTUME = 1, MM6_SHOP_HAIR = 2, MM6_SHOP_SHIELD = 4, MM6_SHOP_STEP = 8, MM6_SHOP_BLUE = 16, MM6_SHOP_CHARGER = 32, MM6_SHOP_PROTO = 64,
-       MM6_SHOP_BASS = 128, MM6_SHOP_BALANCER = 256, MM6_SHOP_JUMP = 512, MM6_SHOP_ARM = 1024, MM6_SHOP_KEEP = 2048, MM6_SHOP_N_EDDIE = 4096, MM6_SHOP_N_BEAT, MM6_SHOP_N_GUARD, MM6_SHOP_N_SHOCK };
+       MM6_SHOP_BASS = 128, MM6_SHOP_BALANCER = 256, MM6_SHOP_JUMP = 512, MM6_SHOP_ARM = 1024, MM6_SHOP_KEEP = 2048, MM6_SHOP_ZERO = 8192, MM6_SHOP_N_EDDIE = 4096, MM6_SHOP_N_BEAT, MM6_SHOP_N_GUARD, MM6_SHOP_N_SHOCK };
 int mm6_shop_owned(void);                        /* the first eight as a byte (mm6_save.c) */
 int mm6_shop_has(int flag);
 int mm6_shop_on(int flag);                       /* and in use */
@@ -52,6 +52,7 @@ int mm6_shop_helper(Mm6ShopHelper out[2]);       /* the pieces to show now; moti
 int mm6_shop_rescued(void);                      /* he is being carried */
 int mm6_shop_people(int *keeper, int *customer, int *tick);   /* the shop's screen is there: motions of MM10's sets $86, $8B */
 int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx);   /* skin and fair hair on the shop's icons, painted over the picture; NULL: are they on the screen? */
+int mm6_shop_zero(void);                      /* Zero stands at MM6_SHOP_CUSTOMER_X, painted by mm6_zero_shop */
 enum { MM6_SHOP_KEEPER_X = 80, MM6_SHOP_CUSTOMER_X = 168, MM6_SHOP_FEET = 192 };
 void mm6_shop_frame(void);                       /* host frame end: the sprite tiles */
 /* MM9's sprite sets, for mm6_intro9.c too */

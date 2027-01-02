@@ -131,7 +131,7 @@
 {"THE GATES ARE SHUT", "とびらは とじている"}, {"COMPLETE EVERY GAME", "全ゲームを クリアしよう"}, {"NEW RUN", "はじめから"}, {"RETRY STAGE", "ステージを やりなおす"}, {"GO ON", "つづける"},
 {"START OVER", "さいしょから"}, {"NO", "いいえ"}, {"YES", "はい"}, {"STAGE SELECT", "ステージセレクト"}, {"SAVE AND QUIT", "セーブして 終わる"}, {"MR.X", "ミスターX"},
 /* ---- weapons as the pause menu and the wheel show them: 8 letters at most ---- */
-{"M.BUSTER", "ロックバスター"}, {"R.CUTTER", "Rカッター"}, {"S.ARM", "スーパーアーム"}, {"I.SLASHR", "Iスラッシャー"}, {"H.BOMB", "ハイパーボム"}, {"F.STORM", "Fストーム"}, {"T.BEAM", "サンダービーム"},
+{"M.BUSTER", "ロックバスター"}, {"Z.BUSTER", "Zバスター"}, {"Z-SABER", "Zセイバー"}, {"ZERO", "ゼロ"}, {"Z-BUSTER AND Z-SABER.", "Zバスターと Zセイバー。"}, {"PICK HIM WHEN YOU START.", "ゲームを 始めるときに えらべます。"}, {"R.CUTTER", "Rカッター"}, {"S.ARM", "スーパーアーム"}, {"I.SLASHR", "Iスラッシャー"}, {"H.BOMB", "ハイパーボム"}, {"F.STORM", "Fストーム"}, {"T.BEAM", "サンダービーム"},
 {"M.BEAM", "マグネットビーム"}, {"A.FIRE", "Aファイヤー"}, {"A.SHOOTR", "エアーシューター"}, {"L.SHIELD", "リーフシールド"}, {"B.LEAD", "バブルリード"}, {"Q.BOOMER", "Qブーメラン"},
 {"T.STOPPR", "タイムストッパー"}, {"M.BLADE", "メタルブレード"}, {"C.BOMB", "クラッシュボム"}, {"ITEM 1", "アイテム1号"}, {"ITEM 2", "アイテム2号"}, {"ITEM 3", "アイテム3号"},
 {"N.CANNON", "ニードルキャノン"}, {"M.MISSIL", "Mミサイル"}, {"G.LASER", "ジェミニレーザー"}, {"H.KNUCKL", "ハードナックル"}, {"T.SPIN", "タップスピン"}, {"S.SNAKE", "サーチスネーク"},

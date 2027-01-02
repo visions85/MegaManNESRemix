@@ -73,7 +73,7 @@ static struct {
     uint16_t frames, stages;                             /* in this stage, of this run (QA) */
     uint32_t rnd, count;
     int32_t last[GAMES];                                 /* the last run's counts, -1 none */
-    uint32_t best[MM6_ENDNES_CHARS][GAMES];
+    uint32_t best[MM6_ENDNES_CHARS + 1][GAMES];          /* (the last row: Zero's; not in older states) */
 } S;
 #define SS_VERSION 2
 static int s_on;
@@ -112,6 +112,8 @@ void mm6_endnes_load(const uint8_t *in)
     for (int c = 0; in && c < MM6_ENDNES_CHARS; ++c) for (int g = 0; g < 6; ++g, in += 3) S.best[c][g] = get(in);
 }
 void mm6_endnes_save7(uint8_t out[MM6_ENDNES_SAVE7]) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c) out = put(out, S.best[c][6]); }   /* [MM7] */
+void mm6_endnes_save_zero(uint8_t out[MM6_ENDNES_ZERO]) { for (int g = 0; g < GAMES; ++g) out = put(out, S.best[MM6_ENDNES_CHARS][g]); }   /* [ZERO] */
+void mm6_endnes_load_zero(const uint8_t *in) { for (int g = 0; g < GAMES; ++g) S.best[MM6_ENDNES_CHARS][g] = in ? get(in + 3 * g) : 0; }
 void mm6_endnes_load7(const uint8_t *in) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c, in += 3) S.best[c][6] = get(in); }
 int mm6_endnes_there(int g)
 {
@@ -285,7 +287,7 @@ static void load_next(void)                              /* S.at, by MM6's death
 /* [ES] */
 int mm6_endnes_segs(int g) { return segs_of(g); }
 int mm6_endnes_arenas(int g) { return arenas_of(g); }
-int mm6_endnes_any_best(int g) { for (int c = 0; c < MM6_ENDNES_CHARS; ++c) if (S.best[c][g - 1]) return 1; return 0; }
+int mm6_endnes_any_best(int g) { for (int c = 0; c <= MM6_ENDNES_CHARS; ++c) if (S.best[c][g - 1]) return 1; return 0; }
 int mm6_endnes_take(int g, const Mm6EndTake *t)
 {
     S.run = (uint8_t)g; S.at = t->e; S.level = t->level; S.count = t->count; S.stages = t->stages;
@@ -451,19 +453,21 @@ static int ss_get(uint8_t *out, int cap)
     memcpy(out, &S, sizeof S);
     return (int)sizeof S;
 }
+enum { OLD_LEN = sizeof S - sizeof S.best[0] };          /* before Zero */
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    if (!in || len != (int)sizeof S || in[0] != SS_VERSION || in[1] > GAMES) return 0;
+    if (!in || (len != (int)sizeof S && len != OLD_LEN) || in[0] != SS_VERSION || in[1] > GAMES) return 0;
     return !in[1] || in[offsetof(__typeof__(S), at)] < segs_of(in[1]) + arenas_of(in[1]);
 }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
-    uint32_t best[MM6_ENDNES_CHARS][GAMES];
+    uint32_t best[MM6_ENDNES_CHARS + 1][GAMES];
     memcpy(best, S.best, sizeof best);
     reset();
-    if (len) memcpy(&S, in, sizeof S); else memcpy(S.best, best, sizeof best);   /* (a state from before: the records stay) */
+    if (len) memcpy(&S, in, (size_t)len); else memcpy(S.best, best, sizeof best);   /* (a state from before: the records stay) */
+    if (len == OLD_LEN) memcpy(S.best[MM6_ENDNES_CHARS], best[MM6_ENDNES_CHARS], sizeof best[0]);
     return 1;
 }
 void mm6_endnes_enable(int on)

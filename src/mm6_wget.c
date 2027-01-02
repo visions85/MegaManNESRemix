@@ -239,6 +239,7 @@ static void fill_w(void)
     s_w.own_light = 0x10; s_w.own_dark = 0x16;
     const int who = mm6_coop_enabled() ? MM6_CHAR_MEGA : mm6_char_who();      /* co-op: Mega Man gets it, whoever the save is */
     if (who == MM6_CHAR_BASS) { s_w.own_light = 0x27; s_w.own_dark = 0x00; }  /* [BASS] orange and grey */
+    if (who == MM6_CHAR_ZERO) { s_w.own_light = 0x28; s_w.own_dark = 0x16; }  /* [ZERO] yellow and red */
     s_w.who = who;
     s_w.proto = who != MM6_CHAR_MEGA;                                              /* his colours on the big picture until the flash */
 }
