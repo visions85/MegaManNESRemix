@@ -5,6 +5,7 @@
  * the engine's PRG hash covers the whole expanded image. No ROM bytes are
  * shipped with this mod. */
 #include "mm6_jukebox.h"
+#include "mm6_upscreen.h"
 #include "mm6_cheats.h"
 #include "mm6_versions.h"
 #include "mm6_scene9.h"   /* [MM9] */
@@ -2929,6 +2930,7 @@ void mm6_crossover_register(void)
     mm6_char_register();                                /* [PM] */
     mm6_options_register();
     mm6_jukebox_register();                                /* [JB] */
+    mm6_upscreen_register();
     mm6_title_register();
     mm6_exit_register_first();                          /* (its hook at CD84 before all others) */
     mm6_wily2_register();

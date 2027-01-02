@@ -55,8 +55,8 @@ They are in the folder `saves` in `/switch/MegaManNESRemix`. Copy it to keep the
 
 ### New versions
 
-When there is a newer version, the launcher says so. The console can't put it in place by itself: copy the new files over the old ones. Your saves,
-settings and games stay.
+When there is a newer version, a screen before the title says so. The console can't put it in place by itself, and it opens no download page: get the
+new `.zip` on a computer and copy its files over the old ones. Your saves, settings and games stay.
 
 ### What is different
 

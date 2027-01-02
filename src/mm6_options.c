@@ -60,6 +60,7 @@
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
 #include "mm6_words.h"
 #include "mm6_jukebox.h"
+#include "mm6_upscreen.h"
 #include "mm6_options.h"
 #include "mm6_stats.h"
 #include "mm6_net.h"
@@ -910,7 +911,7 @@ static void set_palette(void)
 static void move(int step);
 static void close_screen(void);
 /* ---- open / close -------------------------------------------------------- */
-int mm6_options_open(void) { return S.open || mm6_jukebox_is_open(); }   /* [JB] a screen of ours is over the title (or the pause menu) */
+int mm6_options_open(void) { return S.open || mm6_jukebox_is_open() || mm6_upscreen_is_open(); }   /* [JB] a screen of ours is over the title (or the pause menu) */
 static int copy_title(void)
 {
     size_t len = 0;

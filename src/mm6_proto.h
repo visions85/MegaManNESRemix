@@ -33,6 +33,8 @@ void mm6_view_register(void);
 void mm6_view_coop(int enabled);
 void mm6_view_no_flicker(int enabled);
 void mm6_view_overlay_words(int on);       /* mm6_words.c: Japanese letters are on the screen */
+void mm6_view_overlay_title(int on);       /* mm6_title.c: the version in the corner of the title */
+int mm6_title_version_paint(uint32_t *out, int width, int height);   /* NULL: is it there? */
 void mm6_view_overlay_tall(int on);        /* mm6_tall.c: a room higher than the picture: its background is drawn here */
 void mm6_view_wide(int enabled,const char *aspect);
 uint8_t mm6_view_chr(int address);                         /* a pattern byte as this frame's picture started with it */

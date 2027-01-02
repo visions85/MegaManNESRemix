@@ -31,7 +31,7 @@ def check(name, letters):
                 say(f'{name}: not in the font: {c} in "{to}" ({en})')
             elif ord(c) < 0x80 and c.islower() and not re.search('%' + c, to): say(f'{name}: small letter {c} in "{to}"')
         if re.findall(r'%\w', en) != re.findall(r'%\w', to): say(f'{name}: its numbers differ:', en, '|', to)
-        if any(len(l) > (46 if en.startswith('PLAYER SELECT: ') else 30) for l in to.split('\\n')): say(f'{name}: too wide:', to)
+        if any(len(l) > (46 if en.startswith('PLAYER SELECT: ') else 30) for l in to.split(' ' if len(en) > 30 and '\\n' not in to else '\\n')): say(f'{name}: too wide:', to)   # (longer than a line in English too: put in lines word by word, mm6_upscreen.c)
     print(name, len(seen), 'texts')
     return seen
 ja, es, spain = check('mm6_lang_ja.inc', have), check('mm6_lang_es.inc', LATIN), check('mm6_lang_es_es.inc', LATIN)

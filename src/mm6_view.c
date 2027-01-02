@@ -412,8 +412,9 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int words=(s_overlay&512) && H==240 && !s_paneled && !scene && !intro && mm6_words_paint(NULL,0,0);   /* Japanese letters on the console's screens */
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
     int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0),retry=H==240 && mm6_retry_paint(NULL,0);
+    int version=(s_overlay&1024) && mm6_title_version_paint(NULL,W,H);
     const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke && !(portraits && mm6_select_whole());   /* a screen of 256 px */
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words && !retry) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words && !retry && !version) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -440,6 +441,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     if(juke)mm6_jukebox_wide_paint(out,W,origin);
     if(options)mm6_options_paint(out,W,origin);
     if(retry)mm6_retry_paint(out,W);
+    if(version)mm6_title_version_paint(out,W,H);
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
@@ -663,6 +665,7 @@ int mm6_view_player_drawn(void){                               /* he is in the s
 }
 void mm6_view_overlay_tall(int on){if(!!(s_overlay&256)!=!!on)overlay(256,on);}   /* mm6_tall.c */
 void mm6_view_overlay_words(int on){if(!!(s_overlay&512)!=!!on)overlay(512,on);}   /* mm6_words.c */
+void mm6_view_overlay_title(int on){if(!!(s_overlay&1024)!=!!on)overlay(1024,on);}   /* mm6_title.c: the version in the corner */
 void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}

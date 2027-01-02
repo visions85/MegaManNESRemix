@@ -80,6 +80,7 @@
  * stages won, lives, the order's seed (3), deaths (2), game overs, seconds (3); the most stages won, the fastest clear in seconds (3). */
 #include "mm6_words.h"
 #include "mm6_jukebox.h"
+#include "mm6_upscreen.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_wget.h"
@@ -720,6 +721,7 @@ void mm6_save_title_menu(int *rows, int *row)
     *row = s_row;
 }
 int mm6_title_sfx(uint8_t id);        /* mm6_title.c: another game's title plays its own menu sounds */
+void mm6_title_menu(void);             /* mm6_title.c: the menu is there */
 int mm6_title_input_blocked(void);    /* mm6_title.c: another game's intro is playing */
 /* [JB] its i-th row's words */
 const char *mm6_save_title_label(int i)
@@ -768,6 +770,13 @@ static int on_title_input(uint16_t addr)
 {
     (void)addr;
     if (mm6_title_input_blocked()) { W(0x0042, 0); return 0; }
+    if (mm6_upscreen_is_open()) {                          /* a newer version (mm6_upscreen.c) */
+        const uint8_t b = R(0x0042);
+        W(0x0042, 0);
+        mm6_upscreen_title_frame(b);
+        if (!mm6_upscreen_is_open() && s_menu >= 0) W(0x04CD, MENU_TOP + ROW_STEP * s_row);
+        return 0;
+    }
     if (s_menu < 0) return 0;
     mm6_stats_title();
     uint8_t pressed = R(0x0042);
@@ -797,6 +806,7 @@ static int on_title_input(uint16_t addr)
         else if (done < 0) show_slots(s_slot);
         return 0;
     }
+    mm6_title_menu();
     const int rows = MENU_ROWS, options = rows - 1, jukebox = rows - 2;
     if (pressed & (PAD_START | PAD_A)) {
         if (s_row >= jukebox && mm6_net_locked()) { W(0x0042, 0); return 0; }   /* (not online: mm6_options.c) */

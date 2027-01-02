@@ -1,7 +1,7 @@
 #!/bin/bash
 # Before a release goes to GitHub: writes SHA256SUMS.txt for the five files of a version, and SHA256SUMS.txt.sig, its signature.
 #   tools/crossover/sign_release.sh VERSION DIR [KEY]
-# "Update now" in the launcher takes nothing without both (src/mm6_selfupdate.c). Upload the two with the five files; without the .sig players only
+# "Update now" takes nothing without both (src/mm6_selfupdate.c). Upload the two with the five files; without the .sig players only
 # get the link to the download page. KEY: the private key, by default ~/.mmremix-keys/update.pem. It is on the maker's computer alone, never in
 # the repository. If it is lost, or stolen: make a new one, put its public half into src/mm6_update_key.inc, and tell players to download once by hand.
 set -euo pipefail

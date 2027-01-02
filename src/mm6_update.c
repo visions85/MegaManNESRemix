@@ -1,10 +1,12 @@
-/* mm6_update.c - is there a newer release? (issue 101; user, 2026-12-30: a line with a link first, then a button that puts it in place)
+/* mm6_update.c - is there a newer release? (issue 101; user, 2026-12-30: a line with a link first, then a button that puts it in place;
+ * 2027-01-01: when the game starts, in the game's own font, and no longer in the launcher)
  *
- * When the launcher shows its first page, a thread asks GitHub for the latest release of the remix, once a run. A game started without the
- * launcher asks nothing. Only the name of the release is read from the answer ("tag_name": "v0.99.7"), and only when it is all numbers, and
- * whether it has a signed file for this system, with its size;
- * the page the launcher opens is the address below, never one from the answer. No network, no answer, another answer: no line.
- * "Update now" is mm6_selfupdate.c. It downloads nothing before the player presses it.
+ * When the program starts, a thread asks GitHub for the latest release of the remix, once a run; by the time the title is due the answer is
+ * there. mm6_upscreen.c shows it, before the title. The launcher has its line about it only while one of the games is missing: then the game
+ * cannot start, and the new version may be the one that knows the player's file. Only the name of the release is read from the answer
+ * ("tag_name": "v0.99.7"), and only when it is all numbers, and whether it has a signed file for this system, with its size;
+ * the page that is opened is the address below, never one from the answer. No network, no answer, another answer: nothing is said.
+ * "Update now" is mm6_selfupdate.c. It downloads nothing before the player says so.
  *
  * Tests: MM6_UPDATE_TEST=http://127.0.0.1:PORT is asked in GitHub's place (tools/crossover/qa/update_server.py). The signature is checked as ever.
  *
@@ -12,9 +14,11 @@
  * or to ship. Windows has it since 10 (2018), macOS always, most Linux systems too. Android: GameActivity.fetch(), over Java.
  * The Switch: libcurl (mm6_switch.c).
  *
- * config.ini [Game]: UpdateCheck = off (the box on the launcher's Settings page), UpdateSkip = the version the player skipped. */
+ * config.ini [Game]: UpdateCheck = off (the box on the launcher's Settings page and in the menu during the game), UpdateSkip = the version the player skipped. */
 #include "mm6_update.h"
 #include "mm6_selfupdate.h"
+#include "mm6_files.h"
+#include "cyc_mod.h"
 #include <string.h>
 
 #ifdef CYC_WITH_RECOMP_UI
@@ -148,40 +152,65 @@ static int SDLCALL look(void *unused)
     (void)unused;
     char *text = malloc(ANSWER_CAP);
     if (text && ask(text, ANSWER_CAP)) read_answer(text, s_latest);
-    char file[100];
+    char file[100] = "";
     if (newer_than(s_latest, CYC_BUILD_VERSION) && mm6_selfupdate_file(s_latest, file, sizeof file) && file_size(text, MM6_UPDATE_SIGNED ".sig") > 0) {
         s_size = file_size(text, file);
         s_can = s_size > 0 && mm6_selfupdate_possible();
     }
+    if (mm6_update_test()) fprintf(stderr, "[update] answer: version \"%s\", file \"%s\" %.0f bytes, can replace itself: %d\n", s_latest, file, s_size, mm6_selfupdate_possible());
     free(text);
     SDL_AtomicSet(&s_state, DONE);
     return 0;
 }
 
-/* ---- the launcher --------------------------------------------------------- */
+/* ---- what the screen and the launcher ask ----------------------------------- */
+void mm6_update_begin(void)
+{
+    int own[PARTS];
+    if (s_off || SDL_AtomicGet(&s_state) != IDLE) return;
+    SDL_AtomicSet(&s_state, ASKING);
+    SDL_Thread *t = numbers(CYC_BUILD_VERSION, own) ? SDL_CreateThread(look, "update check", NULL) : NULL;   /* (a build without a version has nothing to compare) */
+    if (t) SDL_DetachThread(t);
+    else SDL_AtomicSet(&s_state, DONE);
+}
+int mm6_update_asking(void) { return SDL_AtomicGet(&s_state) == ASKING; }
+const char *mm6_update_offer(void)
+{
+    if (s_off || SDL_AtomicGet(&s_state) != DONE || !newer_than(s_latest, CYC_BUILD_VERSION)) return NULL;
+    return s_skip[0] && !newer_than(s_latest, s_skip) ? NULL : s_latest;
+}
+const char *mm6_update_own(void) { return CYC_BUILD_VERSION; }
+int mm6_update_can(void) { return s_can; }               /* (after an offer, so the thread is done) */
+void mm6_update_install(void) { if (s_can) mm6_selfupdate_run(s_latest, s_size); }
+void mm6_update_skip(const char *version) { snprintf(s_skip, sizeof s_skip, "%s", version); }
+double mm6_update_size(void) { return s_size; }
+void mm6_update_restart(void) { SDL_Event e = {.type = SDL_QUIT}; SDL_PushEvent(&e); }
+int mm6_update_page(void) { return SDL_OpenURL(PAGE) == 0; }
+int mm6_update_check_setting(int on) { if (on >= 0) s_off = !on; return !s_off; }
+
+/* ---- the launcher: its line only while the game cannot start -------------------- */
 static const char *newer(void *ctx)
 {
     (void)ctx;
-    int own[PARTS];
-    if (s_off) return NULL;
-    if (SDL_AtomicGet(&s_state) == IDLE) {
-        SDL_AtomicSet(&s_state, ASKING);
-        SDL_Thread *t = numbers(CYC_BUILD_VERSION, own) ? SDL_CreateThread(look, "update check", NULL) : NULL;   /* (a build without a version has nothing to compare) */
-        if (t) SDL_DetachThread(t);
-        else SDL_AtomicSet(&s_state, DONE);
-    }
-    if (SDL_AtomicGet(&s_state) != DONE || !newer_than(s_latest, CYC_BUILD_VERSION)) return NULL;
-    return s_skip[0] && !newer_than(s_latest, s_skip) ? NULL : s_latest;
+    if (mm6_files_ready(NULL, false)) return NULL;
+    mm6_update_begin();                                 /* (the box on the Settings page may have been off at the start) */
+    return mm6_update_offer();
 }
-static void skip(void *ctx, const char *version) { (void)ctx; snprintf(s_skip, sizeof s_skip, "%s", version); }
+static void skip(void *ctx, const char *version) { (void)ctx; mm6_update_skip(version); }
 static int enabled(void *ctx) { (void)ctx; return !s_off; }
 static void enable(void *ctx, int on) { (void)ctx; s_off = !on; }
 static int can_install(void *ctx, const char *version) { (void)ctx; return s_can && !strcmp(version, s_latest); }   /* (after newer(), so the thread is done) */
 static void install(void *ctx, const char *version) { (void)ctx; mm6_selfupdate_run(version, s_size); }
-static void status(void *ctx, RecompLauncherCUpdateStatus *out) { (void)ctx; mm6_selfupdate_status(out); }
+static void status(void *ctx, RecompLauncherCUpdateStatus *out)
+{
+    (void)ctx;
+    mm6_selfupdate_status(out);
+    if (out->state == RECOMP_LAUNCHER_UPDATE_DONE && mm6_files_ready(NULL, false)) out->state = RECOMP_LAUNCHER_UPDATE_IDLE;   /* (the game says it itself) */
+}
 static void stop(void *ctx) { (void)ctx; mm6_selfupdate_stop(); }
 const RecompLauncherCUpdateCheck mm6_update_check = {.newer = newer, .page_url = PAGE, .skip = skip, .enabled_get = enabled, .enabled_set = enable,
     .can_install = can_install, .install = install, .status = status, .stop = stop,
+    .enabled_note = "When the game starts, look for a newer version. Nothing is downloaded before you say so.",
 #if !defined(__ANDROID__) && !defined(__APPLE__)       /* (there the new one takes the old one's place) */
     .note = "The page says how to keep your saves.",
 #endif
@@ -196,10 +225,22 @@ void mm6_update_load_setting(const char *key, const char *value)
 }
 void mm6_update_save_settings(FILE *f)
 {
-    if (s_off) fprintf(f, "# the launcher does not look for a newer version\nUpdateCheck = off\n");
+    if (s_off) fprintf(f, "# the game does not look for a newer version\nUpdateCheck = off\n");
     if (s_skip[0] && newer_than(s_skip, CYC_BUILD_VERSION)) fprintf(f, "UpdateSkip = %s\n", s_skip);
 }
 #else
+void mm6_update_begin(void) {}
+int mm6_update_asking(void) { return 0; }
+const char *mm6_update_offer(void) { return NULL; }
+const char *mm6_update_own(void) { return ""; }
+int mm6_update_can(void) { return 0; }
+void mm6_update_install(void) {}
+void mm6_update_skip(const char *version) { (void)version; }
+double mm6_update_size(void) { return 0; }
+void mm6_update_restart(void) {}
+int mm6_update_page(void) { return 0; }
+const char *mm6_update_test(void) { return NULL; }
+int mm6_update_check_setting(int on) { (void)on; return 0; }
 void mm6_update_load_setting(const char *key, const char *value) { (void)key; (void)value; }
 void mm6_update_save_settings(FILE *f) { (void)f; }
 #endif

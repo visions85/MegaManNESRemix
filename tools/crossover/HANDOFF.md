@@ -3297,6 +3297,29 @@ off by default, for every slot, off online: `cheat-enemies`, `cheat-bosses`, `ch
   With all of them off, 16 regression routes give the same pictures as v0.99.18.
 - **Not tried:** a real window, Windows, Mac, Android; the enemies of the castle stages one by one.
 
+## The update offer inside the game (2027-01-01, branch `crossover/start-update`)
+User: "can we have the auto-update feature happen on the game's start and not through the launcher?", then "can the updater be part of the game code, like in the game's font and all that". Until now only the launcher asked, so who skipped it never heard of a new version.
+- **`mm6_upscreen.c`**, the screen: offer, download bar, failure, "THIS IS NOW VERSION"; built like the jukebox's screen (title's tiles, names and palettes kept and put back). `mm6_title.c` lets it go first at 3E:CEB3, `mm6_save.c` gives it the buttons at 3E:CEB9, and
+  `mm6_options_open()` is true while it is open, so everything that leaves OPTIONS alone leaves it alone. A page cannot be drawn by anything of ours while the title is dark: `mm6_title_dark()`.
+- `mm6_update.c` starts the check from `find_rom` (the settings are read by then, the launcher comes after it). The launcher keeps its line only while a game is missing.
+- Engine: `CycHostExtras.straight_in` (nesrecomp, branch `mod/start-update`), no launcher when the new version has just been started; the file `again` in `update` says so, because macOS starts it with `open`, which passes no environment. recomp-ui (`mod/start-update`): `enabled_note`, the tooltip of the box.
+- **A new message in `mm6_selfupdate.c` needs its text in capitals in the three language lists**, at most four lines of 28 cells.
+- State: record `mm6.update`, only while the screen is open. Older states load.
+- Checked on Linux, packed 0.99.18.1 to 0.99.18.2 with a test key, in a window of a virtual display with the games: with and without the launcher, a forged signature, B during the download, skip and start again, a folder that cannot be written, no network, a server that never answers (90 frames), switched off. Headless: without an offer 820 frames of picture and sound
+  the same as 0.99.18 for the titles of MM1 to 4; after NOT NOW all nine titles the same as without the screen; buttons mashed and held through the logos; states with the screen open, with and without an offer; the offer after SAVE AND QUIT; English, Japanese, both Spanish, 4:3 and 16:9. `qa/selfupdate_test.py` ok, unsigned, stop, closed.
+- Windows in Wine, 0.99.18.2 to 0.99.18.3: the same update, in the window, with the games. Mac: compiles, not run. Android: the changed files compile, not run. A pad and a real Windows PC: not tried. Nothing was compared online, where the screen never opens.
+- **Two test versions must both be built.** The number changed inside a finished program does not do: the compiler has worked out part of the comparison, and no offer comes.
+- Tests: `/mnt/nvme/upscr`: `cap.py` (pages), `keys.py`, `after.py`, `state.py`, `back.py`, `hang.py` headless; `win/tw.py CASE..` in a window (`WIN=1`: Wine); `rel/` builds, packs and signs. With `MM6_UPDATE_TEST` the log says what the check found (`[update]`).
+
+## The version on the title (2027-01-01, same branch)
+User: "lets add version number to the title screen bottom corner". `V0.99.18` in the menu font, grey, bottom left: that corner is black in all nine titles, and Mega Man 2's tower fills the right one. In widescreen it stands at the picture's own edge.
+- `src/mm6_title.c`, `[VER]`: `mm6_title_menu()` comes from `mm6_save.c` each frame the title's own menu has the buttons, so not in an intro, OPTIONS, the jukebox, the slots, PLAYER SELECT or the update offer. `mm6_view.c` paints it last (overlay bit 1024). It waits for the picture (MM4's title is dark for 52 frames, MM6's comes out of a white flash): only on a black corner, with something lit above it. A new title with a picture in that corner would never show it.
+- Checked: every frame of all nine titles in 4:3, and of MM2, 6 and 10 in 16:9, with and without it: only its 62 x 6 dots change, the sound is the same, no gaps; OPTIONS, jukebox, slots, PLAYER SELECT, the offer, a started game; a window on Linux. Not run: Windows, Mac, Android, online.
+- Tests: `/mnt/nvme/upscr`: `titles.py TAG [WIDE]` (sheet), `vercheck.py GAME[:WIDE]..`, `vwin.py GAME[:WIDE]..` (window).
+- Merged into main 2027-01-01 (user: "Merge and push"), together with the update screen, after the Switch version and the one-hit cheats; the merged build against that main: stock_regress 168/168 and crossover_regress 258/258 (6333 pictures) the same. All of `src/` compiles for Windows, the Switch version builds; neither was run. Not released.
+  On the Switch the offer has DOWNLOAD PAGE, which opens nothing there and then names the GitHub page.
+- **The PC restarted during this** (21:28, three sessions testing at once). Part of the suite ran on Unraid: container `mm6-regress`, `/mnt/cache/appdata/mm6-regress/up0101/run.py`, 113 routes with both programs in two minutes. It compares the picture files without Pillow; the program needs its libraries beside it, `libSDL3.so.0` too.
+
 ## Twenty-nine F9 reports and the Charge Keeper (2027-01-01, branch `crossover/f9-twenty`, engine branch of the same name)
 User: "Start on them", then "Yes, add it" (the Charge Keeper), then "Merge and push when the helpers finish". All reports are from v0.99.18; the last six digits of a report's id name it here.
 - **Release notes must say:** save states (F7) of 0.99.18 and older do not load in the next version. The jumping spider's pictures sit 4 px lower, which is in the built program. Saved games load.
