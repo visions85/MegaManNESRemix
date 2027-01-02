@@ -1106,9 +1106,48 @@ static int small_item(int s, Mm6Aside o[4])
 {
     const int k = mm6_tanks_kind(s), x = R(0x046F + s) << 8 | R(0x0486 + s), y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
     if (k < MM6_TANK_SCREW_S || R(0x03A0) == 3 || R(0x03B7 + s) & 2 || (R(0x03B7 + s) & 1 && !(s_hidden >> s & 1)) || s_want_set >= 0 || R(0x04B4 + s)) return 0;
-    if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 1}; return 1; }
-    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE ? 2 : 1};
+    if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 0}; return 1; }
+    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE ? 2 : 0};
     return 4;
+}
+/* A screw's tile q (0-3 the big one's, 4 the small one), each dot its colour in MM9's and MM10's item set, which has none of its own: 1-3 the
+ * row of who plays (black, light, dark), 6 and 7 the next one (white, skin: its head). NULL without the files. */
+static const uint8_t *screw_dots(int q)
+{
+    static uint8_t px[5][64];
+    static int known;
+    if (!known) {
+        uint32_t n;
+        const uint8_t *f = mm6_en9x_part(1, SET_SCREW, &n);
+        Spr9 sp[5];
+        if (!f || n < 20 || frame_sprites(SET_SCREW, 12, sp, 4) != 4 || frame_sprites(SET_SCREW, 11, sp + 4, 1) != 1) return NULL;
+        const uint32_t head = be32(f) == 12 ? 12 : 20;
+        for (int k = 0; k < 5; ++k) for (int b = 0; b < 64; ++b) {
+            const uint32_t at = head + (uint32_t)sp[k].tile * 32 + (uint32_t)(b / 2);
+            px[k][b] = (uint8_t)(at < n ? f[at] >> (b & 1 ? 4 : 0) & 7 : 0);
+        }
+        known = 1;
+    }
+    return px[q];
+}
+static void screw_tile(int q, uint8_t out[16])                /* for the console, which has one row for it: the head in the light colour */
+{
+    const uint8_t *px = screw_dots(q);
+    memset(out, 0, 16);
+    for (int b = 0; px && b < 64; ++b) {
+        const int v = px[b] > 3 ? 2 : px[b];
+        out[b >> 3] |= (uint8_t)((v & 1) << (7 - (b & 7))); out[8 + (b >> 3)] |= (uint8_t)((v >> 1) << (7 - (b & 7)));
+    }
+}
+/* is a sprite with this tile and these attributes a screw (others use its tiles: READY, Eddie)? Its dots as above. known: it is one of mm6_shop_aside's */
+const uint8_t *mm6_shop_screw(int tile, int attr, int known)
+{
+    uint8_t t[16];
+    if (!s_on || tile < T_FIRST || tile > T_FIRST + 4 || attr & 0xC3) return NULL;
+    if (known) return screw_dots(tile - T_FIRST);
+    screw_tile(tile - T_FIRST, t);
+    for (int b = 0; b < 16; ++b) if (mm6_view_chr(0x1000 + tile * 16 + b) != t[b]) return NULL;
+    return screw_dots(tile - T_FIRST);
 }
 int mm6_shop_aside(int s, Mm6Aside a[4])
 {
@@ -1224,12 +1263,7 @@ void mm6_shop_frame(void)
         static const uint16_t at[2][4] = {{0x7940, 0x7950, 0x79C0, 0x79D0}, {0x7960, 0x7970, 0x79E0, 0x79F0}};
         for (int q = 0; q < 4; ++q) { memcpy(want[q], mm6_crossover_mm4() + at[R(0xF3) / 7 & 1][q] - (s_want_small == 3 ? 0x40 : 0), 16); have_tile[q] = 1; }
     } else if (s_want_small) {
-        Spr9 sp[4];
-        static const uint8_t any[4] = {0x0F, 0x0F, 0x20, 0x37};
-        frame_sprites(SET_SCREW, 12, sp, 4);
-        for (int q = 0; q < 4; ++q) { convert(SET_SCREW, sp[q].tile, any, 0, want[q]); have_tile[q] = 1; }
-        frame_sprites(SET_SCREW, 11, sp, 4);
-        convert(SET_SCREW, sp[0].tile, any, 0, want[4]); have_tile[4] = 1;
+        for (int q = 0; q < 5; ++q) { screw_tile(q, want[q]); have_tile[q] = 1; }
     }
     for (int i = 0; i < 6; ++i) {
         if (!have_tile[i]) {
