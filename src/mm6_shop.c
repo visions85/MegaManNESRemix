@@ -48,6 +48,7 @@
 #include "mm6_tanks.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
+#include "cyc_render.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "mm6_keep.h"
@@ -477,7 +478,10 @@ static void build_icons(void)
                 for (int b = 0; b < 256; ++b) { const int c = p[(b >> 4) * w + 11 * 16 + (b & 15)]; if (c != 255) px_set(t, b & 15, b >> 4, (c & 0x3F) == 0x0F ? 0 : (c & 0x30) == 0x30 || (c & 15) == 0 ? 1 : 2); }
             }
         }
-        if (i == I_CHARGER) { t = tiles[s_icon_row[i] = 1]; w_letter(t, 1); }
+        if (i == I_CHARGER) {                                /* (the tank is shaded on one side only; here that side is a green line: both as the left) */
+            t = tiles[s_icon_row[i] = 1]; w_letter(t, 1);
+            for (int b = 0; b < 256; ++b) if ((b & 15) < 8) px_set(t, 15 - (b & 15), b >> 4, px_get(t, b & 15, b >> 4));
+        }
         if (i == I_WTANK && set == SET_ICON) w_letter(t, 0);
         memcpy(s_icon[i], t, sizeof s_icon[i]);
     }
@@ -1164,6 +1168,38 @@ int mm6_shop_people(int *keeper, int *customer, int *tick)
     if (!S.open || S.fade || !for_bass()) return 0;
     const int glad = S.mode == M_SAY && S.say == SAY_THANKS;
     *keeper = glad ? 1 : 2; *customer = glad ? 6 : 0; *tick = S.tick;
+    return 1;
+}
+/* The faces on the icons: the two colour rows of the icons have no skin and no fair hair, so those dots are painted over the picture
+ * (mm6_select_paint): set $39's colours 7 and 14, and all of Proto Man's and Bass's. NULL: are they on the screen? */
+int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx)
+{
+    uint32_t size;
+    const uint8_t *f = mm6_en9x_part(1, SET_ICON, &size);
+    if (!S.open || S.fade || for_bass() || !f || size < 20 || cyc_render_palette(8 + 1) != k_icon_pal[0][1]) return 0;   /* (the colours are on the screen a frame after the icons) */
+    const uint32_t head = be32(f) == 12 ? 12 : 20, pal = head + be16(f + 4) * 8u;
+    for (int c = S.view; dot && c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
+        const int i = at_place(r, c), col = ICON_COL + (c - S.view) * ICON_STEP + (s_slide_t ? 2 * s_slide : 0);   /* (as draw) */
+        const int x0 = 8 * col, y0 = 8 * (ICON_ROW + r * ICON_ROWS);
+        if (c >= row_len(r) || col < ICON_COL || col >= ICON_COL + SHOWN * ICON_STEP) continue;
+        uint32_t px[256];
+        if (i == I_PROTO || i == I_BASS) {
+            if (mm6_bass_face(i == I_PROTO, px)) for (int b = 0; b < 256; ++b) if (px[b]) dot(ctx, x0 + (b & 15), y0 + (b >> 4), 0xFF000000u | px[b]);
+            continue;
+        }
+        Spr9 sp[ICON_CAP];
+        uint8_t done[256] = {0};
+        int n;
+        if (icon_sprites(i, sp, &n) != SET_ICON) continue;
+        for (int q = 0; q < n; ++q) for (int b = 0; b < 64; ++b) {
+            const uint32_t at = head + (uint32_t)sp[q].tile * 32 + (uint32_t)(b / 2);
+            const int v = at < pal && pal + 32 <= size ? f[at] >> (b & 1 ? 4 : 0) & 15 : 0;
+            const int x = sp[q].x + (sp[q].flip & 0x40 ? 7 - (b & 7) : b & 7), y = sp[q].y + (sp[q].flip & 0x80 ? 7 - (b >> 3) : b >> 3);
+            if (!v || x < 0 || x > 15 || y < 0 || y > 15 || done[16 * y + x]) continue;
+            done[16 * y + x] = 1;                            /* (the first sprite is in front) */
+            if (v == 7 || v == 14) dot(ctx, x0 + x, y0 + y, 0xFF000000u | rgb555(be16(f + pal + 2 * v)));
+        }
+    }
     return 1;
 }
 void mm6_shop_frame(void)
