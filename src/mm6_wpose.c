@@ -8,6 +8,7 @@
  *    Without his helmet and as Bass he has the same frames in his own set (mm6_bass.c), Proto Man in his sheet (mm6_proto.c).
  *  - punch: MM3's Hard Knuckle, anims $AA ground, $AB air, $AD ladder: an arm without its hand, which is what flies.
  *  - spin: MM3's Top Spin, anim $A3: four pictures of 3 frames; the second and fourth have lines around him.
+ *  - the Slash Claw's stroke, and both arms out (Wild Coil, Junk Shield, Scorch Wheel): MM7's, mm6_wpose7.c.
  *  - wet concrete: MM9's $800AF8CC, motion $19 of set $140 (picture 18, the one of his hurt) in colour set 15 ($8027EC98). Issue 96.
  *  MM3's two are of Mega Man alone. The others punch with their open hand, and spin as they did, mirrored, with MM3's lines.
  *
@@ -18,6 +19,7 @@
  * body is the same dot for dot, and its hurt one): a dot lower than in MM3 and MM9, but for MM9's in the air, and its running ones two dots further ahead too.
  * (Without his helmet and as Bass he is of MM9's and MM10's sets altogether, and stays as he is there.) */
 #include "mm6_wpose.h"
+#include "mm6_wpose7.h"
 #include "mm6_bass.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -41,13 +43,21 @@ static int type_of(int k)
     case 43: case 44: case 46:                                 /* MM1 */
     case 63: case 67: case 68:                                 /* MM10 */
         return MM6_WPOSE_THROW;
+    case 72: return MM6_WPOSE_CLAW;                            /* MM7 */
+    case 70: return MM6_WPOSE_COIL;
+    case 74: case 75: return MM6_WPOSE_ARMS;
     default: return MM6_WPOSE_NONE;
     }
+}
+int mm6_wpose_frames(void)
+{
+    const int k = S[mm6_coop_seat() & 1].type & ~STOPS;
+    return k == MM6_WPOSE_CLAW ? 20 : k == MM6_WPOSE_COIL ? 18 : k == MM6_WPOSE_ARMS ? 24 : 0x10;
 }
 void mm6_wpose_fired(int k)
 {
     const int seat = mm6_coop_seat() & 1;
-    S[seat].type = (uint8_t)(type_of(k) | (k == 6 || k == 7 || (k >= 20 && k <= 22) ? STOPS : 0)); S[seat].left = 0x10;
+    S[seat].type = (uint8_t)(type_of(k) | (k == 6 || k == 7 || (k >= 20 && k <= 22) ? STOPS : 0)); S[seat].left = (uint8_t)mm6_wpose_frames();
 }
 /* $97 counts down from $10. It went up with no word from mm6_wpose_fired: MM6 fired a weapon of its own, or the buster (the X button) */
 int mm6_wpose_now(void)
@@ -57,7 +67,11 @@ int mm6_wpose_now(void)
     S[seat].left = (uint8_t)left;
     return S[seat].type & ~STOPS;
 }
-int mm6_wpose_stops(void) { return mm6_wpose_now() == MM6_WPOSE_THROW && (S[mm6_coop_seat() & 1].type & STOPS); }
+int mm6_wpose_stops(void)
+{
+    const int k = mm6_wpose_now();
+    return k >= MM6_WPOSE_CLAW ? 2 : k == MM6_WPOSE_THROW && (S[mm6_coop_seat() & 1].type & STOPS);
+}
 
 /* ---- the pictures ---- */
 static uint8_t s_pic[MM6_WPOSE_SIT][MM6_BASS_W * MM6_BASS_W];

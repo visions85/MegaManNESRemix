@@ -895,7 +895,7 @@ static int on_fire(uint16_t addr)
         if (fired != 2) mm6_stats_fired(k);                     /* (2: the pose alone) */
         mm6_wpose_fired(k);
         wpn_can_shoot();
-        W(0x97, 0x10); W(0x98, 0x18); W(0x9E, 0);
+        W(0x97, mm6_wpose_frames()); W(0x98, 0x18); W(0x9E, 0);
         if (R(0x96) < 0x80) player_frameset(R(0x96));
         if (!d->silent) wpn_fire_sound(k);
     } else if (R(0x97)) {                                       /* 38:86B2: the pose ends */
@@ -1043,7 +1043,7 @@ static void stand_still(void)
         W(0x99, 0);
     } else if (mm6_wpose_stops()) {
         const int to = R(0x99);
-        if (to && to != R(0x03CE)) { W(0x03CE, to); W(O_FLAGS, (R(O_FLAGS) & ~0x40) | (to == 1 ? 0x40 : 0)); }
+        if (to && to != R(0x03CE) && mm6_wpose_stops() < 2) { W(0x03CE, to); W(O_FLAGS, (R(O_FLAGS) & ~0x40) | (to == 1 ? 0x40 : 0)); }
         *step = (uint8_t)(!to ? 0 : R(0x94) == 2 || *step >= FIRST_STEP ? FIRST_STEP : *step + 1);
         W(0x99, 0);
     } else if (*step) {

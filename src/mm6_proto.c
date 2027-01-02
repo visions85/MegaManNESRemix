@@ -4,6 +4,7 @@
 #include "mm6_adapt.h"
 #include "mm6_turn.h"
 #include "mm6_wpose.h"
+#include "mm6_wpose7.h"
 #include "mm6_wget.h"
 #include "mm6_music9.h"
 #include "mm6_crossover.h"
@@ -267,6 +268,7 @@ static int shield(uint16_t address) {
     P(0x3a0+enemy,0);P(0x3fc+enemy,255);P(0x3e5+enemy,255);S.blocks++;P(0xdc,0x27);return 1;
 }
 static void body_of(Mm6ProtoBody *b) {
+    if(!S.teleport && !mm6_coop_teleport(mm6_coop_seat()) && mm6_wpose7_body(b))return;   /* [WPOSE7] MM7's weapons, whoever he is */
     if(!mm6_coop_enabled() && mm6_bass_selected()){mm6_bass_body(b);return;}   /* [BASS] */
     if(!S.teleport && mm6_adapt_body(b))return;   /* [S.ADAPT] */
     if(!S.teleport && mm6_hair_body(b))return;   /* [HAIR] */

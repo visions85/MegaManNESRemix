@@ -4,6 +4,7 @@ The game's own files call it Burning Wheel. Addresses are Rockman 7 FC's. Sheets
 
 ## Firing (493A1C, 493AE8)
 - B, one at a time; 2 bars. It lights up round him and stays while B is held, 30 frames at least, 90 at most.
+- His pose, 24 frames: both arms up, then out (`WEAPON_wildcoil.md`).
 
 ## The wheel (TBurningWheel 4C7938-4C7FA3, TBurningEffect 4C8078)
 - Then 3.5 px a frame along the ground; it falls off ledges. It leaves small flames behind it (only to look at).
