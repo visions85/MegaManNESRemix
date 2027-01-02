@@ -577,6 +577,11 @@ uint8_t mm6_music9_channels(void)
     for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on && S.e[i].id != SE9_BLUES_CHARGE && S.e[i].id != SE9_REFLECT) m |= se_of(S.e[i].id)->chan;   /* ([HUM] a held charge and a clink take none) */
     return M10 ? 0 : m;                                  /* ([MM10] its effects silence no music: MM6's either) */
 }
+/* [NOISE] [MM10] Commando Man's sandstorm sounds as long as it blows, and by MM10's rule no shot, landing or hit is heard meanwhile (on the
+ * Wii neither). Here they play over it, as over Guts Man's lifts (issue 28; F9 report bef19e): an effect MM10 would refuse for the storm leaves it
+ * on, and the storm leaves such a one on when it begins. What MM10 lets cut the storm still does. */
+static int noise(int id) { return M10 && (id == 0xB7 || id == 0xB8 || id == 0xBF); }   /* (SE10_STORM, its end, its loop) */
+static int over_noise(int a, int b) { return (noise(a) && se_of(b)->prio > se_of(a)->prio) || (noise(b) && se_of(a)->prio > se_of(b)->prio); }
 int mm6_music9_sfx(int id)
 {
     const Se *n = se_of(id);
@@ -584,12 +589,12 @@ int mm6_music9_sfx(int id)
     if (cyc_mod_isolated()) return 1;
     for (int i = 0; i < SE_VOICES; ++i) {
         const Se *o = S.e[i].on ? se_of(S.e[i].id) : NULL;
-        if (o && o->chan & n->chan && o->prio < n->prio && !(M10 && o->snd == 58)) return 1;   /* ([MM10] SE_WEAPON_MENU never holds) */
+        if (o && o->chan & n->chan && o->prio < n->prio && !(M10 && o->snd == 58) && !over_noise(S.e[i].id, id)) return 1;   /* ([MM10] SE_WEAPON_MENU never holds) */
     }
     if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM%d effect %02X\n", (unsigned)cyc_ring_frame, GAME_N, id);
     int at = -1;
     for (int i = 0; i < SE_VOICES; ++i) {
-        if (S.e[i].on && se_of(S.e[i].id)->chan & n->chan) S.e[i].on = 0;
+        if (S.e[i].on && se_of(S.e[i].id)->chan & n->chan && !over_noise(S.e[i].id, id)) S.e[i].on = 0;
         if (!S.e[i].on && at < 0) at = i;
     }
     if (at < 0) return 1;

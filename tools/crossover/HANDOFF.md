@@ -3468,3 +3468,13 @@ User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The 
 - Checked on Linux, headless: the drop with all four characters, Bass in 16:9 with no-flicker, two players; states saved during it and on the water bike, loaded and played on; the water bike with Bass as before; both weapon-get screens from the boss's end, in MM3's, MM5's and MM6's look, English, Japanese and Spanish.
 - R.BOOMERANG (11 letters, the longest) was put in the Hard Knuckle's place for a test: it ends 7 px before him.
 - Not tried: the drop on page 25, no helmet, online, Windows, Mac, Android; the other 13 names in their own demos.
+
+## Sounds in Commando Man's sandstorm (2027-01-02, branch `crossover/storm-sound`, from f44b604)
+
+- **F9 report `182624-bef19e`** (v0.99.21, Bass, "No sound effect while the sandstorm is present"): the storm's own sound was there; his shots were not. MM10's rule refuses what has a lower priority than the sound playing, and the storm's
+  goes on for 3 seconds and more (the Wii does the same, by its code). Shots, landings, hits and explosions play over the storm now: `noise` and `over_noise` in `src/mm6_music9.c`, notes in `mm10/MM10_SOUND.md`.
+- The built cartridge, the save and the states are as before: states of 0.99.21 load.
+- Checked on Linux, headless: the report's last parts replayed in both builds (every shot there, level 1.00 against the archive's own wave, the storm unchanged under it); shots and jumps through two storms; a walk with a death in one; the pause menu in one;
+  84 pictures the same; the sound of Blade, Pump, Sheep, Nitro, Jewel and Heat Man's stages byte for byte as before. Tools: `~/play910/f9` (`st3.sh`, `st_diff.py`, `streg.sh`).
+- Not tried: two players, online, Windows, Mac, Android, Switch.
+- **Seen, not changed:** the storm's sound goes on while the pause menu is open (MM10's own menu sound ends it there, ours is MM6's). $A0 (Pump Man's, priority 2) and $A4 (the sensor's beam in the castle, 3) are loops too, and refuse shots (4) in the same way.
