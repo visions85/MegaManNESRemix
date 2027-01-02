@@ -177,6 +177,7 @@ static void ai_sl_log7(Obj *o)
  * front the three cutters of its back, else a missile, and one more; then it turns round and does that again. Its head (a child that is not
  * seen) is all that can be hurt. phase: the step + 1; aux: the rounds, bit 7 it is to turn, bit 6 it has made a step */
 enum { SG7_TURN = 0x80, SG7_WALKED = 0x40, SG7_HEAD = 0x90, SG7_CUTTER = 0x10 };
+static int owned7(int type, int phase) { return type == T_SL_STEGO7 && phase == SG7_HEAD; }   /* (mm6_en9x_owned: the picture's edge took the head away and left the rest, which nothing hurts) */
 static const uint8_t k_sl_stego7[58][2] = {              /* cell, frames */
     {0, 12}, {1, 8}, {2, 8}, {3, 8}, {4, 8}, {5, 8}, {0, 1}, {0, 1}, {0, 1}, {0, 1},
     {6, 8}, {7, 8}, {8, 8}, {7, 8}, {6, 8}, {12, 8}, {13, 8}, {14, 8}, {13, 8}, {12, 8}, {18, 8}, {19, 8}, {20, 8}, {19, 8}, {18, 8},

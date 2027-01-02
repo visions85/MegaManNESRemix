@@ -3357,3 +3357,16 @@ User: "Start on them", then "Yes, add it" (the Charge Keeper), then "Merge and p
 - **Not faults, MM10's own:** Enker, Punk and Ballade shrug off charged shots (`18ff65`; masks `$FFFD3FFD`, `$FFFF7FFD`, `$FFFEFFFD`). The Wily Machine's attacks (`367bb5`) have MM10's speeds for Normal, read again in `mm10/CASTLE_machine.md`; the recording ran at 58 frames a second.
 - **The Charge Keeper** (`657c98`, a wish): 400 screws, `PAUSE_MENU.md` has how it works. In use the hit's own frame puts the charge and its glow back, so nothing new is in the save states. Checked: full, half and tiny charges, B let go in the hit and after it, Proto Man, the Power adapter (by setting $9B), with the
   Power Shield, in MM2's, MM6's and MM9's stages, the hum, buying it, putting it away, the save file, the three languages; with two players it does nothing. Not tried: the Super Adapter by hand.
+
+## Six F9 reports (2027-01-02, branch `crossover/f9-six`)
+User: "start 6 of them". All from v0.99.18; the last six digits of a report's id name it here. Each was replayed first, in 0.99.18 and 0.99.19.
+- **Spring Man's big room** (`b5dadf 4f23ae 04d98d`): the fault 0.99.19 fixed (`sp_cam7`, `mm6x7_part`). With the same keys the floor of springs is there and nobody dies.
+- **Slash Man's stegosaur took no damage** (`1ef427`): its head, all that can be hurt, is an unseen object 27 px before the body. The picture's edge took it away by itself when he walked back, the body (48 px margin) stayed. It goes only with its owner now (`owned7`, `mm6_en9x_owned`). The same
+  object stands in MM7's Wily 3. Other parts with an owner sit on it or within 8 px, so they go together.
+- **The flower on the wheel (MM9)** (`cfc5d1`, Hornet Man and Wily 2): its petals stopped shots and had the flower's 15 hp. MM9's record for them (`$80262148`) has class `$FF` and the mask `$FFFFFFFF`: in the hit test (`$8009A2E4`) such a shot is neither used up nor turned away. Class `$D` now.
+- **Not a fault: Hammer Joe's boomerang turns buster shots away** (`13f04f`). MM3 does that too: routine `$2D` has 0 in the buster's table, and the same hammer put into MM3's own port knocked the shot back. Seen on the way, not changed: in MM3 every weapon but the buster, Needle Cannon and Spark Shock
+  breaks the hammer, ours turns them all away; and MM3's shots bounce up at 4 px a frame, ours fly back nearly level (MM6's way).
+- **Checked:** the stegosaur left behind and met again, then killed (24 hits), in 4:3 and with two players; left and met again in the player's own widescreen recording. Petals: no shot stops at one (4 did in the same run before), they still take 3 bars, the flower takes hits and its death still blows the wheel up.
+  26 starts in MM7's, MM9's and MM10's stages (walk, hop, shoot, 2,400 frames) have the same pictures as 0.99.19. **Not tried:** walking away from Wily 3's stegosaur (same code), Wily 2's flower, a whole fight with the flower by hand, the MM1 to MM6 picture comparison (`crossover_regress.py`; their code is
+  untouched), Windows, Mac, Android, the Switch.
+- Nothing new is in the save states or the built cartridge: the cartridge's hash is 0.99.19's (`b923cbc0`), so its F7 states should load (not tried by hand).

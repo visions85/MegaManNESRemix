@@ -426,9 +426,9 @@ static void ai_piero(Obj *o)
             o->aux = pic[e] | flip[e] << 4;
         }
         o->x += o->vx; o->y += o->vy;
-        o->cls = 0x13; o->hitbox = (uint8_t)en_hitbox(8, 8); o->hidden = 0; o->right = o->aux >> 4;
+        /* shots fly through it (record $80262148: no class, its mask turns every weapon away) */
+        W(O_INBOX + o->slot, 0); box(o, 0xD, 3, 8, 8); o->hidden = 0; o->right = o->aux >> 4;
         en_hold(o, PIF_PETAL + (o->aux & 15));
-        if (en_take_hits(o) == 2) { o->fate = 5; return; }
         if (px(o->x) < cam || px(o->x) > cam + 255 || px(o->y) < 8 || px(o->y) > 240) o->fate = 2;
         return;
     }
@@ -1087,8 +1087,14 @@ int mm6_en9x_side(unsigned type)
     return type < T_ITEM || (type >= T_FIRST7 && !(how7((int)type) & 16));
 }
 static int far7(int type);                               /* [MM7] mm6_e7.h */
-/* a part that goes only with its owner (a seesaw's platforms with the pod, ai_seesaw10): not at the picture's edge by itself */
-int mm6_en9x_owned(unsigned type, int slot) { return type >= T_FIRST7 ? far7((int)type) == 255 : type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80; }   /* [MM10] */
+/* a part that goes only with its owner (a seesaw's platforms with the pod, ai_seesaw10; the head of Slash Man's stegosaur, 27 px before it, which
+ * alone can be hurt): not at the picture's edge by itself */
+static int owned7(int type, int phase);                  /* [MM7] mm6_e7.h */
+int mm6_en9x_owned(unsigned type, int slot)
+{
+    if (type >= T_FIRST7) return far7((int)type) == 255 || owned7((int)type, R(O_PHASE + slot));
+    return type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80;   /* [MM10] */
+}
 /* how far outside the picture (px) a kind is kept */
 int mm6_en9x_no_hurt(unsigned type) { return type == T_JET; }
 int mm6_en9x_lands(unsigned type) { return type == T_UP || type == T_DOWN; }
