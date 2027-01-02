@@ -21,18 +21,19 @@ In the order they first wrote to us.
   stage select, and weapons that work on the walls, ice and blocks of other games' stages.
 - **[AVortexFlying](https://github.com/AVortexFlying)** reported that online matches never started.
 - **[justaderp6482](https://github.com/justaderp6482)** reported the broken conveyor belts, save states and boss door sound, music that
-  dropped out, and many bugs in Bomb Man's and Guts Man's stages, and suggested the cheats for lives and screws.
+  dropped out, and many bugs in Bomb Man's and Guts Man's stages, and suggested the cheats for lives, screws and one-hit enemies and bosses.
 - **[PrincessZelda2020](https://github.com/PrincessZelda2020)** reported Proto Man's jump shot, the Proto Shield freezing Bomb Man and the
   missing Mega Man 1 castle intro, and drew Proto Man and Bass on the jet ski and offered us the sprites.
 - **[Sigmaroid](https://github.com/Sigmaroid)** reported the freeze on the stage select, shield enemies that nothing could hurt, and bugs in
   Spark Man's, Ring Man's, Concrete Man's, Sheep Man's and Spring Man's stages.
 - **[XenoStar54](https://github.com/XenoStar54)** compared the stages closely with the originals and reported wrong enemy behavior,
-  checkpoints, colors and graphics, most of all in the Mega Man 3 and 4 stages.
+  checkpoints, colors and graphics, most of all in the Mega Man 3, 4 and 10 stages.
 - **[granfalloon](https://github.com/granfalloon)** suggested Rockman's names and titles, and wrote the list of them that the game follows.
 - **[JCollins2048](https://github.com/JCollins2048)** suggested L and R together for the Mega Buster, the floor in Fire Man's hole,
   Mega Man 2's Difficult mode and the menu to retry or quit inside a stage,
   reported controls that came back after they were cleared in the launcher, and compared Mega Man 1's stages closely with the
   original, most of all its castle.
+- **[Ium101](https://github.com/Ium101)** suggested an updater inside the game.
 
 ## Want to help?
 
