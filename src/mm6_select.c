@@ -184,7 +184,7 @@ static const int8_t k_mm9_stage[9] = {7, 4, 1, 3, -1, 6, 2, 0, 5};
 /* [MM10] its grid: DOL $80313C60 (cell -> 0 8 5 2 - 3 7 6 1, 0 = st01) through $80313C30 (st01 Blade ... st08 Solar), slots from 0 */
 static const int8_t k_mm10_stage[9] = {0, 7, 4, 2, -1, 3, 6, 5, 1};
 /* Fake Man (MM9's special stage): on the special stages' page, right of the rematch room. Grey until everything of MM9 is cleared in
- * every version there is (MM6_SPECIAL9_OPEN=1: QA, open). */
+ * one version, whichever (user, 2027-01-02, issue 145; before: in every one). MM6_SPECIAL9_OPEN=1: QA, open. */
 enum { FAKE_CELL = 5 };
 int mm6_en9x_fake_portrait(uint8_t img[32][32]);           /* mm6_enemies9x.c */
 /* [MM7] its grid, as Rockman 7 FC's (rm7fc.exe TSelCursor): Spring Freeze Slash / Cloud - Junk / Turbo Burst Shade; slots: mm6_crossover.h */
@@ -196,9 +196,9 @@ static int version_done(int m) { return mm6_bosses_clears9(m) == 0xFF && (mm6_wi
 static int fake_open(void)
 {
     const char *qa = getenv("MM6_SPECIAL9_OPEN");
-    int all = 1;
-    for (int m = 0; m < MM6X_MM9_MODES; ++m) if (mm6_crossover_mm9_modes() >> m & 1) all &= version_done(m);
-    return all || mm6_bosses_special9() || (qa && qa[0] == '1');
+    int any = 0;
+    for (int m = 0; m < MM6X_MM9_MODES; ++m) if (mm6_crossover_mm9_modes() >> m & 1) any |= version_done(m);
+    return any || mm6_bosses_special9() || (qa && qa[0] == '1');
 }
 static int cell_stage(int page, int cell)
 {
@@ -1359,7 +1359,7 @@ static void draw_page(int page)
     if (page == PAGE_SPEC) {                               /* what opens the room, and Fake Man */
         int r = 26;
         if (!mm6_hub_unlocked() && mm6_crossover_stage_ready(MM6X_HUB)) nt_text(r++, 1, 30, 16, "BEAT ALL BOSSES FOR REMATCH");
-        if (fake_there() && !fake_open()) { nt_text(r, 1, 30, 16, "COMPLETE ALL MEGA MAN 9"); nt_text(r + 1, 1, 30, 16, "DIFFICULTIES FOR FAKE MAN"); }
+        if (fake_there() && !fake_open()) { nt_text(r, 1, 30, 16, "COMPLETE MEGA MAN 9"); nt_text(r + 1, 1, 30, 16, "FOR FAKE MAN"); }
     }
     for (int i = 0; i < p->sprites; ++i)
         for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1000 + p->sprite[i].tile * 16 + b), p->sprite[i].pattern[b]);
@@ -1508,7 +1508,7 @@ static void shut_draw(void)
     for (int c = 3; c < 6; ++c) for (int k = 0; k < 4; ++k) set_block_palette(c, k, 0);
     for (int r = 0; r < MENU_ROWS; ++r) {
         nt_write(MENU_ROW + r, MENU_COL, black, MENU_COLS);
-        if (r && r < MENU_ROWS - 1) nt_text(MENU_ROW + r, c0, c1, 16, r == 1 ? "COMPLETE ALL MM9" : r == 2 ? "DIFFICULTIES" : "");
+        if (r && r < MENU_ROWS - 1) nt_text(MENU_ROW + r, c0, c1, 16, r == 1 ? "COMPLETE MM9 ON" : r == 2 ? "ANY DIFFICULTY" : "");
     }
     for (int m = 0; m < MM6X_MM9_MODES; ++m) {
         char s[16], t[96]; int n = 0;

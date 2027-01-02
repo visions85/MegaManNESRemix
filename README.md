@@ -427,6 +427,7 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | V | Slide |
 | A / S | Previous / next weapon |
 | F | Use a tank |
+| No key yet | Turbo fire: shoots again and again while you hold it. Choose a key or button for it under **Options > Controls** |
 | 1 to 8 | Your favorite weapons: 1 is up on the wheel, then clockwise |
 | 9 | Your favorite tool; again: back to the weapon you had |
 | 0, or A and S together | Switch to the Mega Buster |

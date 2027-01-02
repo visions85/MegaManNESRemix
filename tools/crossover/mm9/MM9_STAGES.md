@@ -294,8 +294,8 @@ the game's or in `dlc/05_00000005`. All needed to play, and checked by hash; in 
 - **Fake Man** (`ai_fake`, `src/mm6_masters9x.h`): 28 hp, body and shots 4. He walks; B starts his round: hop back and 2 low shots, long jump and 2 aimed shots, jump and 2 level
   shots, then he reloads. Damage row: id $0E, so row 12 of $80274588 (row = id - 2, **13 words a row**: buster 1 / 2 / 3, Magma, Hornet, Hole, Jewel, Tornado, Trident, Plug,
   Concrete, charged Magma, one unknown): Jewel Satellite 3, full charge 3, else 1. His shot is the common pellet (set 0 frame 25).
-- **Select page** (`src/mm6_select.c`, `FAKE_CELL`): on the SPECIAL page (till 2026-12-26 on BOSS REMATCH), right of the centre. Grey until `fake_open()`: all eight bosses and the castle in every version
-  that is installed. Picked while grey, a box shows what is missing in each version.
+- **Select page** (`src/mm6_select.c`, `FAKE_CELL`): on the SPECIAL page (till 2026-12-26 on BOSS REMATCH), right of the centre. Grey until `fake_open()`: all eight bosses and the castle in one version,
+  whichever (user, 2027-01-02, issue 145; before, in every version that is installed). Picked while grey, a box shows what is missing in each version.
 - **Beaten**: no weapon and no weapon-get screen; `mm6_bosses_special9()`, save version 20, byte 60 bit 0.
 - QA: `--mm2-stage special9`, `MM6_SPECIAL9_OPEN=1` opens him on the select page.
 
