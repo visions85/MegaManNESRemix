@@ -181,6 +181,7 @@ Own clears, shared weapons (every boss weapon too), items, tanks and screws: `mm
 All pictures are read from the player's MM10 files while the game runs; none is in the source.
 
 ## Different from MM10
+- Round the rope on Tornado Man's platforms (MM9): MM10 has no such picture of him; `mm6_turn.c` makes it from frames 0, 21 and 24.
 - His shot is MM10's picture (`mm6_bass_shot_tile`) in place of MM6's tile $85; its box is still MM6's.
 - He comes and goes in MM6's beam, in orange and grey (`beam_colors` in `mm6_proto.c`; Proto Man in red and grey), not MM10's motions 6-8.
 - Items are in the colours of who plays (Bass orange and grey, Proto Man grey and red), and the 1-UP has his face, as in MM10: its item set (1) has no

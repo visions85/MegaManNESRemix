@@ -38,8 +38,8 @@ files), over MM6's select, which keeps running underneath. MM6's page and the re
   back and the look is off.
 - **Sounds.** MM6's select sounds (`$32` cursor, `$38` / `$33` choice) are not heard under a look
   (`mm6_sellook_mute`, `mm6_music.c`); the look's game's own move and confirm sounds play.
-- **Painted centres.** `mm6_select_paint` paints MM1's standing character and MM9's / MM10's extra faces at the look's `icon_x/icon_y`, at the fade
-  level MM6's `$48` gives (`mm6_sellook_level`).
+- **Painted centres.** `mm6_select_paint` paints MM1's standing character and MM9's extra faces at the look's `icon_x/icon_y`, at the fade
+  level MM6's `$48` gives (`mm6_sellook_level`). MM10's page: the eight portraits and the centre, in the file's own colours (`../mm10/MM10_SELECT.md`).
 - **MM9's version menu** is written with the look's letters, blank and backdrop tile (`font()`); the look's sprites
   stay off the box and the menu's pointer is the arrow tile.
 - **The shop** keeps its own snapshot / restore of CHR, nametable, palette and OAM; the look does nothing while it

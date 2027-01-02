@@ -268,11 +268,12 @@ static int item_floor(int s, int page, int x, int y, int item)
 }
 
 /* ---- the files ------------------------------------------------------------ */
-enum { F_WSC, F_DAT, F_FNT, NFILE, F_HRD = NFILE, F_EXP, F_SPW, F_SPO, F_SPF, F_ATO, NALL };   /* [E9] F_ATO: Endless Attack's placements */   /* (after the first three: the DLC's placements for Hero and Superhero Mode; its special stage's, and Fake Man's sprite set; optional) */
+enum { F_WSC, F_DAT, F_FNT, NFILE, F_HRD = NFILE, F_EXP, F_SPW, F_SPO, F_SPF, F_ATO, F_PRO, F_PRF, NALL };   /* [E9] F_ATO: Endless Attack's placements */   /* (after the first three: the DLC's placements for Hero and Superhero Mode; its special stage's, and Fake Man's sprite set; optional) */
 static const struct { const char *name; uint32_t size, fnv; } k_file[NALL] = {
     {"wsc_nrm.bin", 24604, 0x39a71f3fu}, {"obj_dat.bin", 87320, 0x0d524783u}, {"obj_fnt.bin", 344864, 0x662cf3fcu},
     {"wsc_hrd.bin", 25412, 0xd96baf13u}, {"wsc_exp.bin", 26860, 0x0c19f672u},
-    {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}, {"wsc_ato.bin", 9320, 0x3dead8c0u}};
+    {"wsc_sp0.bin", 3192, 0x397dc1b2u}, {"o182.bin", 900, 0xe8f97bdau}, {"f182.bin", 7092, 0x72103f6eu}, {"wsc_ato.bin", 9320, 0x3dead8c0u},
+    {"o180.bin", 904, 0x16471f92u}, {"f180.bin", 12620, 0x3ca4b1b6u}};   /* [TURN] Proto Man's set, from the download that is not asked for */
 static uint8_t *s_file[NALL];
 enum { F10_SP = NFILE, F10_O185 = F10_SP + 3, F10_F185, F10_O186, F10_O187, F10_O188, F10_O189, F10_ATO, NALL10 };   /* [MM10] */
 static const struct { const char *name; uint32_t size, fnv; } k_file10[NALL10] = {   /* [MM10] (USA, WiiWare) */
@@ -297,7 +298,7 @@ static int load_file(int i)
     const uint32_t h = g10 ? k_file10[i].fnv : k_file[i].fnv;
     uint8_t *d = mm6_wii_file(g10 ? 10 : 9, g10 ? k_file10[i].size : k_file[i].size, h, NULL);
     if (!d) return 0;
-    mm6_net_file(h);
+    if (g10 || i < F_PRO) mm6_net_file(h);               /* (that one is for the eye alone: who plays online may lack it) */
     uint8_t **to = g10 ? &s_file10[i] : &s_file[i];
     free(*to);
     *to = d;
@@ -329,6 +330,7 @@ int mm6_en9x_load(void)
     load_file(F_HRD); load_file(F_EXP);
     s_special = load_file(F_SPW) && load_file(F_SPO) && load_file(F_SPF);
     s_endless = (uint8_t)load_file(F_ATO);               /* [E9] */
+    load_file(F_PRO); load_file(F_PRF);
     return 1;
 }
 /* the folder's files go (mm6_crossover_forget_wii) */
@@ -370,6 +372,11 @@ static const uint8_t *part(int f, unsigned i, uint32_t *len)
     else if (f == F_WSC && s_mode) f = F_HRD + s_mode - 1;
     if (i == FAKE_SET && (f == F_DAT || f == F_FNT)) {   /* Fake Man's set: files of their own, without a list of parts */
         f = f == F_DAT ? F_SPO : F_SPF;
+        *len = k_file[f].size;
+        return s_file[f];
+    }
+    if (i == MM6_EN9X_PROTO && (f == F_DAT || f == F_FNT)) {   /* Proto Man's likewise */
+        f = f == F_DAT ? F_PRO : F_PRF;
         *len = k_file[f].size;
         return s_file[f];
     }

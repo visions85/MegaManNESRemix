@@ -7,6 +7,7 @@
 #include "mm6_options.h"
 #include "mm6_proto.h"
 #include "mm6_bass.h"
+#include "mm6_turn.h"
 #include "mm6_wpose.h"
 #include "mm6_char.h"
 #include "cyc_ring.h"
@@ -155,7 +156,7 @@ static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1
 static int hud(uint16_t address){(void)address;if(!cyc_mod_isolated())mm6_hud_capture();return 0;}
 static int complete(uint16_t address){
     if(cyc_mod_isolated())return 0;
-    if(mm6_sprites_capture()){mm6_proto_body(&s_build.body);s_build.valid=1;}
+    int turn,below;if(mm6_sprites_capture() || (mm6_en9x_turning(&turn,&below)>=0 && turn)){mm6_proto_body(&s_build.body);s_build.valid=1;}
     if(s_build.valid)s_behind_build=mm6_view_behind(&s_build.body);
     /* MM6 writes a sprite before it knows that it is past the screen's side, and the next takes its place: the last one's stays
      * there, at the other side. It is its object's (which the list has where it is). */
@@ -197,6 +198,7 @@ static uint32_t stone_color(int index,const Mm6ProtoBody *b) {
     return cyc_render_color_value((uint8_t)c);
 }
 static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
+    if(b->who==MM6_BODY_TURN){Mm6ProtoBody as=*b;as.who=(uint8_t)mm6_turn_colors(b->pose,&index);return plain_color(index,&as);}
     if(b->palette[1]==MM6_STONE_LINE && b->palette[2]==MM6_STONE && b->palette[3]==MM6_STONE)return stone_color(index,b);
     if(b->who==MM6_BODY_ADAPT)return inked(b) || (b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)?cyc_render_color_value(15):mm6_adapt_color(index);
     const int own=b->who==MM6_BODY_HAIR || b->who==MM6_BODY_POSE;   /* in MM6's colours, live */
@@ -229,6 +231,7 @@ static uint32_t color(int index,const Mm6ProtoBody *b) {                  /* the
 static void body(uint32_t *out,int W,int origin,const Mm6ProtoBody *b,uint64_t behind) {
     const uint8_t *pixels;int w,h,stride,ox,top;
     if(b->who==MM6_BODY_RIDE){pixels=mm6_ski5_picture(b->pose);if(!pixels)return;w=h=stride=64;ox=32;top=-40;}
+    else if(b->who==MM6_BODY_TURN){pixels=mm6_turn_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=-1-MM6_BASS_OY;}   /* (from the object's place, as its own sprites) */
     else if(b->who==MM6_CHAR_BASS || b->who==MM6_BODY_HAIR || b->who==MM6_BODY_ADAPT || b->who==MM6_BODY_POSE){pixels=b->who==MM6_BODY_POSE?mm6_wpose_picture(b->pose):b->who==MM6_BODY_ADAPT?mm6_adapt_picture(b->pose):b->who==MM6_CHAR_BASS?mm6_bass_picture(b->pose):mm6_hair_picture(b->pose);if(!pixels)return;w=h=stride=MM6_BASS_W;ox=MM6_BASS_OX;top=9-MM6_BASS_OY;}   /* (his feet on MM6's floor) */
     else{
         const CycProtoAtlas *atlas=mm6_proto_atlas();if(!atlas || b->pose>=CYC_PROTO_POSE_COUNT)return;
@@ -344,8 +347,9 @@ static void panel_scene(uint32_t *out,int seat){
     for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]==255 && oam[slot*4]<239 && mm6_hud_edge(oam+slot*4,512)<0 && !mm6_hud_native_part(oam+slot*4)){
         late[slot]=last>=0 && slot>last;if(!late[slot])sprite(out,256,origin,slot,oam);
     }
-    mm6_sprites_draw(out,256,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,NULL,0);
+    const int turned=mm6_sprites_draw(out,256,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,NULL,0);
     for(int slot=0;slot<64;slot++)if(late[slot])sprite(out,256,origin,slot,oam);
+    if(turned)body(out,256,origin,&s_frame.body,s_behind);
     mm6_coop_draw(out,256,origin,s_opaque,s_claimed);mm6_hud_draw(out,256,240,seat);mm6_wheel_paint(out,256,origin,seat);s_panel_drawing=0;
 }
 static int s_paneled;                                          /* the picture is the two players' halves: each has its own wheel */
@@ -565,13 +569,14 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         s_whole=1;
     }
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0};memset(s_allowed,0,sizeof s_allowed);
-    int first=64;
+    int first=64;const int his=replace && s_frame.body.who==MM6_BODY_TURN?s_frame.body.form:0,last=replace && s_frame.body.who==MM6_BODY_TURN && !his;   /* whose sprites he is drawn for; behind all others */
     int middle=origin;const uint64_t ready=W>256 && cyc_mod_peek(0x3a0)==3?ready_word(oam,W,&middle):0;
     for(int slot=0;slot<64;slot++) {
         int top=oam[slot*4]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
         for(int y=top;y<top+height && y<240;y++)s_allowed[slot][y]=counts[y]++<8;
-        if(s_frame.owners[slot]==0 && slot<first)first=slot;
+        if(s_frame.owners[slot]==his && slot<first)first=slot;
     }
+    int turned=first<64 && last;
     for(int slot=0;slot<64;slot++)if(ready>>slot&1)sprite(out,W,middle,slot,oam);   /* first: before what stands at its new place */
     if(!away && !demo && (s_no_flicker || s_wide) && mm6_sprites_ready()){
         mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
@@ -591,13 +596,14 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
             if(!mm6_hud_native_part(o))sprite_at(out,W,origin,-1,o);
             hud_parts++;for(int y=o[0]+1;y<o[0]+9 && y<240;y++)hud_lines[y]++;
         }
-        mm6_sprites_draw(out,W,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,hud_lines,hud_parts);
+        turned=mm6_sprites_draw(out,W,origin,&s_frame.body,replace,s_opaque,s_claimed,!s_no_flicker,hud_lines,hud_parts);
         for(int slot=0;slot<64;slot++)if(late[slot] && !mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }else for(int slot=0;slot<64;slot++) {
         if(ready>>slot&1)continue;
-        if(replace && s_frame.owners[slot]==0){if(slot==first)body(out,W,origin,&s_frame.body,s_behind);}
+        if(replace && s_frame.owners[slot]==his){if(slot==first && !last)body(out,W,origin,&s_frame.body,s_behind);}
         else if(!mm6_hud_native_part(oam+slot*4))sprite(out,W,origin,slot,oam);
     }
+    if(turned)body(out,W,origin,&s_frame.body,s_behind);
     if(!away && first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body,s_behind);
     if(!away){mm6_bass_draw(out,W,origin);mm6_adapt_draw(out,W,origin);}
     mm6_coop_draw(out,W,origin,s_opaque,s_claimed);
@@ -670,7 +676,7 @@ static int valid(const uint8_t *in,int len) {
     for(int i=0;i<2;i++) {
         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
         const Mm6ProtoBody *b=&p[i].body;
-        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE && b->who!=MM6_BODY_POSE) || b->pose>=(b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who==MM6_BODY_POSE?MM6_WPOSE_COUNT:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>2 || b->native_palette>(1|MM6_BODY_SWIRL) || (b->active==2 && !b->form))return 0;
+        if((b->who!=0 && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE && b->who!=MM6_BODY_POSE && b->who!=MM6_BODY_TURN) || b->pose>=(b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who==MM6_BODY_POSE?MM6_WPOSE_COUNT:b->who==MM6_BODY_TURN?MM6_TURN_PICTURES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>(b->who==MM6_BODY_TURN?0x15:2) || b->native_palette>(1|MM6_BODY_SWIRL) || (b->active==2 && !b->form))return 0;
         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
     }

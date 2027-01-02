@@ -1020,7 +1020,7 @@ static int centre_px(uint8_t px[32 * 32])
 {
     const int page = page_seen();
     if (!(s_turn.on ? s_turn.spot : mm6_sellook_up()) || menu_seen() || mm6_shop_is_open()) return 0;
-    return page == PAGE_MM9 ? mm6_sellook9_face(px) : page == PAGE_MM10 ? mm6_sellook10_face(px) : page == 1 && face_shown(1) ? standing(px) : 0;
+    return page == PAGE_MM9 ? mm6_sellook9_face(px) : page == 1 && face_shown(1) ? standing(px) : 0;
 }
 static int icon_spot(int *x, int *y)
 {
@@ -1089,7 +1089,7 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
         }
     }
     if (mm6_select_whole()) any |= page_seen() == PAGE_END ? end_paint(out, width, origin, level) : mm6_megal_page_paint(out, width, origin, level);   /* [EN] [MG] */
-    if (page_seen() == PAGE_MM10 && level == 4 && (s_turn.on ? s_turn.spot : mm6_sellook_up()) && !mm6_shop_is_open()) any |= mm6_sellook10_paint(out, width, origin);   /* [MM10] its portraits */
+    if (page_seen() == PAGE_MM10 && (s_turn.on ? s_turn.spot : mm6_sellook_up()) && !menu_seen() && !mm6_shop_is_open()) any |= mm6_sellook10_paint(out, width, origin);   /* [MM10] its portraits and its centre */
     for (int i = 0; i < 8; ++i) {
         if (!portrait_on(i)) continue;
         any = 1;

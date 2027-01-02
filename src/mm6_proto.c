@@ -2,6 +2,7 @@
  * [PM] In the Remix Proto Man is always there: PLAYER SELECT chooses him (mm6_psel.c, mm6_char.c,
  * mm6_select.c), so solo play follows mm6_char_proto() and Select no longer swaps during a stage. */
 #include "mm6_adapt.h"
+#include "mm6_turn.h"
 #include "mm6_wpose.h"
 #include "mm6_wget.h"
 #include "mm6_music9.h"
@@ -312,6 +313,7 @@ static void body_of(Mm6ProtoBody *b) {
 void mm6_proto_body(Mm6ProtoBody *b) {
     int dx,dy;
     body_of(b);
+    mm6_turn_body(b);   /* [TURN] */
     mm6_wpose_swirl(b);
     if(mm6_wget_demo_shift(&dx,&dy)){b->x+=dx;b->y+=dy;}   /* a weapon-get demo over another game's look */
 }

@@ -288,6 +288,7 @@ const uint8_t *mm6_adapt_picture(int pose)
     if (!s_loaded) s_loaded = load() ? 1 : -1;
     return s_loaded == 1 && pose >= 0 && pose < MM6_ADAPT_POSES ? s_pic[mm6_proto_selected() != 0][pose] : NULL;
 }
+const uint8_t *mm6_adapt_mega(int pose) { return mm6_adapt_picture(pose) ? s_pic[0][pose] : NULL; }
 uint32_t mm6_adapt_color(int i)
 {
     const CycProtoAtlas *a = mm6_proto_atlas();

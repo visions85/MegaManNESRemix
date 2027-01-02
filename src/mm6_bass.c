@@ -334,7 +334,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
 /* ---- [HAIR] Mega Man without his helmet: the shop's hairstyle, on in play -----------------------------------------
  * Set $141, laid out as Bass's up to frame 28 (MM9's: the shop is there only with its files), over MM6's sprite. His colours
  * are MM6's own, live: weapons and charging as ever. Rush's adaptors keep MM6's pictures. */
-enum { HAIR_FRAMES = 29 };
+enum { HAIR_FRAMES = 31, BLUE_FRAMES = 69 };            /* (26-30: round the rope, mm6_turn.c) */
 /* Blue hair (user, 2026-12-22), no game's: hair and outline are one colour in his sets, so the hair is the pixels of it that
  * touch neither the outside nor his suit. In a copy of the set's tiles they get a colour of their own, one the set
  * does not use; mm6_en9x_part hands the copy out while it is chosen, so every scene that draws him has it. */
@@ -412,7 +412,7 @@ static void blue_make(Blue *b, const uint8_t *src, uint32_t n)
     uint8_t seen[256] = {0};
     for (int m = b->m0; m <= b->m1; ++m) {
         if (b->frames) { total += blue_frame(b, m, src, h, bytes, used); continue; }
-        if (b->set == 0x141) { if (m >= HAIR_FRAMES + 40) break; total += blue_frame(b, m, src, h, bytes, used); continue; }
+        if (b->set == 0x141) { if (m >= BLUE_FRAMES) break; total += blue_frame(b, m, src, h, bytes, used); continue; }
         if (b->set == SET_SHOP && m == 0x23) continue;        /* (that one has the helmet) */
         if (b->set != SET_SHOP && m == 0x10) continue;
         for (int t = 0; t < 256; ++t) { const int f = mm6_shop_motion_frame(b->set, m, t); if (f >= 0 && f < 256 && !seen[f]) { seen[f] = 1; total += blue_frame(b, f, src, h, bytes, used); } }

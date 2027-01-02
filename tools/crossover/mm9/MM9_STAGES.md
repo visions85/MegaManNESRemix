@@ -252,6 +252,10 @@ flames and the tail flame; the spine and legs are left out, and it flickers when
 
 **Rope platforms** (Tornado, `ai_roll`): one turn in 64 frames while he stands on one. Mega Man himself stays standing on top; a second
 object shows MM9's pictures (set `$140`, frames 26-30) and his own sprite is hidden. Jumping in the lower half lets go.
+Everybody else (`src/mm6_turn.c`, drawn over that object by `mm6_view.c`): without his helmet set `$141`, the same frames; Proto Man frames
+27-31 of MM9's download 01 (`o180.bin`, `f180.bin`; not asked for by the launcher, so his is made up without it). Bass and Jet, Power and Super Mega Man turn in no
+game (MM10's set `$143` stops at the Treble Boost): theirs are put together from strips of their own standing and ladder pictures and of set `$140`'s
+(`k_strip`), Proto Man in an armour with the head of his own turn. With two players everybody is drawn so, each by the platform he is on.
 
 **Ink** (Splash, `ink_hit`): the octopus' ball gives Mega Man MM9's colour set `$0E` (80076CD8 -> 800B6534) until he takes another weapon
 or starts again. It uses stage bytes 11 and 12, which Splash Woman leaves alone.
