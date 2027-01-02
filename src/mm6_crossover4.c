@@ -644,7 +644,7 @@ void mm6x4_drill_blocks(int k, int page)
     drill_fade(k);
 }
 /* Dust Man's breakable blocks: a player shot (slots 1-3, types $09-$0F) breaks the cell it touches. MM4 (3A:884B) shows a blast in the
- * cell's middle and makes no sound; the charged shot ($0B) flies on (F9 report 101529) */
+ * cell's middle and makes no sound: ours has its enemies' $27 (user, F9 report 101529). The charged shot ($0B) flies on */
 static void dust_blocks(int k)
 {
     for (int sl = 1; sl <= 3; ++sl) {
@@ -655,6 +655,7 @@ static void dust_blocks(int k)
         if (c < 0) continue;
         mm6_crossover_switch(k, c);
         en_blast(k, (x & ~15) + 8, R(0x04CB + sl) + (y & ~15) + 8 - y);
+        SFX(4, 0x27);
         if (t != 0x0B) { W(0x03A0 + sl, 0); W(0x03FC + sl, 0xFF); }
     }
 }

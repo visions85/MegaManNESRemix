@@ -12,7 +12,9 @@ head has the format and which of the eight channels a sound takes.
 | weapon get | `weapon`, or the song of the game whose screen it is |
 | select page | `select` |
 | the opening and the title | `op1`, `op2`, `title` (`mm6_title7.c`) |
-| jukebox only | `castle`, `labo`, `ending` |
+| the castle before a Wily stage (`mm6_scene7.c`) | `castle` |
+| the ending (`mm6_ending7.c`) | `ending` |
+| jukebox only | `labo` |
 | game over | MM6's (Rockman 7 FC has none) |
 
 - **Loudness**: songs and sounds at 0.53 of full. Measured as the ear hears (A-weighted, 20 s of a stage's music, nobody moving): the NES games' stages have 930 to 1350, about 1,000 on average, MM9's about 970, MM10's about 730.

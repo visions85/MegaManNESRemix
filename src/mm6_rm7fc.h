@@ -37,7 +37,7 @@ void mm6_rm7_cell(const Rm7Map *m, int x, int y, int frame, int chip, uint8_t px
 int mm6_rm7_steps(const Rm7Map *m, int x, int y, int chip);   /* how many steps the cell's chips have, 1: it stands still */
 const uint8_t *mm6_rm7_sheet(const char *name, int *w, int *h);   /* image/NAME.bmp, or one made from them (mm6_rm7fc.c, made()), a byte per px as Rm7Map.pic; kept, not to be freed; NULL: not there */
 /* A palette cycle (pc/NAME.pc): colour `from`'s n steps, from[i][0] the colour itself; frames for the whole way */
-enum { RM7_CYCROWS = 20, RM7_CYCSTEPS = 32 };
+enum { RM7_CYCROWS = 64, RM7_CYCSTEPS = 32 };
 typedef struct { int frames, rows, n; uint8_t c[RM7_CYCROWS][RM7_CYCSTEPS]; } Rm7Cycle;
 int mm6_rm7_cycle(const char *name, Rm7Cycle *c);
 #endif

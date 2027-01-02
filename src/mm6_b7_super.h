@@ -5,6 +5,7 @@
  * gone the first is a loaded one, 4). Beaten he falls, talks and beams off; the way on opens. Numbers: his picture's are the demake's, o->x its middle, o->y its line 35. */
 enum { SF_STEP = W2_COMMON_END, SF_TICK, SF_LOOPS, SF_V, SF_COOL, SF_LANDS, SF_OFF, SF_POSE, SF_LOAD, SF_LEFT, SF_END };
 /* the step he shows and its frames, rounds of steps; his speed, 1/4 px (before: 1 Gospel is there); frames until he shoots again; landings; 1: his fist is away; frames he shoots; ... loads; 1 he goes to the left */
+enum { SF_RIVAL7 = 33, SG_RIVAL7 = 11, SS_RIVAL7 = 13 };   /* how many pictures of Bass's, of Treble's and of the shots come before Mega Man's, Rush's and his shots' (E7_PICS) */
 _Static_assert(SF_END <= OWN7, "Forte: memory");
 enum { SF_COME, SF_BEAM, SF_TALK, SF_GOSPEL, SF_BLEND, SF_BAR, SF_FLY, SF_HOP, SF_LOST, SF_LAST, SF_GONE };
 enum { SFP_SMALL = 1, SFP_BIG, SFP_FIST, SFP_THIUN };
@@ -125,10 +126,12 @@ static int w2_all7(int x)                                /* all stand, at x or f
     MM6_EACH_PLAYER if (pl_alive() && (R(O_X) < x || R(0x94) == 7 || R(0x94) == 3)) n = 0;
     return n;
 }
+static void sf_hold7(Obj *o, int n) { rival_hold7(o, n, SF_RIVAL7); }
 static void w2_shots_away7(int type) { for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) if (en_slot_kind(i) == type) { W(O_TYPE + i, 0); W(O_CLASS + i, 0); } }
 static void ai_w2_super7(Obj *o)
 {
     static const uint8_t hue[6][3] = {{0x0F, 0x13, 0x30}, {0x16, 0x13, 0x30}, {0x27, 0x13, 0x30}, {0x28, 0x13, 0x30}, {0x13, 0x30, 0x0F}, {0x30, 0x0F, 0x13}};
+    static const uint8_t rival[6][3] = {{0x0F, 0x16, 0x30}, {0x15, 0x16, 0x30}, {0x27, 0x16, 0x30}, {0x28, 0x16, 0x30}, {0x16, 0x30, 0x0F}, {0x30, 0x0F, 0x16}}, blue[3] = {0x0F, 0x11, 0x2C}, bar[3] = {0x0F, 0x30, 0x16};
     uint8_t *m = ram7();
     if (o->phase && b4w_moved_now(o)) return;
     const int start = w2_scene7(W2_FORTEP);
@@ -206,6 +209,7 @@ static void ai_w2_super7(Obj *o)
         o->hidden = 1;
         if (++o->timer < 14) return;
         W(0xDC, 0x01); m[W2_SCENE] = W2S_FREE; m[W2_DONE] = m[W2_LIFT] = 1; o->fate = 2; o->hidden = 1;
+        if (rival7()) { put_colours(0x0379, hue[0]); put_colours(0x037D, col7(T_W2_SUPER7, 3)); }
         if (R(0x0684) <= W2_FORTEP) { W(0x0684, W2_FORTEP + 1); W(0x0685, 0); W(0x0686, 0); }   /* (its continuescene = 7: he does not fight again) */
         if (en_trace()) fprintf(stderr, "[wily2] Forte: gone\n");
         return;
@@ -221,10 +225,11 @@ static void ai_w2_super7(Obj *o)
     if (c >= 18 && c <= 20 && m[SF_OFF]) c += 3;
     if (m[SF_POSE]) { --m[SF_POSE]; if (c >= 18 && c <= 22) c += 6; }
     else if (m[SF_LOAD]) { const int q = (m[SF_LOAD] - 90) % 6 / 2; if (m[SF_LOAD] < 250) ++m[SF_LOAD]; load = q ? q + 3 : 0; }
-    put_colours(0x0379, hue[load]);
-    en_hold(o, c < 8 ? c : c < 12 ? c - 1 : c < 27 ? c - 4 : c < 57 ? 23 : c - 33);
+    put_colours(0x0379, (rival7() ? rival : hue)[load]);
+    if (rival7()) put_colours(0x037D, c < 6 ? blue : bar);   /* (blue before he has the armour; then it is the bar's: red, user 2027-01-02) */
+    sf_hold7(o, c < 8 ? c : c < 12 ? c - 1 : c < 27 ? c - 4 : c < 57 ? 23 : c - 33);
     o->hidden = 0;
-    if (R(0x0640) && o->phase >= SF_FLY && o->phase < SF_LOST) { const int f = R(0x0640) % 9 / 3; if (f == 1) en_hold(o, 32); else if (f == 2) o->hidden = 1; }
+    if (R(0x0640) && o->phase >= SF_FLY && o->phase < SF_LOST) { const int f = R(0x0640) % 9 / 3; if (f == 1) sf_hold7(o, 32); else if (f == 2) o->hidden = 1; }
 }
 static void ai_w2_sgos7(Obj *o)                          /* Gospel: down, a roar, and he leaps over Forte (aux: his step, timer: its frames) */
 {
@@ -236,26 +241,26 @@ static void ai_w2_sgos7(Obj *o)                          /* Gospel: down, a roar
         o->y += 8 * 256;
         if (px(o->y) > 100 && solid7(o, 0, 15)) { o->y = (((px(o->y) + 15) & ~15) - 15) * 256; o->aux = 1; o->timer = 0; SFX7(teleportin, 0x3C); }
     } else if (to[o->aux][1] && ++o->timer >= to[o->aux][1]) { o->timer = 0; ++o->aux; }
-    if (o->aux == 10 && o->timer == 1) SFX7(sirokuma, 0x26);
+    if (o->aux == 10 && o->timer == 1 && !rival7()) SFX7(sirokuma, 0x26);
     if (o->aux > 14 && !m[SF_V]) {
         o->x -= 350; o->y -= 962;
         if (px(o->x) <= W2_FORTEP * 256 + 206) m[SF_V] = 1;
     }
     const int c = to[o->aux][0];
-    en_hold(o, c < 5 ? c : c - 1);
+    rival_hold7(o, c < 5 ? c : c - 1, SG_RIVAL7);          /* (Mega Man's is Rush, who does not roar) */
 }
 static void ai_w2_sshot7(Obj *o)
 {
-    if (o->phase == SFP_THIUN) { harmless(o); o->right = 0; en_hold(o, 10 + o->timer / 4); if (++o->timer >= 12) { o->fate = 2; o->hidden = 1; } return; }
+    if (o->phase == SFP_THIUN) { harmless(o); o->right = 0; rival_hold7(o, 10 + o->timer / 4, SS_RIVAL7); if (++o->timer >= 12) { o->fate = 2; o->hidden = 1; } return; }
     if (o->phase != SFP_FIST) {
         const int big = o->phase == SFP_BIG, c = o->timer / 2;
-        shot_box(o, big ? 4 : 2, big ? 32 : 14, big ? 22 : 6); en_hold(o, !big ? 6 : c < 6 ? c : 3 + c % 3);
+        shot_box(o, big ? 4 : 2, big ? 32 : 14, big ? 22 : 6); rival_hold7(o, !big ? 6 : c < 6 ? c : 3 + c % 3, SS_RIVAL7);
         en_move_free(o); o->timer = o->timer >= 60 ? 54 : o->timer + 1;
         if (en_offscreen(o)) o->fate = 2;
         return;
     }
     /* his fist: to Mega Man, not steeper up than 45 degrees, then back to him (aux: 1) */
-    shot_box(o, 6, 14, 11); en_hold(o, 7 + o->timer / 2); o->timer = (o->timer + 1) % 6;
+    shot_box(o, 6, 14, 11); rival_hold7(o, 7 + o->timer / 2, SS_RIVAL7); o->timer = (o->timer + 1) % 6;
     if (en_slot_kind(8) != T_W2_SUPER7) { o->fate = 2; return; }
     if (!o->aux) {
         int x, y;

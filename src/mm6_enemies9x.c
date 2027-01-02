@@ -25,6 +25,7 @@
 #include "mm6_proto.h"
 #include "mm6_versions.h"
 #include "cyc_core.h"
+#include "cyc_render.h"
 #include "mm6_coop.h"
 #include "mm6_net.h"
 #include "mod_function_hooks.h"
@@ -1235,7 +1236,6 @@ static void box(Obj *o, int cls, int damage, int w, int h);
 #define SFX9(id, mm6) do { if (!mm6_music9_sfx(id)) SOUND(mm6); } while (0)
 static int on_sky(uint16_t a);                              /* the rising blocks, below */
 #include "mm6_gimmicks9x.h"
-static int make_storm10(int s, int t, uint16_t ids[MAXID], int *nid);   /* [MM10] mm6_e10_commando.h */
 
 static Mm2Kind *new_kind(int s, int t, int frames)
 {
@@ -1354,7 +1354,7 @@ static int build_(int s)
             const int pl = s >= MM6X_X9_MM10 + 8 && k_type[t].set ? pal10(k_type[t].set, k_type[t].type == T_BOONE10 && (id & 255) > 4 ? ((id & 255) - 5) / 5 + 3 : w[16 + 12 * ty + 4]) : -1;
             if (pl >= 0 && pl != k_type[t].pal) s_st[s].vpal[t] = (uint8_t)(pl + 1);   /* [MM10] the castle's: other colours than in the Robot Master's stage */
             kind_of[t] = (int)s_nk;
-            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 || k_type[t].type == T_PRESS10 ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_storm10(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) { if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %s not made\n", g->name, k_type[t].name); return 0; }
+            if (!(master_of(k_type[t].type) >= 0 ? make_master(s, t) : is_ele(t) ? make_elephant(s, t, &nid[t]) : k_type[t].type == T_SWING ? make_swing(s, t, ids[t], &nid[t]) : k_type[t].type == T_BRICK || k_type[t].type == T_CBLOCK10 || k_type[t].type == T_CAR10 || k_type[t].type == T_PRESS10 || k_type[t].type == T_STORM10L || k_type[t].type == T_STORM10R ? make_blank(s, t) : k_type[t].type == T_MET_UP ? make_met_up(s, t, ids[t], &nid[t]) : k_type[t].type == T_LAVA || k_type[t].type == T_FLOW ? make_drip(s, t, ids[t], &nid[t]) : make_kind(s, t, ids[t], &nid[t]))) { if (getenv("MM6X_DEBUG")) fprintf(stderr, "[enemies9x] %s: %s not made\n", g->name, k_type[t].name); return 0; }
         }
         kadd(&on[page], t);
     }
@@ -2855,6 +2855,7 @@ static void view_colours(int k, int s)
         const int type = en_slot_kind(slot), sx = px(en_get_x(slot)) - cam;
         int t = 0;
         if (type < 0 || sx < -16 || sx > 272) continue;
+        if (mm6_bass_selected() && (type == T_W1_FORTE7 || type == T_W1_FSHOT7 || type == T_W2_SUPER7 || type == T_W2_SGOS7 || type == T_W2_SSHOT7 || (type == T_W4_WILY7 && R(O_PHASE + slot) == 3))) return;   /* [RIVAL] he is Mega Man now, and Treble Rush: their own code sets the rows (mm6_b7_forte.h, _super.h, _capsule.h) */
         while (t < NTYPE && k_type[t].type != type) ++t;
         for (int g = 0; t < NTYPE && g < 4; ++g) {
             const int r = row_of(s, t, g) - 2;

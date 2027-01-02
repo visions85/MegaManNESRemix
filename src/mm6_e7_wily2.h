@@ -33,8 +33,20 @@
     {T_W2_COIL7, "coil2_a", 32, 16, 0, 10, 16, 8, 0, 8},
     {T_W2_SUPER7, "superforte", 48, 48, 0, 8, 24, 35, 1, 12}, {T_W2_SUPER7, "superforte", 48, 48, 9, 3, 24, 35, 1, 12}, {T_W2_SUPER7, "superforte", 48, 48, 15, 12, 24, 35, 1, 12},
     {T_W2_SUPER7, "superforte", 48, 48, 28, 1, 24, 35, 1, 12}, {T_W2_SUPER7, "superforte", 48, 48, 57, 8, 24, 35, 1, 12}, {T_W2_SUPER7, "damage", 32, 32, 0, 1, 16, 19, 0, 4},
+    /* [RIVAL] the same thirty-three of Mega Man, who puts on the Super Adapter (SF_RIVAL7 on) */
+    {T_W2_SUPER7, "rockman", 32, 32, 0, 3, 16, 19, 1, BLUE7 | 10}, {T_W2_SUPER7, "rockman", 32, 32, 13, 1, 16, 19, 1, BLUE7 | 10}, {T_W2_SUPER7, "rockman", 32, 32, 19, 1, 16, 19, 1, BLUE7 | 10}, {T_W2_SUPER7, "rockman", 32, 32, 19, 1, 16, 19, 1, BLUE7 | 10},
+    {T_W2_SUPER7, "rockman", 32, 32, 472, 2, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 475, 2, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 581, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 580, 3, 16, 19, 1, RED7 | 6},
+    {T_W2_SUPER7, "rockman", 32, 32, 481, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 487, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 486, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 553, 1, 16, 19, 1, RED7 | 6},
+    {T_W2_SUPER7, "rockman", 32, 32, 559, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 558, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 493, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 499, 1, 16, 19, 1, RED7 | 6},
+    {T_W2_SUPER7, "rockman", 32, 32, 498, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rockman", 32, 32, 571, 1, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rock_warp", 32, 32, 3, 3, 16, 19, 1, RED7 | 6}, {T_W2_SUPER7, "rival_worn", 32, 32, 5, 5, 16, 19, 1, RED7 | 6},
+    {T_W2_SUPER7, "damage", 32, 32, 0, 1, 16, 19, 0, RED7 | 2},
     {T_W2_SGOS7, "gospel", 48, 32, 0, 5, 24, 16, 1, 4}, {T_W2_SGOS7, "gospel", 48, 32, 6, 6, 24, 16, 1, 4},
+    /* ... Rush (SG_RIVAL7), then his shots and his arm (SS_RIVAL7) */
+    {T_W2_SGOS7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6}, {T_W2_SGOS7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6}, {T_W2_SGOS7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6}, {T_W2_SGOS7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6},
+    {T_W2_SGOS7, "rush", 32, 32, 6, 1, 16, 16, 1, RED7 | 6}, {T_W2_SGOS7, "rush", 32, 32, 9, 1, 16, 16, 1, RED7 | 6}, {T_W2_SGOS7, "rush", 32, 32, 10, 1, 16, 16, 1, RED7 | 6}, {T_W2_SGOS7, "rush", 32, 32, 11, 1, 16, 16, 1, RED7 | 6},
+    {T_W2_SGOS7, "rush", 32, 32, 0, 3, 16, 16, 1, RED7 | 6},
     {T_W2_SSHOT7, "forte_buster", 32, 32, 0, 6, 16, 16, 1, 4}, {T_W2_SSHOT7, "forte_buster", 32, 32, 10, 1, 16, 16, 1, 4}, {T_W2_SSHOT7, "superforte", 48, 48, 33, 3, 31, 33, 1, 12}, {T_W2_SSHOT7, "thiun", 32, 32, 0, 3, 16, 16, 0, 4},
+    {T_W2_SSHOT7, "buster_b", 32, 32, 0, 6, 16, 16, 1, RED7 | 6}, {T_W2_SSHOT7, "buster_b", 32, 32, 10, 1, 16, 16, 1, RED7 | 6}, {T_W2_SSHOT7, "superarm", 32, 32, 0, 3, 18, 19, 1, RED7 | 6}, {T_W2_SSHOT7, "thiun", 32, 32, 0, 3, 16, 16, 0, RED7 | 2},
     /* (of the turtle what is not green, from its head's middle; its jets from its body's; the small ones, then what E7_MADE cuts off them) */
     {T_W2_KAME7, "kame", 128, 80, 0, 11, 104, 56, 1, 8}, {T_W2_KAME7, "kame", 128, 80, 14, 1, 104, 56, 1, 8},
     {T_W2_KPART7, "kame_fire", 32, 32, 0, 4, 16, 18, 0, 8}, {T_W2_KPART7, "kame_jet1", 64, 64, 0, 3, 23, -23, 0, 2}, {T_W2_KPART7, "kame_jet2", 64, 32, 0, 3, 85, -7, 1, 2}, {T_W2_KPART7, "thiun", 32, 32, 0, 3, 16, 16, 0, 4}, {T_W2_KPART7, "rockman_fire", 32, 32, 0, 3, 16, 19, 1, 10},
@@ -52,6 +64,7 @@
     {T_W2_SUPER7, BIG7}, {T_W2_SGOS7, BIG7}, {T_W2_SSHOT7, BIG7}, {T_W2_KAME7, BIG7 | ONLY7}, {T_W2_KPART7, BIG7}, {T_W2_KMINI7, BIG7},
 #endif
 #ifdef E7_AS
+    {T_W2_SUPER7, 0x12, 0x11},
     {T_W2_KAME7, 0x30, 0x20},                            /* (its white too: ONLY7 leaves $30 out) */
     {T_W2_KMINI7, 0x0C, 0x0F},                           /* (a dot) */
 #endif

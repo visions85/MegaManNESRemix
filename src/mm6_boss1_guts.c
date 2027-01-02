@@ -79,11 +79,10 @@ int mm6_boss1_over(void)
 }
 /* no input reaches the player (as mm6_boss3_hard.c's stun: MM6 runs slot 0 last); release = the
  * first free frame: buttons still held are not new presses */
-static void stun_input(int release)
+/* -> $40 while he cannot move: $40 if B is held and a charge goes on. (A few frames' count, 1-8, stays in $9E when B was only pressed: Break Man's
+ * whistle took it for a held button and charged by itself, F9 report 144917) */
+int mm6_stun_charge(void)
 {
-    if (mm6_coop_stun(release)) return;
-    W(0x42, 0); W(0x43, 0); W(0x9A, 0);
-    if (release) return;
     /* a charge goes on while B is held: nothing hit him. (It was gone, but he still glowed: issue 112.) Let go, it is lost, and its glow, as
      * when MM6 has him hit (38:84C0): its task, its count, his colours */
     const int hold = R(0x9E) && !R(0x0699) && (R(0x40) & 0x40);
@@ -92,7 +91,14 @@ static void stun_input(int release)
         W(0x9E, 0); W(0xA5, 0xFF);
         if (glow && !R(0x0699)) { W(0x22, 0); mm6_controls_restore_palette(); }
     }
-    W(0x40, hold ? 0x40 : 0); W(0x41, 0); W(0x99, 0);
+    return hold ? 0x40 : 0;
+}
+static void stun_input(int release)
+{
+    if (mm6_coop_stun(release)) return;
+    W(0x42, 0); W(0x43, 0); W(0x9A, 0);
+    if (release) return;
+    W(0x40, mm6_stun_charge()); W(0x41, 0); W(0x99, 0);
 }
 int mm6_boss1_guts_stunned(void)
 {

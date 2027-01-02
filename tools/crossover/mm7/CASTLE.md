@@ -8,6 +8,7 @@ stages (`MM7_STAGES.md`). What each stage holds: `STAGE_wily1.md` .. `STAGE_wily
 | maps, restarts, ways up and down | `mm6_crossover9.c` (`k_route[MM7 + 8]` ..), `mm6_stage7.h` |
 | the flow: open, reached, won, on to the next, the save | `mm6_wily7.c/.h` |
 | the castle and the road to the next stage, before each of them | `mm6_scene7.c/.h` |
+| the ending, after Wily 4 (`STAGE_wily4.md`) | `mm6_ending7.c/.h` |
 | Wily 4's capsules and the rematches | `mm6_wily7h.c` |
 | what the four stages share: life bar, hits, the end of a boss, cells that change | `mm6_e7_castle.h` |
 | enemies, gimmicks | `mm6_e7_wily1.h` .. `mm6_e7_wily4.h` |

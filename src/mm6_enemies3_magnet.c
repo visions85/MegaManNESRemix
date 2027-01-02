@@ -204,7 +204,7 @@ static int pm_id(const Obj *o, int id)
  * loop runs slot 0 (the player) last, so clearing the pads here hides them from
  * his code: held $40/$41 and new $42/$43, and what 3F:E41C derived from them
  * before the loop (direction $99, jump press $9A). A charge ($9E, MM3 had none)
- * is kept: B counts as held until the stun ends, then the real button decides.
+ * is kept while B is held; let go, it is lost (mm6_stun_charge).
  * release = the first free frame: buttons still held from the stun are not new
  * presses. */
 static void stun_input(int release)
@@ -212,7 +212,7 @@ static void stun_input(int release)
     if (!release && mm6_coop_lock()) return;
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     if (release) return;
-    W(0x40, R(0x9E) ? 0x40 : 0); W(0x41, 0); W(0x99, 0);
+    W(0x40, mm6_stun_charge()); W(0x41, 0); W(0x99, 0);
 }
 static int player_grounded(void)
 {

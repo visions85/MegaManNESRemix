@@ -5,8 +5,8 @@
  * hurt for them); the four balls are sprites. A ball burns (red: held, a bar each 36 frames), freezes (blue: Freeze Man's ice) or just hurts (yellow). */
 enum { CPS_INIT, CPS_COME, CPS_AWAY, CPS_HERE, CPS_STRUCK, CPS_DOWN, CPS_OUT, CPS_BEG, CPS_BASS, CPS_LEAVE };
 enum { SH_BALL, SH_FALL, SH_WAVE, SH_BOOM };   /* (and FIRE7: a player on fire, mm6_b7_freeze.h) */
-enum { WL_WILY, WL_GIRDER, WL_BIT, WL_TREBLE, WL_BASS };
-enum { WL_JUNK3 = 0, WL_DOG = 5, WL_FORTE = 12 };        /* their first pictures (E7_PICS; Wily and the girders: wc_put7) */
+enum { WL_WILY, WL_GIRDER, WL_BIT, WL_TREBLE, WL_BASS };   /* (view_colours knows WL_TREBLE as 3) */
+enum { WL_JUNK3 = 0, WL_DOG = 5, WL_FORTE = 12, WL_RUSH = 16 };        /* their first pictures (E7_PICS; Wily and the girders: wc_put7) */
 enum { W4_LOW = 64 };                                    /* 1/64 px */
 static int wc_phase7(void) { return ram7()[W4_WHO] == W4_CAPSULE && en_slot_kind(8) == T_W4_CAPS7 ? R(O_PHASE + 8) : -1; }
 static void wc_step7(int step) { ram7()[W4_STEP] = (uint8_t)step; ram7()[W4_TICK] = 0; }
@@ -377,18 +377,19 @@ static void ai_w4_wily7(Obj *o)
         o->x = (W4_PAGE * 256 + w4_int7(W4_X) + 32) * 256; o->y = (y < 8 ? 8 : y) * 256;
         return;
     }
-    if (o->phase == WL_TREBLE) {                         /* $4C390C; timer: frames since he landed */
+    if (o->phase == WL_TREBLE) {                         /* $4C390C; timer: frames since he landed. Who plays Bass: Rush takes Wily away (user 2027-01-02) */
         static const struct { uint8_t to, pic; } k[] = {{3, 5}, {6, 6}, {26, 0}, {30, 0}, {34, 1}, {38, 0}, {42, 1}, {46, 0}, {50, 1}, {54, 2}, {84, 3}, {88, 2}, {98, 0}, {102, 0}, {106, 1}, {110, 0}, {114, 1}, {118, 0}, {122, 1}, {125, 6}, {128, 5}};
+        const int dog = rival7() ? WL_RUSH : WL_DOG;
         int i = 0;
         if (!o->aux) {
-            en_hold(o, WL_DOG + 4); o->timer = 0; o->y += 8 * 256;
+            en_hold(o, dog + 4); o->timer = 0; o->y += 8 * 256;
             if (px(o->y) + 15 >= W4_FLOOR) { o->y = (W4_FLOOR - 15) * 256; o->aux = 1; SFX7(teleportin, 0x3C); }
             return;
         }
         while (i < 21 && t >= k[i].to) ++i;
-        if (t == 51) SFX7(sirokuma, 0x26);
+        if (t == 51 && !rival7()) SFX7(sirokuma, 0x26);
         if (t == 127) { SFX7(teleportout, 0x3C); SFX7(explosion, 0x27); }
-        en_hold(o, WL_DOG + (i < 21 ? k[i].pic : 4));
+        en_hold(o, dog + (i < 21 ? k[i].pic : 4));
         if (i == 21) { if (px(o->y) < 16) { o->fate = 2; o->hidden = 1; } else o->y -= 8 * 256; }
         return;
     }

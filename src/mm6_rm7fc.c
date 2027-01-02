@@ -252,7 +252,7 @@ static uint8_t *cut(const uint8_t *p, int pitch, int x, int y, int w, int h)
 }
 /* The pictures the remix puts together from its own: a pose out of rockman.bmp, one link of the chain, the ice half of the fire bars; the robot on its
  * tyres as the game draws it ($478D3C): cells of 32 x 80, in rows with 3, 2 and 1 tyres (the part's middle picture, 14 px apart), its pictures 0-2;
- * Beat behind the cage's bars, then the same with him turned round. 0: NAME is none of them */
+ * Beat behind the cage's bars, then the same with him turned round; Mega Man beaten (rival_worn). 0: NAME is none of them */
 static int made(const char *name, uint8_t **px, int *w, int *h)
 {
     static const struct { const char *name, *of; int x, y, w, h; } k_cut[] = {
@@ -278,6 +278,19 @@ static int made(const char *name, uint8_t **px, int *w, int *h)
             for (int k = 0; k < 3 - r; ++k)
                 for (int y = 0; y < 16; ++y)
                     for (int x = 0; x < 96; ++x) { const uint8_t v = tyre[y * 96 + 32 + x % 32]; if (v != 255) (*px)[(r * 80 + 24 + 14 * k + y) * 96 + x] = v; }
+        }
+        return 1;
+    }
+    if (!strcmp(name, "rival_worn")) {                   /* Mega Man beaten by Bass (mm6_b7_forte.h, _super.h): he stands, his eyes shut by turns, with the steam and the sweat (colour $20) of Bass beaten; then the same in the Super Adapter */
+        static const struct { const char *of; int cols, cell, stands; } k[2] = {{"wily1forte", 5, 45, 13}, {"superforte", 6, 60, 481}};
+        const uint8_t *r = mm6_rm7_sheet("rockman", &W, &H);
+        *w = 320; *h = 32;
+        if (!r || W != 384 || H < 41 * 32 || !(*px = malloc(320 * 32))) return 1;
+        for (int i = 0; i < 10; ++i) {
+            const uint8_t *b = mm6_rm7_sheet(k[i / 5].of, &W2, &H2);
+            const int c = k[i / 5].cell + i % 5, m = k[i / 5].stands + (i % 5 == 2 || i % 5 == 3), bx = c % k[i / 5].cols * 48 + 8, by = c / k[i / 5].cols * 48 + 16;
+            if (!b || W2 != k[i / 5].cols * 48 || by + 32 > H2) { free(*px); *px = NULL; return 1; }
+            for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) (*px)[y * 320 + i * 32 + x] = b[(by + y) * W2 + bx + x] == 0x20 ? 0x30 : r[(m / 12 * 32 + y) * W + m % 12 * 32 + x];
         }
         return 1;
     }

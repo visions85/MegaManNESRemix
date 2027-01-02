@@ -8,6 +8,7 @@
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_savestate.h"
+#include <stdlib.h>
 #include <string.h>
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define P(a,v) cyc_mod_poke((uint16_t)(a),(uint8_t)(v))
@@ -55,10 +56,18 @@ int mm6_hud_native_part(const uint8_t *p){
     return mm6_coop_ready() && F.valid && p && p[0]>=24 && p[0]<=72 &&
         (p[3]==16 || p[3]==24 || p[3]==40) && ((p[1]>=0x81 && p[1]<=0x84) || p[1]==0x9F);
 }
-/* [WIDE] MM6 3E:CF4A's meters in a picture wider than the console's: the life and then the weapon at the left edge, the boss at
- * the right one, 16 px in. CFCA stacks 8 px pieces up from y $48; x $10 weapon, $18 life, $28 boss. */
+/* OPTIONS, VIDEO, METER POSITION (user, 2027-01-02), in every width: REMIX has the life and then the weapon at the left edge and the boss
+ * at the right one, 16 px in; ORIGINAL has all three at the left, as MM6 3E:CF4A puts them. Drawing only, each player's own.
+ * CFCA stacks 8 px pieces up from y $48; x $10 weapon, $18 life, $28 boss. MM6_METERS=original / remix: QA. */
+static int s_remix=1;
+int mm6_hud_remix(int on){
+    static int told=-2;if(told==-2){const char *e=getenv("MM6_METERS");told=!e || !*e?-1:*e!='o';}
+    if(on>=0)s_remix=on!=0;
+    return told>=0?told:s_remix;
+}
 int mm6_hud_edge(const uint8_t *p,int width){
-    if(!p || width<=256 || p[0]<0x18 || p[0]>0x48 || (p[0]&7) || !((p[1]>=0x81 && p[1]<=0x84) || p[1]==0x9F))return -1;
+    if(!p || p[0]<0x18 || p[0]>0x48 || (p[0]&7) || !((p[1]>=0x81 && p[1]<=0x84) || p[1]==0x9F))return -1;
+    if(!mm6_hud_remix(-1))return p[3]==0x18 || p[3]==0x10 || p[3]==0x28?p[3]:-1;
     return p[3]==0x18?16:p[3]==0x10?24:p[3]==0x28?width-24:-1;
 }
 void mm6_hud_draw(uint32_t *out,int width,int height,int own){

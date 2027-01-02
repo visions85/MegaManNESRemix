@@ -27,6 +27,16 @@ He beams in, talks, his bar fills. Then he leaps about, 1.4 px a frame, v -20 or
 (4 px a frame, 2 bars), every 50 frames at most. After the fourth leap he charges: his colours tell; after the sixth he lets go (5 px a frame, 4 bars). Beaten he goes to the right side, says his last words and beams out; the stage's song comes back.
 Here: the words are our own English ones. A or B makes them faster. Bass as the player hears none of it: they fight at once.
 
+### Played as Bass: the rival is Mega Man (F9 report 083224)
+
+`rival7()` (`mm6_e7_castle.h`) = `mm6_bass_selected()`: Bass, alone. (Two players are only ever Mega Man and Proto Man: Bass stays.) Only pictures, colours and shots'
+pictures change; the object code, hitboxes, damage and timing are Bass's, so the traces (`MM6_ENEMY_TRACE=2`) are the same line for line.
+
+- `k_pic7` holds Mega Man's pictures after Bass's, in the same order (`rival_hold7(o, n, first)`, `WF_RIVAL7`, `WFS_RIVAL7`). `BLUE7` in `rows`: made with `k_rival7`'s colours.
+- Row 2 is his blue, row 3 too (his bar). `wf_colours7` sets them each frame and gives the room's back when he is gone; `view_colours` (`mm6_enemies9x.c`) keeps its hands off.
+- `k_as7` changes a colour of his only when he has none of it (Bass's shots turn white to skin; his may not).
+- No picture of his own for: landing (a step of his walk), worn and hurt at the end (`rival_worn`, put together in `made()` of `mm6_rm7fc.c`: he stands, eyes open or shut, with Bass's steam).
+
 ## Guts Man (TGutsman 4B3E24), page 27
 28 bars; only his head (16 x 16) can be hit, from the machine shots bounce off. 60 frames safe after a hit. Contact 4. Weapons: Slash Claw 2; every other of MM7's 0, so says his table; the buster 1.
 1. **Rock** (4B2CA0): he leaps on the spot, the floor shakes, the ceiling comes down 16 px (three times, 4B38DC) and a rock falls: over or beside Mega Man in 3 of 10, somewhere on the left in 15 of 100, else in front of the machine. It bounces

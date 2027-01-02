@@ -12,8 +12,8 @@
     {M10(0x01021f00u), T_ANT10, 19, 14, 0x41, "MM10 ant lion (buried)", 4, 3, -7, {0, 0, 0, 3 | OWN}, 8, 0, -1, 0},
     {M10(0x01021f01u), T_ANT10B, 19, 14, 0x41, "MM10 ant lion", 4, 3, -7, {0, 0, 0, 3 | OWN}, 8, 0, -1, 0},
     {M10(0x01022000u), T_PARA10, 12, 12, 0x3A, "MM10 parachute bomb", 1, 4, 0, {0, 0, 0, 3 | OWN}, 0, 0, -1, 0},
-    {M10(0x01050e00u), T_STORM10L, 16, 16, 0x3D, "MM10 sandstorm (left)", 0x7F, 0, 0, {0, 0, 0, 3 | OWN}, 0, 0, -1, 0},
-    {M10(0x01050e01u), T_STORM10R, 16, 16, 0x3D, "MM10 sandstorm (right)", 0x7F, 0, 0, {0, 0, 0, 3 | OWN}, 0, 0, -1, 0},
+    {M10(0x01050e00u), T_STORM10L, 16, 16, 0x3D, "MM10 sandstorm (left)", 0x7F, 0, 0, {0, 0, 0, 0}, 0, 0, -1, 0},
+    {M10(0x01050e01u), T_STORM10R, 16, 16, 0x3D, "MM10 sandstorm (right)", 0x7F, 0, 0, {0, 0, 0, 0}, 0, 0, -1, 0},
 #endif
 #ifdef E10_CASES
     case T_MET10: return ai_met10;
@@ -29,7 +29,7 @@
 #ifdef E10_CODE
 /* Stage RAM. Sand: $F3 of the last frame he sank in it, 1 once he did. Storm: 1 / 2 while it blows here, to the left /
  * right (set by its object, cleared by the tick, so it ends with the object). */
-enum { CM_SAND_F, CM_SAND_ON, CM_STORM, CM_TINT, CM_GUSTS, CM_ROW, CM_ROW1, CM_ROW2, CM_ROW3 };   /* .., gusts are out, the room's sprite row 3 is put away in the next three */
+enum { CM_SAND_F, CM_SAND_ON, CM_STORM };
 static int storm10(void) { const int d = sram()[CM_STORM] & 3; return d == 1 ? -1 : d == 2 ? 1 : 0; }
 static void commando_fall10(Obj *o) { o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40; }
 
@@ -376,39 +376,19 @@ static void ai_para10(Obj *o)
 }
 
 /* Sandstorm (SAND_STROM 01050E00 to the left, 01 to the right; class $80300DA8, set $3D). From its place on it goes with Mega Man
- * ($800DFCB8), blows for 180 frames ($8067AD58), and again 240 frames after its end ($8067AD60). MM10 draws a curtain of sand over the
- * whole picture that comes in from the side the wind blows from, 16 px every 6 frames, and leaves the same way; while it is over
- * Mega Man it pushes him $100 a frame. Here, what an NES could show: gusts, made of the curtain's grained edges, across
- * the picture at the curtain's speed, and the background in sand colours while the curtain would cover it.
- * phase SAND_*; timer, aux: the storm's frame (low, high); vx: the placement's x. A gust: its frame (timer). */
-enum { SAND_INIT, SAND_BLOW, SAND_REST, SAND_GUST = 0x80 };
-enum { SAND_BLOWS = 180, SAND_CROSS = 96, SAND_PAUSE = 240, SAND_SPEED = 0x2AB };
-static int make_storm10(int s, int t, uint16_t ids[MAXID], int *nid)
-{
-    /* the curtain's grained edges (8 x 32 px, tiles $C0, $C4, $C8, $CC): one beside another mirrored, three such pieces leaning */
-    static const uint8_t edge[2][3][2] = {{{0xC8, 0xCC}, {0xCC, 0xC0}, {0xC4, 0xC8}}, {{0xC4, 0xC0}, {0xC8, 0xC4}, {0xC0, 0xCC}}};
-    uint32_t nf;
-    const uint8_t *f = part(F_FNT, k_type[t].set, &nf);
-    if (!f || nf < 20 + 0xD0 * 32 || s_nf + 2 > MAXF || !new_kind(s, t, 2)) return 0;
-    for (int i = 0; i < 2; ++i) {
-        Mm2Frame *fr = &s_frame[s_nf++];
-        fr->spr = MM6_EN9X_SBASE + s_ns; fr->n = 0; fr->dur = 8;
-        for (int q = 0; q < 24; ++q) {
-            const int p = q / 8, c = q & 1, y = (q & 7) / 2, id = add_tile(f + 20 + (edge[i][p][c] + y) * 32, k_type[t].row, 3);
-            int j = 0;
-            if (id == -1) continue;
-            if (id < 0 || s_ns == MAXS) return 0;
-            while (j < *nid && ids[j] != id) ++j;
-            if (j == MAXID) return 0;
-            if (j == *nid) ids[(*nid)++] = (uint16_t)id;
-            Mm2Spr *o = &s_spr[s_ns++];
-            o->x = (int8_t)((p - 1) * 14 - 8 + 8 * c); o->y = (int8_t)(p * 32 - 48 + y * 8);
-            o->chr = (uint8_t)j; o->attr = (uint8_t)(3 | (c ? 0x40 : 0));
-            fr->n++;
-        }
-    }
-    return 1;
-}
+ * ($800DFCB8), blows for 180 frames ($8067AD58), and again 240 frames after its end ($8067AD60); while it is over Mega Man it pushes him $100
+ * a frame.
+ * The curtain of sand (mm6x_storm10_paint, which mm6_view.c calls: no NES could draw it, so it is no sprites here): three kinds of objects one
+ * behind another, a front, middles and a tail ($800DFE84 they grow, $800E00E0 go, $800E0250 shrink), 16 px every 6 frames. Front: frames $41 and $52
+ * in turn, 4 ticks each, middle $0B, tail $1F and $30; the other frames are these cut off at the ends of the storm's way (128 px
+ * before its place to 896 after it). The sand is one pattern, 16 x 64 px, that lies still in the stage: both edges lean (16 px for every 32 lines, the top is first) and it is
+ * opaque. What moves in it are its three colours, which change places every 8 ticks (the set's own colour list, $80094468).
+ * Order: priority $12 in layer 2 ($800DF9A0; $80093860 sorts by $1F less it, $80021EA0 draws each layer's background and then its sprites, later
+ * ones on top). So it hides the stage and its background; Mega Man ($10, $8007910C), enemies, shots and items ($10) and the meters are
+ * in front of it, all but who is in the sand of a pit: he is in layer 3 ($800717E8), behind the ground.
+ * phase SAND_*, SAND_FIRST: its first blow; timer, aux: the storm's frame (low, high); vx: the placement's x. */
+enum { SAND_INIT, SAND_BLOW, SAND_REST, SAND_FIRST, SAND_GUST = 0x80 };   /* (SAND_GUST: an older state's) */
+enum { SAND_BLOWS = 180, SAND_CROSS = 96, SAND_PAUSE = 240 };
 /* Its sounds ($800E0488; $800205B8 stops one, $800206A4 asks if it plays): $B7 from the front's 96th px before the picture on, which goes round;
  * $BF in its place when another effect has cut it and no charge is heard ($30, $32, $34, $39, $3B); $B8 once the tail is 40 px from the far
  * edge. All three stop with the storm, and when the room is left. */
@@ -425,23 +405,17 @@ static void ai_storm10(Obj *o)
     const int dir = o->kd->type == T_STORM10R ? 1 : -1;
     harmless(o);
     o->right = dir > 0;
-    if (o->phase == SAND_GUST) {
-        o->x += dir * SAND_SPEED;
-        en_hold(o, R(0xF3) >> 2 & 1);
-        const int at = px(o->x) - CAM_X;
-        if (dir > 0 ? at > 244 : at < 12) o->fate = 2;
-        return;
-    }
+    if (o->phase >= SAND_GUST) { o->fate = 2; return; }
     o->hidden = 1;
     int x, y; en_player_pos(&x, &y);
     if (o->phase == SAND_INIT) {
         for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) {
             const int t = en_slot_kind(i);
-            if (i == o->slot || R(O_PHASE + i) == SAND_GUST || !R(O_PHASE + i)) continue;
+            if (i == o->slot || !R(O_PHASE + i)) continue;
             if (t == o->kd->type) { o->fate = 2; return; }    /* it is here already */
             if (t == T_STORM10L || t == T_STORM10R) W(O_PHASE + i, SAND_REST), W(O_TYPE + i, 0);   /* the wind turns */
         }
-        o->vx = px(o->x); o->phase = SAND_BLOW; o->timer = o->aux = 0;
+        o->vx = px(o->x); o->phase = SAND_FIRST; o->timer = o->aux = 0;
         SND10(SE10_STORM);
     }
     if (R(0x58) || abs(CAM_X + 128 - px(o->x)) > 400) { o->fate = 2; storm_quiet10(); return; }
@@ -453,20 +427,110 @@ static void ai_storm10(Obj *o)
         else if (t > SAND_PAUSE - SAND_AHEAD) storm_sound10();
         if (t >= SAND_PAUSE) { t = 0; o->phase = SAND_BLOW; }
     } else {
-        sram()[CM_GUSTS] = 1;
         const int front = t * 8 / 3, tail = (t - SAND_BLOWS) * 8 / 3, me = dir > 0 ? x - CAM_X : CAM_X + 256 - x;
         if (front >= me && tail < me) sram()[CM_STORM] = (uint8_t)(dir > 0 ? 2 : 1);
-        if (front >= 128 && tail < 128) sram()[CM_TINT] = 1;
         enum { OUT = SAND_BLOWS + (256 - 40) * 3 / 8 };     /* the tail is 40 px from the far edge */
         if (t < OUT) storm_sound10();
         else if (t == OUT) { storm_quiet10(); SND10(SE10_STORM_END); }
-        if (t < SAND_BLOWS && !(t % 40)) {
-            static const uint8_t at[4] = {72, 168, 120, 188};
-            child(o, dir > 0 ? CAM_X + 12 : CAM_X + 244, at[t / 40 & 3], dir > 0, SAND_GUST);
-        }
         if (++t >= SAND_BLOWS + SAND_CROSS) { t = 0; o->phase = SAND_REST; storm_quiet10(); }
     }
     o->timer = t & 255; o->aux = t >> 8;
+}
+
+/* The curtain in the presented picture, over the stage and under the sprites. out NULL: is there any? The storm's frame says where it is, and so how
+ * it is pushed: by the edges as they are at SAND_AT lines, which is where he mostly stands. left: the stage's column at out's column 0, -1 where the
+ * console's lines are; origin: where the console's picture begins in out; opaque: what hides the sprites that are behind the stage.
+ * A wide picture sees the sand sooner and longer. Where a storm begins at once it comes in from the picture's edge at twice its speed until it is
+ * where it should be. */
+enum { SAND_FX = 120, SAND_FW = 136, SAND_TX = 16, SAND_AT = 4 };   /* px of a front's frame left of its origin, its width; of a tail's; the 32 lines that count */
+static uint8_t s_sand[4][224][SAND_FW];                  /* front, front, tail, tail: colours 1-3, 0 none */
+static int sand_frame(const uint8_t *d, uint32_t nd, const uint8_t *f, uint32_t nf, int frame, int left, uint8_t to[224][SAND_FW])
+{
+    if (nd < 8 || nf < 20) return 0;
+    const uint32_t lay = be32(d) + 4, tiles = be16(f + 4) * 8u;
+    if (lay + 4u * (unsigned)(frame + 1) > nd || 20 + tiles > nf) return 0;
+    const uint8_t *e = d + lay + 4 * frame;
+    const uint32_t at = lay + be16(e);
+    if (at + 6u * e[2] > nd) return 0;
+    for (int q = e[2] - 1; q >= 0; --q) {
+        const uint8_t *sp = d + at + 6 * q;
+        const int w = 8 << (sp[2] >> 3 & 3), h = 8 << (sp[2] & 3);
+        if ((be16(sp) + (unsigned)(w * h / 64)) * 32u > tiles) return 0;
+        for (int i = 0; i < w * h; ++i) {
+            const int x = i % w, y = i / w, c = f[20 + (be16(sp) + (unsigned)(y / 8 * (w / 8) + x / 8)) * 32u + (unsigned)((y & 7) * 4 + (x & 7) / 2)] >> (x & 1) * 4 & 15;
+            const int tx = (int8_t)sp[4] + (sp[2] & 0x80 ? w - 1 - x : x) + left, ty = (int8_t)sp[5] + (sp[2] & 0x40 ? h - 1 - y : y) + 112;
+            if (c > 12 && tx >= 0 && tx < SAND_FW && ty >= 0 && ty < 224) to[ty][tx] = (uint8_t)(c - 12);
+        }
+    }
+    return 1;
+}
+static int sand_ready(void)
+{
+    static const uint8_t *of;
+    static const struct { uint8_t frame, left; } k[4] = {{0x41, SAND_FX}, {0x52, SAND_FX}, {0x1F, SAND_TX}, {0x30, SAND_TX}};
+    uint32_t nd, nf;
+    const uint8_t *d = mm6_en9x_part(0, MM6_EN9X_SET10 | 0x3D, &nd), *f = mm6_en9x_part(1, MM6_EN9X_SET10 | 0x3D, &nf);
+    if (!d || !f) return 0;
+    if (of == d) return 1;
+    memset(s_sand, 0, sizeof s_sand); of = NULL;
+    for (int i = 0; i < 4; ++i) if (!sand_frame(d, nd, f, nf, k[i].frame, k[i].left, s_sand[i])) return 0;
+    of = d;
+    return 1;
+}
+static uint32_t sand_mix(uint32_t a, uint32_t b)         /* two fifths of the way from a to b */
+{
+    uint32_t c = 0xFF000000u;
+    for (int i = 0; i < 24; i += 8) c |= ((a >> i & 255) * 3 + (b >> i & 255) * 2) / 5 << i;
+    return c;
+}
+/* the sand of one blow, t frames after its beginning (below 0: before it) */
+static void sand_paint(uint32_t *out, int width, int origin, int world, int edge, uint8_t *opaque, int dir, int t, int late, const uint32_t hue[3])
+{
+    const int lean = SAND_FX - 16 * SAND_AT, wide = 24 + 16 * SAND_AT, tail = (t - SAND_BLOWS) * 8 / 3, step = (t & 1023) >> 2 & 1, turn = ((t & 1023) >> 3) % 3;
+    int front = t * 8 / 3, hold = late ? (dir > 0 ? origin : width - origin - 256) + 16 * SAND_AT + 8 - front : 0;
+    if (hold > 0) front -= hold;
+    /* the origins of MM10's objects, on the stage's 16 px: in the console's columns */
+    int f = dir > 0 ? front - lean : 256 - front + lean, b = dir > 0 ? tail + wide : 256 - tail - wide;
+    if (dir > 0) { f -= (f + world) & 15; b -= (b + world) & 15; } else { f += -(f + world) & 15; b += -(b + world) & 15; }
+    for (int y = 0; y < 240; ++y) {
+        int row = y - 16, more = 0;                      /* (MM10's picture has 224 lines: ours from 16 on) */
+        if (row < 0) { row += 64; more = 32; }
+        for (int x = edge && !(cyc_render_line_mask(y) & 2) ? 8 : 0; x < width; ++x) {
+            const int n = x - origin, df = (dir > 0 ? f - n - 1 : n - f) + more, db = (dir > 0 ? b - n - 1 : n - b) + more;
+            if (df < -SAND_FX || db >= SAND_FW - SAND_TX) continue;
+            int c = df < 16 ? s_sand[step][row][SAND_FX + df] : s_sand[step][row][SAND_FX + (df & 15)];
+            if (c && db >= -SAND_TX) c = s_sand[2 + step][row][SAND_TX + db];
+            if (!c) continue;
+            out[y * width + x] = hue[(c - 1 + turn) % 3];
+            if (opaque) opaque[y * width + x] = 1;
+        }
+    }
+}
+int mm6x_storm10_paint(uint32_t *out, int width, int origin, int left, uint8_t *opaque)
+{
+    const int k = mm6_crossover_current();
+    if (k < 0 || mm6x_x9_stage(k) != MM6X_X9_MM10 + 3 || cyc_mod_isolated() || mm6_weapons_menu_open()) return 0;
+    int s = FIRST_SLOT, phase = 0, kind = -1;
+    for (; s <= LAST_SLOT; ++s) {
+        kind = en_slot_kind(s); phase = R(O_PHASE + s);
+        if ((kind == T_STORM10L || kind == T_STORM10R) && phase > SAND_INIT && phase < SAND_GUST) break;
+    }
+    if (s > LAST_SLOT || !sand_ready()) return 0;
+    if (!out) return 1;
+    const int dir = kind == T_STORM10R ? 1 : -1, t = R(O_TIMER + s) | R(O_AUX + s) << 8;
+    const int world = left < 0 ? cyc_render_line_scroll_x(120) : left + origin, edge = left < 0 && width == 256;   /* edge: the console's own picture, whose left 8 px it leaves black */
+    uint32_t to[4], hue[3];                              /* MM10's are $D3C6, $F5CE, $FED6; the first and the last lie between $F5CE and NES colours ($17, $38) */
+    for (int i = 0; i < 3; ++i) {
+        const int c = (i == 0 ? 0x17 : i == 1 ? mm6_select_mm9_color(0xF5CE) : 0x38) - R(0x48);
+        to[i] = cyc_render_color_value((uint8_t)(c < 0 ? 0x0F : c));
+    }
+    hue[0] = sand_mix(to[0], to[1]); hue[1] = to[1]; hue[2] = sand_mix(to[1], to[2]);
+    if (phase != SAND_REST) sand_paint(out, width, origin, world, edge, opaque, dir, t, phase == SAND_FIRST, hue);
+    else {
+        sand_paint(out, width, origin, world, edge, opaque, dir, SAND_BLOWS + SAND_CROSS + t, 0, hue);   /* the last one's end */
+        sand_paint(out, width, origin, world, edge, opaque, dir, t - SAND_PAUSE, 0, hue);                /* and the next one, which a wide picture sees already */
+    }
+    return 1;
 }
 
 /* The sand (map attribute $604: solid, in front of him, and $400): he stands on it as on a floor, but it does not hold him up:
@@ -531,40 +595,17 @@ __attribute__((constructor)) static void commando_register(void)
             fprintf(stderr, "[mm10] hook %s not registered\n", h[i].id);
 }
 
-/* The storm, after the objects: its push and its colours (the hue of every background colour but black, its brightness kept). The rows
- * are lent (mm6x9_frame then leaves them) for as long as it lasts. The gusts have sprite row 3, whose colours elsewhere on these
- * pages are the parachutes': they are sand-coloured as long as it blows. */
+/* The storm's push, after the objects. */
 static void tick_commando(int k)
 {
     uint8_t *m = sram();
     const int dir = storm10();
     if (!en_player_placed()) mm6_crossover_unswitch_group(k, M9_SW_PIT);   /* a restart: MM10 loads its map again */
     if (dir && pl_alive() && !en_room_scroll()) MM6_EACH_PLAYER en_push_player(k, dir * 0x100);
-    if (m[CM_TINT]) {
-        int change = 0;
-        const int hue = 7;
-        mm6x9_lend_rows(R(0x57), 15);
-        for (int i = 1; i < 16; ++i) {
-            const int a = 0x0360 + i, c = R(a) & 0x3F;
-            if (!(i & 3) || (c & 15) > 12) continue;
-            const int to = (c & 0x30) | hue;
-            if (c != to && !R(0x84)) { W(a, to); change = 1; }
-        }
-        if (change) W(0x46, 1);
-    }
-    static const uint8_t sand[3] = {0x17, 0x27, 0x38};
-    const int is = R(0x037D) == sand[0] && R(0x037E) == sand[1] && R(0x037F) == sand[2];
-    if (m[CM_GUSTS] && !is && !R(0x58)) {
-        for (int i = 0; i < 3; ++i) m[CM_ROW1 + i] = R(0x037D + i);
-        m[CM_ROW] = 1; put_colours(0x037D, sand);
-    } else if (!m[CM_GUSTS] && m[CM_ROW]) {
-        if (is) put_colours(0x037D, m + CM_ROW1);        /* (else a room change has loaded others) */
-        m[CM_ROW] = 0;
-    }
     /* its sound goes on by itself: a room change takes the storm away before its AI can stop it (F9 report 093636) */
     int storm = 0;
     for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) storm |= (en_slot_kind(i) == T_STORM10L || en_slot_kind(i) == T_STORM10R) && R(O_PHASE + i) < SAND_GUST;
     if (!storm) storm_quiet10();
-    m[CM_STORM] = 0; m[CM_TINT] = 0; m[CM_GUSTS] = 0;
+    m[CM_STORM] = 0;
 }
 #endif

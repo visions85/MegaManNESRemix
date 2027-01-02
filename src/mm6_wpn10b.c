@@ -383,7 +383,8 @@ static void wool_shot(Shot *o)
         else if ((o->vy -= 0x10) <= -0x200) { o->vy = -0x200; o->aux |= 0x20; }
         if ((o->aux & 0x20) && o->vy > 0) o->timer = 0;
         o->y += o->vy; y = wpx(o->y);
-        if (solid(x - 6, y - 8) || solid(x + 6, y - 8)) {
+        if (y < 8 || solid(x - 6, y - 8) || solid(x + 6, y - 8)) {   /* (the picture's top is a ceiling too: user, F9 report 063816) */
+            if (y < 8) y = 8;
             for (int i = 0; i < 8 && (solid(x - 6, y - 8) || solid(x + 6, y - 8)); ++i) ++y;
             put_y(o, y); o->vx = o->vy = 0; o->aux |= 0x40;
         }

@@ -117,6 +117,11 @@ static inline int cs_hits7(Obj *o, int boss, int safe)
     o->hp = -1;
     return 2;
 }
+/* [RIVAL] Who plays Bass meets Mega Man where Bass fights the others: in Wily 1, and in Wily 2, where he puts on the Super Adapter with Rush (F9 report 083224, user 2027-01-02). The
+ * pictures only: the objects, their moves, boxes and damage are the same, and the object is still Bass's. With two players nobody is Bass. hold: picture n of Bass's, or Mega Man's,
+ * which lie in the same order from `first` on */
+static inline int rival7(void) { return mm6_bass_selected(); }
+static inline void rival_hold7(Obj *o, int n, int first) { en_hold(o, rival7() ? first + n : n); }
 /* the end of a stage's last boss, once: its own explosions are the caller's. The fanfare after `hold` frames, then he beams away (mm6_wily7.c) */
 static inline void cs_beaten7(Obj *o, int hold) { W(0x0642, 0); mm6_wily7_boss_down(o->stage, hold); }
 #endif

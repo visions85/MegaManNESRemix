@@ -317,7 +317,7 @@ void mm6_sprites_audit(const uint8_t *owners,const uint8_t *oam,int replace,int 
 void mm6_sprites_audit_picture(const uint32_t *out,const uint32_t *native,const uint8_t *oam){
     if(!s_audit || !mm6_sprites_ready() || s_full)return;
     static uint8_t meters[256*240];memset(meters,0,sizeof meters);
-    for(int i=0;i<64;i++)if(mm6_hud_edge(oam+i*4,512)>=0)for(int y=1;y<9;y++)memset(meters+(oam[i*4]+y)*256+oam[i*4+3],1,8);
+    for(int i=0;i<64;i++)if(mm6_hud_edge(oam+i*4,512)>=0)for(int y=1;y<9;y++){memset(meters+(oam[i*4]+y)*256+oam[i*4+3],1,8);memset(meters+(oam[i*4]+y)*256+mm6_hud_edge(oam+i*4,256),1,8);}
     for(int i=0;i<64;i++){
         const int top=oam[i*4]+1;if(top>=240)continue;
         const int a=cyc_render_line_sprite_table(top)+oam[i*4+1]*16;int changed=0;for(int b=0;b<16;b++)changed|=mm6_view_chr(a+b)!=cyc_render_chr((uint16_t)(a+b));

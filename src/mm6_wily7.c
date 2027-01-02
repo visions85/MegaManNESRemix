@@ -9,6 +9,7 @@
 #include "mm6_crossover.h"
 #include "mm6_save.h"
 #include "mm6_scene7.h"
+#include "mm6_ending7.h"
 #include "mm6_select.h"
 #include "mm6_bosses.h"
 #include "mm6_weapons.h"
@@ -128,6 +129,7 @@ int mm6_wily7_result(void)
         S.flags = F_CLEAR; S.refights = 0;
         mm6_save_write();
         fprintf(stderr, "[wily7] castle cleared\n");
+        if (mm6_ending7_begin()) { W_(0x51, MAP_51); W_(0xF0, 4); return 0; }   /* then MM7's select page */
         mm6_select_show_game(7);
         W_(0xF0, 0); W_(0x48, 0x50);                     /* CA3D's faded-out level */
         go(0xCD41);

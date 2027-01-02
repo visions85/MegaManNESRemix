@@ -28,6 +28,9 @@
     {T_W4_WILY7, "wily_junk3", 16, 16, 0, 5, 8, 8, 0, 4},
     {T_W4_WILY7, "gospel", 48, 32, 0, 4, 24, 16, 1, 4}, {T_W4_WILY7, "gospel", 48, 32, 9, 3, 24, 16, 1, 4},
     {T_W4_WILY7, "wily1forte", 48, 48, 0, 3, 24, 24, 1, 8}, {T_W4_WILY7, "wily1forte", 48, 48, 5, 1, 24, 24, 1, 14},
+    /* [RIVAL] Rush in Treble's place when one plays Bass (WL_RUSH on), in the order of Treble's: he stands, and crouches where Treble roars; the beam, its two steps */
+    {T_W4_WILY7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6}, {T_W4_WILY7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6}, {T_W4_WILY7, "rush", 32, 32, 3, 1, 16, 16, 1, RED7 | 6}, {T_W4_WILY7, "rush", 32, 32, 6, 1, 16, 16, 1, RED7 | 6},
+    {T_W4_WILY7, "rush", 32, 32, 0, 3, 16, 16, 1, RED7 | 6},
 #endif
 #ifdef E7_COLS
     {T_W4_MACH7, {{0x0F, 0x30, 0x21}, {0x27, 0x30, 0x16}}}, {T_W4_MINI7, {{0x0F, 0x30, 0x21}, {0x27, 0x30, 0x16}}}, {T_W4_CAPS7, {{0x0F, 0x30, 0x21}, {0x27, 0x30, 0x16}}},
@@ -98,6 +101,7 @@ static void w4_draw7(int k, int s)                       /* their colours, with 
     if (wc_phase7() >= CPS_OUT) {                        /* (the room has the fights' colours) */
         static const uint8_t end[2][3] = {{0x0F, 0x30, 0x13}, {0x0F, 0x30, 0x27}};
         for (int r = 0; r < 2; ++r) put_colours(0x0379 + 4 * r, end[r]);
+        for (int o = FIRST_SLOT; rival7() && o <= LAST_SLOT; ++o) if (en_slot_kind(o) == T_W4_WILY7 && R(O_PHASE + o) == WL_TREBLE) put_colours(0x0379, k_rival7[1]);   /* [RIVAL] Rush */
     }
     if (!(m[W4_LIGHT] & 2) && !m[W4_ALARM]) return;
     static const uint8_t k_red7[6] = {0x0F, 0x05, 0x15, 0x25, 0x15, 0x05};

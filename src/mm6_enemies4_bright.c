@@ -16,6 +16,7 @@
  *   mm6_crossover4.c's, which this file asks for the fade through
  *   mm6x4_bg_dim(), applied after its own palette work. */
 #include "mm6_enemies_ai.h"
+#include "mm6_coop.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,9 +92,20 @@ static void lights_on(void)               /* the bulb's last blast (3A:9F6B) */
     if (!m[L_STATE] || (m[L_STATE] & 0x80)) return;
     m[L_DELAY] = 0; m[L_AMOUNT] = 0x30; m[L_STATE] = 0x80;
 }
+/* The first jump (page 3, to the ledge at $380-$39F, his centre at $B4 on it). MM4's comes down 2 px higher and lands
+ * from $340 on; MM6's from $343 only: in the last frame he is beside the ledge, 5 px too low, and its side pushes him back (F9 report
+ * 073203, user: as in MM4). So for the last 5 px he does not sink past the ledge's top while he steers to it. */
+static void first_ledge(void)
+{
+    const int x = R(0x046F) << 8 | R(0x0486), y = R(0x04CB);
+    if (R(0x0094) != 7 || R(0x04B4) || !(R(0x40) & 1) || (int8_t)R(0x05C8) <= 0) return;
+    if (x < 0x37B || x >= 0x380 || y < 0xAE || y > 0xB3) return;
+    W(0x05C8, 0); W(0x05B1, 0);
+}
 void mm6_tick4_bright(void)
 {
     uint8_t *m = en_stage_ram();
+    MM6_EACH_PLAYER first_ledge();
     if (R(O_TYPE + 0) == 0x03) memset(m, 0, 6);        /* (re)start: MM4 restarts with the lights on */
     if (m[L_STATE] == 0x40) {                           /* bank3C: the dark lasts 600 frames */
         int t = (m[L_TLO] | m[L_THI] << 8) - 1;

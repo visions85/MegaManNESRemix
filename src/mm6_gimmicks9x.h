@@ -682,13 +682,14 @@ int mm6_en9x_turning(int *slot, int *y)
 }
 /* Going round he can only jump: MM9 has a state of its own for it (12, $800AF4D0; the way out $800AC9D0), in which he neither walks nor shoots (the
  * weapons run in the states 0-3, $800ABBE8). F9 report 075921. A charge waits until he is off it. */
+static int roll_charge(void) { return R(0x9E) >= 0x24 || (R(0x9E) && (R(0x40) & 0x40)) ? 0x40 : 0; }   /* (a mere press leaves 1-8 in $9E) */
 static void roll_pad(int s)
 {
     if (!mm6_coop_enabled()) {
-        W(0x40, (R(0x40) & 0xB0) | (R(0x9E) ? 0x40 : 0)); W(0x42, R(0x42) & 0xB0); W(0x99, 0);
+        W(0x40, (R(0x40) & 0xB0) | roll_charge()); W(0x42, R(0x42) & 0xB0); W(0x99, 0);
         return;
     }
-    MM6_EACH_PLAYER if (mm6_coop_rides(mm6_coop_seat(), s)) mm6_coop_filter(0xB0, R(0x9E) ? 0x40 : 0, 0);
+    MM6_EACH_PLAYER if (mm6_coop_rides(mm6_coop_seat(), s)) mm6_coop_filter(0xB0, roll_charge(), 0);
 }
 static void ai_roll(Obj *o)
 {

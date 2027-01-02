@@ -34,6 +34,13 @@ half his strength gone the first is a loaded one, 4). He falls, talks, beams off
 - The talk is shortened to three lines of 26 letters. Proto Man and Bass have no talk.
 - A leap rule for a place this room does not have is left out.
 
+### Played as Bass: Mega Man, Rush and the Super Adapter
+
+As in Wily 1 (`STAGE_wily1.md`); `SF_RIVAL7`, `SG_RIVAL7`, `SS_RIVAL7`. Blue Mega Man beams in, Rush comes down instead of Treble (he does not roar), they merge, Super Mega Man fights.
+Bass's flight is Super Mega Man's jets; the arm is his own (`superarm`); landing is a step of his walk; the red beam is `rock_warp`.
+The sheets `buster_b`, `rock_warp` and `rush` are required files because of this (`mm6_rm7fc.inc`; they are in the same download as the rest).
+The stage now has 1731 sprite tiles; over 1792 the flip bits change their meaning (`many_tiles`), so there is little room for more.
+
 ## The turtle (TKame $4B8630, TKameFire $4B9BE4, TKameMini $4B9EA0): page 23
 28 bars, 4 by touch. Only the head can be hurt, and only while it is out; 60 frames safe after a hit, white by turns.
 | | there | here |

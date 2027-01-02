@@ -15,6 +15,7 @@
 #include "mm6_net.h"
 #include "mm6_scene10_int.h"
 #include "mm6_scene7.h"
+#include "mm6_ending7.h"
 #include "mm6_title7.h"
 #include "mm6_music10.h"
 #include "mm6_psel.h"
@@ -269,8 +270,8 @@ static void map_draw(int k, int c)
 
 /* ---- the host --------------------------------------------------------------------------------------- */
 static int ready(void) { return s_on && s_loaded; }
-int mm6_scene10_wanted(void) { return ready() || mm6_scene7_wanted(); }
-int mm6_scene10_active(void) { return S.phase == PH_RUN || S.phase == PH_FIN || T.on || mm6_title7_active() || mm6_scene7_active(); }   /* [T7] MM7's title and its castle are painted the same way */
+int mm6_scene10_wanted(void) { return ready() || mm6_scene7_wanted() || mm6_ending7_wanted(); }
+int mm6_scene10_active(void) { return S.phase == PH_RUN || S.phase == PH_FIN || T.on || mm6_title7_active() || mm6_scene7_active() || mm6_ending7_active(); }   /* [T7] MM7's title, its castle and its ending are painted the same way */
 static void overlay(void) { mm6_view_overlay_scene9(mm6_scene10_active()); }
 
 int mm6_scene10_begin(int scene, int arg)
@@ -312,7 +313,7 @@ static int scene_step(uint8_t held, uint8_t pressed)                 /* 1 = the 
 }
 int mm6_scene10_on_map(void)                                         /* 3B:BB4C: take MM6's castle map over */
 {
-    if (mm6_scene7_on_map()) return 1;                               /* [MM7] */
+    if (mm6_scene7_on_map() || mm6_ending7_on_map()) return 1;                               /* [MM7] */
     if (S.phase != PH_PENDING || cyc_mod_isolated()) return 0;
     S.version = SS_VERSION;
     for (int i = 0; i < 9; ++i) S.saved[i] = R(k_saved[i]);
@@ -336,7 +337,7 @@ int mm6_scene10_on_map(void)                                         /* 3B:BB4C:
 }
 int mm6_scene10_on_wait(void)                                        /* 3E:C5F6, from BB51: one frame */
 {
-    if (mm6_scene7_on_wait()) return 1;                              /* [MM7] */
+    if (mm6_scene7_on_wait() || mm6_ending7_on_wait()) return 1;                              /* [MM7] */
     if ((S.phase != PH_RUN && S.phase != PH_FIN) || cyc_mod_isolated()) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
@@ -369,6 +370,7 @@ int mm6_scene10_on_wait(void)                                        /* 3E:C5F6,
 }
 int mm6_scene10_on_select(void)                                      /* 3E:CDC0 after the ending: MM6's stage select (CD41), MM10's page */
 {
+    if (mm6_ending7_on_select()) return 1;                           /* [MM7] */
     if (S.phase != PH_SELECT || cyc_mod_isolated()) return 0;
     memset(&S, 0, sizeof S);
     W(0x51, 0);
@@ -385,6 +387,7 @@ int mm6_scene10_on_select(void)                                      /* 3E:CDC0 
 }
 int mm6_scene10_skip_ending(int now)
 {
+    if (mm6_ending7_skip(now)) return 1;                             /* [MM7] */
     if (S.phase != PH_RUN || S.scene != MM6_SCENE10_ENDING) return 0;
     if (now) S.phase = PH_FIN;
     return 1;
@@ -435,7 +438,7 @@ void mm6_scene10_title_end(void)
 int mm6_scene10_picture(void)
 {
     if (mm6_title7_active()) { mm6_title7_picture(); return 1; }     /* [T7] */
-    if (mm6_scene7_picture()) return 1;                              /* [MM7] */
+    if (mm6_scene7_picture() || mm6_ending7_picture()) return 1;                              /* [MM7] */
     if (T.on) {
         if (!s_title_loaded) mm6_s9_clear();
         else if (T.story) mm6_y10_draw(&T.y);
@@ -506,6 +509,7 @@ void mm6_scene10_enable(int on)
 {
     s_on = on;
     mm6_scene7_enable(on);
+    mm6_ending7_enable(on);
     memset(&T, 0, sizeof T);
     memset(&S, 0, sizeof S);
 }
@@ -513,6 +517,7 @@ void mm6_scene10_register(void)
 {
     mm6_title7_register();
     mm6_scene7_register();
+    mm6_ending7_register();
     nes_mod_register_savestate_hook("mm6.scene10", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.scene10", ss_valid);
     nes_mod_register_savestate_hook("mm6.title10", tt_get, tt_set);

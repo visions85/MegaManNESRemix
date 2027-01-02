@@ -47,7 +47,7 @@ Comes down in the middle, puts out its spikes, the bar fills. Then by turns: gon
 
 Capsule goes to its place, he to x 96; it blinks for 60 frames, bursts into 16 balls, white. Wily falls out and bows; victory2 (once). He stands and pleads while
 Mega Man charges (300 frames). The alarm (`alert.pc`: what is black goes red and back, 10 frames a step), the castle shakes, scrap; Mega Man looks to and fro; three
-girders fall on Wily, Mega Man jumps back. A last piece on Wily's head. Treble comes down, digs him out and beams away with him. Bass comes, says three things
+girders fall on Wily, Mega Man jumps back. A last piece on Wily's head. Treble comes down, digs him out and beams away with him. (Who plays Bass sees Rush do it, without the roar: user 2027-01-02.) Bass comes, says three things
 (A goes on faster), goes. The castle shakes again, scrap, explosions; 240 frames later Mega Man beams away.
 
 Words there: 「ロックマン、こんかいは おれたちの まけだ……」, 「しかし！！ オレは さらに つよくなってやる！！」, 「また、あおうぜ！ ロックマン！！ じゃあな！！」.
@@ -67,16 +67,37 @@ scene 1 alone, page 3 (`w4_glow7`): $4D910F starts it there again each time its 
 nobody starts it, so it stands at its first step; the walls of Slash Man's, Cloud Man's and Turbo Man's rooms have the same three colour numbers and flashed here until
 2027-01-01 (issue 137). Scene 10 takes it away. The rain (fb_D2D) falls only in Cloud Man's rematch.
 
-## The ending (not built)
+## The ending
 
-$4C1B40 ends with `fb_411 = 8`: $4DECEC sets it up, $4DF4AC runs it (six states), then the select page (`fb_411 = 4`).
+Built 2027-01-02 (F9 report 085810): `mm6_ending7.c/.h`. There $4C1B40 ends with `fb_411 = 8`: $4DECEC sets it up, $4DF4AC runs it (six states), then the select page
+(`fb_411 = 4`). Here `mm6_wily7.c` begins it when Wily 4 is won, in MM6's castle-map screen like the castle (`mm6_scene7.c`), through `mm6_scene10.c`'s functions.
 
-| frames | picture | |
-|---|---|---|
-| 0-539 | `ed_castle` (96 x 96, first two cells), middle, on black | explosions (`ed_bomb`, 16 x 16: 0,1,2,3,0, 4 frames each) at chance places on it, from 60 on, one each 30 frames and faster, 6 at the fastest; sound explosion, off at 480. From 180 on its second cell. At 480 song `ending` and colours `flash.pc` |
-| 540-1559 | flames of `ed_castle` (cells 2-5, 8 frames each); in front Mega Man on a rock (`ed_rockman`, 48 x 112, 8 cells, 9 frames each), `ed_ground` (96 x 112, 3 cells, 12 frames each) below; `flash.pc` moves its colours | fades out at 1500 |
-| 690 more | `ed_forte1` (256 x 224): Bass and Treble on a cliff, under stars; it comes in from x 128 by 0.75 px a frame; his eyes are shut, from 300 on open (`ed_forte2`); fades out at 660 | |
-| 8 x 180 | stars go by (TMoveStar), band `sel_start1`, BOSS CHARACTERS for 60 frames; then each of the eight in his pose with number and name (DWN.No-49 FREEZE MAN, 50 JUNK, 51 BURST, 52 CLOUD, 53 SPRING, 54 SLASH, 55 SHADE, 56 TURBO) | order and pictures: $4DFEDC |
-| 1820 px | `ed_staff` (256 x 1820) goes up half a px a frame over the stars, to PRESENTED BY ... | A or START there: fade, song off, select page |
+| part | frames | picture | |
+|---|---|---|---|
+| CASTLE | 0-539 | `ed_castle` (96 x 96 cells) at (80, 16) on black: cell 0, from 180 on cell 1 | explosions from 60 on (`ed_bomb`, 16 x 16: 0-3, 4 frames each) at (84 + 8 r, 36 + 6 r), r 0-9 by chance; the next after 30 - (t - 60) / 6 frames, 6 at the least; each restarts the sound `explosion`, until 480 |
+| | 480 | | song `ending`; colours $80 and up go through `flash.pc` to white, its five steps in 60 frames. The black behind the picture ($8D) too |
+| | 540-1559 | `ed_castle` cells 2-5 in turn (flames, 8 frames each), `ed_ground` (96 x 112, 3 cells, 12 each) at (80, 112), Mega Man on his rock (`ed_rockman`, 48 x 112, 8 cells, 9 each) at (104, 112) | from 600 on `flash.pc` backwards, 60 frames; fades out at 1500 |
+| BASS | 690 | `ed_forte1` (256 x 224): Bass and Treble on a cliff; in from x 128, 1 px a frame (it takes 0.75 off and rounds, every frame); from 300 on `ed_forte2`, his eyes open | fades out at 660 |
+| BOSSES | 4191 | stars (TMoveStar: 18 of `ed_star`, six each at 1, 2 and 3 px a frame, 64 lines above and 64 below), over them the band `sel_start1` at y 80: BOSS CHARACTERS at (68, 108) for 359 frames, then each of the eight 479: 60 nothing, his pose, 120 later DWN.NO-49 at (24, 104) and his name at (160, 104), a letter every 8 frames | its clock counts to 180 eight times, and stands 299 frames each time it gets there (and at 0). Order, cells and ticks: $4DFEDC, `k_boss` |
+| ROLL | 3700 | at 30 `ed_staff` (256 x 1820) takes the band's place, from 60 on 1 px up every other frame, under the stars | |
+| LAST | | PRESENTED BY ... stands until A or START: song off, out, the select page 50 frames later | |
 
-The song is `bgm/ending`, not among those of `mm6_music7.h` yet. No other text than the names; the strings at $4DF13C (a staff list) are never drawn.
+Brightness goes in 16 steps, and the colours a row of the NES's down every 4 of them; the same here. No other text than the names; the strings at $4DF13C (a staff list) are never
+drawn, nor are `ed_2ch` and `ed_shootingstar`.
+
+**As the endings of MM9 and MM10 here:** the clear is saved before it begins, and once more on the select page; A held 3 seconds skips it (`mm6_skip.c`); MM7's select page comes after
+it; none in WILY'S MEGALOPOLIS (`mm6_megal_clear` comes first). It plays at every clear, for every character, and the one on the rock is always Mega Man, as in MM9's.
+
+**The staff are not to be changed or left out**: `ed_staff` is drawn as it is, in every language. The bosses' names go through `mm6_tr` (Japanese has its own); BOSS CHARACTERS is
+English in the Japanese game too.
+
+Different here: where the explosions and the stars are is made up (a hash, so that the picture follows from the state); a star comes in at the right edge instead of 16 px before it. Wide
+picture: stars, band, white and the cliff with its stars go on at the sides (`mm6_ending7_wide`), the castle and the staff have black there. Rockman 7 FC's flash to white is kept: one,
+five steps up in 60 frames, 60 white, five steps down. The remix has no option against flashing to obey (`recomp-ui` has a filter, `recomp_flash_guard.h`, which nothing here uses; it would work
+on the finished picture, this one too).
+
+State: "mm6.ending7", none while it is off. QA: `MM6_ENDING7=castle|flames|bass|bosses|roll|last` starts there, `MM6_ENDING7_SKIP=N` N frames on, `MM6_ENDING7_TRACE=1`; with
+`MM6_WILY7_CLEAR=30 --mm2-stage wily7-4` it begins 30 frames after the stage.
+
+`flash.pc` has 64 rows, so `RM7_CYCROWS` went from 20 to 64. `fade.pc` (56 rows) was cut by it too: the pictures of MM7's opening (`mm6_title7.c`) go dark and come back step by step now,
+as their table says; before, most of their colours stayed until the picture changed.

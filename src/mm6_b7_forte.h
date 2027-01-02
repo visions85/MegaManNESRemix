@@ -6,7 +6,7 @@
  *   after the fourth leap he charges, which shows in his colours, and shoots when he is down after the sixth (4B23BC): 5 px a frame, 4 */
 enum { WF_WAIT, WF_FALL, WF_FORM, WF_TALK, WF_TALK2, WF_BAR, WF_STAND, WF_AIR, WF_DOWN, WF_DOWNAIR, WF_WORN, WF_TALK3, WF_UNFORM, WF_RISE, WF_GONE };
 enum { WFS_SMALL = 1, WFS_BIG, WFS_BOOM };
-enum { WF_FOOT7 = 12, WF_X7 = 216, WF_SAFE7 = 60 };
+enum { WF_FOOT7 = 12, WF_X7 = 216, WF_SAFE7 = 60, WF_RIVAL7 = 15, WFS_RIVAL7 = 7 };   /* (_RIVAL7: how many pictures of Bass's and of his shots come before Mega Man's, E7_PICS) */
 #define WF(i) ram7()[i]
 static void wf_go7(Obj *o, int phase) { o->phase = phase; o->timer = 0; if (en_trace()) fprintf(stderr, "[wily1] Bass: phase %d, leap %d\n", phase, WF(W1_FN7)); }
 static int w1_air7(Obj *o)                               /* a fight begins when all have stood for a few frames (Guts Man's door is over the floor): the lock would hold them in the air */
@@ -52,14 +52,14 @@ static void wf_side7(Obj *o)
     if (way & 2) o->x += way & 1 ? 358 : -358;
     for (int y = -14; y <= 12; y += 13) if (solid7(o, way & 1 ? 9 : -10, y)) { WF(W1_FWAY7) = (uint8_t)(way ^ 1); return; }
 }
-/* the colours of his row while he charges (459BF8): the black, the white, the hair */
+/* the colours of his row while he charges (459BF8): the black, the white, the hair. Mega Man's (rockman.bmp, rows 3-7): the black, the blue, the light blue; his face has MM6's row */
 static void wf_colours7(int t)
 {
     static const uint8_t k[7][3] = {{0x0F, 0x30, 0x27}, {0x0F, 0x30, 0x27}, {0x16, 0x30, 0x27}, {0x26, 0x30, 0x27}, {0x28, 0x30, 0x27}, {0x27, 0x0F, 0x30}, {0x30, 0x27, 0x0F}};
-    static const uint8_t last[3] = {0, 5, 6};
+    static const uint8_t last[3] = {0, 5, 6}, rival[7][3] = {{0x0F, 0x11, 0x2C}, {0x0F, 0x11, 0x2C}, {0x05, 0x11, 0x2C}, {0x15, 0x11, 0x2C}, {0x25, 0x11, 0x2C}, {0x11, 0x2C, 0x0F}, {0x2C, 0x0F, 0x11}};
     const int r = t < 30 ? 0 : t < 38 ? (t - 30) % 4 / 2 * 2 : t < 46 ? (t - 38) % 4 / 2 * 3 : t < 90 ? (t - 46) % 4 / 2 * 4 : last[(t - 90) % 6 / 2];
     const uint8_t face[3] = {k[r][0], 0x37, 0x13};
-    put_colours(0x0379, k[r]); put_colours(0x037D, face);
+    put_colours(0x0379, (rival7() ? rival : k)[r]); put_colours(0x037D, rival7() ? rival[0] : face);   /* (his: for the bar) */
 }
 static void wf_uncharge7(void) { if (WF(W1_FCHARGE7) >= 90) mm6_music7_sfx_stop(SE7_chargeloop); WF(W1_FCHARGE7) = 0; wf_colours7(0); }
 static void wf_shot7(Obj *o, int big)
@@ -83,6 +83,7 @@ static int wf_big_shot7(void)                            /* a charged shot of th
 static void wf_leap7(Obj *o, int v, int sideways) { o->vy = -v * 64; WF(W1_FWAY7) = (uint8_t)((WF(W1_FWAY7) & 1) | (sideways ? 2 : 0)); wf_go7(o, WF_AIR); }
 static int wf_v7(Obj *o) { return rnd(o) & 1 ? 24 : 20; }
 static int wf_cell7(int base) { return WF(W1_FSHOOT7) ? base + 3 : base; }   /* 3 stands, 4 leaps, 5 has landed; + 3 shooting */
+static void wf_hold7(Obj *o, int cell) { rival_hold7(o, cell, WF_RIVAL7); }
 static void wf_end7(Obj *o)                              /* beaten (4B25B0) */
 {
     for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) if (en_slot_kind(i) == T_W1_FSHOT7) { W(O_TYPE + i, 0); W(O_CLASS + i, 0); }
@@ -108,6 +109,7 @@ static void ai_w1_forte7(Obj *o)
     if (b4w_moved_now(o)) { harmless(o); return; }
     const int fights = o->phase == WF_STAND || o->phase == WF_AIR;
     int cell = 3, next = t + 1;
+    if (rival7() && !m[W1_FCHARGE7]) wf_colours7(0);      /* (the room has Bass's) */
     o->hidden = 0; o->flash = 0;
     if (!fights) { harmless(o); b2w_lock_input(1); }
     if (m[W1_FSHOOT7]) --m[W1_FSHOOT7];
@@ -132,7 +134,7 @@ static void ai_w1_forte7(Obj *o)
     case WF_FORM: cell = t < 3 ? 1 : t < 6 ? 2 : 3; if (t >= 36) { wf_go7(o, WF_TALK); return; } break;
     case WF_TALK: if (w1_say7(1)) { wf_go7(o, WF_TALK2); return; } break;
     case WF_TALK2: if (w1_say7(2)) { m[W1_TEXT7] = 0; wf_go7(o, WF_BAR); return; } break;
-    case WF_BAR: if (cs_fill7(o)) { m[W1_FN7] = 6; wf_go7(o, WF_STAND); return; } en_hold(o, 3); return;   /* (it counts o->timer) */
+    case WF_BAR: if (cs_fill7(o)) { m[W1_FN7] = 6; wf_go7(o, WF_STAND); return; } wf_hold7(o, 3); return;   /* (it counts o->timer) */
 
     case WF_STAND:
         if (m[W1_FN7] == 6) {                            /* the round's end: his charged shot, then a new round, to Mega Man */
@@ -169,12 +171,13 @@ static void ai_w1_forte7(Obj *o)
         o->hidden = 1;
         if (t < 10) break;
         W(0x0642, 0); b2w_lock_input(0); W(0xDC, 0x01); m[W1_OUT7] = 1; o->fate = 2;
+        if (rival7()) { put_colours(0x0379, col7(T_W1_FORTE7, 2)); put_colours(0x037D, col7(T_W1_FORTE7, 3)); }
         return;
     }
     o->timer = next;
     if (o->phase >= WF_DOWN && o->phase <= WF_WORN && next % 8 == 0) { child_as(o, T_W1_FSHOT7, px(o->x) - 16 + (rnd(o) & 15), px(o->y) - 19 + (R(0xE3) & 15), 0, WFS_BOOM); SFX7(explosion, 0x27); }
-    en_hold(o, cell);
-    if (fights && R(0x0640)) { const int f = (WF_SAFE7 - R(0x0640)) % 9 / 3; o->flash = 0; if (f == 1) en_hold(o, 14); else if (f == 2) o->hidden = 1; }
+    wf_hold7(o, cell);
+    if (fights && R(0x0640)) { const int f = (WF_SAFE7 - R(0x0640)) % 9 / 3; o->flash = 0; if (f == 1) wf_hold7(o, 14); else if (f == 2) o->hidden = 1; }
 }
 /* TForteBuster 4B27B4, TForteShot 4B28D8 */
 static void ai_w1_fshot7(Obj *o)
@@ -184,7 +187,7 @@ static void ai_w1_fshot7(Obj *o)
     if (!master_alive(T_W1_FORTE7)) { o->fate = 2; o->hidden = 1; return; }
     const int big = o->phase == WFS_BIG;
     shot_box(o, big ? 4 : 2, big ? 32 : 15, big ? 22 : 6);
-    en_hold(o, !big ? 6 : t < 12 ? t / 2 : 3 + (t - 12) / 2 % 3);
+    rival_hold7(o, !big ? 6 : t < 12 ? t / 2 : 3 + (t - 12) / 2 % 3, WFS_RIVAL7);
     o->x += (big ? 5 : 4) * 256 * w; o->timer = t >= 17 ? 12 : t + 1;
     if (en_offscreen(o)) o->fate = 2;
 }

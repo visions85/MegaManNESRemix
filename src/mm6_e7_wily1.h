@@ -25,7 +25,12 @@
     {T_W1_KAI7, "kaiten", 32, 32, 0, 18, 16, 12, 0, 4}, {T_W1_KAIA7, "kaiten_a", 32, 32, 0, 18, 16, 12, 0, 4},
     {T_W1_FORTE7, "wily1forte", 48, 48, 0, 3, 24, 35, 1, 12}, {T_W1_FORTE7, "wily1forte", 48, 48, 5, 3, 24, 35, 1, 12}, {T_W1_FORTE7, "wily1forte", 48, 48, 10, 3, 24, 35, 1, 12},
     {T_W1_FORTE7, "wily1forte", 48, 48, 45, 5, 24, 35, 1, 12}, {T_W1_FORTE7, "damage", 32, 32, 0, 1, 16, 19, 0, 4},
+    /* [RIVAL] the same fifteen of Mega Man (WF_RIVAL7 on) */
+    {T_W1_FORTE7, "rockman", 32, 32, 0, 3, 16, 19, 1, BLUE7 | 6}, {T_W1_FORTE7, "rockman", 32, 32, 13, 1, 16, 19, 1, BLUE7 | 6}, {T_W1_FORTE7, "rockman", 32, 32, 19, 1, 16, 19, 1, BLUE7 | 6}, {T_W1_FORTE7, "rockman", 32, 32, 18, 1, 16, 19, 1, BLUE7 | 6},
+    {T_W1_FORTE7, "rockman", 32, 32, 25, 1, 16, 19, 1, BLUE7 | 6}, {T_W1_FORTE7, "rockman", 32, 32, 31, 1, 16, 19, 1, BLUE7 | 6}, {T_W1_FORTE7, "rockman", 32, 32, 30, 1, 16, 19, 1, BLUE7 | 6},
+    {T_W1_FORTE7, "rival_worn", 32, 32, 0, 5, 16, 19, 1, BLUE7 | 6}, {T_W1_FORTE7, "damage", 32, 32, 0, 1, 16, 19, 0, BLUE7 | 2},
     {T_W1_FSHOT7, "forte_buster", 32, 32, 0, 6, 16, 16, 1, 8}, {T_W1_FSHOT7, "forte_buster", 32, 32, 10, 1, 16, 16, 1, 8},
+    {T_W1_FSHOT7, "buster", 32, 32, 0, 6, 16, 16, 1, BLUE7 | 6}, {T_W1_FSHOT7, "buster", 32, 32, 10, 1, 16, 16, 1, BLUE7 | 6},
     {T_W1_GUTS7, "gutsman", 64, 80, 0, 24, 40, 40, 1, 14}, {T_W1_GUTS7, "gutsman", 64, 80, 26, 2, 40, 40, 1, 14}, {T_W1_GUTS7, "damage", 32, 32, 0, 1, 8, 16, 0, 2},
     {T_W1_ROCK7, "gutsman_rock", 48, 48, 0, 1, 24, 24, 0, 8}, {T_W1_ROCK7, "gutsman_rock", 16, 16, 3, 2, 8, 8, 0, 8}, {T_W1_ROCK7, "gutsman_rock", 16, 16, 8, 2, 8, 8, 0, 8},
     {T_W1_ROCK7, "gutsman_rock", 16, 16, 13, 2, 8, 8, 0, 8},
@@ -39,7 +44,7 @@
     {T_W1_KAI7, BIG7 | FAR7}, {T_W1_KAIA7, BIG7 | FAR7}, {T_W1_FORTE7, BIG7}, {T_W1_FSHOT7, BIG7}, {T_W1_GUTS7, BIG7 | LATE7 | TWICE7}, {T_W1_ROCK7, BIG7 | LATE7 | TWICE7},
 #endif
 #ifdef E7_AS
-    {T_W1_FORTE7, 0x0B, 0x0F}, {T_W1_FSHOT7, 0x30, 0x37}, {T_W1_GUTS7, 0x33, 0x37},   /* (a few dots) */
+    {T_W1_FORTE7, 0x0B, 0x0F}, {T_W1_FORTE7, 0x12, 0x11}, {T_W1_FSHOT7, 0x30, 0x37}, {T_W1_GUTS7, 0x33, 0x37},   /* (a few dots) */
 #endif
 #ifdef E7_SPAWN                                          /* (these only bring the pictures into their rooms: w1_rails7 makes the lifts) */
     {"kaiten", M7(0x21100u), 5, 16, 12, NULL, 9}, {"kaiten", M7(0x21000u), 0, 16, 12, NULL, 9},

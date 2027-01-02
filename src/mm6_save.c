@@ -85,6 +85,7 @@
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_wget.h"
+#include "mm6_hud.h"
 #include "mm6_sellook.h"
 #include "mm6_end9.h"
 #include "mm6_end10.h"
@@ -255,6 +256,7 @@ void mm6_save_settings_load(void)
         if (sscanf(line, "weapon-sort %d", &v) == 1) { if (s_room_sort < 0) mm6_weapons_menu_view(v < 0 ? 0 : v); }
         else if (sscanf(line, "language %d", &v) == 1) mm6_lang_restore(v < 0 ? 0 : v, -1);
         else if (sscanf(line, "localization %d", &v) == 1) mm6_lang_restore(-1, v == 1);
+        else if (sscanf(line, "meters-original %d", &v) == 1) mm6_hud_remix(v != 1);
         else if (sscanf(line, "weapon-get %d", &v) == 1) mm6_wget_choice(v < 0 ? 0 : v);
         else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 15);
         else if (sscanf(line, "cheat-%*s %d", &v) == 1) { for (int i = 0; i < MM6_CHEATS; ++i) if (!strncmp(line, k_cheat[i], strlen(k_cheat[i]))) s_cheat[i] = v != 0; }
@@ -276,6 +278,7 @@ void mm6_save_settings_store(void)
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
     if (mm6_lang_setting(-1)) fprintf(f, "language %d\n", mm6_lang_setting(-1));
     if (mm6_lang_rockman_setting(-1)) fputs("localization 1\n", f);
+    if (!mm6_hud_remix(-1)) fputs("meters-original 1\n", f);
     if (mm6_wget_choice(-1)) fprintf(f, "weapon-get %d\n", mm6_wget_choice(-1));
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
     for (int i = 0; i < MM6_CHEATS; ++i) if (s_cheat[i]) fprintf(f, "%s 1\n", k_cheat[i]);

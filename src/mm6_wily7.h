@@ -1,7 +1,7 @@
 /* [MM7] The flow around Mega Man 7's castle (crossover 197-200 = Rockman 7 FC's wily1-wily4), mm6_wily7.c; MM10's is the pattern (mm6_wily10.h).
  *
  * The MM7 select page's centre opens when its eight Robot Masters are beaten. The stages follow each other, energy full at each; after
- * Wily 4 the select page with the centre marked cleared, and choosing it again starts at Wily 1. Continue and the centre resume the
+ * Wily 4 the ending (mm6_ending7.h) and the select page with the centre marked cleared, and choosing it again starts at Wily 1. Continue and the centre resume the
  * stage reached (save version 33). A stage is won when its boss calls mm6_wily7_boss_down: the fanfare, and he beams away.
  *
  * QA: MM6_WILY7_OPEN=1 opens the centre; MM6_WILY7_CLEAR=N clears a stage N frames after it loads; MM6_WILY7_TRACE=1. */

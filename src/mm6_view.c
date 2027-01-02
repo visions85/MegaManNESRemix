@@ -11,6 +11,7 @@
 #include "mm6_turn.h"
 #include "mm6_wpose.h"
 #include "mm6_scene7.h"
+#include "mm6_ending7.h"
 #include "mm6_wpose7.h"
 #include "mm6_char.h"
 #include "cyc_ring.h"
@@ -63,6 +64,7 @@ static int s_meters_first;           /* this pass draws the meters before the ob
 static int s_kept,s_kept_shown;     /* (for the audit: the console shows an older frame's sprites) */
 static uint32_t s_bg[256*240];
 int mm6x_ice10_paint(uint32_t *out,int width,int origin,int left,const uint32_t *bg);   /* mm6_crossover9.c: [MM10] Wily 2's ice box in its blue */
+int mm6x_storm10_paint(uint32_t *out,int width,int origin,int left,uint8_t *opaque);   /* mm6_e10_commando.h: [MM10] Commando Man's sandstorm: over the stage, under the sprites */
 static int s_iced;                                             /* ... is in this picture */
 static uint8_t s_opaque[864*240],s_claimed[864*240],s_allowed[64][240];
 static uint32_t s_panel[2][256*240];
@@ -307,7 +309,7 @@ static int s_away;                                             /* no player in t
 static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) {
     const int owner=slot==-2?256:slot<0?255:s_frame.owners[slot];
     if(slot>=0 && mm6_proto_shot_hides(owner,1))return;                   /* (MM9's is drawn) */
-    int edge=owner==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* [WIDE] the meters: at the picture's edges */
+    int edge=owner==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* the meters: where METER POSITION has them */
     int adapter=owner==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
     int top=o[0]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
@@ -358,6 +360,7 @@ static void panel_scene(uint32_t *out,int seat){
         out[at]=mm6_world_color(left+x,value?s_frame.palettes[seat][sy/8][cell]*4+value:0);s_opaque[at]=(uint8_t)(value!=0);
     }
     s_iced=mm6x_ice10_paint(out,256,0,left,NULL);
+    if(!s_frame.native_scene)mm6x_storm10_paint(out,256,s_frame.camera-left,left,s_opaque);
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,256,origin,&s_frame.body,s_behind);
     /* sprites the mod put in beside MM6's objects (Mega Man on the jet ski, issue 74), in the console's order: see render_view */
@@ -408,6 +411,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
 static int view_scene(void){return mm6_scene1_active() || mm6_scene2_active() || mm6_scene3_active() || mm6_scene4_active() || mm6_scene5_active() || mm6_title2_active() || mm6_ending2_active();}
 static void sides(uint32_t *out,int W,int origin,const uint32_t *native,int painted){
     static uint32_t plain[256*240];int kind=MM6_SIDES_PAGE;
+    if(painted>0 && mm6_ending7_wide(out,W,origin))return;                  /* [MM7] its ending draws any width itself */
     if(painted>0 && mm6_scene9_plain(plain))kind=MM6_SIDES_SCENE;
     else if(painted)for(int y=0;y<240;y++)memcpy(plain+y*256,out+y*W+origin,256*sizeof *out);
     else{if(!cyc_render_background(plain)){if(!native)return;memcpy(plain,native,sizeof plain);}if(view_scene())kind=MM6_SIDES_SCENE;}
@@ -471,11 +475,17 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     mm6_skip_draw(out,W,H,origin);
     return 1;
 }
-/* [WIDE] No player on the screen (he is gone, or not back yet): the console's own picture, with its meters taken out of it and
- * put at the edges, where they are in play. Only when the whole life meter (7 pieces) is there; 0: the picture stays as it is. */
+/* The console's own picture, with its meters taken out of it and put where METER POSITION has them (mm6_hud_edge). [WIDE] with no
+ * player on the screen (he is gone, or not back yet), only when the whole life meter (7 pieces) is there. In 4:3 whenever nothing
+ * else is drawn here, maybe without the owners: there a meter is pieces one after the other, from y $48 up. 0: the picture stays. */
 static int native_meters(uint32_t *out,int W,int H,int origin,const uint32_t *native){
-    if(!s_wide || !native || W<=256 || W>864 || H!=240)return 0;
+    if(!native || (W>256?!s_wide:W<256 || !mm6_hud_remix(-1)) || W>864 || H!=240)return 0;
     const uint8_t *oam=cyc_render_oam();uint8_t meter[64]={0},counts[240]={0};int life=0;
+    if(W==256)for(int slot=0;slot<64;slot++){
+        const uint8_t *o=oam+slot*4;int n=0;
+        if(o[0]==0x48)while(n<7 && slot+n<64 && s_frame.owners[slot+n]==255 && o[n*4]==0x48-8*n && o[n*4+3]==o[3] && mm6_hud_edge(o+n*4,W)>=0)n++;
+        if(n>1){for(int k=0;k<n;k++)meter[slot+k]=1;life=7;}
+    }else
     for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]==255 && mm6_hud_edge(oam+slot*4,W)>=0){meter[slot]=1;life+=oam[slot*4+3]==0x18;}
     if(life!=7 || !cyc_render_background(s_bg))return 0;
     const uint8_t *opaque=cyc_frame_bg_opaque();
@@ -489,7 +499,7 @@ static int native_meters(uint32_t *out,int W,int H,int origin,const uint32_t *na
             int at=y*W+origin+x;out[at]=s_bg[y*256+x];s_claimed[at]=0;
         }
     }
-    mm6_sides_paint(out,W,origin,s_bg,MM6_SIDES_PAGE,1,NULL);s_whole=1;
+    if(W>256){mm6_sides_paint(out,W,origin,s_bg,MM6_SIDES_PAGE,1,NULL);s_whole=1;}
     for(int slot=0;slot<64;slot++)if(!meter[slot])sprite(out,W,origin,slot,oam);   /* (only where a meter was) */
     memset(s_claimed,0,(size_t)W*H);
     for(int slot=0;slot<64;slot++)if(meter[slot])sprite(out,W,origin,slot,oam);
@@ -584,12 +594,13 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     /* no player: a stage all the same, before he comes in and after he is gone (its sprites are the console's then), or a screen */
     const int away=!held() && (cyc_mod_peek(0x3a0)!=4 || (cyc_mod_peek(0x3b7)&2) || mm6_wget_hidden());
     Mm6TallView tall;const int high=mm6_tall_view(&tall) && W>=256 && W<=864 && H==240,turning=!high && W>=256 && W<=864 && H==240 && mm6_world_turning();   /* [MM7] a room higher than the picture: its background is always drawn here */
-    s_away=away && !mm6_coop_enabled() && mm6_world_here() && (high || items() || mm6_zero_plat_objects());
+    s_away=away && !mm6_coop_enabled() && mm6_world_here() && (high || items() || mm6_zero_plat_objects() || mm6x_storm10_paint(NULL,0,0,0,NULL));
     if(away && !s_away && (!s_wide || W<=256 || mm6_coop_enabled() || !mm6_world_here()))return native_meters(out,W,H,native_x0,native);
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
     int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_bass_objects() && !mm6_proto_shots() && !mm6_zero_plat_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !extras() && !screws() && !s_wide && !high && !turning && !(s_overlay&2048)) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_proto_shots() && !mm6_zero_plat_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !extras() && !screws() && !s_wide && !high && !turning && !(s_overlay&(2048|4096))))return native_meters(out,W,H,native_x0,native);
+    if(W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2,dx,dy;
     /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
@@ -609,6 +620,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         s_whole=1;
     }
     s_iced=mm6x_ice10_paint(out,W,origin,-1,NULL);
+    if(!demo)mm6x_storm10_paint(out,W,origin,-1,s_opaque);
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0};memset(s_allowed,0,sizeof s_allowed);
     int first=64;const int his=replace && s_frame.body.who==MM6_BODY_TURN?s_frame.body.form:0,last=replace && s_frame.body.who==MM6_BODY_TURN && !his;   /* whose sprites he is drawn for; behind all others */
     int middle=origin;const uint64_t ready=W>256 && cyc_mod_peek(0x3a0)==3?ready_word(oam,W,&middle):0;
@@ -666,7 +678,7 @@ void mm6_view_power(void) {
     s_capture_policy=s_enabled || s_coop || s_no_flicker || s_wide;cyc_render_capture_background(s_capture_policy!=0);
 }
 /* [EN] the Endless overlay draws its teleporter behind the sprites: it needs the background alone too */
-static void capture(int active){int want=active || (s_overlay&(8|256|2048));if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
+static void capture(int active){int want=active || (s_overlay&(8|256|2048|4096|8192));if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
 static void refresh(void) {
     int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);s_chr_ready&=active;
     static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","tiles","animation","animation-update","complete","complete-full","hud"};
@@ -694,7 +706,7 @@ int mm6_view_player_drawn(void){                               /* he is in the s
 void mm6_view_overlay_tall(int on){if(!!(s_overlay&256)!=!!on)overlay(256,on);}   /* mm6_tall.c */
 void mm6_view_overlay_words(int on){if(!!(s_overlay&512)!=!!on)overlay(512,on);}   /* mm6_words.c */
 void mm6_view_overlay_title(int on){if(!!(s_overlay&1024)!=!!on)overlay(1024,on);}   /* mm6_title.c: the version in the corner */
-void mm6_view_overlay_ice(void){const int on=mm6x_ice10_paint(NULL,0,0,0,NULL);if(!!(s_overlay&2048)!=on)overlay(2048,on);}   /* mm6_host.c, each frame */
+void mm6_view_overlay_ice(void){if(!!(s_overlay&8192)!=mm6_hud_remix(-1))overlay(8192,mm6_hud_remix(-1));const int on=mm6x_ice10_paint(NULL,0,0,0,NULL);if(!!(s_overlay&2048)!=on)overlay(2048,on);const int storm=mm6x_storm10_paint(NULL,0,0,0,NULL);if(!!(s_overlay&4096)!=storm)overlay(4096,storm);}   /* mm6_host.c, each frame */
 void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}

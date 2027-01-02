@@ -1581,6 +1581,7 @@ static int build_stage(int s)
                 int gy = r->at[p].y, ry = y - 1, first10 = -1;
                 if (ry < 0) { ry = 0; if (above) { --gy; ry = ROOM_ROWS - 1; } }
                 if (ry >= ROOM_ROWS) ry = ROOM_ROWS - 1;
+                if (s == 4 && p == 11 && y == 0) ry = 5;   /* Jewel Man's mini-boss room: one row of rocks, not one and a half (F9 reports 152729, 152749) */
                 uint32_t room = grid[(unsigned)gy * stride + r->at[p].x];
                 if (room >= nroom) return nofit(s, __LINE__);
                 uint32_t b = be16(s0 + rooms + room * (16 * ROOM_ROWS * 2) + (uint32_t)(ry * 16 + x) * 2);

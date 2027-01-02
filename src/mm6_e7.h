@@ -60,8 +60,10 @@
  * A kind's frames, one run of cells after another: the cell's point at the object's place (ox, oy; an enemy's: the middle of its box), and
  * whether it is turned round (the sheets look right, MM6's objects left). `rows` says which NES palettes a picture has, 2: MM6's own
  * (black, white, skin), 4 and 8 the room's two (k_col7); with all three (14) the first is only for what the others have not;
- * 1: these lie on the pictures of the entry before (as many, as large), the two are one run. */
-static const struct { uint16_t type; const char *sheet; uint8_t w, h, first, n, ox, oy, turn, rows; } k_pic7[] = {
+ * 1: these lie on the pictures of the entry before (as many, as large), the two are one run; BLUE7, RED7: instead of the kind's own row the rival's
+ * (k_rival7), and they have no say in EXTRA COLOURS: what the row shows is right. */
+enum { BLUE7 = 16, RED7 = 32 };
+static const struct { uint16_t type; const char *sheet; uint8_t w, h; uint16_t first; uint8_t n, ox, oy, turn, rows; } k_pic7[] = {
     {T_BTANK7, "btank", 48, 48, 0, 6, 24, 22, 1, 12},
     {T_CBOMB7, "cbomb", 32, 32, 0, 24, 16, 16, 0, 2}, {T_CBOMB7, "bomb", 64, 64, 0, 16, 32, 32, 0, 2},
     {T_DCANON7, "dcanon", 32, 32, 0, 4, 16, 9, 0, 12}, {T_DCANON7, "generalea", 8, 8, 0, 1, 4, 4, 0, 2},
@@ -125,9 +127,13 @@ static const struct { uint16_t type; uint8_t px; } k_keep7[] = {
 #include "mm6_e7_all.h"
 #undef E7_KEEP
     {0, 0}};
+/* [RIVAL] Mega Man and Super Mega Man, who fight Bass (rival7, mm6_e7_castle.h): their suit; the face is in MM6's own row */
+static const uint8_t k_rival7[2][3] = {{0x0F, 0x11, 0x2C}, {0x0F, 0x16, 0x30}};
+static int s_rival7;                                     /* 1 + the one whose pictures are being made */
 static const uint8_t *col7(int type, int row)            /* row 1-3 */
 {
     static const uint8_t own[3] = {0x0F, 0x30, 0x37};
+    if (s_rival7 && row > 1) return k_rival7[s_rival7 - 1];
     for (unsigned i = 0; row > 1 && i < sizeof k_col7 / sizeof k_col7[0]; ++i) if (k_col7[i].type == type) return k_col7[i].c[row - 2];
     return own;
 }
@@ -211,7 +217,8 @@ static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int 
         static uint8_t also[128 * 128];                  /* its value in the other palette too, + 1 */
         for (int i = 0; i < w * h; ++i) {
             int c = px[i] == 255 ? -1 : (px[i] & 15) >= 13 ? 0x0F : (px[i] & 0x3F) == 0x20 ? 0x30 : px[i] & 0x3F;
-            for (unsigned k = 0; c >= 0 && k < sizeof k_as7 / sizeof k_as7[0]; ++k) if (k_as7[k].type == type && k_as7[k].from == (px[i] == 0x3D ? 0x3D : c)) { if (k_as7[k].to != k_as7[k].from && !(c == 0x28 && k_as7[k].to == 0x27)) as[i] = (uint8_t)(c + 1); c = k_as7[k].to == 0xFF ? -1 : k_as7[k].to; break; }   /* ($3D, a light grey: black, but where it is named; $28 as $27 is the same gold, not another colour: own7_) */
+            for (unsigned k = 0; c >= 0 && k < sizeof k_as7 / sizeof k_as7[0]; ++k) if (k_as7[k].type == type && k_as7[k].from == (px[i] == 0x3D ? 0x3D : c) && !(s_rival7 && (memchr(ca, c, 3) || (cb && memchr(cb, c, 3))))) {   /* ([RIVAL] only what he has no colour for) */
+                if (k_as7[k].to != k_as7[k].from && !(c == 0x28 && k_as7[k].to == 0x27)) as[i] = (uint8_t)(c + 1); c = k_as7[k].to == 0xFF ? -1 : k_as7[k].to; break; }   /* ($3D, a light grey: black, but where it is named; $28 as $27 is the same gold, not another colour: own7_) */
             int va = 0, vb = 0;
             for (int k = 0; c >= 0 && k < 3; ++k) { if (ca[k] == c) va = k + 1; if (cb && cb[k] == c) vb = k + 1; }
             if ((how7(type) & ONLY7) && (!va || c == 0x30)) { c = -1; va = 0; }
@@ -279,7 +286,7 @@ static int frame7(int s, int type, const uint8_t *px, int w, int h, int ox, int 
                 if (j == MAXID) return 0;
                 if (j == *nid) ids[(*nid)++] = (uint16_t)id;
             }
-            s_sg[s_ns] = 1u << row | (more ? true_tile(own) << 4 : 0);   /* (its colours: col7 of that row) */
+            s_sg[s_ns] = s_rival7 ? 0 : 1u << row | (more ? true_tile(own) << 4 : 0);   /* (its colours: col7 of that row) */
             Mm2Spr *o = &s_spr[s_ns++];
             o->x = (int8_t)(X - ox); o->y = (int8_t)(Y - oy - 1);   /* (sprites are shown a line under their y) */
             o->chr = (uint8_t)j; o->attr = (uint8_t)(row | num_attr((unsigned)j)); fr->n++;
@@ -318,7 +325,10 @@ static int e7_make_(int s, int t, uint16_t ids[MAXID], int *nid)
                     if (v != 255) px[y * w + (k_pic7[i].turn ? w - 1 - x : x)] = v;
                 }
             }
-            if (!frame7(s, type, px, w, h, k_pic7[i].turn ? w - k_pic7[i].ox : k_pic7[i].ox, k_pic7[i].oy, k_pic7[i].rows, ids, nid)) return 0;
+            s_rival7 = k_pic7[i].rows & RED7 ? 2 : k_pic7[i].rows & BLUE7 ? 1 : 0;
+            const int ok = frame7(s, type, px, w, h, k_pic7[i].turn ? w - k_pic7[i].ox : k_pic7[i].ox, k_pic7[i].oy, k_pic7[i].rows, ids, nid);
+            s_rival7 = 0;
+            if (!ok) return 0;
         }
     }
     for (int i = 0; twice && i < n; ++i) {
