@@ -334,8 +334,8 @@ static void panel_scene(uint32_t *out,int seat){
         int at=y*256+x,value=0,sy=cyc_render_line_scroll_y(y)%240,cell=(phase+x)/8,bit=7-((phase+x)&7);
         if(s_frame.native_scene){out[at]=s_bg[at];s_opaque[at]=opaque[at];continue;}
         if(s_frame.present[seat][sy/8][cell] && (cyc_render_line_mask(y)&8)){
-            int a=cyc_render_line_bg_table(y)+s_frame.tiles[seat][sy/8][cell]*16+(sy&7);
-            value=((cyc_render_chr((uint16_t)a)>>bit)&1)|(((cyc_render_chr((uint16_t)(a+8))>>bit)&1)<<1);
+            const int tile=s_frame.tiles[seat][sy/8][cell];
+            value=((mm6_world_byte(left+x,y,tile,sy&7)>>bit)&1)|(((mm6_world_byte(left+x,y,tile,8+(sy&7))>>bit)&1)<<1);
         }
         out[at]=mm6_world_color(left+x,value?s_frame.palettes[seat][sy/8][cell]*4+value:0);s_opaque[at]=(uint8_t)(value!=0);
     }

@@ -16,6 +16,8 @@ to it. Everything the remix added was written for one player; since 2026-12-23 i
 - A short SELECT beams a player out (let go within half a second; until 2027-01-01: hold it); SELECT again beside the other one brings him back. Held
   for half a second it opens the retry window (`mm6_retry.c`, PAUSE_MENU.md); the first SELECT ever in co-op shows a tip that says so, for 5 seconds. On one screen a guest who walks off alone leaves the
   picture (the camera is the leader's).
+- Split view: each half reads its tiles for the stage's column it shows (`mm6_world_byte`), not the console's as they are now: Mega Man 7's stages load theirs as the
+  camera moves, so the half further from it showed wrong ones in every release from 0.99 to 0.99.19 (found 2027-01-02). Checked with the players apart, either one ahead
 - Rides with one seat (jet ski, some capsules): the leader has it, the other beams out until it is over.
 - Off in co-op: PLAYER SELECT (co-op has its own PLAYER 1 option), the wide menu and the shop's gear, the no-helmet and other looks. In split
   view the pause menu lists MM6's own weapons only; the crossover weapons change with L/R.

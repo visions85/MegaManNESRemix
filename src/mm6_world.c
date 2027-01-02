@@ -229,6 +229,8 @@ static int tile_byte(int wx,int y,int tile,int i){
     const uint8_t *own=s_gemini==10 && tile>=128 && wx<8*256 && R(0x57)>=8?mm6x_gemini_tile(tile):s_mm5>=0?mm6x5_tile(s_mm5,wx>>8,(wx>>8)-R(0x57),tile):s_mm7<0 || over7(wx,cyc_render_line_scroll_y(y)%240,NULL)?NULL:mm6x7_tile(s_mm7,wx,tile);
     return own?own[i]:cyc_render_chr((uint16_t)(cyc_render_line_bg_table(y)+tile*16+i));
 }
+/* the same for the two players' halves (mm6_view.c): each may see columns the console's camera does not, and some stages load their tiles as it moves */
+uint8_t mm6_world_byte(int wx,int y,int tile,int i){return wx<0?cyc_render_chr((uint16_t)(cyc_render_line_bg_table(y)+tile*16+i)):(uint8_t)tile_byte(wx,y,tile,i);}
 /* 1: the cell shows nothing but the stage at wx or the page beside it (other = wx +- 256), so the stage's data may take its
  * place; 0: something drawn over the stage */
 static int late(int y,int nx,int wx,int other){
