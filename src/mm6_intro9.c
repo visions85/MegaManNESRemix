@@ -186,15 +186,32 @@ static unsigned boss_color(int c)                            /* as 5-5-5-0; 0 wi
     uint32_t p = f && n >= 20 ? 20 + be16(f + 4) * 8u + 2u * (unsigned)c : 0;
     return p && p + 2 <= n ? be16(f + p) : 0;
 }
+/* Colour c of a set goes to place c of the sprite palettes' 16. Places 4, 8 and 12 show nothing on the console: a colour of a figure that is there
+ * (Strike Man's orange, Chill Man's and Splash Woman's light blue) takes the first place that is free. out: colours left out of the sprites
+ * (their places are free), kept: places another picture needs */
+static void places(unsigned set, unsigned out, unsigned kept, uint8_t at[16])
+{
+    uint32_t n;
+    const uint8_t *f = mm6_en9x_part(1, set, &n);
+    unsigned has = 0;
+    for (int i = 0; i < 16; ++i) at[i] = (uint8_t)i;
+    for (uint32_t i = 20, end = f && n >= 20 ? 20 + be16(f + 4) * 8u : 0; i < end && i < n; ++i) has |= 1u << (f[i] & 15) | 1u << (f[i] >> 4);
+    has &= ~(out | 1u);
+    for (int c = 4; c < 16; c += 4)
+        for (int j = 1; j < 16 && (has >> c & 1); ++j)
+            if ((j & 3) && !((has | kept) >> j & 1)) { at[c] = (uint8_t)j; has = (has | 1u << j) & ~(1u << c); }
+}
 static void palettes(void)
 {
-    uint8_t bg[16];
+    uint8_t bg[16], at[16];
+    places(k_boss[slot()][0], 0, 0xCC, at);                  /* (kept: the flash he comes in, set 0) */
     mm6_intro9_bg_colors(bg);
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c) {
             W(PAL_BUF + 4 * r + c, bg[4 * r + c]);
             W(PAL_BUF + 16 + 4 * r + c, c ? mm6_select_mm9_color(boss_color(4 * r + c)) : 0x0F);
         }
+    for (int c = 4; c < 16; c += 4) if (at[c] != c) W(PAL_BUF + 16 + at[c], mm6_select_mm9_color(boss_color(c)));
 }
 static void oam_out(uint8_t (*oam)[4], int n, int t)
 {
@@ -204,7 +221,7 @@ static void oam_out(uint8_t (*oam)[4], int n, int t)
     mm6_view_screen(sent, oam, n);
 }
 #define NO_SET 0xFFFFFFFFu
-static void sprites(unsigned set, int frame, int x0, int y0, int flip, unsigned skip, int first, int t)      /* set NO_SET: none; skip: colours left out, a bit each; first: tile */
+static void sprites(unsigned set, int frame, int x0, int y0, int flip, unsigned skip, const uint8_t at[16], int first, int t)      /* set NO_SET: none; skip: colours left out, a bit each; at: their places; first: tile */
 {
     uint8_t oam[MM6_SCREEN_PIECES][4];
     int n = 0, free_tile = first;
@@ -222,7 +239,9 @@ static void sprites(unsigned set, int frame, int x0, int y0, int flip, unsigned 
                 for (int y = 0; y < 8; ++y)
                     for (int x = 0; x < 8; ++x) {
                         int c = f[src + (unsigned)(y * 4 + x / 2)] >> (x & 1 ? 4 : 0) & 15;
-                        if (c >> 2 != r || !(c & 3) || (skip >> c & 1)) continue;
+                        if (skip >> c & 1) continue;
+                        c = at[c];
+                        if (c >> 2 != r || !(c & 3)) continue;
                         any = 1;
                         b[y] |= (uint8_t)((c & 1) << (7 - x)); b[y + 8] |= (uint8_t)((c >> 1 & 1) << (7 - x));
                     }
@@ -238,9 +257,11 @@ static void sprites(unsigned set, int frame, int x0, int y0, int flip, unsigned 
 static void boss(int t)
 {
     const int k = slot(), time = t - T_BOSS, flash = time < FLASH;
-    if (time < 0) { sprites(NO_SET, 0, 0, 0, 0, 0, 0, t); return; }
+    if (time < 0) { sprites(NO_SET, 0, 0, 0, 0, 0, NULL, 0, t); return; }
     const unsigned set = flash ? 0 : k_boss[k][0];
-    sprites(set, mm6_shop_motion_frame(set, flash ? 0xD : k_boss[k][1], flash ? time : time - FLASH), 128, 128 + TOP + (!flash && k == 5 ? -12 : 0), 0, 0, 0, t);
+    uint8_t at[16];
+    places(set, 0, 0xCC, at);
+    sprites(set, mm6_shop_motion_frame(set, flash ? 0xD : k_boss[k][1], flash ? time : time - FLASH), 128, 128 + TOP + (!flash && k == 5 ? -12 : 0), 0, 0, at, 0, t);
 }
 
 /* ---- [MM10] ---------------------------------------------------------------------------------------- */
@@ -267,7 +288,10 @@ static void frame10(int k, int t)
         W(PAL_BUF + 16 + i, i & 3 ? v : 0x0F);
         if (v == 0x0F) black |= 1u << i;
     }
-    sprites(on ? set : NO_SET, frame, x, y, flip, black, t & 1 ? 128 : 0, t);     /* (the tiles are there at once, the sprites a frame later: two places in turn) */
+    uint8_t at[16];
+    places(set, black, 0, at);
+    for (int c = 4; c < 16 && on; c += 4) if (at[c] != c) W(PAL_BUF + 16 + at[c], mm6_select_mm9_color(be16(f + p + 2 * c)));
+    sprites(on ? set : NO_SET, frame, x, y, flip, black, at, t & 1 ? 128 : 0, t);     /* (the tiles are there at once, the sprites a frame later: two places in turn) */
     if (dirty || set != s_was) W(PAL_DIRTY, 1);
     s_was = set;
 }
