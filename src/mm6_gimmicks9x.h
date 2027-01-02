@@ -286,6 +286,32 @@ int mm6_en9x_cam_held(void)
     return s == 9 && R(O_XPAGE) == 20 && R(0x57) == 20 && !R(0x56) && !R(O_YPAGE) && R(O_Y) >= 72;
 }
 
+/* A placed item of mark 2 has weight in MM9 and MM10: it stands on its floor (item_floor), and when that goes (Sheep Man's blocks) it falls,
+ * + $40 a frame up to $700, to the next one (F9 report bd2b51: a W-tank stayed in the air). */
+static void items_fall(int k, int s)
+{
+    if (!s_st[s].ok || R(0x58) || !en_player_placed()) return;
+    for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) {
+        const int t = R(O_TYPE + i), x = px(en_get_x(i));
+        if ((t != 0x1D && (t < 0x37 || t > 0x4A)) || R(0x3FC + i) >= 0x80 || R(O_YPAGE + i)) continue;
+        int j = 0;
+        while (j < s_st[s].def.nobj && !(s_st[s].obj[j].type >= T_ITEM && s_st[s].obj[j].type < T_ITEM + 16 && mm6_en9x_item(s_st[s].obj[j].type) == t &&
+                                         s_st[s].obj[j].screen == x >> 8 && s_st[s].obj[j].x == (x & 255))) ++j;
+        if (j == s_st[s].def.nobj || s_st[s].par2[j] != 2) continue;
+        const int n = s_st[s].obj[j].type - T_ITEM, h = n == 0 || n == 2 ? 4 : n == 3 ? 6 : 8, y = px(en_get_y(i));
+        int v = R(O_VY + i) << 8 | R(O_VYSUB + i);
+        if (y < s_st[s].obj[j].y - 1) continue;          /* (not there yet) */
+        if (y + h >= 240) { W(O_TYPE + i, 0); continue; }
+        const int f = en_tile(k, x, y + h);
+        if (f && f != 4 && f != 8) {                     /* (4 a ladder, 8 water) */
+            if (v) { W(O_Y + i, ((y + h) & ~15) - h); W(O_YSUB + i, 0); W(O_VY + i, 0); W(O_VYSUB + i, 0); }
+            continue;
+        }
+        v = v + 0x40 > 0x700 ? 0x700 : v + 0x40;
+        const int32_t ny = en_get_y(i) + v;
+        W(O_Y + i, px(ny)); W(O_YSUB + i, ny); W(O_VY + i, v >> 8); W(O_VYSUB + i, v);
+    }
+}
 void mm6_en9x_tick(int k)
 {
     const int s = mm6x_x9_stage(k);
@@ -311,6 +337,7 @@ void mm6_en9x_tick(int k)
     if (s == 10) { float_area(s); shutters_down(k); if (s_st[s].ok) twin_draw(s); }
     if (s == 11 && s_st[s].ok) wily_draw(s);
     if (s >= MM6X_X9_MM10 && s < MM6X_X9_MM7) { fort_tick(k); e10_tick(k, s - MM6X_X9_MM10); }
+    if (s >= 0 && s < MM6X_X9_MM7 && !mm6_coop_leading()) items_fall(k, s);
     if (s >= MM6X_X9_MM7) e7_tick(k, s);
     if (!warps(s) || !s_st[s].ok) return;
     uint8_t *m = sram();
