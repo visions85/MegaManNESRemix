@@ -155,15 +155,17 @@ static int in_reach(int t)
 }
 /* What a hornet goes after ($800BD4D4-$800BD558): what it is after already, as long as that is there; the nearest enemy no other hornet is after; an
  * enemy that one is after, when there is no other (three hornets for a single enemy: two of them flew on past it, F9 report 20270101-173206-b02427);
- * only without any enemy an item. */
+ * only without any enemy an item. MM9 marks what a hornet has no business with (bit 4 of +$0C, which only this search asks for, $800BDDCC: shots,
+ * loose parts, the elephant's ball). The other games have no such mark: mm6_enemies_proof has the list, and those come last, after the items (Cossack
+ * 3's crawlers drew every hornet, F9 report 20270101-213456-68eb9e). */
 static int prey(const Shot *o)
 {
     if (wpn_foe()) return in_reach(0) ? -1 : 0;
-    if (o->aux >= 8 && o->aux <= 0x15 && in_reach(o->aux)) return o->aux;
-    int best = 0, rank = 3; long bd = 0;
+    if (o->aux >= 8 && o->aux <= 0x15 && in_reach(o->aux) && !mm6_enemies_proof(o->aux)) return o->aux;
+    int best = 0, rank = 4; long bd = 0;
     for (int t = 0x15; t >= 8; --t) {
         if (!in_reach(t)) continue;
-        const int item = !wpn_hittable(t), taken = chased(o->slot, t), r = item ? 2 : taken;
+        const int item = !wpn_hittable(t), taken = chased(o->slot, t), r = item ? 2 : mm6_enemies_proof(t) ? 3 : taken;
         if (item && taken) continue;
         int x, y; at(t, &x, &y);
         const long dx = x - wpx(o->x), dy = y - wpx(o->y), d = dx * dx + dy * dy;

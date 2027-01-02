@@ -3034,7 +3034,7 @@ User: "i'd like to extend the R side of each boss room like this. lets go boss b
 - **Done, approved and in the table:** the Robot Masters of MM1 to MM7, MM9 and MM10, with Enker, Punk, Ballade and Fake Man, 74 in all. MM6's second boss rooms (Yamato, Tomahawk, Knight, Centaur) have the same as their first.
 - **MM10's eight, Enker, Punk, Ballade and Fake Man went in 2027-01-01** ("Your picks"): Blade A, Pump A, Chill A, Commando B, Sheep B, Strike A, Nitro A, Solar A, Enker B, Punk A, Ballade A, Fake Man A. Lines: `~/play910/sides/mm10/*.inc`, made by `mm10/make.py`; cards `/mnt/nvme/sides/cards/mm10-*.png` (`cards10.py`); build `new28.exe`.
   Checked with the table built in: all twelve the same as the approved pictures at 16:9 and 32:9, the 28 rooms of earlier games in `b27` unchanged; every picture of the way in (`wayf.py`) and of seven seconds of each fight, no flashes; Enker's drop (`drop63.py`); colours against the real stages (`ref7.py`).
-- **The castles' boss rooms:** see the next section; 23 with a wall at the right still wait for a design.
+- **The castles' boss rooms:** see "The castles' boss rooms in a wide picture" and, for the 23 with a wall at the right, "Scenery behind the castles' walls".
   Rooms whose stage goes on to the right, and bosses pulled to one side, stay as they are. MM8 gets the same when its stages come.
 - Not tried with the scenery: Windows, Android, online play, two players and the split picture, 21:9.
 - For the release notes: the MM6 fault below was in every release up to v0.99.14.
@@ -3105,7 +3105,7 @@ User: "Let's look into widening castle boss rooms where needed, as with the robo
 - Left alone: Gamma's shoulders and Tako Trash's back have no more art; the Square Machine's middle still comes out from behind the wall at the left; a boss at the far right is under his energy bar.
 - Checked: 28 castle rooms and all 49 Robot Master rooms against the builds before (only the meant rooms differ), 4:3 the same in 28 of 28, every picture of the seven bosses at the edge, the way into Gamma's room, a Windows compile. Not tried: two players, 21:9 and 32:9 for the bosses past the edge.
 - Tools in `~/play910/sides`: `castle.py BUILD TAG NAME..` (`FROM=`, `UNTIL=`, `EVERY=`), `film.py` (as `try.py`, but only into new folders), `filmr.py` (RIGHT held), `castles/edge.py` and `move.py` (does the part beside jump, does it move with the rest), `castles/pick.py` (a sheet). `castles/names.txt` has the rooms.
-- **Left: 23 castle boss rooms with a wall** at the right, for which the user wants two or three versions each.
+- The 23 castle boss rooms with a wall at the right came later the same day: see "Scenery behind the castles' walls".
 
 ## Nine F9 reports from Strike Man's stage (2027-01-01, branch `crossover/f9-strike`)
 One player, 426 x 240, v0.99.14; each fault seen in the player's own recording first. User: "Strike Man reports".
@@ -3240,3 +3240,31 @@ All times below are the reports' (`20270101-…`).
   The changed files compile for Windows. Not tried: Windows, macOS and Android running; the phone's own keyboard in the new field.
 - The `ui` picture of the TCP server is shifted in a window wider than 4:3, in this box at least; the window itself is right (`import -window root`).
 - Merged into main 2027-01-01 (user: "Merge and push"), nothing else had come in since 0.99.17. Not released.
+
+## Two F9 reports from Cossack 3: the Hornet Chaser and the restart (2027-01-01, branch `crossover/f9-hornets`)
+Both by one player, most likely with v0.99.16.
+- **Hornet Chaser** (`20270101-213456-68eb9e`, "doesn't chase enemies or objects"). The recording shows him standing still with nothing in the picture, so it was looked for in the stage: on pages 2 to 5 nearly every hornet went for
+  the small spiked crawlers (MM4 `$78`), which nothing hurts, and burst on them; since 0.99.17 (an item only without any enemy) they also kept hornets from fetching. MM9 leaves out of the search what a hornet has no business with:
+  bit 4 of +$0C, read only there in the whole program (`$800BDDCC`), set on shots, loose parts, the elephant's ball and pieces of bosses. The other games have no such mark, so `mm6_enemies_proof` (`mm6_enemies.c`; MM9, MM10 and MM7:
+  `mm6_en9x_proof`) lists what turns shots away and has no open pose at all. `prey` takes those last, after the items.
+  - The record of a kind (hp $7F, no buster damage) does not tell: Pharaoh Man's sand creature has its spawner's record and opens all the same, the skater has no buster damage and is hurt by other weapons, MM9's and MM7's Gabyoalls
+    turn the buster away and die of other weapons. A first version went by the record and made hornets burst on the sand creature too early. A new enemy that never opens has to be put in the list by hand.
+  - Checked against 0.99.17 (`hsweep.py`, `hbad.py`, `hpos.py` in `~/play910/f9`): Cossack 3 pages 2-5, hornet frames after a crawler with a better target in reach 179 before, 0 now. Page 14's item fetched from every place as before, but not
+    from the left edge looking out. The Cockroach Twins: 12 of 12, the same. 31 pages of other stages: 27 the same (some had nothing for a hornet);
+    Dive 3 and 6 (the smasher), Hard 5 (Wanaan) and Fire 4 (a flame pillar: MM1's kinds that no weapon hurts) differ: the hornets pass over those for an item or an enemy they can hurt. The cartridge is the same: save states still load.
+  - Not tried: the elephant's ball, MM7's coffins, presses and glove blocks, the needle presses, MM5's crystals, thrown things, online play, a real window, Windows, Mac, Android. Pieces of bosses are not in the list.
+- **Restart after a death in the boss's corridor** (`20270101-213608-7a3249`, "sent to the start of the scrolling section"). True, and MM4's own rule: Cossack 3 has one checkpoint, screen 8 (`$C88B` for stage `$0A`: `08 FF`), and MM4 itself restarts
+  there too, with his screen set to $0F and $10. None of Cossack 1 to 3 or Wily 1 and 2 of MM4 has one at the boss; MM5's Wily 1 and 2, the Dark Men and MM9's Wily 1 do. Not changed: MM4's rule stays (user, 2027-01-01).
+- Merged into main 2027-01-01 (user: "Merge and push") after the GitHub username; the merged build against that main: stock_regress 168/168 and crossover_regress 258/258 the same. Not released.
+
+## Scenery behind the castles' walls (2027-01-01, branch `crossover/boss-walls`)
+In main since 2027-01-01 (user: "Merge and push"), not released yet.
+User: "Let's complete the boss rooms in widescreen"; then, of three versions for each of the 23 rooms, "your picks for all rooms". Each has something of its own stage behind the wall, lines at the end of `src/mm6_beyond.inc`:
+MM1 Yellow Devil the grass outside, CWU-01P the pipe; MM2 Boobeam Trap the blue hall, Alien the stars (they move with the room's own, `s_floor`); MM3's Doc Robots the city at night (Needle), the blue columns outside (Gemini), the green machines (Spark), the dark pipes with lava (Shadow), Kamegoro Maker Wily's gate, Yellow Devil II the dark hall with windows, the holograms more of their machines; MM4 Cockroach Twins the roof in the clouds;
+MM5's Dark Men 1 to 4 the castle in the evening, the hall with the big columns, the castle at night, the purple wall; MM6 Mr. X 1 the city and the moon, Mr. X 2 the windows to space, Wily 1 the hills; MM7 Wily 1 the blue hall with windows, Wily 2 the storm; MM9 Wily 1 the evening sky; MM10 Wily 1 the rain.
+
+- **New in `mm6_world.c`:** a line with c1 -2 works in the other games' stages too: that page has the tiles its stage starts with. The Yellow Devil's own are loaded over the grass. He and the Cockroach Twins also change one row of colours: lines with c0 -1.
+- **A save state made in a room by a checkpoint can have other tiles than the room has when he walks in** (MM6's Mr. X 1 and Wily 1: the designs looked right in such states and were garbled through the door). MM6's three rooms have both kinds of lines now (tiles and colours of their first page), so Wily 1's hills are a stronger purple and its ground orange, as in the stage, and not as on the card the user chose from. Always film the way in.
+- Checked: the 23 rooms from the table the same as the chosen pictures at 16:9 and 32:9 (before MM6's lines; these three were looked at again), every way in, 240 pictures in a row of 16 fights without a flash (`walled/flash.py`), 22 other boss rooms the same as in v0.99.17 (`walled/others.py`), `mm6_world.c` compiles for Windows.
+  Not tried: two players, online, 21:9, the whole fight to its end, Windows, macOS and Android running.
+- Tools in `~/play910/sides/walled`: `st.py` and `cst17.py` (states), `make.py` (all 69 versions), `put.py ROOM=LETTER..` (into the table), `chk.py` (table against the chosen pictures), `way.py` and `way6.py` (the ways in; `strip.py` lays them out), `sheet.py` (the cards, `/mnt/nvme/sides/walled/cards`).
