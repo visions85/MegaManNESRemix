@@ -103,8 +103,9 @@ static void ai_pitcher10(Obj *o)
 /* Lockers (01021D00-3; class $80302EE0: init $800E08B0, set $3F). A cell of the locker wall; MM6's clock opens it: every 256 frames, 64 later
  * for each number. Motion 2 (frames 1, 2, 3, 4; 5 ticks): the door flies open and a robot looks out, 16 px left of it; 64 frames
  * later it shoots at Mega Man ($280), 45 more and it closes (motion 3: 3, 2, 1). Only while it is open it hurts and can be shot
- * (one shot): then the cell stays an empty locker (the map's, mm6_crossover9.c). The shut door is the map's wall.
- * aux: its placement. phase 0x80: the bullet (frame 6). */
+ * (one shot): then the cell stays an empty locker (the map's, mm6_crossover9.c). The shut door is the map's wall. It comes shut and
+ * waits for its turn ($800E0D58: when the count is its own), not in the middle of it (F9 report d8c548).
+ * aux: its placement. phase 1: shut so far, 2: it has opened, 0x80: the bullet (frame 6). */
 static void ai_locker10(Obj *o)
 {
     int x, y; en_player_pos(&x, &y);
@@ -113,8 +114,7 @@ static void ai_locker10(Obj *o)
             const int dx = x - px(o->x), dy = y - px(o->y), d = (int)isqrt((uint32_t)(dx * dx + dy * dy)) + 1;
             o->vx = dx * 0x280 / d; o->vy = dy * 0x280 / d; o->phase = 0x81; o->hp = 1;
         }
-        box(o, 1, 2, 6, 6);
-        if (en_take_hits(o)) { o->fate = 5; return; }
+        shot_box(o, 2, 6, 6);                             /* (MM10's common bullet, $802E9500: weapons pass through it; F9 reports 60cea4, 89b3fd) */
         en_hold(o, 6); o->x += o->vx; o->y += o->vy;
         if (en_offscreen(o)) o->fate = 2;
         return;
@@ -129,6 +129,7 @@ static void ai_locker10(Obj *o)
     if (cell < 0) { o->fate = 2; return; }               /* (shot open before) */
     const int t = (R(0xF3) - 64 * param(o, o->aux)) & 255;
     o->right = 0; o->hidden = t >= 140;
+    if (o->phase == 1) { if (t) { harmless(o); o->hidden = 1; en_hold(o, 0); return; } o->phase = 2; }
     if (t >= 10 && t < 130) {
         box(o, 1, 2, 14, 14);
         if (en_take_hits(o) == 2) { mm6_crossover_switch(o->stage, cell); return; }

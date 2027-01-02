@@ -1947,6 +1947,13 @@ int mm6_enemies_side(int type, int page)
     return local != s_st[stage].boss && page_now() == R(0x57) && s_room >= 0 && (kind_of(stage, local)->game == 9 || room_of(stage, page) == s_room) && side_kind(kind_of(stage, local));
 }
 
+/* an object that makes no others: it may come in at the sides while few slots are free (mm6_wide.c) */
+int mm6_enemies_alone(int type)
+{
+    const int stage = stage_now(), local = type >= 0 && type < 256 ? s_local_of_type[type] : -1;
+    return stage >= 0 && local >= 0 && local < s_st[stage].nkinds && kind_of(stage, local)->game == 9 && mm6_en9x_alone(kind_of(stage, local)->type);
+}
+
 /* [MM9] The kinds the Black Hole Bomb drags in: every enemy of the Robot Masters' stages, in the castles too, but not what cannot
  * be hurt, and not these: beams, flames, blocks and generators; mid-bosses and their pieces. (A castle's own kinds are its bosses.) */
 static int drag_kind(const Mm2Kind *kd)

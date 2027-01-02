@@ -302,8 +302,7 @@ static void ride_wave(Obj *o)
     if (o->timer >= 12 && o->phase == RW_FLY) o->timer = 0;
     o->up = o->vy > 0; o->x += o->vx; o->y += o->vy;     /* (drawn for the one that goes up; $800D8C7C turns the other) */
     if (o->phase == RW_FADE) { o->cls = 0; o->hidden = o->timer & 1; if (o->timer >= 30) o->fate = 2; return; }
-    box(o, 1, 3, 9, 10);
-    if (en_take_hits(o)) { o->fate = 0; o->hp = 1; o->flash = 0; o->phase = RW_FADE; o->timer = 0; return; }
+    shot_box(o, 3, 9, 10);                                /* ($802F9828: weapons pass through it; F9 report ab2cd5) */
     if (en_offscreen(o)) o->fate = 2;
     else if (px(o->y) > 8 && wall(o, px(o->x) + (o->vx > 0 ? 8 : -8), px(o->y))) { o->phase = RW_FADE; o->timer = 0; }
 }
@@ -436,8 +435,7 @@ static int head_parts(const Obj *o)                      /* free parts it can ta
 static void head_missile(Obj *o)
 {
     if (o->phase == HD_SHOT) {
-        box(o, 1, 2, 6, 6);
-        if (en_take_hits(o)) { o->fate = 5; return; }
+        shot_box(o, 2, 6, 6);                             /* (MM10's common bullet) */
         en_hold(o, 28);
         o->x += o->right ? 0x380 : -0x380;
         if (en_offscreen(o)) o->fate = 2;

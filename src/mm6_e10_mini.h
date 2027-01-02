@@ -101,7 +101,9 @@ static void mini_tick(int k, int st)
         if (k_gate10[i].st != st || (p != a && p != b)) continue;
         if (k_gate10[i].vert) {
             const int c = 16 * at + 32, near = p == a && y >= 0xB8 && abs(x - c) <= 40;
-            if (p == a) mini_gate(k, a, b, 1, at, near, near && y > 0xD8);   /* (falling: the rest at once, a closed cell below would crush him) */
+            int on = 0;                                  /* MM10's opens once and lets him through ($8008C5B0): a jump over it does not shut it again (F9 report faa60e) */
+            if (p == a) mm6_crossover_cell_at(k, a * 256 + 16 * at + 8, 0xE8, M9_SW_SHUT, &on);
+            if (p == a) mini_gate(k, a, b, 1, at, near || on, near && y > 0xD8);   /* (falling: the rest at once, a closed cell below would crush him) */
             else if (y >= 0x38 && y < 0xE0) mini_gate(k, a, b, 1, at, 0, 0);
         } else {
             const int near = (p == a ? x >= 0xD0 : x < 0x20) && abs(y - 16 * at - 40) <= 56;   /* (not from the floor above) */
@@ -377,8 +379,7 @@ static void fbird_part(Obj *o)
     }
     if (o->phase >= BM_INIT) {                            /* an ember; vx, vy are set */
         if (o->phase == BM_INIT) { o->phase = BM_FLY; o->hp = 0; o->timer = 0; }
-        box(o, 1, 3, 8, 8);
-        if (en_take_hits(o)) { o->fate = 5; return; }
+        shot_box(o, 3, 8, 8);                             /* ($803009D8: weapons pass through it) */
         en_hold(o, 16 + R(0xF3) / 4 % 3);
         if (o->phase == BM_BURN) { if (!--o->timer) o->fate = 2; return; }
         o->x += o->vx; o->y += o->vy;

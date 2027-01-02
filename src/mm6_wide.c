@@ -38,7 +38,7 @@ void mm6_wide_sides(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_wor
 void mm6_wide_margins(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_world_margins(width,l,r);}
 /* An enemy that took itself away (not killed): from here the original director brings it back, as it does in the 256 px. */
 void mm6_wide_left(int id){if(id>=0 && id<128 && S.seen[id]==1)S.seen[id]=2;}
-static int room_for_side(void){int n=0;for(int slot=8;slot<=21;slot++)n+=!R(0x3A0+slot);return n>=5;}   /* (their shots need slots too) */
+static int room_for_side(int kind){int n=0;for(int slot=8;slot<=21;slot++)n+=!R(0x3A0+slot);return n>=(mm6_enemies_alone(kind)?2:5);}   /* (their shots need slots too, if they have any) */
 static int spawn(uint16_t address){
     (void)address;int independent=mm6_coop_independent(),camera,left,lo,hi,width=independent?256:mm6_net_simulation_width(cyc_video_width());
     if(mm6_tall_on())return 0;                                /* ([MM7] mm6_tall.c brings them, by their heights too) */
@@ -52,7 +52,7 @@ static int spawn(uint16_t address){
         int bit=mm6_controls_prg(0x3E,0xDFB1+(id&7));if(R(0x650+(id>>3))&bit)continue;
         int exists=0;for(int slot=8;slot<=21;slot++)if(R(0x3FC+slot)==id)exists=1;
         if(exists){S.seen[id]=1;continue;}
-        if(S.seen[id] || (a.x>=camera+4 && a.x<camera+256) || (other>0 && !room_for_side()))continue;
+        if(S.seen[id] || (a.x>=camera+4 && a.x<camera+256) || (other>0 && !room_for_side(a.kind)))continue;
         if(!cyc_mod_isolate_begin()){S.failed++;break;}
         CycModRegs r;cyc_mod_regs(&r);r.y=0x3A;int ok=cyc_mod_call(0xCBC0,&r);
         r.y=(uint8_t)id;if(ok)ok=cyc_mod_call(0x81A7,&r);

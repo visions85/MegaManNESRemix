@@ -148,8 +148,7 @@ enum { PG_INIT, PG_FLY, PG_SHOOT, PG_BULLET = 0x80 };
 static void ai_prop10(Obj *o)
 {
     if (o->phase == PG_BULLET) {
-        box(o, 1, 2, 6, 6);
-        if (en_take_hits(o)) { o->fate = 5; return; }
+        shot_box(o, 2, 6, 6);                             /* (MM10's common bullet: weapons pass through it) */
         en_hold(o, 4);
         o->x += o->right ? 0x300 : -0x300;
         if (en_offscreen(o)) o->fate = 2;
@@ -184,8 +183,9 @@ static void ai_prop10(Obj *o)
  * (angles $D8 / $AA of 256), then $300 ($E0 / $A0), +$40 a frame down; after the fourth, at step 4, it waits 30
  * frames and walks on. Walking: frame 3. The pellet is the common one (set 0 frame 26, our frame 6). Shots bounce off its
  * shell ($802E8EC0's mask $FFFFFE9F), but for weapons 5, 6 (Chill Spike) and 8 (Commando Bomb's blast); it springs all the same.
- * phase SG_*; timer: wait / the step's ticks; aux: step | throws << 3 | side << 6; vx speed; vy the placement's x. */
-enum { SG_INIT, SG_WAIT, SG_WALK, SG_SPRING, SG_PELLET = 0x80 };
+ * Its picture is never mirrored: the head leans to the side the pellet comes from (F9 report e9ac3c).
+ * phase SG_*, | SG_RIGHT: it goes right; timer: wait / the step's ticks; aux: step | throws << 3 | side << 6; vx speed; vy the placement's x. */
+enum { SG_INIT, SG_WAIT, SG_WALK, SG_SPRING, SG_RIGHT = 0x40, SG_PELLET = 0x80 };
 static const uint8_t k_spring_f[8] = {4, 5, 4, 3, 0, 2, 0, 1}, k_spring_t[8] = {3, 5, 3, 7, 3, 5, 3, 7};
 /* the weapon in hand gets through the shell: MM10's two, and by the same rule the other games' ice (Ice Slasher, Freeze Cracker,
  * Blizzard Attack) and explosives (Crash Bomber, Drill Bomb, Dive Missile, Napalm Bomb, Hyper Bomb, Black Hole Bomb, Danger Wrap) */
@@ -195,7 +195,7 @@ static int shell10(int unused)
     (void)unused;
     return k == 60 || k == 61 || k == 45 || k == 71 || (!k && R(0x0699) == 3) || k == 8 || k == 25 || k == 29 || k == 39 || k == 46 || k == 53 || k == 69;
 }
-static void ai_spring10(Obj *o)
+static void spring10(Obj *o)
 {
     if (o->phase >= SG_PELLET) {
         if (o->phase < SG_PELLET + 4) {
@@ -203,8 +203,7 @@ static void ai_spring10(Obj *o)
             const int a = ang[o->phase & 3] << 8, sp = (o->phase & 2) ? 0x300 : 0x400;
             o->vx = sp * sin256(a + 0x4000) / 256; o->vy = sp * sin256(a) / 256; o->phase = SG_PELLET + 4;
         }
-        box(o, 1, 2, 6, 6);
-        if (en_take_hits(o)) { o->fate = 5; return; }
+        shot_box(o, 2, 6, 6);                             /* (weapons pass through it) */
         en_hold(o, 6);
         o->x += o->vx; o->y += o->vy;
         if (abs(o->vy) < 0x700) o->vy += 0x40;
@@ -246,6 +245,14 @@ static void ai_spring10(Obj *o)
         if (wall(o, fx, feet(o) - 8)) o->x = (int32_t)(o->right ? (fx & ~15) - 9 : (fx & ~15) + 16 + 8) * 256;
         o->right = !o->right; o->phase = SG_WAIT; o->timer = 15; o->vx = 0;
     }
+}
+static void ai_spring10(Obj *o)
+{
+    if (o->phase >= SG_PELLET) { spring10(o); return; }
+    o->right = (o->phase & SG_RIGHT) != 0; o->phase &= ~SG_RIGHT;
+    spring10(o);
+    if (o->right) o->phase |= SG_RIGHT;
+    o->right = 0;
 }
 
 /* Jumping spider (JUMP-SPIDER 01020400 on the ceiling, 01020401 on the floor; class $802F1238, set $C). On the ceiling
@@ -411,15 +418,25 @@ static void ai_seesaw10(Obj *o)
  * $80, until 60 px up as well; 10 / 5 frames there; a ceiling 29 px over it ends the rise. It falls ($800A9D58) from $100, + $40 up
  * to $500, or at $180. Falling it has a second attack box, 24 x 24, 14 px under the body (5 / 3 damage, $802F4620 / $802F4680): it hits him
  * on the head and rises again at full speed: once MM6 has hurt him ($30: its box for this reaches 6 px less far), or while he blinks.
- * The spike: 8 x 8, 23 px up, 5 damage.
+ * The spike: 8 x 8, 23 px up, 5 damage. It is an object only while he is near: seven balls in view, each with its own, took all 14
+ * slots, and what came after them was missing until he had passed (F9 reports 478434, a8e5b9, 41d848).
  * phase WV_*; vy; aux the floor's y; timer the frames up there, and the animation's; hp counts them. A spike: aux its ball. */
 enum { WV_INIT, WV_REST, WV_RISE, WV_SLOW, WV_TOP, WV_FALL, WV_SPIKE = 0x80 };
+static int wave_near10(int b, int d)                     /* he (two players: one of them) is within d px across of the ball in slot b */
+{
+    const int bx = px(en_get_x(b));
+    int x, y; en_player_pos(&x, &y);
+    if (abs(x - bx) < d) return 1;
+    if (mm6_coop_ready()) for (int seat = 0; seat < 2; ++seat)
+        if (mm6_coop_live(seat) && abs((mm6_coop_read(seat, O_XPAGE) << 8 | mm6_coop_read(seat, O_X)) - bx) < d) return 1;
+    return 0;
+}
 static void ai_wave10(Obj *o)
 {
     const int lift = o->kd->type == T_WAVE10L;
     if (o->phase == WV_SPIKE) {
         const int b = o->aux;
-        if (R(O_TYPE + b) != R(O_TYPE + o->slot) || !R(O_PHASE + b) || R(O_PHASE + b) >= WV_SPIKE) { o->fate = 2; return; }
+        if (R(O_TYPE + b) != R(O_TYPE + o->slot) || !R(O_PHASE + b) || R(O_PHASE + b) >= WV_SPIKE || !wave_near10(b, 48)) { o->fate = 2; return; }
         o->x = en_get_x(b); o->y = en_get_y(b) - 13 * 256;
         W(O_INBOX + o->slot, 0);
         box(o, 1, 5, 8, 8); o->hidden = 1;
@@ -429,7 +446,11 @@ static void ai_wave10(Obj *o)
     if (o->phase == WV_INIT) {
         settle(o);
         o->aux = px(o->y) & 255; o->vy = 0; o->timer = 0; o->phase = WV_REST;
-        if (!lift) { const int c = child(o, px(o->x), px(o->y), 0, WV_SPIKE); if (c >= 0) W(O_AUX + c, o->slot); }
+    }
+    if (!lift && wave_near10(o->slot, 40)) {
+        int s = FIRST_SLOT;
+        while (s <= LAST_SLOT && !(R(O_TYPE + s) == R(O_TYPE + o->slot) && R(O_PHASE + s) == WV_SPIKE && R(O_AUX + s) == o->slot)) ++s;
+        if (s > LAST_SLOT) { const int c = child(o, px(o->x), px(o->y) - 13, 0, WV_SPIKE); if (c >= 0) W(O_AUX + c, o->slot); }
     }
     const int32_t x0 = o->x, y0 = o->y;
     const int ride = en_rider(o), in = R(O_INBOX + o->slot), shot = in && in != 0x20 && in != 0x30 && in != 0x40;

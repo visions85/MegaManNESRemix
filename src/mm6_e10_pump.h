@@ -168,8 +168,7 @@ static void ai_pipu10(Obj *o)
             o->vx = (int16_t)(d * 256 / (16 + t)) * (o->right ? 1 : -1); o->vy = -0x200;
             o->hp = 1; o->phase = PP_PELLET2; o->timer = 0;
         }
-        box(o, 1, 3, 10, 10);
-        if (en_take_hits(o)) { o->fate = 5; return; }
+        shot_box(o, 3, 10, 10);                           /* ($803031D0: weapons pass through it) */
         en_hold(o, 14 + (o->timer >> 3 & 1)); ++o->timer;
         o->x += o->vx; o->y += o->vy;
         o->vy = o->vy + 0x20 > 0x700 ? 0x700 : o->vy + 0x20;
