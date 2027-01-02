@@ -8,6 +8,7 @@ int mm6_adapt_worn(void);                      /* he has it on (with the buster:
 void mm6_adapt_wear(int on);
 int mm6_adapt_body(Mm6ProtoBody *b);           /* 1: he is drawn so now */
 const uint8_t *mm6_adapt_picture(int pose);    /* laid out as mm6_bass_picture; facing left; 0 clear */
+const uint8_t *mm6_adapt_mega(int pose);       /* the same, Mega Man's whoever plays */
 uint32_t mm6_adapt_color(int index);
 /* the pause menu's top row: a fourth figure, S */
 void mm6_adapt_menu_open(void);

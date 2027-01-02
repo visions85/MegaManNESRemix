@@ -1,5 +1,6 @@
 /* Immutable full native sprite packets, independent of physical OAM capacity. */
 #include "mm6_sprites.h"
+#include "mm6_turn.h"
 #include "mm6_wide.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover9.h"
@@ -199,8 +200,10 @@ int mm6_sprites_item(int owner,const uint8_t *o,uint8_t px[64]){
     for(int i=0;i<64;i++)px[i]=(uint8_t)(shown[i]>3?shown[i]:shown[i]?64|p.colors[shown[i]]:0);
     return 1;
 }
-void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *body,int replace,const uint8_t *opaque,uint8_t *claimed,int limited,const uint8_t *hud_lines,int hud_parts){
-    if(!mm6_sprites_ready())return;int drawn=0,emitted=hud_parts;uint16_t lines[240]={0};
+int mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *body,int replace,const uint8_t *opaque,uint8_t *claimed,int limited,const uint8_t *hud_lines,int hud_parts){
+    const int his=body->who==MM6_BODY_TURN?body->form:0;   /* the object whose sprites he is drawn for */
+    const int last=replace && body->who==MM6_BODY_TURN && !his;   /* (two players on rope platforms: he is behind the sprites, the caller draws him) */
+    if(!mm6_sprites_ready())return 0;int drawn=0,emitted=hud_parts;uint16_t lines[240]={0};
     if(hud_lines)for(int y=0;y<240;y++)lines[y]=hud_lines[y];
     for(int i=0;i<F.count;i++){
         const Part *p=&F.parts[i];
@@ -209,7 +212,7 @@ void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *bod
         uint8_t allowed[8]={0};int visible=0;
         for(int y=0;y<8 && p->y+y<240;y++){allowed[y]=(uint8_t)(!limited || lines[p->y+y]++<8);visible|=allowed[y];}
         if(!visible || (p->owner>7 && left>=origin+256 && F.world && mm6_edge_walled()))continue;
-        if(replace && !p->owner){if(!drawn){mm6_view_draw_character(out,width,origin,body,0);drawn=1;}continue;}
+        if(replace && p->owner==his){if(!drawn && !last)mm6_view_draw_character(out,width,origin,body,0);drawn=1;continue;}
         if(!p->owner && body->active==2 && !drawn){mm6_view_draw_adapter_head(out,width,origin,body);drawn=1;}
         uint8_t now[64];const uint8_t *shown=pixels(p,now);
         int past_y;const int past=F.world && p->owner && left>=origin+256 && mm6_edge_sprite_at(p->owner,&past_y)>=0;
@@ -221,6 +224,7 @@ void mm6_sprites_draw(uint32_t *out,int width,int origin,const Mm6ProtoBody *bod
             if(!(p->attr&32) || !opaque[at])out[at]=past?mm6_edge_light(color(p,v)):color(p,v);
         }
     }
+    return last && drawn;
 }
 /* --sprite-audit: this list is made by a pass of its own, so whatever changes the console's sprites after MM6's pass (tiles, colours,
  * hidden or added ones) can miss it. Each sprite of an object that the console shows is looked for here, as it shows it. Rows: a frame

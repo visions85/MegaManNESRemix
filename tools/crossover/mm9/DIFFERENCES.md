@@ -90,6 +90,7 @@ Cells in another palette (`MM6X_LAYOUT=1` prints them): Hornet pages 9, 11; Gala
 | Splash | The file has a third set of moving colours that nothing in MM9's code was found to use; it is left out | choice |
 | Tornado | The sky changes from clear to night (page 11) and to storm (page 16) in steps of 16 frames; MM9's own speed was not found | choice |
 | Tornado | Rope platforms: while Mega Man goes round the rope, shots and enemies still meet him where he would stand, on top. He can walk and shoot meanwhile; whether MM9 lets him was not checked | choice |
+| Tornado | The turn of Bass and of Mega Man in an armour is made up from their other pictures: no game has one | choice |
 | Plug | Shadow: always Mega Man's; MM9 has Proto Man's for Proto Man and one without a helmet | choice |
 | Concrete | Elephant: its body is drawn in the background and follows one frame late | limit |
 | Concrete | Eggs and small birds drop nothing | choice |

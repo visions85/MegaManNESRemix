@@ -615,16 +615,43 @@ static int turner(const Obj *o)
     for (int s = 8; s <= 0x15; ++s) if (en_slot_kind(s) == T_ROLL && R(O_PHASE + s) == RO_TURN) return s;
     return child(o, px(en_get_x(0)), px(o->y), 0, RO_TURN);
 }
+static int turn_picture(int angle)                       /* its high byte; -1: upright, his own */
+{
+    const int a = angle << 8;
+    return a < 0x1600 ? 0 : a < 0x4000 ? 1 : a < 0x6A00 ? 2 : a < 0x9600 ? 3 : a < 0xC000 ? 4 : a < 0xEA00 ? -1 : 0;
+}
+enum { TURN_ABOVE = 11, TURN_BELOW = 29 };               /* his feet's line from his middle; below the rope 9 px under the platform's middle */
 static void ai_turner(Obj *o)
 {
-    int a = o->timer << 8, i = a < 0x1600 ? 0 : a < 0x4000 ? 1 : a < 0x6A00 ? 2 : a < 0x9600 ? 3 : a < 0xC000 ? 4 : a < 0xEA00 ? -1 : 0;
+    const int i = turn_picture(o->timer);
     if (!o->aux || !pl_alive()) { o->fate = 2; return; }
     o->aux = 0; o->cls = 0; W(O_INBOX + o->slot, 0);
     o->hidden = i < 0;                                       /* upright again: his own picture */
     o->right = (R(O_FLAGS) & 0x40) != 0;
     o->x = en_get_x(0);
-    o->y = en_get_y(0) + (i >= 2 ? 29 : 11) * 256;           /* his feet's line; below the rope 9 px under the platform's middle */
-    if (i >= 0) en_hold(o, o->kd->frames - TURNS + i);
+    o->y = en_get_y(0) + (i >= 2 ? TURN_BELOW : TURN_ABOVE) * 256;
+    if (i >= 0) { o->vy = i; en_hold(o, o->kd->frames - TURNS + i); }   /* (vy: for mm6_en9x_turning) */
+}
+/* How he goes round the rope now, for mm6_turn.c: the picture (0-4, -1 none), and where: the object's slot if it is to be seen; with two
+ * players there is none (one object cannot be both), *y px below the middle of the one in RAM, and behind all sprites. */
+int mm6_en9x_turning(int *slot, int *y)
+{
+    const int k = mm6_crossover_current();
+    *slot = *y = 0;
+    if (mm6x_x9_stage(k) != 3 || !mm6_en9x_ready(k)) return -1;
+    for (int s = 8; s <= 0x15; ++s) {
+        if (en_slot_kind(s) != T_ROLL) continue;
+        if (mm6_coop_enabled()) {
+            if (R(O_PHASE + s) != 2 || !(R(O_VX + s) | R(O_VXSUB + s)) || !mm6_coop_rides(mm6_coop_seat(), s)) continue;
+            const int i = turn_picture(R(O_VX + s));
+            *y = i >= 2 ? TURN_BELOW : TURN_ABOVE;
+            return i;
+        }
+        if (R(O_PHASE + s) != RO_TURN || R(O_AUX + s) > 1 || R(O_FLAGS + s) & 1 || R(O_VYSUB + s) >= TURNS) continue;
+        *slot = s;
+        return R(O_VYSUB + s);
+    }
+    return -1;
 }
 static void ai_roll(Obj *o)
 {
@@ -1005,8 +1032,8 @@ void mm6_en9x_draw(int k, int room)
     if (mm6x_x9_stage(k) == 3 && mm6_en9x_ready(k))         /* on a rope platform: MM9's pictures of him in his place (ai_turner) */
         for (int s = 8; s <= 0x15; ++s)
             if (en_slot_kind(s) == T_ROLL && R(O_PHASE + s) == RO_TURN && R(O_AUX + s) <= 1 && !(R(O_FLAGS + s) & 1)) {
-                if (R(O_FLAGS) & 1) W(O_FLAGS + s, R(O_FLAGS + s) | 1);   /* (his blink) */
-                W(O_FLAGS, R(O_FLAGS) | 1);
+                if (R(O_FLAGS) & 1 || mm6_coop_enabled()) W(O_FLAGS + s, R(O_FLAGS + s) | 1);   /* (his blink; two players: mm6_turn.c draws them) */
+                if (!mm6_coop_enabled()) W(O_FLAGS, R(O_FLAGS) | 1);
             }
     if (warps(mm6x_x9_stage(k)) && mm6_en9x_ready(k) && sram()[WR_TIME]) W(O_FLAGS, R(O_FLAGS) | 1);
 }

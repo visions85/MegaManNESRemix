@@ -153,6 +153,7 @@ static int target_field(int a){
 static void target_capture(Player *p){for(int i=0;i<s_count;i++)if(target_field(s_addr[i]))p->ram[i]=R(s_addr[i]);}
 static void target_project(const Player *p){for(int i=0;i<s_count;i++)if(target_field(s_addr[i]))P(s_addr[i],p->ram[i]);}
 static void rider_forget(int seat){for(int slot=8;slot<22;slot++)C.riders[slot]&=(uint8_t)~(1u<<seat);}
+int mm6_coop_rides(int seat,int slot){return s_on && C.initialized && slot>=8 && slot<22 && (C.riders[slot]>>seat&1) && mm6_coop_live(seat);}
 static const uint16_t carry_fields[2][3]={{0x49D,0x486,0x46F},{0x4E2,0x4CB,0x4B4}};
 static uint32_t carry_position(int seat,int axis){
     const uint16_t *a=carry_fields[axis];

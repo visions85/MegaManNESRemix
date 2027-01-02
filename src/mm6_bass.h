@@ -32,7 +32,7 @@ int mm6_blue_color(unsigned set);             /* the colour number of blue hair 
 int mm6_hair_on(void);
 int mm6_hair_body(Mm6ProtoBody *b);            /* 1: he is drawn so now */
 unsigned mm6_hair_set(void);                   /* his sprite set (laid out as $140), 0: with his helmet */
-const uint8_t *mm6_hair_picture(int frame);    /* as mm6_bass_picture, frames 0-28 */
+const uint8_t *mm6_hair_picture(int frame);    /* as mm6_bass_picture, frames 0-30 */
 int mm6_bass_treble_icon(uint8_t px[16][16]);  /* the menu's icon, NES colours 0-3 */
 /* the sprites that are not Mega Man's object (Treble himself): built with the frame's sprites, latched at its DMA */
 void mm6_bass_build(void);
