@@ -3487,4 +3487,7 @@ User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The 
 - **The pause menu** (user, the same day): the storm was heard in it. MM10's own menu sound ends it there; our menu's is MM6's. Its sound stands still with the storm now (`render_step`, `src/mm6_music9.c`) and goes on where it was.
 - **Found with it:** after SAVE AND QUIT in a storm its sound went on over the game over and the title (0.99.21 has that). `mm6_music10_stop` ends it with the stage's song.
   Checked for both (Linux, headless): the menu opened in a storm, at its end and between two; RETRY STAGE, STAGE SELECT and SAVE AND QUIT in one; pictures the same, and the sound differs only where the storm is gone (`st_loop.py`, `st_has.py`).
-- **Seen, not changed:** $A0 (Pump Man's, priority 2) and $A4 (the sensor's beam in the castle, 3) are loops too, and refuse shots (4) in the same way.
+- **Two more of them** (user, the same day): $A0 (Pump Man's wave, Superhero Mode only; priority 2) and $A4 (the belt sensor's beam in Wily 2; 3) loop too and refused shots (4):
+  none of 3 and none of 8 was heard. `noise` has them now, so they are silent in the pause menu too. Checked on Linux, headless, old and new build: every shot there (fit and level
+  1.00), pictures the same; the storm's eight runs, the six stages above and the Archive's sound as before. $75 (the Archive's leaves) is a 4 like the shots: they are heard, and end it, as on the Wii.
+  The single sounds with a smaller number than 4 (the clink $20, hits, Pump Man's drops $40) hold shots back while they last, as on the Wii: left. Tools: `lp.sh`, `lx.sh`, `lw.sh`, `lpc.py`.

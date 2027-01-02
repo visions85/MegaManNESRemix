@@ -48,7 +48,7 @@ The player plays them so (MM9's stay single). Who starts one stops it where MM10
 **The sandstorm is heard under the rest** (F9 report `bef19e`, 2027-01-02; not as MM10): $B7, $B8 and $BF have priority 1, so MM10's rule refuses every shot, landing, hit and
 explosion (2 to 6) while it blows: the Wii is silent too ($80020354: a bigger number than the one playing is refused). Here those play over it and it goes on (`over_noise`, `src/mm6_music9.c`), as over Guts Man's lifts
 (issue 28). What may cut it (priority 0: his death, a bar's tick) still does. In the pause menu it is silent and goes on from there afterwards, as the storm does (`render_step`; MM10's own menu sound ends it, and $BF follows). It ends with the stage's song: after SAVE AND QUIT it went on over the game over and the title.
-$75 (Archive's leaf shield) stops as the leaves set out ($80114E44), $35 with the saucer, $A4 with the sensor's beam, $B7 / $BF with the wind, $A0 Pump Man's.
+$75 (Archive's leaf shield) stops as the leaves set out ($80114E44), $35 with the saucer, $A4 with the sensor's beam, $B7 / $BF with the wind, $A0 with Pump Man's wave. Shots play over $A0, $A4 and the storm here (`noise`, `src/mm6_music9.c`), and the pause menu silences them.
 
 **Castle check (2026-12-22):** every effect id the castle's code asks for (all calls of $80020354 in the DOL) is played by the remix. 33 of them, recorded in the
 fights (`--wav-out`) and matched against the archive's own waves decoded apart from the player: right wave, pitch 1.0, 4-6 ms after the request, one level (0.33).

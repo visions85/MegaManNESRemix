@@ -582,8 +582,9 @@ uint8_t mm6_music9_channels(void)
 }
 /* [NOISE] [MM10] Commando Man's sandstorm sounds as long as it blows, and by MM10's rule no shot, landing or hit is heard meanwhile (on the
  * Wii neither). Here they play over it, as over Guts Man's lifts (issue 28; F9 report bef19e): an effect MM10 would refuse for the storm leaves it
- * on, and the storm leaves such a one on when it begins. What MM10 lets cut the storm still does. */
-static int noise(int id) { return M10 && (id == 0xB7 || id == 0xB8 || id == 0xBF); }   /* (SE10_STORM, its end, its loop) */
+ * on, and the storm leaves such a one on when it begins. What MM10 lets cut the storm still does. So with MM10's two other loops that hold back
+ * shots (4): Pump Man's wave $A0 (2) and the sensor's beam in Wily 2, $A4 (3). The Archive's leaves, $75, are a 4: shots are heard, and end them. */
+static int noise(int id) { return M10 && (id == 0xB7 || id == 0xB8 || id == 0xBF || id == 0xA0 || id == 0xA4); }   /* (SE10_STORM, its end, its loop; Pump Man's wave; the belt sensor's beam) */
 static int over_noise(int a, int b) { return (noise(a) && se_of(b)->prio > se_of(a)->prio) || (noise(b) && se_of(a)->prio > se_of(b)->prio); }
 int mm6_music9_sfx(int id)
 {
