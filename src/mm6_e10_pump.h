@@ -110,16 +110,27 @@ static int flow10(int stage, int x, int y)
  * It starts with a rest and then goes towards Mega Man.
  * aux: goes down / right; timer: rest frames left. */
 enum { SUJI_INIT, SUJI_REST, SUJI_GO };
+/* how far it is from x, y out of the wall that way; 0: no wall there, or none of the room is free that way ($8005DCB4: after 16 cells it gives
+ * up. Wily 4's balls at the right wall lie in it, and rock follows; F9 report 177625: they went in deeper and stayed there) */
+static int suji_out(const Obj *o, int x, int y, int dx, int dy)
+{
+    int n = 0;
+    while (wall(o, x + n * dx, y + n * dy)) {
+        ++n;
+        if ((x + n * dx) >> 8 != x >> 8 || y + n * dy < 0 || y + n * dy >= 240) return 0;
+    }
+    return n;
+}
 static void ai_suji10(Obj *o)
 {
     const int h = o->kd->type == T_SUJI10H;
     int x, y; en_player_pos(&x, &y);
     if (o->phase == SUJI_INIT) {
-        for (int i = 0; i < 12; ++i) {                   /* out of the walls ($800978A0) */
-            const int cx = px(o->x), cy = px(o->y);
-            if (h) o->x += wall(o, cx - 8, cy) ? 256 : wall(o, cx + 7, cy) ? -256 : 0;
-            else o->y += wall(o, cx, cy - 8) ? 256 : wall(o, cx, cy + 7) ? -256 : 0;
-        }
+        /* out of the walls ($80097880): to the right from 4 px left of it, to the left from 4 px right of it, up from 7 px under it, down from 7 over it */
+        o->x += suji_out(o, px(o->x) - 4, px(o->y), 1, 0) * 256;
+        o->x -= suji_out(o, px(o->x) + 4, px(o->y), -1, 0) * 256;
+        o->y -= suji_out(o, px(o->x), px(o->y) + 7, 0, -1) * 256;
+        o->y += suji_out(o, px(o->x), px(o->y) - 7, 0, 1) * 256;
         o->aux = h ? x > px(o->x) : y > px(o->y);
         o->phase = SUJI_REST; o->timer = 0x60; o->right = 0;
     }
