@@ -4,7 +4,7 @@
  *
  *  - the buster fires as ever, three shots; half charged it gives nothing ($492B16).
  *  - fully charged the right arm flies ($4935BC, TSuperArm $4C8120): 4 px a frame, 64 px straight on. It does 4 where the buster does 1, and
- *    comes back after a hit, through everything. Without his arm he does not shoot.
+ *    comes back after a hit, through everything. Without his arm he does not shoot; B held until it is back charges the next one.
  *  - with the homing part it goes for the nearest enemy before him within 224 px, turning 10 degrees a frame, for 180 frames at most; with
  *    none 96 px straight on. There the part is in Turbo Man's stage; here the shop sells it (user, 2026-12-29: 800 screws).
  *  - no slide ($491C3E): Down and jump jumps, as with MM6's two.
@@ -42,6 +42,7 @@ typedef struct {
     uint8_t arm, slot, fresh, target, turn, left;   /* target: its enemy slot, 0 none; turn: 10 degrees each, 0 right, 9 down */
     uint8_t type, quiet;                       /* the target's object type; frames in which MM6's shot sounds are not for him */
     uint16_t timer;
+    uint8_t fire;                              /* B was down in the last frame of the arm's way (in the room before x: older states have 0 there) */
     int32_t x, y;                              /* the arm, 1/256 world px */
     uint8_t top;                               /* the menu's cursor is on S */
     struct { uint8_t on, left, frame; int16_t x, y; } show[2];   /* being built, on the screen */
@@ -179,8 +180,13 @@ static int input(uint16_t addr)
     (void)addr;
     if (!playing()) return 0;
     if (S.join > JOIN) { S.join = JOIN; sfx(SE7_combine, 0x2B); }
+    /* While the arm is away B does nothing ($492AAB). Who holds it when the arm is home charges at once, without a shot: that comes of a press only ($492AE1). MM6 takes B for
+     * pressed then, as it is hidden from it until that frame (F9 report d743d0) */
+    const int away = S.arm, held = R(0x40) & 0x40;
     if (S.arm == BACK) come_back();
     if (S.arm) { W(0x40, R(0x40) & ~0x40); W(0x42, R(0x42) & ~0x40); W(CHARGE, 0); }
+    else if (away && S.fire && held) W(0x42, R(0x42) & ~0x40);
+    S.fire = S.arm && held;
     if (R(HIS_STATE) <= 2 && R(0x9A)) W(0x40, R(0x40) & ~4);   /* no slide */
     if (R(HIS_STATE) != IN_AIR || !R(0x05B1)) { S.jets = S.jetted = 0; return 0; }
     if (mm6_controls_hurt()) { S.jets = 0; return 0; }
@@ -446,3 +452,4 @@ void mm6_adapt_register(void)
         nes_mod_set_function_hook_enabled(k_hook[i].id, 1);
     }
 }
+_Static_assert(sizeof(Adapt) == 44, "older save states");

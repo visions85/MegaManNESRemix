@@ -16,6 +16,7 @@ enum { MM6X_WII_DLC = 4 };
 int mm6_crossover_wii_dlc(int game, int i, const char **name);   /* its download i is there; its name for the player (name may be NULL) */
 void mm6_crossover_forget_wii(int game);   /* before another folder is named (mm6_files.c; not after the first power-on) */
 const uint8_t *mm6x7_tile(int k, int x, int tile);   /* [MM7] the 16 bytes BG tile slot `tile` has now about stage x of crossover stage k; NULL: not one of MM7's */
+int mm6x7_part(int s, int page);           /* [MM7] which part of the map the camera's page needs (M4Layout.split), by the stage index */
 int mm6x7_beyond(int k, int x, int y, uint8_t *tile, uint8_t *pal);   /* [MM7] 1: the cell at stage x, y is in none of the pages the map has at the moment; what it shows */
 int mm6x7_colours(int k, int page, uint8_t out[16]);   /* [MM7] a page's own 16 colours; the rows it uses, -1 not one of MM7's */
 int mm6x9_colours(int k, int page, uint8_t out[16]);   /* the same for any stage of MM9, MM10 and MM7 */
