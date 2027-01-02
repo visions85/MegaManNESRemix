@@ -5,6 +5,7 @@
  * (1.19 / 1.99 / 2.33 forward); y speed starts 00.40 up and gains 00.10 up
  * per frame. Through walls until off screen. 16x16. */
 #include "mm6_weapons_ai.h"
+#include <stddef.h>
 
 static const int k_vx[3] = {0x119, 0x199, 0x233};       /* $DE6E/$DE71 by slot 2,3,4 */
 
@@ -31,5 +32,18 @@ static void shot(Shot *s)
     s->loop = 1;
 }
 
-static const WpnDef k_def = {fire, shot, 0};
+/* What bounces off ends as a puff (bounce_run, mm6_weapons.c: kind 1, 4 pictures of 4 frames, MM2's sprite type $3D). Its four tiles follow the
+ * tornado's 12 in MM2's ROM and only three fit: the last one is put where the first was, once no puff shows the first any more. */
+enum { PUFF = 12, FIRST = 1, LAST = 4, O_TIMER = 0x0624 };
+static int tiles(uint8_t *out)
+{
+    int first = 0, last = 0;
+    for (int s = 1; s <= 3; ++s) if (wpn_has_kind(2, 1, s)) { const int t = R(O_TIMER + s); first |= t > 12; last |= t <= 4; }
+    if (first || !last) return 0;
+    const int n = wpn_sheet_tiles(2, out);
+    wpn_rom_tile(2, PUFF, LAST - FIRST, out + 16 * PUFF);
+    return n;
+}
+
+static const WpnDef k_def = {fire, shot, 0, NULL, NULL, NULL, tiles};
 const WpnDef *mm6_wpn_air(void) { return &k_def; }

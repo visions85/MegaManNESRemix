@@ -502,6 +502,7 @@ static int quit_begin(void)
     r.a = 0xFF;
     cyc_mod_set_regs(&r);
     mm6_music_game_over(g);
+    W(0x03A0, 0);                                                  /* nobody is in play: from the SELECT window he and his meter stayed in the picture, in this screen's tiles (issue 140) */
     if (dbg()) fprintf(stderr, "[post] frame %u: SAVE AND QUIT: MM%d's game over\n", (unsigned)cyc_ring_frame, g);
     return 1;                                                       /* "RTS": to C5F6 */
 }

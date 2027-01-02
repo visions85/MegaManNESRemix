@@ -3428,3 +3428,21 @@ User: "F9 reports". 97 open ones, most from two players in 0.99.19. The last six
 - **MM7's ending** (`085810`): `mm6_ending7.c`, notes in `mm7/STAGE_wily4.md`. `RM7_CYCROWS` is 64 now, so the pictures of MM7's opening fade by their whole table.
 - Nine + three more of Rockman 7 FC's files are required. Save states from before do not load (other sprites in the cartridge).
 - **METER POSITION** (OPTIONS, VIDEO; user 2027-01-02): REMIX (default: his bars left, the boss's right, now in 4:3 too) or ORIGINAL (all three at the left, in widescreen too). `mm6_hud_edge` and `mm6_hud_remix` in `mm6_hud.c`; in the settings file `meters-original 1`; QA: `MM6_METERS=original` / `remix`. In 4:3 with every view option off `native_meters` (`mm6_view.c`) moves them in the console's own picture (overlay bit 8192, always on with REMIX). Two players have their own bars, the boss's at the right, whatever is set.
+
+## The second list of issue 140, and the M-tank in Bass's shop (2027-01-02, branch `crossover/issue-140-150`, from 216ee4d)
+User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The list's other points: Guts-Dozer's shells were done before (above); nothing is to change about the Time Stopper with endless ammo, or about the cups.
+- **On a ladder the first shot after a turn went the old way**, with every weapon and item but MM7's: `on_fire` (`mm6_weapons.c`) turns him before the shot for all of them now. Quick Boomerang and Needle Cannon go on while B is held, Atomic Fire, Pharaoh Shot and the
+  Magma Bazooka go when it is let go, so for those five it looks in other frames too.
+- **Air Shooter's puff** when it bounces off: `weapons/MM2_WEAPONS.md`. The generator needs `MM7_DIR`, or MM7's weapons are missing in its output.
+- **Frozen enemies** (Ice Slasher; the Time Stopper's too): a hit waited until they thawed, and of several only the last one counted. `mm6_weapons_freezes` lets an enemy have its turn in the frame a shot has hit it, as the Flash Stopper did. It moves on by that one frame.
+  MM5's 8 frames after a hit count down while frozen (`stun5`; the Flash Stopper's shots were lost there too), and a Robot Master's with any freeze. Explosions go on in every freeze (`explosion`). MM3's Spark Shock is as it was: in MM3 nothing hits what it holds.
+- **Wily 2's Presses** came to rest 1 px inside the cell above them, at y 7 and $67. MM2 puts them out of it: 8 and $68. MM2's own first place is 4 px lower than that ($0C, $6C), and they do not go back there in MM2 either (log of the original: `~/play910/i140/fc/o/press`).
+- **No shutter behind him in Wily 3 and 6**: in the castle MM2 shuts only Wily 4's (0E:`transition_right_col_loop`); the two rooms are open at the left. Bit 0 of MM6's door cell ($9A96, `v[42]`), as in MM1's castle. In widescreen Wily 3's was red and blue rubbish.
+- **MM6's boss intro**: MM2 places its bosses' sprites from the feet, so they stood 12 or 16 px too high in the window. `down` in `mm6_intro.c` puts the middle of the pose they hold in the window's middle; the other games' are as they were.
+- **SAVE AND QUIT from the SELECT window**: Mega Man and his meter stayed in the picture, in the tiles of the game over's. `quit_begin` (`mm6_post.c`) takes him out of play. In 16:9 the stage's map stood beside the screen in wrong tiles; gone with it.
+- **Issue 150:** the M-tank in Bass's shop, 50 screws, third in the row, which has seven now and scrolls.
+- QA: `MM6_WPN_EQUIP=45,2950:4` changes to weapon 4 at frame 2950.
+- The built cartridge changes (MM2's intros, the puff, two doors): F7 states from before do not load; the wishes' did not either.
+- Checked on Linux, headless, the program before beside it, one short run each: three weapons on Crash Man's ladder; the puff at a Press, in 16:9 too; a Springer, a turret of Gravity Man's stage and MM6's walrus shot while frozen; two Presses, three drops; both castle doors, Wily 3's in 16:9 too;
+  all eight intros, Needle Man's the same as before; the game over in MM2's look in 4:3 and MM3's in 16:9; an M-tank bought.
+- Not tried: a real window, Windows, Mac, Android, online; two players (the puff's last picture with two Air Shooters); the whole Alien fight (the door's cells are gone from the map before it); each of the 76 weapons on a ladder.

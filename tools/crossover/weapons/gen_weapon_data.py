@@ -115,7 +115,7 @@ BLANK = 0x8F
 # MM2 weapon id -> (menu name in MM6's menu font, sprite types, frame merges {type: {anim: anim}}, icon (type, anim))
 WEAPONS = {
     1: ("A.FIRE",   ["30"],       {},                      ("30", 4)),
-    2: ("A.SHOOTR", ["31"],       {},                      ("31", 0)),
+    2: ("A.SHOOTR", ["31", "3D"], {},                      ("31", 0)),   # 3D: the puff it ends as when it bounces off (4 pictures; see SHARE)
     3: ("L.SHIELD", ["32", "3B"], {},                      ("3B", 0)),
     4: ("B.LEAD",   ["33"],       {},                      ("33", 0)),
     5: ("Q.BOOMER", ["34", "3C"], {},                      ("34", 0)),
@@ -123,6 +123,11 @@ WEAPONS = {
     7: ("M.BLADE",  ["36"],       {},                      ("36", 0)),
     8: ("C.BOMB",   ["35", "2F"], {"35": {3: 2}, "2F": {3: 2}}, ("35", 0)),
 }
+
+# MM2 weapon id -> {chr: chr it shares a place with}: Air Shooter has 16 tiles, one too many. mm6_wpn_air.c puts the puff's last one where its first was
+SHARE = {2: {0x9F: 0x9C}}
+# MM2 sprite types that end with a picture of nothing: how many pictures count
+SHOWN = {"3D": 4}
 
 # MM3 weapon id -> (menu name, sprite types, merges, unused); order = our weapons 9-19
 WEAPONS3 = [
@@ -253,6 +258,8 @@ def main():
                     o.append(s["tile"] - 16)
                 return d[s["tile"]]
             c = s["chr"]
+            if game == 2:
+                c = SHARE.get(wid, {}).get(c, c)
             if c not in tile_of:
                 if len(tile_of) == NTILES:
                     sys.exit("%s: more than %d tiles" % (w["name"], NTILES))
@@ -265,6 +272,8 @@ def main():
             kind_src += [(weapons5[ew], et) for ew, et in opt.get("extra_kinds", [])]
         for sw, t in kind_src:
             seq = sw["sprite_types"][t]["frames"]["sequence"]
+            if game == 2:
+                seq = seq[:SHOWN.get(t, len(seq))]
             m = merge.get(t, {})
             first_frame = len(frames)
             for f in seq:

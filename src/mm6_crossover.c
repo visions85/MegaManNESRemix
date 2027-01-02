@@ -2632,6 +2632,9 @@ static int install_all(void)
         if (mm6x_is_wily2(k)) {                         /* MM2 Wily: no boss fight, intro or weapon get yet (stock slot) */
             v[33] = mm2_beam_start_y(k, 0, stock[33]);   /* restart pages: mm4_beam() */
             v[19] = 0x00;                               /* [B] fortress boss: teleport out where he stands */
+            /* Wily 3 and 6: MM2 draws no shutter behind him (0E:transition_right_col_loop: in the boss's room of the castle only Wily 4). Both rooms are
+             * open at the left: Wily 3's came down in mid-air, Wily 6's went along with the stars (issue 140) */
+            if (k == MM6X_WILY2_FIRST + 2 || k == MM6X_WILY2_FIRST + 5) v[42] |= 1;
             continue;
         }
         if (mm6x_is_mm4x(k)) {                          /* [S4] MM4 endgame: no MM6 boss room, intro or weapon get; */

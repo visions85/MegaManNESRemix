@@ -215,11 +215,13 @@ void wpn_set_kind(Shot *o, int kind);         /* sprite kind from the next frame
 int wpn4_tbl(int id, int mm4_type);           /* MM4 table bank $20|id, $B700 + type; -1 no ROM */
 const uint8_t *wpn4_rom(void);                /* the player's MM4 PRG (512 KB, no header), NULL without */
 int wpn_has(int k, int s);                  /* 1: slot s (1-7) has a shot of weapon k */
+int wpn_has_kind(int k, int kind, int s);   /* .. of that kind (0 = first in k_wpn[k-1]) */
 int wpn_find(int k, int kind, int phase);     /* slot 1-7 of weapon k's shot of that kind / phase ($060D) (-1 = any), else -1 */
 void wpn_kill(int slot);                      /* delete a shot slot 1-7 */
 int wpn_hittable(int t);                      /* enemy slot t is something shots can hit (see wpn_target) */
 int mm6_wpn4_rain_left(void);                 /* mm6_wpn4_rain.c: frames of rain left, 0 none */
 void mm6_wpn4_rain_show_draw(void);           /* mm6_wpn4_rain.c: Toad's drops, from the sprite pass */
+void wpn_rom_tile(int k, int t, int on, uint8_t out[16]);   /* the ROM's tile `on` tiles after tile t of the sheet */
 int wpn_sheet_tiles(int k, uint8_t *out);          /* weapon k's tiles as its sheet has them (15 x 16 bytes): how many */
 /* MM6 hitbox id's half width / height (3F:F7DC / F845), 0 out of range */
 int wpn_hb_w(int id);

@@ -152,20 +152,36 @@ static int text_block(const IntroText *t, uint8_t *out)
 
 static uint8_t *bank_at(uint8_t *img, unsigned k, unsigned addr) { return img + BANK_FIRST(k) * 0x2000u + (addr - 0x8000u); }
 
+/* MM2's sprites are placed from the feet, those of the other games from the middle: its bosses stood 12 or 16 px too high in MM6's window
+ * (issue 140). How far down boss k goes: until the pose he holds has its middle there. */
+static int down(unsigned k)
+{
+    const Mm6IntroBoss *b = &k_intro_bosses[k];
+    const Mm6IntroFrame *fr = &k_intro_frames[b->frame + b->frames - 1];
+    int top = 127, bottom = -128;
+    if (GAME(k) != 0) return 0;
+    for (unsigned i = 0; i < fr->sprites; ++i) {
+        const int y = k_intro_sprites[fr->sprite + i].y;
+        if (y < top) top = y;
+        if (y + 8 > bottom) bottom = y + 8;
+    }
+    return -(top + bottom) / 2;
+}
 /* One boss-show bank pair (16 KB, CPU $8000-$BFFF while drawing). */
 static int build_bank(uint8_t *img, unsigned k, uint8_t silhouette_id, uint8_t pose_id)
 {
     const Mm6IntroBoss *b = &k_intro_bosses[k];
     memset(bank_at(img, k, 0x8000), 0, 0x4000);
     unsigned at = 0x8800;
+    const int dy = down(k);
     #define PUT(v) (*bank_at(img, k, at++) = (uint8_t)(v))
     s_ntiles[k] = 0;
     for (unsigned f = 0; f < b->frames; ++f) {
         const Mm6IntroFrame *fr = &k_intro_frames[b->frame + f];
         if (!fr->sprites || fr->sprites > 64) return 0;
-        /* coord list f: [dy, dx] per sprite (origin X $80, Y $78, as MM2's intro) */
+        /* coord list f: [dy, dx] per sprite (origin X $80, Y $78) */
         *bank_at(img, k, 0x8400 + f) = (uint8_t)at; *bank_at(img, k, 0x8500 + f) = (uint8_t)(at >> 8);
-        for (unsigned i = 0; i < fr->sprites; ++i) { PUT(k_intro_sprites[fr->sprite + i].y); PUT(k_intro_sprites[fr->sprite + i].x); }
+        for (unsigned i = 0; i < fr->sprites; ++i) { PUT(k_intro_sprites[fr->sprite + i].y + dy); PUT(k_intro_sprites[fr->sprite + i].x); }
         /* sprite f: [count-1][coord id] then [tile, attr] per sprite */
         *bank_at(img, k, 0x8000 + f) = (uint8_t)at; *bank_at(img, k, 0x8200 + f) = (uint8_t)(at >> 8);
         PUT(fr->sprites - 1); PUT(f);

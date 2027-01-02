@@ -582,23 +582,34 @@ static int pickup(int slot)
     const int t = R(O_TYPE + slot);
     return R(O_BANK + slot) != 0x39 && (t == 0x1D || (t >= 0x37 && t <= 0x39) || t == 0x49 || t == 0x4A);
 }
-static int freezes(int slot)
+static int freezes_by(int slot, int hit)
 {
     if (s_mm3 && k_wpn[14].nkinds > 1)
         for (int s = 1; s <= 7; ++s)
             if (is_ours(s) && R(S_KIND + s - 1) - 1 == kind_index(15, 1) && R(S_AUX + s - 1) == slot) return 1;
     int f = R(W_FROZEN);
-    if (f == 1) return !pickup(slot) && !(slot == 8 && R(0x51) == 0 && mm6_enemies_stage_now() == 5 && R(O_TYPE + 8) == mm6_enemies_boss_type(5));
+    if (f == 1) return !hit && !pickup(slot) && !(slot == 8 && R(0x51) == 0 && mm6_enemies_stage_now() == 5 && R(O_TYPE + 8) == mm6_enemies_boss_type(5));
     if (!s_built4 || R(W_GET) || !R(O_TYPE + slot) || is_plat(slot)) return 0;
     if (mm6_wpn4_rain_left() > 0 && rain_freezes(slot)) return 1;
     if (f == 2) return !R(O_INBOX + slot) && flash_freezable(slot);   /* hits still land (MM4: damage while frozen) */
     return 0;
 }
+static int freezes(int slot) { return freezes_by(slot, 0); }
+static int freezes_hit(int slot) { return freezes_by(slot, 1); }
+/* MM6's explosion $17, or the short one of our enemies (EXPL_FLAG in mm6_enemies.c) */
+static int explosion(int slot) { return R(O_BANK + slot) == 0x39 ? (R(0x03B7 + slot) & 0x10) != 0 : R(O_TYPE + slot) == 0x17; }
+/* A shot has hit it and its turn has not come yet ($20 / $30 / $40: only somebody on it or beside it) */
+static int shot_waits(int slot) { const int v = R(O_INBOX + slot); return v && v != 0x20 && v != 0x30 && v != 0x40; }
 int mm6_weapons_freezes(int slot)
 {
     if (!s_on || slot < 8 || slot > 0x15) return 0;
-    if (frozen1(slot) || dragged(slot)) return 1;
-    return mm6_coop_any(freezes, slot);
+    if (dragged(slot)) return 1;
+    if (explosion(slot)) return 0;                             /* (it died while it was held: the blast goes on) */
+    /* What the Ice Slasher or the Time Stopper holds can be hurt (MM1 05:motion_tick; MM2 0F:apply_simple_physics looks for shots too): it gets
+     * its turn for each hit, as with the Flash Stopper. It had none before it thawed, and of all the hits only the last one counted (issue 140) */
+    const int hit = shot_waits(slot);
+    if (!hit && frozen1(slot)) return 1;
+    return mm6_coop_any(hit ? freezes_hit : freezes, slot);
 }
 static int flash_stop(int unused) { (void)unused; return R(W_FROZEN) == 2; }
 int mm6_weapons_flash_stopped(void) { return s_on && mm6_coop_any(flash_stop, 0); }
@@ -646,6 +657,10 @@ int wpn_has(int k, int s)                                     /* slot s (1-7) ha
 {
     const int ki = R(S_KIND + s - 1) - 1;
     return mine(s) && R(S_AUX + s - 1) != EXPL_MARK && ki >= k_wpn[k - 1].kind && ki < k_wpn[k - 1].kind + k_wpn[k - 1].nkinds;
+}
+int wpn_has_kind(int k, int kind, int s)                      /* .. of that kind */
+{
+    return wpn_has(k, s) && R(S_KIND + s - 1) - 1 == kind_index(k, kind);
 }
 int wpn_find(int k, int kind, int phase)
 {
@@ -884,9 +899,11 @@ static int on_fire(uint16_t addr)
     const WpnDef *d = def_of(k);
     int hid = 0;                                                /* [B1b] foe shots are hidden from the player's */
     for (int s = 1; s <= 7; ++s) if (foe_slot(s)) { hid |= 1 << s; W(O_TYPE + s, 0); }   /* fire(): his limits as before */
-    /* [MM7] on a ladder MM6 turns him after the shot (38:83F4: $97 = 16, then 38:8531), and its own shots look which way he stands later. Ours do at
-     * once: he turns before, and back when nothing was fired */
-    const int turns = k >= MM6_WEAPONS_MM7_FIRST && (R(0x42) & 0x40) && R(0x94) >= 4 && R(0x94) <= 5 && R(0x99) && R(0x99) != R(0x03CE), was = R(O_FLAGS), way = R(0x03CE);
+    /* On a ladder MM6 turns him after the shot (38:83F4: $97 = 16, then 38:8531), and its own shots look which way he stands later. Ours do at
+     * once: he turns before, and back when nothing was fired (issue 140; [MM7]'s first). Not only as B goes down: Quick Boomerang and Needle Cannon
+     * go on while it is held, Atomic Fire, Pharaoh Shot and Magma Bazooka go when it is let go */
+    const int asks = (R(0x42) & 0x40) || k == 5 || k == 9 || ((k == 1 || k == 26 || k == 51) && !(R(0x40) & 0x40));
+    const int turns = asks && R(0x94) >= 4 && R(0x94) <= 5 && R(0x99) && R(0x99) != R(0x03CE), was = R(O_FLAGS), way = R(0x03CE);
     if (turns) { W(0x03CE, R(0x99)); W(O_FLAGS, (was & ~0x40) | (R(0x99) == 1 ? 0x40 : 0)); }
     int fired = d && d->fire && d->fire(k);
     if (turns && !fired) { W(0x03CE, way); W(O_FLAGS, was); }
@@ -924,7 +941,7 @@ int wpn_mm2_wards(int t, int shot_x, uint8_t shot)
     return mm6_weapons_mm2_damage(-1, b, shot) == 0;
 }
 /* MM2's own shots, each bounces off in its way, from enemies and bosses alike (0F weapon_*_deflect, 0B boss_hit_*; sound $2D; issue 140):
- * Atomic Fire is gone, Air Shooter stops there for 16 frames and is gone ($3D), Leaf Shield (type $3B) flutters down, Bubble Lead goes straight up, Quick
+ * Atomic Fire is gone, Air Shooter stops there as a puff of 16 frames ($3D: mm6_wpn_air.c), Leaf Shield (type $3B) flutters down, Bubble Lead goes straight up, Quick
  * Boomerang ($3C) turns round and falls in a bow, Metal Blade goes up and on. Crash Bomber sticks (mm6_wpn_crash.c). */
 #define BOUNCED 0xFC                           /* S_AUX of such a shot */
 static void bounce_start(Shot *o)
@@ -933,7 +950,7 @@ static void bounce_start(Shot *o)
     o->shot = 0; o->aux = BOUNCED; o->phase = 0; o->timer = 0;
     switch (o->k) {
     case 1: o->fate = 2; break;
-    case 2: o->vx = o->vy = 0; o->timer = 16; break;
+    case 2: o->kind = 1; o->anim = 0; o->vx = o->vy = 0; o->timer = 16; break;
     case 3: o->kind = 1; o->anim = 0; o->vx = o->vy = 0; break;
     case 4: o->vx = 0; o->vy = -0x400; break;
     case 5: o->kind = 1; o->anim = 0; o->right = !o->right; o->vx = o->right ? 0xC0 : -0xC0; o->vy = -0x400; break;
@@ -951,7 +968,7 @@ static void bounce_run(Shot *o)
             if (!o->timer) { o->anim = 0; o->vx = o->vy = 0; o->timer = 2; o->phase = 0; }
         }
         o->timer--;
-    } else if (o->k == 2) { o->loop = 1; if (--o->timer <= 0) o->fate = 2; }
+    } else if (o->k == 2) { if (--o->timer <= 0) o->fate = 2; else o->anim = (16 - o->timer) / 4; }
     else if (o->k == 5 && o->vy < 0x0C00) o->vy += 0x40;
     o->x += o->vx; o->y += o->vy;
 }
@@ -1229,6 +1246,9 @@ int wpn_sheet_tiles(int k, uint8_t *out)
     return k_wpn[k - 1].ntiles;
 }
 
+/* the tile that is `on` tiles after the sheet's tile t in the game's ROM */
+void wpn_rom_tile(int k, int t, int on, uint8_t out[16]) { tile_bytes(k, k_wpn[k - 1].tile[t] + 16u * (unsigned)on, 0, out); }
+
 /* ---- shot tiles $71-$7F (every stage frame, 3F:E41C) ---------------------- */
 /* The X buster (mm6_host.c) fires MM6's own shots with a crossover weapon kept
  * equipped; their art (the charged shot's above all) is in the buster's tiles
@@ -1338,12 +1358,14 @@ void wpn_draw_frame(int k, int kind, int anim, int x, int y, int right)
     }
 }
 /* QA: MM6_WPN_EQUIP=k (1-76) keeps weapon k equipped while the player is in play (routes
- * cannot press L / R; owned weapons only: pair it with MM6_WPN_BEATEN); co-op: MM6_WPN_EQUIP2 is player 2's */
+ * cannot press L / R; owned weapons only: pair it with MM6_WPN_BEATEN), another one from a frame on with k,FRAME:k2; co-op:
+ * MM6_WPN_EQUIP2 is player 2's */
 static void qa_equip(void)
 {
     const char *eq = getenv(mm6_coop_seat() ? "MM6_WPN_EQUIP2" : "MM6_WPN_EQUIP");
     if (eq) {
         int qk = atoi(eq);
+        while ((eq = strchr(eq, ',')) != NULL) { const char *of = strchr(++eq, ':'); if (of && (long)cyc_ring_frame >= atol(eq)) qk = atoi(of + 1); }
         if (qk >= 1 && qk <= WPN_COUNT && sel() != qk && R(0x03A0) == 0x04 && !R(W_GET) && en_get(qk) != 0x80)   /* (the weapon-get demo shows its own) */
             mm6_weapons_equip(is_shared(qk) ? 0xA0 + qk - 33 : val_of(qk), 1);   /* VIRT5 (below) */
     }

@@ -124,8 +124,12 @@ static void ai_press(Obj *o)
         if (--o->timer <= 0) { o->vy = -0x62; o->phase = 3; }
         break;
     case 3:
-        o->y += o->vy;
-        if (px(o->y) < 8 || en_solid(en_tile(o->stage, px(o->x), px(o->y) - 8))) { o->vy = 0; o->phase = 0; }   /* (no ceiling, as in Wily 2: the screen's top is one; issue 140) */
+        /* no ceiling, as in Wily 2: the screen's top is one (issue 140). It ends right below it: MM2 puts it back out of the cell it got into
+         * (0F:check_vert_tile_collision). Ours stayed in there, 1 px higher */
+        if (px(o->y) < 8 || en_solid(en_tile(o->stage, px(o->x), px(o->y) - 8))) {
+            o->y = (px(o->y) < 8 ? 8 : ((px(o->y) - 8) | 15) + 9) << 8;
+            o->vy = 0; o->phase = 0;
+        } else o->y += o->vy;
         break;
     }
 }

@@ -2965,6 +2965,12 @@ int en_run_now(int s)
     W(0x8F, cur);
     return r;
 }
+/* MM5's 8-frame hit stun (~6 here): one off this frame.   [G4] the castle's too (was never counted down: one hit made them unhurtable) */
+static int stun5(int s)
+{
+    const int stage = stage_now();
+    return ((stage >= 24 && stage < 32) || mm6x_is_mm5x(stage)) && R(O_BANK + s) == 0x39 && (R(O_FLAGS + s) & EN5_STUN) && (R(0xF3) & 1);
+}
 static int run_slot(int s)
 {
     if (s < FIRST_SLOT || s > LAST_SLOT) return 0;
@@ -2994,9 +3000,10 @@ static int run_slot(int s)
     if (!frozen1 && !unseen && mm6_weapons_freezes(s)) {      /* Time Stopper */
         /* the Flash Stopper: the time a boss takes no second hit runs on, and he does not blink (MM4 $DCA5, $DCFB). It stood still:
          * one pellet of a whole stop hurt Pharaoh Man (F9 report f8e27e) */
-        if (s == 8 && R(0x0640) && mm6_weapons_flash_stopped() && R(O_TYPE + 8) == mm6_enemies_boss_type(stage_now())) {
+        if (s == 8 && R(0x0640) && (mm6_weapons_flash_stopped() || mm6_weapons_mm1_frozen(8)) && R(O_TYPE + 8) == mm6_enemies_boss_type(stage_now())) {
             W(0x0640, R(0x0640) - 1); W(O_FLAGS + 8, R(O_FLAGS + 8) & ~1);
         }
+        if (stun5(s)) W(O_FLAGS + s, R(O_FLAGS + s) - 0x04);   /* (likewise MM5's: issue 140) */
         stands_still(s);
         return 1;
     }
@@ -3030,7 +3037,7 @@ static int run_slot(int s)
         return 1;
     }
     if (fresh) { init_obj(s, stage, local); s_pierce &= ~(1u << s); }
-    if (((stage >= 24 && stage < 32) || mm6x_is_mm5x(stage)) && (R(O_FLAGS + s) & EN5_STUN) && (R(0xF3) & 1))   /* MM5's 8-frame hit stun (~6 here) */   /* [G4] the castle's too (was never counted down: one hit made them unhurtable) */
+    if (stun5(s))
         W(O_FLAGS + s, R(O_FLAGS + s) - 0x04);
     load(&o, s, stage, local);
     o.hp = (int8_t)R(O_HP + s);

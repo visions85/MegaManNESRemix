@@ -288,6 +288,9 @@ Code: `fire_weapon_atomic` $DA9F and `atomic_fire_ai` $DD34.
 - Deflect: the shot is deleted.
 
 ### Air Shooter (id 2)
+In the remix what bounces off ends as MM2's puff ($3D: 4 pictures of 4 frames; issue 140). Tornado and puff have 16 tiles, one more than there are: the puff's last one
+takes the place of its first (`SHARE` in `gen_weapon_data.py`, `tiles` in `mm6_wpn_air.c`).
+
 
 Code: `fire_weapon_air` $DAB3 and `air_shooter_ai` $DE48.
 

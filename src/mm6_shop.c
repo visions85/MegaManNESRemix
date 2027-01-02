@@ -103,6 +103,7 @@ static const struct { uint16_t price; uint8_t icon; const char *name, *what[2]; 
 /* [BASS] MM10's shop with him: lists $80678FC8 (which), $80678FB8 (screws); icon: a motion of its set $7F, or -1 the one above */
 static const struct { uint8_t item; uint16_t price; int8_t icon; const char *name, *what[2]; } k_bass[] = {
     {I_1UP, 30, 0x11, NULL, {NULL, NULL}}, {I_ETANK, 40, 0, NULL, {NULL, NULL}}, {I_WTANK, 40, 2, NULL, {NULL, NULL}},
+    {I_MTANK, 50, 1, NULL, {NULL, NULL}},    /* not in MM10's for him (issue 150; user, 2027-01-02) */
     {I_EDDIE, 20, 0x16, "TREBLE ITEM", {"TREBLE BRINGS AN ITEM.", "USE IT FROM THE TANK BOX."}},
     {I_BEAT, 30, 0x15, "TREBLE RESCUE", {"TREBLE CARRIES YOU WHEN YOU", "FALL INTO A HOLE. ONE USE."}},
     {I_SHOCK, 30, -1, NULL, {NULL, NULL}}, {I_BALANCER, 150, -1, NULL, {NULL, NULL}},
@@ -113,8 +114,8 @@ static int for_bass(void) { return mm6_bass_selected(); }
 /* two rows: what is used up, what stays his. They scroll (user, 2026-12-22): six columns are shown */
 static const uint8_t k_row[2][12] = {{I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_GUARD, I_SHOCK},
                                     {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_COSTUME, I_HAIR, I_BLUE, I_ARM, I_KEEP, I_PROTO, I_BASS, I_ZERO}};
-static const uint8_t k_row_bass[2][12] = {{I_1UP, I_ETANK, I_WTANK, I_EDDIE, I_BEAT, I_SHOCK}, {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_JUMP}};
-static int row_len(int row) { return for_bass() ? row ? 5 : 6 : row ? 11 + (mm6_bass_ready() != 0) : 8; }
+static const uint8_t k_row_bass[2][12] = {{I_1UP, I_ETANK, I_MTANK, I_WTANK, I_EDDIE, I_BEAT, I_SHOCK}, {I_BALANCER, I_SHIELD, I_STEP, I_CHARGER, I_JUMP}};
+static int row_len(int row) { return for_bass() ? row ? 5 : 7 : row ? 11 + (mm6_bass_ready() != 0) : 8; }
 static int at_place(int row, int col) { if (!for_bass() && row & 1 && col == 10 && !mm6_bass_ready()) return I_ZERO; return (for_bass() ? k_row_bass : k_row)[row & 1][col < row_len(row & 1) ? col : 0]; }
 static int bass_row(int item) { if (for_bass()) for (int i = 0; i < BASS_ITEMS; ++i) if (k_bass[i].item == item) return i; return -1; }
 static int price(int item) { const int r = bass_row(item); return r >= 0 ? k_bass[r].price : k_item[item].price; }

@@ -174,13 +174,14 @@ Own clears, shared weapons (every boss weapon too), items, tanks and screws: `mm
 | What | Where |
 |---|---|
 | Buster, dash, Treble Boost (weapon 17), pictures, icons, pause menu pictures | `mm6_bass.c` |
-| Treble Item / Treble Rescue and his shop (seven items, Reggae, song 235) | `mm6_shop.c` |
+| Treble Item / Treble Rescue and his shop (MM10: seven items, Reggae, song 235) | `mm6_shop.c` |
 | Portrait on the weapon-get screens | `mm6_wget_bass.c` |
 | His two story scenes and his ending | `mm6_scene10.c`, `mm6_ending10.c`, `mm6_wily10.c` |
 
 All pictures are read from the player's MM10 files while the game runs; none is in the source.
 
 ## Different from MM10
+- His shop sells the Mystery Tank too, for 50 screws as in Mega Man's; MM10 does not give it to him (issue 150). The icon is motion 1 of set $7F.
 - Round the rope on Tornado Man's platforms (MM9): MM10 has no such picture of him; `mm6_turn.c` makes it from frames 0, 21 and 24, with the Treble Boost from 57 too.
 - His shot is MM10's picture (`mm6_bass_shot_tile`) in place of MM6's tile $85; its box is still MM6's.
 - He comes and goes in MM6's beam, in orange and grey (`beam_colors` in `mm6_proto.c`; Proto Man in red and grey), not MM10's motions 6-8.
