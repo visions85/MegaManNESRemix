@@ -69,8 +69,6 @@ void mm6_scene5_centre_sprites(void) __attribute__((weak));    /* [C5] */
 
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* [MM9] mm6_enemies9x.h (its enemy tables clash with k_mm2_stage here) */
 #define MM6_EN9X_SET10 0x10000u                                         /* [MM10] (mm6_enemies9x.h) */
-int mm6_weapons_mm7(void);                                              /* [MM7] */
-int mm6_weapons_mm10(void);                                             /* [MM10] mm6_weapons.h: the bosses beaten (bit = stage slot) */
 #define GAMES 5                 /* pages 1-5; page 6 is MM6 */
 #define PAGE_MM6 6
 #define PAGE_SPEC MM6_SPECIAL_PAGE   /* the special stages (user, 2026-12-26), in MM6's frame: MM10's three (DLC) on top, the boss rematch room in the centre, Fake Man at its right */
@@ -1142,8 +1140,8 @@ static int beaten(int page, int cell)
     if (qa && k < 64 && !mm6x_is_mm9(k) && (strtoull(qa, NULL, 16) >> k & 1)) return 1;
     if (mm6x_is_wily10(k) || mm6x_is_wily7(k)) return 0;
     if (mm6x_is_spec10(k)) return mm6_bosses_special10() >> (k - MM6X_SPEC10_FIRST) & 1;
-    if (mm6x_is_mm7(k)) return mm6_weapons_mm7() >> (k - MM6X_MM7_FIRST) & 1;   /* [MM7] */
-    if (mm6x_is_mm10(k)) return mm6_weapons_mm10() >> (k - MM6X_MM10_FIRST) & 1;   /* [MM10] a beaten boss's bit (mm6_bosses.c sets it, weapon or not) */
+    if (mm6x_is_mm7(k)) return mm6_bosses_clears7() >> (k - MM6X_MM7_FIRST) & 1;   /* [MM7] */
+    if (mm6x_is_mm10(k)) return mm6_bosses_clears10() >> (k - MM6X_MM10_FIRST) & 1;   /* [MM10] a beaten boss's bit (mm6_bosses.c sets it, weapon or not) */
     if (mm6x_is_spec9(k)) return mm6_bosses_special9();
     if (mm6x_is_end9(k) || mm6x_is_end10(k)) return 0;                             /* [E9] never beaten */
     return mm6x_is_mm9(k) ? mm6_bosses_beaten9() >> mm6x_mm9_stage(k) & 1 : (int)(mm6_bosses_beaten() >> k & 1);

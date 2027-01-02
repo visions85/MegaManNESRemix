@@ -22,6 +22,7 @@
 #include "mm6_enemies9x.h"
 #include "mm6_select.h"
 #include "mm6_shop.h"
+#include "mm6_bosses.h"
 #include "mm6_weapons.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -165,7 +166,7 @@ void mm6_intro10_picture(int stage, int t, uint8_t (*dot)[256], uint8_t band[15]
         if (i == w) {
             const Boss b = play(w, t ? t - 1 : 0);           /* (his sprites are on the screen a frame after the background) */
             silhouette(w, mm6_shop_motion_frame(SET0 + (unsigned)w, b.motion, t - 1 - b.since), b.x >> 8, b.y >> 8, !(p & 2), b.motion == 4, dot);
-        } else if (!(mm6_weapons_mm10() >> i & 1))           /* (a beaten master's place is empty) */
+        } else if (!(mm6_bosses_clears10() >> i & 1))           /* (a beaten master's place is empty) */
             silhouette(i, mm6_shop_motion_frame(SET0 + (unsigned)i, 4, 0), 292 + 60 * (p & 3) - 8 * (t < 32 ? t : 32), (p >> 2) * 144 + 58, !(p & 2), 1, dot);
     }
 }

@@ -339,8 +339,8 @@ int mm6_hub_unlocked(void)
     for (int i = 0; i < s_nrm; ++i) {                                /* [MM9] MM9's eight too, [MM10] and MM10's; the guests are not needed */
         const int rm = order()[i];
         if (guest_of(rm) >= 0 || !available(rm)) continue;
-        if (rm >= MM6_HUB_MM7) { if (!(mm6_weapons_mm7() >> (rm - MM6_HUB_MM7) & 1)) return 0; continue; }   /* [MM7] */
-        if (rm >= MM6_HUB_MM10) { if (!(mm6_weapons_mm10() >> (rm - MM6_HUB_MM10) & 1)) return 0; continue; }   /* (as the select's page) */
+        if (rm >= MM6_HUB_MM7) { if (!(mm6_bosses_clears7() >> (rm - MM6_HUB_MM7) & 1)) return 0; continue; }   /* [MM7] */
+        if (rm >= MM6_HUB_MM10) { if (!(mm6_bosses_clears10() >> (rm - MM6_HUB_MM10) & 1)) return 0; continue; }   /* (as the select's page) */
         if (rm < 38 ? !(b >> rm & 1) : rm < MM6_HUB_RMS ? !mm6_beaten(rm - 38) : !(mm6_bosses_beaten9() >> (rm - MM6_HUB_RMS) & 1)) return 0;
     }
     return 1;

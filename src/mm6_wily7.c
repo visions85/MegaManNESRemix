@@ -9,6 +9,7 @@
 #include "mm6_crossover.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
+#include "mm6_bosses.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
 #include "mod_savestate.h"
@@ -51,7 +52,7 @@ int mm6_wily7_cleared(void) { return (S.flags & F_CLEAR) != 0; }
 void mm6_wily7_leave(void) { S.live = S.warp = S.stage = S.won = 0; S.down = S.frames = 0; mm6_wily7h_leave(); }
 int mm6_wily7_unlocked(void)
 {
-    return s_on && ((mm6_weapons_mm7() & 0xFF) == 0xFF || getenv("MM6_WILY7_OPEN")) && mm6_crossover_stage_ready(W1);
+    return s_on && (mm6_bosses_clears7() == 0xFF || getenv("MM6_WILY7_OPEN")) && mm6_crossover_stage_ready(W1);
 }
 static int entry_stage(void)
 {
