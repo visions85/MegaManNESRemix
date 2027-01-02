@@ -7,6 +7,7 @@ stages (`MM7_STAGES.md`). What each stage holds: `STAGE_wily1.md` .. `STAGE_wily
 |---|---|
 | maps, restarts, ways up and down | `mm6_crossover9.c` (`k_route[MM7 + 8]` ..), `mm6_stage7.h` |
 | the flow: open, reached, won, on to the next, the save | `mm6_wily7.c/.h` |
+| the castle and the road to the next stage, before each of them | `mm6_scene7.c/.h` |
 | Wily 4's capsules and the rematches | `mm6_wily7h.c` |
 | what the four stages share: life bar, hits, the end of a boss, cells that change | `mm6_e7_castle.h` |
 | enemies, gimmicks | `mm6_e7_wily1.h` .. `mm6_e7_wily4.h` |
@@ -17,6 +18,9 @@ stages (`MM7_STAGES.md`). What each stage holds: `STAGE_wily1.md` .. `STAGE_wily
 - It opens when all eight weapons are won: the mark in the centre of MM7's select page. It leads to the stage reached last; after the castle is cleared to
   Wily 1 again.
 - Saved: stages beaten, the stage reached and cleared, rematches won (save version 33, `mm6_save.c`; older saves read as "nothing yet").
+- Before each stage, from the select page and after the one before: Rockman 7 FC's scene ($4DCFB8, $4DD260; since 2027-01-01, F9 report c71852: until then there was none). 750 frames the
+  castle, its song, lightning at 630 and 690; then by night the road from the last mark to this one, 8 px every 4 frames; 90 frames more. START goes on to the road, then out (there it cannot
+  be left out). Not after a death, and not in WILY'S MEGALOPOLIS, as for the other castles. QA: `MM6_SCENE7`, `MM6_SCENE7_SKIP`, `MM6_SCENE7_TRACE`.
 - A boss is down: its end is seen out, the fanfare while he stands still, he beams away, the next stage (`won`, `mm6_wily7.c`).
 - **Restarts** are Rockman 7 FC's: its x is not always the middle (`.cpx`).
 - **A floor just under the picture** (`k_low`, `load_map` in `mm6_rm7fc.c`): there one stands on the first line below a room. Here he would be in the room
