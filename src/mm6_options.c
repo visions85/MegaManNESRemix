@@ -102,7 +102,7 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define SHORTCUT 120       /* SHORTCUTS (fallback = the CycShortcut) */
 #define THEME 102          /* Row.video: the pause menu's colour, MM6's or his (mm6_menu_theme.c) */
 #define THEME_RGB 103      /* .. its red, green, blue (fallback = which): 0-255 */
-#define CHEAT_PLAYERS 104  /* CHEATS: Proto Man and Bass without the shop (mm6_save.c) */
+#define CHEAT_PLAYERS 104  /* CHEATS: Proto Man, Bass and Zero without the shop (mm6_save.c) */
 #define WHEEL_STICK 105    /* WEAPON WHEEL: the right stick's directions (the engine's setting, config.ini) */
 #define CHEAT_HEALTH 106   /* .. INFINITE HEALTH, INFINITE AMMO (mm6_cheats.c) */
 #define CHEAT_AMMO 107
@@ -245,7 +245,7 @@ static const char *const k_shortcut_help[2][2] = {{"PRESS A TO CHANGE ONE.", "TH
 #endif
 enum { CHEAT_LINES = 3 };   /* (what fits under eight of them) */
 static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the row the cursor is on */
-    {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE THEM AS YOU START."},
+    {"PLAY AS PROTO MAN, BASS OR", "ZERO WITHOUT BUYING THEM.", "CHOOSE THEM AS YOU START."},
     {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE."},
     {"WEAPONS NEVER RUN OUT.", "", ""},
     {"DYING COSTS NO LIFE.", "THE GAME IS NEVER OVER.", ""},

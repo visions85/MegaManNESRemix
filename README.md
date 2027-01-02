@@ -17,7 +17,7 @@ games: you need your own copies.
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
 - **Proto Man and Bass.** Play the whole game as either of them, once you have bought them in the shop. To play as them from the start, open OPTIONS, turn to the CHEATS page and switch on ALL CHARACTERS. Bass can also buy a double jump there.
-- **Zero (new, expect bugs).** Buy him in the shop for 300 screws. He has his own buster, the Z-Saber, a double jump and a dash in the air, and platforms of his own where the others need Rush. One player only for now, and the cheat doesn't unlock him.
+- **Zero (new, expect bugs).** Buy him in the shop for 300 screws, or switch on ALL CHARACTERS to play as him from the start. He has his own buster, the Z-Saber, a double jump and a dash in the air, and platforms of his own where the others need Rush. One player only for now.
 - **Cheats, if you want them.** The CHEATS page in OPTIONS also has INFINITE HEALTH, INFINITE AMMO, INFINITE LIVES and INFINITE SCREWS, ONE-HIT ENEMIES and ONE-HIT BOSSES, and MOON JUMP (hold the jump button to keep rising), on the title screen and in the pause menu.
   Pits and spikes still kill, whatever your health.
 - **Mega Man 2 on Normal or Difficult.** Pick one of its Robot Masters and choose. On Difficult most enemies and all bosses take twice the
