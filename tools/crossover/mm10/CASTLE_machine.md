@@ -37,3 +37,9 @@ its opening by his own shots, both ways of the lightning, both weaknesses, death
 
 Testing: `MM6_WILY10_FORM=2` starts with form 2; `POKE 03ED FF` ends a form; `MM6_ENEMY_TRACE=1` logs moves ("machine n" = MS10_ number).
 Teleporter: `MM6_WILY10_MASK=FF MM6_QA_BEAM=128:116`, page 7.
+
+Speeds read again (2027-01-01, a player's report that the attacks are too fast; [Easy] {Hard}), all equal to ours on Normal:
+rockets $180 on every difficulty (`$80310D40` on), first turn after 20 frames (`$8011E604`), then every 10 (13-relative `$8067B558`);
+bulb [$3C0] $400 {$500} (`$803116E0`), falls with $40 up to $700, brakes by $C0/$100 to $80; electric balls wait 30 frames
+(`$8067B5F8`), fly [$700] $900 (`$80311710`), the wall goes [$1C0] $200 {$280} (`$803116F0`); dashes $20, past $2C0 back to $200
+(`$80310B20`, `$80310B30`). The report's recording ran at 58 frames a second. Easy is the only slower one, and the remix has no Easy.
