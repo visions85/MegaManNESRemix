@@ -27,6 +27,10 @@ page 13's count as free: the bulb is gone before page 13 comes into sight. If `b
 A stage may hold fewer than 256 frames over all its kinds; past that the log says "too many frames" and **all** objects of the stage are off.
 Sheep Man's stage is close to it: `make_kind` limits the frames of `T_BOONE10`, `T_RUN10` and `T_BULB10`.
 
+The second fire bird (it comes in at the left, high) has set $3E's second colours, purple, and so have its flames in a dash; the embers are orange from
+both: MM10 adds the bird's number to its colour row (object byte $2F: $800DDDB8, $800DDB3C, read at $80093FE0). Here it is a kind of its own,
+`T_FIRE10P`, with sprite row 2 (reported 2027-01-02: both were orange).
+
 ## Differences
 - All: Normal's numbers for every difficulty. The stage song goes on.
 - Goalkeeper: no dizzy state; when one of both fists hits, the other does not leave with it.

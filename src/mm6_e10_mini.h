@@ -16,17 +16,19 @@
     {T_GOAL10, 15, {0, 11, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10}}, {T_GOAL10, 17, {0, 11, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10}, -4},
     {T_GOAL10, 19, {0, 11, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10}}, {T_GOAL10, 21, {0, 0, 10, 0, 9, 9}},
     {T_FIRE10, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 14, 0, 13, 14, 15}},   /* (its pale yellow as white: one sprite a tile) */
+    {T_FIRE10P, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 14, 0, 13, 14, 15}},
     {T_BULB10, 0, {0, 1, 0, 3, 0, 2}},                   /* (the machine itself and its belts are in the background) */
     {T_BULB10, 9, {0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 5}}, {T_BULB10, 11, {0, 1, 0, 3, 0, 2}},
 #endif
 #ifdef E10_ROWS
     {M10(0x01010500u), T_GOAL10, 26, 32, 0x26, "MM10 goalkeeper", 15, 4, 0, {2 | OWN, 0, 1, 3 | OWN}, 0, 0, -1, 0},
     {M10(0x01010A00u), T_FIRE10, 36, 24, 0x3E, "MM10 fire birds", 20, 4, 0, {0, 0, 0, 3 | OWN}, 0, 0, -1, 0},
+    {M10(0x01010A01u), T_FIRE10P, 36, 24, 0x3E, "MM10 fire birds (purple)", 20, 4, 0, {0, 0, 0, 2 | OWN}, 0, 0, -1, 0, 1},
     {M10(0x01010900u), T_BULB10, 44, 58, 0x34, "MM10 light bulb", 20, 4, -28, {2 | OWN, 1, 0, 0}, 0x1FFFE0, 0, -1, 0},
 #endif
 #ifdef E10_CASES
     case T_GOAL10: return ai_goal10;
-    case T_FIRE10: return ai_fire10;
+    case T_FIRE10: case T_FIRE10P: return ai_fire10;
     case T_BULB10: return ai_bulb10;
 #endif
 #ifdef E10_CODE
@@ -43,10 +45,11 @@ static int mini_slot(uint8_t type)                       /* the living mini-boss
     for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) if (en_slot_kind(s) == type && R(O_PHASE + s) < 0x80) return s;
     return -1;
 }
+static int fbird(int kind) { return kind == T_FIRE10 || kind == T_FIRE10P; }   /* (the first bird, the second) */
 static int mini_count(uint8_t type, int lo, int hi)      /* its children in phases lo .. hi */
 {
     int n = 0;
-    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) n += en_slot_kind(s) == type && R(O_PHASE + s) >= lo && R(O_PHASE + s) <= hi;
+    for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s) n += (en_slot_kind(s) == type || (type == T_FIRE10 && fbird(en_slot_kind(s)))) && R(O_PHASE + s) >= lo && R(O_PHASE + s) <= hi;
     return n;
 }
 static int mini_cell(int k, int x, int y, int group, int on)   /* 1: it was the other way */
@@ -349,7 +352,8 @@ static void ai_goal10(Obj *o)
  * each when both are still: they change heights ($1C0) or both dash across, by chance, no more than twice running ($800DF0..); and a high
  * one, or the last one, throws three embers at Mega Man (48 px apart, 50 frames' flight, 60 when he is over 128 px away; gravity $40), which burn 30 frames on the floor.
  * A dash waits until the low one is at the bottom of its hover (a lone high one: the top); the bird turns into fire (motions 2, 5),
- * flies $400 with two flames behind it, and turns round at the far side.
+ * flies $400 with two flames behind it, and turns round at the far side. The second has its set's second colours, and its flames too ($2F of an object
+ * is added to its colour row: $80093FE0; the init puts the bird's number there, $800DDDB8, and a flame its bird's, $800DDB3C); the embers are all orange.
  * phase BQ_* (no picture; aux: the last choice, bit 2 it was twice). A bird: phase BF_*; aux: bit 0 right, bit 1 high, bits 2-3 what it is to do BO_*,
  * bit 4 done with it; timer; vx the hover's angle; an ember: BM_*. */
 enum { BQ_INIT, BQ_IN, BQ_MOVE, BQ_MOVED, BQ_THROWN, BQ_LAST,
@@ -369,7 +373,7 @@ static void fbird_part(Obj *o)
     int x, y; en_player_pos(&x, &y);
     if (o->phase == MINI_BOOM) { harmless(o); o->hidden = 1; o->fate = 5; return; }
     if (o->phase >= BFT_INIT) {                            /* a flame behind a dashing one (aux its slot, timer its place) */
-        if (en_slot_kind(o->aux) != T_FIRE10 || R(O_PHASE + o->aux) != BF_FLY) { o->fate = 2; return; }
+        if (!fbird(en_slot_kind(o->aux)) || R(O_PHASE + o->aux) != BF_FLY) { o->fate = 2; return; }
         shot_box(o, 4, 24, 12);
         o->x += o->right ? 0x400 : -0x400;
         en_hold(o, 8 + (R(0xF3) / 4 + o->timer) % 3);
@@ -426,7 +430,7 @@ static void fbird_part(Obj *o)
         else if (todo == BO_THROW) { o->phase = BF_THROW0; o->timer = 0; }
         else {
             int go = high ? lone && o->vx > 184 && o->vx < 200 : o->vx > 56 && o->vx < 72;   /* a high one goes with the low one */
-            for (int s = FIRST_SLOT; high && !lone && s <= LAST_SLOT; ++s) go |= s != o->slot && en_slot_kind(s) == T_FIRE10 && (R(O_PHASE + s) == BF_CROUCH || (R(O_PHASE + s) == BF_HOVER && R(O_AUX + s) & 2));
+            for (int s = FIRST_SLOT; high && !lone && s <= LAST_SLOT; ++s) go |= s != o->slot && fbird(en_slot_kind(s)) && (R(O_PHASE + s) == BF_CROUCH || (R(O_PHASE + s) == BF_HOVER && R(O_AUX + s) & 2));
             if (go) { o->phase = BF_CROUCH; o->timer = 0; }
         }
         break;
@@ -477,7 +481,7 @@ static void fbird_part(Obj *o)
             for (int i = -1; i < 2; ++i) {
                 int d = x + 48 * i - ex;
                 if (d > 200) d = 200; else if (d < -200) d = -200;
-                const int c = child(o, ex, ey, o->right, BM_INIT);
+                const int c = child_as(o, T_FIRE10, ex, ey, o->right, BM_INIT);   /* (orange from either bird) */
                 if (c >= 0) en_set_speed(c, d * 256 / t, (208 - 4 - ey) * 256 / t - 0x40 * t / 2);
             }
             SFX10(0x70, SE9_LAVA, 0x27);
@@ -496,7 +500,7 @@ static void ai_fire10(Obj *o)
         if (sram()[MINI_DONE]) { o->fate = 2; return; }
         if (!mini_in(page)) return;
         for (int i = 0; i < 2; ++i) {
-            const int c = child(o, page * 256 + (i ? 32 : 224), 8, i, BF_IN);
+            const int c = child_as(o, i ? T_FIRE10P : T_FIRE10, page * 256 + (i ? 32 : 224), 8, i, BF_IN);
             if (c >= 0) W(O_AUX + c, i ? 2 : 1);
         }
         o->phase = BQ_IN; o->aux = 0;
@@ -504,7 +508,7 @@ static void ai_fire10(Obj *o)
     }
     int slot[2], n = 0, still = 1;
     for (int s = FIRST_SLOT; s <= LAST_SLOT && n < 2; ++s)
-        if (en_slot_kind(s) == T_FIRE10 && R(O_PHASE + s) >= BF_IN && R(O_PHASE + s) <= BF_END) {
+        if (fbird(en_slot_kind(s)) && R(O_PHASE + s) >= BF_IN && R(O_PHASE + s) <= BF_END) {
             if (R(O_PHASE + s) != BF_HOVER || R(O_AUX + s) >> 2) still = 0;
             slot[n++] = s;
         }

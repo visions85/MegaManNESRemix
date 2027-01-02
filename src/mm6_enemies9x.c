@@ -85,6 +85,7 @@ enum { T_UP = 1, T_DOWN, T_GAB, T_SPIDER, T_CANNON_L, T_CANNON_R, T_JUMP, T_HOLE
 #define B10_ENUM
 #include "mm6_b10_all.h"
 #undef B10_ENUM
+       T_FIRE10P,                                        /* (mm6_e10_mini.h; last, so that the others keep their numbers in saved states) */
        T_LAST10,
        T_FIRST7 = 0x100,                                 /* [MM7] past the items, whose numbers end at 0xEF */
 #define E7_ENUM
@@ -1384,8 +1385,9 @@ static int build_(int s)
         o->screen = mini[i].page; o->x = mini[i].x; o->y = mini[i].y; o->type = mini[i].type;
         if (kind_of[t] < 0) { kind_of[t] = (int)s_nk; if (!make_kind(s, t, ids[t], &nid[t])) return 0; }
         kadd(&on[mini[i].page], t);
-        for (int q = 0; mini[i].type == T_BULB10 && q < NTYPE; ++q) {   /* (its steps) */
-            if (k_type[q].type != T_BOONE10) continue;
+        const int with = mini[i].type == T_BULB10 ? T_BOONE10 : mini[i].type == T_FIRE10 ? T_FIRE10P : 0;   /* (the bulb's steps, the second bird) */
+        for (int q = 0; with && q < NTYPE; ++q) {
+            if (k_type[q].type != with) continue;
             if (kind_of[q] < 0) { kind_of[q] = (int)s_nk; if (!make_kind(s, q, ids[q], &nid[q])) return 0; }
             kadd(&on[mini[i].page], q);
         }
