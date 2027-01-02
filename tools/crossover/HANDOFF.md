@@ -3484,4 +3484,7 @@ User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The 
 - Checked on Linux, headless: the report's last parts replayed in both builds (every shot there, level 1.00 against the archive's own wave, the storm unchanged under it); shots and jumps through two storms; a walk with a death in one; the pause menu in one;
   84 pictures the same; the sound of Blade, Pump, Sheep, Nitro, Jewel and Heat Man's stages byte for byte as before. Tools: `~/play910/f9` (`st3.sh`, `st_diff.py`, `streg.sh`).
 - Not tried: two players, online, Windows, Mac, Android, Switch.
-- **Seen, not changed:** the storm's sound goes on while the pause menu is open (MM10's own menu sound ends it there, ours is MM6's). $A0 (Pump Man's, priority 2) and $A4 (the sensor's beam in the castle, 3) are loops too, and refuse shots (4) in the same way.
+- **The pause menu** (user, the same day): the storm was heard in it. MM10's own menu sound ends it there; our menu's is MM6's. Its sound stands still with the storm now (`render_step`, `src/mm6_music9.c`) and goes on where it was.
+- **Found with it:** after SAVE AND QUIT in a storm its sound went on over the game over and the title (0.99.21 has that). `mm6_music10_stop` ends it with the stage's song.
+  Checked for both (Linux, headless): the menu opened in a storm, at its end and between two; RETRY STAGE, STAGE SELECT and SAVE AND QUIT in one; pictures the same, and the sound differs only where the storm is gone (`st_loop.py`, `st_has.py`).
+- **Seen, not changed:** $A0 (Pump Man's, priority 2) and $A4 (the sensor's beam in the castle, 3) are loops too, and refuse shots (4) in the same way.

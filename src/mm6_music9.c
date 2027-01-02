@@ -22,6 +22,7 @@
 #endif
 #include "mm6_versions.h"
 #include "mm6_music9.h"
+#include "mm6_crossover.h"
 #include "mm6_net.h"
 #include <math.h>
 #include <stddef.h>
@@ -371,6 +372,7 @@ static int play(const Wave *w, uint64_t *pos, double ratio, float g0, float g1, 
     return 1;
 }
 static void effect_wave(int id, Wave *w, float *vol);
+static int noise(int id);
 
 /* one 3 ms step or the rest of it: the sequencer and the envelopes move at its start */
 static void render_seq(Seq *q, float gain, float *out)
@@ -412,7 +414,7 @@ static void render_step(uint8_t audible, float *out)
     }
     for (int i = 0; i < SE_VOICES; ++i) {
         Wave w; float g;
-        if (!S.e[i].on) continue;
+        if (!S.e[i].on || (noise(S.e[i].id) && mm6_crossover_menu())) continue;   /* ([NOISE] the storm stands still in the pause menu, and so does its sound: issue 37's rule) */
         effect_wave(S.e[i].id, &w, &g);
         if (!M10) w.loop = 0;                            /* ([MM10] seven of its effects loop until they are stopped, $800205B8, or another plays) */
         if (!play(&w, &S.e[i].pos, 1.0, g, g, out, STEP)) S.e[i].on = 0;
@@ -430,6 +432,7 @@ void mm6_music9_stop(void)
 {
     if (S.song && getenv("MM6_MUSIC_DEBUG") && getenv("MM6_MUSIC_DEBUG")[0] == '3') fprintf(stderr, TAG " song %d off\n", mm6_music9_song());
     memset(S.q, 0, sizeof S.q); S.song = S.paused = S.fading = 0; S.fade = 1.f; S.rate = 0;
+    for (int i = 0; i < SE_VOICES; ++i) if (noise(S.e[i].id)) S.e[i].on = 0;   /* ([NOISE] its stage is over: after SAVE AND QUIT the storm was heard up to the title) */
 }
 void mm6_music9_start(int song)
 {
