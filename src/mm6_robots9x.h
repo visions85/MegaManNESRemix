@@ -714,7 +714,8 @@ static void ai_saucer(Obj *o)
         o->aux = px(o->y); o->phase = SK_FLY;
     }
     box(o, 1, 2, 14, 12);
-    if (en_take_hits(o) == 2) return;
+    if (en_take_hits(o) == 2) { mm6_music9_sfx_stop(0x48); return; }   /* ($8005431C; another one in the air starts it again) */
+    if (!mm6_music9_sfx_on(0x48)) (void)mm6_music9_sfx(0x48);          /* SE_EM_UFO, over and over while it flies ($80054758; F9 report 561cfa) */
     en_hold(o, 4 + R(0xF3) / 6 % 4);
     o->x += o->right ? 0x160 : -0x160;
     o->y = o->aux * 256 + sin256(o->timer << 8) * 36; o->timer = (o->timer + 1) & 255;
