@@ -17,6 +17,7 @@ games: you need your own copies.
   there is always something new to try.
 - **Its own story.** Eight robots at a time never worked, so this time Dr. Wily switches them all on at once.
 - **Proto Man and Bass.** Play the whole game as either of them, once you have bought them in the shop. To play as them from the start, open OPTIONS, turn to the CHEATS page and switch on ALL CHARACTERS. Bass can also buy a double jump there.
+- **Zero (new, expect bugs).** Buy him in the shop for 300 screws. He has his own buster, the Z-Saber, a double jump and a dash in the air, and platforms of his own where the others need Rush. One player only for now, and the cheat doesn't unlock him.
 - **Cheats, if you want them.** The CHEATS page in OPTIONS also has INFINITE HEALTH, INFINITE AMMO, INFINITE LIVES and INFINITE SCREWS, ONE-HIT ENEMIES and ONE-HIT BOSSES, and MOON JUMP (hold the jump button to keep rising), on the title screen and in the pause menu.
   Pits and spikes still kill, whatever your health.
 - **Mega Man 2 on Normal or Difficult.** Pick one of its Robot Masters and choose. On Difficult most enemies and all bosses take twice the
@@ -454,8 +455,11 @@ On the Nintendo Switch the buttons go by their names there: [all of them](docs/S
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.99.19. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.99.20. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
+
+**Zero is brand new in 0.99.20 and probably buggy.** An automatic player has been through the castles with him, but hardly anybody has played him by
+hand yet. If something goes wrong, press F9 right there and tell us, or open an issue.
 
 The Mega Man 7 stages are new in 0.99. All eight and the castle have been won in recorded test runs, but hardly played by hand yet. If something
 looks wrong there, please open an issue.
