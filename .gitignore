@@ -6,7 +6,8 @@
 /*.nes
 /*.NES
 /*.cycstate
-/*.log
+*.log
+*.orig
 __pycache__/
 
 *.zip
@@ -19,6 +20,43 @@ __pycache__/
 *.nes
 *.NES
 # the games' own files
+/roms/
+/rockman/
 /rockman7fc/
+/rockman8fc/
 /mm7/
+/mm8/
+/mm9/
+/mm10/
 *.pttune
+*.[wW][aA][dD]
+*.arc
+*.brsar
+*.brstm
+*.fds
+*.unf
+*.unif
+*.rar
+# signing keys
+*.keystore
+*.jks
+*.p12
+*.pem
+# packed programs and their libraries
+*.apk
+*.dmg
+*.AppImage
+*.so
+*.dylib
+# what the game and the launcher write
+/bug-reports/
+/mods/packages/
+/mods/state.toml
+# scratch folders
+/t/
+/w/
+/scratch/
+# pictures that stay on this computer
+/shots/
+# in git all the same; its edits in one folder are hidden with git update-index --skip-worktree
+/tools/crossover/HANDOFF.md
