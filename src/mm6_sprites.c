@@ -187,6 +187,12 @@ int mm6_sprites_own(int owner,const uint8_t *o,uint8_t px[64]){
 /* The same for an item while there is no list (he is not in the stage yet, or gone), and for the letter of a W- or M-tank, which is no
  * object's sprite (owner 255, mm6_tanks.c; with both on the screen the M's is right here only): the console's sprite o alone. */
 int mm6_sprites_item(int owner,const uint8_t *o,uint8_t px[64]){
+    uint8_t bar[2];
+    if(owner==255 && o[3]==0x28 && mm6_hud_edge(o,512)>=0 && mm6_en9x_bar(bar)){     /* a piece of the boss's bar (MM6 3E:CFCA) */
+        const int table=cyc_render_line_sprite_table(o[0]+1)+o[1]*16;const uint8_t hue[4]={0,64|0x0F,(uint8_t)(64|bar[0]),(uint8_t)(64|bar[1])};
+        for(int i=0;i<64;i++){const int y=(o[2]&128)?7-i/8:i/8,bit=(o[2]&64)?i&7:7-(i&7);px[i]=hue[(mm6_view_chr(table+y)>>bit&1)|(mm6_view_chr(table+y+8)>>bit&1)<<1];}
+        return 1;
+    }
     const int letter=owner==255 && o[1]==0x9E && !(o[2]&3) && mm6_tanks_on_screen();
     if(o[0]>=239 || (!letter && (owner<1 || owner>22)))return 0;
     Part p={.y=(uint8_t)(o[0]+1),.owner=(uint8_t)owner,.attr=o[2],.tile=o[1]};

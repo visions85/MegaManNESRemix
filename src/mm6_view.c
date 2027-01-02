@@ -289,7 +289,7 @@ static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) 
     int adapter=owner==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
     int top=o[0]+1,height=cyc_render_line_sprite16(top<240?top:239)?16:8;
-    uint8_t hues[64];const int extra=height==8 && slot>=0 && (mm6_sprites_own(owner,o,hues) || ((s_away || owner==255) && mm6_sprites_item(owner,o,hues)));   /* (its own colours: mm6_sprites_extra) */
+    uint8_t hues[64];const int extra=height==8 && ((slot>=0 && mm6_sprites_own(owner,o,hues)) || ((owner==255 || (s_away && slot>=0)) && mm6_sprites_item(owner,o,hues)));   /* (its own colours: mm6_sprites_extra) */
     for(int y=0;y<height;y++) {
             int py=top+y;if(py>=240 || (!s_no_flicker && slot>=0 && !s_allowed[slot][py]) || !(cyc_render_line_mask(py)&16))continue;
         int row=(o[2]&128)?height-y-1:y;

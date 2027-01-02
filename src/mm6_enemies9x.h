@@ -67,6 +67,7 @@ int mm6_en9x_no_hurt(unsigned type);                /* 1 = Mega Man touching it 
 int mm6_en9x_lands(unsigned type);                         /* 1 = a solid he lands on by however little of its edge (MM9's moving blocks) */
 int mm6_en9x_over(unsigned type);                          /* 1 = a solid that floats over him and must not press him into the floor (MM10's rocket balls) */
 int mm6_en9x_side(unsigned type);
+int mm6_en9x_bar(uint8_t c[2]);                          /* the boss in this fight is one of MM9's or MM10's: his bar's colours, the middle and the sides; 0 no */
 int mm6_en9x_alone(unsigned type);                         /* 1 = makes no other objects */
 int mm6_en9x_proof(int type, int child);      /* turns every shot away and has no open pose (mm6_enemies_proof) */
 int mm6_en9x_cell(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);   /* [MM7] what a cell shows now, 0: as the map (mm6_e7.h, .cell) */

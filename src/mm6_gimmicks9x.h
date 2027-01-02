@@ -1092,5 +1092,20 @@ int mm6_en9x_owned(unsigned type, int slot) { return type >= T_FIRST7 ? far7((in
 int mm6_en9x_no_hurt(unsigned type) { return type == T_JET; }
 int mm6_en9x_lands(unsigned type) { return type == T_UP || type == T_DOWN; }
 int mm6_en9x_over(unsigned type) { return type == T_WAVE10 || type == T_WAVE10L; }
+/* A boss's bar is in two colours of his own in MM9 and MM10: his setup hands them over (MM9 $8000F134, MM10 $80023444; colours 2, the light middle, and 3, the
+ * sides, as MM6's bar has them). Here the bar has one of his sprites' rows (mm6_boss4w_bar_row), whose light colour is often the third: Sheep Man's was white
+ * at the sides and orange in the middle (F9 report e5f198). NES colours by mm6_select_mm9_color. MM9's Wily Machine (two forms, two pairs) is not in it. */
+int mm6_en9x_bar(uint8_t c[2])
+{
+    static const struct { int16_t type; uint8_t mid, side; } k[] = {
+        {T_MAGMA, 0x27, 0x16}, {T_TORNADO, 0x27, 0x19}, {T_PLUG, 0x24, 0x14}, {T_GALAXY, 0x20, 0x2B}, {T_CONC, 0x20, 0x27}, {T_JEWEL, 0x20, 0x25}, {T_HORNET, 0x27, 0x17},
+        {T_SPLASH, 0x20, 0x21}, {T_TWIN, 0x2A, 0x19}, {T_FAKE, 0x21, 0x12},
+        {T_BLADE10, 0x27, 0x14}, {T_PUMP10, 0x32, 0x12}, {T_CHILL10, 0x20, 0x2C}, {T_COMMANDO10, 0x27, 0x19}, {T_STRIKE10, 0x27, 0x16}, {T_SOLAR10, 0x27, 0x17}, {T_SHEEP10, 0x32, 0x27},
+        {T_NITRO10, 0x00, 0x15}, {T_PUNK10, 0x36, 0x16}, {T_ENKER10, 0x27, 0x12}, {T_BALLADE10, 0x27, 0x13},
+        {T_CRAB10, 0x24, 0x05}, {T_ARC10, 0x20, 0x26}, {T_CAPSULE10, 0x26, 0x05}, {T_BLOCK10, 0x22, 0x15}, {T_MACHINE10, 0x20, 0x26}};
+    const int type = R(0x0642) ? mm6_enemies_kind9(8) : -1;
+    for (unsigned i = 0; type >= 0 && i < sizeof k / sizeof k[0]; ++i) if (k[i].type == type) { c[0] = k[i].mid; c[1] = k[i].side; return 1; }
+    return 0;
+}
 int mm6_en9x_alone(unsigned type) { return type == T_WAVE10 || type == T_WAVE10L; }   /* (makes no shots; a spike only when he is near) */
 int mm6_en9x_margin(unsigned type) { return type >= T_FIRST7 ? (far7((int)type) ? far7((int)type) : -1) : type == T_STAND10 || type == T_STAND10L ? 40 : pump10(type) ? 64 : type == T_DRAGON ? 255 : type == T_BIRD10 ? 64 : type == T_SENSOR10 || type == T_PRESS10 ? 40 : type == T_VENT10 ? 96 : type == T_SWING || type == T_ROLL || type == T_MOVE || type == T_HORN || type == T_SEESAW10 ? 72 : type == T_SAUCER || type == T_CAR10 ? 72 : type == T_LAVA || type == T_FLOW || type == T_BRICK || type == T_CBLOCK10 || type == T_LOCKER10 || type == T_LOCKERW10 || type == T_PAINTER || type == T_PROP || type == T_PUSHER || type == T_SHARK || type == T_TWIN || type == T_WILY ? 40 : type == T_UMBRELLA || type == T_FISH ? 32 : type == T_WARP || type == T_SCISSORS || type == T_BALLOON || type == T_WHEEL ? 24 : type == T_MACHINE10 ? 40 : type == T_BLOCK10 ? 40 : type == T_CAPSULE10 ? 40 : type == T_CRAB10 ? 128 : -1; }

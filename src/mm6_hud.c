@@ -1,6 +1,7 @@
 /* Native CFCA meters, captured once for each seat and latched with DMA. */
 #include "mm6_hud.h"
 #include "mm6_cheats.h"
+#include "mm6_enemies9x.h"
 #include "mm6_weapons.h"
 #include "mm6_coop.h"
 #include "mm6_proto.h"
@@ -45,7 +46,8 @@ void mm6_hud_capture(void){
     }
     next.boss_on=R(0x642)!=0;
     if(next.boss_on){int row=mm6_boss4w_bar_row?mm6_boss4w_bar_row():3;   /* MM4 WM4 / capsule: row 2 (mm6_boss4w_capsule.c) */
-        for(int i=0;i<4;i++)next.boss_colors[i]=R(0x370+row*4+i);ok=ok && meter(next.boss,R(0x3ED),16,row);}
+        for(int i=0;i<4;i++)next.boss_colors[i]=R(0x370+row*4+i);
+        uint8_t own[2];if(mm6_en9x_bar(own)){next.boss_colors[1]=0x0F;next.boss_colors[2]=own[0];next.boss_colors[3]=own[1];}ok=ok && meter(next.boss,R(0x3ED),16,row);}
     if(ok){next.valid=1;B=next;}
 }
 void mm6_hud_latch(void){F=B;}

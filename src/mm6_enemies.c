@@ -3652,6 +3652,13 @@ int mm6_enemies_mm3_type(int slot)
     return -1;
 }
 /* [W3a] the kind type (MM2 / MM3 ... id) of whatever runs in slot, children included; -1 = none */
+int mm6_enemies_kind9(int slot)                         /* the kind type running in slot if it is one of MM9's, MM10's or MM7's, else -1 (the other games' types have the same numbers) */
+{
+    const int stage = s_built ? stage_now() : -1;
+    if (stage < 0 || slot < FIRST_SLOT || slot > LAST_SLOT || !R(O_TYPE + slot)) return -1;
+    for (int i = 0; i < s_st[stage].nkinds; ++i) if (k_types[i] == R(O_TYPE + slot)) return kind_of(stage, i)->game == 9 ? kind_of(stage, i)->type : -1;
+    return -1;
+}
 int en_slot_kind(int slot)
 {
     int stage = s_built ? stage_now() : -1;

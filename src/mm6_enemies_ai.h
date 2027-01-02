@@ -371,6 +371,7 @@ int en4_take_hits_as(Obj *o, int type, int buster);   /* the same for an MM4 chi
 int en_boss_hits(Obj *o);                     /* Robot Master body: 0 none, 1 hurt, 2 killed (fate 4) */
 int en_hitbox(int w, int h);                  /* the MM6 hitbox id nearest a w x h px box */
 int en_count(int stage, unsigned mm2);        /* live objects of an MM2 kind */
+int mm6_enemies_kind9(int slot);            /* the same, -1 too for another game than MM9, MM10, MM7 */
 int en_slot_kind(int slot);                  /* [W3a] the kind type running in slot (children too), -1 none */
 int en_mm2_screen(int stage, int page);       /* MM2's screen of an MM6 page (Wily stages start later) */
 int en_spawn(int stage, unsigned mm2, int x, int y, int right);   /* slot or -1 */
