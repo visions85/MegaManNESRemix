@@ -28,7 +28,7 @@ seen to give a weapon; where MM10 awards weapons was not traced.
 - MM10's intro first shakes and breaks the ceiling for 120 frames (3 x 2 cells, debris): left out. He falls in as the wheel at x 216 as in MM10, but at MM6's
   speed and without hovering while he uncurls (`mm6_en9x_fall_pic`). His pose runs while the bar fills.
 - One centred box a pose, up to 4 px smaller than MM10's.
-- Damage is the crossover's default: a full charge does 3 and special weapons hurt him; MM10 bounces them.
+- As in MM10 a full charge and the special weapons bounce off him (`spec_class10`, `mm6_b10_enker.h`), but for the Mirror Buster. A report asked (F9 18ff65).
 - The screen's shake at the wall (under 1 px) is left out. His crushers vanish at once when he is beaten.
 - MM10 lets a few shots (class 1 index $0D objects, or flag 4) destroy a crusher ($800FDE10): left out.
 - His choices: MM10's odds from MM6's state.
