@@ -36,6 +36,7 @@ int mm6_s9_own_page(const char *key, int x, int y);                     /* [ES] 
 int mm6_s9_letter(const uint8_t *p, int left, int x, int y);            /* a letter of a message; how many bytes it took */
 const uint8_t *mm6_s9_renamed(const uint8_t *p, int *len);              /* a message with Rockman's names, when they are wanted */
 void mm6_s9_argb(int x, int y, uint32_t argb);                         /* [T7] one px */
+uint32_t mm6_s9_at(int x, int y);                                       /* [ZERO] the px there, on the picture */
 int mm6_s9_plain_on(void);                                            /* [T7] now without figures (mm6_scene9_plain) */
 int mm6_s9_has(int slot);                                            /* [T7] the file is there */
 void mm6_s9_fade(int level);                                         /* 0 black .. 32 full, over the whole picture */

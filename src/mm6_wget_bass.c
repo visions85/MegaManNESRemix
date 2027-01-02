@@ -7,6 +7,7 @@
  * is background once he moves: painted over. Nothing here is game state: found again each frame. */
 #include "mm6_wget.h"
 #include "mm6_bass.h"
+#include "mm6_zero.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 void mm6_view_overlay_wget(int on);          /* mm6_view.c */
@@ -22,6 +23,7 @@ typedef struct {
     int16_t x0, x1, y0, y1;                /* it is cut to these */
     int16_t cx0, cx1, cy0, cy1;            /* cover: MM6's background figure */
     uint8_t pal[8];
+    uint8_t zero;
 } Show;
 static Show s_next, s_show;
 static int s_mid = 128, s_seen;            /* MM6's own: his middle; 2 standing, 1 he is background */
@@ -49,6 +51,7 @@ static void hide(int first, int last, const Box *b)
     }
 }
 static void cut(int x0, int x1, int y0, int y1) { s_next.x0 = (int16_t)x0; s_next.x1 = (int16_t)x1; s_next.y0 = (int16_t)y0; s_next.y1 = (int16_t)y1; }
+enum { ZH = 102, ZM = 55 };                              /* [ZERO] his portrait's height; his middle in it */
 enum { FIG7 = 28 };                                      /* Bass's picture in the place of MM7's */
 static void at(int kind, int x, int y) { s_next.kind = (uint8_t)kind; s_next.x = (int16_t)x; s_next.y = (int16_t)y; }
 
@@ -56,12 +59,14 @@ void mm6_wget_bass_step(int game)          /* 0: no big figure now */
 {
     s_show = s_next;
     memset(&s_next, 0, sizeof s_next);
-    mm6_wget7_show(game == 7 && !mm6_bass_selected());
+    const int zero = mm6_zero_selected();                            /* [ZERO] PLAYER SELECT's portrait of him, and his small pictures */
+    mm6_wget7_show(game == 7 && !mm6_bass_selected() && !zero);
     mm6_wget10_show(game == 10);                                     /* (it has a picture of him of its own) */
     if (!game) { s_mid = 128; s_seen = 0; if (s_show.kind) mm6_view_overlay_wget(1); else mm6_view_overlay_wget(0); return; }
     const int hair = mm6_hair_on() && game == 5;                     /* [HAIR] the only other small figure (MM9's look draws him itself) */
     if (game == 7 || game == 10) mm6_view_overlay_wget(1);
-    if (!mm6_bass_selected() && !hair) return;
+    if (!mm6_bass_selected() && !hair && !zero) return;
+    s_next.zero = (uint8_t)zero;
     mm6_view_overlay_wget(1);
     const MM6Wget *w = mm6_wget_current();
     const uint8_t l = R(0x372), d = R(0x373);
@@ -73,19 +78,22 @@ void mm6_wget_bass_step(int game)          /* 0: no big figure now */
         b = find(0, 64, 0, 95, 40, 130);
         if (b.n < 20) return;
         hide(0, 64, &b);
-        at(PORTRAIT, 15, 38); cut(38, 92, 36, 130);
+        if (zero) at(PORTRAIT, 20, 130 - ZH); else at(PORTRAIT, 15, 38);
+        cut(38, 92, 36, 130);
         return;
     case 3:
         b = find(0, 64, 0, 255, 56, 184);
         if (b.n < 20 || b.x1 - b.x0 < 32) return;                    /* (the beam stays) */
         hide(0, 64, &b);
-        at(PORTRAIT, (b.x0 + b.x1 + 8) / 2 - 38, 57); cut(0, 256, 56, 184);
+        if (zero) at(PORTRAIT, (b.x0 + b.x1 + 8) / 2 - ZM + 8, 184 - ZH);   else at(PORTRAIT, (b.x0 + b.x1 + 8) / 2 - 38, 57);
+        cut(0, 256, 56, 184);
         return;
     case 4:
         b = find(0, 64, 0, 255, 60, 150);
         if (b.n < 20) return;
         hide(0, 64, &b);
-        at(PORTRAIT, (b.x0 + b.x1 + 8) / 2 - 62, 58); cut(0, 256, 40, 144);
+        if (zero) at(PORTRAIT, (b.x0 + b.x1 + 8) / 2 - ZM - 14, 144 - ZH); else at(PORTRAIT, (b.x0 + b.x1 + 8) / 2 - 62, 58);
+        cut(0, 256, 40, 144);
         return;
     case 5: {
         b = find(0, 48, 104, 152, 84, 130);
@@ -100,7 +108,7 @@ void mm6_wget_bass_step(int game)          /* 0: no big figure now */
     case 7: {                                                        /* MM7's is painted, not sprites */
         int x;
         if (!mm6_wget7_figure(&x)) return;
-        at(PORTRAIT, x + FIG7, 62); cut(-1000, 256, 40, 200);   /* (not cut at x 0: a wide picture goes on there) */
+        at(PORTRAIT, x + FIG7, zero ? 200 - ZH : 62); cut(-1000, 256, 40, 200);   /* (not cut at x 0: a wide picture goes on there) */
         return;
     }
     case 9: {
@@ -123,7 +131,8 @@ void mm6_wget_bass_step(int game)          /* 0: no big figure now */
         if (s_seen == 1) { s_next.flash = 1; s_next.pal[2] = w->light; s_next.pal[3] = w->dark; }   /* (since the white flash) */
         hide(0, 64, &b);
         s_next.cx0 = (int16_t)(s_mid - 36); s_next.cx1 = (int16_t)(s_mid + 36); s_next.cy0 = 72; s_next.cy1 = 174;
-        at(PORTRAIT, s_mid - 56, 66); cut(0, 256, 64, 176);
+        if (zero) at(PORTRAIT, s_mid - ZM, 176 - ZH); else at(PORTRAIT, s_mid - 56, 66);
+        cut(0, 256, 64, 176);
         return;
     }
     default: return;
@@ -142,6 +151,7 @@ static uint32_t tint(uint32_t c, int face)
     const int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
     const int hi = r > g ? r > b ? r : b : g > b ? g : b, lo = r < g ? r < b ? r : b : g < b ? g : b;
     if (hi < 24) return c;
+    if (s_show.zero) return r > 110 && g < r / 2 && b < r / 2 ? shade(c, cyc_render_color_value(s_show.pal[3])) : b > 110 && r < b / 2 ? shade(c, cyc_render_color_value(s_show.pal[2])) : c;   /* his red, the gem's blue */
     if (hi - lo < 28) return hi > 160 ? c : shade(c * 1u | 0xFF000000u, cyc_render_color_value(s_show.pal[3]));   /* grey armour (not the white) */
     if (!face && r > 120 && r > b + 80 && g > 50 && r - g > 20) return shade(c, cyc_render_color_value(s_show.pal[2]));   /* orange */
     return c;
@@ -169,12 +179,21 @@ int mm6_wget_bass_paint(uint32_t *out, int width, int origin)
     }
     if (s_show.kind == PORTRAIT) {
         int pw, ph;
-        const uint32_t *p = mm6_bass_portrait(&pw, &ph);
+        const uint32_t *p = s_show.zero ? mm6_zero_portrait(&pw, &ph) : mm6_bass_portrait(&pw, &ph);
         if (!p) return 1;
         const int left = s_show.x + (s_show.x0 < 0 ? mm6_wget7_lead(s_show.x - FIG7, origin) : 0);
         for (int y = 0; y < ph; ++y) for (int x = 0; x < pw; ++x) {
             const uint32_t c = p[y * pw + x];
             if (c) DOT(left + x, s_show.y + y, tint(c, x >= 36 && x < 60 && y >= 40 && y < 58));
+        }
+        return 1;
+    }
+    if (s_show.zero) {
+        Mm6ZeroPic z;
+        mm6_zero_picture(mm6_zero_stand_pose(), &z);
+        for (int i = 0; i < z.w * z.h; ++i) {
+            const int c = z.px[i], dx = z.x + i % z.w;
+            if (c) DOT(s_show.x + (s_show.right ? -dx - 1 : dx), s_show.y + 1 + z.y + i / z.w, s_show.flash && (c == 2 || c == 5) ? cyc_render_color_value(s_show.pal[c == 2 ? 3 : 2]) : mm6_zero_color(c, NULL));
         }
         return 1;
     }

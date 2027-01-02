@@ -58,6 +58,7 @@
  * screen: the hook runs after 3F:E1DD has filled the OAM buffer $0200 for the next NMI's DMA.
  *
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
+#include "mm6_zero.h"
 #include "mm6_words.h"
 #include "mm6_jukebox.h"
 #include "mm6_upscreen.h"
@@ -224,6 +225,8 @@ static const Row k_rows[] = {
 #undef BUTTON
 #undef FAVORITE
 #define OPTION_ROWS ((int)(sizeof k_rows / sizeof k_rows[0]))
+/* [ZERO] the button that fires the Mega Buster swings his Z-Saber */
+static const char *label_of(const Row *r) { return r->page == PAGE_CONTROLS && r->video == CTRL_BUTTON && r->fallback == 10 && mm6_zero_selected() ? "Z-SABER" : r->label; }
 #define SHADER_DIR "assets/shaders/"
 #define MAX_PAGE_ROWS 16
 
@@ -456,7 +459,7 @@ static void load_font(int poke)
     for (unsigned m = 0; m < sizeof k_messages / sizeof k_messages[0]; ++m) add_chars(k_messages[m], &next);
     for (int p = 0; p < PAGES; ++p) add_chars(k_pages[p], &next);
     for (int i = 0; i < OPTION_ROWS; ++i) {
-        add_chars(k_rows[i].label, &next);
+        add_chars(label_of(&k_rows[i]), &next);
         for (int k = 0; k <= k_rows[i].count && k < MAX_CHOICES; ++k)
             if (k_rows[i].name[k]) add_chars(k_rows[i].name[k], &next);
     }
@@ -817,7 +820,7 @@ static void draw(void)
             int key = 0, pad = 0;
             char text[24];
             GlyphSpec g;
-            put_text(nt, row, LABEL_COL, r->label);
+            put_text(nt, row, LABEL_COL, label_of(r));
             if (!present(r)) { put_text(nt, row, KEY_COL, KEYS ? "--" : ""); put_text(nt, row, PAD_COL, "--"); }
             else if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, KEYS ? "?" : ""); put_text(nt, row, PAD_COL, "?"); }
             else {
@@ -838,7 +841,7 @@ static void draw(void)
         } else if (k_rows[i].video == SHORTCUT) {
             int key = 0, pad = 0;
             char text[24] = "--";
-            put_text(nt, row, LABEL_COL, k_rows[i].label);
+            put_text(nt, row, LABEL_COL, label_of(&k_rows[i]));
             if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, KEYS ? "?" : ""); put_text(nt, row, SHORTCUT_COL, "?"); }
             else if (cyc_mod_input_shortcut(k_rows[i].fallback, &key, &pad)) {
                 key_text(key, text, sizeof text);
@@ -848,7 +851,7 @@ static void draw(void)
             } else put_text(nt, row, KEY_COL, text);
         } else {
             const Row *r = &k_rows[i];
-            put_text(nt, row, LABEL_COL + (r->sub ? 2 : 0), r->label);
+            put_text(nt, row, LABEL_COL + (r->sub ? 2 : 0), label_of(r));
             if (r->video == THEME_RGB || r->video == STATS_PAGE || r->video == CREDITS_PAGE) {
                 char n3[24];
                 if (r->video != THEME_RGB) snprintf(n3, sizeof n3, "%d/%d", s_value[i] + 1, r->video == STATS_PAGE ? stats_pages() : credits(NULL, 0));
@@ -998,7 +1001,7 @@ void mm6_options_show_slots(int from_continue, const char *const text[3], unsign
 static int s_player;                         /* what it chose: 1-3 the character + 1, SLOT_BACK, 0 nothing */
 void mm6_options_show_players(int mask, int who)
 {
-    static const char *const k_name[3] = {"MEGA MAN", "PROTO MAN", "BASS"}, *text[3];
+    static const char *const k_name[3] = {"MEGA MAN", "PROTO MAN", "BASS"}, *text[3];   /* ([ZERO] he is on mm6_psel.c's screen only) */
     for (int i = 0; i < 3; ++i) text[i] = mask >> i & 1 ? k_name[i] : "";
     mm6_options_show_slots(1, text, (unsigned)mask, who + 1);
     if (!S.open) return;

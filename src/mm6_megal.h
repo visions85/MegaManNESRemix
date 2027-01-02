@@ -6,6 +6,7 @@
 #define MM6_MEGAL_PAGE 13       /* its select page */
 #define MM6_MEGAL_STAGES 53      /* [MM7] its castle's four came last: runs begun before are of the first 49 */
 #define MM6_MEGAL_CHARS 3       /* mm6_char.h's */
+#define MM6_MEGAL_ZERO 45       /* one character's 3 difficulties */
 #define MM6_MEGAL_SAVE 135      /* save version 31: a run and its records, 3 characters x 3 difficulties x 15 bytes */
 enum { MEGAL_NORMAL, MEGAL_HARD, MEGAL_EXPERT, MEGAL_MODES };
 enum { MEGAL_NEW, MEGAL_GOON, MEGAL_CLEARED, MEGAL_RETRY, MEGAL_OVER, MEGAL_DONE, MEGAL_KINDS };   /* what the card between the stages says */
@@ -37,6 +38,8 @@ int mm6_megal_paint(uint32_t *out, int width, int origin);   /* mm6_view.c; NULL
 /* ---- the save */
 void mm6_megal_save(uint8_t out[MM6_MEGAL_SAVE]);
 void mm6_megal_load(const uint8_t *in);    /* NULL: a new game */
+void mm6_megal_save_zero(uint8_t out[MM6_MEGAL_ZERO]);   /* [ZERO] save version 38; loaded after the others */
+void mm6_megal_load_zero(const uint8_t *in);
 /* the castles' progress as it was before the run, into the save's file bytes (a run must not touch it) */
 void mm6_megal_real(uint8_t *file);
 

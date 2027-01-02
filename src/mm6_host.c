@@ -9,6 +9,7 @@
 #include "mm6_wget.h"
 #include "mm6_sellook.h"
 #include "mm6_proto.h"
+#include "mm6_zero.h"
 #include "mm6_bass.h"
 #include "mm6_world.h"
 #include "mm6_sprites.h"
@@ -242,6 +243,7 @@ void mm6_controls_rearm(int what){
 static const char *weapon_name(int v) {
     static const char *const mm6[10]={"M.BUSTER","Y.SPEAR","W.STORM","B.ATTACK","F.BLAST","PLANT.B","KNIGHT.C","SILVER.T","C.FLASH","BEAT"};
     if(!v && mm6_bass_selected())return MM6_BASS_BUSTER;
+    if(!v && mm6_zero_selected())return MM6_ZERO_BUSTER;
     if(v>=0 && v<=9)return mm6[v];
     int k=mm6_weapons_value_k(v);
     return k?mm6_weapons_name(k):NULL;
@@ -372,7 +374,7 @@ static void input(void *ctx,uint8_t buttons[2]) {
         if((game&CYC_GAME_X) && !(p->previous&CYC_GAME_X))s_random=1;     /* either player's: the select is both's (mm6_coop_input) */
         if(menu && mm6_options_game_input(&buttons[i])){mm6_weapons_menu_pane(3);buttons[i]|=0x20;}   /* the OPTIONS over the pause menu */
         unsigned held=game&(CYC_GAME_L|CYC_GAME_R),fresh=held&~p->previous,x=game&CYC_GAME_X,y=game&CYC_GAME_Y;
-        unsigned slide=y && !(p->previous&CYC_GAME_Y);
+        unsigned slide=y && !(p->previous&CYC_GAME_Y);const unsigned xheld=p->previous&CYC_GAME_X;
         if(menu && mm6_weapons_menu_open() && !mm6_options_open()){    /* the pause menu: L1 / L2 the items, R1 the weapons */
             const int to=(fresh&CYC_GAME_L) || ((game&CYC_GAME_Z) && !p->tank_held)?1:fresh&CYC_GAME_R?2:0;
             if(to){mm6_weapons_menu_pane(to);buttons[i]|=0x20;}      /* NES Select, which its loops look at */
@@ -389,12 +391,14 @@ static void input(void *ctx,uint8_t buttons[2]) {
         if(!s_on || !safe_for(i))p->slide=0;
         else if(p->slide==1){p->slide=2;buttons[i]|=0x84;}           /* Down + A */
         else{
-            if(slide && mm6_coop_read(i,0x94)==7)slide=0;
+            if(slide && mm6_coop_read(i,0x94)==7 && (i || !mm6_zero_selected()))slide=0;   /* ([ZERO] his dash in the air) */
             p->slide=slide?(buttons[i]&0x80?1:2):0;
             if(p->slide==1)buttons[i]&=(uint8_t)~0x80u;
             else if(p->slide)buttons[i]|=0x84;
         }
-        if(!s_on)p->buster=BUSTER_IDLE;
+        const int saber=!i && mm6_zero_selected();             /* [ZERO] his X button is the Z-Saber */
+        if(saber && x && !xheld && safe_for(i))mm6_zero_slash();   /* (with the other extra buttons off too: it is half his weapons) */
+        if(!s_on || saber)p->buster=BUSTER_IDLE;
         else if(x){
             if(p->buster>=BUSTER_RELEASED)p->buster=BUSTER_ON;
             else if(p->buster==BUSTER_IDLE && safe_for(i) && !(buttons[i]&0x40))p->buster=BUSTER_WANT;   /* not over B: with both held (or on one button) the weapon in hand goes first; the Pharaoh Shot's ball became a charged shot (issue 127) */
@@ -418,7 +422,7 @@ static void power(void *ctx) {
     }
     if(again)mm6_stats_power();
     again=1;
-    memset(s_players,0,sizeof s_players);memset(&s_rearm,0,sizeof s_rearm);s_buster_weapon=0;mm6_wheel_power();mm6_retry_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
+    memset(s_players,0,sizeof s_players);memset(&s_rearm,0,sizeof s_rearm);s_buster_weapon=0;mm6_wheel_power();mm6_retry_power();mm6_coop_power();mm6_proto_power();mm6_bass_power();mm6_zero_power();mm6_adapt_power();mm6_wide_power();free(s_cart);s_cart=NULL;s_size=0;   /* no cartridge until it is copied below: an online match powers on twice */
     mm6_crossover_power();
     mm6_select_power();
     mm6_psel_power();
@@ -570,6 +574,7 @@ int mm6_host_apply_settings(Mm6Settings c,int seat){
 NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     mm6_proto_register();
     mm6_bass_register();
+    mm6_zero_register();
     mm6_adapt_register();
     mm6_coop_register();
     mm6_wide_register();
@@ -604,7 +609,7 @@ static void tcp_crossover(int id,const char *line){(void)line;char f[768];int n=
     f[n++]=',';mm6_select_json(f+n,sizeof f-(unsigned long)n);cyc_tcp_ok(id,f);}
 /* A bug report (cyc_bug_report.h): where the player is. */
 static void report_info(void *ctx,FILE *f){
-    (void)ctx;static const char *const who[MM6_CHARS]={"Mega Man","Proto Man","Bass"};
+    (void)ctx;static const char *const who[MM6_CHARS]={"Mega Man","Proto Man","Bass","Zero"};
     char stage[64],json[2048];const int c=mm6_char_who();
     mm6_stats_where(stage,sizeof stage);
     fprintf(f,"Stage (the last one chosen): %s, screen %u, player x %u y %u, state %u\n",stage,cyc_mod_peek(0x46F),cyc_mod_peek(0x486),cyc_mod_peek(0x4CB),cyc_mod_peek(0x94));

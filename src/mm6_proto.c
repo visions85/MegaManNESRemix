@@ -19,6 +19,7 @@
 #include "mm6_keep.h"
 #include "mm6_enemies9x.h"
 #include "mm6_shop.h"
+#include "mm6_zero.h"
 #include "mm6_proto_sheet.h"
 #include "mm6_net.h"
 #ifdef NESRECOMP_NET
@@ -78,7 +79,8 @@ int mm6_proto_beaming(void) {return S.native_animation==5?2:S.native_animation==
 /* The beam is in the player's own two colours ($0372/3), and those are Mega Man's: Proto Man and Bass come and go in theirs
  * (issue 23), MM10's: the suit's trim, and grey. In the console's palette, so that it holds with every way of drawing. A weapon's
  * colours stay, as in MM10. Nothing to remember: with the buster only this code makes these pairs. */
-static const uint8_t mega[2]={0x2C,0x11},own[2][2]={{0x10,0x16},{0x00,0x27}};
+static const uint8_t mega[2]={0x2C,0x11},own[3][2]={{0x10,0x16},{0x00,0x27},{0x28,0x16}};   /* [ZERO] yellow and red */
+static int guest(void) {return mm6_zero_selected()?2:mm6_bass_selected();}
 /* Two players: the picture alone (mm6_view.c), a console colour of the beam for this character */
 int mm6_proto_beam_color(int proto,int index,int value) {return proto && (index==2 || index==3) && value==mega[index-2]?own[0][index-2]:value;}
 /* What he can pick up is in the player's colours too (issue 27), as in MM10, whose items have none of their own. The picture alone
@@ -86,10 +88,10 @@ int mm6_proto_beam_color(int proto,int index,int value) {return proto && (index=
  * the orange, his dark one the grey: the other way round than in his beam, whose colours the row has while he comes in. 0: the row's will
  * do (a weapon's colours stay). */
 int mm6_proto_item_colors(uint8_t c[4]) {
-    static const uint8_t mine[2][2]={{0x10,0x16},{0x27,0x00}};
+    static const uint8_t mine[3][2]={{0x10,0x16},{0x27,0x00},{0x28,0x16}};
     if(mm6_coop_enabled() || !mm6_bass_guest() || R(0x699))return 0;
-    const uint8_t *from=mega,*to=mine[mm6_bass_selected()];
-    for(int pair=0;pair<2;pair++,from=own[mm6_bass_selected()]){
+    const uint8_t *from=mega,*to=mine[guest()];
+    for(int pair=0;pair<2;pair++,from=own[guest()]){
         int light=0,dark=0;for(int i=1;i<4;i++){if(c[i]==from[0])light=i;if(c[i]==from[1])dark=i;}
         if(light && dark){c[light]=to[0];c[dark]=to[1];return 1;}
     }
@@ -140,7 +142,7 @@ void mm6_proto_shots_draw(uint32_t *out,int width,int origin) {
 }
 static void beam_colors(void) {
     if(cyc_mod_isolated() || mm6_coop_enabled() || !mm6_bass_guest() || R(0x699))return;
-    const uint8_t *mine=own[mm6_bass_selected()],type=R(0x3a0);
+    const uint8_t *mine=own[guest()],type=R(0x3a0);
     const int beam=type==3 || (type==4 && mm6_proto_beaming());
     if(!beam && type!=4)return;
     const uint8_t *from=beam?mega:mine,*to=beam?mine:mega;
@@ -315,6 +317,7 @@ static int shield(uint16_t address) {
     P(0x3a0+enemy,0);P(0x3fc+enemy,255);P(0x3e5+enemy,255);S.blocks++;P(0xdc,0x27);return 1;
 }
 static void body_of(Mm6ProtoBody *b) {
+    if(mm6_zero_selected()){mm6_zero_body(b);return;}   /* [ZERO] */
     if(!S.teleport && !mm6_coop_teleport(mm6_coop_seat()) && mm6_wpose7_body(b))return;   /* [WPOSE7] MM7's weapons, whoever he is */
     if(!mm6_coop_enabled() && mm6_bass_selected()){mm6_bass_body(b);return;}   /* [BASS] */
     if(!S.teleport && mm6_adapt_body(b))return;   /* [S.ADAPT] */

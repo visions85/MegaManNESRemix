@@ -13,6 +13,7 @@
  * The remix's changes: any weapon's name, in the same letters; one of MM10's own has its colours on the big picture, another its two NES colours; a
  * second thing won is typed below the lower strip, as on MM9's. MM10's picture is 224 lines high: 8 lines lower here. */
 #include "mm6_wget.h"
+#include "mm6_zero.h"
 #include "mm6_bass.h"
 #include "mm6_char.h"
 #include "mm6_enemies9x.h"
@@ -193,6 +194,19 @@ int mm6_wget10_paint(uint32_t *out, int width, int origin)
     if (t < 0 || (t >= T_FLASH && !flash(t))) return 0;
     if (!out) return 1;
     if (flash(t)) { const uint32_t c = flash(t); for (int i = 0; i < width * 240; ++i) out[i] = c; return 1; }
+    if (who == MM6_CHAR_ZERO) {                              /* [ZERO] PLAYER SELECT's portrait, on the lower strip's edge */
+        int w, h;
+        const uint32_t *p = mm6_zero_portrait(&w, &h), to = nes(s_w.dark);
+        const int lit = t >= T_GLOW && (t >= T_GLOW + 8 * GLOW || !((t - T_GLOW) / GLOW & 1)), x0 = origin + figure_x(t) + origin * (figure_x(t) - 128) / 256 - 55;
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            uint32_t c = p[y * w + x];
+            const unsigned r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            if (!c || x0 + x < 0 || x0 + x >= width) continue;
+            if (lit && r > 110 && g < r / 2 && b < r / 2) { const unsigned k = 96 + r * 160 / 255; c = 0xFF000000u | (to >> 16 & 255) * k / 256 << 16 | (to >> 8 & 255) * k / 256 << 8 | (to & 255) * k / 256; }
+            out[(TOP + 0xB2 - h + y) * width + x0 + x] = c;
+        }
+        return 1;
+    }
     if (s_figure_who != who) {
         memset(s_figure, 0, sizeof s_figure);
         mm6_bass_plot(set_of(who), 0, FIG_X, FIG_Y, dot, NULL);

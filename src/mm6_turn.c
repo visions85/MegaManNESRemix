@@ -15,6 +15,7 @@
  * Presentation only: no state of its own; the pictures are made once, from files that do not change. */
 #include "mm6_turn.h"
 #include "mm6_adapt.h"
+#include "mm6_zero.h"
 #include "mm6_bass.h"
 #include "mm6_char.h"
 #include "mm6_coop.h"
@@ -217,6 +218,10 @@ void mm6_turn_body(Mm6ProtoBody *b)
     int s, y;
     const int i = mm6_en9x_turning(&s, &y), armour = R(0x9B), his = mm6_proto_selected() != 0;
     if (i < 0 || R(0x3A0) != 4 || R(0x3E5) >= 28 || mm6_proto_beaming() || mm6_proto_swapping() || mm6_coop_teleport(mm6_coop_seat())) return;
+    if (b->who == MM6_BODY_ZERO) {                       /* [ZERO] no pictures of him round the rope: as in a jump, where it has him */
+        b->active = 1; b->x = (uint8_t)(R(0x486 + s) - R(0xF7)); b->y = (uint8_t)(R(0x4CB + s) - R(0xF9) + y); b->right = (R(0x3B7 + s) & 0x40) != 0;
+        return;
+    }
     const int form = b->who == MM6_CHAR_BASS ? mm6_bass_flying() ? FLYER : BASS : b->who == MM6_BODY_HAIR ? HAIR : b->who == MM6_BODY_ADAPT ? SUPER + his * ARMED :
                      armour == 1 || armour == 2 ? JET - 1 + armour + his * ARMED : his ? PROTO : MEGA;
     if ((form == MEGA && s) || !mm6_turn_picture(form * 5 + i)) return;   /* (the object is drawn) */

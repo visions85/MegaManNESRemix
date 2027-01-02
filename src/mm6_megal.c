@@ -111,12 +111,15 @@ static struct {
     Rec rec[CHARS][MEGAL_MODES];
     uint8_t was;                                          /* the difficulty played last + 1: the page opens on it */
     uint8_t own7[3];                                      /* [MM7] with `own` (older states: 0) */
+    Rec zero[MEGAL_MODES];                                /* [ZERO] his (not in older states) */
 } S;
+enum { OLD_LEN = sizeof S - sizeof S.zero };
+static Rec *recs(int who) { return who < CHARS ? S.rec[who] : S.zero; }
 #define SS_VERSION 1
 static int s_on;
 static int trace(void) { static int t = -1; if (t < 0) t = QA("TRACE") != NULL; return t; }
 #define TR(...) do { if (trace()) fprintf(stderr, "[megal] " __VA_ARGS__); } while (0)
-static Rec *rec(void) { return &S.rec[mm6_char_who()][S.run ? S.run - 1 : 0]; }
+static Rec *rec(void) { return &recs(mm6_char_who())[S.run ? S.run - 1 : 0]; }
 static const char *const k_mode[MEGAL_MODES] = {"NORMAL", "HARD", "EXPERT"};
 
 /* ---- the order: a function of the seed (and of which stages there are) */
@@ -199,8 +202,8 @@ int mm6_megal_open(void)
     static int q = -1;
     int d;
     if (q < 0) q = QA("OPEN") != NULL;
-    for (int c = 0; c < CHARS && mm6_megal_there(); ++c)  /* once open, it stays so (a game that came later does not shut it) */
-        for (int m = 0; m < MEGAL_MODES; ++m) if (S.rec[c][m].best || S.rec[c][m].seed) return 1;
+    for (int c = 0; c <= CHARS && mm6_megal_there(); ++c)  /* once open, it stays so (a game that came later does not shut it) */
+        for (int m = 0; m < MEGAL_MODES; ++m) if (recs(c)[m].best || recs(c)[m].seed) return 1;
     return mm6_megal_there() && (q || games(&d) == d);
 }
 
@@ -568,11 +571,11 @@ int mm6_megal_page_paint(uint32_t *out, int width, int origin, int level)
     p.total = total_of(NULL);
     p.col = R(0x04) < 3 ? R(0x04) : 0;
     for (int m = 0; m < MEGAL_MODES; ++m) {
-        const Rec *r = &S.rec[mm6_char_who()][m];
+        const Rec *r = &recs(mm6_char_who())[m];
         p.m[m].run = r->seed && (r->at || r->time || r->deaths);
         p.m[m].at = r->at; p.m[m].of = total_of(r); p.m[m].best = r->best; p.m[m].best_time = r->best_time;
     }
-    towers(p.down, &S.rec[mm6_char_who()][p.col]);
+    towers(p.down, &recs(mm6_char_who())[p.col]);
     mm6_megal_art_page(out, width, origin, &p);
     return 1;
 }
@@ -580,30 +583,35 @@ int mm6_megal_page_paint(uint32_t *out, int width, int origin, int level)
 /* ---- the save: for each character, for each difficulty */
 static void put(uint8_t **p, uint32_t v, int n) { while (n--) { *(*p)++ = (uint8_t)v; v >>= 8; } }
 static uint32_t get(const uint8_t **p, int n) { uint32_t v = 0; for (int i = 0; i < n; ++i) v |= (uint32_t)*(*p)++ << (8 * i); return v; }
-void mm6_megal_save(uint8_t out[MM6_MEGAL_SAVE])
+static void put_recs(uint8_t *p, int c)
 {
-    uint8_t *p = out;
-    for (int c = 0; c < CHARS; ++c)
-        for (int m = 0; m < MEGAL_MODES; ++m) {
-            const Rec *r = &S.rec[c][m];
-            put(&p, r->at | (r->with7 ? 0x80 : 0), 1); put(&p, r->lives, 1); put(&p, r->seed, 3); put(&p, r->deaths, 2); put(&p, r->overs, 1); put(&p, r->time, 3); put(&p, r->best, 1); put(&p, r->best_time, 3);
-        }
+    for (int m = 0; m < MEGAL_MODES; ++m) {
+        const Rec *r = &recs(c)[m];
+        put(&p, r->at | (r->with7 ? 0x80 : 0), 1); put(&p, r->lives, 1); put(&p, r->seed, 3); put(&p, r->deaths, 2); put(&p, r->overs, 1); put(&p, r->time, 3); put(&p, r->best, 1); put(&p, r->best_time, 3);
+    }
 }
+static void get_recs(const uint8_t *in, int c)
+{
+    for (int m = 0; m < MEGAL_MODES; ++m) {
+        Rec *r = &recs(c)[m];
+        r->at = (uint8_t)get(&in, 1); r->with7 = r->at >> 7; r->at &= 0x7F; r->lives = (uint8_t)get(&in, 1); r->seed = get(&in, 3); r->deaths = (uint16_t)get(&in, 2); r->overs = (uint8_t)get(&in, 1);
+        r->time = get(&in, 3); r->best = (uint8_t)get(&in, 1); r->best_time = get(&in, 3);
+        if (r->at >= N) r->at = 0, r->seed = 0;
+        if (r->best > N) r->best = N;
+        if (r->lives > 9) r->lives = 9;
+    }
+}
+void mm6_megal_save(uint8_t out[MM6_MEGAL_SAVE]) { for (int c = 0; c < CHARS; ++c) put_recs(out + MM6_MEGAL_ZERO * c, c); }
 void mm6_megal_load(const uint8_t *in)
 {
     if (S.run) { S.run = S.phase = S.live = S.load = S.leave = 0; overlay(); }
     memset(S.rec, 0, sizeof S.rec);
+    memset(S.zero, 0, sizeof S.zero);
     S.was = 0;
-    for (int c = 0; in && c < CHARS; ++c)
-        for (int m = 0; m < MEGAL_MODES; ++m) {
-            Rec *r = &S.rec[c][m];
-            r->at = (uint8_t)get(&in, 1); r->with7 = r->at >> 7; r->at &= 0x7F; r->lives = (uint8_t)get(&in, 1); r->seed = get(&in, 3); r->deaths = (uint16_t)get(&in, 2); r->overs = (uint8_t)get(&in, 1);
-            r->time = get(&in, 3); r->best = (uint8_t)get(&in, 1); r->best_time = get(&in, 3);
-            if (r->at >= N) r->at = 0, r->seed = 0;
-            if (r->best > N) r->best = N;
-            if (r->lives > 9) r->lives = 9;
-        }
+    for (int c = 0; in && c < CHARS; ++c) get_recs(in + MM6_MEGAL_ZERO * c, c);
 }
+void mm6_megal_save_zero(uint8_t out[MM6_MEGAL_ZERO]) { put_recs(out, CHARS); }   /* [ZERO] */
+void mm6_megal_load_zero(const uint8_t *in) { if (in) get_recs(in, CHARS); else memset(S.zero, 0, sizeof S.zero); }
 
 /* ---- savestate */
 static int ss_get(uint8_t *out, int cap)
@@ -616,12 +624,12 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     if (!len) return 1;
-    return in && len == (int)sizeof S && in[0] == SS_VERSION && in[1] <= MEGAL_MODES && in[2] <= PH_FIN && in[3] < MEGAL_KINDS && in[offsetof(__typeof__(S), was)] <= MEGAL_MODES;
+    return in && (len == (int)sizeof S || len == OLD_LEN) && in[0] == SS_VERSION && in[1] <= MEGAL_MODES && in[2] <= PH_FIN && in[3] < MEGAL_KINDS && in[offsetof(__typeof__(S), was)] <= MEGAL_MODES;
 }
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
-    if (len) memcpy(&S, in, sizeof S); else S.run = S.phase = S.live = S.load = S.leave = 0;   /* (a state from before: the runs stay) */
+    if (len) memcpy(&S, in, (size_t)len); else S.run = S.phase = S.live = S.load = S.leave = 0;   /* (a state from before: the runs stay) */
     overlay();
     return 1;
 }

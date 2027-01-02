@@ -132,7 +132,7 @@ void mm6_stats_where(char *out, unsigned long cap) { stage_name(stage_now(), out
 static const char *const k_stat[STATS_N] = {
     "frames", "stages-cleared", "bosses-beaten", "enemies-destroyed", "game-overs", "continues", "stages-quit", "endless-runs",
     "hits-taken", "damage-taken", "charged-shots", "jumps", "slides", "e-tanks-used", "w-tanks-used", "m-tanks-used",
-    "screws-found", "extra-lives", "deaths-as-mega-man", "deaths-as-proto-man", "deaths-as-bass"};
+    "screws-found", "extra-lives", "deaths-as-mega-man", "deaths-as-proto-man", "deaths-as-bass", "deaths-as-zero"};
 static const char *const k_death[DEATHS_N] = {"enemy", "boss", "pit", "spikes", "crushed", "force-beam"};
 
 static const char *file_of(int slot)
@@ -349,7 +349,7 @@ static const struct { const char *name; int stat; } k_totals[] = {          /* s
     {"DAMAGE TAKEN", STAT_DAMAGE}, {"JUMPS", STAT_JUMPS}, {"SLIDES", STAT_SLIDES}, {"E-TANKS USED", STAT_E},
     {"W-TANKS USED", STAT_W}, {"M-TANKS USED", STAT_M}, {"SCREWS FOUND", STAT_SCREWS}, {"EXTRA LIVES", STAT_1UPS},
     {"STAGES QUIT", STAT_EXITS}, {"ENDLESS RUNS", STAT_ENDLESS}};
-enum { TOTALS_N = sizeof k_totals / sizeof k_totals[0], DEATH_ROWS = DEATHS_N + 1 + 4 };
+enum { TOTALS_N = sizeof k_totals / sizeof k_totals[0], DEATH_ROWS = DEATHS_N + 1 + 5 };
 int mm6_stats_rows(int view)
 {
     switch (view) {
@@ -374,7 +374,7 @@ void mm6_stats_row(int view, int i, char left[32], char right[16])
         } else snprintf(right, 16, "%u", (unsigned)(st == -1 ? total(s_view->death, DEATHS_N) : st == -2 ? total(s_view->shots, WEAPONS) : s_view->n[st]));
     } else if (view == STATS_DEATHS) {
         static const char *const k_text[DEATH_ROWS] = {"ENEMIES", "BOSSES", "PITS", "SPIKES", "CRUSHED", "FORCE BEAMS", "TOTAL", "",
-                                                       "MEGA MAN", "PROTO MAN", "BASS"};
+                                                       "MEGA MAN", "PROTO MAN", "BASS", "ZERO"};
         const uint32_t all = total(s_view->death, DEATHS_N);
         snprintf(left, 32, "%s", k_text[i]);
         if (i < DEATHS_N) snprintf(right, 16, "%u %3u%%", (unsigned)s_view->death[i], all ? (unsigned)((s_view->death[i] * 100ull + all / 2) / all) : 0u);

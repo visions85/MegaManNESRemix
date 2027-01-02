@@ -7,13 +7,14 @@
 #define MM6_CHAR_BLOB10 3        /* [MM10] and its castle in MM10 (stages cleared, flags, rematches) */
 #define MM6_CHAR_SAVE (1 + MM6_CHAR_BLOB)   /* save bytes: the character playing, the other's clears */
 
-enum { MM6_CHAR_MEGA, MM6_CHAR_PROTO, MM6_CHAR_BASS, MM6_CHARS };
+enum { MM6_CHAR_MEGA, MM6_CHAR_PROTO, MM6_CHAR_BASS, MM6_CHAR_ZERO, MM6_CHARS };
 /* [ES] some character has completed the game (its castle; MM6: its ending) / has a record in MM9's or MM10's Endless */
 int mm6_char_completed(int game);
 int mm6_char_any_end(int game);
 int mm6_char_who(void);                   /* MM6_CHAR_*: who plays */
 int mm6_char_proto(void);                 /* 1: Proto Man plays */
 int mm6_char_bass(void);                  /* 1: Bass plays */
+int mm6_char_zero(void);                  /* [ZERO] 1: Zero plays */
 int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, const uint8_t *save_710, int old_records);   /* [PSEL] a save's bytes: bit n = character n has played in it */
 void mm6_char_set(int who);               /* swaps the clears when it changes (between stages only) */
 uint64_t mm6_char_other_beaten(void);     /* the other characters' crossover bosses beaten (mm6_bosses mask) */
@@ -40,6 +41,10 @@ void mm6_char_load_mm2(const uint8_t *in);   /* after the others' blobs; NULL: f
 #define MM6_CHAR_SAVE_710 4   /* [MM7] [MM10] save version 37: the other two's Robot Masters beaten (mm6_bosses_clears7, _clears10) */
 void mm6_char_save_710(uint8_t out[MM6_CHAR_SAVE_710]);
 void mm6_char_load_710(const uint8_t *in);   /* NULL: nothing */
+/* [ZERO] save version 38: everything of the third other character, in the order of the blocks above */
+#define MM6_CHAR_SAVE_4 (MM6_CHAR_BLOB + MM6_CHAR_BLOB10 + 3 + 2 + MM6_CHAR_BLOB7 + 1 + 2 + 2)
+void mm6_char_save4(uint8_t out[MM6_CHAR_SAVE_4]);
+void mm6_char_load4(const uint8_t *in);   /* after the others'; NULL: nothing */
 void mm6_char_old_clears(void);           /* after loading a save up to version 36, its stats too: whose MM7's and MM10's beaten Robot Masters are */
 void mm6_char_save_hub7(uint8_t out[MM6_CHAR_SAVE_HUB7]);
 void mm6_char_load_hub7(const uint8_t *in);

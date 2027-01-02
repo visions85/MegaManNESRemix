@@ -74,6 +74,7 @@
  * [MM7] Version 35 adds one after them (file byte 414): its letter plates R, U, S, H (bits 0-3), every character's.
  * [M2] Version 36 adds six after it (file bytes 415-420): MM2's stages completed in Normal and in Difficult (bit 0 Heat Man), then the other two characters'.
  * In older ones what is beaten is Normal's.
+ * [ZERO] Version 38 adds ZERO_BYTES at file byte 427: the third other character's (Zero's in a save from before: nothing), then Zero's own records of the Endless modes, Super Endless and the Megalopolis.
  * [MM7] [MM10] Version 37 adds six after them (file bytes 421-426): the Robot Masters of MM7 and of MM10 beaten by who plays (by stage slot), then by the other two. Older ones have
  * only the weapons won (392, 116), by whomever: mm6_char_old_clears.
  * [MG] Version 31 adds 135 after them (file bytes 257-391, mm6_megal.c): WILY'S MEGALOPOLIS, for each character and each difficulty 15:
@@ -139,15 +140,16 @@
 #define R(a) cyc_mod_peek((uint16_t)(a))
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
-enum { SAVE_BYTES = 422, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 37 };
+enum { ZERO_BYTES = MM6_CHAR_SAVE_4 + MM6_ENDNES_ZERO + 3 + MM6_MEGAL_ZERO };   /* [ZERO] version 38 */
+enum { SAVE_BYTES = 422 + ZERO_BYTES, FILE_MAX = 4 + 1 + SAVE_BYTES + 1 + 2 * MM6_TANKS_GOT_MAX + 1, VERSION = 38 };
 /* the collected-tank count's file byte (versions 7-21) */
-static int got_at(int v) { return v > 36 ? 427 : v > 35 ? 421 : v > 34 ? 415 : v > 33 ? 414 : v > 32 ? 402 : v > 31 ? 393 : v > 30 ? 392 : v > 29 ? 257 : v > 28 ? 251 : v > 27 ? 241 : v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
+static int got_at(int v) { return v > 37 ? 427 + ZERO_BYTES : v > 36 ? 427 : v > 35 ? 421 : v > 34 ? 415 : v > 33 ? 414 : v > 32 ? 402 : v > 31 ? 393 : v > 30 ? 392 : v > 29 ? 257 : v > 28 ? 251 : v > 27 ? 241 : v > 26 ? 187 : v > 25 ? 178 : v > 24 ? 177 : v > 23 ? 123 : v > 22 ? 117 : v > 21 ? 116 : v > 20 ? 64 : v > 19 ? 61 : v > 18 ? 60 : v > 17 ? 54 : v > 16 ? 51 : v > 15 ? 43 : v > 14 ? 40 : v > 13 ? 33 : v > 12 ? 32 : v > 11 ? 29 : v > 10 ? 26 : v > 9 ? 22 : v > 8 ? 20 : v > 7 ? 19 : 18; }
 /* file size of version v (1-11): the mask has v bytes (1-4), version 5 adds the letters, 6 the W / M tanks,
  * 7 the collected tanks (got = their count), 8 the MM1 byte, 9 the Wily byte, 10 the hub and fortress bytes,
  * 11 MM6 Wily 3's capsules (4 bytes), 12-14 the MM3 / MM4 / MM1 endgames, 15 the rematch room (7 bytes), 16 [S5] MM5's endgame (3), 17 [MM9] the shop (8), 18 [MM9] its castle (3), 19 [MM9] Hero / Superhero (6), 20 [MM9] the special stage (1), 21 [E9] the Endless Attack record (3), 22 [PM] the character and the other one's clears (52), 23 [MM10] its weapons (1), 24 [MM10] its castle (6), 29 [ES] Super Endless and MM6 completed (10), 30 [MM10] MM10's in the rematch room (6), 31 [MG] the Megalopolis (135) */
 static size_t file_bytes(int v, int got)
 {
-    return (size_t)(4 + 1 + 6 + (v > 36 ? 416 : v > 35 ? 410 : v > 34 ? 404 : v > 33 ? 403 : v > 32 ? 391 : v > 31 ? 382 : v > 30 ? 381 : v > 29 ? 246 : v > 28 ? 240 : v > 27 ? 230 : v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
+    return (size_t)(4 + 1 + 6 + (v > 37 ? 416 + ZERO_BYTES : v > 36 ? 416 : v > 35 ? 410 : v > 34 ? 404 : v > 33 ? 403 : v > 32 ? 391 : v > 31 ? 382 : v > 30 ? 381 : v > 29 ? 246 : v > 28 ? 240 : v > 27 ? 230 : v > 26 ? 176 : v > 25 ? 167 : v > 24 ? 166 : v > 23 ? 112 : v > 22 ? 106 : v > 21 ? 105 : v > 20 ? 53 : v > 19 ? 50 : v > 18 ? 49 : v > 17 ? 43 : v > 16 ? 40 : v > 15 ? 32 : v > 14 ? 29 : v > 13 ? 22 : v > 12 ? 21 : v > 11 ? 18 : v > 10 ? 15 : v > 9 ? 11 : v > 8 ? 9 : v > 7 ? 8 : v > 5 ? 7 : v > 4 ? 5 : v) + (v > 6 ? 1 + 2 * got : 0) + 1);
 }
 static char s_path[1024];
 static int s_explicit, s_on;
@@ -254,7 +256,7 @@ void mm6_save_settings_load(void)
         else if (sscanf(line, "language %d", &v) == 1) mm6_lang_restore(v < 0 ? 0 : v, -1);
         else if (sscanf(line, "localization %d", &v) == 1) mm6_lang_restore(-1, v == 1);
         else if (sscanf(line, "weapon-get %d", &v) == 1) mm6_wget_choice(v < 0 ? 0 : v);
-        else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 7);
+        else if (sscanf(line, "players %d", &v) == 1) s_players = (uint8_t)(v & 15);
         else if (sscanf(line, "cheat-%*s %d", &v) == 1) { for (int i = 0; i < MM6_CHEATS; ++i) if (!strncmp(line, k_cheat[i], strlen(k_cheat[i]))) s_cheat[i] = v != 0; }
         else if (sscanf(line, "retry-tip-seen %d", &v) == 1) mm6_retry_tip_seen(v != 0);
         else if (sscanf(line, "intro-seen %d", &v) == 1) { if (s_room_sort < 0) s_intro_seen = v != 0; }
@@ -414,6 +416,8 @@ static int players_earned(void)
         if (!read_slot(n, b, NULL, NULL)) continue;
         if (b[172] & MM6_SHOP_PROTO) m |= 1 << MM6_CHAR_PROTO;
         if (b[172] & MM6_SHOP_BASS) m |= 1 << MM6_CHAR_BASS;
+        if (b[40] & 128) m |= 1 << MM6_CHAR_ZERO;           /* (the shop's third byte: mm6_shop_save) */
+        if (b[59] == MM6_CHAR_ZERO) m |= 1 << MM6_CHAR_ZERO;
         m |= mm6_char_played(b + 59, b + 115, b + 118, b + 176, b + 391, b + 418, s_file_version < 27);
     }
     if (m != 1 && m != s_players) { s_players = (uint8_t)m; mm6_save_settings_store(); }
@@ -422,7 +426,7 @@ static int players_earned(void)
 /* .. whom PLAYER SELECT offers: them, and everyone with the cheat or without the shop (MM9's files) */
 static int players_open(void)
 {
-    const int all = 1 << MM6_CHAR_PROTO | (mm6_bass_ready() ? 1 << MM6_CHAR_BASS : 0);
+    const int all = 1 << MM6_CHAR_PROTO | (mm6_bass_ready() ? 1 << MM6_CHAR_BASS : 0) | 1 << MM6_CHAR_ZERO;
     return players_earned() | (mm6_save_cheat(MM6_CHEAT_PLAYERS, -1) || !mm6_shop_ready() ? all : 0);
 }
 #ifdef _WIN32
@@ -496,6 +500,7 @@ static void write_save(void)
     b[414] = (uint8_t)mm6_weapons_mm7_plates();                             /* [MM7] version 35 */
     b[415] = mm6_bosses_clears2(0); b[416] = mm6_bosses_clears2(1); mm6_char_save_mm2(b + 417);   /* [M2] version 36 */
     b[421] = mm6_bosses_clears7(); b[422] = mm6_bosses_clears10(); mm6_char_save_710(b + 423);   /* [MM7] [MM10] version 37 */
+    { uint8_t *q = b + 427; mm6_char_save4(q); q += MM6_CHAR_SAVE_4; mm6_endnes_save_zero(q); q += MM6_ENDNES_ZERO; mm6_endsup_save_zero(q); mm6_megal_save_zero(q + 3); }   /* [ZERO] version 38 */
     mm6_megal_real(b);                                                      /* (during a run: the castles as they were before it) */
     const int at = got_at(VERSION);
     b[at] = (uint8_t)count;
@@ -795,7 +800,7 @@ static int on_title_input(uint16_t addr)
         if (picked) {                                      /* the slot screen chose: who plays, then MM6 starts the game */
             s_slot = picked;
             if (!show_players()) start_game();
-        } else if (player > MM6_CHARS) show_slots(s_slot); /* [PSEL] BACK */
+        } else if (player > MM6_CHAR_ZERO) show_slots(s_slot); /* [PSEL] BACK */
         else if (player) { mm6_psel_pick(player - 1); start_game(); }
         return 0;
     }
@@ -896,6 +901,7 @@ static int on_password_entry(uint16_t addr)
     mm6_crossover_set_mm9_mode(0); mm6_crossover_set_mm2_mode(0);
     mm6_stats_load(s_slot);                                            /* [ST] */
     mm6_bosses_set_clears7(b[416]); mm6_bosses_set_clears10(b[417]); mm6_char_load_710(b + 418);   /* [MM7] [MM10] version 37 */
+    { const uint8_t *q = b + 422; const int z = s_file_version > 37; mm6_char_load4(z ? q : NULL); q += MM6_CHAR_SAVE_4; mm6_endnes_load_zero(z ? q : NULL); q += MM6_ENDNES_ZERO; mm6_endsup_load_zero(z ? q : NULL); mm6_megal_load_zero(z ? q + 3 : NULL); }   /* [ZERO] version 38 */
     if (s_file_version < 37) mm6_char_old_clears();
     s_pending = 1;
     return 1;                                                              /* RTS: start from the save */
@@ -1077,7 +1083,7 @@ static int on_select(uint16_t addr)
         mm6_char_set(who);
         const int open = mm6_shop_ready() ? players_earned() : 0;   /* (the cheat alone does not buy him) */
         for (int c = 1; c < MM6_CHARS; ++c)                /* bought once is bought in every slot: the shop does not sell them again */
-            if (open >> c & 1) mm6_shop_give(c == MM6_CHAR_BASS ? MM6_SHOP_BASS : MM6_SHOP_PROTO);
+            if (open >> c & 1) mm6_shop_give(c == MM6_CHAR_ZERO ? MM6_SHOP_ZERO : c == MM6_CHAR_BASS ? MM6_SHOP_BASS : MM6_SHOP_PROTO);
     }
     return 0;
 }

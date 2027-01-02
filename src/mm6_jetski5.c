@@ -56,6 +56,7 @@
 #include "mod_savestate.h"
 #include "mm6_proto.h"
 #include "mm6_bass.h"
+#include "mm6_zero.h"
 #include "cyc_core.h"
 #include "cyc_ring.h"
 #include "mm6_music.h"
@@ -239,9 +240,11 @@ static uint8_t proto_index(char c)               /* the sheet's own number of a 
     return 1;
 }
 static uint8_t bass_index(char c) { return c == 'o' ? 2 : c == 'd' ? 3 : c == 'w' ? 6 : c == 'k' ? 7 : 1; }   /* MM10's */
+static uint8_t zero_index(char c) { return c == 'o' || c == 'd' ? 2 : c == 'w' ? 6 : c == 'k' ? 4 : 1; }   /* [ZERO] Bass's body under his head, in red */
 /* his standing picture (it faces left: turned round) at (x, y) of this one, MM5's highest frame */
 static uint8_t standing(int bass, int phase, int x, int y)
 {
+    if (bass == 2) return (uint8_t)mm6_zero_stands(x - 31, y - MAP_Y, mm6_zero_stand_pose());   /* [ZERO] */
     if (bass) {
         const uint8_t *p = mm6_bass_picture(0);
         const int u = 30 - x + MM6_BASS_OX, v = y - 32 + MM6_BASS_OY - 14;
@@ -261,7 +264,7 @@ static void rider(uint8_t *px, int bass, int phase, int down, int from, int to)
             if (m[i] == 'H' || m[i] == 'S') {
                 v = standing(bass, phase, x, MAP_Y + j);
                 if (m[i] == 'S' && v != proto_index('k') && v != proto_index('o')) v = 0;
-            } else if (m[i] != ' ') v = bass ? bass_index(m[i]) : proto_index(m[i]);
+            } else if (m[i] != ' ') v = bass == 2 ? zero_index(m[i]) : bass ? bass_index(m[i]) : proto_index(m[i]);
             if (v && y >= 0 && y < SIDE) px[y * SIDE + x] = v;
         }
     }
@@ -269,6 +272,12 @@ static void rider(uint8_t *px, int bass, int phase, int down, int from, int to)
 /* his jump (it faces left, as the sheets do), his place in the middle of the picture as on the ski (mm6_view.c body) */
 static void pipe_picture(uint8_t *px, int bass)
 {
+    Mm6ZeroPic z;
+    if (bass == 2) {                             /* [ZERO] */
+        mm6_zero_picture(mm6_zero_jump_pose(), &z);
+        for (int i = 0; i < z.w * z.h; ++i) { const int x = SIDE / 2 + z.x + i % z.w, y = 50 + z.y + i / z.w; if (z.px[i] && x >= 0 && x < SIDE && y >= 0 && y < SIDE) px[y * SIDE + x] = z.px[i]; }
+        return;
+    }
     const CycProtoPose *p = &mm6_proto_atlas()->poses[CYC_PROTO_JUMP_OPEN];
     const uint8_t *from = bass ? mm6_bass_picture(mm6_bass_jump_frame()) : p->pixels;
     const int w = bass ? MM6_BASS_W : p->width, h = bass ? MM6_BASS_W : p->height, stride = bass ? MM6_BASS_W : 32;
@@ -283,10 +292,10 @@ const uint8_t *mm6_ski5_picture(int pose)
 {
     static uint8_t px[SIDE * SIDE];              /* made from files only: no state */
     static int made = -1;
-    const int step = pose & 31, bass = pose >> 7 & 1, phase = pose >> 5 & 3;
+    const int step = pose & 31, bass = (pose >> 7 & 1) + (pose >> 5 == 5), phase = pose >> 5 & 3;
     unsigned r;
     if (pose == made) return px;
-    if (!m5() || !mm6_proto_atlas() || (bass && !mm6_bass_picture(0))) return NULL;
+    if (!m5() || !mm6_proto_atlas() || (bass == 1 && !mm6_bass_picture(0))) return NULL;
     if (step == RIDE_PIPE) { made = pose; memset(px, 0, sizeof px); pipe_picture(px, bass); return px; }
     if (frame_step(step == RIDE_AIR ? 0x1E : 0x1D, step == RIDE_AIR ? 0 : step, 0, &r) < 0) return NULL;
     made = pose;
@@ -315,7 +324,7 @@ static void ride_body(int sx, int sy, int pose, int from, int right, int behind)
     Mm6ProtoBody b;
     memset(&b, 0, sizeof b);
     b.who = MM6_BODY_RIDE; b.active = 1; b.x = (int16_t)sx; b.y = (int16_t)sy;
-    b.pose = (uint8_t)(pose | (mm6_bass_selected() ? 128 : (cyc_ring_frame >> 3 & 3) << 5));
+    b.pose = (uint8_t)(pose | (mm6_zero_selected() ? 128 + 32 : mm6_bass_selected() ? 128 : (cyc_ring_frame >> 3 & 3) << 5));   /* (128 + 32: Zero) */
     b.right = right != 0; b.behind = behind != 0;
     b.weapon = R(0x699); b.charge = R(0x9E);
     for (int i = 0; i < 8; ++i) b.palette[i] = R(0x370 + i);

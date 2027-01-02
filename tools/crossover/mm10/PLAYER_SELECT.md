@@ -1,7 +1,8 @@
 # Choosing who plays: Mega Man 10's PLAYER SELECT
 
-User, 2026-12-23: the choice works as in MM10, and each stage select's centre goes back to what it is in its game (MM1's page:
-the character who plays, standing in a box like the bosses'). It comes for NEW GAME and for CONTINUE; Proto Man and Bass are
+User, 2026-12-23: the choice works as in MM10. User, 2027-01-02: a stage select's centre shows the character who plays, on every page, until
+that game's castle is open; then it is the castle's mark as in the game (before, 2026-12-23 to 2027-01-02, each page had its game's own
+centre). `src/mm6_select.c`: `whose_page`, `centre_page`, `centre_px`. Mega Man keeps the face each game has for him. It comes for NEW GAME and for CONTINUE; Proto Man and Bass are
 still bought in the shop, once for all three save slots.
 
 ## MM10's screen (decoded; screen object $800F5708, input $800F59C0, picture $800F5B2C)
@@ -40,6 +41,12 @@ Not decoded, not here: the system message MM10 shows after OK with Proto Man or 
 - Not asked in co-op (its own PLAYER 1 option) or a net game. Headless runs skip it, as the slot screen: `MM6_SLOT_SCREEN=1` shows
   both. `MM6_PROTO=1` / `MM6_BASS=1` still start a new game as him.
 - SELECT on a stage select's centre turns the page, as on the other cells.
+
+## Zero's panel (user, 2027-01-02)
+
+A fourth panel. He is played as the others are, once he is bought (`../zero/ZERO.md`). Mega Man's panel with its rows cleared and its
+stripes turned green, then the pictures of `tools/crossover/zero` (`make_art.py` makes `src/mm6_zero_art.h`) and "ZERO" in MM9's
+letters. `src/mm6_psel.c`, `zero_panel`.
 
 ## The cheat (user, 2026-12-27: "a cheat menu with option to unlock both. In options menu"; issue 2)
 

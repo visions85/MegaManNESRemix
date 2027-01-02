@@ -41,6 +41,7 @@
 #include "mm6_select.h"
 #include "mm6_music9.h"
 #include "mm6_music10.h"
+#include "mm6_zero.h"
 #include "mm6_char.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
@@ -568,7 +569,7 @@ static int fit(void)
 /* ---- the picture --------------------------------------------------------------------------------------------- */
 static int s_centre = -1;                                     /* the centre contents in the pattern memory now (-1: unknown) */
 static int s_map_shop;                                        /* map 0 (the shop box) is drawn */
-static struct { uint8_t on, motion, row; int tick; } s_face;     /* the centre's face now, painted (mm6_sellook9_face) */
+static struct { uint8_t on, motion, row; int tick; } s_face;     /* the centre's face now, painted (_paint) */
 /* mm6_selkeep.from: since when Proto Man's visor glints */
 static int contents(const SelState *s, int cell, uint32_t t);
 static int bg_index(int c) { return c == 1 ? 1 : c == 2 ? 2 : c == 4 ? 3 : 0; }   /* MM9's map colours in palette 0 */
@@ -725,17 +726,20 @@ static int contents(const SelState *s, int cell, uint32_t t)
     return cell < 0 ? 4 : cell;
 }
 /* the character's own face in the centre, which needs more colours than the NES picture has left there: painted over it (_paint). Mega Man's
- * with his helmet and the W are in the picture as well (0), and painted over all the same; Bass in MM9, which has none of him: Mega Man's */
+ * with his helmet and the W are in the picture as well (0), and painted over all the same; Bass in MM9, which has none of him: MM10's */
+enum { ZEROS = 2, TENS = 3 };                             /* s_face.on: mm6_zero_icon; MM10's Bass */
 static int face_of(int k, uint32_t t)
 {
     const int who = mm6_char_who(), way = k < 4 ? k : k == 4 ? 8 : k - 1;
     s_face.on = 0;
-    if (k == C_W || (k <= 8 && ((who == MM6_CHAR_MEGA && !mm6_shop_hair()) || (who == MM6_CHAR_BASS && !SL10)))) {
+    if (k == C_W || (k <= 8 && who == MM6_CHAR_MEGA && !mm6_shop_hair())) {
         s_face.motion = (uint8_t)(k == C_W ? M_W : M_FACE + way); s_face.row = FACE_ROW; s_face.tick = 0; s_face.on = 1;
         return 0;
     }
     if (k > 8) return 0;
     s_face.row = FACE_ROW; s_face.tick = 0;
+    if (who == MM6_CHAR_ZERO) { s_face.motion = 0; return s_face.on = ZEROS; }   /* [ZERO] his icon */
+    if (who == MM6_CHAR_BASS && !SL10) return s_face.on = TENS;
     if (who == MM6_CHAR_PROTO) {
         const int glint = mm6_selkeep.from != UINT32_MAX && t >= mm6_selkeep.from && !mm6_shop_motion_over(SET, M_GLINT, (int)(t - mm6_selkeep.from));
         s_face.motion = glint ? M_GLINT : M_PROTO; s_face.row = PROTO_ROW;
@@ -744,6 +748,26 @@ static int face_of(int k, uint32_t t)
     else s_face.motion = (uint8_t)(M_HAIR + way);
     return s_face.on = 1;
 }
+#if SL10
+/* Who plays, for the centres of the other games' pages (user, 2027-01-02: "whatever character you selected unless castle is unlocked"):
+ * MM10's faces, looking toward the cursor; nothing clear */
+int mm6_sellook10_who(uint8_t px[32 * 32])
+{
+    static uint8_t can[64][64], kept[32 * 32];
+    static int made = -1;
+    const int who = mm6_char_who(), at = cyc_mod_peek(0x05) * 3 + cyc_mod_peek(0x04), way = at < 4 ? at : at == 4 || at > 8 ? 8 : at - 1;
+    if (who == MM6_CHAR_ZERO) { memcpy(px, mm6_zero_icon(), 32 * 32); return 1; }
+    const int motion = who == MM6_CHAR_PROTO ? M_PROTO : (who == MM6_CHAR_BASS ? M_BASS : mm6_shop_hair() ? M_HAIR : M_FACE) + way;
+    if (made != motion) {
+        if (!files()) return 0;
+        raster(motion, who == MM6_CHAR_PROTO ? PROTO_ROW : who == MM6_CHAR_BASS ? BASS_ROW : FACE_ROW, 0, can);
+        for (int i = 0; i < 32 * 32; ++i) { const int v = can[16 + i / 32][16 + i % 32]; kept[i] = !v ? BLACK : v - 1 == 0x12 && who == MM6_CHAR_MEGA ? 0x11 : v - 1 == 0x26 && who == MM6_CHAR_BASS ? 0x27 : v - 1 == 0x36 ? 0x37 : (uint8_t)(v - 1); }   /* (the nearest of the console's by number look purple and pink beside the games' own) */
+        made = motion;
+    }
+    memcpy(px, kept, sizeof kept);
+    return 1;
+}
+#endif
 static int draw(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, int cursor)
 {
     int k = contents(s, cell, t);
@@ -846,7 +870,16 @@ int PAINT(uint32_t *out, int width, int origin, int centre)   /* the eight portr
     const unsigned light = cyc_render_color_value(cyc_render_palette(white)) & 0xFF;   /* as bright as the page's white is now (the fades) */
     if (!light) return 1;
     for (int i = 0; i < 8; ++i) if (cell_on(i)) own(out, width, origin + cx(k_portrait[i].cell), cy(k_portrait[i].cell), 1 + i, k_portrait[i].row, 0, light);
-    if (centre && s_face.on) own(out, width, origin + cx(4), cy(4), s_face.motion, s_face.row, s_face.tick, light);
+    if (centre && s_face.on >= ZEROS) {
+        static uint8_t px[32 * 32];
+        if (s_face.on == ZEROS) memcpy(px, mm6_zero_icon(), sizeof px);
+        else if (!mm6_sellook10_who(px)) return 1;
+        for (int i = 0; i < 32 * 32; ++i) {
+            const int X = origin + cx(4) - 16 + i % 32, Y = cy(4) - 16 + i / 32;
+            const uint32_t c = cyc_render_color_value(px[i]);
+            if (X >= 0 && X < width && Y >= 0 && Y < 240) out[Y * width + X] = 0xFF000000u | (c >> 16 & 255) * light / 255 << 16 | (c >> 8 & 255) * light / 255 << 8 | (c & 255) * light / 255;
+        }
+    } else if (centre && s_face.on) own(out, width, origin + cx(4), cy(4), s_face.motion, s_face.row, s_face.tick, light);
     return 1;
 }
 #if SL10

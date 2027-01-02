@@ -26,6 +26,7 @@
 #include "mm6_stats.h"
 #include "mm6_weapons.h"
 #include "mm6_weapons_ai.h"
+#include "mm6_zero.h"
 #include "mm6_wpose.h"
 #include "cyc_mod.h"
 #include "cyc_ring.h"
@@ -216,8 +217,8 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
     static int done, blued;
     const int proto = mm6_proto_selected();
     size_t len = 0;
-    const int hair = !proto && mm6_hair_on();
-    if ((!proto && !hair && !mm6_bass_selected()) || !mm6_bass_ready()) return 0;
+    const int hair = !proto && mm6_hair_on(), zero = mm6_zero_selected();
+    if ((!proto && !hair && !zero && !mm6_bass_selected()) || !mm6_bass_ready()) return 0;
     static uint32_t open_at;                                             /* (its fade out goes on after it closes) */
     static int opened;
     if (mm6_weapons_menu_open()) { open_at = (uint32_t)cyc_ring_frame; opened = 1; }
@@ -249,8 +250,8 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
     }
     for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x) {
         if (BX + x < slid) continue;
-        const int c = pic[blue ? 3 : hair ? 2 : proto].px[y][x];
-        uint32_t v = c ? menu_color(hair ? 2 : proto, c) : paper;
+        const int c = zero ? mm6_zero_stands(x - 12, y, mm6_zero_stand_pose()) : pic[blue ? 3 : hair ? 2 : proto].px[y][x];
+        uint32_t v = !c ? paper : zero ? mm6_zero_color(c, NULL) : menu_color(hair ? 2 : proto, c);
         const int own = c != 0;
         if (c && !chosen) { const unsigned g = ((v >> 16 & 255) * 77 + (v >> 8 & 255) * 150 + (v & 255) * 29) >> 9; v = 0xFF000000u | g << 16 | g << 8 | g; }
         if (own) v = 0xFF000000u | (v >> 16 & 255) * lit / 255 << 16 | (v >> 8 & 255) * lit / 255 << 8 | (v & 255) * lit / 255;
@@ -260,9 +261,12 @@ int mm6_bass_menu_paint(uint32_t *out, int width, int origin)
     slid = mm6_weapons_menu_slid(FY);
     if (slid > FX) return 1;
     const uint32_t back = AT(FX, FY);
+    uint32_t his[256];
+    if (zero) mm6_zero_face(his);
     for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x) {
-        const int c = face[proto].px[y][x];
-        const uint32_t v = c > 1 ? menu_color(proto, c) : back;
+        const uint32_t z = zero && x >= 4 && x < 20 && y >= 4 && y < 20 ? his[(y - 4) * 16 + x - 4] : 0;   /* [ZERO] his 1-UP's */
+        const int c = zero ? z ? 2 : 0 : face[proto].px[y][x];
+        const uint32_t v = z ? z : c > 1 ? menu_color(proto, c) : back;
         AT(FX + x, FY + y) = c > 1 ? 0xFF000000u | (v >> 16 & 255) * lit / 255 << 16 | (v >> 8 & 255) * lit / 255 << 8 | (v & 255) * lit / 255 : v;
     }
 #undef AT
@@ -291,7 +295,7 @@ int mm6_bass_face(int proto, uint32_t px[256])
 int mm6_bass_treble(void) { return mm6_bass_selected(); }
 int mm6_bass_selected(void) { return mm6_char_bass() && !mm6_coop_enabled() && !mm6_proto_mega_only() && mm6_bass_ready(); }
 int mm6_bass_no_story(void) { return mm6_bass_guest() && !mm6_coop_enabled(); }
-int mm6_bass_guest(void) { return mm6_proto_selected() || mm6_bass_selected(); }
+int mm6_bass_guest(void) { return mm6_proto_selected() || mm6_bass_selected() || mm6_zero_selected(); }
 
 /* ---- which picture ------------------------------------------------------------------------------ */
 static int right(void) { return (R(0x3B7) & 0x40) != 0; }
@@ -452,7 +456,7 @@ static int hair_ready(void)
     }
     return s_hair_set != 0;
 }
-int mm6_hair_on(void) { return mm6_shop_hair() && !mm6_char_bass() && !mm6_char_proto() && !mm6_coop_enabled() && hair_ready(); }
+int mm6_hair_on(void) { return mm6_shop_hair() && !mm6_char_bass() && !mm6_char_proto() && !mm6_char_zero() && !mm6_coop_enabled() && hair_ready(); }
 unsigned mm6_hair_set(void) { return mm6_hair_on() ? s_hair_set : 0; }
 const uint8_t *mm6_hair_picture(int frame)
 {
@@ -515,6 +519,7 @@ static void hair_end(void)
 void mm6_bass_end(void)
 {
     if (filling()) return;
+    mm6_zero_end();
     if (!cyc_mod_isolated() && mm6_hair_on()) hair_end();
     if (cyc_mod_isolated() || !mm6_bass_selected()) return;
     const int m = motion(), run = running(m) && running(S.motion);
@@ -536,6 +541,7 @@ static int input(uint16_t addr)
 {
     (void)addr;
     s_ran = 1;
+    if (mm6_zero_playing()) { mm6_zero_input(); return 0; }   /* [ZERO] */
     if (!playing() || mm6_controls_hurt() || R(0x9B)) return 0;
     int pad = R(0x40);
     P(0x9E, 0);                                 /* no charge */
@@ -632,17 +638,18 @@ static int fly(uint16_t addr)
 static void push(int v) { P(0xEB, v); P(0xED, v >> 8); }
 static int facing(int v) { return R(0x3CE) == 1 ? v : -v; }
 /* 38:8292, the slide begins, its frames just set ($95); 38:82D2, each frame of it, its speed just set ($EB / $ED) */
-static int dash_begin(uint16_t addr) { (void)addr; if (playing()) P(0x95, DASH_FRAMES); return 0; }
-static int dash(uint16_t addr) { (void)addr; if (playing() && R(0x64B) != 9) push(facing(DASH_SPEED)); return 0; }
+static int dash_begin(uint16_t addr) { (void)addr; if (playing() || mm6_zero_playing()) P(0x95, DASH_FRAMES); return 0; }
+static int dash(uint16_t addr) { (void)addr; if ((playing() || mm6_zero_playing()) && R(0x64B) != 9) push(facing(DASH_SPEED)); return 0; }
 /* 38:8BE7, his speed in the air just set: a jump out of a dash keeps the dash's */
 static int air(uint16_t addr)
 {
     (void)addr;
-    const int d = R(0x99);
+    const int d = R(0x99), his = mm6_zero_playing() ? mm6_zero_air() : 0;
+    if (his) push(his);
     if (playing() && S.dashed && R(0x94) == 7 && (d == 1 || d == 2)) push(d == 1 ? DASH_SPEED : -DASH_SPEED);
     return 0;
 }
-void mm6_bass_landed(void) { S.dashed = 0; }
+void mm6_bass_landed(void) { S.dashed = 0; mm6_zero_landed(); }
 
 /* The 1-UP has the face of who plays (issue 27): MM10's (set 1: frame 11 Mega Man, who keeps MM6's, 14 Proto Man, 16 Bass), 16 x 16, colours
  * 1 and 5 black, 2 and 3 the player's light and dark, 6 white, 7 skin. */
@@ -652,6 +659,7 @@ const uint8_t *mm6_bass_life_face(void)
     static uint8_t px[2][256];
     static int8_t made[2];                                 /* -1: not in the files */
     if (mm6_coop_enabled() || !mm6_bass_guest()) return NULL;
+    if (mm6_zero_selected()) return mm6_zero_life_face();
     const int bass = mm6_bass_selected();
     if (!made[bass]) made[bass] = plot(MM6_EN9X_SET10 | 1u, bass ? 16 : 14, 8, 13, 0, life_dot, px[bass]) ? 1 : -1;
     return made[bass] > 0 ? px[bass] : NULL;
@@ -851,7 +859,7 @@ static int fly_hit(uint16_t addr)
 static int no_rush(uint16_t addr)
 {
     (void)addr;
-    if (cyc_mod_isolated() || !mm6_bass_treble()) return 0;
+    if (cyc_mod_isolated() || (!mm6_bass_treble() && !mm6_zero_selected())) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
     r.a &= 0xFE;

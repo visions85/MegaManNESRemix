@@ -3,7 +3,8 @@
 #define MM6_ENDNES_H
 #include <stdint.h>
 
-enum { MM6_ENDNES_GAMES = 7, MM6_ENDNES_CHARS = 3, MM6_ENDNES_SAVE = 3 * 6 * MM6_ENDNES_CHARS, MM6_ENDNES_SAVE7 = 3 * MM6_ENDNES_CHARS };
+enum { MM6_ENDNES_GAMES = 7, MM6_ENDNES_CHARS = 3, MM6_ENDNES_SAVE = 3 * 6 * MM6_ENDNES_CHARS, MM6_ENDNES_SAVE7 = 3 * MM6_ENDNES_CHARS,
+       MM6_ENDNES_ZERO = 3 * MM6_ENDNES_GAMES };   /* (the characters of those blocks; Zero's are a block of their own, save version 38) */
 #define MM6_ENDLESS_PAGE 12     /* the select page of all the Endless modes */
 
 /* The record (the character playing) and the last run's count (-1 none since the title), game 1-7. */
@@ -13,6 +14,8 @@ void mm6_endnes_save(uint8_t out[MM6_ENDNES_SAVE]);      /* every character's re
 void mm6_endnes_load(const uint8_t *in);                 /* NULL: none (of any game) */
 void mm6_endnes_save7(uint8_t out[MM6_ENDNES_SAVE7]);    /* [MM7] of MM7 (save version 34); loaded after the others */
 void mm6_endnes_load7(const uint8_t *in);
+void mm6_endnes_save_zero(uint8_t out[MM6_ENDNES_ZERO]);
+void mm6_endnes_load_zero(const uint8_t *in);            /* NULL: none */
 void mm6_endnes_forget_last(void);                       /* another character */
 /* The select cell: a run of `game` starts; the crossover stage of its first segment (-1: one of MM6's own; -2: not there).
  * $51 is 0 for all: mm6_endnes_stage_begin puts a stage of MM6's there. */

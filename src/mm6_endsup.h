@@ -20,6 +20,8 @@ int32_t mm6_endsup_last(void);
 void mm6_endsup_forget_last(void);
 void mm6_endsup_save(uint8_t out[MM6_ENDSUP_SAVE]);      /* save version 29: every character's record, who completed MM6 */
 void mm6_endsup_load(const uint8_t *in);                 /* NULL: none */
+void mm6_endsup_save_zero(uint8_t out[3]);              /* [ZERO] save version 38 */
+void mm6_endsup_load_zero(const uint8_t *in);
 
 /* The select cell: a run starts; the crossover stage of its first segment (-1: one of MM6's own; -2: not there). */
 int mm6_endsup_start(void);

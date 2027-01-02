@@ -53,6 +53,7 @@
 #include "mm6_enemies.h"
 #include "mm6_proto.h"
 #include "mm6_char.h"
+#include "mm6_zero.h"
 #include "mm6_bass.h"
 #include "mm6_exit.h"
 #include "mm6_items.h"
@@ -1064,6 +1065,7 @@ static int on_object(uint16_t addr)
     if (!s) { stand_still(); return 0; }
     if (is_plat(s)) {                                           /* Rush, MM2 items */
         int k = R(0x03E5 + s);
+        if (k == MM6_ZERO_PLAT) { mm6_zero_plat_run(s); return 1; }   /* [ZERO] one of his platforms */
         const WpnDef *d = k >= 1 && k <= WPN_COUNT ? def_of(k) : NULL;
         if (d && d->platform) mm6_coop_plat(s, d->platform); else wpn_plat_kill(s);
         return 1;
@@ -1385,6 +1387,7 @@ static int owned_by(uint64_t beaten, int k)
     static const uint8_t k_mm1_boss[6] = {32, 37, 33, 34, 35, 36};   /* weapons 43-48: Cut Guts Ice Bomb Fire Elec */
     if (k == 49) return s1_magnet;
     if ((k == 18 || k == 19) && mm6_bass_treble()) return 0;    /* [BASS] no Rush: his Treble Boost is weapon 17 */
+    if (k >= 17 && k <= 19 && mm6_zero_selected()) return 0;    /* [ZERO] no Rush at all (user, 2027-01-02) */
     if (k >= MM6_WEAPONS_MM7_FIRST) return s7_won >> (k - MM6_WEAPONS_MM7_FIRST) & 1;   /* [MM7] by stage slot */
     if (k >= MM6_WEAPONS_DLC10_FIRST) return (getenv("MM6_WPN_DLC10") ? 7 : mm6_bosses_special10() | mm6_char_other_special10()) >> (k - MM6_WEAPONS_DLC10_FIRST) & 1;   /* [MM10] its special stages' (QA: MM6_WPN_DLC10=1 all three) */
     if (k >= MM6_WEAPONS_MM10_FIRST) return s10_won >> (k - MM6_WEAPONS_MM10_FIRST) & 1;   /* [MM10] by stage slot (stages 131-138: no bit in the mask) */
@@ -1615,7 +1618,7 @@ static int mm6_view(void) { return s_colid[s_view] == COL_MM6 && s_colid[s_view 
 static const char *ent_name(int e)
 {
     if (e >= SHOP(0)) return mm6_tr(mm6_items_name(e - SHOP(0)));
-    return mm6_tr(e == NAT(0) && mm6_bass_selected() ? MM6_BASS_BUSTER : IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name);
+    return mm6_tr(e == NAT(0) && mm6_zero_selected() ? MM6_ZERO_BUSTER : e == NAT(0) && mm6_bass_selected() ? MM6_BASS_BUSTER : IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name);
 }
 
 /* the tiles of strip column at's entry e, energy en: its name and the line under it (bar or the shop's text); 0: not his */

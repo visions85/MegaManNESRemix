@@ -24,6 +24,7 @@
 #include "mm6_sellook.h"
 #include "mm6_char.h"
 #include "mm6_bass.h"
+#include "mm6_zero.h"
 #include "mm6_select_data.h"
 #include "mm6_shop.h"
 #include "mm6_crossover.h"
@@ -951,8 +952,10 @@ static int centre_open(int page);
 /* [PM] The centre cell shows the Mega Man icon (MM6's page: always) */
 static int face_shown(int page) { return page && (page == PAGE_MM6 || !centre_open(page)); }
 /* [SL] the centre cells painted over a look: MM1's page who plays, standing (user, 2026-12-23); MM9's and MM10's their own faces of
- * Proto Man, Bass and the helmetless Mega Man. Every other centre is its game's own picture */
-static int centre_page(int page) { return page == PAGE_MM9 || page == PAGE_MM10 || page == PAGE_END || page == PAGE_MEGA || (page == 1 && face_shown(1)); }
+ * Proto Man, Bass and the helmetless Mega Man. The others (user, 2027-01-02): who plays as well, until the page's castle is open (MM6's: until
+ * Mr. X's icon is there; the SPECIAL page's room is no castle: always). Mega Man is the game's own picture of him where it has one */
+static int whose_page(int page) { return page == PAGE_MM6 || page == PAGE_SPEC || (((page >= 2 && page <= 5) || page == PAGE_MM7) && !centre_open(page)); }
+static int centre_page(int page) { return page == PAGE_MM9 || page == PAGE_MM10 || page == PAGE_END || page == PAGE_MEGA || (page == 1 && face_shown(1)) || whose_page(page); }
 /* [ES] MM6's own centre cell is on screen (its 16 tile ids in the nametable, as portrait_on does): the sign is never painted over a
  * stage, whatever S.page says */
 static const uint8_t k_centre[16] = {0x4C, 0x4D, 0x4E, 0x4F, 0x5C, 0x5D, 0x5E, 0x5F, 0x6C, 0x6D, 0x6E, 0x6F, 0x7C, 0x00, 0x00, 0x7F};
@@ -993,7 +996,11 @@ static int standing(uint8_t px[32 * 32])
     memmove(px + 32 * (31 - foot), px, (size_t)(32 * (foot + 1)));
     memset(px, 0xFF, (size_t)(32 * (31 - foot)));
     if (who == MM6_CHAR_MEGA) return 1;
-    if (who == MM6_CHAR_BASS) { pic = mm6_bass_picture(0); w = h = stride = MM6_BASS_W; }
+    if (who == MM6_CHAR_ZERO) {                             /* [ZERO] */
+        Mm6ZeroPic p;
+        if (!mm6_zero_picture(mm6_zero_stand_pose(), &p)) return 1;
+        pic = p.px; w = stride = p.w; h = p.h;
+    } else if (who == MM6_CHAR_BASS) { pic = mm6_bass_picture(0); w = h = stride = MM6_BASS_W; }
     else {
         const CycProtoAtlas *at = mm6_proto_atlas();
         if (!at) return 1;
@@ -1003,7 +1010,7 @@ static int standing(uint8_t px[32 * 32])
     if (!pic) return 1;
     if (color_of != who) {
         color_of = who;
-        for (int i = 1; i < 16; ++i) color[i] = who == MM6_CHAR_BASS ? nes_of(mm6_bass_color(i)) : i <= 6 ? nes_of(mm6_proto_atlas()->colors[i - 1]) : 0x0F;
+        for (int i = 1; i < 16; ++i) color[i] = who == MM6_CHAR_ZERO ? nes_of(mm6_zero_color(i, NULL)) : who == MM6_CHAR_BASS ? nes_of(mm6_bass_color(i)) : i <= 6 ? nes_of(mm6_proto_atlas()->colors[i - 1]) : 0x0F;
     }
     for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) if (pic[y * stride + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; y1 = y; }
     memset(px, 0xFF, 32 * 32);
@@ -1016,12 +1023,15 @@ static int standing(uint8_t px[32 * 32])
 }
 static int centre_px(uint8_t px[32 * 32])
 {
-    const int page = page_seen();
-    if (!(s_turn.on ? s_turn.spot : mm6_sellook_up()) || menu_seen() || mm6_shop_is_open()) return 0;
+    const int page = page_seen(), six = page == PAGE_MM6 || page == PAGE_SPEC;       /* (MM6's own screen: no look) */
+    if (menu_seen() || mm6_shop_is_open()) return 0;
+    if (six ? !centre_on_screen() : !(s_turn.on ? s_turn.spot : mm6_sellook_up())) return 0;
+    if (whose_page(page)) return ((six || page == 3 || page == 5) && mm6_char_who() == MM6_CHAR_MEGA && !mm6_shop_hair()) ? 0 : mm6_sellook10_who(px);
     return page == 1 && face_shown(1) ? standing(px) : 0;
 }
 static int icon_spot(int *x, int *y)
 {
+    if (page_seen() == PAGE_MM6 || page_seen() == PAGE_SPEC) { *x = 112; *y = 96; return 1; }
     if (!s_turn.on) return mm6_sellook_icon_spot(x, y);
     *x = s_turn.x; *y = s_turn.y;
     return s_turn.spot;
@@ -1072,6 +1082,11 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
         Paint p = {out, width, origin};
         any = 1;
         if (out) mm6_bass_shop(paint_dot, &p);
+    }
+    if (mm6_shop_zero()) {                         /* [ZERO] the customer */
+        Paint p = {out, width, origin};
+        any = 1;
+        if (out) mm6_zero_shop(paint_dot, &p);
     }
     if (mm6_shop_faces(NULL, NULL)) {
         Paint p = {out, width, origin};
