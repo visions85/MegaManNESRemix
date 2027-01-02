@@ -1403,7 +1403,7 @@ static int build_(int s)
     for (int q = 0; q < L->pages; ++q) {
         near[q] = on[q];
         if (q + 1 < L->pages && L->section[q + 1] == L->section[q]) kjoin(&near[q], &on[q + 1]);
-        for (int p = 0; s >= MM6X_X9_MM7 && p < L->pages; ++p) if (mm6_tall_same(s, q, p)) kjoin(&near[q], &on[p]);   /* (a room higher than the picture: all of it) */
+        for (int p = 0; p < L->pages; ++p) if (mm6_tall_same(s, q, p)) kjoin(&near[q], &on[p]);   /* (a room higher than the picture: all of it) */
     }
     for (int best = row_clashes(s, near, L->pages), go = 1; best && go;) {
         go = 0;
@@ -1433,7 +1433,7 @@ static int build_(int s)
         Mm2Room *rm = g->nrooms ? &s_st[s].room[g->nrooms - 1] : NULL;
         Kinds k = on[q];
         if (q + 1 < L->pages && L->section[q + 1] == L->section[q]) kjoin(&k, &on[q + 1]);
-        for (int p = 0; s >= MM6X_X9_MM7 && p < L->pages; ++p) if (mm6_tall_same(s, q, p)) kjoin(&k, &on[p]);
+        for (int p = 0; p < L->pages; ++p) if (mm6_tall_same(s, q, p)) kjoin(&k, &on[p]);
         static uint8_t have[2];
         uint8_t pal[2][3], h[2];
         int ok = rm && L->section[rm->first] == L->section[q];

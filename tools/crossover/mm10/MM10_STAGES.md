@@ -303,9 +303,15 @@ The stage's own handler ($8010A69C) sets Mega Man's gravity to 40 % through $800
 Class 5 index $11 (record $80305960, init $800EDCD0, run $800EDEE0, moving $800EE4D0, arrival $800EE738; set $48). It is not in the stage's placements;
 shafts are pages 3-9 and 22-29. It waits 240 frames, rises $100 a frame; standing more than 16 px beside its middle steers it (+4 against the way it goes,
 +2 up to $100, -2 with nobody at a side); at the top the way out is built a block every 5 frames (tables $80305A10, $80305A60).
-Differences: MM10 scrolls with it, here the rooms change (as with Splash Woman's bubbles) and it comes along; it is 12 sprites wide and flickers;
-the floor it starts from is made of the bridge's blocks (MM10's is not in the map: inferred). A search over its physics (4-frame steps) finds a way past the
-spikes in both shafts.
+**The camera** goes up with it, as in MM10 (`mm6_tall.c`: each shaft is a room higher than the picture). The stage's own routine ($800EF6C4, by way of
+$802EA328[11]; its state at $8050FFEF) watches the doors: once he is through the one at the bottom (state 1) it runs script $80306788, which gives the camera
+view $80306700 and the lift to follow (object 6); through the one at the top (state 3) script $803067A0 takes both away. View kind 3 ($8003F108) puts the
+middle of the picture $5800 + $800 over the lift's from the first frame on, so the lift stays at y 208 of 224 lines wherever he is; it waits there and it stops
+there, so the picture never stands against an end of the shaft. x is the room's. Who is under the picture's edge is lost ($80075714).
+The shutter at the top waits for the lift (`mini_tick`): who flies ahead of it would leave the shaft out of the middle of a room (MM10: not looked up).
+Differences: with two players the rooms change (as with Splash Woman's bubbles) and it comes along; it is 12 sprites wide and flickers;
+the floor it starts from is made of the bridge's blocks (MM10's is not in the map: inferred), and it waits at x 128, MM10's at x 48, under the door
+($803066E0, $803066F0). A search over its physics (8-frame steps) finds a way past the spikes in both shafts.
 
 ### Tests
 `links.py STAGE.. | -r FILES` walks every link between rooms (`F` = frames). QA: `MM6_WILY10_OPEN=1` opens the castle, `MM6_WILY10_CLEAR=n` clears each stage

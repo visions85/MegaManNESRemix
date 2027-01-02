@@ -2044,7 +2044,7 @@ int en_offscreen(const Obj *o)
     }
     if (o->kd->game == 9 && mm6_en9x_owned(o->kd->type, o->slot)) return 0;
     if (o->kd->game == 9) { int g = mm6_en9x_margin(o->kd->type); if (g >= 0) m = g; }
-    const int over = o->kd->game == 7 && mm6_tall_on() ? 48 : 0;   /* [MM7] a room higher than the picture (mm6_tall.h) */
+    const int over = (o->kd->game == 7 || mm6x_is_mm10(o->stage)) && mm6_tall_on() ? 48 : 0;   /* [MM7], [MM10] a room higher than the picture (mm6_tall.h) */
     return y < -over || y >= 0xF8 + over || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
 }
 

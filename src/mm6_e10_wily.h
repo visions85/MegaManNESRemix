@@ -34,11 +34,12 @@
  * ($800EE4D0), then goes up at $100 (every difficulty) and the floor it stood on is gone. Mega Man more than 16 px beside its middle makes it go
  * that way: 4 / 256 a frame against its way, 2 up to $100, 2 less with nobody at a side and 0 under $20 ($800EE338); its middle stays 48 px
  * inside the view. In the shaft's last room it stops with its middle on the lowest cells' line, and a block of the way out appears every 5 frames
- * ($800EE738). MM10's camera goes up with it, pixel by pixel; MM6 changes rooms, as for Splash Woman's bubbles (on_up9), the lift with him.
- * Who falls off is lost: these rooms have no way down.
+ * ($800EE738). The camera goes up with it, pixel by pixel (mm6_tall.c); with two players MM6 changes rooms, as for Splash Woman's bubbles (on_up9),
+ * the lift with him. Who falls off is lost: these rooms have no way down.
  * The lift is made by the stage's frame; its state is in the stage RAM, the object's own is lost with every room change. */
 enum { LT_STEP = 0, LT_PAGE, LT_X, LT_XF, LT_VX, LT_VXF, LT_Y, LT_TIME, LT_CELL, LT_SIDE };
 enum { LS_NONE, LS_WAIT, LS_UP, LS_BUILD, LS_DONE };
+enum { LT_LOW = 224 };                                   /* its middle in the picture (MM10's 208): where it waits, and where it stays on its way up */
 static void ai_lift10(Obj *o)
 {
     uint8_t *m = sram();
@@ -66,7 +67,7 @@ static void ai_lift10(Obj *o)
     } else if (m[LT_STEP] == LS_UP) {
         int last = 0;
         mm6x10_lift(MM6X_X9_MM10 + 10, m[LT_PAGE], NULL, &last);
-        if (px(o->y) > (m[LT_PAGE] == last ? 224 : 34)) o->y -= 0x100;      /* (34: he is on his way to the next room) */
+        if (mm6_tall_on() ? px(o->y) > LT_LOW || !mm6_tall_end(1) : px(o->y) > (m[LT_PAGE] == last ? LT_LOW : 34)) o->y -= 0x100;   /* (34: he is on his way to the next room) */
         else if (m[LT_PAGE] == last) { m[LT_STEP] = LS_BUILD; m[LT_TIME] = 5; m[LT_CELL] = 0; }
     } else if (m[LT_STEP] == LS_BUILD && !--m[LT_TIME]) {
         int x, y;
@@ -90,11 +91,19 @@ static int lift10_slot(void)
     for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) if (en_slot_kind(i) == T_LIFT10 && R(O_PHASE + i) == 0x80) return i;
     return -1;
 }
-/* MM6's test "does he climb out at the top": yes, on the lift or jumping on it */
+/* it is there: 1, and its y in *y (mm6_tall.c: the camera goes with it) */
+int mm6_lift10_ride(int *y)
+{
+    const int i = sram()[LT_STEP] ? lift10_slot() : -1;
+    if (i < 0) return 0;
+    *y = px(en_get_y(i));
+    return 1;
+}
+/* MM6's test "does he climb out at the top": yes, on the lift or jumping on it (two players) */
 static int lift10_up(int s)
 {
     int last;
-    if (mm6x10_lift(s, R(O_XPAGE), NULL, &last) < 0 || R(O_XPAGE) == last || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
+    if (mm6_tall_on() || mm6x10_lift(s, R(O_XPAGE), NULL, &last) < 0 || R(O_XPAGE) == last || R(0x94) == 4 || R(O_YPAGE) || R(O_Y) >= 8 || !pl_alive()) return 0;
     const int i = lift10_slot();
     return i >= 0 && !R(O_YPAGE + i) && abs(px(en_get_x(i)) - px(en_get_x(0))) <= 56 && R(O_Y + i) - R(O_Y) <= 64;
 }
@@ -127,8 +136,9 @@ static void tick_wily3(int k)
     if (!m[LT_STEP]) {
         mm6_crossover_unswitch_group(k, M10_SW_LIFTFLOOR); mm6_crossover_unswitch_group(k, M10_SW_BRIDGE);
         memset(m, 0, LT_SIDE + 1);
-        m[LT_STEP] = p == first ? LS_WAIT : LS_UP; m[LT_TIME] = 240; m[LT_PAGE] = (uint8_t)p; m[LT_X] = 128; m[LT_Y] = 224;
+        m[LT_STEP] = p == first ? LS_WAIT : LS_UP; m[LT_TIME] = 240; m[LT_PAGE] = (uint8_t)p; m[LT_X] = 128; m[LT_Y] = LT_LOW;
     }
+    if (mm6_tall_on()) { m[LT_PAGE] = (uint8_t)p; m[LT_Y] = (uint8_t)(LT_LOW + (m[LT_Y] & 15)); }   /* (the window has gone on with it) */
     if (p != m[LT_PAGE]) {
         if (R(O_Y) < 0xB0) return;                        /* (still changing) */
         m[LT_PAGE] = (uint8_t)p; m[LT_Y] = (uint8_t)(R(O_Y) + 28 > 238 ? 238 : R(O_Y) + 28);

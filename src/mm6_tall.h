@@ -1,4 +1,5 @@
 /* [MM7] The rooms of Rockman 7 FC that are higher than the picture scroll up and down as they do there (issue 48).
+ * [MM10] So do the two lift shafts of Wily 3, with the lift.
  *
  * MM6 has pages of one screen and knows nothing between two of them. It does not have to: while the camera is in such a room, MM6's page is a
  * WINDOW on it. What MM6 and the objects call y 0-255 of the camera's page are 16 rows of cells from any row of the room on, not only a page's own.

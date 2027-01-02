@@ -76,7 +76,7 @@ static void ai_heli10(Obj *o)
     }
     if (o->phase == HM_INIT) {
         const int i = placed(o), across = i >= 0 && param(o, i) & 1, plus = !across || player_x() > px(o->x);
-        o->aux = px(o->y) & 255;
+        o->aux = mm6_tall_keep(px(o->y));                 /* (Wily 3's shafts: mm6_tall.h) */
         if (across) { o->timer = 1; o->vx = plus ? 0x20 : -0x20; o->vy = px(o->x); } else { o->timer = 0; o->vy = plus ? 0x20 : -0x20; o->vx = 0; }
         o->phase = HM_MOVE | (plus ? HM_PLUS : 0) | (across ? HM_ACROSS : 0);
     }
@@ -103,7 +103,7 @@ static void ai_heli10(Obj *o)
         SFX10(SE10_EM_SHOT, SE9_SHOT, 0x23);
     }
     if (across) o->vx = v; else o->vy = v;
-    if (across) o->y = (int32_t)o->aux * 256 + sin256(R(0xF3) << 10 & 0xFFFF) * 3;   /* ($F3: its counter's period is 64 frames) */
+    if (across) o->y = (int32_t)mm6_tall_kept(px(o->y), o->aux) * 256 + sin256(R(0xF3) << 10 & 0xFFFF) * 3;   /* ($F3: its counter's period is 64 frames) */
     else if (st >= HM_OPENS) {
         const int n = st == HM_OPENS ? 5 - o->timer : st == HM_OPEN ? 65 - o->timer : st == HM_SHUTS ? 70 - o->timer : 100 - o->timer;
         if (next == st) o->y = (int32_t)o->vx * 256 + sin256(n << 10 & 0xFFFF) * 3;
