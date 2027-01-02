@@ -9,6 +9,8 @@ there, with addresses, is at the top of the source.
 - **On and off:** S puts it on; NOR, JET, POW, or M.BUSTER chosen below take it off, and so does a new life or stage (3E:DC2E, where MM6 takes off
   its own). No energy, not in the save file. A weapon in hand hides it (MM6's $0699 is not 0); the buster brings it back.
 - **The arm** is MM6's full charge shot (type $0B), hidden, moved by us, its hit $14 (4, the class of Power Mega Man's punch). It flies 64 px straight on.
+- While the arm is away B does nothing. Held until the arm is back it charges the next one, without a shot ($492AAB, $492AE1: a shot needs a press); until 2027-01-01 a
+  shot came first (F9 report d743d0). Pressed anew after that it shoots, as ever.
 - **Homing** is a part of its own: in Rockman 7 FC it lies in Turbo Man's stage, here the shop sells it, HOMING ARM, 800 screws (user, 2026-12-29); a big screw lies there.
   Not in Bass's shop. It can be put away in the shop. Saved in two free bits of the shop's Eddie byte (`PAUSE_MENU.md`).
 - **The jets** set his y speed to -2 px before MM6's gravity. The fraction must not come out as 0: MM6 takes that for standing.
