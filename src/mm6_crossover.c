@@ -2027,13 +2027,13 @@ static int s_mm4_cfg;             /* the MM4 config redirects are set */
 /* [MM9] a split stage's part in the aliases now (0 the first); the part is a function of the camera's page ($57),
  * so it needs no savestate record: tsa_part sets it each frame and after a load, and both parts hold the pages at the split */
 static int s_tsa_part;
-static void tsa_part_at(int k, const int *split, int page)
+static void tsa_part_on(int k, int part)
 {
-    int part = mm6x_is_mm7(k) ? mm6x7_part(mm6x_x9_stage(k), page) : m4_part(split, page);
     if (part == s_tsa_part) return;
     unsigned b = mm9_part_bank(k, part);
     if (cyc_mod_set_prg_alias(tsa_alias(k), b) && cyc_mod_set_prg_alias((uint8_t)(tsa_alias(k) + 1), b + 1)) s_tsa_part = part;
 }
+static void tsa_part_at(int k, const int *split, int page) { tsa_part_on(k, mm6x_is_mm7(k) ? mm6x7_part(mm6x_x9_stage(k), page) : m4_part(split, page)); }
 static const int *split_of(int k)                       /* NULL: a stage of one part */
 {
     const M4Layout *l = k < 0 ? NULL : mm6x_is_x9(k) ? mm6x9_layout(mm6x_x9_stage(k)) : k == 18 || k == 19 || k == 21 ? mm6x4_layout(k - 16) : k == 26 || k == 27 ? mm6x5_layout(k - 24) : NULL;
@@ -2045,16 +2045,18 @@ void mm6_crossover_part(int page)                        /* [MM7] at once, for a
     if (split_of(s_current)) tsa_part_at(s_current, split_of(s_current), page);
 }
 /* The part that is on now has not got the page (a wide picture ends up to 85 px into the page after the next, which may be past a split):
- * its own part goes on, and the answer is a page to put back with mm6_crossover_part. -1: nothing to do */
+ * its own part goes on, and the answer is for mm6_crossover_part_back. -1: nothing to do */
 int mm6_crossover_part_lend(int page)
 {
     const int *sp = split_of(s_current);
     if (!sp) return -1;
     const int from = s_tsa_part ? sp[s_tsa_part - 1] : 0, to = s_tsa_part < M4_MAX_PARTS - 1 && sp[s_tsa_part] ? sp[s_tsa_part] : M4_MAX_PAGES;
     if (mm6x_is_x9(s_current) ? mm6x9_beside(mm6x_x9_stage(s_current), page, from, to) : page >= from - 1 && page <= to) return -1;
+    const int was = s_tsa_part;
     mm6_crossover_part(page);
-    return from;
+    return was;
 }
+void mm6_crossover_part_back(int part) { if (part >= 0) tsa_part_on(s_current, part); }
 static int tsa_game_aliases(int game)
 {
     int ok = 1;

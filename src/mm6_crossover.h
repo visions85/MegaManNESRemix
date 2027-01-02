@@ -468,7 +468,8 @@ int mm6_crossover_current(void);
 int mm6_crossover_exit_beside(int page);   /* 1: the way out to the side that MM6 asks about now (3E:D441, D64F, D6AF) is another page's, not that of a player on this one */
 int mm6_crossover_list_from(int k, int page, int x);
 void mm6_crossover_part(int page);
-int mm6_crossover_part_lend(int page);   /* to read a page of another part: then mm6_crossover_part(what it gave), if that is not -1 */
+int mm6_crossover_part_lend(int page);   /* to read a page of another part; then mm6_crossover_part_back(what it gave) */
+void mm6_crossover_part_back(int part);
 int mm6_crossover_beam_from(int x);      /* the Y from which the teleport tests the floor at this x (3F:E083-E093 as the game reads them now) */
 const char *mm6_crossover_stage_name(int k);   /* "wood", "wily3-1" (as --mm2-stage takes it) */
 int mm6_crossover_menu(void);               /* the pause menu's colours are loaded: the stages' own wait (mm6x*_frame) */
