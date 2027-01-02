@@ -46,10 +46,12 @@ int mm6_shop_item_use(int item);                 /* 1 used, 0 not now */
 void mm6_shop_item_icon(int item, uint8_t tile, const uint8_t pal[4]);   /* as four BG tiles of the menu */
 /* [BASS] with him it is Reggae's shop, his seven items at MM10's prices, and Treble comes for Eddie and Beat (mm6_bass.c draws) */
 int mm6_shop_aside(int slot, Mm6Aside a[4]);   /* the sprites of the screw or balloon there that are beside the console's 256 px (Mm6Aside, mm6_tanks.h; 4 at most) */
+const uint8_t *mm6_shop_screw(int tile, int attr, int known);   /* a sprite with these is a screw: its 64 dots, 1-3 the colours of who plays, 6 and 7 the next row's; NULL: it is none */
 typedef struct { int motion, tick, x, y, flip; } Mm6ShopHelper;
 int mm6_shop_helper(Mm6ShopHelper out[2]);       /* the pieces to show now; motions of MM10's set $10F, x on the screen, y = feet */
 int mm6_shop_rescued(void);                      /* he is being carried */
 int mm6_shop_people(int *keeper, int *customer, int *tick);   /* the shop's screen is there: motions of MM10's sets $86, $8B */
+int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx);   /* skin and fair hair on the shop's icons, painted over the picture; NULL: are they on the screen? */
 enum { MM6_SHOP_KEEPER_X = 80, MM6_SHOP_CUSTOMER_X = 168, MM6_SHOP_FEET = 192 };
 void mm6_shop_frame(void);                       /* host frame end: the sprite tiles */
 /* MM9's sprite sets, for mm6_intro9.c too */

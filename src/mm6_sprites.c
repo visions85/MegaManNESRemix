@@ -62,6 +62,14 @@ static void shot(Part *p){
     for(int y=0;y<8;y++)for(int x=0;x<8;x++){const int h=hue[((p->attr&128)?7-y:y)*8+((p->attr&64)?7-x:x)];if(h)p->pixels[y*8+x]=(uint8_t)(64|h);}
     p->colors[0]=OWN;
 }
+/* A screw is in the colours of who plays too, and its head in the next row's (MM10; reported 2027-01-02) */
+static int screw(Part *p,int known){
+    const uint8_t *px=mm6_shop_screw(p->tile,p->attr,known);if(!px)return 0;
+    uint8_t c[8]={0};for(int i=0;i<8;i++)c[i]=R(0x370+i)&63;
+    mm6_proto_item_colors(c);
+    for(int i=0;i<64;i++)p->pixels[i]=(uint8_t)(px[i]?64|c[px[i]]:0);
+    p->colors[0]=FACE;return 1;
+}
 void mm6_sprites_part(void){
     if(!s_capture || !cyc_mod_isolated())return;
     CycModRegs r;cyc_mod_regs(&r);int offset=(r.x+252)&255,top=R(0x200+offset)+1;
@@ -105,6 +113,7 @@ static void beside(int slot,const Mm6Aside *a,const uint8_t *t){
     if(B.count==PART_CAP){s_failed=1;return;}
     Part *p=&B.parts[B.count++];p->x=(int16_t)a->x;p->y=(uint8_t)(a->y+1);p->owner=(uint8_t)slot;p->attr=a->attr;p->tile=a->tile;
     for(int i=0;i<4;i++)p->colors[i]=R(0x370+(a->attr&3)*4+i)&63;
+    if(!t && screw(p,1))return;
     p->colors[0]=!t?LIVE:mm6_proto_item_colors(p->colors)?OWN:SAID;
     const int table=cyc_render_line_sprite_table(p->y);
     for(int i=0;i<64;i++){
@@ -211,6 +220,10 @@ int mm6_sprites_item(int owner,const uint8_t *o,uint8_t px[64]){
         return 1;
     }
     const int letter=owner==255 && o[1]==0x9E && !(o[2]&3) && mm6_tanks_on_screen();
+    if(owner==255 && o[0]<239){
+        Part p={.tile=o[1],.attr=o[2]};
+        if(screw(&p,0)){memcpy(px,p.pixels,64);return 1;}
+    }
     if(o[0]>=239 || (!letter && (owner<1 || owner>22)))return 0;
     Part p={.y=(uint8_t)(o[0]+1),.owner=(uint8_t)owner,.attr=o[2],.tile=o[1]};
     for(int i=1;i<4;i++)p.colors[i]=R(0x370+(p.attr&3)*4+i)&63;

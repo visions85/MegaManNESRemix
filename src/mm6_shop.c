@@ -48,6 +48,7 @@
 #include "mm6_tanks.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
+#include "cyc_render.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "mm6_keep.h"
@@ -481,7 +482,10 @@ static void build_icons(void)
                 for (int b = 0; b < 256; ++b) { const int c = p[(b >> 4) * w + 11 * 16 + (b & 15)]; if (c != 255) px_set(t, b & 15, b >> 4, (c & 0x3F) == 0x0F ? 0 : (c & 0x30) == 0x30 || (c & 15) == 0 ? 1 : 2); }
             }
         }
-        if (i == I_CHARGER) { t = tiles[s_icon_row[i] = 1]; w_letter(t, 1); }
+        if (i == I_CHARGER) {                                /* (the tank is shaded on one side only; here that side is a green line: both as the left) */
+            t = tiles[s_icon_row[i] = 1]; w_letter(t, 1);
+            for (int b = 0; b < 256; ++b) if ((b & 15) < 8) px_set(t, 15 - (b & 15), b >> 4, px_get(t, b & 15, b >> 4));
+        }
         if (i == I_WTANK && set == SET_ICON) w_letter(t, 0);
         memcpy(s_icon[i], t, sizeof s_icon[i]);
     }
@@ -1106,9 +1110,48 @@ static int small_item(int s, Mm6Aside o[4])
 {
     const int k = mm6_tanks_kind(s), x = R(0x046F + s) << 8 | R(0x0486 + s), y = (R(0x04CB + s) - R(0xF9)) & 0xFF;
     if (k < MM6_TANK_SCREW_S || R(0x03A0) == 3 || R(0x03B7 + s) & 2 || (R(0x03B7 + s) & 1 && !(s_hidden >> s & 1)) || s_want_set >= 0 || R(0x04B4 + s)) return 0;
-    if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 1}; return 1; }
-    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE ? 2 : 1};
+    if (k == MM6_TANK_SCREW_S) { o[0] = (Mm6Aside){x - 4, y - 1, T_FIRST + 4, 0}; return 1; }
+    for (int q = 0; q < 4; ++q) o[q] = (Mm6Aside){x - 8 + (q & 1) * 8, y - 9 + (q >> 1) * 8, (uint8_t)(T_FIRST + q), k == MM6_TANK_BALLOON || k == MM6_TANK_WIRE ? 2 : 0};
     return 4;
+}
+/* A screw's tile q (0-3 the big one's, 4 the small one), each dot its colour in MM9's and MM10's item set, which has none of its own: 1-3 the
+ * row of who plays (black, light, dark), 6 and 7 the next one (white, skin: its head). NULL without the files. */
+static const uint8_t *screw_dots(int q)
+{
+    static uint8_t px[5][64];
+    static int known;
+    if (!known) {
+        uint32_t n;
+        const uint8_t *f = mm6_en9x_part(1, SET_SCREW, &n);
+        Spr9 sp[5];
+        if (!f || n < 20 || frame_sprites(SET_SCREW, 12, sp, 4) != 4 || frame_sprites(SET_SCREW, 11, sp + 4, 1) != 1) return NULL;
+        const uint32_t head = be32(f) == 12 ? 12 : 20;
+        for (int k = 0; k < 5; ++k) for (int b = 0; b < 64; ++b) {
+            const uint32_t at = head + (uint32_t)sp[k].tile * 32 + (uint32_t)(b / 2);
+            px[k][b] = (uint8_t)(at < n ? f[at] >> (b & 1 ? 4 : 0) & 7 : 0);
+        }
+        known = 1;
+    }
+    return px[q];
+}
+static void screw_tile(int q, uint8_t out[16])                /* for the console, which has one row for it: the head in the light colour */
+{
+    const uint8_t *px = screw_dots(q);
+    memset(out, 0, 16);
+    for (int b = 0; px && b < 64; ++b) {
+        const int v = px[b] > 3 ? 2 : px[b];
+        out[b >> 3] |= (uint8_t)((v & 1) << (7 - (b & 7))); out[8 + (b >> 3)] |= (uint8_t)((v >> 1) << (7 - (b & 7)));
+    }
+}
+/* is a sprite with this tile and these attributes a screw (others use its tiles: READY, Eddie)? Its dots as above. known: it is one of mm6_shop_aside's */
+const uint8_t *mm6_shop_screw(int tile, int attr, int known)
+{
+    uint8_t t[16];
+    if (!s_on || tile < T_FIRST || tile > T_FIRST + 4 || attr & 0xC3) return NULL;
+    if (known) return screw_dots(tile - T_FIRST);
+    screw_tile(tile - T_FIRST, t);
+    for (int b = 0; b < 16; ++b) if (mm6_view_chr(0x1000 + tile * 16 + b) != t[b]) return NULL;
+    return screw_dots(tile - T_FIRST);
 }
 int mm6_shop_aside(int s, Mm6Aside a[4])
 {
@@ -1170,6 +1213,38 @@ int mm6_shop_people(int *keeper, int *customer, int *tick)
     *keeper = glad ? 1 : 2; *customer = glad ? 6 : 0; *tick = S.tick;
     return 1;
 }
+/* The faces on the icons: the two colour rows of the icons have no skin and no fair hair, so those dots are painted over the picture
+ * (mm6_select_paint): set $39's colours 7 and 14, and all of Proto Man's and Bass's. NULL: are they on the screen? */
+int mm6_shop_faces(void (*dot)(void *, int, int, uint32_t), void *ctx)
+{
+    uint32_t size;
+    const uint8_t *f = mm6_en9x_part(1, SET_ICON, &size);
+    if (!S.open || S.fade || for_bass() || !f || size < 20 || cyc_render_palette(8 + 1) != k_icon_pal[0][1]) return 0;   /* (the colours are on the screen a frame after the icons) */
+    const uint32_t head = be32(f) == 12 ? 12 : 20, pal = head + be16(f + 4) * 8u;
+    for (int c = S.view; dot && c < S.view + SHOWN; ++c) for (int r = 0; r < 2; ++r) {
+        const int i = at_place(r, c), col = ICON_COL + (c - S.view) * ICON_STEP + (s_slide_t ? 2 * s_slide : 0);   /* (as draw) */
+        const int x0 = 8 * col, y0 = 8 * (ICON_ROW + r * ICON_ROWS);
+        if (c >= row_len(r) || col < ICON_COL || col >= ICON_COL + SHOWN * ICON_STEP) continue;
+        uint32_t px[256];
+        if (i == I_PROTO || i == I_BASS) {
+            if (mm6_bass_face(i == I_PROTO, px)) for (int b = 0; b < 256; ++b) if (px[b]) dot(ctx, x0 + (b & 15), y0 + (b >> 4), 0xFF000000u | px[b]);
+            continue;
+        }
+        Spr9 sp[ICON_CAP];
+        uint8_t done[256] = {0};
+        int n;
+        if (icon_sprites(i, sp, &n) != SET_ICON) continue;
+        for (int q = 0; q < n; ++q) for (int b = 0; b < 64; ++b) {
+            const uint32_t at = head + (uint32_t)sp[q].tile * 32 + (uint32_t)(b / 2);
+            const int v = at < pal && pal + 32 <= size ? f[at] >> (b & 1 ? 4 : 0) & 15 : 0;
+            const int x = sp[q].x + (sp[q].flip & 0x40 ? 7 - (b & 7) : b & 7), y = sp[q].y + (sp[q].flip & 0x80 ? 7 - (b >> 3) : b >> 3);
+            if (!v || x < 0 || x > 15 || y < 0 || y > 15 || done[16 * y + x]) continue;
+            done[16 * y + x] = 1;                            /* (the first sprite is in front) */
+            if (v == 7 || v == 14) dot(ctx, x0 + x, y0 + y, 0xFF000000u | rgb555(be16(f + pal + 2 * v)));
+        }
+    }
+    return 1;
+}
 void mm6_shop_frame(void)
 {
     if (!s_on || cyc_mod_isolated() || S.open) return;
@@ -1192,12 +1267,7 @@ void mm6_shop_frame(void)
         static const uint16_t at[2][4] = {{0x7940, 0x7950, 0x79C0, 0x79D0}, {0x7960, 0x7970, 0x79E0, 0x79F0}};
         for (int q = 0; q < 4; ++q) { memcpy(want[q], mm6_crossover_mm4() + at[R(0xF3) / 7 & 1][q] - (s_want_small == 3 ? 0x40 : 0), 16); have_tile[q] = 1; }
     } else if (s_want_small) {
-        Spr9 sp[4];
-        static const uint8_t any[4] = {0x0F, 0x0F, 0x20, 0x37};
-        frame_sprites(SET_SCREW, 12, sp, 4);
-        for (int q = 0; q < 4; ++q) { convert(SET_SCREW, sp[q].tile, any, 0, want[q]); have_tile[q] = 1; }
-        frame_sprites(SET_SCREW, 11, sp, 4);
-        convert(SET_SCREW, sp[0].tile, any, 0, want[4]); have_tile[4] = 1;
+        for (int q = 0; q < 5; ++q) { screw_tile(q, want[q]); have_tile[q] = 1; }
     }
     for (int i = 0; i < 6; ++i) {
         if (!have_tile[i]) {

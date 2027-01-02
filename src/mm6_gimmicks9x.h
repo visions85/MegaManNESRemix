@@ -1080,7 +1080,7 @@ int mm6_en9x_side(unsigned type)
     case T_ELE: case T_ELE_B: case T_DRAGON: case T_STONE: case T_SHARK: case T_TWIN: case T_GATE: case T_WILY: case T_PUSHER: case T_WARP:
     case T_BUWN0: case T_BUWN1: case T_BUWN2: case T_BUWN3: case T_LAVA: case T_FLOW: case T_BEAM:
     case T_FORT10: case T_WFALL10: case T_STORM10L: case T_STORM10R: case T_STAND10: case T_STAND10L: case T_BOONE10: case T_BULB10: case T_GOAL10:
-    case T_CAR10: case T_FIRE10: case T_ARC10: case T_CRAB10: case T_BLOCK10: case T_MACHINE10: case T_CAPSULE10: case T_ENKER10: case T_PUNK10:
+    case T_CAR10: case T_FIRE10: case T_FIRE10P: case T_ARC10: case T_CRAB10: case T_BLOCK10: case T_MACHINE10: case T_CAPSULE10: case T_ENKER10: case T_PUNK10:
     case T_BBLOCK7: case T_FX7: case T_CRAB7: case T_PUCRUSH10: case T_LIFT10: case T_LAMP10: case T_COUNT10: case T_COUNTS10: case T_SENSOR10: case T_PRESS10: return 0;
     }
     return type < T_ITEM || (type >= T_FIRST7 && !(how7((int)type) & 16));

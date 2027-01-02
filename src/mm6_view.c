@@ -15,6 +15,7 @@
 #include "mm6_enemies.h"
 #include "mm6_sprites.h"
 #include "mm6_tanks.h"
+#include "mm6_shop.h"
 #include "mm6_tall.h"
 #include "mm6_world.h"
 #include "mm6_wide.h"
@@ -536,6 +537,11 @@ static int extras(void){
     for(int slot=0;slot<64;slot++){const int o=s_frame.owners[slot];if((o==255 || (o>0 && o<8)) && oam[slot*4]<239 && mm6_sprites_item(o,oam+slot*4,hues))return 1;}
     return 0;
 }
+static int screws(void){                                       /* a screw's head is in other colours than the console's row has (mm6_shop.c) */
+    const uint8_t *oam=cyc_render_oam();
+    for(int i=0;i<256;i+=4)if(oam[i]<239 && mm6_shop_screw(oam[i+1],oam[i+2],0))return 1;
+    return 0;
+}
 /* a weapon-get demo's last picture: his sprites are there, he is not (mm6_wget.c) */
 static int held(void){
     if(!s_enabled || !s_frame.valid || s_frame.body.active!=1 || !mm6_wget_held())return 0;
@@ -555,7 +561,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
     int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_bass_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !extras() && !s_wide && !high && !turning) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !extras() && !screws() && !s_wide && !high && !turning) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2,dx,dy;
     /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
