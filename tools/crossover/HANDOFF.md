@@ -2564,7 +2564,7 @@ ROM bytes in the repo, nothing in the cartridge changed: older F7 states load (t
   it is 5.6. MM1-MM5: 1052 pictures of the 48 regress routes are the old ones with other colours, nothing else.
 - **MM9 and MM10 fitted anew** (`mm6_select_mm9_color`): their files' colours were moved to neighbours to make up for the old palette. The table `shown` is by CIEDE2000 over the 295 colour groups
   that meet in the two games (7.45 before, 7.3 now), six by eye. `fake_blue` (Fake Man, Pump Man) is gone. Magma Man's stage takes 205 tiles instead of 189; all other layouts are the same.
-- **The select pages of MM9 and MM10: the user chose from a picture (2026-12-29).** MM9's has the corrected colours; after k-means its three palettes are bettered colour by colour (`fit` in
+- **The select pages of MM9 and MM10: the user chose from a picture (2026-12-29).** (MM10's page has its own colours since 2027-01-01, the user's choice again, from a picture of both: "New colors".) MM9's has the corrected colours; after k-means its three palettes are bettered colour by colour (`fit` in
   `mm6_sellook9.c`). Galaxy Man is grey there: approved. MM10's portraits look as in 0.99.5: the page is made with the old numbers (`mm6_select_mm10_look`), `now` gives the PPU today's
   nearest ones, and `mm6_sellook10_paint` paints the eight portraits in their old colours over the picture (not during the fade; not in `--screenshot`, only in `--present-out`). Field and
   stripes are the corrected ones. All eight are pixel for pixel the old ones.
@@ -3337,7 +3337,7 @@ User: "Start on them", then "Yes, add it" (the Charge Keeper), then "Merge and p
 - **Keys pressed in play stood in the F9 box** (`18ff65`): `cyc_ui_render` empties ImGui's queue while nothing is open. Engine commit eca0529.
 - **Tornado Man's rope platforms** (`0b0c2d 18ff65`): everybody turns as himself (`src/mm6_turn.c`, body kind 7): MM9's own pictures for Mega Man without his helmet and Proto Man (his are in download 01), the others put together at run time from their standing and ladder pictures. With two players each
   turns on his own platform.
-- **MM10's select page** (`db7c9e`): portraits and centre painted dot by dot in the file's own colours (`mm6_sellook10_paint`). **Before a stage** (`8c391d`): a boss's colours 4, 8 and 12 take a free place (`places`, `mm6_intro9.c`): Strike Man's orange, Chill Man's and Splash Woman's light blue.
+- **MM10's select page** (`db7c9e`): portraits and centre painted dot by dot in the file's own colours (`mm6_sellook10_paint`). It replaces the look of 0.99.5 the user had kept on 2026-12-29 (user, 2027-01-01: "New colors"). **Before a stage** (`8c391d`): a boss's colours 4, 8 and 12 take a free place (`places`, `mm6_intro9.c`): Strike Man's orange, Chill Man's and Splash Woman's light blue.
 - **MM10's fire birds** (`b74206`): the second is purple (`T_FIRE10P`), in Solar Man's stage and Wily 2. In a save state made with the birds already there both stay orange.
 - **The shop** (`4f3469`): skin and fair hair on the faces, the green tank the same on both sides. **Screws** (`bd2b51`): in the colours of who plays, the head white and skin (`mm6_shop_screw`).
 - **Spring Man's big room** (`18ff65`): the camera stops at a row's first page (`sp_cam7`), and the part of the map is chosen with the pages under the picture in mind (`mm6x7_part`). **The pause menu in the Wily Machine's fight**: machines drawn into the background wait while the menu has the screen
