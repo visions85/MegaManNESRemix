@@ -9,6 +9,7 @@
  * Host: mm6_scene2.c's hooks at 3B:BB4C and 3E:C5F6 (its head comment has the mechanism). The picture is MM9's, 256x224 in
  * its own colours, painted over the presented picture by mm6_view.c as the MM9 portraits are; MM6's screen below is off.
  * It follows from the state alone. State: savestate record "mm6.scene9". */
+#include "mm6_title_part.h"
 #include "mm6_lang.h"
 #include "mm6_versions.h"
 #include "mm6_scene9.h"
@@ -628,8 +629,8 @@ int mm6_scene9_title_begin(void)
     S.version = SS_VERSION;
     for (int i = 0; i < 9; ++i) S.saved[i] = R(k_saved[i]);
     S.phase = PH_RUN; S.scene = MM6_SCENE9_TITLE;
-    S.story = 1;                                                     /* MM9 boots into its story; START skips it */
-    mm6_y9_start(&S.y);
+    S.story = mm6_title_part() != MM6_TITLE_ONLY;                    /* MM9 boots into its story; START skips it */
+    if (S.story) mm6_y9_start(&S.y); else mm6_t9_start(&S.t);
     W(0xDC, 0x1A);                                                   /* MM6: its silent track (not the title's) */
     s_drawn = 0;
     overlay();
@@ -642,8 +643,8 @@ void mm6_scene9_title_frame(uint8_t held)
     if (!title_on() || cyc_mod_isolated()) return;
     overlay();                                                       /* (back from MM6's options screen) */
     if (S.frames++ == 0 && S.story) { s_drawn = 0; return; }       /* MM6's title asks for its silent track this frame: it would stop $1D */
-    if (S.story) { if (mm6_y9_step(&S.y, held)) { S.story = 0; mm6_t9_start(&S.t); } }
-    else if (mm6_t9_step(&S.t)) { S.story = 1; mm6_y9_start(&S.y); S.y.prev = held; }   /* idle: the story again */
+    if (S.story) { if (mm6_y9_step(&S.y, held)) { S.story = 0; mm6_t9_start(&S.t); if (mm6_title_part() == MM6_INTRO_ONLY) mm6_title_over(); } }
+    else if (mm6_t9_step(&S.t)) { S.story = 1; mm6_y9_start(&S.y); S.y.prev = held; if (mm6_title_part() == MM6_TITLE_ONLY) mm6_title_over(); }   /* idle: the story again */
     s_drawn = 0;
 }
 void mm6_scene9_title_pause(void)                                    /* MM6's own screen for a while */

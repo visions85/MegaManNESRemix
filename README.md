@@ -308,6 +308,20 @@ Do the same for Mega Man 10, with 10 in place of 9. In the launcher, pick the fo
 If you unpacked them with another tool, that works too. The names of the folders don't matter: the game looks through the folder you pick
 and knows the files by what is in them. The game and its DLC only have to be in that one folder.
 
+### Whose screens you see
+
+The remix mixes the games' screens: each start brings a random game's intro and title, and each new weapon, save and game over another
+game's screen. The game's OPTIONS have a page for it, PRESENTATION:
+
+- **STYLE: REMIX** is that mix.
+- **STYLE: MEGA MAN 1** to **MEGA MAN 10** shows one game's screens everywhere. Where that game has no such screen, another one stands in:
+  Mega Man 2's for Mega Man 1's new weapons, Mega Man 6's for Mega Man 7's save and game over screens, and Mega Man 9's for Mega Man 10's.
+  Mega Man 1 and 3 have no intro, so they start with the title.
+- **STYLE: CUSTOM** lets you choose each one: INTRO, TITLE, WEAPON GET, SAVE SCREEN and GAME OVER. With MATCH STAGE the last three come
+  from the game whose stage you are in.
+
+Online these screens are always random, so that both players see the same.
+
 ### Languages and Rockman
 
 Two settings change how the game speaks. They are in the launcher, under the cover, and in the game's OPTIONS on the GAMEPLAY page:

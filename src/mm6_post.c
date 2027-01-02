@@ -399,7 +399,11 @@ static void step(void)
 }
 static const uint32_t POST_FINGERPRINT = (uint32_t)__LINE__ << 16 ^ (uint32_t)sizeof(Post);
 
-/* ---- the host ----------------------------------------------------------------------------------------------- */
+/* ---- the host ----------------------------------------------------------------------------------------------- *
+ * [STYLE] OPTIONS, PRESENTATION can name the game (mm6_style.c; user, 2027-01-02): the save screen after a boss, the game over screen when the
+ * lives are gone and for SAVE AND QUIT. MM6's own game over then also comes where its picture is not underneath (after another game's save
+ * screen, from the pause menu): MM6's thread loads it (3F:F2AB, as 3F:F2B4 does) before it waits, in the dark (S.out LOADING). */
+#include "mm6_style.h"
 static int playable(int g)
 {
     if (g == 1) return mm6_crossover_mm1() != NULL;
@@ -416,7 +420,9 @@ int mm6_post_pick(void)
     const char *e = getenv("MM6_POST_GAME");
     if (!e || !*e) e = getenv("MM6_CONT_MUSIC");
     int g;
+    const int told = mm6_style_game(R(0xF0) == 3 ? MM6_PART_OVER : MM6_PART_SAVE);
     if (e && ((*e >= '1' && *e <= '6') || *e == '9')) g = *e - '0';
+    else if (told && playable(told)) g = told;
     else {
         uint32_t h = (uint32_t)cyc_ring_frame * 0x9E3779B1u;
         h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
@@ -470,7 +476,9 @@ static int playable(int g);
 static int over_pick(int was)
 {
     const char *e = getenv("MM6_OVER_GAME");
-    if (e && ((*e >= '1' && *e <= '6') || *e == '9') && playable(*e - '0') && (*e != '6' || was == 6)) return *e - '0';
+    if (e && ((*e >= '1' && *e <= '6') || *e == '9') && playable(*e - '0')) return *e - '0';
+    const int told = mm6_style_game(MM6_PART_OVER);
+    if (told && playable(told)) return told;
     static const int k_games[] = {1, 2, 3, 4, 5, 6, 9};
     int ok[8], n = 0;
     for (unsigned i = 0; i < sizeof k_games / sizeof k_games[0]; ++i) {
@@ -481,6 +489,7 @@ static int over_pick(int was)
     h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
     return n ? ok[h % (unsigned)n] : 6;
 }
+enum { LOADING = 9 };                                       /* S.out: MM6 draws its screen, its colours are gathered in S.target */
 /* 3E:CD49 after SAVE AND QUIT: MM6's main thread waits in 3E:C5F6 (A = 255 frames) and returns from it to 3E:CCEB */
 static int quit_begin(void)
 {
@@ -496,9 +505,11 @@ static int quit_begin(void)
     S.game = (uint8_t)g; S.run = 1;
     CycModRegs r;
     cyc_mod_regs(&r);
-    static const uint8_t push[4] = {0xCC, 0xEA, 0xC5, 0xF5};      /* CCEA (the wait's RTS -> CCEB), then C5F5 (-> C5F6) */
-    for (int i = 0; i < 4; ++i) W(0x0100 | (uint8_t)(r.s - i), push[i]);
-    r.s = (uint8_t)(r.s - 4);
+    static const uint8_t push[6] = {0xCC, 0xEA, 0xC5, 0xF5, 0xF2, 0xAA};   /* CCEA (the wait's RTS -> CCEB), then C5F5 (-> C5F6); first F2AA (-> F2AB) */
+    const int n = g == 6 && was != 6 ? 6 : 4;
+    for (int i = 0; i < n; ++i) W(0x0100 | (uint8_t)(r.s - i), push[i]);
+    r.s = (uint8_t)(r.s - n);
+    if (n == 6) { S.out = LOADING; memset(S.target, 0x0F, sizeof S.target); for (int i = 0; i < 32; ++i) W(0x0360 + i, 0x0F); W(0x46, 1); }
     r.a = 0xFF;
     cyc_mod_set_regs(&r);
     mm6_music_game_over(g);
@@ -549,6 +560,21 @@ static void quit_end(void)
 int mm6_post_running(void) { return S.run; }
 int mm6_post_open(void) { return S.run || s_pick || s_dark || s_mup; }
 void mm6_save_cover_grid(void);                 /* mm6_save.c */
+/* MM6's thread has drawn its screen and waits in C5F6 (its A, X and Y are on the stack, then CCEA): the game over can begin */
+static int loaded(void)
+{
+    const uint8_t s = R(0x29);
+    for (int i = 0; i < 32; ++i) { const uint8_t v = R(0x0360 + i); if (v != 0x0F) S.target[i] = v; W(0x0360 + i, 0x0F); }
+    W(0x46, 1);
+    if (R(0x21) != 1 || R(0x0100 | (uint8_t)(s + 4)) != 0xEA || R(0x0100 | (uint8_t)(s + 5)) != 0xCC) return 0;
+    for (int i = 0; i < 32; ++i) W(0x0360 + i, S.target[i]);        /* (draw_mm6 takes them from there) */
+    if (R(M_FC)) s_ctrl6 = R(M_FC);
+    if (R(M_FD)) s_mask6 = R(M_FD);
+    mm6_save_cover_grid();
+    S.out = 0;
+    if (dbg()) fprintf(stderr, "[post] frame %u: MM6's screen is loaded\n", (unsigned)cyc_ring_frame);
+    return 1;
+}
 void mm6_post_frame_end(void)
 {
     if (s_mup && !s_quit && !S.quit && !cyc_mod_isolated() && (R(M_NEW) & 0x90)) {   /* START / A: MM6 takes the choice */
@@ -564,6 +590,7 @@ void mm6_post_frame_end(void)
     if (s_pick == 6 && !S.run && !s_mup && !cyc_mod_isolated() && R(M_FD) && R(0x48) >= 0x50) mm6_save_cover_grid();
     if (!S.run || cyc_mod_isolated()) return;
     if (S.quit) {                                                   /* SAVE AND QUIT's game over: MM6's thread waits */
+        if (S.out == LOADING && !loaded()) return;
         if (S.game == 9) {
             S.frames++;
             if (S.out < 2) {

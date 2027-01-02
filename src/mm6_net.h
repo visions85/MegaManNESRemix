@@ -4,6 +4,7 @@ enum {MM6_COOP_LINES=128};                          /* (mm6_host.c: CPU time for
 unsigned mm6_host_lines(int slowdown,int coop);
 typedef struct {int coop,independent,roster,proto,mode,start,weapons,wide,flicker,lines,wait;} Mm6Settings;
 int mm6_net_locked(void);
+int mm6_net_begun(void);                          /* the same, and already while the match is set up (its power-on) */
 /* seconds of the clock, for a random pick; online the same on every peer, whenever it plays the frame again */
 uint32_t mm6_net_clock(void);
 /* an optional file was accepted (its FNV-1a, or another number of its own): online both peers must have the same ones */

@@ -21,6 +21,7 @@
 #include "mm6_scene9_int.h"
 #include "mm6_title_logo.h"
 #include "mm6_title_rock.h"
+#include "mm6_title_part.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
 #include "mod_runtime.h"
@@ -104,14 +105,14 @@ static void step(void)
         break;
     case DARK:
         if (n == 1) { dark(); mm6_music7_stop(); }
-        if (n == 60) { say(X_NONE); go(TITLE); }
+        if (n == 60) { say(X_NONE); if (mm6_title_part() == MM6_INTRO_ONLY) mm6_title_over(); else go(TITLE); }
         break;
     case TITLE:
         if (n == 1) { light(); mm6_music7_start(M7_title); }
         if (n == IDLE) { dark(); mm6_music7_fade_frames(30); go(OUT); }
         break;
     default:
-        if (n == 40) { mm6_music7_stop(); go(YEAR); }
+        if (n == 40) { mm6_music7_stop(); if (mm6_title_part() == MM6_TITLE_ONLY) mm6_title_over(); else go(YEAR); }
         break;
     }
     ++T.typed;
@@ -284,6 +285,7 @@ int mm6_title7_begin(void)
     memset(&T, 0, sizeof T);
     for (int i = 0; i < 9; ++i) T.saved[i] = R(k_saved[i]);
     T.on = 1; T.prev = 0xFF;
+    if (mm6_title_part() == MM6_TITLE_ONLY) go(TITLE);   /* [STYLE] another game's intro was before it */
     W(0xDC, 0x1A);                                       /* MM6: its silent track (not the title's) */
     overlay(1);
     return 1;

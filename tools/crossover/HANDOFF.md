@@ -3469,6 +3469,13 @@ User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The 
 - R.BOOMERANG (11 letters, the longest) was put in the Hard Knuckle's place for a test: it ends 7 px before him.
 - Not tried: the drop on page 25, no helmet, online, Windows, Mac, Android; the other 13 names in their own demos.
 
+## OPTIONS, PRESENTATION (2027-01-02, branch `crossover/presentation`, from f44b604)
+
+- STYLE: REMIX (as it was), one game's screens, or CUSTOM with a row each for the intro, the title, the weapon-get, save and game over screens (user). `src/mm6_style.c`; `title/STYLE.md` has everything.
+- WEAPON GET moved there from GAMEPLAY. An old settings file with one named becomes CUSTOM.
+- A new hook in `game.toml` (`mm6.title.load`, 3E:D0A6).
+- MM1's title plays MM1's ending theme, again and again (user; it was silent, and MM1's data has no unused song): `title/TITLE_MM1.md`, "Music".
+
 ## Sounds in Commando Man's sandstorm (2027-01-02, branch `crossover/storm-sound`, from f44b604)
 
 - **F9 report `182624-bef19e`** (v0.99.21, Bass, "No sound effect while the sandstorm is present"): the storm's own sound was there; his shots were not. MM10's rule refuses what has a lower priority than the sound playing, and the storm's

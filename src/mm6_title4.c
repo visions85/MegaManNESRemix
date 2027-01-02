@@ -17,6 +17,7 @@
 #include "mm6_scene4_int.h"
 #include "mm6_title_logo.h"
 #include "mm6_title_rock.h"
+#include "mm6_title_part.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -216,6 +217,7 @@ void m4_title_step(void)
 {
     switch (Q4.pc) {
     case 0:
+        if (mm6_title_part() == MM6_TITLE_ONLY) { W4(Z_SKIP, 0); m4_entity_clear_all(); goto title; }   /* [STYLE] another game's intro was before it */
     intro:
         /* L_8037: the intro (bank $1B L_8E36) */
         Q4.l2[3] = 1;
@@ -356,6 +358,7 @@ void m4_title_step(void)
         for (int x = 0; x < 4; ++x) W4(PA_PROG + x, 0);
         for (int y = 0x1F; y >= 0; --y) W4(PAL_T + y, R4(PAL + y));
         RUN(0x3C);
+    title:
         Q4.l2[3] = 0;
         W4(0x10, SCREEN_TITLE); W4(Z_SCREEN, 2);
         mm6_words_clear();
@@ -363,6 +366,7 @@ void m4_title_step(void)
         M4_FADE_OUT();
         W4(Z_OAMC, 4); m4_oam_clear();
         M4_YIELD();
+        if (mm6_title_part() == MM6_INTRO_ONLY) { mm6_title_over(); return; }
         W4(Z_STAGE, b39(A_MENU_STAGE + SCREEN_TITLE));
         M4_VISUALS(R4(Z_STAGE));
         m4_menu_reset();
@@ -388,6 +392,7 @@ void m4_title_step(void)
             if (!Q4.l2[1]--) Q4.l2[2]--;
         } while (Q4.l2[1] | Q4.l2[2]);
         m4_snd_param(0xF0);
+        if (mm6_title_part() == MM6_TITLE_ONLY) { mm6_title_over(); return; }
         goto intro;
     }
 }

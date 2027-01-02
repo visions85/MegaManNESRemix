@@ -10,6 +10,7 @@
  * tower into space, where the station gets its own lightning. All of it follows from the clock.
  *
  * Host: as mm6_scene9.c, through that file's hook functions; its picture and drawing are used too. State: "mm6.scene10". */
+#include "mm6_title_part.h"
 #include "mm6_versions.h"
 #include "mm6_scene10.h"
 #include "mm6_net.h"
@@ -400,8 +401,8 @@ int mm6_scene10_title_begin(void)
     if (!mm6_scene10_title_can_play() || cyc_mod_isolated()) return 0;
     memset(&T, 0, sizeof T);
     for (int i = 0; i < 9; ++i) T.saved[i] = R(k_saved[i]);
-    T.on = T.story = 1;
-    mm6_y10_start(&T.y);
+    T.on = 1; T.story = mm6_title_part() != MM6_TITLE_ONLY;
+    if (T.story) mm6_y10_start(&T.y); else T.t.in_intro = 1;         /* (the title starts after the first frame, with its song) */
     W(0xDC, 0x1A);                                                   /* MM6: its silent track (not the title's) */
     overlay();
     if (trace()) fprintf(stderr, "[scene10] title starts\n");
@@ -417,8 +418,9 @@ void mm6_scene10_title_frame(uint8_t held)
         static int st = -1;
         if (st != T.y.st) fprintf(stderr, "[scene10] title frame %u: story state %d\n", (unsigned)T.frames, st = T.y.st);
     }
-    if (T.story) { if (mm6_y10_step(&T.y, held)) { T.story = 0; mm6_t10_start(&T.t); if (trace()) fprintf(stderr, "[scene10] title frame %u: the title\n", (unsigned)T.frames); } }
-    else if (mm6_t10_step(&T.t)) { T.story = 1; mm6_y10_start(&T.y); T.y.prev = held; if (trace()) fprintf(stderr, "[scene10] title frame %u: the story again\n", (unsigned)T.frames); }
+    if (T.frames == 2 && !T.story) mm6_t10_start(&T.t);
+    if (T.story) { if (mm6_y10_step(&T.y, held)) { T.story = 0; if (mm6_title_part() == MM6_INTRO_ONLY) { mm6_title_over(); return; } mm6_t10_start(&T.t); if (trace()) fprintf(stderr, "[scene10] title frame %u: the title\n", (unsigned)T.frames); } }
+    else if (mm6_t10_step(&T.t)) { T.story = 1; mm6_y10_start(&T.y); T.y.prev = held; if (mm6_title_part() == MM6_TITLE_ONLY) mm6_title_over(); if (trace()) fprintf(stderr, "[scene10] title frame %u: the story again\n", (unsigned)T.frames); }
 }
 void mm6_scene10_title_pause(void)                                   /* MM6's own screen for a while */
 {

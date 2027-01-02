@@ -50,7 +50,8 @@ each game's song request, savestates mid-screen (MM2 599 frames, MM9 199 frames 
   pushed, the hook "returns". One game's game over screen plays meanwhile (`MM6_OVER_GAME` forces it): its look with
   GAME OVER where that game shows it, no menu, and its game over tune (`mm6_music_game_over`: MM1 $03, MM2 $0F,
   MM3 $0E (MM3 has no jingle: its GAME OVER shows over the password theme), MM4 $0E, MM5 $12, MM6 its own $14, MM9 $08).
-  MM6's is its own box with GAME OVER, picked only after MM6's own look (others draw over its picture). 300 frames
+  MM6's is its own box with GAME OVER. At random it is picked only after MM6's own look (others draw over its picture); named in OPTIONS, PRESENTATION
+  (`STYLE.md`) it always comes, and MM6's thread loads it first (3F:F2AB, `loaded`). 300 frames
   (START / A after 60), fade out, then `$25` = 1 wakes the thread and the title's game is picked again
   (`mm6_title_return`; another game's title plays its intro first, as at power-on).
 - Checked: all seven game overs (pictures, sound present, not the menu's song), CONTINUE / RETRY STAGE / UP-wrap to

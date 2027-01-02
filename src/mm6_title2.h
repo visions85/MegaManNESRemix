@@ -1,5 +1,6 @@
 /* [T2] MM2's intro and title as the remix's title (mm6_title2.c; hosted by mm6_title.c) */
 #pragma once
+#include "mm6_title_part.h"
 #include <stdint.h>
 
 int mm6_title2_can_play(void);          /* MM2's ROM is there */

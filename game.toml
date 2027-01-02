@@ -861,6 +861,12 @@ length = 8
 crc32 = 0x6022B137
 
 [[mod_function_hook]]
+id = "mm6.title.load"
+addr = 0xD0A6
+length = 8
+crc32 = 0xA4EAA8E6
+
+[[mod_function_hook]]
 id = "mm6.title.fade"
 addr = 0xC5F6
 length = 8

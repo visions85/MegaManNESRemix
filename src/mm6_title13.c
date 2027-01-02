@@ -5,7 +5,7 @@
  *
  * MM1 (fixed $F956 title_score_screen, stage $0A = bank 4): CHR list $8D20, palette $8CD0, a $7F fill, the
  *   attribute rows from $8EC7 (backwards), the logo's 7 runs of incrementing tiles ($8ECF / $8ED6 / $8EDD), TM at
- *   $21D9 with its attribute $23DE; shown at once, silent, waiting forever. Left out: the 4 strings at $8EE4 (PRESS
+ *   $21D9 with its attribute $23DE; shown at once, silent (here: the ending theme), waiting forever. Left out: the 4 strings at $8EE4 (PRESS
  *   START and the copyright / licence lines). The remix: the NES REMIX strip on rows 14-15 from column 8 in BG
  *   tiles $DA-$F5 on palette 1 (0F 15 20 06: MM6's VI roles), attributes $23DA-$23DD $50; the menu at column 11
  *   (rows 17 / 19 / 21 / 23) in MM1's font ($80 + letter), MM1's game-over arrow (sprite $DA, attribute 1, X $48).
@@ -268,9 +268,13 @@ int mm6_title13_begin(int game)
     return 1;
 }
 int mm6_title13_in_intro(void) { return S.run && S.in_intro; }
+/* MM1's title is silent and its data has no song that is not played elsewhere: the remix gives it MM1's ending theme (user, 2027-01-02). The theme ends,
+ * so it comes again. From the second frame: begin's $1A request to MM6 is played after the first one's and would stop it */
+enum { MM1_ENDING = 0x0E, MM1_ENDING_FRAMES = 5640 };   /* (5576 and a second of rest) */
 void mm6_title13_frame(void)
 {
     if (!S.run || cyc_mod_isolated()) return;
+    if (S.game == 1 && S.frames % MM1_ENDING_FRAMES == 1) mm6_music_mm1_scene(MM1_ENDING);
     step();
     if (S.run) present();
 }
