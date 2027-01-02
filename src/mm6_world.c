@@ -197,7 +197,9 @@ static int picture_tile(int x,int y,Mm6WorldTile *out){
     if(!out || x<0 || x>=PAGES*256 || y<0 || y>255)return 0;
     if(seen_[x>>3][y>>3].at!=s_picture){
         Mm6WorldTile *t=&seen_[x>>3][y>>3].t;
+        const int back=mm6_crossover_part_lend(x>>8);   /* (a long stage's map comes in parts; F9 report a6f05b) */
         seen_[x>>3][y>>3].found=s_mm7>=0 && mm6x7_beyond(s_mm7,x,y,&t->tile,&t->palette)?t->metatile=t->flags=0,1:(uint8_t)stage_tile(real_page(x>>8)<<8|(x&255),y,t,PAGES);seen_[x>>3][y>>3].at=s_picture;
+        if(back>=0)mm6_crossover_part(back);
         if(seen_[x>>3][y>>3].found)over7(x,y,t);
         if(s_gemini && seen_[x>>3][y>>3].found && (x>>8)==1 && !R(0x57) && !R(0x56))mm6x_gemini_sky(s_gemini,x,y,&t->tile,&t->palette);   /* (the sky before it is a layer of its own) */
         uint8_t q[4],pal;

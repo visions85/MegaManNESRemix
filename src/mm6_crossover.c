@@ -2044,6 +2044,17 @@ void mm6_crossover_part(int page)                        /* [MM7] at once, for a
 {
     if (split_of(s_current)) tsa_part_at(s_current, split_of(s_current), page);
 }
+/* The part that is on now has not got the page (a wide picture ends up to 85 px into the page after the next, which may be past a split):
+ * its own part goes on, and the answer is a page to put back with mm6_crossover_part. -1: nothing to do */
+int mm6_crossover_part_lend(int page)
+{
+    const int *sp = split_of(s_current);
+    if (!sp) return -1;
+    const int from = s_tsa_part ? sp[s_tsa_part - 1] : 0, to = s_tsa_part < M4_MAX_PARTS - 1 && sp[s_tsa_part] ? sp[s_tsa_part] : M4_MAX_PAGES;
+    if (mm6x_is_x9(s_current) ? mm6x9_beside(mm6x_x9_stage(s_current), page, from, to) : page >= from - 1 && page <= to) return -1;
+    mm6_crossover_part(page);
+    return from;
+}
 static int tsa_game_aliases(int game)
 {
     int ok = 1;
