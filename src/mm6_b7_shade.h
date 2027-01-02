@@ -349,7 +349,7 @@ static void sh_moon7(int k)
         if (SH(SH_MOON) >= 10 || !pl_alive() || R(O_TYPE) == 3) return;
         if (!SH(SH_MOON)) { SH(SH_MOON) = 1; t = 0; }
         else if (SH(SH_MOON) < 9) { if (++t >= 8) { t = 0; ++SH(SH_MOON); if (SH(SH_DARK)) --SH(SH_DARK); } }
-        else if (++t >= 30) SH(SH_MOON) = 10;
+        else { if (SH(SH_DARK) && t % 8 == 7) --SH(SH_DARK); if (++t >= 30) SH(SH_MOON) = 10; }   /* ($471147: one more with every picture until all is light, the last one too) */
         MM6_EACH_PLAYER if (pl_alive()) sh_hold7(SH(SH_MOON) == 10);
     } else if (SH(SH_CLOUDS)) {                          /* 960 frames bright, over in 64, 480 dark, back in 64 */
         if (SH(SH_MOON) == 9) { if (++t >= 960) { t = 0; SH(SH_MOON) = 8; } }

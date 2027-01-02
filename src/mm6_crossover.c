@@ -968,6 +968,20 @@ int mm6_crossover_switch_page(int k, int group, int page)
         if (s_sw[k][i].group == group && s_sw[k][i].page == page && !sw_on(s_sw[k][i].id)) { mm6_crossover_switch(k, i); ++n; }
     return n;
 }
+/* the switched cells of the group on a page in BG colours `pal` where the camera's nametable has them (Drill Man's hidden blocks) */
+void mm6_crossover_group_pal(int k, int group, int page, int pal)
+{
+    size_t len = 0;
+    const uint8_t *ci = cyc_ppu_ciram(&len);
+    if (k < 0 || k >= MM6X_STAGES || cyc_mod_isolated() || !ci || len < 0x800 || !wrapped(k, ci)) return;
+    for (int i = 0; i < s_nsw[k]; ++i) {
+        const SwCell *c = &s_sw[k][i];
+        uint8_t alt[4];
+        if (c->group != group || c->page != page || !sw_on(c->id)) continue;
+        for (int t = 0; t < 4; ++t) alt[t] = s_tsa_copy[k][0x1B00 + 0x100 * t + c->id];
+        swap_cell(ci, c, alt, alt, -1, pal);
+    }
+}
 int mm6_crossover_group_back(int k, int group, int x0, int x1)
 {
     int n = 0;

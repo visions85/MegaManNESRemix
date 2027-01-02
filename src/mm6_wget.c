@@ -22,6 +22,7 @@
  * QA: MM6_WGET_GAME=2..7|9|10 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
 #include "mm6_words.h"
 #include "mm6_wget.h"
+#include "mm6_keep.h"
 #include "mm6_lang.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -297,7 +298,11 @@ static int on_wait(uint16_t addr)
     if (S.state < ST_INTRO) { if (S.state == ST_OWN && c == A_SHOW) S.show = SHOWN; return 0; }
     if (c == A_HOLD && S.state == ST_INTRO && !S.done) { S.hold = 1; S.thread = R(0x33); }
     else if (c == A_HOLD && S.state == ST_INTRO) demo_begin();       /* (the look was over first) */
-    else if (c == A_SHOW) { S.show = PLACED; memset(S.put, 0xF8, sizeof S.put); if (dbg()) fprintf(stderr, "[wget] frame %u: Mega Man placed\n", (unsigned)cyc_ring_frame); }
+    else if (c == A_SHOW) {
+        /* he really stands where the look has him: with only his picture moved, MM6's shots still ended at MM6's edge of the screen, in the
+         * middle of this one (reported 2027-01-02). Up and down stays the picture's: the stage under him is MM6's */
+        if (S.state == ST_DEMO) { W(0x0486, R(0x0486) + S.bg.dx); S.bg.dx = 0; }
+        S.show = PLACED; memset(S.put, 0xF8, sizeof S.put); if (dbg()) fprintf(stderr, "[wget] frame %u: Mega Man placed\n", (unsigned)cyc_ring_frame); }
     if (dbg() > 1 && S.state == ST_DEMO) fprintf(stderr, "[wget] frame %u: wait from %04X\n", (unsigned)cyc_ring_frame, c);
     return 0;
 }
@@ -358,6 +363,17 @@ static void demo_present(void)
         mm6_view_part_moved(i / 4);                                 /* still its owner's: Proto Man and Bass in his place (issue 66) */
     }
 }
+/* MM6's demo ends 28 frames after its last shot, which had 96 px to go; over a look it has 200, and stood still in the middle */
+static uint8_t s_waited;
+NES_MOD_CONSTRUCTOR(keep_wget_wait) { MM6_KEEP("wget.wait", s_waited); }
+static void demo_last_shot(void)
+{
+    enum { LEFT = 0x05B9, MOST = 110 };
+    if (R(0x03A0) != 4 || S.show != SHOWN || R(LEFT) != 1) { if (R(LEFT) > 2) s_waited = 0; return; }
+    int shots = 0;
+    for (int i = 1; i < 8; ++i) shots |= R(0x03A0 + i);
+    if (shots && s_waited < MOST) { ++s_waited; W(LEFT, 2); }
+}
 void mm6_wget_frame_end(void)
 {
     if (S.state == ST_OWN && dbg() > 1 && !(cyc_ring_frame % 20))
@@ -375,6 +391,7 @@ void mm6_wget_frame_end(void)
         mm6_wget_bass_step(S.state == ST_INTRO ? S.game : 0);
     } else {
         demo_present();
+        demo_last_shot();
         mm6_wget_bass_step(0);
     }
     if (S.state == ST_DEMO && S.game == 10) mm6_wget10_show(2);
@@ -397,7 +414,10 @@ void mm6_wget_done(void)
 }
 
 /* ---- savestate ---------------------------------------------------------------------------------------------- */
-static const uint32_t WGET_FINGERPRINT = (uint32_t)__LINE__ << 16 ^ (uint32_t)sizeof(Wget);
+/* the record's layout: a new number when it changes. It was this line's own number until 0.99.20, and a line added above it made every state
+ * saved on such a screen unusable; 400 is 0.99.19's, the same layout */
+enum { WGET_LAYOUT = 401, WGET_LAYOUT_19 = 400 };
+static const uint32_t WGET_FINGERPRINT = (uint32_t)WGET_LAYOUT << 16 ^ (uint32_t)sizeof(Wget);
 typedef struct { uint32_t fp; Wget s; } Saved;
 static int ss_get(uint8_t *out, int cap)
 {
@@ -413,7 +433,7 @@ static int ss_valid(const uint8_t *in, int len)
     uint32_t fp;
     if (!in || len != (int)sizeof(Saved)) return 0;
     memcpy(&fp, in, sizeof fp);
-    return fp == WGET_FINGERPRINT;
+    return fp == WGET_FINGERPRINT || fp == ((uint32_t)WGET_LAYOUT_19 << 16 ^ (uint32_t)sizeof(Wget));
 }
 static int ss_set(const uint8_t *in, int len)
 {

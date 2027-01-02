@@ -1966,6 +1966,12 @@ length = 8
 crc32 = 0xB017A5CC
 
 [[mod_function_hook]]
+id = "mm6.x4.stage-load"
+addr = 0xCDC3
+length = 8
+crc32 = 0xD9B03B3C
+
+[[mod_function_hook]]
 id = "mm6.shop.stage"
 addr = 0xCDC3
 length = 8
@@ -2383,6 +2389,13 @@ id = "mm6.crossover.ladder-short"
 addr = 0x8391
 length = 8
 crc32 = 0xC0D1FC25
+
+# The slide button on top of a ladder (mm6_host.c)
+[[mod_function_hook]]
+id = "mm6.controls.slide-ladder"
+addr = 0x8839
+length = 8
+crc32 = 0x3DF488B7
 
 [[mod_function_hook]]
 id = "mm6.char.slide-jump"

@@ -299,14 +299,15 @@ static int right(void) { return (R(0x3B7) & 0x40) != 0; }
 static int thrown(void) { return mm6_wpose_now() != MM6_WPOSE_NONE ? 11 : 0; }
 static int running(int m) { return m == 2 || m == 11 || m == 22; }
 static int buster(void) { return !R(0x699) || mm6_controls_buster_held(); }
+static int stands_still(void) { return mm6_wpose_stone() || mm6_en7x_seized(); }   /* stone, MM7's ice and fire: as he is hit, and no step further */
 static int motion(void)
 {
     static const uint8_t stand[4] = {10, 37, 38, 39}, jump[4] = {12, 40, 41, 42}, ladder[4] = {13, 43, 44, 45};
-    const int kind = R(0x94), fire = R(0x98) != 0, aim = S.aim & 3;
+    const int kind = mm6_wpn4_wire_pose() >= MM6_WIRE_HANG ? 7 : R(0x94), fire = R(0x98) != 0, aim = S.aim & 3;
     if (S.fly == F_JOIN) return 49;
     if (S.fly == F_FLY) return fire ? 48 : 47;
     if (mm6_shop_rescued()) return 47;
-    if (mm6_controls_hurt() || mm6_wpose_stone()) return 8;
+    if (mm6_controls_hurt() || stands_still()) return 8;
     if (fire && thrown() && kind != 3) return kind == 4 || kind == 5 ? 24 : kind == 7 ? 23 : kind == 2 ? 22 : 21;
     switch (kind) {
     case 3: return 7;
@@ -329,7 +330,7 @@ void mm6_bass_body(Mm6ProtoBody *b)
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = motion();
     if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return; }   /* (MM6's climbing phase: 0, then 2) */
-    b->pose = (uint8_t)mm6_shop_motion_frame(SET_BASS, m, m == S.motion && !mm6_wpose_stone() ? S.tick : 0);
+    b->pose = (uint8_t)mm6_shop_motion_frame(SET_BASS, m, m == S.motion && !stands_still() ? S.tick : 0);
 }
 /* ---- [HAIR] Mega Man without his helmet: the shop's hairstyle, on in play -----------------------------------------
  * Set $141, laid out as Bass's up to frame 28 (MM9's: the shop is there only with its files), over MM6's sprite. His colours
@@ -469,8 +470,8 @@ static struct { uint8_t motion; uint16_t tick; } H;       /* presentation only *
 static int hair_motion(void)
 {
     const int fire = R(0x98) != 0 || R(0x9D) != 0, open = thrown();
-    if (mm6_controls_hurt() || mm6_wpose_stone()) return 8;
-    switch (R(0x94)) {
+    if (mm6_controls_hurt() || stands_still()) return 8;
+    switch (mm6_wpn4_wire_pose() >= MM6_WIRE_HANG ? 7 : R(0x94)) {
     case 3: return 7;
     case 4: return fire ? 13 + open : 5;
     case 5: return fire ? 13 + open : 6;
@@ -492,7 +493,7 @@ int mm6_hair_body(Mm6ProtoBody *b)
     for (int i = 0; i < 8; ++i) b->palette[i] = R(0x370 + i);
     const int m = hair_motion();
     if (m == 5) { b->pose = (uint8_t)(21 + (R(0x510) >> 1 & 1)); b->right = 0; return 1; }
-    const int f = mm6_shop_motion_frame(s_hair_set, m, m == H.motion && !mm6_wpose_stone() ? H.tick : 0);
+    const int f = mm6_shop_motion_frame(s_hair_set, m, m == H.motion && !stands_still() ? H.tick : 0);
     b->pose = (uint8_t)(f >= 0 && f < HAIR_FRAMES ? f : 0);
     return 1;
 }
@@ -552,11 +553,12 @@ static int input(uint16_t addr)
     if (!buster()) { S.aim = AHEAD; S.held = 0; return 0; }
     if ((pad & 0x40) && !S.held) S.cool = 0;    /* a new press fires at once */
     S.held = (pad & 0x40) != 0;
-    P(0x40, pad & (S.held ? ~0x4C : ~0x40));    /* (while he fires, up and down aim: no ladder, no dash) */
+    P(0x40, pad & (S.held ? mm6_controls_slide() ? ~0x48 : ~0x4C : ~0x40));   /* (while he fires, up and down aim: no ladder, no dash but the button's, F9 f49194) */
     P(0x42, R(0x42) & ~0x40);
     if ((pad & 0x40) && !S.cool) P(0x42, R(0x42) | 0x40);   /* MM6's buster code fires on a new press */
     /* upside down (Gravity Man's stage) DOWN is over his head: straight down, with a side slanting; UP is at his feet (F9 184641, 184802) */
     const int over = mm6x_player_upside() ? 4 : 8;
+    if (mm6_controls_slide()) pad &= ~4;            /* (the button's) */
     if (pad & 0x40) S.aim = pad & over ? pad & 3 ? UP_AHEAD : UP : pad & (12 - over) ? DOWN_AHEAD : AHEAD;
     if (R(0x94) <= 2 && S.held) {     /* on the ground: he turns, but does not walk */
         const int d = pad & 3;
@@ -640,6 +642,7 @@ static int air(uint16_t addr)
     if (playing() && S.dashed && R(0x94) == 7 && (d == 1 || d == 2)) push(d == 1 ? DASH_SPEED : -DASH_SPEED);
     return 0;
 }
+void mm6_bass_landed(void) { S.dashed = 0; }
 
 /* The 1-UP has the face of who plays (issue 27): MM10's (set 1: frame 11 Mega Man, who keeps MM6's, 14 Proto Man, 16 Bass), 16 x 16, colours
  * 1 and 5 black, 2 and 3 the player's light and dark, 6 white, 7 skin. */
@@ -660,7 +663,8 @@ const uint8_t *mm6_bass_shot_tile(int owner, int tile)
 {
     static uint8_t t[16];
     static int made;                                       /* -1: not in the files */
-    if (owner < 1 || owner > 4 || tile != 0x85 || (R(0x583 + owner) && R(0x583 + owner) != 0x11) || !mm6_bass_selected()) return NULL;
+    const int stop = tile == 0x71 && owner >= 1 && owner <= 3 && mm6_bass_selected() && wpn_sel_k() == 23;   /* the Flash Stopper's pellets, MM4's for the others (F9 101047) */
+    if (!stop && (owner < 1 || owner > 4 || tile != 0x85 || (R(0x583 + owner) && R(0x583 + owner) != 0x11) || !mm6_bass_selected())) return NULL;
     if (!made) {
         uint8_t px[32][32] = {{0}};
         int left = 32, top = 32, right_ = -1, bottom = -1;

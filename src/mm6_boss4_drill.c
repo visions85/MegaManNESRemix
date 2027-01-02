@@ -121,7 +121,8 @@ static void mine(Obj *o)
     uint8_t in = R(O_INBOX + o->slot);
     W(O_INBOX + o->slot, 0);
     int dmg = wpn_dmg(MINE_TYPE, 0xE1);
-    if (!(o->phase & 0x40)) {                           /* first frame: hp 1, xvel 4.00, timer 16 */
+    const int first = !(o->phase & 0x40);
+    if (first) {                                        /* first frame: hp 1, xvel 4.00, timer 16 */
         o->phase |= 0x40; o->hp = 1; o->timer = 16; o->aux = 0;
         o->vx = o->right ? 0x400 : -0x400; o->vy = 0;
     }
@@ -133,6 +134,7 @@ static void mine(Obj *o)
     o->cls = (uint8_t)((dmg ? 0x10 : 0x60) | 3);        /* shape $C0: 0 damage = deflect */
     o->hitbox = (uint8_t)en_hitbox(16, 16);
     en_anim(o, A_MINE, o->aux, 1);
+    if (first) return;                                  /* MM4 runs him in slot 23, after his shots: a new one is seen at his hand for a frame before it moves. Here it was 4 px ahead all the way (F9 report 070819) */
     o->aux = (o->aux + 1) & 0xFF;
     int boom = 0;
     if (--o->timer <= 0) {

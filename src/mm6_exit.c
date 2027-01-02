@@ -29,6 +29,7 @@
 #include "mm6_stats.h"
 #include "mm6_post.h"
 #include "mm6_crossover.h"
+#include "mm6_crossover9.h"
 #include "mm6_save.h"
 #include "mm6_select.h"
 #include "mm6_weapons.h"
@@ -179,6 +180,7 @@ static int on_result(uint16_t addr)
 {
     (void)addr;
     if (!s_on || cyc_mod_isolated()) return 0;
+    mm6x7_lend_over();
     if (M.leaving != 2 || M.how == MM6_LEAVE_RETRY) {
         if (mm6_megal_result()) return 0;                           /* [MG] its card comes ($F0 = 4) */
         const int en = mm6_endnes_result();                         /* [EN] MM1-6's Endless: first, its stages are the others' */

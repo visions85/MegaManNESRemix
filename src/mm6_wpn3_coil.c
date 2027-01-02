@@ -150,7 +150,7 @@ static int summon(int k)
 }
 /* MM6's buster pellet, set up as its init 38:8C9D + 8C43 would, entering its
  * move loop 38:8CA3 (moves by $05C8, hit test 8FDF, deleted off screen) */
-static int buster(void)
+int mm6_rush_buster(void)
 {
     int s = -1;
     for (int t = 3; t >= 1; --t) if (!R(O_TYPE + t)) { s = t; break; }     /* 3F:E510 */
@@ -190,7 +190,7 @@ int mm6_rush_fire(int k)
     }
     if (!(wpn_buttons_new() & 0x40) || wpn_energy(k) <= 0 || !wpn_can_shoot()) return 0;
     if (find_rush() < 0) { if (summon(k)) mm6_stats_use(k); return 0; }   /* no pose, no sound */
-    if (!buster()) return 0;
+    if (!mm6_rush_buster()) return 0;
     mm6_stats_pellet();
     return 1;
 }

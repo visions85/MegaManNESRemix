@@ -598,7 +598,14 @@ int mm6_music9_sfx(int id)
 }
 
 int mm6_music9_sfx_on(int id) { for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].on && S.e[i].id == id) return 1; return 0; }
-void mm6_music9_sfx_stop(int id) { for (int i = 0; i < SE_VOICES; ++i) if (S.e[i].id == id) S.e[i].on = 0; }
+void mm6_music9_sfx_stop(int id)
+{
+    for (int i = 0; i < SE_VOICES; ++i) {
+        if (S.e[i].id != id || !S.e[i].on) continue;
+        S.e[i].on = 0;
+        if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u MM%d effect %02X stopped\n", (unsigned)cyc_ring_frame, GAME_N, id);
+    }
+}
 
 /* ---- host ------------------------------------------------------------------------------------ */
 void mm6_music9_frame(uint8_t audible)

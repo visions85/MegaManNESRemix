@@ -18,7 +18,9 @@
  * ends): mm6_wpn4_rain_show(frames) draws the same drops for that long
  * (W4_RAIN_SHOW counts down in the sprite pass), whatever weapon is selected:
  * the drop's CHR is copied to sprite tile SHOW_TILE (blank in his room) while
- * they fall, and blanked again after. */
+ * they fall, and blanked again after. His are not the weapon's: 3E:DF8A (the
+ * rain's owner $0145 is a boss's slot) takes tile $FF of his own sprites
+ * (SHOW_CHR) in sprite row 3, orange round a light blue middle (F9 report 071728). */
 #include "mm6_weapons_ai.h"
 
 enum { RISE = 0, BURST = 1, WAIT = 2, RAIN = 3 };
@@ -99,6 +101,7 @@ static void draw(void)
 
 /* Toad Man's rain (see the top) */
 #define SHOW_TILE 0xFE
+#define SHOW_CHR 0x1BF0u                     /* its 16 bytes in MM4's PRG (00:9BF0) */
 void mm6_wpn4_rain_show(int frames)
 {
     if (!wpn4_rom()) return;
@@ -111,12 +114,12 @@ void mm6_wpn4_rain_show_draw(void)
     if (!n || !rom) return;
     W(W4_RAIN_SHOW, --n);
     if (!(n & 7) && !mm6_wpn4_rain_left()) WSOUND(4, 0x18, RAIN_SOUND);   /* (one $013A in MM4: the player's rain sounds already) */
-    wpn_tile_copy(24, WPN4_RAIN_TILE, SHOW_TILE, n > 0);
+    for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1000 + 16 * SHOW_TILE + b), n > 0 ? rom[SHOW_CHR + b] : 0);
     if (!n || mm6_wpn4_rain_left()) return;                   /* the player's own rain is drawn already */
     int d = -4 * n;
     for (int i = 0; i < DROPS; ++i) {
         int y = (rom[RAIN_TABLE + 2u * (unsigned)i] + d) & 0xFF, x = (rom[RAIN_TABLE + 2u * (unsigned)i + 1u] - d) & 0xFF;
-        if (y < 0xEF && !wpn_oam(x, y, SHOW_TILE, 0)) break;
+        if (y < 0xEF && !wpn_oam(x, y, SHOW_TILE, 3)) break;
     }
 }
 

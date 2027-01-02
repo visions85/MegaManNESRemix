@@ -20,7 +20,7 @@
     case T_W4_SHOT7: return ai_w4_shot7;
     case T_W4_WILY7: return ai_w4_wily7;
 #endif
-#ifdef E7_PICS                                           /* (machine and capsule themselves are background: w4_draw7) */
+#ifdef E7_PICS                                           /* (machine and capsule themselves are background: w4_sent7) */
     {T_W4_MACH7, "wface", 32, 32, 0, 6, 11, 19, 1, 2}, {T_W4_MACH7, "wmachine", 96, 48, 0, 1, 53, 83, 1, 8},
     {T_W4_MINI7, "wmini", 48, 48, 0, 10, 24, 36, 1, 12}, {T_W4_MINI7, "wgas", 32, 32, 0, 5, 16, 16, 1, 2},
     {T_W4_CAPS7, "thiun", 32, 32, 0, 1, 16, 16, 0, 2},   /* (never seen; every kind has one) */
@@ -71,19 +71,30 @@ static void w4_tick7(int k, int s)
     w4_quake7();
 }
 static void w4_each7(int k, int s) { (void)k; (void)s; if (mm6_coop_ready()) w4_listen7(); }
-static void w4_draw7(int k, int s)
+static const uint8_t (*w4_palette7(void))[3]
 {
     static const uint8_t mach[3][3] = {{0x30, 0x11, 0x21}, {0x30, 0x16, 0x21}, {0x11, 0x16, 0x06}}, caps[3][3] = {{0x30, 0x21, 0x16}, {0x30, 0x21, 0x37}, {0x30, 0x27, 0x37}},
         end_[3][3] = {{0x30, 0x37, 0x0F}, {0x30, 0x13, 0x0F}, {0x30, 0x37, 0x13}};
+    return ram7()[W4_WHO] == W4_MACHINE ? mach : wc_phase7() >= CPS_OUT ? end_ : caps;
+}
+static int w4_mine7(void) { return R(0x57) == W4_PAGE && (ram7()[W4_WHO] == W4_MACHINE || ram7()[W4_WHO] == W4_CAPSULE); }
+static int w4_busy7(void) { return cyc_mod_isolated() || R(0x51) || R(0x0698) || (R(O_TYPE + 0x16) != 0x80 && R(O_TYPE) != 3 && R(O_TYPE) != 4); }
+static void w4_sent7(int k, int s)                       /* machine and capsule themselves */
+{
     const uint8_t *m = ram7();
-    const int mine = m[W4_WHO] == W4_MACHINE || m[W4_WHO] == W4_CAPSULE;
-    if (R(0x57) != W4_PAGE || !mine) { if (mm6x7_lent()) { if (R(0x57) == W4_PAGE) w4_clear7(k, s); else mm6x7_lend(k, NULL); } return; }
-    if (cyc_mod_isolated() || R(0x51) || R(0x0698) || (R(O_TYPE + 0x16) != 0x80 && R(O_TYPE) != 3 && R(O_TYPE) != 4)) return;
+    if (!w4_mine7()) { if (mm6x7_lent()) { if (R(0x57) == W4_PAGE) w4_clear7(k, s); else mm6x7_lend(k, NULL); } return; }
+    if (w4_busy7()) return;
     memset(s_w4px, 0, sizeof s_w4px); s_w4ex = mm6_edge_picture(k);
-    int white = 0, any = 0;
-    if (m[W4_WHO] == W4_MACHINE) any = wm_put7(&white); else any = wc_put7(&white);
+    int any = m[W4_WHO] == W4_MACHINE ? wm_put7() : wc_put7();
     if (m[W4_WHO] == W4_CAPSULE && m[W4_RING]) { w4_ring7(); any = 1; }
-    if (any) w4_show7(k, s, m[W4_WHO] == W4_MACHINE ? mach : wc_phase7() >= CPS_OUT ? end_ : caps, white); else w4_clear7(k, s);
+    if (any) w4_show7(k, s, w4_palette7()); else w4_clear7(k, s);
+}
+static void w4_draw7(int k, int s)                       /* their colours, with the sprites */
+{
+    const uint8_t *m = ram7();
+    (void)k;
+    if (!w4_mine7() || w4_busy7()) return;
+    w4_colours7(s, w4_palette7(), m[W4_WHO] == W4_MACHINE ? m[WMV_ + WMV_N] : wc_white7());
     if (wc_phase7() >= CPS_OUT) {                        /* (the room has the fights' colours) */
         static const uint8_t end[2][3] = {{0x0F, 0x30, 0x13}, {0x0F, 0x30, 0x27}};
         for (int r = 0; r < 2; ++r) put_colours(0x0379 + 4 * r, end[r]);
@@ -97,5 +108,5 @@ static void w4_draw7(int k, int s)
 }
 #endif
 #ifdef E7_STAGES
-    [11] = {w4_tick7, w4_each7, .glow = w4_glow7, .draw = w4_draw7},
+    [11] = {w4_tick7, w4_each7, .glow = w4_glow7, .draw = w4_draw7, .sent = w4_sent7},
 #endif

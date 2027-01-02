@@ -124,6 +124,7 @@ Rooms are in 256x224 pages: [Camera] a,b,c,d,e,f: start point a*16,b*16; limits 
   - sdDown: player x >= X, y >= Y and x-X < 128. Camera 4 px/f, player 0.4 px/f, 56 frames.
   - sdUp: x >= X, y <= Y. Camera -4, player -0.5. sdLadder: same, but only on a ladder and in the same 256-px page.
   - sdShatter: player x >= X-24 and y >= Y-2. Total 114 frames: 0-24 the shutter opens, one chip every 8 frames, from bottom row y+3 to top row y; 25-88 camera 4 px/f, player 0.85 px/f; 89-113 the next column (x+1) closes top to bottom, one chip every 8 frames, chip $1B; then the new room. Sound `shatter` at 0 and 89. The game stands still meanwhile. Shutters are layer 1, column x, 4 rows, chip $1B (4D6B79, 4D6E86).
+  - The far half (column x+1) opens with the near one ($4CD4D6, $4D6DC5-$4D6EA0), so one sees into the next room while it is open. Here `mm6x7_far_shut` and `mm6x7_far_open` (mm6_stage7.h), `far_shut7` (mm6_e7.h).
 
 ## 13. Palettes
 Sheet pixels are NES colour numbers 0-63; **pixels 128-191 are the same colours (value minus 128) in separate, animated slots.** A .pc file only changes those slots, so only pixels drawn with 128+ change. In this stage these are:

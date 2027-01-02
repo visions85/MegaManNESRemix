@@ -67,7 +67,8 @@ static void audio_mix(void *ctx,int16_t *s,size_t n){(void)ctx;mm6_music_mix(s,n
  * the shots on screen are left alone. 4 is only met in an older save state
  * (the weapon was swapped out then): it is put back. slide: the Y button (CYC_GAME_Y) is Down +
  * a fresh A for one frame; with A already held, A is let go for a frame first
- * (slide = 1: press next frame). tank: the Z button (CYC_GAME_Z) was pressed, the
+ * (slide = 1: press next frame; 2: this frame's Down + A are the button's). In the air it does nothing: its A was a second jump, or the
+ * Super Adapter's (F9 b4a01a); on top of a ladder he slides instead of climbing down (slide_ladder, aabb6f). tank: the Z button (CYC_GAME_Z) was pressed, the
  * equipped tank is used at the next dispatch (mm6_tanks.c). wheel: what the weapon
  * wheel asks for at the next dispatch, with held its state (mm6_wheel.c: E1-E10), back: the
  * weapon before the favorite tool, + 1. Offline only, with the slide and the tank: all but L, R and X read 0 in a netplay room. */
@@ -240,6 +241,7 @@ void mm6_controls_rearm(int what){
 /* the menu name of a $0699 / mm6_weapons_cycle() value */
 static const char *weapon_name(int v) {
     static const char *const mm6[10]={"M.BUSTER","Y.SPEAR","W.STORM","B.ATTACK","F.BLAST","PLANT.B","KNIGHT.C","SILVER.T","C.FLASH","BEAT"};
+    if(!v && mm6_bass_selected())return MM6_BASS_BUSTER;
     if(v>=0 && v<=9)return mm6[v];
     int k=mm6_weapons_value_k(v);
     return k?mm6_weapons_name(k):NULL;
@@ -302,9 +304,13 @@ static int buster_entry(uint16_t address){
     if(s_buster_weapon){P(0x699,s_buster_weapon);s_buster_weapon=0;}
     return 0;
 }
+int mm6_controls_slide(void){return s_on && S.slide==2;}
+/* 38:8839, a ladder in reach and up or down held: in the first frame of a slide MM6 took the button's Down for it */
+static int slide_ladder(uint16_t address){(void)address;return !cyc_mod_isolated() && mm6_controls_slide();}   /* (1: RTS, as 38:887D) */
 void mm6_controls_refresh(void) {
     int active=s_on || mm6_proto_enabled() || mm6_coop_enabled();
     nes_mod_set_function_hook_enabled("mm6.player.inventory",active);
+    nes_mod_set_function_hook_enabled("mm6.controls.slide-ladder",s_on);
     nes_mod_set_function_hook_enabled("mm6.controls.hurt",1);   /* always: mm6_controls_hurt() is asked by the stages too */
     nes_mod_set_function_hook_enabled("mm6.controls.hurt-end",1);
     nes_mod_set_function_hook_enabled("mm6.controls.arrival",1);
@@ -381,9 +387,13 @@ static void input(void *ctx,uint8_t buttons[2]) {
         else if((game&CYC_GAME_Z) && !p->tank_held)p->tank=1;
         p->tank_held=(game&CYC_GAME_Z)?1:0;
         if(!s_on || !safe_for(i))p->slide=0;
-        else if(p->slide){p->slide=0;buttons[i]|=0x84;}              /* Down + A */
-        else if(slide && (buttons[i]&0x80)){p->slide=1;buttons[i]&=(uint8_t)~0x80u;}
-        else if(slide)buttons[i]|=0x84;
+        else if(p->slide==1){p->slide=2;buttons[i]|=0x84;}           /* Down + A */
+        else{
+            if(slide && mm6_coop_read(i,0x94)==7)slide=0;
+            p->slide=slide?(buttons[i]&0x80?1:2):0;
+            if(p->slide==1)buttons[i]&=(uint8_t)~0x80u;
+            else if(p->slide)buttons[i]|=0x84;
+        }
         if(!s_on)p->buster=BUSTER_IDLE;
         else if(x){
             if(p->buster>=BUSTER_RELEASED)p->buster=BUSTER_ON;
@@ -425,8 +435,9 @@ uint32_t mm6_host_cart_hash(void){uint32_t h=2166136261u;for(size_t i=0;i<s_size
 static void state_loaded(void *ctx){(void)ctx;budget();}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
+void mm6_view_overlay_ice(void);   /* mm6_view.c: [MM10] the ice box on Wily 2's first page */
 static void end(void *ctx) {
-    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_retry_frame();mm6_view_overlay_wheel(mm6_retry_paint(NULL,0) || mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
+    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();mm6_wheel_show(!s_astray);mm6_retry_frame();mm6_view_overlay_ice();mm6_view_overlay_wheel(mm6_retry_paint(NULL,0) || mm6_wheel_paint(NULL,0,0,-1) || (mm6_weapons_menu_open() && mm6_wheel_marks()));if(!safe())S.pending=0;mm6_proto_end();if(!s_held){mm6_bass_end();mm6_adapt_end();}mm6_coop_end();if(!s_held)mm6_charge_end();mm6_menu_frame();
     if(s_rearm.go && !mm6_coop_enabled() && !R(0xF0) && R(0x3A0)==4)mm6_controls_rearm_put(0);      /* (before the arenas' intros, which keep his colours) */
     if(!s_held)mm6_crossover_frame(cyc_ring_frame);            /* (the stages' own clocks: colours, appearing blocks, layers) */
     mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_words_frame();mm6_stats_frame();mm6_save_room_frame();
@@ -505,7 +516,7 @@ static int valid(const uint8_t *in,int len) {
     if(!in || (len!=sizeof s_players && !old))return 0;
     Controls p[2];memset(p,0,sizeof p);
     for(int i=0;i<2;i++)memcpy(&p[i],in+i*(old?CONTROLS_V3:(int)sizeof(Controls)),old?CONTROLS_V3:sizeof(Controls));
-    for(int i=0;i<2;i++)if(memcmp(p[i].magic,old?"M6W3":"M6W4",4) || p[i].on!=s_on || p[i].previous>15 || p[i].slide>1 || p[i].pending>3 ||
+    for(int i=0;i<2;i++)if(memcmp(p[i].magic,old?"M6W3":"M6W4",4) || p[i].on!=s_on || p[i].previous>15 || p[i].slide>2 || p[i].pending>3 ||
         p[i].hurt>1 || p[i].buster>BUSTER_RESTORE || p[i].tank>1 || p[i].tank_held>1)return 0;
     return 1;
 }
@@ -572,6 +583,7 @@ NES_MOD_CONSTRUCTOR(register_mm6_controls) {
     nes_mod_register_function_entry_plugin("mm6.controls.arrival",0x802d,hurt_end);
     nes_mod_register_function_entry_plugin("mm6.controls.buster",0x856a,buster_fire);
     nes_mod_register_function_entry_plugin("mm6.controls.buster-entry",0x862c,buster_entry);
+    nes_mod_register_function_entry_plugin("mm6.controls.slide-ladder",0x8839,slide_ladder);
     nes_mod_register_function_entry_plugin("mm6.controls.stage-loop",0xcd52,stage_loop);
     nes_mod_register_savestate_hook("mm6.controls",get,set);nes_mod_register_savestate_validator("mm6.controls",valid);
     nes_mod_register_reset_callback(reset);nes_mod_register_activation_plugin("mega-man-6-usa.weapons",activate);

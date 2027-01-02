@@ -58,6 +58,12 @@ int mm6x4_sections(int s, uint8_t first[16], uint8_t count[16]);
 int mm6x4_sprite_chr(int s, int sect, uint32_t offs[256], uint8_t pal[8]);
 /* stage 2's $5B touched: its hidden blocks (switch group 4) appear (the $5B AI calls it) */
 void mm6x4_drill_blocks(int k, int page);
+/* Wide pictures: what is beside the console's 256 px in the colours its place has when the camera gets there. mm6x4_colours: the
+ * stage's 16 BG colours now, and which rows have no program (-1: others are up, or not a Robot Master's stage of MM4's);
+ * mm6x4_zone: those at column col (16 px) of MM6 page `page`, and the rows in which they are not the camera's */
+int mm6x4_colours(int k, uint8_t out[16]);
+int mm6x4_zone(int k, int page, int col, unsigned frame, uint8_t out[16]);
+int mm6x4_fading(int k);                   /* the page on which they fade in now, else -1 */
 /* mm6_crossover.c: 1 when a switch cell of the group is switched (MM6's $0340 bit) */
 int mm6x_group_on(int k, int group);
 void mm6x4_register(void);

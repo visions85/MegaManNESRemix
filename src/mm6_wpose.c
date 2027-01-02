@@ -9,6 +9,8 @@
  *  - punch: MM3's Hard Knuckle, anims $AA ground, $AB air, $AD ladder: an arm without its hand, which is what flies.
  *  - spin: MM3's Top Spin, anim $A3: four pictures of 3 frames; the second and fourth have lines around him.
  *  - the Slash Claw's stroke, and both arms out (Wild Coil, Junk Shield, Scorch Wheel): MM7's, mm6_wpose7.c.
+ *  - the Wire: MM4's four, looking up at the ceiling (Up, as he stands with it in hand), the throw, hanging and shooting as he hangs (3C:$82A9, $8ECC, $858D).
+ *    The others stand as ever for the first two and hang in the picture of their jump, which is what MM4's is drawn from too.
  *  - wet concrete: MM9's $800AF8CC, motion $19 of set $140 (picture 18, the one of his hurt) in colour set 15 ($8027EC98). Issue 96.
  *  MM3's two are of Mega Man alone. The others punch with their open hand, and spin as they did, mirrored, with MM3's lines.
  *
@@ -126,7 +128,7 @@ static int load(void)
  * which the draw shows while anim_ctrl is $2F, as it is with a block in his hands (guts_flight, 05:$A5D3) */
 static const uint8_t *mm1_picture(int n)
 {
-    enum { N = MM6_WPOSE_COUNT - MM6_WPOSE_SIT };
+    enum { N = MM6_WPOSE_WIRE - MM6_WPOSE_SIT };
     static const uint8_t anim[N] = {0x13, 0x02, 0x05, 0x08, 0x08, 0x08, 0x0B}, at_[N] = {0, 0, 1, 0, 1, 2, 0};
     static uint8_t pics[N][MM6_BASS_W * MM6_BASS_W], chr[0x1000];   /* ROM cache (no state) */
     static int8_t had[N];
@@ -158,8 +160,41 @@ static const uint8_t *mm1_picture(int n)
     had[n] = dots ? 1 : -1;
     return dots ? pic : NULL;
 }
+/* MM4's for the Wire, sub-types $38-$3B of type 0 ($DFFA: the bank; $BE00 / $BF00 sub-type -> frames - 1, ticks, frame ids; $B800 / $BA00 id -> pieces - 1,
+ * layout, tile and attribute each; $BC00 / $BD00 layout -> y, x each), of his tiles and the Wire's own page ($90-$9F) */
+static const uint8_t *mm4_picture(int n)
+{
+    static uint8_t pics[4][MM6_BASS_W * MM6_BASS_W];           /* ROM cache (no state) */
+    static int8_t had[4];
+    const uint8_t *d = en_mm4();
+    if (n < 0 || n >= 4) return NULL;
+    if (had[n] || !d) return had[n] > 0 ? pics[n] : NULL;
+#define PRG(b, a) d[(unsigned)(b) * 0x2000 + ((a) & 0x1FFF)]
+#define HI(a) PRG(bank, a)
+#define ANY(a) PRG((a) < 0xA000 ? bank - 1 : bank, a)
+    const int bank = PRG(0x3E, 0xDFFA), seq = HI(0xBE38 + n) | HI(0xBF38 + n) << 8, id = ANY(seq + 2);
+    const int fr = HI(0xB800 + id) | HI(0xBA00 + id) << 8, lay = HI(0xBC00 + ANY(fr + 1)) | HI(0xBD00 + ANY(fr + 1)) << 8;
+    int dots = 0;
+    for (int i = ANY(fr) & 0x1F; i >= 0; --i) {                /* (the first is in front) */
+        const int t = ANY(fr + 2 + 2 * i), a = ANY(fr + 3 + 2 * i), y = (int8_t)ANY(lay + 2 * i), x = (int8_t)ANY(lay + 2 * i + 1);
+        const uint8_t *c = d + (t < 0x90 ? t * 16 : 0x7000 + (t - 0x90) * 16);
+        for (int b = 0; b < 64; ++b) {
+            const int u = b & 7, v = b >> 3, sv = a & 0x80 ? 7 - v : v, su = a & 0x40 ? u : 7 - u;
+            const int col = (c[sv] >> su & 1) | (c[sv + 8] >> su & 1) << 1, px = MM6_BASS_OX + x + u, py = MM6_BASS_OY - 9 + y + v;
+            if (!col || px < 0 || px >= MM6_BASS_W || py < 0 || py >= MM6_BASS_W) continue;
+            pics[n][py * MM6_BASS_W + px] = (uint8_t)(a & 3 && col > 1 ? col + 4 : col);   /* his face: white 6, skin 7 */
+            ++dots;
+        }
+    }
+#undef ANY
+#undef HI
+#undef PRG
+    had[n] = dots ? 1 : -1;
+    return dots ? pics[n] : NULL;
+}
 const uint8_t *mm6_wpose_picture(int pose)
 {
+    if (pose >= MM6_WPOSE_WIRE) return mm4_picture(pose - MM6_WPOSE_WIRE);
     if (pose >= MM6_WPOSE_SIT) return mm1_picture(pose - MM6_WPOSE_SIT);
     if (!s_loaded) s_loaded = load();
     return s_loaded > 0 && pose >= 0 && pose < (s_loaded == 1 ? MM6_WPOSE_SIT : MM6_WPOSE_FRAMES) ? s_pic[pose] : NULL;
@@ -170,12 +205,13 @@ int mm6_wpose_stone(void) { return R(0x0371) == MM6_STONE_LINE && R(0x0372) == M
 int mm6_wpose_body(Mm6ProtoBody *b)
 {
     static const uint8_t run[4] = {15, 16, 17, 16}, carry[4] = {2, 3, 4, 3};
-    const int type = mm6_wpose_now(), stone = mm6_wpose_stone(), spin = stone ? -1 : mm6_wpn3_top_phase(), kind = R(STATE);
+    const int type = mm6_wpose_now(), stone = mm6_wpose_stone(), spin = stone ? -1 : mm6_wpn3_top_phase(), kind = R(STATE), wire = stone ? 0 : mm6_wpn4_wire_pose();
     int pose;
     if (R(ADAPTOR) || mm6_proto_beaming() || (mm6_controls_hurt() && !stone) || R(0x03A0) != 4 || R(0x03E5) >= 28) return 0;
     if (stone) pose = 18;
     else if (mm6_boss1_guts_stunned() && mm6_wpose_picture(MM6_WPOSE_SIT)) pose = MM6_WPOSE_SIT;
     else if (spin >= 0) pose = MM6_WPOSE_SPIN + spin;
+    else if (wire) pose = MM6_WPOSE_WIRE + wire - MM6_WIRE_LOOK;
     else if (type == MM6_WPOSE_NONE || kind == 3) return 0;    /* (3: the slide) */
     else if (type == MM6_WPOSE_FIST) pose = MM6_WPOSE_PUNCH + (kind == 7 ? 1 : kind == 4 || kind == 5 ? 2 : 0);
     else pose = kind == 7 ? 13 : kind == 4 || kind == 5 ? 14 : kind == 2 ? run[R(0x0510) >> 1 & 3] : 12;

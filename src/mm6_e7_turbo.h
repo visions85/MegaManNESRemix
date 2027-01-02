@@ -67,6 +67,7 @@
     {T_TB_TURBO7, "damage", 32, 32, 0, 1, 16, 16, 0, 4},
     {T_TB_BWHEEL7, "turbo_bw1", 16, 16, 0, 2, 8, 8, 0, 8}, {T_TB_BWHEEL7, "turbo_bw2", 16, 16, 0, 2, 8, 8, 0, 8}, {T_TB_BWHEEL7, "turbo_bw3", 8, 32, 0, 2, 4, 28, 0, 8},
     {T_TB_BWHEEL7, "turbo_bw3", 8, 32, 2, 2, 4, 23, 0, 8}, {T_TB_BWHEEL7, "turbo_bw3", 8, 32, 4, 2, 4, 18, 0, 8}, {T_TB_BWHEEL7, "exgus", 16, 16, 0, 4, 8, 8, 0, 2},
+    {T_TB_BWHEEL7, "rockman_fire", 32, 32, 0, 3, 16, 19, 1, 8},
 #endif
 #ifdef E7_COLS
     {T_TB_TURBO7, {{0x0F, 0x11, 0x30}, {0x0F, 0x16, 0x27}}}, {T_TB_BWHEEL7, {{0x0F, 0x11, 0x30}, {0x0F, 0x16, 0x27}}},
@@ -365,8 +366,8 @@ static void ai_tb_bakkon7(Obj *o)
         en_hold(o, o->vy > -15 * 64 && o->vy <= 15 * 64 ? 1 : 2);
         if (!o->vy) {
             const int w = o->right ? 1 : -1;
-            shoot7(o, 0, -2, w * 512, 0, 2); shoot7(o, 0, -2, w * 362, -362, 2);
-            if (w > 0) shoot7(o, 0, -2, 362, 362, 2); else shoot7(o, 0, -2, -419, 294, 2);   /* (315 degrees, but 215) */
+            shoot7(o, 0, -2, w * 512, 0, 2); shot7(o, 0, -2, w * 362, -362, 2);
+            if (w > 0) shot7(o, 0, -2, 362, 362, 2); else shot7(o, 0, -2, -419, 294, 2);   /* (315 degrees, but 215) */
         }
         if (o->vy > 0 && solid7(o, 0, 13)) { tb_snap7(o, 13); o->phase = 3; o->timer = 0; o->vy = 0; }
     } else { en_hold(o, 3); if (++o->timer >= 5) { o->phase = 1; o->timer = 0; } }

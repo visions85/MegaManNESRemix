@@ -5,7 +5,7 @@
  * At rest it is drawn into the background, dark inside (forty-eight sprites are too many for long), with Beat before it, the bars cut out of his picture
  * ("beat_jail", made from beat.bmp and jail.bmp in mm6_rm7fc.c). While it swings or falls it is sprites. */
 enum { JL7_HOW = 37, JL7_AL, JL7_AH, JL7_V, JL7_DL, JL7_DH };   /* ram7: 0 at rest, 1 it swings, 2 it falls, 3 gone; angle * 300; v; fallen px * 4 */
-enum { JL_BEAT = 1, JL_AWAY, JL_BACK, JL_UP, JL_LINK = 0x98, JL_CAGE = 0xA0, JL7_X = 28 * 256 + 96, JL7_Y = 48 };
+enum { JL_BEAT = 1, JL_AWAY, JL_BACK, JL_UP, JL_LINK = 0x98, JL_CAGE = 0xA0, JL7_X = 28 * 256 + 96, JL7_Y = 48, JL_BASS = 12 };
 enum { JLF_BARS = 0, JLF_BEAT = 8, JLF_CAGE = 12, JLF_LINK = 13 };
 static int jl_word7(int at) { return (int16_t)(ram7()[at] | ram7()[at + 1] << 8); }
 static void jl_put7(int at, int v) { ram7()[at] = (uint8_t)v; ram7()[at + 1] = (uint8_t)(v >> 8); }
@@ -45,11 +45,13 @@ static void ai_sl_jail7(Obj *o)
         int a = jl_word7(JL7_AL), s = (int8_t)m[JL7_V], y = jl_word7(JL7_DL);
         if (m[JL7_HOW] < 2) {
             o->cls = CLS_DEFLECT; o->hitbox = (uint8_t)en_hitbox(64, 48);
+            if (v && en_trace()) fprintf(stderr, "[jail7] hit $%02X by weapon %d\n", v, mm6_weapons_selected());
             if (v && v != 0x20 && v != 0x30 && v != 0x40) {
                 if (!m[JL7_HOW]) child(o, px(o->x), px(o->y), 0, JL_CAGE);
                 m[JL7_HOW] = 1;
-                /* (Bass has no charge: his other weapons break it) */
-                if (v >> 4 == 1 ? (v & 15) >= 3 : mm6_bass_selected()) { m[JL7_HOW] = 2; o->vy = 0; o->aux = 0; SFX7(shatter, 0x35); }
+                /* (Bass has no charge, and of his other weapons none gets through to it: JL_BASS of his shots break it, o->timer) */
+                if (mm6_bass_selected() && o->timer < JL_BASS) ++o->timer;
+                if ((v >> 4 == 1 && (v & 15) >= 3) || o->timer == JL_BASS) { m[JL7_HOW] = 2; o->vy = 0; o->aux = 0; SFX7(shatter, 0x35); }
                 else s = player_x() < px(o->x) ? (s - 20 < -60 ? -60 : s - 20) : s + 20 > 60 ? 60 : s + 20;
             }
             if (m[JL7_HOW] == 1) {

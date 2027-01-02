@@ -10,6 +10,7 @@ int mm6_world_geometry(int width,int *camera,int *left,int *lo,int *hi);
 int mm6_world_drawn(int width);
 void mm6_world_sides(int width,int *l,int *r);
 void mm6_world_margins(int width,int *l,int *r);
+void mm6_world_flight(int width,int *l,int *r);
 int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin);   /* [MM7] a room higher than the picture (mm6_tall.h); 0: none */
 int mm6_world_turning(void);                                    /* ... rooms change into or out of it */
 int mm6_world_turn(uint32_t *out,int width,uint8_t *opaque,int *origin);

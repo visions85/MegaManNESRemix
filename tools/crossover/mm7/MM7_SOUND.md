@@ -21,3 +21,6 @@ head has the format and which of the eight channels a sound takes.
   An enemy that bursts makes no sound of its own there.
 - Enemies and weapons ask by name: `SFX7(name, MM6's in its place)`.
 - QA: `MM6_MUSIC7_WAV=SONG:SECONDS:FILE` writes a song; `MM6_MUSIC_DEBUG=4` tells every sound.
+
+A volley has one sound: `generalea` takes any free channel, and two or three at once are two or three times as loud. The demake plays it once ($499E9C the running
+Met, $49B6D7 the flying one, $47824E Bakkon); `shoot7` has the sound, `shot7` the shots after the first (mm6_e7.h).

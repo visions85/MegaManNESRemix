@@ -34,4 +34,5 @@ enum { MM6_CHEAT_PLAYERS, MM6_CHEAT_HEALTH, MM6_CHEAT_AMMO, MM6_CHEAT_LIVES, MM6
 int mm6_save_cheat(int which, int on);
 int mm6_save_intro_seen(void);           /* [INTRO] the remix's intro has played on this install */
 void mm6_save_intro_mark(void);
+void mm6_save_cover_grid(void);           /* MM6's SAVE / RETRY STAGE screen: no password grid on it (nothing to do: nothing happens) */
 #endif

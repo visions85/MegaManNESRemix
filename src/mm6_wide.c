@@ -36,8 +36,12 @@ static int one_wide(void){                                      /* the width of 
 }
 void mm6_wide_sides(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_world_sides(width,l,r);}
 void mm6_wide_margins(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_world_margins(width,l,r);}
-/* An enemy that took itself away (not killed): from here the original director brings it back, as it does in the 256 px. */
-void mm6_wide_left(int id){if(id>=0 && id<128 && S.seen[id]==1)S.seen[id]=2;}
+void mm6_wide_flight(int *l,int *r){int width=one_wide();*l=*r=0;if(width)mm6_world_flight(width,l,r);}
+/* S.seen, by entry of the stage's list, while its place is in the picture: 1 it came in, 2 it took itself away (not killed) before the camera's 256 px
+ * were there, so the original director still brings it, 3 they have been there: it had its turn, and comes again once its place has left the whole
+ * picture, as a killed one (it stood there all at once in the middle of it: F9 report 063525). */
+enum {CAME=1,LEFT=2,MET=3};
+void mm6_wide_left(int id){if(id>=0 && id<128 && S.seen[id]==CAME)S.seen[id]=LEFT;}
 static int room_for_side(int kind){int n=0;for(int slot=8;slot<=21;slot++)n+=!R(0x3A0+slot);return n>=(mm6_enemies_alone(kind)?2:5);}   /* (their shots need slots too, if they have any) */
 static int spawn(uint16_t address){
     (void)address;int independent=mm6_coop_independent(),camera,left,lo,hi,width=independent?256:mm6_net_simulation_width(cyc_video_width());
@@ -51,8 +55,10 @@ static int spawn(uint16_t address){
         if(a.x<lo || a.x>=hi || !visible){S.seen[id]=0;continue;}
         int bit=mm6_controls_prg(0x3E,0xDFB1+(id&7));if(R(0x650+(id>>3))&bit)continue;
         int exists=0;for(int slot=8;slot<=21;slot++)if(R(0x3FC+slot)==id)exists=1;
-        if(exists){S.seen[id]=1;continue;}
-        if(S.seen[id] || (a.x>=camera+4 && a.x<camera+256) || (other>0 && !room_for_side(a.kind)))continue;
+        const int met=a.x>=camera+4 && a.x<camera+256;
+        if(exists){S.seen[id]=(uint8_t)(met || S.seen[id]==MET?MET:CAME);continue;}
+        if(met && S.seen[id]==CAME)S.seen[id]=MET;
+        if(S.seen[id] || met || (other>0 && !room_for_side(a.kind)))continue;
         if(!cyc_mod_isolate_begin()){S.failed++;break;}
         CycModRegs r;cyc_mod_regs(&r);r.y=0x3A;int ok=cyc_mod_call(0xCBC0,&r);
         r.y=(uint8_t)id;if(ok)ok=cyc_mod_call(0x81A7,&r);
@@ -61,7 +67,7 @@ static int spawn(uint16_t address){
         cyc_mod_isolate_end();
         if(!ok){S.failed++;continue;}
         if(!created){S.full++;continue;}
-        n=0;for(int base=0x3A0;base<=0x63B;base+=23)P(base+slot,fields[n++]);S.seen[id]=1;S.spawns++;
+        n=0;for(int base=0x3A0;base<=0x63B;base+=23)P(base+slot,fields[n++]);S.seen[id]=CAME;S.spawns++;
     }
     return 0;
 }
@@ -72,7 +78,7 @@ static int authored(uint16_t address){
      * actor. Retain that authored identity until it leaves the whole view. */
     if(r.y>=128 || !mm6_world_actor(r.y,&a) || (a.kind>=128 && !S.seen[r.y]))return 0;
     if(mm6_coop_independent() && !mm6_coop_scene_locked() && !in_views(a.x,24)){S.seen[r.y]=0;return 1;}
-    return S.seen[r.y]==1;
+    return S.seen[r.y]==CAME || S.seen[r.y]==MET;
 }
 static int reset(uint16_t address){(void)address;if(!cyc_mod_isolated())memset(S.seen,0,sizeof S.seen);return 0;}
 /* 3E:D6F1 takes every object away. The ways into another room call it (3E:D71C-D86E: up, down, right, left, through a door), and
@@ -90,8 +96,10 @@ static int cull(uint16_t address){
     int independent=mm6_coop_independent();
     CycModRegs r;cyc_mod_regs(&r);int slot=r.x;if((slot<1 && !independent) || slot>21 || R(0x4B4+slot) || R(0x4CB+slot)>=248)return 0;
     int camera,left,lo,hi,width=independent?256:mm6_net_simulation_width(cyc_video_width()),x=(R(0x46F+slot)<<8)|R(0x486+slot);
-    if(!mm6_world_geometry(width,&camera,&left,&lo,&hi) || x<lo || x>=hi ||
-        (independent?!in_views(x,24):(x<left+4 || x>=left+width)))return 0;
+    if(!mm6_world_geometry(width,&camera,&left,&lo,&hi))return 0;
+    if(!independent && (slot<8 || R(0x3FC+slot)==0xFF)){        /* his shots and theirs go on to the picture's edge, past the walls of a room narrower than it */
+        int l,r,sx=(int16_t)(x-camera);mm6_world_flight(width,&l,&r);if(sx<4-l || sx>=256+r)return 0;
+    }else if(x<lo || x>=hi || (independent?!in_views(x,24):(x<left+4 || x>=left+width)))return 0;
     /* E485 has already performed the original coordinate calculations.
      * Change only its outside/inside result before its SEC/RTS tail. */
     r.p&=(uint8_t)~1;cyc_mod_set_regs(&r);return 1;
@@ -135,7 +143,7 @@ static int get(uint8_t *out,int cap){if(cap<sizeof S)return -1;memcpy(S.magic,"M
 static int valid(const uint8_t *in,int len){
     if(!len)return !(s_on || mm6_coop_independent());
     if(!in || len!=sizeof S || memcmp(in,"M6X2",4) || in[4]!=s_on)return 0;
-    for(int i=0;i<128;i++)if(in[5+i]>2)return 0;return 1;
+    for(int i=0;i<128;i++)if(in[5+i]>MET)return 0;return 1;
 }
 static int set(const uint8_t *in,int len){if(!valid(in,len))return 0;if(len)memcpy(&S,in,sizeof S);else mm6_wide_power();return 1;}
 int mm6_wide_json(char *out,size_t cap){return snprintf(out,cap,"\"wide\":{\"on\":%d,\"spawns\":%llu,\"full\":%llu,\"failed\":%llu}",s_on,(unsigned long long)S.spawns,(unsigned long long)S.full,(unsigned long long)S.failed);}

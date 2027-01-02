@@ -31,7 +31,7 @@
 #include "mm6_words.h"
 #include "mm6_title_rock.h"
 #include "mm6_lang.h"
-#include "mm6_post.h"
+#include "mm6_post.h"   /* (the yields below are known by their lines, in the save states too: no new line above POST_FINGERPRINT) */
 #include "mm6_stats.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
@@ -547,6 +547,7 @@ static void quit_end(void)
 }
 int mm6_post_running(void) { return S.run; }
 int mm6_post_open(void) { return S.run || s_pick || s_dark || s_mup; }
+void mm6_save_cover_grid(void);                 /* mm6_save.c */
 void mm6_post_frame_end(void)
 {
     if (s_mup && !s_quit && !S.quit && !cyc_mod_isolated() && (R(M_NEW) & 0x90)) {   /* START / A: MM6 takes the choice */
@@ -558,6 +559,8 @@ void mm6_post_frame_end(void)
         for (int i = 0; i < 32; ++i) W(0x0360 + i, 0x0F);
         W(0x46, 1);
     }
+    /* MM6's own screen: loaded and still black (F2AB, before its fade): its grid goes now, not after the fade (F9 report 074838) */
+    if (s_pick == 6 && !S.run && !s_mup && !cyc_mod_isolated() && R(M_FD) && R(0x48) >= 0x50) mm6_save_cover_grid();
     if (!S.run || cyc_mod_isolated()) return;
     if (S.quit) {                                                   /* SAVE AND QUIT's game over: MM6's thread waits */
         if (S.game == 9) {

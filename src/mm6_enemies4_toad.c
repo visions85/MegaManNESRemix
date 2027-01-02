@@ -32,19 +32,12 @@
 void mm6x4_bg_row(int k, int row, const uint8_t c[3]);
 
 /* stage RAM: [0] page + 1 of the awake Escaroo (its $CD body part wakes), [1] his last
- * action (0 throw / 1 fly), [2] run length, [3] block counter, [15] rain applied */
+ * action (0 throw / 1 fly), [2] run length (his death: blasts made, two counts), [3] block
+ * counter, [15] rain applied */
 enum { M_AWAKE, M_LAST, M_RUN, M_BLOCK, M_RAIN = 15 };
 
 /* ---- shared helpers ------------------------------------------------------ */
 static int dx_player(const Obj *o) { int x, y; en_player_pos(&x, &y); return abs(x - px(o->x)); }
-/* positions of Escaroo's death blasts (MM4 places them with fixed offsets from its slot
- * $16; not MM4's RNG) */
-static unsigned rnd(const Obj *o, int salt)
-{
-    unsigned v = R(0xF3) * 0x9Du + (unsigned)o->slot * 0x3Bu + (unsigned)salt * 0x61u + (unsigned)px(o->x);
-    v ^= v >> 4; v *= 0x2Du; v ^= v >> 5;
-    return v & 0xFF;
-}
 /* MM4 entity probes: collision bit 4 (nibble bit 0) = solid for every probe, spikes too
  * (as en_fall4 / en_walk4; Toad has no switched cells) */
 static int solid4(const Obj *o, int dx, int dy)
@@ -142,6 +135,8 @@ static void leader(Obj *o)
     if (o->phase == 0) {
         o->phase = 1; o->hp = o->kd->hp; o->vy = 0x1F0; o->timer = 66; o->aux = 3 << 4; o->vx = px(o->y);
         en_face_player(o);                                     /* the spawn's entity_set_facing */
+        int l, r; en_sides(&l, &r);                            /* placed beside the console's picture (the first one, as the stage begins): in a wide one it comes in where its followers do (F9 report 070913) */
+        if (r && !o->right && px(o->x) >= CAM_X + 248 && px(o->x) < CAM_X + 255 + r) o->x = (int32_t)(CAM_X + 255 + r) << 8;
     }
     if (o->phase == 1) {
         swoop(o);
@@ -383,12 +378,13 @@ static void swimmer(Obj *o)
  * MAIN: the delay out -> throw (3 in 4) or fly, never 4 of the same in a row.
  * THROW: bomb $2C from ($D4, $60): 4.E5 up, left 1.A1 / 2.72 / 3.43 by |dx|
  * (< $41 / < $61 / else); hp 2, contact 2, 12x12; on the floor or a wall it
- * bursts ($83: contact 2, 52x52, ~8 frames). FLY: by the 16-way angle 9-15 to
+ * bursts ($83: contact 2, 52x52, 8 frames; nine blasts, blasts() below). FLY: by the 16-way angle 9-15 to
  * the player (else nothing, rolled again next frame) ~4 px/f; heading left it
  * bounces (20 frames still, both directions reversed) at x <= $10, y <= $10,
  * y > $D0; heading right at x > $B0 it perches again (x $B0, y $80, 140 frames).
  * hp 16, contact 4, 36x20. DEATH ($2D): the six blocks redrawn from the stage
- * screen, every other enemy removed, five blasts ($3C).
+ * screen, every other enemy removed, two of $83's bursts ($3C, which would make five,
+ * but its own blast's anim ends with it after 17 frames).
  * RAM: phase 1 fall / 2 draw / 3 main / 4 flight / 5 death / 6 blasts, timer =
  * delay, aux = sub $36's anim t (0-146) or the intro anim t; stage RAM M_*. */
 static void draw_block(const Obj *o, int b, int dead)
@@ -408,13 +404,22 @@ static void freeze_player(void)
     W(0x42, 0); W(0x43, 0); W(0x9A, 0);
     W(0x40, 0); W(0x41, 0); W(0x99, 0); W(0x9E, 0);
 }
+/* $3B / $83 (3A:$9F85): nine blasts about x, y, one and then two every second frame t; a full house: the rest as slots come free.
+ * n: made so far; how many then */
+static int blasts(const Obj *o, int n, int t, int x, int y)
+{
+    static const int8_t k_x[9] = {0, 12, -12, -16, 16, -12, 12, 0, 0}, k_y[9] = {0, -12, 12, 0, 0, -12, 12, -16, 16};
+    while (n < 9 && t >= (n + 1) / 2 * 2 && child(o, FX, x + k_x[n], y + k_y[n], 0, 0, 0) >= 0) ++n;
+    return n;
+}
 static void bomb(Obj *o)
 {
     if (o->phase == BURST) {
         o->vx = o->vy = 0;
         o->cls = o->timer < 8 ? 0xD0 | 2 : 0; o->hitbox = (uint8_t)en_hitbox(52, 52);
-        en_anim(o, 0x62, o->timer, 0);
-        if (++o->timer >= 18) o->fate = 2;
+        o->hidden = 1;
+        o->aux = blasts(o, o->aux, o->timer, px(o->x), px(o->y));
+        if (++o->timer > 8 && (o->aux >= 9 || o->timer > 30)) o->fate = 2;
         return;
     }
     o->cls = 0x10 | 2; o->hitbox = (uint8_t)en_hitbox(12, 12);
@@ -423,14 +428,14 @@ static void bomb(Obj *o)
     int hit = o->vy > 0 && solid4(o, 0, 0);
     if (!hit) { o->x += o->vx; hit = solid4(o, o->vx > 0 ? 4 : -4, 0); }
     en_anim(o, 0x39, R(0xF3), 1);
-    if (hit) { SFX(4, 0x28); o->phase = BURST; o->timer = 0; W(O_INBOX + o->slot, 0); return; }
+    if (hit) { SFX(4, 0x28); o->phase = BURST; o->timer = o->aux = 0; o->hidden = 1; W(O_INBOX + o->slot, 0); return; }
     en_take_hits(o);
 }
 static void escaroo(Obj *o)
 {
+    static const uint8_t k_r1[3] = {0x20, 0x32, 0x13}, k_r2[3] = {0x13, 0x29, 0x19};
     static const int16_t k_fy[7] = {0x3B2, 0x2D4, 0x187, 0, -0x187, -0x2D4, -0x3B2};   /* + = down */
     static const int16_t k_fx[7] = {0x187, 0x2D4, 0x3B2, 0x400, 0x3B2, 0x2D4, 0x187};
-    static const uint8_t k_r1[3] = {0x20, 0x32, 0x13}, k_r2[3] = {0x13, 0x29, 0x19};
     if (o->phase == BOMB || o->phase == BURST) { bomb(o); return; }
     if (o->phase == FX) { fx(o); return; }
     uint8_t *m = en_stage_ram();
@@ -461,16 +466,14 @@ static void escaroo(Obj *o)
         if (m[M_BLOCK] < 6) { draw_block(o, m[M_BLOCK]++, 1); return; }
         for (int s = FIRST_SLOT; s <= LAST_SLOT; ++s)
             if (s != o->slot && R(O_TYPE + s)) { W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); }
-        m[M_AWAKE] = 0; o->phase = 6; o->timer = 0; o->aux = 0;
+        m[M_AWAKE] = 0; o->phase = 6; o->timer = 0; o->aux = 0; m[M_RUN] = 0;
         return;
-    case 6:                                                    /* $3C: five blasts */
+    case 6:                                                    /* $3C: a burst at ($C0, $8F), six frames later one at ($E0, $73) */
         o->hidden = 1; o->cls = 0; W(O_INBOX + o->slot, 0);
-        if (++o->timer >= 8) {
-            o->timer = 0;
-            SFX(4, 0x28);
-            child(o, FX, base + 160 + (int)(rnd(o, o->aux) % 96), 96 + (int)(rnd(o, o->aux + 9) % 64), 0, 0, 0);
-            if (++o->aux >= 5) { o->fate = 2; en_screw(base + 160, 128); }
-        }
+        if (o->timer == 0 || o->timer == 6) SFX(4, 0x28);
+        o->aux = blasts(o, o->aux, o->timer, base + 0xC0, 0x8F);
+        if (o->timer >= 6) m[M_RUN] = (uint8_t)blasts(o, m[M_RUN], o->timer - 6, base + 0xE0, 0x73);
+        if (++o->timer >= 40) { o->fate = 2; en_screw(base + 160, 128); }   /* (when the five blasts were over that were here before) */
         return;
     }
     /* MAIN / FLIGHT: sub $36 runs; shootable on its phases $0B-$14 (L_A7CD) */
@@ -556,7 +559,7 @@ static void rain(const M4Layout *l, int page)
 }
 static void current(const M4Layout *l, int page)                               /* the storm or the water on this player */
 {
-    if (R(O_TYPE + 0) != 0x04 || en_room_scroll()) return;                     /* Mega Man in control (3 = READY) */
+    if (R(O_TYPE + 0) != 0x04 || en_room_scroll() || R(0x0698)) return;       /* Mega Man in control (3 = READY); not on the weapon-get screen (F9 report 071809) */
     int x, y; en_player_pos(&x, &y);
     if (l->screen[page] < 8) { en_push_player(TOAD_STAGE, -0x80); return; }
     int c = en4_coll(TOAD_STAGE, x, y + 8);

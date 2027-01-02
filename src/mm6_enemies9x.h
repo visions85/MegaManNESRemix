@@ -51,6 +51,7 @@ int mm6_en9x_boss(int k, uint16_t *body, uint8_t *intro, uint8_t *pose, uint8_t 
 int mm6_en9x_pose(int k, int step);   /* the entrance's picture at a step of his energy bar (28, 4 frames each); -1: not one of MM9's */
 int mm6_en9x_fall_pic(int k, int y);             /* [MM10] the Robot Master's picture while he falls into the intro, -1 k_master's (Punk: mm6_b10_punk.h) */
 int mm6_en7x_intro(int k, int *pic);             /* [MM7] 1: the Robot Master has an entrance before MM6's falling and is still in it (mm6_b7_burst.h) */
+int mm6_en7x_seized(void);                       /* [MM7] the player whose state is in RAM is in ice, or on fire (mm6_b7_freeze.h) */
 int mm6_en7x_melt(int x0, int y0, int x1, int y1);   /* [MM7] fire in that box (world x, screen y): the ice of Freeze Man's stage it melts (mm6_e7_freeze.h) */
 int mm6_en9x_boss_tiles(int k);                  /* 1: the Robot Master of crossover stage k loads his own tiles (Concrete Man; the next two) */
 int mm6_en10x_intro_form(int k, int f);          /* [MM10] Ballade's two looks: f -1 his intro starts, else the frame to draw for f in it, -1 as it is */
@@ -76,7 +77,7 @@ int mm6_en9x_lit(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal);
 void mm6_en9x_fire(int x, int y);                         /* [MM7] a shot of fire is there: Slash Man's trees */
 void mm6_en9x_sent(int k);                                /* [MM7] after the NMI's uploads (mm6_e7.h) */
 int mm6_en9x_pit_cam(void); int mm6_en9x_cam_held(void); int mm6x9_down(int s, int p); int mm6x7_ways(int s, int p);   /* mm6_gimmicks9x.h, mm6_crossover9.c */
-int mm6_en9x_margin(unsigned type); int mm6_en9x_owned(unsigned type, int slot);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
+int mm6_en9x_used(unsigned type, int phase); int mm6_en9x_placed(unsigned type); int mm6_en9x_margin(unsigned type); int mm6_en9x_owned(unsigned type, int slot);               /* how far outside the picture (px) a kind is kept, -1 = as MM6 */
 void mm6_en9x_tick(int k);                       /* once a frame: the warp flight (mm6_gimmicks9x.h) */
 void mm6_en9x_draw(int k, int room);             /* the sprite pass: Mega Man is not drawn in that flight; the colour rows of what is in view */
 void mm6_en7x_fresh(void);                       /* [MM7] a rematch in Wily 4 begins: the memory of the stages' rules is empty */

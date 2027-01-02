@@ -116,6 +116,14 @@ static int fm_frozen7(int seat)                          /* that player (-1: any
         if (en_slot_kind(i) == T_FZSHOT7 && (R(O_PHASE + i) == FS7_HELD || R(O_PHASE + i) == FS7_FEET) && (seat < 0 || R(O_AUX + i) == seat)) return 1;
     return 0;
 }
+/* A charge breaks off: $22 has his colours change places; back to black first */
+static void calm7(void)
+{
+    if (!R(0x22) || R(0x22) & 0x80 || R(0x0699)) return;
+    W(0x22, 0); W(0x9E, 0);
+    for (int n = 0; n < 2 && (R(0x0371) & 0x3F) != 0x0F; ++n) { const uint8_t c = R(0x0371); W(0x0371, R(0x0372)); W(0x0372, R(0x0373)); W(0x0373, c); }
+    W(0x46, 1);
+}
 /* The ice o, w x h, meets a player: 1 one is frozen now. While one is, it hurts as a shot does (and that frees him) */
 static int fm_cold7(Obj *o, int w, int h, int phase)
 {
@@ -124,7 +132,7 @@ static int fm_cold7(Obj *o, int w, int h, int phase)
     MM6_EACH_PLAYER if (!got && fz_alive7() && R(O_TYPE) != 3 && !R(0xA2) && !R(0x58) && touches_player(o, w, h) && !fm_frozen7(mm6_coop_seat())) {
         const int s = child_as(o, T_FZSHOT7, px(en_get_x(0)), px(en_get_y(0)), (R(O_FLAGS) & 0x40) != 0, phase);
         if (s >= 0) {
-            W(O_AUX + s, mm6_coop_seat()); W(O_TIMER + s, 180);
+            W(O_AUX + s, mm6_coop_seat()); W(O_TIMER + s, 180); calm7();
             W(O_HP, R(O_HP) ? R(O_HP) - 1 : 0x80);       /* (MM6 runs his death) */
             SFX7(icemake, 0x3B); got = 1; harmless(o);
             if (en_trace()) fprintf(stderr, "[freeze7] player %d frozen%s, energy %d\n", mm6_coop_seat() + 1, phase == FS7_FEET ? " by his feet" : "", R(O_HP));
@@ -135,7 +143,7 @@ static int fm_cold7(Obj *o, int w, int h, int phase)
 /* A player in ice. vx, vy: his colours, while the ice has none of its own picture (Proto Man, Bass, two players) */
 static void fm_colours7(Obj *o, int on)
 {
-    static const uint8_t ice[3] = {0x0F, 0x30, 0x21};
+    static const uint8_t ice[3] = {MM6_SEIZED | 0x0F, MM6_SEIZED | 0x30, MM6_SEIZED | 0x21};   /* (the bit, which the PPU leaves out, tells mm6_view.c: his own art hardly asks for these) */
     const int is = R(0x0371) == ice[0] && R(0x0372) == ice[1] && R(0x0373) == ice[2];
     if (is == on) return;
     if (on) { o->vx = R(0x0371) | R(0x0372) << 8; o->vy = R(0x0373); }
@@ -163,6 +171,77 @@ static void fm_player7(Obj *o)
     if (there) { SFX7(icebreak, 0x3B); fz_pieces7(o, T_FZSHOT7, 0, -3, FS7_PIECE); }
     if (en_trace()) fprintf(stderr, "[freeze7] player %d free\n", o->aux + 1);
     o->fate = 2; o->hidden = 1;
+}
+/* ---- a player on fire ($48EA86): Turbo Man's wheel, the fires of Wily 2's turtle and the Wily Capsule's red balls do that (their f_4A0 is 1). He cannot move, each press takes 5
+ * frames off the 180; a bar at once and each 36th frame, and nothing else hurts him. His picture is the demake's for Mega Man alone, else his own as he is hit, in its three pictures'
+ * colours. An object of the kind that set him on fire has it, in the phase FIRE7 (aux: whose) ---- */
+enum { FIRE7 = 0x60 };
+static int burning7(int seat)                            /* that player (-1: anyone) is */
+{
+    for (int i = 9; i <= LAST_SLOT; ++i) {
+        const int t = R(O_TYPE + i) && R(O_PHASE + i) == FIRE7 ? en_slot_kind(i) : -1;
+        if ((t == T_TB_BWHEEL7 || t == T_W2_KPART7 || t == T_W4_SHOT7) && (seat < 0 || R(O_AUX + i) == seat)) return 1;
+    }
+    return 0;
+}
+static int seized7(int seat) { return fm_frozen7(seat) || burning7(seat); }
+/* That player (his state is in RAM) is in ice, or burns: 1. Who has no picture of the demake's for it shows himself as he is hit (mm6_bass.c, mm6_proto.c) */
+int mm6_en7x_seized(void)
+{
+    const int seat = mm6_coop_seat();
+    if (burning7(seat)) return 1;
+    for (int i = 9; i <= LAST_SLOT; ++i) if (en_slot_kind(i) == T_FZSHOT7 && R(O_TYPE + i) && R(O_PHASE + i) == FS7_HELD && R(O_AUX + i) == seat) return 1;
+    return 0;
+}
+static void hurts7(int n) { const int e = R(O_HP) & 0x7F; W(O_HP, e >= n ? e - n : 0x80); }   /* (0 is his last bar; MM6 runs his death) */
+/* the fire o, w x h, meets a player: 1 one burns now, and n bars are gone */
+static int fire_on7(Obj *o, int n, int w, int h)
+{
+    int got = 0;
+    harmless(o);
+    MM6_EACH_PLAYER if (!got && fz_alive7() && R(O_TYPE) != 3 && !R(0xA2) && !R(0x58) && touches_player(o, w, h) && !seized7(mm6_coop_seat())) {
+        const int s = child_as(o, o->kd->type, px(en_get_x(0)), px(en_get_y(0)), (R(O_FLAGS) & 0x40) != 0, FIRE7);
+        got = 1;
+        hurts7(n); calm7();
+        if (s >= 0) { W(O_AUX + s, mm6_coop_seat()); W(O_TIMER + s, 180); } else W(0xA2, 0x38);
+        SFX7(damage, 0x33);
+        if (en_trace()) fprintf(stderr, "[fire7] player %d burns, energy %d\n", mm6_coop_seat() + 1, R(O_HP));
+    }
+    return got;
+}
+static void fire_player7(Obj *o, int cell, int on)       /* cell: where its pictures begin; on: what set him on fire is there still */
+{
+    static const uint8_t hot[3][3] = {{0x4F, 0x4F, 0x4F}, {0x4F, 0x67, 0x56}, {0x56, 0x67, 0x4F}};   /* (each with MM6_SEIZED) */
+    int left = o->timer;
+    const int own = !fm_plain7(), look = left % 18 / 6;
+    harmless(o); en_hold(o, cell + look); o->hidden = own;
+    MM6_EACH_PLAYER if (mm6_coop_seat() == o->aux) {
+        const int pad = mm6_coop_held() & 0xCF;
+        const int there = fz_alive7() && R(O_TYPE) != 3;
+        if (left == 180) o->hp = pad;
+        if (there && on && left % 36 == 0) hurts7(1);
+        for (int b = pad & ~o->hp; b; b &= b - 1) left -= left % 36 && left % 36 <= 5 ? left % 36 - (left > 5) : 5;   /* (no step over a bar's frame) */
+        o->hp = pad; --left;
+        if (!there || !on) left = 0;
+        held_input(left <= 0);
+        W(0xA2, left > 0 ? own ? 0x22 : 0x20 : there ? 0x38 : 0);   /* (nothing else hurts him, and 90 frames after. MM6 counts it down and shows him without its bit 1: at $20 he was not to be seen) */
+        if (own) {
+            int is = 0;
+            for (int c = 0; c < 3; ++c) is |= R(0x0371) == hot[c][0] && R(0x0372) == hot[c][1] && R(0x0373) == hot[c][2];
+            if (!is && left > 0) { o->vx = R(0x0371) | R(0x0372) << 8; o->vy = R(0x0373); }
+            const uint8_t his[3] = {(uint8_t)(o->vx & 63), (uint8_t)(o->vx >> 8 & 63), (uint8_t)(o->vy & 63)}, *to = left > 0 ? hot[look] : his;
+            if (is || left > 0) { for (int i = 0; i < 3; ++i) W(0x0371 + i, to[i]); W(0x46, 1); }
+        }
+        o->x = en_get_x(0); o->y = en_get_y(0);
+    }
+    if (left > 0) { o->timer = left; return; }
+    if (en_trace()) fprintf(stderr, "[fire7] player %d free\n", o->aux + 1);
+    o->fate = 2; o->hidden = 1;
+}
+/* in the ice, or on fire: Mega Man is in its picture */
+static void seized_draw7(void)
+{
+    if (fm_plain7() && mm6_en7x_seized() && !(R(O_FLAGS) & 1)) W(O_FLAGS, R(O_FLAGS) | 1);
 }
 static void fm_break7(Obj *o) { SFX7(icebreak, 0x3B); fz_pieces7(o, T_FZSHOT7, 0, 0, FS7_PIECE); o->fate = 2; o->hidden = 1; }
 static void fm_floor7(const Obj *o, int x, int freeze)   /* the floor's cell at x: ice, or itself again */
@@ -279,6 +358,4 @@ static void fz_draw7(int k, int s)
         if (R(0xDC) == 0x61) { W(0xDC, 0xFF); W(0x0370, 0x0F); }
         if (R(0x11) & 1) m[FZ7_DOWN] = 1;
     }
-    for (int i = 9; fm_plain7() && i <= LAST_SLOT; ++i)   /* in the ice: he is in its picture */
-        if (en_slot_kind(i) == T_FZSHOT7 && R(O_PHASE + i) == FS7_HELD && !(R(O_FLAGS + i) & 1)) W(O_FLAGS, R(O_FLAGS) | 1);
 }

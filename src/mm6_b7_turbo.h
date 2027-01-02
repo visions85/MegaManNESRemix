@@ -24,6 +24,7 @@ static int tm_wheel7(void) { for (int i = 9; i <= LAST_SLOT; ++i) if (en_slot_ki
 static void ai_tb_bwheel7(Obj *o)
 {
     const int f1 = run7(T_TB_BWHEEL7, "turbo_bw1"), w = o->right ? 1 : -1, t = o->timer;
+    if (o->phase == FIRE7) { fire_player7(o, run7(T_TB_BWHEEL7, "rockman_fire"), master_alive(T_TB_TURBO7)); return; }
     if (R(O_TYPE + 8) != 0x93 && !master_alive(T_TB_TURBO7)) { o->fate = 2; o->hidden = 1; return; }
     W(O_INBOX + o->slot, 0);
     if (o->phase == BW_GAS) {                            /* TTurboGas ($4A8120) */
@@ -53,7 +54,7 @@ static void ai_tb_bwheel7(Obj *o)
         return;
     }
     o->hidden = 1; en_hold(o, f1);
-    shot_box(o, 2, 40, 40);
+    (void)fire_on7(o, 2, 40, 40);
     o->aux = (o->aux + w) & 63;
     switch (o->phase) {
     case BW_GROW:                                        /* round him, until he throws it */

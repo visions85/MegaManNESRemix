@@ -220,8 +220,6 @@ void wpn_kill(int slot);                      /* delete a shot slot 1-7 */
 int wpn_hittable(int t);                      /* enemy slot t is something shots can hit (see wpn_target) */
 int mm6_wpn4_rain_left(void);                 /* mm6_wpn4_rain.c: frames of rain left, 0 none */
 void mm6_wpn4_rain_show_draw(void);           /* mm6_wpn4_rain.c: Toad's drops, from the sprite pass */
-/* copy sprite tile t of weapon k's set ($71-$7F) to sprite tile dst; on = 0 blanks dst */
-void wpn_tile_copy(int k, int t, int dst, int on);
 int wpn_sheet_tiles(int k, uint8_t *out);          /* weapon k's tiles as its sheet has them (15 x 16 bytes): how many */
 /* MM6 hitbox id's half width / height (3F:F7DC / F845), 0 out of range */
 int wpn_hb_w(int id);
@@ -244,7 +242,7 @@ int wpn1_quarters(int k, int kind, int bx, int by, int right, uint8_t shot);
 int wpn1_guts_punch(int s);                   /* Power Mega Man's punch, slot s: 1 = it broke a block and is its explosion now */
 int wpn1_guts_stage(void);                    /* 1 in Guts Man's stage (MM1 draws the blocks with palette 3 there) */
 /* off the camera's screen (MM1's shots die there: reaction 1 / 4) */
-static inline int wpn1_off_x(int sx) { int l, r; mm6_wide_sides(&l, &r); return sx < -l || sx > 255 + r; }   /* (a wide picture's own edges: issue 120) */
+static inline int wpn1_off_x(int sx) { int l, r; mm6_wide_flight(&l, &r); return sx < -l || sx > 255 + r; }   /* (a wide picture's own edges: issue 120) */
 static inline int wpn1_off(const Shot *o) { int y = wpx(o->y); return wpn1_off_x(wpx(o->x) - wpn_cam_x()) || y < 0 || y >= 0xF0; }
 /* Skull Barrier vs an MM4 Robot Master's contact-only (class $D) object overlapping
  * the shot: its slot (-1 none); *destroy = 1 when MM4 deletes it with the barrier,
@@ -270,7 +268,13 @@ static inline void wpn_mask_clear(uint16_t mask) { W(mask, 0); W(mask + 1, 0); }
  * full bar is 7 Rain Flushes, Bright Man's 28 hp (issue 127). MM6's bar counts one lower: 0 is one unit, negative is empty */
 static inline int wpn4_can_pay(int k) { return wpn_energy(k) >= 0; }
 /* world x within the screen (+- margin) */
-static inline int wpn_on_screen_x(int x, int margin) { int r = x - wpn_cam_x(); return r >= -margin && r < 256 + margin; }
+static inline int wpn_on_screen_x(int x, int margin)
+{
+    const int at = x - wpn_cam_x();
+    if (at >= -margin && at < 256 + margin) return 1;
+    int l, r; mm6_wide_flight(&l, &r);                        /* (a wide picture's own edges, as wpn1_off_x) */
+    return at >= -l - margin && at < 256 + r + margin;
+}
 
 /* MM5 helpers (mm6_wpn5_*.c) */
 int wpn5_tbl(int id, int mm5_type);           /* MM5 table: bank id, $A800 + type (Beat: id $C); -1 no ROM */

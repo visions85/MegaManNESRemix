@@ -163,7 +163,7 @@ int mm6_weapons_menu_cursor(void);                           /* the pause menu's
 void mm6_weapons_buster_shot(void);
 /* mm6_host.c: X (the buster button) is on / X is on or an MM6 buster shot is out (checks that
  * ask "is the buster being used?" while another weapon stays equipped) */
-int mm6_controls_buster_held(void);
+int mm6_controls_buster_held(void); int mm6_controls_slide(void);   /* (this frame's Down + A are the slide button's) */
 int mm6_controls_buster_pressed(void);   /* (also while X waits for the weapon to allow it) */
 int mm6_controls_buster_out(void);
 /* tanks (mm6_tanks.c): the menu page shown (0 = MM6's), and one refill unit for

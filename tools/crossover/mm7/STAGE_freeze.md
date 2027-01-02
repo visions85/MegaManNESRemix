@@ -81,8 +81,8 @@ The frozen floor is switch group 7: the 14 cells of row 12 become ice (`M9_ICE` 
 
 Different here:
 
-- The demake shows Mega Man in ice with a picture of its own. It is used for Mega Man alone; Proto Man, Bass and two players keep their own picture and get the ice's
-  colours ($0F, $30, $21) while frozen.
+- The demake shows Mega Man in ice with a picture of its own. It is used for Mega Man alone; Proto Man, Bass and two players have their own as they are hit, all of it
+  in the ice's colours ($0F, $30, $21; `seized_color`, mm6_view.c). Ice at the feet alone leaves the standing picture.
 - MM6 makes its bosses fall in and lets it thunder. Here his block of ice stands
   there instead, MM6's intro goes on after his pose and only fills his bar. The ice is not there yet while Mega Man walks in (in the demake it is): MM6 runs and
   draws no object but him from the door's closing until its boss begins, 80 frames.

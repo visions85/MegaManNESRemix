@@ -9,8 +9,11 @@ its damage / 10. He falls down the shaft of pages 12-14 (scene 10) into page 15 
 **How they are drawn.** Machine (144 x 144), capsule, lightning, thunder ball and waves, the 16 balls of its end, Wily with the girders, Bass's words: into the
 background (`w4_put7` into a picture of NES colours, `w4_show7` cuts it into tiles and lends the page's three free colour rows). As sprites they would be 18 in
 a line. Sprites: the machine's hat and Wily's face in its window (their colours do not fit into the rows), the small ones, the four aimed balls, scrap, Treble,
-Bass. The background shows a frame later than sprites made with it, so the machine is drawn as it was a frame ago. When a picture needs more tiles than the
-page has (230), single dots go first. White from a hit: all but the dark blue, as `wmachine.pc`.
+Bass. The background's part is made right after the NMI (`w4_sent7`), its colours with the sprites (`w4_draw7`), which the NMI sends: until 2027-01-02 both were made in
+the sprite pass, in the middle of the picture, and the machine was torn at line 62 whenever it moved (F9 report 085128). The hat's turn comes before the machine moves,
+so machine and face show the pose kept in `WMV_`. When the ground shakes the background does, the sprites do not: the machine is drawn against it. With both feet
+down each leg stands 1 px further in than there, 96 px apart: then both are made of the same tiles. When a picture needs more than the page has (230), single dots go
+first; that happens in some frames of its walk in. White from a hit: all but the dark blue, as `wmachine.pc`.
 Nothing of it is drawn while the pause menu has the screen (`mm6_crossover_menu`, from the moment MM6 clears it): it stood on the menu in pieces, in its own colours,
 until 2027-01-01 (F9 report 18ff65). The same held for Wily 2's turtle, MM9's shark and Twin Devil and MM10's machine and capsule.
 
@@ -55,7 +58,7 @@ Words there: 「ロックマン、こんかいは おれたちの まけだ…�
 - No words when the player is Bass (`mm6_bass_guest`): Bass does not come then.
 - A wave's lowest 8 px are behind the floor's edge.
 - Buster on the capsule: there only a full charge hurts it (1 bar). Here 1 and 3, as on every castle boss: `mm6_weak_castle7_dmg`.
-- On fire Mega Man has the demake's picture; Proto Man, Bass and two players their own in its colours (as in the ice).
+- On fire Mega Man has the demake's picture; Proto Man, Bass and two players their own as they are hit, in its colours (as in the ice).
 
 ## The moving background
 

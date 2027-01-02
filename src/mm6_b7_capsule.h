@@ -4,7 +4,7 @@
  * it charges itself with a lightning and drops a ball that runs along the floor both ways. In the background: capsule, lightning, ball and waves (hidden objects
  * hurt for them); the four balls are sprites. A ball burns (red: held, a bar each 36 frames), freezes (blue: Freeze Man's ice) or just hurts (yellow). */
 enum { CPS_INIT, CPS_COME, CPS_AWAY, CPS_HERE, CPS_STRUCK, CPS_DOWN, CPS_OUT, CPS_BEG, CPS_BASS, CPS_LEAVE };
-enum { SH_BALL, SH_FALL, SH_WAVE, SH_FIRE, SH_BOOM };
+enum { SH_BALL, SH_FALL, SH_WAVE, SH_BOOM };   /* (and FIRE7: a player on fire, mm6_b7_freeze.h) */
 enum { WL_WILY, WL_GIRDER, WL_BIT, WL_TREBLE, WL_BASS };
 enum { WL_JUNK3 = 0, WL_DOG = 5, WL_FORTE = 12 };        /* their first pictures (E7_PICS; Wily and the girders: wc_put7) */
 enum { W4_LOW = 64 };                                    /* 1/64 px */
@@ -24,7 +24,8 @@ static void wc_anim7(void)
     m[W4_STEP] = (uint8_t)s;
 }
 static void wc_letters7(void);
-static int wc_put7(int *white)
+static int wc_white7(void) { const int p = wc_phase7(); return p >= CPS_COME && p <= CPS_DOWN && w4_int7(W4_Y) > -64 && ram7()[W4_WHITE] % 5 > 2; }
+static int wc_put7(void)
 {
     const uint8_t *m = ram7();
     const int p = wc_phase7(), x = w4_int7(W4_X), y0 = w4_int7(W4_Y), f = R(0xF3) % 10, cell = k_wc7[m[W4_STEP] % 25].cell;
@@ -34,7 +35,6 @@ static int wc_put7(int *white)
         const int out = blown ? w4_get7(W4_T) % 3 == 0 : R(0x0640) % 3 == 1;   /* struck: one frame of three it is not there, but he is */
         if (!out) w4_put7("wcapsule", x, y, cell % 4 * 80, cell / 4 * 64, 80, 64, 0);
         w4_put7("wcockpit", x + 24, y, R(0xF3) / 10 % 2 * 32, 0, 32, 32, 0);
-        *white = m[W4_WHITE] % 5 > 2;
         any = 1;
     }
     if (m[W4_BOLT]) {
@@ -62,55 +62,19 @@ static int wc_put7(int *white)
 }
 
 /* ---- its shots ---- */
-static int w4_burning7(int seat)                         /* that player (-1: anyone) is */
-{
-    for (int i = 9; i <= LAST_SLOT; ++i) if (R(O_TYPE + i) && en_slot_kind(i) == T_W4_SHOT7 && R(O_PHASE + i) == SH_FIRE && (seat < 0 || R(O_AUX + i) == seat)) return 1;
-    return 0;
-}
-static void w4_hurts7(int n) { const int e = R(O_HP) & 0x7F; W(O_HP, e >= n ? e - n : 0x80); }   /* (0 is his last bar; MM6 runs his death) */
 /* a ball that burns or freezes has met one: 1 */
 static int w4_seized7(Obj *o, int fire)
 {
     int got = 0;
-    MM6_EACH_PLAYER if (!got && fz_alive7() && R(O_TYPE) != 3 && !R(0xA2) && !R(0x58) && touches_player(o, 16, 16) && !fm_frozen7(mm6_coop_seat()) && !w4_burning7(mm6_coop_seat())) {
-        const int s = child_as(o, fire ? T_W4_SHOT7 : T_FZSHOT7, px(en_get_x(0)), px(en_get_y(0)), (R(O_FLAGS) & 0x40) != 0, fire ? SH_FIRE : FS7_HELD);
+    MM6_EACH_PLAYER if (!got && fz_alive7() && R(O_TYPE) != 3 && !R(0xA2) && !R(0x58) && touches_player(o, 16, 16) && !seized7(mm6_coop_seat())) {
+        const int s = child_as(o, fire ? T_W4_SHOT7 : T_FZSHOT7, px(en_get_x(0)), px(en_get_y(0)), (R(O_FLAGS) & 0x40) != 0, fire ? FIRE7 : FS7_HELD);
         got = 1;
-        w4_hurts7(2); w4_calm7();
+        hurts7(2); calm7();
         if (s >= 0) { W(O_AUX + s, mm6_coop_seat()); W(O_TIMER + s, 180); }
         if (fire) SFX7(damage, 0x33); else SFX7(icemake, 0x3B);
         W4TRACE("player %d %s, energy %d\n", mm6_coop_seat() + 1, fire ? "burns" : "frozen", R(O_HP));
     }
     return got;
-}
-/* A player on fire ($48EA86): he cannot move, each press takes 5 frames off the 180; a bar at once and each 36th frame. His picture is the demake's for Mega Man
- * alone, else his own in its colours (as with the ice: fm_player7) */
-static void w4_fire7(Obj *o)
-{
-    static const uint8_t hot[3] = {0x0F, 0x27, 0x16};
-    int left = o->timer;
-    const int own = !fm_plain7();
-    harmless(o); en_hold(o, 9 + left % 18 / 6); o->hidden = own;
-    MM6_EACH_PLAYER if (mm6_coop_seat() == o->aux) {
-        const int pad = mm6_coop_held() & 0xCF;
-        const int there = fz_alive7() && R(O_TYPE) != 3 && wc_phase7() >= CPS_COME && wc_phase7() <= CPS_STRUCK;
-        if (left == 180) o->hp = pad;
-        if (there && left % 36 == 0) w4_hurts7(1);
-        for (int b = pad & ~o->hp; b; b &= b - 1) left -= left % 36 && left % 36 <= 5 ? left % 36 - (left > 5) : 5;   /* (no step over a bar's frame) */
-        o->hp = pad; --left;
-        if (!there) left = 0;
-        held_input(left <= 0);
-        W(0xA2, left > 0 ? 0x20 : there ? 0x38 : 0);     /* (nothing else hurts him, and 90 frames after) */
-        if (own) {
-            const int is = R(0x0371) == hot[0] && R(0x0372) == hot[1] && R(0x0373) == hot[2];
-            if (!is && left > 0) { o->vx = R(0x0371) | R(0x0372) << 8; o->vy = R(0x0373); }
-            const uint8_t his[3] = {(uint8_t)(o->vx & 63), (uint8_t)(o->vx >> 8 & 63), (uint8_t)(o->vy & 63)};
-            if (is != (left > 0)) { for (int i = 0; i < 3; ++i) W(0x0371 + i, left > 0 ? hot[i] : his[i]); W(0x46, 1); }
-        }
-        o->x = en_get_x(0); o->y = en_get_y(0);
-    }
-    if (left > 0) { o->timer = left; return; }
-    W4TRACE("player %d free\n", o->aux + 1);
-    o->fate = 2; o->hidden = 1;
 }
 /* A ball: 18 frames out of the capsule (aux & 3: right up, left up, left down, right down), 18 still, 18 at him, 18 still, and at him until it is out of the room.
  * aux: 4 it waits, 8 and 16 the stage, >> 5 its kind */
@@ -137,7 +101,7 @@ static void w4_ball7(Obj *o)
 }
 static void ai_w4_shot7(Obj *o)
 {
-    if (o->phase == SH_FIRE) { w4_fire7(o); return; }
+    if (o->phase == FIRE7) { fire_player7(o, 9, wc_phase7() >= CPS_COME && wc_phase7() <= CPS_STRUCK); return; }
     if (o->phase == SH_BOOM) { harmless(o); o->hidden = 1; o->fate = 5; return; }
     if (wc_phase7() < CPS_COME || wc_phase7() > CPS_STRUCK) { o->fate = 2; o->hidden = 1; return; }
     if (o->phase == SH_BALL) { w4_ball7(o); return; }

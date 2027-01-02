@@ -22,7 +22,8 @@ Code: `src/mm6_e7_shade.h` (tables, terrain, words), `src/mm6_b7_shade.h` (what 
 | 43 | Forte |
 
 **The light** ($4582D0, `fb_7DE` 0-16). The background's and some sprites' colours, 16 light. Here `SH_DARK` = 16 less it, four steps of the NES palette. It starts at 7 and comes up
-with the moon (page 0); in later rooms it comes back by 1 in 8 frames.
+with the moon (page 0); in later rooms it comes back by 1 in 8 frames. It has to reach 16 on page 0 ($471147: the last picture too): one less, and the sky there stayed black and
+the rooms after it a step too dark, until 2027-01-02.
 
 **The moon** (TMoon $47109C). Ten pictures, 8 frames each; Mega Man may move 30 frames after the last ($4710F8). Over the wall walk (34-36) it comes and goes: 480 frames behind clouds, 960
 out; the were-knights there are wolves meanwhile. It keeps its own colours when it is dark. Its pole (`moon_hasira`) is loaded there and never drawn.

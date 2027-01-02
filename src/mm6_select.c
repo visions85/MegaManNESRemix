@@ -1018,7 +1018,7 @@ static int centre_px(uint8_t px[32 * 32])
 {
     const int page = page_seen();
     if (!(s_turn.on ? s_turn.spot : mm6_sellook_up()) || menu_seen() || mm6_shop_is_open()) return 0;
-    return page == PAGE_MM9 ? mm6_sellook9_face(px) : page == 1 && face_shown(1) ? standing(px) : 0;
+    return page == 1 && face_shown(1) ? standing(px) : 0;
 }
 static int icon_spot(int *x, int *y)
 {
@@ -1064,7 +1064,7 @@ static int end_paint(uint32_t *out, int width, int origin, int level)   /* [EN] 
 }
 typedef struct { uint32_t *out; int width, origin; } Paint;
 static void paint_dot(void *ctx, int x, int y, uint32_t c) { const Paint *p = ctx; if (p->origin + x >= 0 && p->origin + x < p->width) p->out[y * p->width + p->origin + x] = c; }
-int mm6_sellook10_paint(uint32_t *out, int width, int origin);   /* mm6_sellook9.c */
+int mm6_sellook9_paint(uint32_t *out, int width, int origin, int centre), mm6_sellook10_paint(uint32_t *out, int width, int origin, int centre);   /* mm6_sellook9.c */
 int mm6_select_paint(uint32_t *out, int width, int origin)
 {
     int any = 0, k_, c_, t_;
@@ -1092,7 +1092,8 @@ int mm6_select_paint(uint32_t *out, int width, int origin)
         }
     }
     if (mm6_select_whole()) any |= page_seen() == PAGE_END ? end_paint(out, width, origin, level) : mm6_megal_page_paint(out, width, origin, level);   /* [EN] [MG] */
-    if (page_seen() == PAGE_MM10 && (s_turn.on ? s_turn.spot : mm6_sellook_up()) && !menu_seen() && !mm6_shop_is_open()) any |= mm6_sellook10_paint(out, width, origin);   /* [MM10] its portraits and its centre */
+    if ((page_seen() == PAGE_MM9 || page_seen() == PAGE_MM10) && (s_turn.on ? s_turn.spot : mm6_sellook_up()) && !mm6_shop_is_open())
+        any |= (page_seen() == PAGE_MM9 ? mm6_sellook9_paint : mm6_sellook10_paint)(out, width, origin, !menu_seen());   /* their portraits and their centre */
     for (int i = 0; i < 8; ++i) {
         if (!portrait_on(i)) continue;
         any = 1;
@@ -1716,6 +1717,7 @@ static int select_input(void)
     if (S.page == PAGE_END && !mm6_shop_is_open()) { col = row = 0; cyc_mod_poke(0x42, press &= (uint8_t)~0x0F); }
     if (mm6_shop_is_open()) {                      /* [MM9] the item shop is over the page (mm6_shop.c) */
         mm6_shop_select_frame(press);
+        mm6_view_overlay_select(centre_page(S.page) || mm6_shop_is_open());   /* its faces and Bass's shop are painted, whatever page is under it */
         cyc_mod_poke(0x42, 0);
         return 0;
     }

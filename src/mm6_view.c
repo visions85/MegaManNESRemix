@@ -61,6 +61,8 @@ static uint8_t s_chr[0x2000];static int s_chr_ready,s_sent;
 static int s_meters_first;           /* this pass draws the meters before the objects */
 static int s_kept,s_kept_shown;     /* (for the audit: the console shows an older frame's sprites) */
 static uint32_t s_bg[256*240];
+int mm6x_ice10_paint(uint32_t *out,int width,int origin,int left,const uint32_t *bg);   /* mm6_crossover9.c: [MM10] Wily 2's ice box in its blue */
+static int s_iced;                                             /* ... is in this picture */
 static uint8_t s_opaque[864*240],s_claimed[864*240],s_allowed[64][240];
 static uint32_t s_panel[2][256*240];
 static int s_origin;                                           /* this picture's native origin (the engine tells it a frame late); -1: ask the engine */
@@ -82,7 +84,7 @@ static void panels_build(void){
 static int begin(uint16_t address) {
     (void)address;if(cyc_mod_isolated())return 0;
     memset(&s_build,0,sizeof s_build);memset(s_build.owners,255,sizeof s_build.owners);s_build.owner=255;memset(s_put,0,sizeof s_put);s_behind_build=0;s_kept=0;s_meters_first=!(cyc_mod_peek(0xF3)&1);
-    mm6_coop_build();mm6_bass_build();mm6_adapt_build();
+    mm6_coop_build();mm6_bass_build();mm6_proto_shots_build();mm6_adapt_build();
     panels_build();mm6_wheel_made((cyc_mod_peek(0x57)<<8)|cyc_mod_peek(0x56));
     if(mm6_proto_swapping()){mm6_proto_body(&s_build.body);s_build.valid=1;}
     return 0;
@@ -155,7 +157,7 @@ static void meters_latch(void){
         if(!there)memcpy(s_missing.piece[s_missing.count++],s_meters.piece[i],4);
     }
 }
-static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_adapt_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();mm6_wheel_latch();}return 0;}
+static int dma(uint16_t address) {(void)address;if(!cyc_mod_isolated()){s_sent=1;taken();meters_latch();s_frame=s_build;s_behind=s_behind_build;s_kept_shown=s_kept;mm6_bass_latch();mm6_proto_shots_latch();mm6_adapt_latch();mm6_coop_latch();mm6_sprites_latch();mm6_hud_latch();mm6_wheel_latch();}return 0;}
 static int hud(uint16_t address){(void)address;if(!cyc_mod_isolated())mm6_hud_capture();return 0;}
 static int complete(uint16_t address){
     if(cyc_mod_isolated())return 0;
@@ -186,7 +188,8 @@ static int animation(uint16_t address) {
 static uint32_t bass_color(int index,const Mm6ProtoBody *b) {
     if(b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)return 0xff000000u;
     if(b->weapon==0x38)return index==2?0xff7b00f7u:mm6_bass_color(index);   /* Treble Boost (weapon 17) */
-    return b->weapon && (index==2 || index==3)?cyc_render_color_value(b->palette[index]):mm6_bass_color(index);
+    const int lit=index==1 && (b->palette[1]&63)!=15;   /* (a weapon that is charged lights up his outline first: Wild Coil, F9 report 082619) */
+    return b->weapon && (lit || index==2 || index==3)?cyc_render_color_value(b->palette[index]):mm6_bass_color(index);
 }
 /* [MM9] an octopus' ink (mm6_gimmicks9x.h: ink) is on him: grey outline, all else black. His own art does not ask the palette for most colours. */
 static int inked(const Mm6ProtoBody *b){return b->palette[1]==0 && b->palette[2]==15 && b->palette[3]==15;}
@@ -200,9 +203,20 @@ static uint32_t stone_color(int index,const Mm6ProtoBody *b) {
     }
     return cyc_render_color_value((uint8_t)c);
 }
+/* [MM7] he is in ice, or on fire (mm6_b7_freeze.h): that is all there is of him, in its three colours: what is dark, light, and the rest of him */
+static uint32_t seized_color(int index,const Mm6ProtoBody *b) {
+    int c=index==1?1:index==6 || index==7?2:index<4?index:1;
+    if(b->who==0 || b->who==MM6_BODY_ADAPT || b->who==MM6_CHAR_BASS){
+        const uint32_t v=b->who==0?mm6_proto_atlas()->colors[index-1]:b->who==MM6_CHAR_BASS?mm6_bass_color(index):mm6_adapt_color(index);
+        const unsigned light=(3*((v>>16)&255)+6*((v>>8)&255)+(v&255))/10;
+        c=light<40?1:light>160?2:3;
+    }
+    return cyc_render_color_value(b->palette[c]&63);
+}
 static uint32_t plain_color(int index,const Mm6ProtoBody *b) {
     if(b->who==MM6_BODY_TURN){Mm6ProtoBody as=*b;as.who=(uint8_t)mm6_turn_colors(b->pose,&index);return plain_color(index,&as);}
     if(b->palette[1]==MM6_STONE_LINE && b->palette[2]==MM6_STONE && b->palette[3]==MM6_STONE)return stone_color(index,b);
+    if(b->palette[1]&b->palette[2]&b->palette[3]&MM6_SEIZED)return seized_color(index,b);
     if(b->who==MM6_BODY_ADAPT)return inked(b) || (b->palette[1]==15 && b->palette[2]==15 && b->palette[3]==15)?cyc_render_color_value(15):mm6_adapt_color(index);
     const int own=b->who==MM6_BODY_HAIR || b->who==MM6_BODY_POSE;   /* in MM6's colours, live */
     if(!own && inked(b))return cyc_render_color_value(index==1?0:15);
@@ -289,6 +303,7 @@ static int s_away;                                             /* no player in t
 /* slot -1: a meter's piece that is not in the OAM; -2: a screen's own (screen_pieces) */
 static void sprite_at(uint32_t *out,int W,int origin,int slot,const uint8_t *o) {
     const int owner=slot==-2?256:slot<0?255:s_frame.owners[slot];
+    if(slot>=0 && mm6_proto_shot_hides(owner,1))return;                   /* (MM9's is drawn) */
     int edge=owner==255?mm6_hud_edge(o,W):-1,left=edge<0?origin+o[3]:edge;   /* [WIDE] the meters: at the picture's edges */
     int adapter=owner==0 && s_frame.body.active==2;
     if(adapter && !s_adapter_drawn){mm6_view_draw_adapter_head(out,W,origin,&s_frame.body);s_adapter_drawn=1;}
@@ -339,6 +354,7 @@ static void panel_scene(uint32_t *out,int seat){
         }
         out[at]=mm6_world_color(left+x,value?s_frame.palettes[seat][sy/8][cell]*4+value:0);s_opaque[at]=(uint8_t)(value!=0);
     }
+    s_iced=mm6x_ice10_paint(out,256,0,left,NULL);
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
     if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,256,origin,&s_frame.body,s_behind);
     /* sprites the mod put in beside MM6's objects (Mega Man on the jet ski, issue 74), in the console's order: see render_view */
@@ -402,8 +418,8 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     /* the drawn character's colours: the PPU's, sent with the sprites (his body was taken before the game's last change). For the
      * picture only: the frame is in the savestates. */
     const Mm6ProtoBody taken=s_frame.body;
-    if(!s_coop && !cyc_mod_peek(0x48))for(int i=0;i<8;i++)s_frame.body.palette[i]=cyc_render_palette(16+i);
-    s_whole=0;s_paneled=0;s_origin=-1;int r=render_view(out,W,H,native_x0,native,ctx);
+    if(!s_coop && !cyc_mod_peek(0x48))for(int i=0;i<8;i++)s_frame.body.palette[i]=(uint8_t)(cyc_render_palette(16+i)|(s_frame.body.palette[i]&MM6_SEIZED));
+    s_whole=0;s_paneled=0;s_origin=-1;s_iced=0;int r=render_view(out,W,H,native_x0,native,ctx);
     s_frame.body=taken;
     int portraits=(s_overlay&2) && H==240 && mm6_select_paint(NULL,0,0);
     int scene=(s_overlay&4) && H==240 && mm6_scene9_paint(NULL,0,0);
@@ -417,9 +433,10 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
     int words=(s_overlay&512) && H==240 && !s_paneled && !scene && !intro && mm6_words_paint(NULL,0,0);   /* Japanese letters on the console's screens */
     int megal=(s_overlay&64) && H==240 && mm6_megal_paint(NULL,0,0);
     int wheel=H==240 && !s_paneled && mm6_wheel_paint(NULL,0,0,-1),marks=H==240 && !wide && mm6_menu_marks_paint(NULL,0,0),retry=H==240 && mm6_retry_paint(NULL,0);
+    int ice=(s_overlay&2048) && H==240 && !s_iced && mm6x_ice10_paint(NULL,0,0,0,NULL);   /* before he is there */
     int version=(s_overlay&1024) && mm6_title_version_paint(NULL,W,H);
     const int beside=s_wide && W>256 && W<=864 && H==240 && !s_whole && !intro && !megal && !wide && !juke && !(portraits && mm6_select_whole());   /* a screen of 256 px */
-    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words && !retry && !version) || H!=240)return r;
+    if((!mm6_skip_visible() && !portraits && !scene && !count && !won && !intro && !megal && !menu && !armor && !wide && !juke && !theme && !options && !beside && !wheel && !marks && !words && !retry && !version && !ice) || H!=240)return r;
     int origin;
     if(r)origin=cyc_render_native_origin(W);
     else{
@@ -428,6 +445,7 @@ static int render(uint32_t *out,int W,int H,int native_x0,const uint32_t *native
         for(int y=0;y<H;y++)memcpy(out+y*W+native_x0,native+y*256,256*sizeof *out);
         origin=native_x0;cyc_render_set_native_origin(origin);
     }
+    if(ice && cyc_render_background(s_bg))mm6x_ice10_paint(out,W,origin,-1,s_bg);
     if(words && !megal)mm6_words_paint(out,W,origin);   /* (first: a page that is painted whole covers them) */
     if(portraits)mm6_select_paint(out,W,origin);
     if(scene)mm6_scene9_paint(out,W,origin);
@@ -568,7 +586,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(mm6_coop_independent() && cyc_render_background(s_bg) && panels(out,W,H))return s_whole=1;
     int replace=!away && s_enabled && s_frame.valid && s_frame.body.active==1;
     int adapter=!away && s_enabled && s_frame.valid && s_frame.body.active==2;
-    if((!replace && !adapter && !mm6_bass_objects() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !extras() && !screws() && !s_wide && !high && !turning) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
+    if((!replace && !adapter && !mm6_bass_objects() && !mm6_proto_shots() && !mm6_adapt_objects() && !mm6_coop_has_frame() && !(s_no_flicker && mm6_sprites_ready()) && !mm6_sprites_owns() && !s_away && !extras() && !screws() && !s_wide && !high && !turning && !(s_overlay&2048)) || W<256 || W>864 || H!=240 || !cyc_render_background(s_bg))return 0;
     mm6_world_audit(s_bg);
     int origin=(W-256)/2,dx,dy;
     /* a won weapon's demo runs as a stage does, and is none; over another game's look its sprites are moved, in OAM only */
@@ -587,6 +605,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
         if(demo || (mm6_wget_game()==6 && !mm6_world_here()) || !mm6_world_background(out,W,s_bg,s_opaque,&origin))mm6_sides_paint(out,W,origin,s_bg,view_scene()?MM6_SIDES_SCENE:MM6_SIDES_PAGE,1,s_opaque);
         s_whole=1;
     }
+    s_iced=mm6x_ice10_paint(out,W,origin,-1,NULL);
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0};memset(s_allowed,0,sizeof s_allowed);
     int first=64;const int his=replace && s_frame.body.who==MM6_BODY_TURN?s_frame.body.form:0,last=replace && s_frame.body.who==MM6_BODY_TURN && !his;   /* whose sprites he is drawn for; behind all others */
     int middle=origin;const uint64_t ready=W>256 && cyc_mod_peek(0x3a0)==3?ready_word(oam,W,&middle):0;
@@ -624,7 +643,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     }
     if(turned)body(out,W,origin,&s_frame.body,s_behind);
     if(!away && first==64 && mm6_proto_swapping())body(out,W,origin,&s_frame.body,s_behind);
-    if(!away){mm6_bass_draw(out,W,origin);mm6_adapt_draw(out,W,origin);}
+    if(!away){mm6_bass_draw(out,W,origin);mm6_proto_shots_draw(out,W,origin);mm6_adapt_draw(out,W,origin);}
     mm6_coop_draw(out,W,origin,s_opaque,s_claimed);
     mm6_hud_draw(out,W,H,-1);
     if(W==256 && !replace && !adapter){
@@ -643,7 +662,7 @@ void mm6_view_power(void) {
     s_capture_policy=s_enabled || s_coop || s_no_flicker || s_wide;cyc_render_capture_background(s_capture_policy!=0);
 }
 /* [EN] the Endless overlay draws its teleporter behind the sprites: it needs the background alone too */
-static void capture(int active){int want=active || (s_overlay&(8|256));if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
+static void capture(int active){int want=active || (s_overlay&(8|256|2048));if(s_capture_policy!=want){cyc_render_capture_background(want);s_capture_policy=want;}}
 static void refresh(void) {
     int active=s_enabled || s_coop || s_no_flicker || s_wide;mm6_sprites_active(active);s_chr_ready&=active;
     static const char *const ids[]={"begin","frame","actor","part0","part1","part2","part3","dma","tiles","animation","animation-update","complete","complete-full","hud"};
@@ -671,6 +690,7 @@ int mm6_view_player_drawn(void){                               /* he is in the s
 void mm6_view_overlay_tall(int on){if(!!(s_overlay&256)!=!!on)overlay(256,on);}   /* mm6_tall.c */
 void mm6_view_overlay_words(int on){if(!!(s_overlay&512)!=!!on)overlay(512,on);}   /* mm6_words.c */
 void mm6_view_overlay_title(int on){if(!!(s_overlay&1024)!=!!on)overlay(1024,on);}   /* mm6_title.c: the version in the corner */
+void mm6_view_overlay_ice(void){const int on=mm6x_ice10_paint(NULL,0,0,0,NULL);if(!!(s_overlay&2048)!=on)overlay(2048,on);}   /* mm6_host.c, each frame */
 void mm6_view_overlay_wheel(int on){if(!!(s_overlay&128)!=!!on)overlay(128,on);}   /* mm6_wheel.c */
 void mm6_view_enable(int enabled){s_enabled=enabled!=0;refresh();}
 void mm6_view_coop(int enabled){s_coop=enabled!=0;refresh();}

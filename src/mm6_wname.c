@@ -161,11 +161,11 @@ static void draw_name(const uint8_t tile[MAX_CHARS])
 {
     int n = mm6_lang_cells(mm6_tr(s.name), 0);
     if (n > MAX_CHARS) n = MAX_CHARS;
-    int px = ((R(0x046F) << 8) | R(0x0486)) - ((R(0x57) << 8) | R(0x56)), py = R(0x04CB);
+    int px = ((R(0x046F) << 8) | R(0x0486)) - ((R(0x57) << 8) | R(0x56)), py = (R(0x04CB) - R(0xF9)) & 0xFF;   /* (as MM6's sprites, 3F:E2A9: the picture goes up or down) */
     int x = px - 4 * n, y = py - 30;
     if (x < 0) x = 0;
     if (x + 8 * n > 256) x = 256 - 8 * n;
-    if (y < 8) y = py + 18;                                      /* no room above: below him */
+    if (y < 8 || (R(0x58) && R(0xED) >= 0x80)) y = py + 18;      /* no room above: below him; and all the way up to the next room, where he comes from the top */
     s_at = R(0x8C);
     for (int i = 0; i < 2 * n; ++i) {
         const int t = (i < n ? tile : s_mark)[i % n];

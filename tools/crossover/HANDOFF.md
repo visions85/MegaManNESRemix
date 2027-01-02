@@ -3370,3 +3370,44 @@ User: "start 6 of them". All from v0.99.18; the last six digits of a report's id
   26 starts in MM7's, MM9's and MM10's stages (walk, hop, shoot, 2,400 frames) have the same pictures as 0.99.19. **Not tried:** walking away from Wily 3's stegosaur (same code), Wily 2's flower, a whole fight with the flower by hand, the MM1 to MM6 picture comparison (`crossover_regress.py`; their code is
   untouched), Windows, Mac, Android, the Switch.
 - Nothing new is in the save states or the built cartridge: the cartridge's hash is 0.99.19's (`b923cbc0`), so its F7 states should load (not tried by hand).
+
+
+## The F9 reports of 2027-01-02 (branch `crossover/f9-hundred`, from bf2a4c8; main has Zero since)
+User: "F9 reports". 97 open ones, most from two players in 0.99.19. The last six digits of a report's time name it here. Each was replayed before and after.
+- **The slide button** (`073233 080941 082903`, `mm6_host.c`): on top of a ladder he slides instead of climbing down (hook `mm6.controls.slide-ladder`, 38:8839: RTS in the frames whose Down and A are the button's), Bass slides while he fires, and in the air it does nothing (its A was a second jump, or the
+  Super Adapter's). `Controls.slide` is 2 in such a frame; no new size in the save states.
+- **MM6's select page after MM7's ending** (`085839`): MM7's lent tiles are forgotten at the end of a stage (`mm6x7_lend_over`).
+- **Guts-Dozer's shells** (`064814`) were drawn with an empty tile: `k_children2` has his Mets and shells now.
+- **Bass's names and shots** (`075251 101047`): B.BUSTER in the menu and on the HUD (`MM6_BASS_BUSTER`; F.BUSTER with Rockman names), and his round shot with the Flash Stopper too.
+- **Proto Man's charged shots** (`090033`, `mm6_proto.c`): MM9's own, sprite set `$100` in his colours (set `$5C`): the ball for half a charge; full, its tail red, white, red, four frames each. Painted; not with two players and not without MM9's files (MM6's then). Small record `proto.shots`.
+- **The weapon-get screens' demo** (`074027`, `mm6_wget.c`): over another game's look he really stands at the look's place. Before, only his picture was moved and his shots ended at MM6's screen edge, in the middle; the last one stood still there. The demo also waits for the last shot, 110 frames at most.
+- **The Magnet Beam** (`092602`; user: "M beam should be on items menu"): first of the tools on the items side. MM5's Beat went to MM5's weapons for it, so the wheel's favorite tool can be the beam and no longer that Beat.
+
+**Mega Man 4** (Dive, Drill, Toad, Bright, Dust)
+- **The boss's energy bar** is in sprite palette 2, for every boss and in the castles: MM4's table at 3F:DF59 (`071504`).
+- **Colours at the sides in widescreen** (`064738 072255 072944 074607 071220`): MM4 changes its colours by commands at places in the stage, which take effect as the 256 px reach them. `mm6x4_zone` gives each 16 px column its own, `zone_color` in `mm6_world.c` draws with them, as dark as the picture is. New hook `mm6.x4.stage-load` at $CDC3.
+- **Shots fly to the edge of the wide picture** (`064615 065457 062650`), in every game: `wpn_on_screen_x`.
+- **Killed enemies came back in the middle of a wide picture** (`071915 071940 074304 074512`): `dead` in `run_slot`; one its own code took away dead is not put back.
+- **Wire** (`064330 065609 065650 065719`): its poses, and he shoots while he hangs, not on the way up, as MM4. A byte of record "M6X2" can be 3 now: an older build refuses such a state.
+- Drill Man's hidden blocks fade in and his bomb starts at his hand; Toad Man's snail, rain (tile 00:9BF0, orange and light blue) and colours; Bright Man's lights through the door, lifts that carry on when he is hit; the blast of Dust Man's blocks (`101529`; MM4 has no sound there); the rest of Dive Man's stage (`064145 064417 063525 063611 064036 064231 065326 065533`).
+- **Anything put on the screen by hand must use y - $F9**: half of these were the 8 px.
+
+**Mega Man 10 and 9:** `062651 062652 062653 062647 062649 062654 062657 093636 075921 063210`, issue 144's ice block, MM9's select portraits painted (`062817`, `mm6_sellook9_paint`; `mm6_sellook9_face` is gone, and `face_of` in `mm6_sellook9.c` needs Zero's). Sheep Man's poles and the like show in the whole wide picture.
+
+**Mega Man 7**
+- **Ice and fire** (`073649 081209`, `mm6_b7_freeze.h`): Turbo Man's wheel, the turtle's fires and the capsule's red balls set him on fire ($4A81C7, $4B9B20, $4C2934). Bass and Proto Man show their hurt pose in ice or fire colours: the bit `MM6_SEIZED` in the palette tells `mm6_view.c`, `mm6_en7x_seized()` the rest.
+- **Boss doors** (`074746`): the far half of a shutter opens with the near one ($4CD4D6); `mm6x7_far_shut`, `mm6x7_far_open`.
+- **The Wily Machine and the capsule** (`085128`): their tiles go out right after the NMI, all with one pose, and no longer more than the room has. Each leg stands 1 px further in, which the demake does not do. The machine uses `WMV_`+9.
+- The crab's missiles (`074326`, `E7_MATES`: a kind that is not loaded cannot be spawned; the trace says so now), the cage and Bass (`081551`), Cloud Man's floor (`075716`), the frogs on Wily 2's belt (`083900`), a dash in Burst Man's water (`074620`), one sound a volley (`080231`), Shade Man's light (`082209`), Spring Man's stars and dials (`095016 095345 095428`).
+- **Bass's outline** lights up in the first step of a charge (`082619`, `bass_color`): every game's weapons.
+
+**Save states**
+- `mm6_wget.c` has a fixed layout number now (401; 400 is 0.99.19's and loads). It was its `__LINE__`, and one new line above refused every state saved on such a screen. `mm6_post.c`, `mm6_title2.c`, `mm6_title13.c` and `mm6_wget2.c` still go by lines: add none above their mark.
+- The cartridge's hash is `eeb03ce2` (0.99.19: `b923cbc0`), from MM7's stages.
+
+**Not faults, as in the original:** `095912` Knight Man's bumper (38:8926), `063439 071002 071252 094333 072505 073857 074407` (MM4), `075007` Cloud Man's cloud, `084938` standing on Junk Man's cube (MM7). `062655` was not reproduced. In `062650` the ball's centre flashes already.
+
+**Left for the user to decide:** the faces in the middle of pages 3, 5, 6 and 9 for Bass and Proto Man (`080057`; 2026-12-23: each as in its game), Bass's pose while the orbs circle him (`073914`), screws in the player's colour on the pause screen (`074031`), Thunder Wool that stops at the top (`063816`), Wire for beating Dive Man (`065203`; MM4 gives Dive Missile only), two repeated columns at the sides (`063927`), Start, L and R taking Items 1 to 3 away (`062656`; MM2 refuses), MM10's whole sandstorm (`093513`), MM4's jump in Bright Man's stage (`073203`: 4 px to start from, MM4 has 7; it needs other jump physics there), a sound for Dust Man's blocks (`101529`), Mega Man as the rival when one plays Bass (`083224`), MM7's ending (`085810`, `mm7/STAGE_wily4.md`).
+
+**Checked:** every fixed report replayed in the merged build; where it differs from its helper's own build the other parts explain it (above all the slide button: Bass dashes where the key was ignored). All 74 weapons in the demo; the slide with two players; half and full charges to both sides. Pictures against bf2a4c8: Mega Man 6's stages 168 of 168; crossover 6,458 of 6,591, and what differs is meant: MM4's boss bars (castles too), Toad Man's rain, Drill Man's bomb, a shot off the saw in Dive Man's stage, Guts-Dozer's shell, `copyrobot-weapons` (the weapons' order). Those routes have no MM7, MM9 or MM10 stage. Two players in widescreen through 22 starts of MM4, MM7 and MM10 (`~/play910/f9/coopm.py`, 1,166 pictures): the same, or the fix. The shop's faces have skin and fair hair on every page now. **Not tried:** online play, Windows, Android, the Switch; most MM4 fixes with two players; MM7's pause menu in the machine's fight and in a door.
+- **Running it on the MacBook:** `~/play910/f9/macb.sh`, `macr.sh`, `regm.py` (its folder `~/mm-build/f20`): same pictures as here, 179 of 179.

@@ -686,7 +686,7 @@ static int buster_sound(uint8_t id, int g, int slot)
 static void hum_frame(void)
 {
     if (!X.hum) return;
-    if (!R(0x9E)) {
+    if (!R(0x9E) || R(0x03E5) >= 0x80) {                         /* (MM6 leaves the charge as it is when he dies: the game it is from stops there) */
         Nes *n = S.game == drv_of(X.hum) && !S.paused ? &S : &X.n;
         if ((X.hum == 4 || X.hum == 5) && n->nq < sizeof n->queue) {   /* theirs (MM5's $22 loops): off, before what this frame asked for */
             memmove(n->queue + 1, n->queue, n->nq);

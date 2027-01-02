@@ -984,16 +984,12 @@ static int menu_text(void)
     return 0;
 }
 static int on_menu_text(uint16_t addr) { (void)addr; (void)menu_text(); mm6_story6_buffer(); mm6_words_buffer(); return 0; }
-static int on_password_grid(uint16_t addr)
+void mm6_save_cover_grid(void)
 {
-    (void)addr;
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
-    s_pw_armed = 3; s_pw_frame = cyc_ring_frame;
-    mm6_post_begin();                                                      /* [POST] another game's look over it */
-    if (!mm6_post_running()) mm6_words_watch_text(24 * 32 + 12, "GAME OVER", 0, pw_font, NULL, 0);
     static const uint8_t end[3] = {0x0F, 0x18, 0x0E};
-    if (!ci || len < 0x400 || memcmp(ci + 11 * 32 + 25, end, 3)) return 1;     /* not the expected screen: no dots only */
+    if (!ci || len < 0x400 || memcmp(ci + 11 * 32 + 25, end, 3)) return;       /* not the expected screen, or covered already */
     uint8_t nt[30][32];
     memcpy(nt, ci, sizeof nt);
     /* the library: blocks clear of every box (rows 0-27, so all 16 tiles exist) */
@@ -1007,7 +1003,7 @@ static int on_password_grid(uint16_t addr)
             for (int i = 0; i < 16; ++i) lib[nlib][i] = nt[br * 4 + i / 4][bc * 4 + i % 4];
             par[nlib++] = (uint8_t)((br & 1) << 1 | (bc & 1));
         }
-    if (!nlib) return 1;
+    if (!nlib) return;
     for (int br = 0; br < 5; ++br)
         for (int bc = 0; bc < 8; ++bc) {
             int touched = 0, seen = 0;
@@ -1036,6 +1032,14 @@ static int on_password_grid(uint16_t addr)
                 cyc_mod_ciram_upload((size_t)r * 32 + c, &lib[pick][i], 1);
             }
         }
+}
+static int on_password_grid(uint16_t addr)
+{
+    (void)addr;
+    s_pw_armed = 3; s_pw_frame = cyc_ring_frame;
+    mm6_post_begin();                                                      /* [POST] another game's look over it */
+    if (!mm6_post_running()) mm6_words_watch_text(24 * 32 + 12, "GAME OVER", 0, pw_font, NULL, 0);
+    mm6_save_cover_grid();
     return 1;                                                      /* RTS: no password dots */
 }
 static int on_new_game(uint16_t addr)

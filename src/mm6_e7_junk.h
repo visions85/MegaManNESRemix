@@ -267,7 +267,7 @@ static void ai_jk_metr7(Obj *o)
         break;
     case JK_MR_OPEN7:
         en_hold(o, 1 + t / 5);
-        if (t == 10) for (int i = -1; i < 2; ++i) shoot7(o, 0, -6, (o->right ? 2 : -2) * (i ? 0xB5 : 0x100), i * 0x16A, 1);
+        if (t == 10) for (int i = -1; i < 2; ++i) (i < 0 ? shoot7 : shot7)(o, 0, -6, (o->right ? 2 : -2) * (i ? 0xB5 : 0x100), i * 0x16A, 1);
         if (t >= 14) { o->phase = JK_MR_RUN7; o->timer = 0; }
         break;
     case JK_MR_RUN7:
@@ -297,7 +297,7 @@ static void ai_jk_meth7(Obj *o)
     if (en_take_hits(o) == 2) return;
     const int t = o->timer;
     if (t < 255) ++o->timer;
-    if (t == 110) { shoot7(o, -7, 9, -0x16A, 0x16A, 1); shoot7(o, 7, 9, 0x16A, 0x16A, 1); }
+    if (t == 110) { shoot7(o, -7, 9, -0x16A, 0x16A, 1); shot7(o, 7, 9, 0x16A, 0x16A, 1); }
     if (t < 80 || t >= 110) o->y += 256;
     if (px(o->y) > 246) { o->fate = 2; o->hidden = 1; }
 }

@@ -156,14 +156,15 @@ static int tr_parts7(int x)
     return en_cell_parts(x) | (cam & 4 ? (w == q) | (w + 1 == q) << 1 : 0);
 }
 /* after each upload of MM6's (king_draw7 has the other pages) */
+enum { CAGE_CAM7 = 27 * 256 + 80 };                      /* (the cage comes into the picture 8 px on) */
 static void tr_draw7(int k, int s)
 {
     const int page = R(0x57), cam = page << 8 | R(0x56), turns = R(0x58) != 0;
     size_t len = 0, nl = 0;
     const uint8_t *chr = cyc_chr_ram(&len), *nt = cyc_ppu_ciram(&nl);
     if (!chr || len < 0x1000 || !nt || nl < 0x800) return;
-    const int burnt = page >= 23 && page <= 27 && tr_burning7(), cage = jl_here7(page);
-    if ((page == 27 || page == 28) && !cage && !turns)    /* the wall behind it again */
+    const int burnt = page >= 23 && page <= 27 && tr_burning7(), hangs = jl_here7(page), cage = hangs && cam > CAGE_CAM7;
+    if ((page == 27 || page == 28) && !hangs && !turns)    /* the wall behind it again */
         for (int c = 0; c < 12; ++c) {
             const int x = 28 * 256 + (JLC_X + (c & 3)) * 16, r = JLC_Y + (c >> 2);
             uint8_t t[4], pal;
@@ -172,8 +173,8 @@ static void tr_draw7(int k, int s)
     if (!burnt && !cage) { if (mm6x7_lent()) mm6x7_lend(k, NULL); return; }
     if (!s_tree7.on) tr_make7();
     uint64_t used[4], lent[4] = {0};
-    if (page < 26 || page > 27) mm6x7_used(k, cam - 16, cam + 256 + 24, used);
-    else mm6x7_used(k, 26 * 256 - 16, (cam < 27 * 256 ? 27 * 256 : cam) + 256 + 24, used);   /* (from one to the other both are on the screen: the same slots for the two) */
+    if (page < 26 || page > 27 || cam > 27 * 256 + 8) mm6x7_used(k, cam - 16, cam + 256 + 24, used);
+    else mm6x7_used(k, 26 * 256 - 16, (cam < 27 * 256 ? 27 * 256 : cam) + 256 + 24, used);   /* (from one to the other both are on the screen: the same slots for the two; further on the ladder and the cage need them, they were black) */
     int n = 0;
     const int first = burnt ? 0 : TR7_TILES, last = cage ? TR7_ALL : TR7_TILES;
     for (int i = first; i < last; ++i) {
@@ -182,7 +183,7 @@ static void tr_draw7(int k, int s)
         s_tree7.slot[i] = (uint8_t)(n < 256 ? n : 0);
         if (n < 256) lent[n >> 6] |= 1ull << (n & 63);
     }
-    if (en_trace() && n > 255) fprintf(stderr, "[tree7] page %d: no slots left\n", page);
+    if (en_trace() && n > 255) fprintf(stderr, "[tree7] page %d: %d slots too few\n", page, n - 255);
     mm6x7_lend(k, lent);
     for (int i = first; i < last; ++i) {
         const unsigned at = s_tree7.slot[i] * 16u;

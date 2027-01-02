@@ -8,6 +8,7 @@
 #include "mm6_enemies9x.h"
 #include "mm6_water.h"
 #include "mm6_bass.h"
+#include "mm6_proto.h"
 #include "mm6_coop.h"
 #include "mm6_hud.h"
 #include "mm6_weapons.h"
@@ -79,7 +80,7 @@ void mm6_sprites_part(void){
             Part *p=&B.parts[B.count++];p->x=(int16_t)(R(0x203+offset)+(B.world?s_world_x-128:0));p->y=(uint8_t)top;p->owner=(uint8_t)s_owner;p->attr=R(0x202+offset);
             if(!R(0x58) && mm6x9_front(B.world?p->x:B.camera+p->x,top))p->attr|=32;   /* [MM9] */
             const int rule=mm6x_sprite_rule(s_owner,p->x-(B.world?B.camera:0),top);
-            if(rule==MM6X_SPRITE_HIDDEN){B.count--;goto drawn;}
+            if(rule==MM6X_SPRITE_HIDDEN || mm6_proto_shot_hides(s_owner,0)){B.count--;goto drawn;}
             if(rule==MM6X_SPRITE_BEHIND)p->attr|=32;
             int tile=R(0x201+offset),table=cyc_render_line_sprite_table(top);
             uint8_t hue[4],each[64];const int extra=mm6_sprites_extra()?mm6_en9x_own(mm6_enemies_stage_now(),s_owner,p->attr,tile,hue,each):0;

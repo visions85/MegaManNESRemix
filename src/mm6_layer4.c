@@ -99,7 +99,13 @@ void mm6x4_layer_cells(int k, Mm6x4LayerCell cell, Mm6x4LayerVer ver) { if (pix(
 int mm6x4_layer_shown(void) { return S.shown; }
 /* the layer goes on beside the console's picture, the same every 256 px (Dive Man's sky, screen $1E; Gemini's stars; the empty strip over
  * Star Man's part that rises and sinks) */
-int mm6x4_layer_repeats(void) { return S.shown && ((S.k == 22 && S.screen == 0x1E) || (S.k == 28 && S.s_top) || mm6x_gemini_stars(S.k)) && !cyc_mod_isolated(); }
+/* (Dive Man's: in the picture after the layer went off too, which still has the sky: the frame he beams in at the checkpoint) */
+int mm6x4_layer_repeats(void)
+{
+    if (cyc_mod_isolated()) return 0;
+    if (S.k == 22 && S.screen == 0x1E) return mm6_crossover_current() == 22;
+    return S.shown && ((S.k == 28 && S.s_top) || mm6x_gemini_stars(S.k));
+}
 int mm6x4_layer_gemini(void) { return S.shown && mm6x_gemini_stars(S.k) && !cyc_mod_isolated() ? S.k : 0; }
 int mm6x4_layer_alone(void) { return S.shown && S.s_top && S.k == 25 && S3.s_n == 2 && !cyc_mod_isolated() ? S3.s_sp[1].line : 0; }
 int mm6x4_layer_rolls(void) { return S.shown && !S.s_top && S4.s_on && (S.k == 25 || S.k == 29) && !cyc_mod_isolated(); }
@@ -295,9 +301,11 @@ void mm6x4_layer_frame(int k)
     kept_nt(k);
     /* [R] frame_end comes every video frame: in a lag frame (MM6's logic still running, its
      * NMI takes the short path) nobody has asked yet, so the last request is kept once */
-    const int fades = sky_fades(k);
+    /* (Dive Man's tide while he beams in at the checkpoint: no enemy runs then, and its driver goes on where it was. The surface fell to the
+     * stage's own height for those 32 frames: F9 reports 064036 and 064231) */
+    const int beams = k == 22 && !S.asked && S.shown && S.k == k && R(0x3A0) == 3, fades = sky_fades(k) || beams;
     int asked = S.asked ? S.ask_k == k : fades || (S.shown && S.k == k && !S2.miss);
-    S2.miss = S.asked ? 0 : 1;
+    S2.miss = !S.asked && !beams;
     int ok = asked && !(getenv("MM6_LAYER_OFF") && *getenv("MM6_LAYER_OFF")) && mm6_crossover_current() == k && R(0x51) == 0 && !(R(0xFA) & 1) && R(0xF9) == 0;
     if (!ok && getenv("MM6_LAYER_TRACE")) fprintf(stderr, "[layer4] off: ring %u asked %d k %d cur %d 51=%02X FA=%02X F9=%02X\n", (unsigned)cyc_ring_frame, asked, k, mm6_crossover_current(), R(0x51), R(0xFA), R(0xF9));
     S.asked = 0;

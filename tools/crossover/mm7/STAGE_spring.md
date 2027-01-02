@@ -38,6 +38,7 @@ picture on one page. Here he may leave at any x, with the picture between two pa
   died before, none of 260 after (Mega Man, Proto Man, Bass, 4:3 and 16:9), but for spikes.
 - Which part of the map is in (`mm6x7_part`, mm6_stage7.h): for a page of a room higher and wider than the picture the one that has the page beside it and those under
   (and over) both too. With the usual one, by the page's number alone, he was crushed in the air at the right of page 17 and 24: MM6 read leftover cells there.
+- `k_dear` (mm6_stage7.h): chips whose tiles come first when a page has too many, here the stars, consoles and dials before the boss.
 - `build_tiles7` (`big7`, `with7`, `span7`, `turn7_at`) picks the tile slots of these pages so that two rooms, one over the other, fit at any column.
 
 How he gets through (page@x range where his feet meet the thing, y of his feet), A held at every contact:

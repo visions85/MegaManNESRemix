@@ -110,6 +110,14 @@ static int (*const k_change7[MM6X_MM7_STAGES])(int p, int x, int y, int *chip, u
 #include "mm6_e7_all.h"
 #undef E7_CHANGES
 };
+/* The half of a boss shutter on the far side of the page edge (page p, column 0): the map has it shut, and it is open until he is through ($4CD4D6, $4D6DC5) */
+int mm6x7_far_shut(int s, int p, int x, int y)
+{
+    if (s < MM7 || s >= MM7 + MM6X_MM7_STAGES || k_route[s].door_page < 0) return 0;   /* (asked while the stage is built, too) */
+    const Route *r = &k_route[s];
+    const int b = p - r->door_page - 1, top = b > 0 && r->door_rowb ? r->door_rowb : r->door_row;
+    return x == 0 && (b == 0 || b == 1) && y >= top && y < top + 4;
+}
 /* The switch group of a cell, and what it becomes: a chip or RM7_BACK (the map without its shutter), of kind *hit */
 static int change7(int s, int p, int x, int y, int *chip, uint16_t *attr)
 {
@@ -118,6 +126,7 @@ static int change7(int s, int p, int x, int y, int *chip, uint16_t *attr)
         if (y >= 9 && y < 13 && ((p == 12 && x == 15) || (p == 13 && x == 0))) { *chip = RM7_BACK; return M9_SW_SHUT; }
         if (p == 13 && y == 1 && x > 0 && x < 15) { *chip = 0x7C; return M10_SW_EXIT; }
     }
+    if (mm6x7_far_shut(s, p, x, y)) { *chip = RM7_BACK; *attr = M9_AIR; return -1; }   /* (no switch: mm6_e7.h puts it there) */
     return s >= MM7 && k_change7[s - MM7] ? k_change7[s - MM7](p, x, y, chip, attr) : 0;
 }
 /* Cells whose layer-1 look, or an earlier one, a stage's file wants to draw itself (change7 gives a group below 0: they are no switch cells): what they
@@ -128,6 +137,12 @@ int mm6x7_bare(int s, int page, int x16, int y16, uint8_t tiles[4])
     if (s < MM7 || s >= MM7 + MM6X_MM7_STAGES || !s_have[s] || page < 0 || page >= k_route[s].pages || x16 < 0 || x16 > 15 || y16 < 0 || y16 > 15 || !s_bare7[s - MM7][page][y16 * 16 + x16].on) return -1;
     memcpy(tiles, s_bare7[s - MM7][page][y16 * 16 + x16].tile, 4);
     return s_bare7[s - MM7][page][y16 * 16 + x16].pal;
+}
+int mm6x7_far_open(int k, int x, int y, int tile)
+{
+    uint8_t t[4];
+    const int s = mm6x_x9_stage(k);
+    return mm6x7_far_shut(s, x >> 8, x >> 4 & 15, y >> 4) && mm6x7_bare(s, x >> 8, 0, y >> 4, t) >= 0 && t[(y >> 2 & 2) | (x >> 3 & 1)] == tile;
 }
 /* the pages with the liquid that rises and falls: its highest line there (screen y), 0 none, and where it is always full below */
 static int rises7(int s, int p) { return s == MM7 && ((p >= 15 && p <= 17) || (p >= 23 && p <= 27)) ? 80 : 0; }
@@ -487,7 +502,7 @@ static int build_stage7(int s)
             if (y < 16) memset(s_often7c[p][c], 0, sizeof s_often7c[p][c]);
             if (y < 16 && q != 0xFF && !wet) for (int j = 0; j < 256; ++j) ++s_often7c[p][c][like7(&pal[q], px[0][j >> 4][j & 15], NULL) & 3];
             uint8_t part = 0;
-            const uint16_t front = i7 ? front7(m, cx, cy, &part) : 0;
+            const uint16_t front = i7 && !mm6x7_far_shut(s, p, x, y) && !(x == 15 && mm6x7_far_shut(s, p + 1, 0, y)) ? front7(m, cx, cy, &part) : 0;   /* (he goes through them while they are open) */
             for (int t = 0; t < 4; ++t) {                                   /* not where the rest of the tile is a colour, which would cover him as well (Slash Man's sky) */
                 const unsigned fc = m->chip[1][cy * m->w + cx];
                 int shown = 0;
@@ -780,6 +795,18 @@ static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t 
     memset(uses, 0, sizeof uses);
     for (int p = 0; p < pages; ++p) for (int c = 0; c < ROWS7 * 16; ++c) for (int t = 0; t < 4; ++t)
         if (id[p][c >> 4][c & 15][t] >= 0) { uses[id[p][c >> 4][c & 15][t]] |= (uint16_t)(pal9[p][c >> 4][c & 15] == 0xFF ? 0 : 1u << pal9[p][c >> 4][c & 15]); ++often[id[p][c >> 4][c & 15][t]]; }
+    /* Spring Man's stars, the ends of his consoles and the dials of his screens: a few thin lines, and without some of them the picture is broken */
+    static const uint16_t k_dear[] = {0x38, 0x39, 0x48, 0x49, 0x78, 0x7B, 0x88, 0x8B, 0xE9, 0xEA, 0xED, 0xEE, 0x10A, 0x11A};
+    static uint8_t dear[T7_MAX];
+    memset(dear, 0, sizeof dear);
+    for (int p = 0; i7 == 1 && p < pages; ++p) for (int c = 16; c < 240; ++c) {
+        const Rm7Map *m = mm6_rm7_map(i7);
+        const RoomAt *g = &k_route[s].at[p];
+        const int16_t *to = id[p][c >> 4][c & 15];
+        unsigned i = 0;
+        while (i < sizeof k_dear / sizeof k_dear[0] && k_dear[i] != m->chip[0][(g->y * ROOM_ROWS + (c >> 4) - 1) * m->w + g->x * 16 + (c & 15)]) ++i;
+        for (int t = 0; i < sizeof k_dear / sizeof k_dear[0] && t < 4; ++t) if (to[t] > 0 && often[to[t]] < 200) dear[to[t]] = 1;   /* (not the plain wall) */
+    }
     for (int t = 0; t < T7_MAX; ++t) s_cls7[t] = (int16_t)t;
     memset(s_with7, -1, sizeof s_with7); memcpy(s_often7, often, sizeof s_often7);
     if (i7 >= 8) blocks7(s, pages, id, pal9, pal, uses, apart);
@@ -796,7 +823,7 @@ static int build_tiles7(int i7, int pages, int16_t (*id)[ROWS7][16][4], uint8_t 
                 }
                 int32_t *const d_ = &apart[a * s_nt7[i7] + b];
                 if (*d_ < 0) *d_ = apart7(&s_t7[i7][a], &s_t7[i7][b], uses[a] | (i7 ? 1u << 16 : 0), pal, 1 << 24);
-                const int d = i7 == 1 ? *d_ * (often[a] > 200 ? 8 : often[a] > 24 ? 5 : 1) : *d_;
+                const int d = i7 == 1 ? *d_ * (often[a] > 200 ? 8 : often[a] > 24 ? 5 : 1) * (dear[a] ? 8 : 1) : *d_;
                 if (d < least) { least = d; from = a; to = b; }
             }
             if (!from) { free(apart); return 0; }
@@ -1052,6 +1079,8 @@ void mm6x7_lend(int k, const uint64_t *slots)
     else memset(&s_lent7, 0, sizeof s_lent7);
 }
 int mm6x7_lent(void) { return s_lent7.s != 0; }
+/* The stage is over, the next screen loads its own tiles: nothing is given back (the Wily Machine's went over the select page's, F9 a033dd) */
+void mm6x7_lend_over(void) { memset(&s_lent7, 0, sizeof s_lent7); }
 /* Black that glows (pc/NAME.pc): the colours a cycle names, at time t7() */
 /* Burst Man's crab beaten: the orange liquid of its room and the shaft turns purple once (pc/yakueki.pc, rm7fc.exe $4D0F63) */
 static void turn7(int s, int page, uint8_t out[16])

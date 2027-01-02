@@ -74,7 +74,8 @@ What is burnt is put over MM6's columns after each upload (`tr_draw7`). The name
 the middle. A **full charge** breaks it: it falls blinking, bounces once and is gone; then Beat flies off in three swings (32, 56 frames, then up).
 
 There he is won for good (game + 471, bit 1; the cage is not there again). MM7's Beat catches him who falls into a hole, which here is the shop's *Beat call*:
-he leaves **three of them** (the most one can have). The cage is there again each time. Bass has no charge: with him any weapon but his buster breaks it.
+he leaves **three of them** (the most one can have). The cage is there again each time. Bass has no charge: twelve hits of his buster break it (no weapon
+gets through to it; until 2027-01-02 nothing of his broke it).
 
 At rest it is background, its inside black there and see-through in the demake; swinging or falling it is sprites (48 and the links), which may flicker.
 

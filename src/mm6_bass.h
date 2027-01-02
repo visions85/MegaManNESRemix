@@ -7,6 +7,7 @@ void mm6_bass_register(void);
 void mm6_bass_power(void);
 void mm6_bass_end(void);                       /* host frame end */
 int mm6_bass_ready(void);                      /* MM10's files are there */
+#define MM6_BASS_BUSTER "B.BUSTER"               /* M.BUSTER's place while he plays (F9 42bb95) */
 int mm6_bass_selected(void);                   /* he plays now (Mega Man in Hero / Superhero, the special stage, Endless) */
 int mm6_bass_no_story(void);                   /* ... and no Mega Man with him (co-op always has one): the stories are left out */
 int mm6_bass_guest(void);                      /* Proto Man or Bass plays: no story scenes, the overlay draws him */
@@ -19,6 +20,7 @@ uint32_t mm6_bass_color(int index);            /* his own colours */
 enum { MM6_BASS_TREBLE = 17 };
 const uint8_t *mm6_bass_life_face(void);      /* the 1-UP as Proto Man or Bass: 16 x 16 of MM10's colours 0-7; NULL: MM6's */
 const uint8_t *mm6_bass_shot_tile(int owner, int tile);   /* MM10's picture of his shot in place of MM6's, as an NES tile; NULL: not one */
+void mm6_bass_landed(void);                    /* his jump out of a dash is over without the floor (a liquid that carries him): its speed goes */
 int mm6_bass_flying(void);                     /* the Treble Boost carries him */
 int mm6_bass_treble(void);                     /* 1: weapon 17 is his Treble Boost, and he has no Rush */
 int mm6_bass_treble_fire(int k);               /* the weapon's fire(): each frame while selected */

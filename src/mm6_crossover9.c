@@ -43,12 +43,14 @@
 #include "mm6_wily9h.h"
 #include "mm6_scene9.h"
 #include "mm6_shop.h"
+#include "mm6_weapons.h"
 #include "mm6_intro9.h"
 #include "mm6_intro10.h"
 #include "mm6_scene10.h"
 #include "mm6_select.h"
 #include "cyc_mod.h"
 #include "cyc_core.h"
+#include "cyc_render.h"
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "mm6_keep.h"
@@ -937,6 +939,9 @@ static int pal_dist(int s, const uint16_t colour[NPAL][4], const uint8_t source[
     }
     return d;
 }
+/* [MM10] Wily 2's first page has five palettes, and its ice box (4 cells) is the one that gives way: orange (issue 144). Its cells, its own colours and
+ * the palette it is shown in, for mm6x_ice10_paint */
+static struct { uint8_t on, as, color[4], cell[16][16]; } s_ice10;
 /* Rows per page: one row per palette for the whole stage when that works, else a palette keeps its row only while it is in
  * view from page to page (always possible with at most four palettes in each pair of neighbouring pages). Some pairs have five:
  * the palette with the fewest cells in the pair (a belt's last of all) gives them to the nearest other one of its page. */
@@ -968,6 +973,11 @@ static int fit_palettes(int s, uint16_t need[M4_MAX_PAGES], uint8_t pal9[M4_MAX_
                     if (to < 0 || d < best) { to = q; best = d; }
                 }
                 if (getenv("MM6X_LAYOUT")) fprintf(stderr, "[crossover] MM9 stage %d page %d: %d cells of palette %d shown in palette %d\n", s + 1, p, cells_of(pal9[p], bq), bq, to);
+                if (s == MM10 + 9 && !p) {
+                    s_ice10.on = 1; s_ice10.as = (uint8_t)to;
+                    for (int i = 0; i < 4; ++i) s_ice10.color[i] = bg_color(colour[bq][i]);
+                    for (int i = 0; i < 16 * 16; ++i) s_ice10.cell[i >> 4][i & 15] = pal9[0][i >> 4][i & 15] == bq;
+                }
                 for (int i = 0; i < 16 * 16; ++i) if (pal9[p][i >> 4][i & 15] == bq) pal9[p][i >> 4][i & 15] = (uint8_t)to;
                 need[p] = (uint16_t)((need[p] & ~(1u << bq)) | 1u << to);
             }
@@ -2119,4 +2129,33 @@ NES_MOD_CONSTRUCTOR(keep_mm6_crossover9)
     MM6_KEEP("x9.lent-rows", s_lent);
     MM6_KEEP("x9.lent-slots7", s_lent7);
     MM6_KEEP("x9.colours-due", s_due);
+}
+
+/* the ice box in its own blue in the presented picture (mm6_view.c). out NULL: is it to be painted? left: the stage's column at `origin`, -1 where the
+ * console's lines are. bg: the console's picture without its sprites, which are in `out` already; NULL: they are not */
+int mm6x_ice10_paint(uint32_t *out, int width, int origin, int left, const uint32_t *bg)
+{
+    const int k = mm6_crossover_current(), s = MM10 + 9;
+    if (!s_ice10.on || k < 0 || mm6x_x9_stage(k) != s || cyc_mod_peek(0x57) > 1 || mm6_weapons_menu_open() || cyc_mod_isolated()) return 0;
+    if (!out) return 1;
+    int r = 0;
+    while (r < 4 && (s_src[s][0][r * 4 + 1] == 0xFF || s_src[s][0][r * 4 + 1] >> 4 != s_ice10.as)) ++r;
+    if (r > 3) return 0;
+    uint32_t from[4], to[4];
+    for (int i = 1; i < 4; ++i) {                            /* as dark as its row is now */
+        const int now = cyc_render_palette(r * 4 + i), dark = (s_pal[s][0][r * 4 + i] >> 4) - (now >> 4), c = s_ice10.color[i] - 16 * dark;
+        from[i] = cyc_render_color(r * 4 + i);
+        to[i] = cyc_render_color_value((uint8_t)(now == 0x0F || c < 0 ? 0x0F : c));
+    }
+    for (int y = 0; y < 240; ++y) {
+        const int x0 = origin - (left < 0 ? cyc_render_line_scroll_x(y) : left);
+        for (int x = 0; x < 256; ++x) {
+            if (!s_ice10.cell[y >> 4][x >> 4] || x0 + x < 0 || x0 + x >= width) continue;
+            uint32_t *p = out + y * width + x0 + x;
+            const int at = x0 + x - origin;
+            if (bg && (at < 0 || at > 255 || bg[y * 256 + at] != *p)) continue;
+            for (int i = 1; i < 4; ++i) if (*p == from[i]) { *p = to[i]; break; }
+        }
+    }
+    return 1;
 }

@@ -9,7 +9,9 @@
   blue arrow or ring left of the icon says so: [WEAPON_WHEEL.md](WEAPON_WHEEL.md).
 - A on a piece of gear puts it on or off; A on Eddie, Guard Up (Treble's too) uses one. START with a Rush item in use opens the weapons; START again keeps it.
 - Leaf Shield, Time Stopper and Gravity Hold have icons since 2026-12-22 (`OWN_ICONS` in `weapons/gen_weapon_data.py`; the last is MM5's own menu icon).
-- Rush and tools have letter plates (RC, RJ, RM, WI, BA, I1-I3, SA, BT, TB): drawings of 16x16 were unreadable.
+- The Magnet Beam is on the items side, first of the tools (user, 2027-01-02); Mega Man 5's Beat went to Mega Man 5's weapons for it, as Mega Man 6's
+  is with its weapons.
+- Rush and tools have letter plates (RC, RJ, RM, WI, BA, MB, I1-I3, SA, BT, TB): drawings of 16x16 were unreadable.
 - MM6's ten cells ($0688-$0691) hold the two shown columns; the strip opens at 38:9363, before the fade in. The BEAT letters (objects type $50,
   sprite tiles $23-$2D) are hidden while the shown columns are not MM6's.
 - With all four letters the top row has a fourth figure, S: the Super Adapter (user; `mm6_adapt.c`, `mm7/SUPER_ADAPTER.md`).

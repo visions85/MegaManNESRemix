@@ -17,8 +17,8 @@
     {T_GOAL10, 19, {0, 11, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10}}, {T_GOAL10, 21, {0, 0, 10, 0, 9, 9}},
     {T_FIRE10, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 14, 0, 13, 14, 15}},   /* (its pale yellow as white: one sprite a tile) */
     {T_FIRE10P, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 14, 0, 13, 14, 15}},
-    {T_BULB10, 0, {0, 1, 0, 3, 0, 2}},                   /* (the machine itself and its belts are in the background) */
-    {T_BULB10, 9, {0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 5}}, {T_BULB10, 11, {0, 1, 0, 3, 0, 2}},
+    {T_BULB10, 0, {0, 1, 0, 3, 0, 2, 4}},                /* (the machine itself and its belts are in the background; 6, the jellyfish's black outline: EXTRA COLOURS') */
+    {T_BULB10, 9, {0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 5}}, {T_BULB10, 11, {0, 1, 0, 3, 0, 2, 4}},
 #endif
 #ifdef E10_ROWS
     {M10(0x01010500u), T_GOAL10, 26, 32, 0x26, "MM10 goalkeeper", 15, 4, 0, {2 | OWN, 0, 1, 3 | OWN}, 0, 0, -1, 0},
@@ -531,17 +531,18 @@ static void ai_fire10(Obj *o)
 /* ---- The light bulb (Sheep Man's page 12; class 1 index 9: record $802F93B8, init $800D40F8, run $800D42E4; its parts class 2 index $17,
  * $802F9200, init $800D2144; set $34). HP 40. A bulb on pipes over two conveyor belts; dark, it cannot be hurt. Mega Man walking on a belt
  * turns it (it carries him back, $160 at most); after 60 frames and every 20 more it sends a charge up its pipes, the three in turn,
- * at $300 (path $802D1010). The first to arrive wakes the bulb: dim for 30 frames, then lit for 90 (10 more for each charge
- * that comes now) and flashing for 30, and as long as that lasts four of the stage's blocks are there, two steps up at either side
+ * at $300 (path $802D1010). The first to arrive wakes the bulb: dim for 30 frames, then lit for 90 (10 more for every frame that a charge
+ * touches it now, some 60 a charge; each belt sends at most two meanwhile, $80679C58) and flashing for 30, and as long as that lasts four of the stage's blocks are there, two steps up at either side
  * ($802D10A0; class $802F6160, their state 1 $800BE57C): from the upper ones he can hit it. Then two bolts run out of it along
  * the floor and through the pipes back into it at $380 (path $802D1040), and it is dark again. Every 210 frames, when none is left, four
  * rocks in it part for 64 frames and are two jellyfish (HP 6): off at $1C0, slower by $F8 / 256 a frame until $40, 60 frames' rest, then
  * at Mega Man in one of 8 directions. Beaten: explosions, only its socket is left, and the floor under it opens.
  * It is too big for sprites: bulb_draw puts it and the belts into the background, in the room's two greens (rows 0, 3) and the belts' row 1,
  * whose free colour is the bulb's pale yellow; its four sets of colours ($34's palettes) are BL_*. Not here: a second spark behind each charge.
- * phase BH_*; aux: bits 0-1 BL_*, bits 2-4 what is there (BP_*); vx: how long it is lit. A part: BR_*. */
+ * phase BH_*; aux: bits 0-1 BL_*, bits 2-4 what is there (BP_*); vx: how long it is lit; vy: the charges each belt has sent since. A part: BR_*. */
 enum { BH_INIT, BH_ENTER, BH_WAIT, BH_LIT, BH_BOLTS, BH_DIE, BH_BROKEN,
        BR_BELTS = 0x80, BR_CHARGE = 0x90, BR_ACROSS, BR_CHARGE_L = 0x9F, BR_ROCK = 0xA0, BR_JELLY = 0xB0, BR_JFLY, BR_JREST, BR_JELLY_L = 0xBF, BR_BOLT = 0xC0, BR_BRUN };
+enum { BULB_LIT = 90, BULB_MORE = 2 };                    /* Normal's (Easy 100 and 3, Hard 80 and 1) */
 enum { BL_DARK, BL_DIM, BL_FULL, BP_EYES = 4, BP_BODY = 8, BP_BROKEN = 16 };
 enum { BP_W = 224, BP_H = 192, BP_X = 16, BP_Y = 32, BP_BELT = 16 };   /* the picture's left top on the page; codes from BP_BELT on: the belts' */
 static int bulb_page(int s) { return s == MM6X_X9_MM10 + 9 ? 13 : 12; }   /* (Sheep Man's stage; Wily 2) */
@@ -661,11 +662,15 @@ static void bulb_belts(Obj *o, int x0)
         if (o->timer == 60 || o->timer == 80) {
             const int i = o->aux >> 4 & 3;
             static const uint8_t from[3] = {106, 74, 42};
-            const int c = mini_count(T_BULB10, BR_CHARGE, BR_CHARGE_L) < 3 ? child(o, x0 + 128 + (side ? from[i] : -from[i]), 207, !side, BR_CHARGE) : -1;
-            if (c >= 0) W(O_AUX + c, (uint8_t)i);
-            o->aux = (o->aux & 0x4F) | (i + 1) % 3 << 4;
+            const int m = mini_slot(T_BULB10), sent = (side ? O_VY : O_VYSUB) + m;
             o->timer = 60;
-            SND10(0x6E);
+            if (m < 0 || R(O_PHASE + m) != BH_LIT || R(sent) < BULB_MORE) {   /* (while it is lit no more than these; $800D3C4C) */
+                if (m >= 0 && R(O_PHASE + m) == BH_LIT) W(sent, R(sent) + 1);
+                const int c = mini_count(T_BULB10, BR_CHARGE, BR_CHARGE_L) < 4 ? child(o, x0 + 128 + (side ? from[i] : -from[i]), 207, !side, BR_CHARGE) : -1;
+                if (c >= 0) W(O_AUX + c, (uint8_t)i);
+                o->aux = (o->aux & 0x4F) | (i + 1) % 3 << 4;
+                SND10(0x6E);
+            }
         }
     } else if (o->vy) o->vy = abs(o->vy) <= 0x10 ? 0 : o->vy + (o->vy > 0 ? -0x10 : 0x10);
     if (o->vy) {
@@ -734,13 +739,14 @@ static void bulb_part(Obj *o)
     }
     o->x += o->right ? 0x300 : -0x300;
     const int to = x0 + 128 + (o->right ? -in[o->aux] : in[o->aux]);
+    if (o->aux == 2 && abs(px(o->x) - (x0 + 128)) < 30) {   /* it touches the bulb, for some 6 frames ($800D4028), and each counts */
+        const int p = R(O_PHASE + m), left = R(O_VX + m) << 8 | R(O_VXSUB + m);
+        if (p == BH_WAIT || p == BH_BOLTS) { W(O_PHASE + m, BH_LIT); W(O_TIMER + m, 0); en_set_speed(m, BULB_LIT, 0); }
+        else if (p == BH_LIT && R(O_TIMER + m) == 30) { const int n = left ? left + 10 : BULB_LIT; W(O_VX + m, n >> 8); W(O_VXSUB + m, n); }
+    }
     if (o->right ? px(o->x) < to : px(o->x) > to) return;
     o->x = to * 256; o->phase = BR_CHARGE;
-    if (++o->aux < 3) return;
-    o->fate = 2; o->aux = 0;
-    const int p = R(O_PHASE + m);
-    if (p == BH_WAIT) { W(O_PHASE + m, BH_LIT); W(O_TIMER + m, 0); en_set_speed(m, 90, 0); }
-    else if (p == BH_LIT) en_set_speed(m, (R(O_VX + m) << 8 | R(O_VXSUB + m)) < 170 ? (R(O_VX + m) << 8 | R(O_VXSUB + m)) + 10 : 180, 0);
+    if (++o->aux == 3) o->fate = 2;
 }
 static void bulb_open(int k)
 {
@@ -786,8 +792,7 @@ static void ai_bulb10(Obj *o)
             if (++o->timer < 30) break;
             static const int8_t at[4][2] = {{56, -40}, {96, -88}, {-56, -40}, {-96, -88}};
             for (int i = 0; i < 4; ++i) child_as(o, T_BOONE10, x0 + 128 + at[i][0], 208 + at[i][1], 0, 0x80);
-            SFX10(SE10_BOONE, SE9_APPEAR_BLOCK, 0x3B);
-            harmless(o);
+            harmless(o);                                  /* (they come without the stage's blocks' sound: $800BE57C) */
             break;
         }
         box(o, 1, 4, 44, 58);

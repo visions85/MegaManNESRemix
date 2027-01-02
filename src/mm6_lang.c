@@ -93,7 +93,7 @@ static const struct { const char *en, *rock; } k_name[] = {     /* longer ones f
     {"PROTO MAN'S", "BLUES'"}, {"T.ITEM", "G.ITEM"}, {"T.RESCUE", "G.RESCUE"},
     {"THUNDER BOLT", "THUNDER STRIKE"}, {"T.BOLT", "T.STRIKE"}, {"SCORCH WHEEL", "BURNING WHEEL"}, {"S.WHEEL", "B.WHEEL"}, {"NOISE CRUSH", "CRASH NOISE"}, {"N.CRUSH", "C.NOISE"},   /* (Rockman 7) */
     {"CRASH BOMBER", "CRASH BOMB"}, {"TOP SPIN", "TAP SPIN"}, {"BREAK MAN", "BREAKMAN"},                       /* (as issue 76 lists them) */
-    {"MEGA BUSTER", "ROCK BUSTER"}, {"M.BUSTER", "R.BUSTER"}, {"MEGA MAN", "ROCKMAN"}, {"MEGAMAN", "ROCKMAN"},
+    {"MEGA BUSTER", "ROCK BUSTER"}, {"M.BUSTER", "R.BUSTER"}, {"B.BUSTER", "F.BUSTER"}, {"MEGA MAN", "ROCKMAN"}, {"MEGAMAN", "ROCKMAN"},
     {"PROTO MAN", "BLUES"}, {"PROTOMAN", "BLUES"}, {"BASS", "FORTE"}, {"TREBLE", "GOSPEL"},
     {"DR. LIGHT", "DR. RIGHT"}, {"DR.LIGHT", "DR.RIGHT"}, {"LIGHT'S", "RIGHT'S"},
 };

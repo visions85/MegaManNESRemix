@@ -2,6 +2,9 @@
 #ifdef E10_ENUM
        T_BOONE10, T_RUN10, T_STAND10, T_STAND10L, T_RIDE10, T_HEAD10, T_PARTS10, T_MOUSE10,
 #endif
+#ifdef E10_MAPS
+    {T_BOONE10, 0, {0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13, 14, 15}},   /* (1, its black outline: EXTRA COLOURS') */
+#endif
 #ifdef E10_ROWS
     /* Sheep Man's stage (mm6_e10_sheep.h) */
     {M10(0x01050800u), T_BOONE10, 16, 16, 0x20, "MM10 appearing block", 0x7F, 0, 0, {0, 0, 0, 3 | OWN}, 0, 0, -1, 0},   /* (01050800-3: type_of) */
@@ -208,7 +211,8 @@ static void ai_stand10(Obj *o)
     const uint8_t *m = sram();
     const int left = o->kd->type == T_STAND10L;
     W(O_INBOX + o->slot, 0);
-    if (!o->phase) { set_feet(o, ((feet(o) + 1) & ~15) - 1); o->x += left ? -12 * 256 : 12 * 256; o->phase = m[RN_POWER] ? 3 : 1; o->aux = 15; }
+    if (!o->phase) { set_feet(o, ((px(o->y) + 1) & ~15) - 1);   /* ($801080D4: of its own y, where its picture begins) */
+        o->x += left ? -12 * 256 : 12 * 256; o->phase = m[RN_POWER] ? 3 : 1; o->aux = 15; }
     o->hidden = 0; o->cls = 0;
     int f = 3;
     if (o->phase == 1 && m[RN_ON]) { o->phase = 2; o->timer = 0; }
@@ -378,7 +382,8 @@ static void ai_ride10(Obj *o)
         if (++o->vy > 24) { W(O_AUX + o->slot, o->aux); o->vx = ride_segment(o, o->slot, RS_NEW); o->aux = R(O_AUX + o->slot); o->vy = 0; }
     } else if (o->phase == RZ_ON) o->vy = 0;
     o->right = x > px(o->x);
-    if (y + HEAD <= feet(o) - 12) {                      /* he is over it: its cap is a platform, 26 px wide, 18 px over its feet */
+    if (y + HEAD <= feet(o) - 12 && y + HEAD > feet(o) - 18 - 24 && abs(x - px(o->x)) < 32) {   /* he is close over it: its cap is a platform, 26 px
+                                                          * wide, 18 px over its feet (from further up his shots hit it, as in MM10: F9 report 062649) */
         const int right = o->right;
         W(O_INBOX + o->slot, 0);
         solid_box(o, CLS_ONEWAY, 26, 28); o->right = right;

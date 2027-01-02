@@ -54,7 +54,7 @@ static int child(const Obj *o, int role, int x, int y, int right, int vx, int vy
 }
 static void move_player_by(int stage, int32_t dx, int32_t dy)
 {
-    if (dx) en_push_player(stage, dx);
+    if (dx) en_take_player(stage, dx);
     if (dy) {
         int32_t y = en_get_y(0) + dy;
         W(O_YPAGE, (uint8_t)(y >> 16)); W(O_Y, (uint8_t)(y >> 8)); W(O_YSUB, (uint8_t)y);
@@ -70,7 +70,7 @@ static int rider(const Obj *o, int32_t y0)
 static void carry(Obj *o, int on, int32_t x0, int32_t y0)
 {
     W(O_INBOX + o->slot, 0);
-    if (on) { en_push_player(o->stage, (int)(o->x - x0)); en_carry_y(y0, o->y); }
+    if (on) { en_take_player(o->stage, (int)(o->x - x0)); en_carry_y(y0, o->y); }
 }
 
 /* ---- the lights (stage RAM) ----------------------------------------------
@@ -155,7 +155,7 @@ static void hopper(Obj *o)
     o->cls = 0x50; o->hitbox = (uint8_t)en_hitbox(36, 16);
     int32_t x0 = o->x, y0 = o->y;
     int on = rider(o, y0);
-    if (o->phase == 0) { o->phase = 1; o->aux = 0; o->timer = 0; o->hp = 0; o->vx = 0; }
+    if (o->phase == 0) { o->phase = 1; o->aux = 0; o->timer = 0; o->hp = 0; o->vx = 0; o->right = 1; }   /* (flags $D2, bit 6: asleep it looks to the right, the way it will hop; F9 report 072118) */
     int ph = o->aux % 6, pat = o->hp & 7, hops = o->hp >> 4 & 7;
     if (o->phase == 1) {
         if (on) {                                         /* wake: right, 20 frames, a pattern */
@@ -436,27 +436,29 @@ static void totem(Obj *o)
  * turning at walls.
  * RAM: phase 1 dormant / 2 popped / 3 walk, aux = anim phase or the walk delay,
  * timer = var3 / anim t. */
-static int shot_above(const Obj *o)
+static int shot_above(const Obj *o)                       /* a shot on its way to it, higher than it is */
 {
-    uint8_t v = R(O_INBOX + o->slot);
-    if (!v || v == 0x20 || v == 0x30 || v == 0x40) return 0;
     for (int s = 1; s <= 7; ++s) {
         if (!R(O_TYPE + s)) continue;
         int sx = px(en_get_x(s)), sy = px(en_get_y(s));
-        if (abs(sx - px(o->x)) < 16 && sy < px(o->y) && px(o->y) - sy < 24) return 1;
+        if (abs(sx - px(o->x)) < 48 && sy < px(o->y) && px(o->y) - sy < 24) return s;
     }
     return 0;
 }
 static void popper(Obj *o)
 {
     static const int8_t k_x7[2] = {-7, 7}, k_x11[3] = {-11, 0, 11}, k_rows[2] = {-7, 7};
+    const uint8_t in = R(O_INBOX + o->slot);              /* a shot it took while its class was 1: one from above */
+    const int eaten = o->phase == 1 && R(O_CLASS + o->slot) >> 4 == 1 && in && in != 0x20 && in != 0x30 && in != 0x40;
     if (o->phase == 0) { o->phase = 1; o->timer = 0; o->aux = 0; }
     switch (o->phase) {
-    case 1:
-        o->cls = 0x60 | 4;
+    case 1:                                               /* a shot from above is swallowed without a sound, any other bounces off (MM4 run; F9 report 073334) */
+        o->cls = (uint8_t)((shot_above(o) ? 0x10 : 0x60) | 4);
         en_anim(o, 0x09, o->timer, 1);
         o->timer = (o->timer + 1) & 0xFF;
-        if (dx_player(o) < 80 || shot_above(o)) {
+        if (dx_player(o) < 80 || eaten) {
+            const int s = eaten ? shot_above(o) : 0;      /* (a charged shot, which MM6 lets fly on, too: it killed it at once) */
+            if (s && R(O_TYPE + s) >= 0x09 && R(O_TYPE + s) <= 0x0F) { W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); W(O_HP + s, 0xFF); }
             o->phase = 2; o->hp = 2; o->y += 8 << 8; o->vy = 0x100; o->aux = 0; o->timer = 0;
             o->cls = 0x10 | 4; o->hitbox = (uint8_t)en_hitbox(20, 20);
         }

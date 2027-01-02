@@ -124,7 +124,7 @@ Blade and Strike have none. Belts: three greens going round, 6 frames each (thei
 
 A belt keeps its colour row where a room has more than four palettes (`CY_BELT`): Ballade's page 9 had gold belts before, two Endless Attack segments blue or brown ones. Something
 else gives way: the blinds on Ballade's page 10 are dark purple, not dark red; one column (5 cells) on Punk's page 11 is green (MM10: purple; before: red); the
-4-cell ice box on Wily 2's page 0 is orange (MM10: blue; before: green); spikes in Endless Attack's segments 13 and 24 have other colours.
+4-cell ice box on Wily 2's page 0 is orange in the console's picture and painted in its own blue in the presented one (`mm6x_ice10_paint`, issue 144); spikes in Endless Attack's segments 13 and 24 have other colours.
 
 ### The Fort
 

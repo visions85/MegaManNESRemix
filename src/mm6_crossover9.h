@@ -36,7 +36,7 @@ int mm6x9_ntiles(int s);                   /* tiles used of the 256 */
 const uint8_t *mm6x9_page_palette(int s, int page);   /* 16 BG colours */
 int mm6x9_row_free(int s, int page, int r);           /* neither the page nor the next uses BG colour row r */
 int mm6x9_row_own(int s, int page, int r);            /* [MM10] the page itself uses BG colour row r */
-const uint8_t *mm6x7_tile(int k, int x, int tile); void mm6x7_used(int k, int x0, int x1, uint64_t used[4]); void mm6x7_lend(int k, const uint64_t *slots); int mm6x7_lent(void);   /* [MM7] mm6_stage7.h */
+const uint8_t *mm6x7_tile(int k, int x, int tile); void mm6x7_used(int k, int x0, int x1, uint64_t used[4]); void mm6x7_lend(int k, const uint64_t *slots); int mm6x7_lent(void); void mm6x7_lend_over(void);   /* [MM7] mm6_stage7.h */
 void mm6x9_lend_rows(int page, unsigned rows);        /* [MM10] while the camera is on `page`, BG rows (bits) an object colours: mm6x9_frame leaves them */
 const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 /* Metatile of MM6 page `page` cell (x16, y16): BG tiles (TL TR BL BR), palette; returns the MM9 collision
@@ -44,6 +44,8 @@ const uint8_t *mm6x9_palette(int s);       /* the 16 BG colours of page 0 */
 enum { M9_AIR = 0, M9_WALL = 1, M9_LADDER = 2, M9_LTOP = 3, M9_FRONT = 0x200, M9_SPIKE = 0x801,
        M9_ICE = 0x1001, M9_WATER = 0x8000 /* a flag */ };
 int mm6x9_cell(int s, int page, int x16, int y16, uint8_t tiles[4], uint8_t *pal);
+int mm6x7_far_shut(int s, int p, int x, int y);          /* [MM7] a cell of a boss shutter's far half: open (mm6x7_bare) until he is through */
+int mm6x7_far_open(int k, int x, int y, int tile);      /* [MM7] stage px x, y is in such a cell, and tile is what it has there while it is open */
 int mm6x7_bare(int s, int page, int x16, int y16, uint8_t tiles[4]);   /* [MM7] what a cell looks like without what its stage put there (mm6_stage7.h): its palette, -1: it is none */
 int mm6x9_grid(int s, int page, int *gx, int *gy);   /* [MM7] ... and the room of a page, 0: no such page */
 int mm6x9_page_of(int s, int gx, int gy);

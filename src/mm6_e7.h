@@ -12,7 +12,7 @@
 #include "mm6_e7_all.h"
 #endif
 #ifdef E7_MATES
-    {MM6X_X9_MM7, T_BWRAP7},
+    {MM6X_X9_MM7, T_BWRAP7}, {MM6X_X9_MM7, T_CSHOT7}, {MM6X_X9_MM7, T_FX7},   /* (the crab's shots and its air: without them here it never fired, an F9 report) */
 #include "mm6_e7_all.h"
 #endif
 #ifdef E7_ROWS                                           /* (ids: M7(k_spawn7's number); rows 2 and 3: k_col7) */
@@ -531,6 +531,7 @@ static void swim7_1(int k, int s)
         m[SW7_ON] = 1; v = (int16_t)(R(O_VX) << 8 | R(O_VXSUB)) - 0x40;   /* (his y speed is there, the frame's gravity in it) */
         if (shaft != 1) SFX7(waterin, 0x22);
     }
+    mm6_bass_landed();                                   /* (he is in the air for good here, and a dash's speed stayed with him) */
     if (st <= 2) { v = 0; if (y > top) W(O_Y, R(O_Y) - 1); }          /* off the floor */
     if (y <= top + 1 && v <= 0) {
         if (mm6_coop_down() & 0x80) { m[SW7_ON] = 0; W(0x94, 7); W(O_VX, 0xFB); W(O_VXSUB, 0x0C); return; }   /* (MM6's own jump) */
@@ -597,13 +598,14 @@ static void settle7(Obj *o, int foot)                    /* down onto the floor 
     for (int i = 0; i < 240 && px(o->y) + foot < 240 && open7(o, 0, foot); ++i) o->y += 256;
     while (px(o->y) > 16 && solid7(o, 0, foot - 1)) o->y -= 256;
 }
-static int shoot7(const Obj *o, int x, int y, int vx, int vy, int damage)
+static int shot7(const Obj *o, int x, int y, int vx, int vy, int damage)
 {
     const int s = child(o, px(o->x) + x, px(o->y) + y, 0, C7_SHOT);
     if (s >= 0) { en_set_speed(s, vx, vy); W(O_AUX + s, damage); }
-    SFX7(generalea, 0x23);
     return s;
 }
+/* (several at once: the others with shot7, for they have one sound together, 499E9C. Three of it at once were three times as loud: F9 report 080231) */
+static int shoot7(const Obj *o, int x, int y, int vx, int vy, int damage) { SFX7(generalea, 0x23); return shot7(o, x, y, vx, vy, damage); }
 static void blast7(Obj *o, int damage) { o->phase = C7_BLAST; o->timer = 0; o->aux = damage; o->fate = 0; o->vx = o->vy = 0; SFX7(d6s2, 0x27); }
 static void puff7(const Obj *o, int x, int y) { child(o, px(o->x) + x, px(o->y) + y, o->right, C7_PUFF); }
 static int child7(Obj *o)                                /* 1: it was one */
@@ -894,7 +896,7 @@ static void ai_keron7(Obj *o)
         if (en_take_hits(o) == 2) return;
         const int t = o->timer++;
         en_hold(o, t >= 60 && (t - 60) / 7 % 2 == 0);
-        if (!solid7(o, 0, 8)) { o->phase = 2; o->y -= 6 * 256; o->vy = 0; return; }   /* (its ground went) */
+        if (!solid7(o, 10, 8) && !solid7(o, -11, 8)) { o->phase = 2; o->y -= 6 * 256; o->vy = 0; return; }   /* (its ground went; as wide as it lands, or it hopped at every edge) */
         if (t < 95) return;
         en_face_player(o); o->phase = 2; o->y -= 6 * 256; o->vy = -24 * 256 / 5;
         return;
@@ -1173,7 +1175,19 @@ void mm6_en7x_late(int k) { if (mm6_crossover_menu()) return; if (duel7()) k = m
 /* a rematch begins: nothing of the stage before, nor of the last fight, is left */
 void mm6_en7x_fresh(void) { memset(sram(), 0, EN_STAGE_RAM); memset(s_ram7, 0, sizeof s_ram7); memset(s_own7, 0, sizeof s_own7); }
 int mm6_en7x_over(int k, void (*px)(int page, int x, int y, int colour)) { const int s = mm6x_x9_stage(k); if (!is7(s) || !stage7(s)->over) return 0; stage7(s)->over(s, px); return 1; }
-static void e7_draw(int k, int s) { if (stage7(s)->draw) stage7(s)->draw(k, s); }
+static void e7_draw(int k, int s) { if (stage7(s)->draw) stage7(s)->draw(k, s); seized_draw7(); }
+/* He goes through a boss door: the far half of its shutter is open (each frame: MM6 draws that column from the map as it comes in). MM6 shuts it when the
+ * picture stands */
+static void far_shut7(int s)
+{
+    const int p = R(0x57) + 1;
+    uint8_t t[4];
+    if (!R(0x56) && (R(O_XPAGE) != p - 1 || R(O_X) < 0xE0)) return;
+    for (int y = 1; y < 15; ++y) {
+        const int pal = mm6x7_far_shut(s, p, 0, y) ? mm6x7_bare(s, p, 0, y, t) : -1;
+        if (pal >= 0) en_put_cell(p * 256, y * 16, t, pal);
+    }
+}
 static void e7_tick(int k, int s)
 {
     trace7();
@@ -1192,6 +1206,7 @@ static void e7_tick(int k, int s)
         else if (!R(0x58) && ++t >= 240 * 200) t -= 240 * 100;
         m[R7_TIME] = (uint8_t)t; m[R7_TIMEH] = (uint8_t)(t >> 8);
     }
+    far_shut7(s);
     if (stage7(s)->tick) stage7(s)->tick(k, s);
     if (stage7(s)->each) MM6_EACH_PLAYER (own_swap7(), stage7(s)->each(k, s), own_swap7());
     if (!duel7()) return;

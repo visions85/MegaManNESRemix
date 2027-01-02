@@ -20,14 +20,6 @@ static int w4_room7(void) { return R(0x57) == W4_PAGE && !R(0x58) && !R(0x56); }
  * WALK: to x 48 (the machine) or 96 (the capsule's end), where he looks to the right; HELD: he looks to the middle; CHARGE: he holds his buster; LOOK: to and
  * fro; JUMP, BACK: back out of the way; ON: closer again */
 static int w4_goal7(void) { return ram7()[W4_WHO] == W4_CAPSULE ? 96 : 48; }
-/* A charge breaks off: $22 has his colours change places; back to black first */
-static void w4_calm7(void)
-{
-    if (!R(0x22) || R(0x22) & 0x80 || R(0x0699)) return;
-    W(0x22, 0); W(0x9E, 0);
-    for (int n = 0; n < 2 && (R(0x0371) & 0x3F) != 0x0F; ++n) { const uint8_t c = R(0x0371); W(0x0371, R(0x0372)); W(0x0372, R(0x0373)); W(0x0373, c); }
-    W(0x46, 1);
-}
 static void w4_pad7(int held, int pressed)               /* what he does; two players: MM6 gets it from mm6_coop.c, which writes these four again */
 {
     static const uint8_t way[4] = {0, 1, 2, 2};
@@ -42,7 +34,7 @@ static void w4_listen7(void)
     if (a && !was) ram7()[W4_NEXTKEY] = 1;
     if (a) ram7()[W4_WAIT] |= bit; else ram7()[W4_WAIT] &= ~bit;
     held_input(h == WH_LAST);
-    if (h != WH_CHARGE) w4_calm7();
+    if (h != WH_CHARGE) calm7();
     if (!pl_alive()) return;
     switch (h) {
     case WH_WALK: if (abs(x - goal) > 1) w4_pad7(x < goal ? 1 : 2, 0); else face7(1); break;
@@ -77,26 +69,37 @@ static void w4_put7(const char *sheet, int x, int y, int sx, int sy, int w, int 
         if (to) *to = (v & 15) >= 13 ? 0x0F : (v & 0x3F) == 0x20 ? 0x30 : v & 0x3F;
     }
 }
-/* the cells: each has the one of the three rows that loses the least. white: as wmachine.pc has it, all but the dark blue */
-static void w4_show7(int k, int s, const uint8_t row[3][3], int white)
+/* Its colours, with the sprites: the NMI sends both. white: as wmachine.pc has it, all but the dark blue */
+static int w4_rows7(int s, uint8_t bg[3])                /* the page's three free colour rows */
+{
+    int n = 0;
+    for (int r = 3; r >= 0 && n < 3; --r) if (!mm6x9_row_own(s, W4_PAGE, r)) bg[n++] = (uint8_t)r;
+    return n == 3;
+}
+static uint8_t w4_white7(int c, int white) { return white && c != 0x11 && c != 0x37 ? 0x30 : (uint8_t)c; }
+static void w4_colours7(int s, const uint8_t row[3][3], int white)
+{
+    uint8_t bg[3] = {0}, c[3];
+    if (!w4_rows7(s, bg)) return;
+    mm6x9_lend_rows(W4_PAGE, 1u << bg[0] | 1u << bg[1] | 1u << bg[2]);
+    for (int r = 0; r < 3; ++r) { for (int i = 0; i < 3; ++i) c[i] = w4_white7(row[r][i], white); put_colours(0x0361 + 4 * bg[r], c); }
+}
+/* the cells, right after the NMI: each has the one of the three rows that loses the least. (In the middle of the frame, as it was, the screen had the machine of
+ * a frame ago above line 62 and this one's below: it was torn there whenever it moved, F9 report 085128) */
+static void w4_show7(int k, int s, const uint8_t row[3][3])
 {
     static uint8_t tiles[13 * 16][4], rows[13 * 16];
     uint8_t fit[3][64], bg[3] = {0};
-    int far_[3][64], n = 0;
+    int far_[3][64];
     uint64_t lent[4] = {0};
-    if (!bt_begin(s, W4_PAGE * 256)) return;
-    for (int r = 3; r >= 0 && n < 3; --r) if (!mm6x9_row_own(s, W4_PAGE, r)) bg[n++] = (uint8_t)r;
-    if (n < 3) return;
-    mm6x9_lend_rows(W4_PAGE, 1u << bg[0] | 1u << bg[1] | 1u << bg[2]);
+    if (!bt_begin(s, W4_PAGE * 256) || !w4_rows7(s, bg)) return;
+    const int white = R(0x0362 + 4 * bg[1]) == 0x30;     /* (it has just been sent) */
     for (int r = 0; r < 3; ++r) {
-        uint8_t c[3];
-        for (int i = 0; i < 3; ++i) c[i] = white && row[r][i] != 0x11 && row[r][i] != 0x37 ? 0x30 : row[r][i];
-        put_colours(0x0361 + 4 * bg[r], c);
         for (int q = 0; q < 64; ++q) {
-            const unsigned a = mm6_select_nes_rgb(q);
+            const unsigned a = mm6_select_nes_rgb(w4_white7(q, white));   /* (white already: by its own colour a dark red was nearer to black, and stood there as a black block) */
             far_[r][q] = 1 << 30;
             for (int i = 0; i < 4; ++i) {
-                const unsigned b = i ? mm6_select_nes_rgb(row[r][i - 1]) : 0;
+                const unsigned b = i ? mm6_select_nes_rgb(w4_white7(row[r][i - 1], white)) : 0;
                 const int d0 = (int)(a >> 16 & 255) - (int)(b >> 16 & 255), d1 = (int)(a >> 8 & 255) - (int)(b >> 8 & 255), d2 = (int)(a & 255) - (int)(b & 255);
                 const int d = (d0 * d0 * 5 + d1 * d1 * 8 + d2 * d2 * 7) / 100;
                 if (d < far_[r][q]) { far_[r][q] = d; fit[r][q] = (uint8_t)i; }
@@ -163,28 +166,34 @@ static void w4_clear7(int k, int s)                      /* the room as it is wi
 }
 enum { WMS_INIT, WMS_COME, WMS_IN, WMS_OPEN, WMS_FILL, WMS_HOP, WMS_STOMP, WMS_WALK, WMS_LOSE, WMP_HAT = 0x80, WMP_TOUCH, WMP_BACK, W4P_BOOM };
 /* $4BE60C: the far leg, the body, the near leg, Wily's window; all of it as if it looked to the right, then turned round */
-/* (The background shows a frame before the sprites made with it: so what it draws is the pose of a frame ago, WMV_, where the capsule has its own bytes) */
+/* (WMV_, where the capsule has its own bytes: the pose its hat is made for, which has its turn before the machine moves; and whether it is white) */
 enum { WMV_ = W4_STEP, WMV_N = 9 };
-static int wm_put7(int *white)
+static void wm_pose7(void)
 {
-    uint8_t *m = ram7(), v[WMV_N];
     static const uint8_t from[WMV_N] = {W4_X, W4_X + 1, W4_Y, W4_Y + 1, W4_FAR, W4_NEAR, W4_SUM, W4_LEFT, W4_FACE};
-    memcpy(v, m + WMV_, WMV_N);
-    for (int i = 0; i < WMV_N; ++i) m[WMV_ + i] = m[from[i]];
+    for (int i = 0; i < WMV_N; ++i) ram7()[WMV_ + i] = ram7()[from[i]];
+    ram7()[WMV_ + WMV_N] = R(0x0640) && R(0x0640) % 5 < 3 && ram7()[W4_OPEN];
+}
+static int wm_put7(void)
+{
+    const uint8_t *m = ram7(), *v = m + WMV_;
     if (R(O_PHASE + 8) == WMS_LOSE && w4_get7(W4_T) >= 540) return 0;
-    const int left = v[7], x = (int16_t)(v[0] | v[1] << 8) >> 6, y = (int16_t)(v[2] | v[3] << 8) >> 6, sq = (int8_t)v[6] * 2 / 7 + 36, hurt = R(0x0640) % 5;
+    /* (the ground shakes under it: hat and face, which are sprites, do not, nor does he) */
+    const int left = v[7], x = (int16_t)(v[0] | v[1] << 8) >> 6, y = ((int16_t)(v[2] | v[3] << 8) >> 6) + R(SHAKE_Y), sq = (int8_t)v[6] * 2 / 7 + 36;
     const int a = left ? 128 - v[4] : v[4], b = left ? 128 - v[5] : v[5];
 #define PUT7(sheet, dx, dy, sx, w, h) w4_put7(sheet, left ? x + 96 - (dx) - (w) : x + (dx), y + (dy), sx, 0, w, h, left)
-    int jx = 66 + w4_cos7(a) / 32, jy = 52 + w4_sin7(a) / 32;
+    /* Both feet down, its legs are 98 px apart. Each 1 px further in, and they are made of the same tiles: with two kinds of them it needed up to 48 more than
+     * there are, and dots came and went all over it as it moved (F9 report 085128) */
+    const int in = v[4] + v[5] == 21 + 107 && (v[4] == 21 || v[5] == 21);
+    int jx = 66 + w4_cos7(a) / 32 - in, jy = 52 + w4_sin7(a) / 32;
     PUT7("wfoot", jx - 14, jy - sq, 0, 64, 144);
     PUT7("wjoint", jx - left, jy, 32, 32, 64);
     PUT7("wmachine", 0, 0, 0, 96, 144);
-    jx = -14 + w4_cos7(b) / 32; jy = 52 + w4_sin7(b) / 32;
+    jx = -14 + w4_cos7(b) / 32 + in; jy = 52 + w4_sin7(b) / 32;
     PUT7("wfoot", jx - 20, jy - sq, 0, 64, 144);
     PUT7("wjoint", jx, jy, 0, 32, 64);
     PUT7("wface", 42, 64, v[8] * 32, 32, 32);
 #undef PUT7
-    *white = R(0x0640) && hurt < 3 && m[W4_OPEN];
     return 1;
 }
 static void w4_burst7(int x, int y) { uint8_t *m = ram7(); m[W4_RING] = 1; m[W4_RINGX] = (uint8_t)x; m[W4_RINGY] = (uint8_t)y; SFX7(thiun, 0x27); }
@@ -298,7 +307,7 @@ static void ai_w4_mach7(Obj *o)
 {
     uint8_t *m = ram7();
     if (o->phase >= WMP_HAT) { w4_part7(o); return; }
-
+    if (m[W4_WHO] == W4_MACHINE) wm_pose7();
     o->cls = 0; o->hidden = 1; en_hold(o, m[W4_FACE]);   /* (its hit stays for the end of this) */
     if (b4w_moved_now(o)) return;
     if (o->phase == WMS_INIT || o->phase > WMS_WALK || !m[W4_OPEN]) W(O_INBOX + o->slot, 0);
@@ -397,9 +406,9 @@ static void ai_w4_mach7(Obj *o)
         break;
     }
     if (o->phase == WMS_INIT || o->phase > WMS_WALK) return;
-    const int left = m[W4_LEFT], x = w4_int7(W4_X), y = w4_int7(W4_Y) + 83;
+    const int left = m[WMV_ + 7], x = w4_int7(WMV_), y = w4_int7(WMV_ + 2) + 83;   /* (the window, where all the rest is seen) */
     o->right = !left; o->x = (W4_PAGE * 256 + x + (left ? 43 : 53)) * 256; o->y = (y < 8 ? 8 : y) * 256; o->hidden = y < 8;
-    en_hold(o, m[W4_FACE]);
+    en_hold(o, m[WMV_ + 8]);
     if (!m[W4_OPEN]) return;
     if (y >= 8) box(o, 1, 4, 21, 38); else W(O_INBOX + o->slot, 0);
     if (cs_hits7(o, C7_MACHINE, 60) != 2) return;

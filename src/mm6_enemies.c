@@ -58,6 +58,7 @@
 #include "mm6_enemies.h"
 #include "mm6_coop.h"
 #include "mm6_wide.h"
+#include "mm6_world.h"
 #include "mm6_enemies_data.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_proto.h"
@@ -591,6 +592,7 @@ static const uint8_t k_children2[][2] = {
     {0x38, 0x3A}, {0x3A, 0x3B}, {0x3A, 0x3C}, {0x3E, 0x3D}, {0x3D, 0x3F}, {0x40, 0x44}, {0x40, 0x45},
     {0x41, 0x44}, {0x41, 0x45}, {0x47, 0x48}, {0x47, 0x49}, {0x34, 0x35}, {0x4B, 0x4D}, {0x4C, 0x4D},
     {0x4E, 0x35}, {0x4E, 0x4F}, {0x4F, 0x35}, {0x50, 0x51},
+    {0x8A, 0x34}, {0x8A, 0x35},   /* Wily 3's Guts-Dozer: its room loads their tiles (the shells were not seen, F9 1f66cb) */
     {0x8B, 0x6D}, {0x6D, 0x6E}, {0x8D, 0x6F}, {0x72, 0x74}, {0x73, 0x74},   /* [A] Wily 4 / 6 (mm6_boss2w.h) */
     {0x8C, 0x6B}, {0x8C, 0x6C}, {0x8C, 0xB0}, {0x8C, 0xB1}, {0x8C, 0xB2}};   /* [M] Wily 5's Wily Machine */
 /* the types in set[] plus their children (closure) */
@@ -1426,6 +1428,12 @@ static void kind_sides(const Mm2Kind *kd, int *l, int *r)
     if (kd->game == 1 && kd->type == 0x00) mm6_wide_margins(l, r);
     else en_sides(l, r);
 }
+/* ... and for one object: a child (a shot, a piece) flies on to the picture's edge, also where the room is narrower */
+static void obj_sides(const Obj *o, int *l, int *r)
+{
+    if (R(O_INDEX + o->slot) == 0xFF) mm6_wide_flight(l, r);
+    else kind_sides(o->kd, l, r);
+}
 static const Mm2Anim *anim_of(const Obj *o, int id);
 static void store(Obj *o)
 {
@@ -1490,7 +1498,7 @@ static void store(Obj *o)
      * e.g. MM3's Pickelman Bull) drew wrapped onto the other side, where shots can't reach it.
      * An anchor off the camera's 256 px is hidden instead (its part still on the screen is lost). */
     int sx = px(o->x) - CAM_X, l, r, off;
-    kind_sides(o->kd, &l, &r); off = sx < -l || sx > 255 + r;           /* [WIDE] the wide picture draws by world x: no wrapping there */
+    obj_sides(o, &l, &r); off = sx < -l || sx > 255 + r;           /* [WIDE] the wide picture draws by world x: no wrapping there */
     W(O_FLAGS + s, (R(O_FLAGS + s) & keep) | (o->right ? 0x40 : 0) | (o->up ? 0x80 : 0) | (o->hidden || o->flash || empty || off ? 1 : 0));
 }
 
@@ -1897,9 +1905,10 @@ int en_room_scroll(void)
     }
     return 0;
 }
-void en_push_player(int stage, int dx)
+void en_push_player(int stage, int dx) { if (!mm6_controls_hurt()) en_take_player(stage, dx); }
+void en_take_player(int stage, int dx)
 {
-    if (!dx || mm6_controls_hurt()) return;
+    if (!dx) return;
     int x, y; en_player_pos(&x, &y);
     int dir = dx > 0 ? 1 : -1;
     for (int step = dx; step * dir > 0; step -= dir * 0x100) {
@@ -1930,7 +1939,7 @@ static int side_kind(const Mm2Kind *kd)
     static const uint8_t k1[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1C, 0x21, 0x22, 0x23, 0x31},
         k2[] = {0x00, 0x0A, 0x0C, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x16, 0x17, 0x1D, 0x29, 0x2D, 0x30, 0x31, 0x34, 0x36, 0x3E, 0x46, 0x4B, 0x4C, 0x4E, 0x4F, 0x50, 0x57, 0x72, 0x73},
         k3[] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0F, 0x12, 0x13, 0x18, 0x1A, 0x1B, 0x1D, 0x1F, 0x20, 0x21, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x31, 0x36, 0x37, 0x38, 0x3B, 0x56, 0x5C, 0x60, 0x61, 0x62, 0x64, 0x65},
-        k4[] = {0x10, 0x12, 0x16, 0x18, 0x1A, 0x1C, 0x1F, 0x2F, 0x33, 0x35, 0x37, 0x3D, 0x3E, 0x42, 0x46, 0x48, 0x4E, 0x50, 0x56, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x64, 0x65, 0x69, 0x6D, 0x70, 0x8E, 0x91, 0x9A, 0x9C, 0xA1, 0xA7, 0xB0, 0xB6, 0xB7, 0xC9},
+        k4[] = {0x10, 0x12, 0x16, 0x18, 0x1A, 0x1C, 0x1F, 0x2F, 0x33, 0x35, 0x37, 0x3D, 0x3E, 0x42, 0x46, 0x48, 0x4E, 0x50, 0x56, 0x5B, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x64, 0x65, 0x69, 0x6D, 0x70, 0x8E, 0x91, 0x9A, 0x9C, 0xA1, 0xA7, 0xB0, 0xB6, 0xB7, 0xC9},
         k5[] = {0x10, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1B, 0x1D, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x2A, 0x2B, 0x2E, 0x31, 0x33, 0x36, 0x3A, 0x3B, 0x3D, 0x3E, 0x50, 0x53, 0x54, 0x56, 0x59, 0x5D, 0x5F, 0x60, 0x63, 0x64, 0x66, 0x67, 0x68, 0x9C, 0xB6, 0xBD};
     static const struct { const uint8_t *k; unsigned n; } k_side[6] = {{0}, {k1, sizeof k1}, {k2, sizeof k2}, {k3, sizeof k3}, {k4, sizeof k4}, {k5, sizeof k5}};
     if (kd->game == 9) return mm6_en9x_side(kd->type);
@@ -1951,7 +1960,7 @@ int mm6_enemies_side(int type, int page)
 int mm6_enemies_alone(int type)
 {
     const int stage = stage_now(), local = type >= 0 && type < 256 ? s_local_of_type[type] : -1;
-    return stage >= 0 && local >= 0 && local < s_st[stage].nkinds && kind_of(stage, local)->game == 9 && mm6_en9x_alone(kind_of(stage, local)->type);
+    return stage >= 0 && local >= 0 && local < s_st[stage].nkinds && (kind_of(stage, local)->game == 9 ? mm6_en9x_alone(kind_of(stage, local)->type) : kind_of(stage, local)->game == 4 && kind_of(stage, local)->type == 0x5B);
 }
 
 /* [MM9] The kinds the Black Hole Bomb drags in: every enemy of the Robot Masters' stages, in the castles too, but not what cannot
@@ -2028,7 +2037,7 @@ int en_offscreen(const Obj *o)
     /* [H3] MM3 Wily 3's pushers ($8B-$8D, world coordinates) wrap inside their screen: kept */
     if (o->kd->game == 3 && o->kd->type >= 0x8B && o->kd->type <= 0x8D && (px(o->x) >> 8) == R(0x57)) return 0;
     int y = px(o->y), sx = px(o->x) - CAM_X, l = 0, r = 0;
-    if (R(O_INDEX + o->slot) == 0xFF || side_kind(o->kd)) kind_sides(o->kd, &l, &r);   /* [WIDE] (children: shots and pieces) */
+    if (R(O_INDEX + o->slot) == 0xFF || side_kind(o->kd)) obj_sides(o, &l, &r);   /* [WIDE] (children: shots and pieces) */
     /* MM1 (motion_tick): gone when its x screen is not the camera's (the vertical exits are
      * en1_motion's); the Guts lifts ($2C) stay for the whole room (mm6_gimmick1.c) */
     /* [H1] and Wily 3's pushers ($2F / $30, mm6_set1.c: MM1 never culls them; they keep to the camera) */
@@ -2043,6 +2052,9 @@ int en_offscreen(const Obj *o)
         m = (o->kd->sflags & 0x08) ? 48 : 0;
     }
     if (o->kd->game == 9 && mm6_en9x_owned(o->kd->type, o->slot)) return 0;
+    Mm6WorldActor a;
+    if (o->kd->game == 9 && mm6_en9x_placed(o->kd->type) && R(O_INDEX + o->slot) < 128 && mm6_world_actor(R(O_INDEX + o->slot), &a) &&
+        a.x >= CAM_X - l - 24 && a.x <= CAM_X + 255 + r + 24 && sx >= -l - 256 && sx <= 255 + r + 256) return y < 0 || y >= 0xF8;
     if (o->kd->game == 9) { int g = mm6_en9x_margin(o->kd->type); if (g >= 0) m = g; }
     const int over = (o->kd->game == 7 || mm6x_is_mm10(o->stage)) && mm6_tall_on() ? 48 : 0;   /* [MM7], [MM10] a room higher than the picture (mm6_tall.h) */
     return y < -over || y >= 0xF8 + over || sx < 4 - (m > l ? m : l) || sx > 255 + (m > r ? m : r);
@@ -2067,7 +2079,7 @@ static void stands_still(int s)
         return;
     }
     int l, r; const int sx = px(o.x) - CAM_X;
-    kind_sides(o.kd, &l, &r);
+    obj_sides(&o, &l, &r);
     if (sx < -l || sx > 255 + r) W(O_FLAGS + s, R(O_FLAGS + s) | 1);
 }
 
@@ -2260,7 +2272,7 @@ int en_count(int stage, unsigned mm2)
 int en_spawn(int stage, unsigned mm2, int x, int y, int right)
 {
     int local = local_of_mm2(stage, mm2);
-    if (local < 0) return -1;
+    if (local < 0) { if (s_trace) fprintf(stderr, "[enemies] stage %d has no kind $%X to spawn\n", stage, mm2); return -1; }
     for (int s = LAST_SLOT; s >= FIRST_SLOT; --s) {
         if (R(O_TYPE + s)) continue;
         W(O_TYPE + s, k_types[local]); W(O_CONT_LO + s, 0); W(O_CONT_HI + s, 0x80); W(O_BANK + s, 0x39);
@@ -2271,6 +2283,16 @@ int en_spawn(int stage, unsigned mm2, int x, int y, int right)
         return s;
     }
     return -1;
+}
+/* an enemy's small blast at a place where there is none (Dust Man's blocks) */
+void en_blast(int stage, int x, int y)
+{
+    const int s = s_built && stage >= 0 && s_st[stage].nkinds ? en_spawn(stage, kind_of(stage, 0)->type, x, y, 0) : -1;
+    if (s < 0) return;
+    Obj o;
+    load(&o, s, stage, 0);
+    o.fate = 5;
+    store(&o);
 }
 int en2_div16(int n, int d)
 {
@@ -3032,7 +3054,10 @@ static int run_slot(int s)
         else if (sunk > 2) { o.fate = o.kd->game == 1 ? 7 : 1; mm6_stats_kill(s); }
     }
     if (!o.fate && en_offscreen(&o)) o.fate = 2;
-    if (o.fate == 2 && !(o.kd->game == 1 && o.kd->type == 0x14)) mm6_wide_left(id);   /* (MM1's Crazy Razy: its entry turns into legs and body, it did not leave) */
+    /* (not: MM1's Crazy Razy, its entry turns into legs and body; an enemy whose own code took it away dead, after a blast of its own, or that
+     * fell out of the picture: each came back in the middle of a wide one, F9 reports 071915, 074304) */
+    const int dead = o.kd->buster && o.kd->hp < 0x7F && (o.hp < 0 || (o.kd->game >= 4 && !o.hp) || px(o.y) >= 0xF8);
+    if (o.fate == 2 && !dead && !(o.kd->game == 1 && o.kd->type == 0x14) && !(o.kd->game == 9 && mm6_en9x_used(o.kd->type, o.phase))) mm6_wide_left(id);
     if ((s_keep_hp[stage] >> local & 1) && id < 128 && o.fate)   /* MM2: a secondary entity leaving keeps its hp */
         s_list_hp[id] = o.fate == 2 && o.hp >= 0 ? (uint8_t)(o.hp + 1) : 0;
     if (s_trace && (fresh || o.fate))
@@ -3439,8 +3464,8 @@ static int dark_behind(int s, int cls, int y)
     const int a = R(O_HITBOX + s), b = R(O_HITBOX + 8);
     return a < 0x69 && b < 0x69 && abs(px(en_get_x(s)) - px(en_get_x(8))) < s_hbw[a] + s_hbw[b] && abs(px(en_get_y(s)) - px(en_get_y(8))) < s_hbh[a] + s_hbh[b];
 }
-/* 38:8FE9, a shot (slot $8F) touches the object Y, A = that one's class: a plain or charged buster shot on an enemy of MM2 that the
- * buster does nothing to, but other weapons do, meets a shield there, as in MM2 ($2D and back it flies; issue 79). */
+/* 38:8FE9, a shot (slot $8F) touches the object Y, A = that one's class: a plain or charged buster shot on an enemy of MM2 or MM4 that the
+ * buster does nothing to, but other weapons do, meets a shield there, as in those games (back it flies; issue 79). */
 static int on_meets(uint16_t addr)
 {
     (void)addr;
@@ -3449,8 +3474,9 @@ static int on_meets(uint16_t addr)
     const int s = R(0x8F), v = s >= 1 && s <= 7 ? R(O_CLASS + s) : 0;
     if (dark_behind(s, r.a, r.y)) { r.a = (uint8_t)(0xD0 | (r.a & 0x0F)); cyc_mod_set_regs(&r); return 0; }
     if ((v >> 4) != 1 || v == 0x14 || (r.a >> 4) != 1 || r.y < FIRST_SLOT || r.y > LAST_SLOT) return 0;
-    const Mm2Kind *kd = mm2_kind_at(r.y);
-    if (!kd || kd->type != 0x46) return 0;                    /* the Springer; what no weapon hurts has class 6 */
+    const int stage = s_built ? stage_now() : -1, local = stage >= 0 && R(O_BANK + r.y) == 0x39 ? s_local_of_type[R(O_TYPE + r.y)] : -1;
+    const Mm2Kind *kd = local >= 0 && local < s_st[stage].nkinds ? kind_of(stage, local) : NULL;
+    if (!kd || !((kd->game == 2 && kd->type == 0x46) || (kd->game == 4 && kd->type == 0xB7))) return 0;   /* the Springer, MM4's skater (3A:$8162); what no weapon hurts has class 6 */
     r.a = (uint8_t)(0x60 | (r.a & 0x0F));
     cyc_mod_set_regs(&r);
     if (s_trace) fprintf(stderr, "[enemies] shot $%02X bounces off $%02X\n", v, kd->type);
@@ -3657,6 +3683,13 @@ int mm6_enemies_kind9(int slot)                         /* the kind type running
     const int stage = s_built ? stage_now() : -1;
     if (stage < 0 || slot < FIRST_SLOT || slot > LAST_SLOT || !R(O_TYPE + slot)) return -1;
     for (int i = 0; i < s_st[stage].nkinds; ++i) if (k_types[i] == R(O_TYPE + slot)) return kind_of(stage, i)->game == 9 ? kind_of(stage, i)->type : -1;
+    return -1;
+}
+int mm6_enemies_game(int slot)                          /* the game of the kind in the slot (9: MM9's, MM10's and MM7's), -1: none of ours */
+{
+    const int stage = s_built ? stage_now() : -1;
+    if (stage < 0 || slot < FIRST_SLOT || slot > LAST_SLOT || !R(O_TYPE + slot)) return -1;
+    for (int i = 0; i < s_st[stage].nkinds; ++i) if (k_types[i] == R(O_TYPE + slot)) return kind_of(stage, i)->game;
     return -1;
 }
 int en_slot_kind(int slot)

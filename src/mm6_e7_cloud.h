@@ -516,8 +516,11 @@ static void ai_cl_floor7(Obj *o)
     }
     /* its first frame is after the door has shut (MM6 draws the colours beside the door again then); a few more until it is to be seen */
     if (o->phase < 9 && ++o->phase == 9) mm6_crossover_unswitch_group(o->stage, CL_SW_FLOOR7);
+    /* MM6's door lets him walk in later than the demake's (longest when he jumped into it), and he is led: it waits until he is off it (an F9 report) */
+    int led = 0;
+    if (o->timer >= 88 && !master_alive(T_CL_CLOUD7)) MM6_EACH_PLAYER if (pl_alive() && R(O_XPAGE) == px(o->x) >> 8 && R(O_X) < 0x3C) led = 1;
     const int t = o->timer;
-    if (t < 89) { ++o->timer; o->x = ((px(o->x) & ~255) + o->aux + t % 6 / 3) * 256; }
+    if (t < 89) { o->timer = (uint8_t)(led ? 83 : t + 1); o->x = ((px(o->x) & ~255) + o->aux + t % 6 / 3) * 256; }
     else { o->y += o->vy; if (o->vy < 7 * 256) o->vy += 64; }
     en_carry(o, ride, x0, y0);
 }

@@ -30,6 +30,8 @@
 #include "mm6_enemies_ai.h"
 #include "mm6_layer4.h"
 #include "mm6_crossover4.h"
+#include "mm6_coop.h"
+#include "mm6_wpose.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -523,8 +525,8 @@ static int dive_probe(int x, int y)
  *       the leftward headings (9-15) at 4 px/f ($FD17 speed set 8); cooldown 60.
  *       Big: type $54 at offset $3C (+8, -32) rising 4 px/f; off the top it
  *       becomes four columns at x $14 / $3C / $64 / $8C, inert 10 frames, then
- *       falling 1 px/f; cooldown 255. During that cooldown it does not drift
- *       while the player is on the left half.
+ *       falling 1 px/f; cooldown 255. During that cooldown it does not drift,
+ *       and its suction pulls a player on the left half to the right.
  * The body is BG (MM4 screen 7 / $11, shown in BG palettes 2-3 from the fight on)
  * moved by MM4's game mode 2 split (line y - $2D); here the room's screen on the
  * split layer (whale_layer, mm6_layer4.h), so it drifts as MM4's (0.125 px/f, 16 px
@@ -601,7 +603,7 @@ static void whale_die(Obj *o)
         if (s == o->slot) continue;
         int mine = R(O_TYPE + s) == t;
         /* the $01 placer and the $80 parts (MM4's arena wipe $90 clears every slot) */
-        int block = abs(px(en_get_x(s)) - px(o->x)) < 24 && abs(px(en_get_y(s)) - px(o->y)) < 24;
+        int block = abs(px(en_get_x(s)) - px(o->x)) < 24 && abs(px(en_get_y(s)) - px(o->y)) < 40;   /* (the block stands at y 120, he drifts from 95 to 127) */
         if (mine || block) { W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); }
     }
     o->fate = 3;
@@ -654,10 +656,14 @@ static void whale(Obj *o)
         whale_pal(k_whale_pal);
         en_anim(o, 0x80, t, 1);
         t = (t + 1) & 0xFF;
-        int x, y; player(&x, &y);
-        /* $AB28: drift 0.125 px/f (not during a big attack's cooldown while the player is on
-         * the left half), the parts ride along, the split follows (y - $2D) */
-        if (!(o->phase & W_BIG) || (x & 0xFF) >= 0x80) o->y += o->phase & W_DOWN ? 0x20 : -0x20;
+        /* $AB28: drift 0.125 px/f; not during a big attack's cooldown: then he draws in the water, and a player on
+         * the left half goes 0.5 px/f right (fixed $F32F, for type $52 at any distance; not while his Wire is out),
+         * toward the spikes. The parts ride along, the split follows (y - $2D) */
+        if (!(o->phase & W_BIG)) o->y += o->phase & W_DOWN ? 0x20 : -0x20;
+        else MM6_EACH_PLAYER {
+            int x, y; player(&x, &y);
+            if (x >> 8 == px(o->x) >> 8 && (x & 0xFF) < 0x80 && !mm6_wpn4_wire_out()) en_push_player(o->stage, 0x80);
+        }
         whale_parts(o);
         whale_layer(o);
         if (!--o->timer) { o->timer = 0x80; o->phase ^= W_DOWN; }

@@ -264,7 +264,8 @@ The interiors (colour 3) and the portraits stay black and as they are. `select_f
 | Part | Where | What it gives the look |
 |---|---|---|
 | Portraits | `mm6_select.c` `fit_mm9`, `k_mm9_boss`, `compose9`, `s_fit_mm9` | set 3 motions 1-8 (tiles `16(n+1)..`), palettes by `80280790`, fitted into BG1-3 at MM6's cell tiles (`k_cell_tile`, ids $80-$FF) plus overlay sprites ($A0-$CD) |
-| True colours | `mm6_select_paint` (called by `mm6_view.c`) | repaints each portrait in MM9's RGB where exactly its fitted tiles are on screen, at MM6's fade level |
+| True colours, in MM9's look | `mm6_sellook9_paint` (`mm6_sellook9.c`, called by `mm6_select_paint`) | since 2027-01-02, as MM10's page: the eight portraits, the centre's face and the W, every dot in the file's own colour, painted over the fitted tiles; they fade with the page; black dots stay the console's |
+| True colours, looks off | `mm6_select_paint` (called by `mm6_view.c`) | repaints each portrait in MM9's RGB where exactly its fitted tiles are on screen, at MM6's fade level |
 | Sprite-set reading | `mm6_enemies9x.c` `mm6_en9x_part`; `mm6_shop.c` `frame_sprites` / `motion_frame` (`mm6_shop_frame_sprites`, `mm6_shop_motion_frame`) | the cursor dots, the faces, the W, the shop icon, the banners |
 | Picture → NES tiles | `mm6_intro9.c` `cut()` (exported `mm6_intro9_cut`), `map_dot` | dot picture → ≤256 deduplicated tiles + nametable + attributes; the same container format (maps `tile<<6`, 4bpp, palette after the tiles: `s_tiles + be16(s_tiles-16)*8`) |
 | MM9 letters | `mm6_scene9.c` `mm6_s9_glyph` (`font_pal.bin`), as used by `mm6_wget9.c` | remix text (castle caption, the version menu) in MM9's own font |

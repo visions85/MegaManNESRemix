@@ -17,6 +17,12 @@ void mm6_proto_end(void);
 int mm6_proto_dispatch(void);
 int mm6_proto_enabled(void);
 int mm6_proto_beam_color(int proto,int index,int value);
+/* his charged shots, MM9's: made with the frame, shown with its picture; hides: MM6's own in this slot is not drawn (shown: in the picture) */
+void mm6_proto_shots_build(void);
+void mm6_proto_shots_latch(void);
+int mm6_proto_shots(void);
+void mm6_proto_shots_draw(uint32_t *out,int width,int origin);
+int mm6_proto_shot_hides(int slot,int shown);
 int mm6_proto_item_colors(uint8_t c[4]);        /* an item's row in the colours of who plays; 0: it is right as it is */
 int mm6_proto_beaming(void);                   /* the player's picture is the teleport's: MM6's own, for everybody; 2: it has landed */
 int mm6_proto_selected(void);

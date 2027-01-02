@@ -88,8 +88,7 @@ int mm6_sellook_input(uint8_t *press);          /* each select frame first: 1 = 
 int mm6_sellook_icon_spot(int *x, int *y);      /* where the centre cell is on the look (0: no look up) */
 int mm6_sellook_level(void);                    /* the fade level 0-4 the look shows (for the painted centre) */
 /* the centre painted over the look (its sprites and palettes are used up): px[y * 32 + x] = an NES colour, 0xFF none; 0: nothing to paint.
- * MM1's page: who plays, standing (mm6_select.c). MM9's: Proto Man's and the helmetless Mega Man's own faces (MM10's: mm6_sellook10_paint) */
-int mm6_sellook9_face(uint8_t px[32 * 32]);
+ * MM1's page: who plays, standing (mm6_select.c). MM9's and MM10's: mm6_sellook9_paint, mm6_sellook10_paint */
 uint8_t mm6_sellook_black(void);                /* the look's all-backdrop tile */
 uint8_t mm6_sellook_font(char c);               /* the look's letter (0: none / no look) */
 int mm6_sellook_mute(uint8_t id);               /* mm6_music.c: MM6's select sounds, not heard under a look */

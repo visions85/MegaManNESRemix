@@ -680,6 +680,16 @@ int mm6_en9x_turning(int *slot, int *y)
     }
     return -1;
 }
+/* Going round he can only jump: MM9 has a state of its own for it (12, $800AF4D0; the way out $800AC9D0), in which he neither walks nor shoots (the
+ * weapons run in the states 0-3, $800ABBE8). F9 report 075921. A charge waits until he is off it. */
+static void roll_pad(int s)
+{
+    if (!mm6_coop_enabled()) {
+        W(0x40, (R(0x40) & 0xB0) | (R(0x9E) ? 0x40 : 0)); W(0x42, R(0x42) & 0xB0); W(0x99, 0);
+        return;
+    }
+    MM6_EACH_PLAYER if (mm6_coop_rides(mm6_coop_seat(), s)) mm6_coop_filter(0xB0, R(0x9E) ? 0x40 : 0, 0);
+}
 static void ai_roll(Obj *o)
 {
     if (o->phase == RO_TURN) { ai_turner(o); return; }
@@ -700,6 +710,7 @@ static void ai_roll(Obj *o)
     uint16_t a = ride && pl_alive() ? (uint16_t)(o->vx + 0x400) : 0;
     o->vx = (int16_t)a;
     if (!a) return;
+    roll_pad(o->slot);
     if (a >= 0x4000 && a < 0xC000 && (R(0x42) & 0x80)) {     /* he lets go */
         W(0x9A, 0); W(0x42, R(0x42) & 0x7F);
         W(O_Y, px(o->y) + 21); W(O_YSUB, 0); W(O_VY, 0); W(O_VYSUB, 0);
@@ -1080,7 +1091,7 @@ int mm6_en9x_side(unsigned type)
     case T_CONC: case T_MAGMA: case T_HORNET: case T_GALAXY: case T_TORNADO: case T_JEWEL: case T_SPLASH: case T_PLUG: case T_FAKE: case T_BLADE10:
     case T_ELE: case T_ELE_B: case T_DRAGON: case T_STONE: case T_SHARK: case T_TWIN: case T_GATE: case T_WILY: case T_PUSHER: case T_WARP:
     case T_BUWN0: case T_BUWN1: case T_BUWN2: case T_BUWN3: case T_LAVA: case T_FLOW: case T_BEAM:
-    case T_FORT10: case T_WFALL10: case T_STORM10L: case T_STORM10R: case T_STAND10: case T_STAND10L: case T_BOONE10: case T_BULB10: case T_GOAL10:
+    case T_FORT10: case T_WFALL10: case T_STORM10L: case T_STORM10R: case T_BOONE10: case T_BULB10: case T_GOAL10:
     case T_CAR10: case T_FIRE10: case T_FIRE10P: case T_ARC10: case T_CRAB10: case T_BLOCK10: case T_MACHINE10: case T_CAPSULE10: case T_ENKER10: case T_PUNK10:
     case T_BBLOCK7: case T_FX7: case T_CRAB7: case T_PUCRUSH10: case T_LIFT10: case T_LAMP10: case T_COUNT10: case T_COUNTS10: case T_SENSOR10: case T_PRESS10: return 0;
     }
@@ -1095,6 +1106,11 @@ int mm6_en9x_owned(unsigned type, int slot)
     if (type >= T_FIRST7) return far7((int)type) == 255 || owned7((int)type, R(O_PHASE + slot));
     return type == T_SEESAW10 && R(O_PHASE + slot) >= 0x80;   /* [MM10] */
 }
+/* MM9 and MM10 take an object away only when its place in the list is 24 px outside the picture too ($80095010). Needed by what flies out of
+ * it at once: the shield attackers that go to the right (F9 report 062647: gone in the frame they came, and back at 256 px) */
+/* it goes because another one took it (the parts on the floor): back only when its place has been out of the picture, in a wide one too (F9 report 062657) */
+int mm6_en9x_used(unsigned type, int phase) { return type == T_PARTS10 && phase == 9; }
+int mm6_en9x_placed(unsigned type) { return type == T_SHIELD10 || type == T_SHIELD10W; }
 /* how far outside the picture (px) a kind is kept */
 int mm6_en9x_no_hurt(unsigned type) { return type == T_JET; }
 int mm6_en9x_lands(unsigned type) { return type == T_UP || type == T_DOWN; }

@@ -38,7 +38,7 @@ half his strength gone the first is a loaded one, 4). He falls, talks, beams off
 28 bars, 4 by touch. Only the head can be hurt, and only while it is out; 60 frames safe after a hit, white by turns.
 | | there | here |
 |---|---|---|
-| fires ($4B8917) | four, 6 frames apart, the first re-aims every 20 frames, 1.25 px a frame, 2 each; 1 in 4 once more | the same |
+| fires ($4B8917) | four, 6 frames apart, the first re-aims every 20 frames, 1.25 px a frame, 2 each; 1 in 4 once more. They set him on fire ($4B9B20) | the same |
 | rush ($4B8A79) | shuts, rises 16 px, v/6 to the left wall, back at 2.4; 2 in 5 again, four at most | the same |
 | shell ($4B8D2F) | leaves its shell, three small ones come out of it, one of three kinds | the same |
 | small ones | 3 hits, 3 by touch; 1 walks and hops, S spins about and bounces ten times, E digs and comes up under him | the same |

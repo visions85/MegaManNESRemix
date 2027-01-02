@@ -71,6 +71,7 @@ says so of the screws. Only the meeting, nothing new. Once he was met he is gone
    the speed). At 95 he jumps 88 px high, 6 frames after the top he throws it at Mega Man, 4 px a frame, never behind himself (then straight down). On the floor it
    rests 20 frames, rolls on at 4 px, up the wall, and at the ceiling its four fires fall (TTurboFlame $4A8918), each at most 85/36 px a frame towards Mega Man, and burn
    on the floor for 100 frames: 20 px high, 30 from frame 10 to 70, 20 to 90, then 10. 2 bars each; nothing destroys them.
+   The wheel sets him on fire ($4A81C7, element 1; `fire_on7`, mm6_b7_freeze.h), as the red balls of the Wily Capsule do.
 2. **The engine** ($4A7882). He pulls Mega Man to him 2 px a frame (not while he blinks), at least 60, at most 180 frames, 1 chance in 120 a frame between; 90 frames more without it.
 3. **The car** ($4A7DC8). Nothing hurts it. It starts after 10 to 30 or 60 to 80 frames (1 in 20 a frame), 6 px a frame to the other wall, brakes there and turns round. Then state 1 after
    the first run 15 times in 100, after the second 50 in 85, after the third 15 in 35, after the fourth always; else it drives again. Whom it hits at full

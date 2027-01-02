@@ -36,6 +36,8 @@ both: MM10 adds the bird's number to its colour row (object byte $2F: $800DDDB8,
 - Goalkeeper: no dizzy state; when one of both fists hits, the other does not leave with it.
 - Bulb: no second spark behind each charge; the rocks are in the jellyfish's skin colour in the console's picture (grey in the finished one: `mm9/MM9_STAGES.md` "Extra colours"); the belts' and the defeat's details are simpler.
 - Bulb: its jellyfish pass through the floor.
+- Bulb, the light ($800D4028, $800D4600, $800D3910): Normal's 90 frames from the last charge that comes in, 10 more for one that comes when it is at 30; a belt sends at most two
+  charges while it is lit. Its four blocks come without a sound, MM10's state 1 ($800BE57C).
 
 ## Test
 `--mm2-stage strike|sheep|solar --mm2-checkpoint 2410:PAGE` with the page above. `MM6_ENEMY_TRACE=1` prints every hit; `POKE 056C+slot 11` is a plain

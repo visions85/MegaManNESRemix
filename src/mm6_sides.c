@@ -279,6 +279,8 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
         }
         return;
     }
+    const int get6 = ppu && mm6_wget_game() == 6;             /* MM6's weapon-get screen: its big Mega Man is background and glides by its scroll. Nothing comes after him: the
+                                                               * nametable has him a second time, without the face, which is a sprite (F9 report 074810) */
     for (int y = 0; y < H; ++y) {
         uint32_t *o = out + y * width;
         for (int x = -origin; x < width - origin; ++x) {
@@ -292,7 +294,8 @@ void mm6_sides_paint(uint32_t *out, int width, int origin, const uint32_t *bg, i
             } else if (beside7 >= 0) o[origin + x] = cyc_render_color(beside7);
             else if (look7 && (cyc_render_line_mask(y) & 8)) {
                 o[origin + x] = dot(y, cell_at(((x >> 4) + (y >> 4) & 1) * 16 + (x & 15), y & 15), x & 7, y & 7);
-            } else if (s_black[y] >> (x > 0) & 1) o[origin + x] = 0xFF000000u;
+            } else if (get6 && from_nt[y]) o[origin + x] = s_line[y][x < 0 ? 0 : 255];
+            else if (s_black[y] >> (x > 0) & 1) o[origin + x] = 0xFF000000u;
             else o[origin + x] = from_nt[y] ? nt_dot(y, x) : beside(s_line[how[y] ? y : s_from[y][x > 0]], x, how[y], s_period[y]);
             if (opaque) opaque[y * width + origin + x] = o[origin + x] != cyc_render_color(0);
         }

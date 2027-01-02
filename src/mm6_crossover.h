@@ -537,6 +537,7 @@ int mm6x5_switch_kind(int s, int page, int x16, int y16);   /* [D5b] MM5 switch 
 /* [E3] The cell of the group (0 = any) at world px (x, y) of stage k, switched or
  * not, or -1; *on (may be NULL) = 1 while it is switched. */
 int mm6_crossover_cell_at(int k, int x, int y, int group, int *on);
+void mm6_crossover_group_pal(int k, int group, int page, int pal);   /* the group's switched cells on a page in BG colours pal, where the camera's nametable has them */
 int mm6_crossover_cell_on(int k, int page, int x16, int y16, int *on);
 /* MM2 Crash Bomber walls ($57 16x32, $2D 16x64; Flash Man's stage): their
  * cells are solid terrain until broken. crash_blast: break every standing wall

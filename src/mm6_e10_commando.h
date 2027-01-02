@@ -409,6 +409,17 @@ static int make_storm10(int s, int t, uint16_t ids[MAXID], int *nid)
     }
     return 1;
 }
+/* Its sounds ($800E0488; $800205B8 stops one, $800206A4 asks if it plays): $B7 from the front's 96th px before the picture on, which goes round;
+ * $BF in its place when another effect has cut it and no charge is heard ($30, $32, $34, $39, $3B); $B8 once the tail is 40 px from the far
+ * edge. All three stop with the storm, and when the room is left. */
+enum { SAND_AHEAD = 36 };
+static void storm_quiet10(void) { mm6_music10_sfx_stop(SE10_STORM); mm6_music10_sfx_stop(SE10_STORM_LOOP); mm6_music10_sfx_stop(SE10_STORM_END); }
+static void storm_sound10(void)
+{
+    static const uint8_t held[] = {SE10_STORM, SE10_STORM_LOOP, 0x30, 0x32, 0x34, 0x39, 0x3B};
+    for (unsigned i = 0; i < sizeof held; ++i) if (mm6_music10_sfx_on(held[i])) return;
+    (void)mm6_music10_sfx(SE10_STORM_LOOP);
+}
 static void ai_storm10(Obj *o)
 {
     const int dir = o->kd->type == T_STORM10R ? 1 : -1;
@@ -433,23 +444,27 @@ static void ai_storm10(Obj *o)
         o->vx = px(o->x); o->phase = SAND_BLOW; o->timer = o->aux = 0;
         SND10(SE10_STORM);
     }
-    if (R(0x58) || abs(CAM_X + 128 - px(o->x)) > 400) { o->fate = 2; mm6_music10_sfx_stop(SE10_STORM); mm6_music10_sfx_stop(SE10_STORM_LOOP); return; }
+    if (R(0x58) || abs(CAM_X + 128 - px(o->x)) > 400) { o->fate = 2; storm_quiet10(); return; }
     o->x = (x > o->vx ? x : o->vx) * 256; o->y = 120 * 256;
-    if (px(o->x) > CAM_X + 256 + 40) { o->fate = 2; mm6_music10_sfx_stop(SE10_STORM); mm6_music10_sfx_stop(SE10_STORM_LOOP); return; }
+    if (px(o->x) > CAM_X + 256 + 40) { o->fate = 2; storm_quiet10(); return; }
     int t = o->timer | o->aux << 8;
     if (o->phase == SAND_REST) {
-        if (++t >= SAND_PAUSE) { t = 0; o->phase = SAND_BLOW; SND10(SE10_STORM); }
+        if (++t == SAND_PAUSE - SAND_AHEAD) SND10(SE10_STORM);
+        else if (t > SAND_PAUSE - SAND_AHEAD) storm_sound10();
+        if (t >= SAND_PAUSE) { t = 0; o->phase = SAND_BLOW; }
     } else {
         sram()[CM_GUSTS] = 1;
         const int front = t * 8 / 3, tail = (t - SAND_BLOWS) * 8 / 3, me = dir > 0 ? x - CAM_X : CAM_X + 256 - x;
         if (front >= me && tail < me) sram()[CM_STORM] = (uint8_t)(dir > 0 ? 2 : 1);
         if (front >= 128 && tail < 128) sram()[CM_TINT] = 1;
-        if (t == 40) (void)mm6_music10_sfx(SE10_STORM_LOOP);
+        enum { OUT = SAND_BLOWS + (256 - 40) * 3 / 8 };     /* the tail is 40 px from the far edge */
+        if (t < OUT) storm_sound10();
+        else if (t == OUT) { storm_quiet10(); SND10(SE10_STORM_END); }
         if (t < SAND_BLOWS && !(t % 40)) {
             static const uint8_t at[4] = {72, 168, 120, 188};
             child(o, dir > 0 ? CAM_X + 12 : CAM_X + 244, at[t / 40 & 3], dir > 0, SAND_GUST);
         }
-        if (++t >= SAND_BLOWS + SAND_CROSS) { t = 0; o->phase = SAND_REST; mm6_music10_sfx_stop(SE10_STORM_LOOP); SND10(SE10_STORM_END); }
+        if (++t >= SAND_BLOWS + SAND_CROSS) { t = 0; o->phase = SAND_REST; storm_quiet10(); }
     }
     o->timer = t & 255; o->aux = t >> 8;
 }
@@ -546,6 +561,10 @@ static void tick_commando(int k)
         if (is) put_colours(0x037D, m + CM_ROW1);        /* (else a room change has loaded others) */
         m[CM_ROW] = 0;
     }
+    /* its sound goes on by itself: a room change takes the storm away before its AI can stop it (F9 report 093636) */
+    int storm = 0;
+    for (int i = FIRST_SLOT; i <= LAST_SLOT; ++i) storm |= (en_slot_kind(i) == T_STORM10L || en_slot_kind(i) == T_STORM10R) && R(O_PHASE + i) < SAND_GUST;
+    if (!storm) storm_quiet10();
     m[CM_STORM] = 0; m[CM_TINT] = 0; m[CM_GUSTS] = 0;
 }
 #endif

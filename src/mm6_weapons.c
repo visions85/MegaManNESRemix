@@ -1034,6 +1034,7 @@ NES_MOD_CONSTRUCTOR(keep_stepped) { MM6_KEEP("weapons.stepped", s_stepped); }
 static void stand_still(void)
 {
     uint8_t *step = &s_stepped[mm6_coop_seat() & 1];
+    if (R(O_TYPE) == 4 && R(0x03E5) < 0x80 && mm6_wpn4_wire_holds()) { *step = 0; return; }
     /* a block in his hands (Super Arm): no ladder, and Down and A is a jump (issue 117) */
     if (R(O_TYPE) == 4 && R(0x94) != 4 && R(0x94) != 5 && mm6_wpn1_arm_holds()) W(0x40, R(0x40) & ~0x0C);
     if (R(O_TYPE) != 4 || R(0x94) > 2 || R(0x03E5) >= 0x80) { *step = 0; return; }
@@ -1224,12 +1225,6 @@ int wpn_sheet_tiles(int k, uint8_t *out)
     if (k < 1 || k > WPN_COUNT || !src_of(k)) return 0;
     for (int t = 0; t < k_wpn[k - 1].ntiles; ++t) tile_bytes(k, k_wpn[k - 1].tile[t], 0, out + 16 * t);
     return k_wpn[k - 1].ntiles;
-}
-void wpn_tile_copy(int k, int t, int dst, int on)
-{
-    if (k < 1 || k > WPN_COUNT || !src_of(k) || t < 0x71 || t - 0x71 >= k_wpn[k - 1].ntiles) return;
-    if (on) { poke_tile(k, k_wpn[k - 1].tile[t - 0x71], k_wpn[k - 1].nsets && k_wpn_set[k_wpn[k - 1].set].raw, (uint16_t)(0x1000 + 16 * dst)); return; }
-    for (int b = 0; b < 16; ++b) cyc_mod_chr_poke((uint16_t)(0x1000 + 16 * dst + b), 0);
 }
 
 /* ---- shot tiles $71-$7F (every stage frame, 3F:E41C) ---------------------- */
@@ -1491,7 +1486,7 @@ static uint8_t font(char c)
  * to 16x16, looked odd). The letters are the menu's own font */
 static int plate(int k, uint8_t px[16][16])
 {
-    static const struct { uint8_t k; char t[3]; } k_plate[] = {{17, "RC"}, {18, "RJ"}, {19, "RM"}, {20, "I1"}, {21, "I2"}, {22, "I3"}, {31, "WI"}, {32, "BA"}, {41, "SA"}, {42, "BT"}};
+    static const struct { uint8_t k; char t[3]; } k_plate[] = {{17, "RC"}, {18, "RJ"}, {19, "RM"}, {20, "I1"}, {21, "I2"}, {22, "I3"}, {31, "WI"}, {32, "BA"}, {41, "SA"}, {42, "BT"}, {49, "MB"}};
     const char *t = NULL;
     for (unsigned i = 0; i < sizeof k_plate / sizeof k_plate[0]; ++i) if (k_plate[i].k == k) t = k_plate[i].t;
     if (k == MM6_BASS_TREBLE && mm6_bass_treble()) t = "TB";     /* [BASS] */
@@ -1551,7 +1546,7 @@ static void put_words(int row, int col, const Mm6Letter *t, int n) { mm6_words_w
  * The menu is one strip of 5-row columns, two of them on the screen (MM6's ten cells: column 0 = cells
  * 0-4, column 1 = cells 5-9). Strip order (k_col_order): the Mega Buster alone (no game's: user, 2026-12-21),
  * MM1, MM2, MM3, MM4, MM5, MM6, MM7, MM9, MM10, then Rush + the items (Rush Coil / Jet / Marine, MM4's Wire / Balloon |
- * MM2's Items 1-3, MM5's Super Arrow and Beat). MM6's two columns keep its weapons in MM6's own cells, the
+ * MM1's Magnet Beam, MM2's Items 1-3, MM5's Super Arrow). MM6's two columns keep its weapons in MM6's own cells, the
  * buster's (cell 0) empty, so its BEAT letter plates still sit over cell 9. Entries: 1-76 a crossover weapon,
  * NAT(n) MM6's own menu position n, 0 none. A column with nothing owned is left out (MM6's two go together,
  * kept while either has a weapon or a plate is out; the buster's partner, empty, only when the buster would be
@@ -1577,15 +1572,16 @@ static uint8_t s_mode, s_main, s_strip[COLS_MAX][5], s_colid[COLS_MAX];
 #define NCOLS14 14                              /* (savestates of 88 bytes) */
 #define NCOLS16 16                              /* (savestates of 92 and 99 bytes) */
 #define COL_ITEMS 13
+#define IS_TOOLS(c) ((c) / 2 == COL_ITEMS / 2)
 #define COL_MM6 10
 static const uint8_t k_strip[NCOLS][5] = {
-    {43, 44, 45, 46, 47}, {48, 49, 0, 0, 0},                                /* MM1 */
+    {43, 44, 45, 46, 47}, {48, 0, 0, 0, 0},                                 /* MM1 (its Magnet Beam is with the tools: user, 2027-01-02) */
     {1, 2, 3, 4, 5}, {6, 7, 8, 0, 0},                                       /* MM2 */
     {9, 10, 11, 12, 13}, {14, 15, 16, 0, 0},                                /* MM3 */
     {23, 24, 25, 26, 27}, {28, 29, 30, 0, 0},                               /* MM4 */
-    {33, 34, 35, 36, 37}, {38, 39, 40, 0, 0},                               /* MM5 */
+    {33, 34, 35, 36, 37}, {38, 39, 40, 42, 0},                              /* MM5 */
     {0, NAT(1), NAT(2), NAT(3), NAT(4)}, {NAT(5), NAT(6), NAT(7), NAT(8), NAT(9)},        /* MM6 (its own cells; the buster's empty) */
-    {17, 18, 19, 31, 32}, {20, 21, 22, 41, 42},                             /* Rush + items */
+    {17, 18, 19, 31, 32}, {49, 20, 21, 22, 41},                             /* Rush + items (MM5's Beat is a weapon, as MM6's: the Magnet Beam has his cell) */
     {50, 51, 52, 53, 54}, {55, 56, 57, 0, 0},                                    /* MM9 */
     {58, 59, 60, 61, 62}, {63, 64, 65, 0, 0},                                        /* MM10 */
     {NAT(0), 0, 0, 0, 0}, {0, 0, 0, 0, 0},                                        /* the Mega Buster, its empty partner */
@@ -1619,7 +1615,7 @@ static int mm6_view(void) { return s_colid[s_view] == COL_MM6 && s_colid[s_view 
 static const char *ent_name(int e)
 {
     if (e >= SHOP(0)) return mm6_tr(mm6_items_name(e - SHOP(0)));
-    return mm6_tr(IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name);
+    return mm6_tr(e == NAT(0) && mm6_bass_selected() ? MM6_BASS_BUSTER : IS_NAT(e) ? k_page1_name[e - NAT(0)] : e == MM6_BASS_TREBLE && mm6_bass_treble() ? "TREBLE B" : k_wpn[e - 1].name);
 }
 
 /* the tiles of strip column at's entry e, energy en: its name and the line under it (bar or the shop's text); 0: not his */
@@ -1888,12 +1884,12 @@ static void lay_out(void)
     add_col(COL_ITEMS - 1); add_col(COL_ITEMS);
     if (s_ncols & 1) { memset(s_strip[s_ncols], 0, 5); s_strip[s_ncols][0] = NONE; s_colid[s_ncols++] = 255; }
     s_main = s_ncols;
-    if (s_mode == V_GAME) { for (int o = 0; o < NCOLS - 1; ++o) if (k_col_order[o] / 2 != COL_ITEMS / 2) add_col(k_col_order[o]); }
+    if (s_mode == V_GAME) { for (int o = 0; o < NCOLS - 1; ++o) if (!IS_TOOLS(k_col_order[o])) add_col(k_col_order[o]); }
     else {
         uint8_t e[WPN_COUNT + 10];
         int n = 0;
         for (int i = 0; i < 10; ++i) if (ent_owned(NAT(i))) e[n++] = (uint8_t)NAT(i);
-        for (int c = 0; c < NCOLS; ++c) if (c / 2 != COL_ITEMS / 2) for (int r = 0; r < 5; ++r) if (k_strip[c][r] && k_strip[c][r] < NONE && ent_owned(k_strip[c][r])) e[n++] = k_strip[c][r];
+        for (int c = 0; c < NCOLS; ++c) if (!IS_TOOLS(c)) for (int r = 0; r < 5; ++r) if (k_strip[c][r] && k_strip[c][r] < NONE && ent_owned(k_strip[c][r])) e[n++] = k_strip[c][r];
         for (int i = 1; i < n; ++i)                          /* by name */
             for (int j = i; j && strcmp(ent_name(e[j - 1]), ent_name(e[j])) > 0; --j) { const uint8_t t = e[j]; e[j] = e[j - 1]; e[j - 1] = t; }
         if (s_mode == V_AZ) add_list(e, n);
@@ -2507,7 +2503,7 @@ int mm6_weapons_cycle(int value, int step)
 int mm6_weapons_entry_buster(void) { return NAT(0); }
 int mm6_weapons_entry_tool(int e)
 {
-    for (int c = COL_ITEMS - 1; e && c <= COL_ITEMS; ++c) for (int r = 0; r < 5; ++r) if (k_strip[c][r] == e) return 1;
+    for (int c = 0; e && c < NCOLS; ++c) for (int r = 0; IS_TOOLS(c) && r < 5; ++r) if (k_strip[c][r] == e) return 1;
     return 0;
 }
 int mm6_weapons_entries(int tools, uint8_t *out, int cap)
@@ -2516,7 +2512,7 @@ int mm6_weapons_entries(int tools, uint8_t *out, int cap)
     for (int o = 0; o < NCOLS; ++o)
         for (int r = 0; r < 5; ++r) {
             const int c = k_col_order[o], e = k_strip[c][r];
-            if (e && e != NAT(0) && (c / 2 == COL_ITEMS / 2) == !!tools && n < cap) out[n++] = (uint8_t)e;
+            if (e && e != NAT(0) && IS_TOOLS(c) == !!tools && n < cap) out[n++] = (uint8_t)e;
         }
     return n;
 }

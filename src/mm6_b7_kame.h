@@ -9,8 +9,8 @@ enum { KM_STEP = W2_COMMON_END, KM_TICK, KM_V, KM_G, KM_N, KM_LAST, KM_HUT, KM_D
  * with their 1/256; the jets burn */
 _Static_assert(KM_END <= OWN7, "the turtle: memory");
 enum { KMS_WAIT, KMS_COME, KMS_OPEN, KMS_BAR, KMS_FIRE, KMS_RUSH, KMS_SPLIT, KMS_BEATEN, KMS_GONE };
-enum { KMP_BODY = 1, KMP_JET, KMP_FIRE, KMP_THIUN };
-enum { KM_X0 = 113, KM_Y0 = 113, KM_FIRST = 9, KM_JET1 = 4, KM_JET2 = 7, KM_THIUN = 10 };
+enum { KMP_BODY = 1, KMP_JET, KMP_FIRE, KMP_THIUN };     /* (and FIRE7: a player on fire, mm6_b7_freeze.h) */
+enum { KM_X0 = 113, KM_Y0 = 113, KM_FIRST = 9, KM_JET1 = 4, KM_JET2 = 7, KM_THIUN = 10, KM_BURNS = 13 };
 static int km_x7(void) { return W2(KM_X) - (W2(KM_X) >= 192 ? 256 : 0); }                                                /* (-64 to 191) */
 static int km_y7(void) { return W2(KM_Y) - 128; }
 static void km_go7(int dx, int dy)                       /* 1/256 px */
@@ -174,6 +174,7 @@ static void ai_w2_kpart7(Obj *o)
 {
     const uint8_t *m = ram7();
     const int st = km_phase7(), at = W2_KAMEP * 256;
+    if (o->phase == FIRE7) { fire_player7(o, KM_BURNS, st >= KMS_FIRE && st < KMS_BEATEN); return; }
     o->right = 0; o->hidden = 0;
     if (o->phase == KMP_THIUN) { harmless(o); en_hold(o, KM_THIUN + o->timer / 4); if (++o->timer >= 12) { o->fate = 2; o->hidden = 1; } return; }
     if (st < KMS_COME || st > KMS_SPLIT) { o->fate = 2; o->hidden = 1; harmless(o); return; }
@@ -191,7 +192,7 @@ static void ai_w2_kpart7(Obj *o)
     /* KMP_FIRE: 1.25 px a frame; the first after his height, looked up every 20 frames, the others after the one before them (aux) */
     const int lead = o->aux;
     en_hold(o, R(0xF3) / 6 % 4);
-    shot_box(o, 2, 14, 23);
+    (void)fire_on7(o, 2, 14, 23);
     if (o->timer) { --o->timer; return; }
     o->x -= 320;
     if (!lead) {

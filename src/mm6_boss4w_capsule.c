@@ -415,6 +415,7 @@ static int black(uint8_t c) { c &= 0x3F; return (c & 0x0F) >= 0x0E || c == 0x0D 
 int mm6_boss4w_bar_row(void)                  /* also read by mm6_hud.c (HD HUD boss bar colours) */
 {
     if (mm6_crossover_current() < 0) return 3;
+    if (mm6_enemies_game(8) == 4 && black(R(0x0379)) && !(black(R(0x037A)) && black(R(0x037B)))) return 2;   /* MM4's: always that one (F9 report 071504: Toad Man's was orange and light blue, his is yellow and green) */
     for (int row = 3; row; --row) if (black(R(0x0371 + 4 * row)) && !(black(R(0x0372 + 4 * row)) && black(R(0x0373 + 4 * row)))) return row;
     return 3;
 }

@@ -37,7 +37,7 @@
     {T_W2_SSHOT7, "forte_buster", 32, 32, 0, 6, 16, 16, 1, 4}, {T_W2_SSHOT7, "forte_buster", 32, 32, 10, 1, 16, 16, 1, 4}, {T_W2_SSHOT7, "superforte", 48, 48, 33, 3, 31, 33, 1, 12}, {T_W2_SSHOT7, "thiun", 32, 32, 0, 3, 16, 16, 0, 4},
     /* (of the turtle what is not green, from its head's middle; its jets from its body's; the small ones, then what E7_MADE cuts off them) */
     {T_W2_KAME7, "kame", 128, 80, 0, 11, 104, 56, 1, 8}, {T_W2_KAME7, "kame", 128, 80, 14, 1, 104, 56, 1, 8},
-    {T_W2_KPART7, "kame_fire", 32, 32, 0, 4, 16, 18, 0, 8}, {T_W2_KPART7, "kame_jet1", 64, 64, 0, 3, 23, -23, 0, 2}, {T_W2_KPART7, "kame_jet2", 64, 32, 0, 3, 85, -7, 1, 2}, {T_W2_KPART7, "thiun", 32, 32, 0, 3, 16, 16, 0, 4},
+    {T_W2_KPART7, "kame_fire", 32, 32, 0, 4, 16, 18, 0, 8}, {T_W2_KPART7, "kame_jet1", 64, 64, 0, 3, 23, -23, 0, 2}, {T_W2_KPART7, "kame_jet2", 64, 32, 0, 3, 85, -7, 1, 2}, {T_W2_KPART7, "thiun", 32, 32, 0, 3, 16, 16, 0, 4}, {T_W2_KPART7, "rockman_fire", 32, 32, 0, 3, 16, 19, 1, 10},
     {T_W2_KMINI7, "kame_mini", 32, 32, 0, 4, 16, 24, 1, 4}, {T_W2_KMINI7, "kame_mini", 32, 32, 5, 5, 16, 24, 1, 4},
     {T_W2_KMINI7, "kame_mini", 32, 32, 0, 3, 16, 24, 1, 4}, {T_W2_KMINI7, "kame_mini", 32, 32, 0, 3, 16, 24, 1, 4}, {T_W2_KMINI7, "kame_mini", 32, 32, 0, 3, 16, 24, 1, 4},
     {T_W2_KMINI7, "kame_mini", 32, 32, 0, 3, 16, 24, 1, 4}, {T_W2_KMINI7, "kame_mini", 32, 32, 0, 3, 16, 24, 1, 4}, {T_W2_KMINI7, "kame_mini", 32, 32, 0, 3, 16, 24, 1, 4},
@@ -568,7 +568,8 @@ static void w2_touch7(int k)                             /* one player's frame, 
     own[0] = (uint8_t)push;
 }
 
-/* The belts take the frogs along while they sit ($463904: 0.4 px a frame; nothing else in the demake: its other things there only walk or fly) */
+/* The belts take the frogs along while they sit ($463904: 0.4 px a frame; nothing else in the demake: its other things there only walk or fly) .
+ * There one goes on till it hangs in the air beside the belt; here it stays on its end */
 static void w2_frogs7(void)
 {
     const Rm7Map *m = mm6_rm7_map(9);
@@ -586,7 +587,7 @@ static void w2_frogs7(void)
         if (!way) continue;
         x += way * 102;
         for (int dy = -20; dy <= -4; dy += 16) { const int t = en_tile(mm6_crossover_current(), px(x) + (way > 0 ? 12 : -13), y + dy - 0); if (en_solid(t)) way = 0; }
-        if (!way) continue;
+        if (!way || !en_solid(en_tile(mm6_crossover_current(), px(x), y))) continue;
         W(O_XPAGE + i, x >> 16); W(O_X + i, x >> 8); W(O_XSUB + i, x);
     }
 }

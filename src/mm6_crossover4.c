@@ -503,7 +503,7 @@ static void put_row(int row, const uint8_t *c3, int with0, uint8_t c0)
  * record: a frame can end between the ask and mm6x4_frame. */
 static uint8_t s_dim_req, s_dim_last;
 static uint8_t dim_col(uint8_t c, int a) { int v = (c & 0x3F) - a; return v < 0 ? 0x0F : (uint8_t)v; }
-void mm6x4_bg_dim(int k, int amount) { (void)k; s_dim_req = (uint8_t)amount; }
+void mm6x4_bg_dim(int k, int amount) { (void)k; s_dim_req = (uint8_t)(amount | 1); }   /* (bit 0: asked. The tick rests while a door opens and a room scrolls in: the lights stay as they are, as in MM4; F9 report 074544) */
 void mm6x4_bg_row(int k, int row, const uint8_t c[3])
 {
     if (s_rt.valid && s_rt.stage == mm6x_mm4_stage(k) && row >= 0 && row < 4) put_row(row, c, 0, 0);
@@ -534,7 +534,7 @@ static int pal_shown(void)                /* $0360 = ours, possibly dimmed by $1
 }
 static void apply_dim(void)
 {
-    int a = s_dim_req, ch = 0;
+    int a = s_dim_req & 1 ? s_dim_req & 0xF0 : s_dim_last, ch = 0;
     s_dim_req = 0;
     if (!a && !s_dim_last) return;
     s_dim_last = (uint8_t)a;
@@ -618,14 +618,33 @@ static void commands(int s, int cam_old, int cam_new)
  * cells read solid (fixed $D60E; air before), starts pal-anim program $8E (the
  * blocks' colours fading in) on row 2, and once it ends draws them in palette 1.
  * Here the cells are switch group 4 (mm6_crossover.c: air, then solid in palette
- * 1 at once: the fade is on row 2, in which those of the next screens wait).
- * Called by the $5B's AI (mm6_enemies4_drill.c). */
+ * 1). They keep row 2 while the program runs (F9 report 070127), then it is black
+ * again: those of the next screens wait in it. The page that fades, + 1, is in the
+ * stage RAM. Called by the $5B's AI (mm6_enemies4_drill.c). */
+enum { DR_FADE = 0, DR_PROG = 0x8E };                      /* (the stage RAM's byte; MM4's program) */
+static void drill_fade(int k)
+{
+    uint8_t *m = en_stage_ram();
+    if (!m[DR_FADE]) return;
+    if (s_rt.prog[2] == DR_PROG) { mm6_crossover_group_pal(k, 4, m[DR_FADE] - 1, 2); return; }
+    mm6_crossover_group_pal(k, 4, m[DR_FADE] - 1, 1);
+    put_row(2, (const uint8_t[3]){0x0F, 0x0F, 0x0F}, 0, 0);
+    m[DR_FADE] = 0;
+}
+int mm6x4_fading(int k) { return k >= 0 && mm6x_mm4_stage(k) == 2 && s_rt.valid && s_rt.prog[2] == DR_PROG ? en_stage_ram()[DR_FADE] - 1 : -1; }
 void mm6x4_drill_blocks(int k, int page)
 {
     const int s = mm6x_mm4_stage(k);
-    if (s == 2 && s_have[s]) mm6_crossover_switch_page(k, 4, page);
+    if (s != 2 || !s_have[s]) return;
+    s_rt.prog[2] = 0; drill_fade(k);                       /* (another's, still on its way) */
+    if (!mm6_crossover_switch_page(k, 4, page) || !s_rt.valid) return;
+    put_row(2, (const uint8_t[3]){0x0F, 0x0F, 0x0F}, 0, 0);
+    mm6x4_bg_prog(k, 2, DR_PROG);
+    en_stage_ram()[DR_FADE] = (uint8_t)(page + 1);
+    drill_fade(k);
 }
-/* Dust Man's breakable blocks: a player shot (slots 1-3, types $09-$0F) breaks the cell it touches */
+/* Dust Man's breakable blocks: a player shot (slots 1-3, types $09-$0F) breaks the cell it touches. MM4 (3A:884B) shows a blast in the
+ * cell's middle and makes no sound; the charged shot ($0B) flies on (F9 report 101529) */
 static void dust_blocks(int k)
 {
     for (int sl = 1; sl <= 3; ++sl) {
@@ -635,7 +654,8 @@ static void dust_blocks(int k)
         int c = y < 0 ? -1 : mm6_crossover_switch_at(k, x, y, 2);
         if (c < 0) continue;
         mm6_crossover_switch(k, c);
-        W(0x03A0 + sl, 0); W(0x03FC + sl, 0xFF);
+        en_blast(k, (x & ~15) + 8, R(0x04CB + sl) + (y & ~15) + 8 - y);
+        if (t != 0x0B) { W(0x03A0 + sl, 0); W(0x03FC + sl, 0xFF); }
     }
 }
 
@@ -688,7 +708,7 @@ void mm6x4_frame(int k)
     }
     if (fresh) {
         memset(&s_rt, 0, sizeof s_rt);
-        s_rt.stage = (uint8_t)s; s_rt.valid = 1; s_rt.sect = 0xFF;
+        s_rt.stage = (uint8_t)s; s_rt.valid = 1; s_rt.sect = 0xFF; s_dim_last = 0;
         /* the checkpoint's palette set (fixed $C8A7 + 4 cp + 3), else set 0; then the
          * sets of the sections entered from there up to this page (L_CEE1), so a
          * restart past a section change shows that section's colours, and the colour
@@ -722,6 +742,7 @@ void mm6x4_frame(int k)
     int cam = L->screen[page] * 256 + R(0x56), old = s_rt.cam_lo | s_rt.cam_hi << 8;
     if (cam != old && !scroll) { commands(s, old, cam); s_rt.cam_lo = (uint8_t)cam; s_rt.cam_hi = (uint8_t)(cam >> 8); }
     for (int r = 3; r >= 0; --r) if (s_rt.prog[r] & 0x80) pal_anim(r);
+    if (s == 2) drill_fade(k);
     apply_dim();
     room_chr(s, sect);
     /* checkpoints: MM6 restarts at $0684 (0 = the stage start) */
@@ -731,6 +752,81 @@ void mm6x4_frame(int k)
             if (now < cp + 1) { W(0x0684, L->cp_start[cp]); W(0x0685, 0); W(0x0686, 0); }
         }
     if (s == 5) dust_blocks(k);
+}
+
+/* [WIDE] The colours of each place of a stage, as if he had walked there from its start: its sections' sets, then the list's colour
+ * commands up to it. Derived from the ROM once per stage; nothing of the game in play is kept here. */
+typedef struct { uint8_t prog[4], c[16]; } Zone4;
+static Zone4 s_zone[M4_BANK_PAGES][16];
+static int s_zone_of = -1;
+static void zone_set(Zone4 *z, int s, int set)
+{
+    for (int i = 0; i < 16; ++i) z->c[i] = *m4(SB(s), 0xB590u + 20u * (unsigned)set + (unsigned)i) & 0x3F;
+    for (int r = 0; r < 4; ++r) z->prog[r] = *m4(SB(s), 0xB5A0u + 20u * (unsigned)set + (unsigned)r);
+}
+static void zone_commands(Zone4 *z, int s, int screen, int to)
+{
+    for (int i = 0; i < 128; ++i) {
+        const uint8_t sc = *m4(SB(s), 0xB100 + i), code = *m4(SB(s), 0xB280 + i);
+        if (sc == 0xFF) break;
+        if (code < 0xC0 || sc != screen || *m4(SB(s), 0xB180 + i) > to) continue;
+        const uint8_t row = *m4(0x38, 0x84ED + (code & 0x3Fu)) & 3, v = *m4(0x38, 0x851D + (code & 0x3Fu));
+        z->prog[row] = v & 0x80 ? v : 0;
+        for (int c = 1; !(v & 0x80) && c < 4; ++c) z->c[row * 4 + c] = *m4(0x38, 0x854Du + 4u * v + (unsigned)c) & 0x3F;
+    }
+}
+static void zones(int s)
+{
+    const M4Layout *L = &s_lay[s];
+    for (int page = 0; page < M4_BANK_PAGES && page < L->pages; ++page) {
+        Zone4 z;
+        zone_set(&z, s, 0);
+        for (int p = 0, last = L->section[0]; p <= page; ++p) {
+            if (L->screen[p] > L->screen[page]) continue;   /* a side room, as in mm6x4_frame */
+            const int set = *m4(SB(s), 0xB550 + (unsigned)L->section[p]);
+            if (L->section[p] != last && set) zone_set(&z, s, set);
+            last = L->section[p];
+            if (p < page) { zone_commands(&z, s, L->screen[p], 255); continue; }
+            for (int col = 0; col < 16; ++col) { Zone4 *to = &s_zone[page][col]; *to = z; zone_commands(to, s, L->screen[p], col * 16 + 15); }
+        }
+    }
+    s_zone_of = s;
+}
+int mm6x4_colours(int k, uint8_t out[16])
+{
+    const int s = mm6x_mm4_stage(k);
+    if (s < 0 || s >= 8 || !s_have[s] || !s_rt.valid || s_rt.stage != s || cyc_mod_isolated() || R(0x51) != 0 || mm6_crossover_menu()) return -1;
+    memcpy(out, s_rt.pal, 16);
+    return !(s_rt.prog[0] & 0x80) | !(s_rt.prog[1] & 0x80) << 1 | !(s_rt.prog[2] & 0x80) << 2 | !(s_rt.prog[3] & 0x80) << 3;
+}
+int mm6x4_zone(int k, int page, int col, unsigned frame, uint8_t out[16])
+{
+    const int s = mm6x_mm4_stage(k);
+    memcpy(out, s_rt.pal, 16);
+    if (s < 0 || s >= 8 || !s_have[s] || page < 0 || page >= s_lay[s].pages || page >= M4_BANK_PAGES) return 0;
+    if (s_zone_of != s) zones(s);
+    const Zone4 *z = &s_zone[page][col & 15];
+    int rows = 0;
+    for (int r = 0; r < 4; ++r) {
+        uint8_t *o = out + r * 4;
+        if (z->prog[r] & 0x80) {
+            const unsigned at = *m4(0x20, 0xBD2C + (z->prog[r] & 0x7Fu)) | (unsigned)*m4(0x20, 0xBD6C + (z->prog[r] & 0x7Fu)) << 8;
+            if (at < 0xA000) continue;
+            const uint8_t *d = m4(0x20, at);
+            const int same = z->prog[r] == s_rt.prog[r];   /* (it goes with the console's, from its first colours on: until then those before it are up) */
+            const uint8_t id = d[2 + (same ? s_rt.frame[r] : frame / (d[1] + 1u) % (d[0] + 1u))];
+            if (!id) continue;
+            uint8_t to[3];
+            for (int c = 0; c < 3; ++c) to[c] = *m4(0x20, 0xB8C7u + 3u * id + (unsigned)c) & 0x3F;
+            if (same && !memcmp(o + 1, to, 3)) continue;
+            memcpy(o + 1, to, 3);
+        } else {
+            if (!(s_rt.prog[r] & 0x80) && !memcmp(o + 1, z->c + r * 4 + 1, 3)) continue;
+            memcpy(o + 1, z->c + r * 4 + 1, 3);
+        }
+        rows |= 1 << r;
+    }
+    return rows;
 }
 
 /* ---- MM4's weather_split_y ($EF; fixed L_DE0C): an entity sprite whose OAM y
@@ -804,8 +900,20 @@ static int ss_set(const uint8_t *in, int len)
     if (len == (int)sizeof s_rt + 2) { s_dim_req = in[sizeof s_rt]; s_dim_last = in[sizeof s_rt + 1]; }   /* (older states: without) */
     return 1;
 }
+/* 3E:CDC3, the stage loaded: its start, or a life lost (CDB6), for which MM6 keeps the switched cells' bits. MM4 clears them both times
+ * ($0680-$06BF: bank $39 $861C; Drill Man's hidden blocks, $0670 + screens $11-$13, are among them): those blocks are hidden again,
+ * and Dust Man's whole (F9 report 070221) */
+static int on_stage_load(uint16_t addr)
+{
+    (void)addr;
+    const int k = mm6_crossover_current();
+    if (!cyc_mod_isolated() && k >= 16 && k < 24) { for (int i = 0x0340; i < 0x0360; ++i) W(i, 0); if (k == 18) en_stage_ram()[DR_FADE] = 0; }
+    return 0;
+}
 void mm6x4_register(void)
 {
+    if (!nes_mod_register_function_entry_plugin("mm6.x4.stage-load", 0xCDC3, on_stage_load) || !nes_mod_set_function_hook_enabled("mm6.x4.stage-load", 1))
+        fprintf(stderr, "[crossover4] hook mm6.x4.stage-load not registered\n");
     nes_mod_register_savestate_hook("mm6.crossover4", ss_get, ss_set);
     nes_mod_register_savestate_validator("mm6.crossover4", ss_valid);
     static const struct { const char *id; uint16_t addr; } k_split[] = {{"mm6.x4.split", 0xE27A}, {"mm6.x4.split-full", 0xE283}};

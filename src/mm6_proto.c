@@ -1,6 +1,7 @@
 /* Keep MM6's coroutine, native charge, slide and adapter mechanisms intact.
  * [PM] In the Remix Proto Man is always there: PLAYER SELECT chooses him (mm6_psel.c, mm6_char.c,
  * mm6_select.c), so solo play follows mm6_char_proto() and Select no longer swaps during a stage. */
+#include "mm6_enemies9x.h"   /* mm6_en7x_seized */
 #include "mm6_adapt.h"
 #include "mm6_turn.h"
 #include "mm6_wpose.h"
@@ -15,6 +16,9 @@
 #include "mm6_coop.h"
 #include "mm6_char.h"
 #include "mm6_bass.h"
+#include "mm6_keep.h"
+#include "mm6_enemies9x.h"
+#include "mm6_shop.h"
 #include "mm6_proto_sheet.h"
 #include "mm6_net.h"
 #ifdef NESRECOMP_NET
@@ -90,6 +94,49 @@ int mm6_proto_item_colors(uint8_t c[4]) {
         if(light && dark){c[light]=to[0];c[dark]=to[1];return 1;}
     }
     return 0;
+}
+/* His charged shots are Mega Man 9's (reported 2027-01-02): sprite set $100, motion 0 the ball of a half charge, motion 2 the full one,
+ * grey and red twice, then white, 4 frames each. The set has no colours: they are his own (set $5C: 2 grey, 3 red, 6 white, 7 skin). They are the picture's: MM6's shot (types $0A, $0B in slots 1-3) is not drawn
+ * then (mm6x_sprite_rule, sprite_at). Without the MM9 files, and with two players, it stays. */
+enum { SHOTS = 0x100, SHOT_COLORS = 0x5C, SHOT_MID = 10, SHOT_FULL = 11 };
+typedef struct { uint8_t type[3], right[3], frame[3]; int16_t x[3], y[3]; } Shots;
+static struct { uint8_t type[3], t[3]; Shots made, shown; } s_shots;
+NES_MOD_CONSTRUCTOR(keep_proto_shots) { MM6_KEEP("proto.shots", s_shots); }
+static const uint8_t *shot_colors(void) {                       /* a set's palette follows its tiles */
+    uint32_t n;const uint8_t *f=mm6_en9x_part(1,SHOTS,&n)?mm6_en9x_part(1,SHOT_COLORS,&n):NULL;if(!f || n<20)return NULL;
+    const uint32_t at=20+(uint32_t)(f[4]<<8|f[5])*8u;
+    return at+32<=n?f+at:NULL;
+}
+static int own_shot(int slot) {
+    const int type=slot>=1 && slot<=3?R(0x3a0+slot):0;
+    return (type==SHOT_MID || type==SHOT_FULL) && s_mode && !mm6_coop_enabled() && mm6_proto_selected() && !S.reflected[slot-1] && shot_colors()?type:0;
+}
+int mm6_proto_shot_hides(int slot,int shown) {return shown?slot>=1 && slot<=3 && s_shots.shown.type[slot-1]:own_shot(slot);}
+void mm6_proto_shots_build(void) {
+    if(cyc_mod_isolated())return;
+    memset(&s_shots.made,0,sizeof s_shots.made);
+    for(int i=0;i<3;i++){
+        const int slot=i+1,type=own_shot(slot);
+        s_shots.t[i]=type && s_shots.type[i]==type?(uint8_t)((s_shots.t[i]+1)%12):0;s_shots.type[i]=(uint8_t)type;
+        if(!type)continue;
+        s_shots.made.type[i]=(uint8_t)type;s_shots.made.right[i]=!((int8_t)R(0x5c8+slot)<0);
+        s_shots.made.frame[i]=(uint8_t)mm6_shop_motion_frame(SHOTS,type==SHOT_FULL?2:0,s_shots.t[i]);
+        s_shots.made.x[i]=(int16_t)((R(0x46f+slot)<<8|R(0x486+slot))-(R(0x57)<<8|R(0x56)));s_shots.made.y[i]=(int16_t)R(0x4cb+slot);
+    }
+}
+void mm6_proto_shots_latch(void) {s_shots.shown=s_shots.made;}
+int mm6_proto_shots(void) {return s_shots.shown.type[0] || s_shots.shown.type[1] || s_shots.shown.type[2];}
+typedef struct {uint32_t *out;int width,origin,x,right;const uint8_t *colors;} ShotCanvas;
+static void shot_dot(void *ctx,int x,int y,int c) {              /* (the set's pictures look left) */
+    const ShotCanvas *v=ctx;const unsigned w=(unsigned)(v->colors[2*c]<<8|v->colors[2*c+1]);
+    mm6_view_dot(v->out,v->width,v->origin,v->right?2*v->x-1-x:x,y,0xFF000000u|(w>>11)*255/31<<16|(w>>6&31)*255/31<<8|(w>>1&31)*255/31);
+}
+void mm6_proto_shots_draw(uint32_t *out,int width,int origin) {
+    const uint8_t *colors=mm6_proto_shots()?shot_colors():NULL;if(!colors)return;
+    for(int i=0;i<3;i++)if(s_shots.shown.type[i]){
+        ShotCanvas v={out,width,origin,s_shots.shown.x[i],s_shots.shown.right[i],colors};
+        mm6_bass_plot(SHOTS,s_shots.shown.frame[i],v.x,s_shots.shown.y[i],shot_dot,&v);
+    }
 }
 static void beam_colors(void) {
     if(cyc_mod_isolated() || mm6_coop_enabled() || !mm6_bass_guest() || R(0x699))return;
@@ -284,11 +331,11 @@ static void body_of(Mm6ProtoBody *b) {
         b->active=1;b->pose=CYC_PROTO_TELEPORT;b->weapon=b->charge=b->form=0;
         b->native_palette=(uint8_t)!mm6_proto_selected();b->y-=(int16_t)((beam>0?beam-1:32+beam)*16);return;
     }
-    int kind=R(0x94),phase=(R(0x510)/2)&3,firing=R(0x98)!=0 || R(0x9d)!=0;
+    int kind=mm6_wpn4_wire_pose()>=MM6_WIRE_HANG?7:R(0x94),phase=(R(0x510)/2)&3,firing=R(0x98)!=0 || R(0x9d)!=0;
     static const int run[]={0,1,2,1};
     const int open=R(0x98) && mm6_wpose_now()!=MM6_WPOSE_NONE;      /* [WPOSE] his open hand (the fist's punch is Mega Man's alone) */
     if(S.teleport) {b->pose=CYC_PROTO_TELEPORT;b->y-=(S.teleport<=16?S.teleport-1:32-S.teleport)*16;}
-    else if(mm6_controls_hurt() || mm6_wpose_stone())b->pose=CYC_PROTO_HURT;
+    else if(mm6_controls_hurt() || mm6_wpose_stone() || mm6_en7x_seized())b->pose=CYC_PROTO_HURT;
     else if(kind==3)b->pose=CYC_PROTO_SLIDE;
     else if(kind==4 || kind==5) {
         b->pose=open?CYC_PROTO_LADDER_FIRE1:firing?CYC_PROTO_LADDER_FIRE0:kind==5?CYC_PROTO_LADDER_TOP0:CYC_PROTO_LADDER0;

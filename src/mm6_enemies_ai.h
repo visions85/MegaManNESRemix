@@ -354,6 +354,7 @@ int en4_metatile(int stage, int screen, int x16, int y16, uint8_t tiles[4], uint
 void en_put_cell(int x, int y, const uint8_t tiles[4], int pal);
 int en_cell_parts(int x); void en_cell_colours(int x, int y, int pal);   /* a nametable that wraps: what it has of the cell; its colours in MM6's copy */
 void en_push_player(int stage, int dx);
+void en_take_player(int stage, int dx);                 /* the same while a hit throws him back too (MM4's platforms) */
 int en_room_scroll(void);                       /* MM6 is scrolling the next room in: nothing else may move him */
 void en4_placers_on(int stage);
 int en_offscreen(const Obj *o);
@@ -362,6 +363,7 @@ int en_edge_kind_x(const Mm2Kind *kd, int sx);  /* the same for this kind */
 int en_edge_x(int sx);                        /* [WIDE] world x of what comes in at a side of the picture, sx px into the camera's 256 in 4:3 */
 void en_reload_room(void);            /* [MM9] */
 int en_show_burst(Obj *o);             /* [MM9] */
+void en_blast(int stage, int x, int y);        /* an enemy's small blast there, without an enemy */
 int en_trace(void);                    /* MM6_ENEMY_TRACE=1 is set */
 int en_take_hits(Obj *o);                     /* 0 none, 1 hurt, 2 killed */
 /* a child with less hp than its kind: init_obj writes the kind's over the parent's `W(O_HP + s, n)` in the
@@ -371,6 +373,7 @@ int en4_take_hits_as(Obj *o, int type, int buster);   /* the same for an MM4 chi
 int en_boss_hits(Obj *o);                     /* Robot Master body: 0 none, 1 hurt, 2 killed (fate 4) */
 int en_hitbox(int w, int h);                  /* the MM6 hitbox id nearest a w x h px box */
 int en_count(int stage, unsigned mm2);        /* live objects of an MM2 kind */
+int mm6_enemies_game(int slot);             /* the game of the kind in a slot, 9: MM9, MM10, MM7; -1: none */
 int mm6_enemies_kind9(int slot);            /* the same, -1 too for another game than MM9, MM10, MM7 */
 int en_slot_kind(int slot);                  /* [W3a] the kind type running in slot (children too), -1 none */
 int en_mm2_screen(int stage, int page);       /* MM2's screen of an MM6 page (Wily stages start later) */
