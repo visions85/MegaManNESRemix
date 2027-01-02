@@ -15,7 +15,8 @@ head has the format and which of the eight channels a sound takes.
 | jukebox only | `castle`, `labo`, `ending` |
 | game over | MM6's (Rockman 7 FC has none) |
 
-- **Loudness**: songs at 0.33 of full, so that they are as loud as MM6's beside them (measured on `burst` against MM6's stages).
+- **Loudness**: songs and sounds at 0.53 of full. Measured as the ear hears (A-weighted, 20 s of a stage's music, nobody moving): the NES games' stages have 930 to 1350, about 1,000 on average, MM9's about 970, MM10's about 730.
+  At 0.33, as it was until 2027-01-01 (set by the plain level, on `burst` alone), MM7's ten had 515 to 707, and other games' weapons were too loud there (F9 report 4a153b). Now about 950.
 - MM6's own requests in a stage (shot, hit, landing, energy, door) get Rockman 7 FC's sound where it has one: `stage_sound7` in `mm6_music.c`.
   An enemy that bursts makes no sound of its own there.
 - Enemies and weapons ask by name: `SFX7(name, MM6's in its place)`.

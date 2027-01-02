@@ -34,7 +34,7 @@
 #define RING 8192u                                      /* samples, a power of two */
 #define BACKLOG 2400u                                   /* at most this much waits (50 ms) */
 #define CUSHION 240u                                    /* silence (5 ms) ahead of the first: the host's frames are not all one length */
-#define GAIN 0.33f                                      /* (its songs beside the NES's: MM7_SOUND.md) */
+#define GAIN 0.53f                                      /* (its songs beside the other games': MM7_SOUND.md) */
 enum { UNITS = 16, CHANNELS = 8 };
 
 /* ---- the files --------------------------------------------------------------- */
