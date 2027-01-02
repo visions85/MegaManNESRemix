@@ -9,10 +9,11 @@ enum { MM6_WPOSE_FRAMES = 29,                  /* 0-28: a frame of MM9's set $14
        MM6_WPOSE_CARRY = 38,                   /* MM1's, a hand up at the Super Arm's block: stand, step, run (3), air (issue 129) */
        MM6_WPOSE_COUNT = 44 };
 #define MM6_BODY_SWIRL 2                       /* a bit of Mm6ProtoBody.native_palette: the lines are drawn around him (whoever he is) */
-enum { MM6_WPOSE_NONE, MM6_WPOSE_THROW, MM6_WPOSE_FIST };
+enum { MM6_WPOSE_NONE, MM6_WPOSE_THROW, MM6_WPOSE_FIST, MM6_WPOSE_CLAW, MM6_WPOSE_ARMS, MM6_WPOSE_COIL };   /* (the last three: MM7's, mm6_wpose7.c; the coil's: the arms, faster) */
 void mm6_wpose_fired(int k);                   /* the player in RAM fired crossover weapon k, with a pose (mm6_weapons.c) */
 int mm6_wpose_now(void);                       /* what his shooting pose ($98) is of */
-int mm6_wpose_stops(void);                     /* it is one of MM2's throws, in which he stands still on the ground (issue 99) */
+int mm6_wpose_stops(void);                     /* he stands still in it on the ground: 1 MM2's throws (issue 99), 2 MM7's, and he does not turn either */
+int mm6_wpose_frames(void);                    /* how long the pose of the weapon fired last is: $97 */
 /* Mega Man in wet concrete (MM9's Concrete Man; issue 96): his row of colours is MM9's set 15, outline light grey, all else dark */
 enum { MM6_STONE_LINE = 0x10, MM6_STONE = 0x00 };
 int mm6_wpose_stone(void);                     /* he is in it now */

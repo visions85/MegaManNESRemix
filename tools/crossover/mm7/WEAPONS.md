@@ -44,7 +44,8 @@ In the other games' stages: Freeze Cracker freezes MM1's flame pillars (`mm6_gim
 What holds for all of them:
 - The pictures are drawn by the weapon (Danger Wrap's by MM6, as objects): Claw and Wheel before him (`WpnDef.draw`), as they are in front of him there; the others after him
   (`late`, 3F:E27A), or he would lose parts wherever a line has more than eight sprites.
-- He keeps MM6's shooting pose and can walk; there he stands still in a pose of the weapon's own (15, 18, 20 or 24 frames).
+- Slash Claw (20 frames), Wild Coil (18), Junk Shield and Scorch Wheel (24): a pose of the weapon's own, in which he stands still on the ground, as there (`mm6_wpose7.c`, 2027-01-01; MM6's shooting
+  pose until then). The other four shoot (15 frames there, MM6's 16 here).
 - On a ladder he turns before the shot (`on_fire`), else it would go the way he stood.
 - What is taken in one frame by several parts of a weapon is added; bosses keep their safety frames (`$0640`), and a shot waits rather than be lost in them.
 - No state outside NES RAM: `$06F2` pose, `$06F4` charge, `$06F9-$06FF` seven bytes, and the shots' own fields; all are cleared when a weapon is chosen.
