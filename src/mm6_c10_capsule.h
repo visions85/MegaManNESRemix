@@ -166,6 +166,7 @@ static void cap_hit10(Obj *o, uint8_t v)
     uint8_t *m = sram();
     const int own = mm6_weapons_selected() >= 58 && mm6_weapons_selected() <= 68 && v >> 4 == 0xE;   /* MM10's own weapons */
     if (!v || v == 0x20 || v == 0x30 || v == 0x40) return;
+    if ((o->phase & 15) == CAPS_INTRO) return;             /* (his energy still fills: a shot on its way that took all of it would leave the intro waiting for ever) */
     if (o->phase & 0x80) {                               /* the copy: every shot is answered */
         const int s = child(o, px(o->x), px(o->y) + 15, 0, CAPB_PELLET);
         int x, y; en_player_pos(&x, &y);
@@ -179,7 +180,7 @@ static void cap_hit10(Obj *o, uint8_t v)
     if (!dmg) return;
     SOUND(0x35);
     m[CAPM_HIT] = 20;
-    o->hp = (o->hp > 0x7F ? o->hp - 0x100 : o->hp) - dmg;
+    o->hp = (o->hp > 0x7F ? o->hp - 0x100 : o->hp) - mm6_cheats_dmg(dmg);
     MTRACE("capsule hit $%02X by weapon %d: hp %d\n", v, mm6_weapons_selected(), o->hp + 1);
     if (o->hp < 0) o->hp = -1;
 }

@@ -10,6 +10,7 @@
  * (mm6_weak.c: Top, Pharaoh, Charge) drain the same way, 1 HP per 60 frames.
  * Object state: phase 0 new / 1 running, timer = the 15-frame drain
  * counter (MM2's x_vel_sub), aux = the boss counter (boss_spawn_timer). */
+#include "mm6_cheats.h"
 #include "mm6_weapons_ai.h"
 #include "mm6_crossover.h"
 #include "mm6_enemies.h"
@@ -74,7 +75,7 @@ static void shot(Shot *s)
         int st = mm6_enemies_stage_now(), n = mm6_weak_time_drain(st), b = n ? (st == 4 ? (boss_is(4) ? 8 : -1) : boss_slot(st)) : -1;
         if (b >= 0 && ++s->aux >= n) {
             s->aux = 0;
-            int hp = (int8_t)R(B_HP + b) - 1;
+            int hp = (int8_t)R(B_HP + b) - mm6_cheats_dmg(1);
             if (hp >= 0) W(B_HP + b, hp);
             else {                                            /* MM2: HP 0 ends the stop; he dies */
                 W(B_HP + b, 0); W(HIT_TIMER, 0); W(B_INBOX + b, 0x11);   /* a buster hit at 0 HP on his next frame */

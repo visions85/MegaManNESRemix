@@ -1,5 +1,6 @@
 /* MM2 Wily fortress bosses: the kinds built from the MM2 PRG, and what the boss files share
  * (mm6_boss2w.h). */
+#include "mm6_cheats.h"
 #include "mm6_boss2w.h"
 #include "mm6_coop.h"
 #include "mm6_crossover.h"
@@ -348,7 +349,7 @@ int b2w_hits(Obj *o, int boss_id)
      * frame (palette_sprite $30). Weapons of other games may stay in him, so those keep the 18 frames of the Robot Masters. (issue 140) */
     const int k = mm6_weapons_selected(), once = (w == 1 && v != 0x14) || (w == 0xE && k >= 1 && k <= 8);
     SOUND(0x35); W(0x0640, once ? 1 : 18); W(0x063F, 2); o->flash = !once;
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp < 0) { o->hp = -1; return 2; }
     if (once) backdrop(0x30);
     return 1;

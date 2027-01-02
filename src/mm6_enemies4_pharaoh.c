@@ -23,6 +23,7 @@
  * - 38:8312 / 8329 (mm6.mm4.quicksand-room, -room2), the end of a slide: is there room to stand up? Sand
  *   over his head is no ceiling (MM4 3C:83C3 tests its solid bit), else he slid on until he sank (issue 83).
  * Stage RAM: 2 = $F3 of the last sink frame, 3 = 1 once a sink frame happened. */
+#include "mm6_cheats.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_crossover.h"
 #include "mod_function_hooks.h"
@@ -52,7 +53,7 @@ static int hits_as(Obj *o, int type, int buster)
     else if (w == 0xE && (d4 = mm6_weapons_mm4_damage(type, v)) >= 0) dmg = d4 >= 0x80 ? 0 : d4;
     if (!dmg || (w == 1 && !buster)) return 0;
     o->flash = 1; SOUND(0x35);
-    o->hp -= dmg;
+    o->hp -= mm6_cheats_dmg(dmg);
     if (o->hp <= 0) { o->hp = 0; o->fate = 1; return 2; }
     return 1;
 }

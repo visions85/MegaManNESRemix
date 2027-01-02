@@ -11,6 +11,7 @@
  *     frame), decremented by b4w_hits at the top of each later frame.
  *   - victory handler $29 (bank $35 $A8EE) and player state $0B (bank $3C $87A7: fortress stages
  *     teleport out once the $0148 = $FF wait ends and he stands). */
+#include "mm6_cheats.h"
 #include "mm6_boss4w.h"
 #include "mm6_coop.h"
 #include "mm6_boss2w.h"
@@ -96,7 +97,7 @@ int b4w_hits(Obj *o, int type, int tb, int shootable)
     if (!d || !shootable) { SOUND(0x27); return B4W_TINK; }
     SOUND(0x35);
     W(0x0640, 47); W(0x063F, 2);
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp < 0) { o->hp = -1; return B4W_KILLED; }
     return B4W_HURT;
 }
@@ -109,7 +110,7 @@ int b4w_part_hits(Obj *o, int type, int tb, int shootable)
     if (d < 0) return B4W_NONE;
     if (!d || !shootable) { SOUND(0x27); return B4W_TINK; }
     SOUND(0x35); o->flash = 1;
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp <= 0) { o->hp = 0; return B4W_KILLED; }
     return B4W_HURT;
 }

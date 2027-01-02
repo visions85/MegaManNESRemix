@@ -181,7 +181,7 @@ static void ai_jk_junk7(Obj *o)
     if (cls == 0xD || (w >= 0 && !k_jb_hit7[w])) { if (v && cls != 0xD && !R(0x0640)) SFX7(atreflect, 0x27); W(O_INBOX + o->slot, 0); }
     int hit = en_boss_hits(o);
     if (hit && w >= 0) {
-        o->hp = hp - k_jb_hit7[w]; o->fate = 0; hit = 1;
+        o->hp = hp - mm6_cheats_dmg(k_jb_hit7[w]); o->fate = 0; hit = 1;
         if (o->hp < 0) { o->hp = -1; o->fate = 4; hit = 2; }
     }
     if (hit == 2) { W(SHAKE_Y, 0); ram7()[JB_SHAKE7] = 0; return; }

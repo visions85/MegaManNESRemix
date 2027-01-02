@@ -3268,3 +3268,21 @@ MM5's Dark Men 1 to 4 the castle in the evening, the hall with the big columns, 
 - Checked: the 23 rooms from the table the same as the chosen pictures at 16:9 and 32:9 (before MM6's lines; these three were looked at again), every way in, 240 pictures in a row of 16 fights without a flash (`walled/flash.py`), 22 other boss rooms the same as in v0.99.17 (`walled/others.py`), `mm6_world.c` compiles for Windows.
   Not tried: two players, online, 21:9, the whole fight to its end, Windows, macOS and Android running.
 - Tools in `~/play910/sides/walled`: `st.py` and `cst17.py` (states), `make.py` (all 69 versions), `put.py ROOM=LETTER..` (into the table), `chk.py` (table against the chosen pictures), `way.py` and `way6.py` (the ways in; `strip.py` lays them out), `sheet.py` (the cards, `/mnt/nvme/sides/walled/cards`).
+
+## Cheats: one-hit enemies, one-hit bosses, moon jump (2027-01-01, branch `crossover/one-hit`)
+Issue 143 ("Make Enemies one hit kills and/or make bosses one hit kills"); then the user: "also add moon jump to the cheats menu", "a jump that keeps going up as long as you hold. the jump button". Three switches on OPTIONS -> CHEATS,
+off by default, for every slot, off online: `cheat-enemies`, `cheat-bosses`, `cheat-moon-jump` in the settings file; QA: `MM6_CHEATS` 32, 64, 128. The `Cheats:` line of an F9 report has them. All in `src/mm6_cheats.c`.
+- **One hit:** `mm6_cheats_dmg(dmg)` is what a hit takes. 0 stays 0 (shields, weapons it is proof against), else $80: enough for any energy, and what is left is below 0. **Every new place that takes energy from an enemy or a boss has to go through it.**
+  MM6's own code: 13 hooks at the instruction after the subtraction (`on_taken`); the 8 bytes of a hook's key tie it to its bank, so no bank check is needed.
+  - Which switch: a boss's energy bar is up (`$0642`) or not. What fights beside a boss is the boss's. MM3's Break Man has no bar and is counted as a boss by his stage.
+  - One hit takes one energy: a Wily Machine goes form by form, the Cockroach Twins, the Square Machine and MM10's weapon machines part by part. A part whose loss costs the one bar a fixed amount (Picopico-kun, Boobeam Trap, CWU-01P, Kamegoro Maker, MM9's totems) ends the fight.
+  - Gemini Man's double could not die before it split off (15 of 28); with the cheat it can: a killing hit on either takes both.
+  - MM10's Wily Capsule was open to hits while its energy still filled. A hit that took all of it there left the intro waiting for ever. Nothing hurts it before the bar is full now, with or without the cheat.
+- **Moon jump:** `on_move`, 38:86D5 (before gravity), in the air state only, while A is held: at least $2.F4 up a frame. The low byte leaves $..0C after gravity, the mark by which MM6 cuts a jump short when A is let go (38:811F). From y 40 up he slows down and stays in the picture.
+  Not with Treble Boost, on Wave Man's jet ski, while Beat carries him, or in a pit he is already in.
+- The page has eight rows now, so its help has three lines, not four.
+- **Checked** (headless, one short run each): every boss of the rematch room, every castle's and fortress's bosses and Break Man die of one hit per energy bar; the enemies at two places of 62 stages and in MM6's own eight
+  (kinds of MM4 stay at energy 0 until their explosion is over: dead, not survivors). MM4's Wily Capsule needs a weapon that hurts it (Pharaoh Shot), as always. Moon jump in stages of all eight games, as Proto Man and Bass,
+  for player 2 on his own button, upside down in Gravity Man's stage, in MM7's tall rooms (the view goes up with him). The page in English, Spanish and Japanese; the switches are kept after a restart.
+  With all of them off, 16 regression routes give the same pictures as v0.99.18.
+- **Not tried:** a real window, Windows, Mac, Android; the enemies of the castle stages one by one.

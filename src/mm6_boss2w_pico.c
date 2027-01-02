@@ -15,6 +15,7 @@
  * picopico_target 0E) until the time is up or it leaves x $30-$CF / y $30-$BF, rests 62
  * frames, and so on. Each robot destroyed takes 2 from the bar; at 0 the boss flashes 187
  * frames (sound $2B), then MM6's ending. */
+#include "mm6_cheats.h"
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include <stdlib.h>
@@ -143,7 +144,7 @@ static void ai_half(Obj *o)
     if (++c >= 5 * d) c = 3 * d;
     o->aux = (o->aux & 3) | c << 2;
     if (en_take_hits(o) == 2) {
-        int hp = (int8_t)R(O_HP + 8) - 2;
+        int hp = (int8_t)R(O_HP + 8) - mm6_cheats_dmg(2);
         W(O_HP + 8, (uint8_t)(hp < -1 ? -1 : hp));
     }
 }

@@ -55,6 +55,7 @@
  * ent_hp (idle) / var5 (walk, underground) / ent_angle (sink delay); aux =
  * frames since the anim started; walk / leap: vx = speed; dive: vx = the
  * current sub (no x motion), underground: vx = the eruption x. */
+#include "mm6_cheats.h"
 #include "mm6_enemies_ai.h"
 #include "mm6_weapons.h"
 #include <stddef.h>
@@ -127,7 +128,7 @@ static void mine(Obj *o)
     if (dmg && is_shot(in) && (in >> 4) == 0xE && (R(O_CLASS + o->slot) >> 4) == 1) {
         int d = wpn_dmg(MINE_TYPE, in);
         if (d >= 0x80) { o->fate = 2; return; }
-        if (d) { SOUND(0x35); o->hp -= d; if (o->hp <= 0) { o->fate = 5; return; } }
+        if (d) { SOUND(0x35); o->hp -= mm6_cheats_dmg(d); if (o->hp <= 0) { o->fate = 5; return; } }
     }
     o->cls = (uint8_t)((dmg ? 0x10 : 0x60) | 3);        /* shape $C0: 0 damage = deflect */
     o->hitbox = (uint8_t)en_hitbox(16, 16);

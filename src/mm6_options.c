@@ -104,7 +104,10 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CHEAT_AMMO 107
 #define CHEAT_LIVES 108    /* .. INFINITE LIVES (mm6_cheats.c), INFINITE SCREWS (mm6_shop.c) */
 #define CHEAT_SCREWS 109
-#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS))   /* (fallback = MM6_CHEAT_*) */
+#define CHEAT_ENEMIES 117  /* .. ONE-HIT ENEMIES, ONE-HIT BOSSES, MOON JUMP (mm6_cheats.c) */
+#define CHEAT_BOSSES 118
+#define CHEAT_JUMP 119
+#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS) || ((r)->video >= CHEAT_ENEMIES && (r)->video <= CHEAT_JUMP))   /* (fallback = MM6_CHEAT_*) */
 #define LANGUAGE 114       /* GAMEPLAY: what the texts are written in (mm6_lang.c) */
 #define LOCALIZATION 115   /* and whose names and titles */
 #define WGET 116           /* whose screen a new weapon gets (mm6_wget.c) */
@@ -196,6 +199,9 @@ static const Row k_rows[] = {
     {H "INFINITE AMMO", 0, CHEAT_AMMO, NULL, NULL, NULL, 2, MM6_CHEAT_AMMO, {0}, {"OFF", "ON"}},
     {H "INFINITE LIVES", 0, CHEAT_LIVES, NULL, NULL, NULL, 2, MM6_CHEAT_LIVES, {0}, {"OFF", "ON"}},
     {H "INFINITE SCREWS", 0, CHEAT_SCREWS, NULL, NULL, NULL, 2, MM6_CHEAT_SCREWS, {0}, {"OFF", "ON"}},
+    {H "ONE-HIT ENEMIES", 0, CHEAT_ENEMIES, NULL, NULL, NULL, 2, MM6_CHEAT_ENEMIES, {0}, {"OFF", "ON"}},
+    {H "ONE-HIT BOSSES", 0, CHEAT_BOSSES, NULL, NULL, NULL, 2, MM6_CHEAT_BOSSES, {0}, {"OFF", "ON"}},
+    {H "MOON JUMP", 0, CHEAT_JUMP, NULL, NULL, NULL, 2, MM6_CHEAT_JUMP, {0}, {"OFF", "ON"}},
     {D "PAGE", 0, CREDITS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
     SHORT("QUICK SAVE", CYC_SC_QUICK_SAVE), SHORT("QUICK LOAD", CYC_SC_QUICK_LOAD), SHORT("SAVE STATES", CYC_SC_STATE_MENU),
     SHORT("REWIND", CYC_SC_REWIND), SHORT("FAST FWD", CYC_SC_FAST_FORWARD), SHORT("SETTINGS", CYC_SC_MENU),
@@ -220,13 +226,16 @@ static const Row k_rows[] = {
 static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >"};
 static const char *const k_shortcut_help[2][2] = {{"PRESS A TO CHANGE ONE.", "THEN BACKSPACE CLEARS IT."},
                                                   {"A KEY, OR TWO CONTROLLER", "BUTTONS HELD TOGETHER."}};   /* (while it listens) */
-enum { CHEAT_LINES = 4 };
+enum { CHEAT_LINES = 3 };   /* (what fits under eight of them) */
 static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the row the cursor is on */
-    {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."},
-    {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE.", ""},
-    {"WEAPONS NEVER RUN OUT.", "", "", ""},
-    {"DYING COSTS NO LIFE.", "THE GAME IS NEVER OVER.", "", ""},
-    {"THE SHOP COSTS NOTHING.", "YOUR OWN SCREWS ARE KEPT.", "", ""},
+    {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE THEM AS YOU START."},
+    {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE."},
+    {"WEAPONS NEVER RUN OUT.", "", ""},
+    {"DYING COSTS NO LIFE.", "THE GAME IS NEVER OVER.", ""},
+    {"THE SHOP COSTS NOTHING.", "YOUR OWN SCREWS ARE KEPT.", ""},
+    {"ANY HIT THAT HURTS", "DESTROYS AN ENEMY.", "SHIELDS STILL HELP THEM."},
+    {"ANY HIT THAT HURTS EMPTIES", "THE BOSS'S ENERGY BAR.", "SOME HAVE MORE THAN ONE."},
+    {"HOLD THE JUMP BUTTON", "TO KEEP RISING.", "LET GO TO FALL."},
 };
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS, MSG_TAKEN, MSG_NEEDED };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",

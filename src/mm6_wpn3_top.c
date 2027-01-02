@@ -30,6 +30,7 @@
  * RAM: W_MISC [0] spinning, [1] recoil timer, [2] last $F3 (frame counter),
  * [3] spin frame counter, [4-6] recoil x (page, px, sub); W_CHARGE = slot hit
  * last frame | $80; W_TIMER = real facing ($40 = right). */
+#include "mm6_cheats.h"
 #include "mm6_weapons_ai.h"
 #include "mm6_coop.h"
 #include "mm6_stats.h"
@@ -77,7 +78,7 @@ static int contact(int k)
         if (!R(O_INBOX + t)) {
             W(O_INBOX + t, 0xE0 | TOP_DMG); mm6_coop_hit(t);
             /* MM3 kills it before its contact check: no hurt from it this frame */
-            int hp = R(O_HP + t), dmg = m >= 0 ? wpn3_damage(k, m) : TOP_DMG;
+            int hp = R(O_HP + t), dmg = mm6_cheats_dmg(m >= 0 ? wpn3_damage(k, m) : TOP_DMG);
             if (dmg > 0 && (m >= 0 ? dmg >= hp : dmg > hp) && !R(0xA2)) W(0xA2, 2);   /* 8E95: dec, then the check */
         }
         if (!ack) ack = t | 0x80;

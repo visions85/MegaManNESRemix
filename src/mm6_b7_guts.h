@@ -134,7 +134,7 @@ static int gu_take7(Obj *o, int dmg)                     /* what the rock does t
 {
     if (R(0x0640)) return 0;
     if (o->hp > 0x7F) o->hp -= 0x100;
-    o->hp -= dmg; W(0x0640, GMC_SAFE7); W(0x063F, 2); SFX7(athit, 0x35);
+    o->hp -= mm6_cheats_dmg(dmg); W(0x0640, GMC_SAFE7); W(0x063F, 2); SFX7(athit, 0x35);
     if (en_trace()) fprintf(stderr, "[wily1] Guts Man: his own rock, %d bars\n", o->hp + 1);
     if (o->hp >= 0) return 0;
     o->hp = -1;
