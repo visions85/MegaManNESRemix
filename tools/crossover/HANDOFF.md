@@ -3296,3 +3296,18 @@ off by default, for every slot, off online: `cheat-enemies`, `cheat-bosses`, `ch
   for player 2 on his own button, upside down in Gravity Man's stage, in MM7's tall rooms (the view goes up with him). The page in English, Spanish and Japanese; the switches are kept after a restart.
   With all of them off, 16 regression routes give the same pictures as v0.99.18.
 - **Not tried:** a real window, Windows, Mac, Android; the enemies of the castle stages one by one.
+
+## Twenty-nine F9 reports and the Charge Keeper (2027-01-01, branch `crossover/f9-twenty`, engine branch of the same name)
+User: "Start on them", then "Yes, add it" (the Charge Keeper), then "Merge and push when the helpers finish". All reports are from v0.99.18; the last six digits of a report's id name it here.
+- **Release notes must say:** save states (F7) of 0.99.18 and older do not load in the next version. The jumping spider's pictures sit 4 px lower, which is in the built program. Saved games load.
+- **Strike Man (MM10)** (`e9ac3c 478434 a8e5b9 41d848 faa60e 60cea4 89b3fd d8c548`): widescreen held his sliders back while fewer than five slots were free; what makes no objects of its own (`mm6_en9x_alone`) needs two. The Roomba's shots from the wrong side were the same late arrival.
+  His mini-boss door opens once and stays open. Lockers arrive shut and wait for their turn. `shot_box` instead of `box` + `en_take_hits` for MM10's common bullet: weapons pass through it. Sheep Man's shots (`ab2cd5`) too.
+- **A placed item has weight** (`items_fall`, `bd2b51`): a W-tank on Sheep Man's vanishing blocks stayed in the air. Mark 2 in the placement (`par2`) = it stands on a floor.
+- **The jumping spider (MM10)** (`9128ce 3f34fc`): a ceiling stops it (it went up through the block), a wall only holds it, it stands on its feet.
+- **Long stages in widescreen** (`a6f05b`, Pump Man): the picture reaches up to 85 px into the page after the next, which can be in another part of the map (`M4Layout.split`). `mm6_crossover_part_lend` puts that part on for the read and says what to put back. Same speed.
+- **Wily 4 (MM10), balls in the right wall** (`177625`): MM10 pushes them out first (`$80097880`, up to 16 cells); ours went in deeper. `suji_out`.
+- **Galaxy Man's saucers hum** (`561cfa`): effect `$48` (SE_EM_UFO), started again whenever it has ended (`$80054758`), stopped when one is shot. It was the only enemy effect of MM9's program that we never played (every call of `$800D5234` was compared with ours).
+- **Keys pressed in play stood in the F9 box** (`18ff65`): `cyc_ui_render` empties ImGui's queue while nothing is open. Engine commit eca0529.
+- **Not faults, MM10's own:** Enker, Punk and Ballade shrug off charged shots (`18ff65`; masks `$FFFD3FFD`, `$FFFF7FFD`, `$FFFEFFFD`). The Wily Machine's attacks (`367bb5`) have MM10's speeds for Normal, read again in `mm10/CASTLE_machine.md`; the recording ran at 58 frames a second.
+- **The Charge Keeper** (`657c98`, a wish): 400 screws, `PAUSE_MENU.md` has how it works. In use the hit's own frame puts the charge and its glow back, so nothing new is in the save states. Checked: full, half and tiny charges, B let go in the hit and after it, Proto Man, the Power adapter (by setting $9B), with the
+  Power Shield, in MM2's, MM6's and MM9's stages, the hum, buying it, putting it away, the save file, the three languages; with two players it does nothing. Not tried: the Super Adapter by hand.

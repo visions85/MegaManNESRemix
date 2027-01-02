@@ -21,7 +21,7 @@ games: you need your own copies.
   Pits and spikes still kill, whatever your health.
 - **Mega Man 2 on Normal or Difficult.** Pick one of its Robot Masters and choose. On Difficult most enemies and all bosses take twice the
   hits, as in the original. A gold cup beside each shows what you have completed.
-- **The shop.** The screws you collect buy tanks, helpers and upgrades, as in Mega Man 9.
+- **The shop.** The screws you collect buy tanks, helpers and upgrades, as in Mega Man 9, and a part that keeps your charge when you are hit.
 - **Boss rematch room.** Beat every Robot Master and a hall of unmarked capsules opens. You won't know who is waiting in each one.
 - **Endless modes.** Finish a game to unlock its Endless run: random stretches of its stages, a boss after every five, and one life.
   Play every Endless to unlock **Super Endless**, which mixes all the games.
