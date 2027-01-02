@@ -14,6 +14,11 @@ uint8_t mm6_bosses_clears9(int mode);            /* in this one */
 /* [M2] MM2's stages completed in Normal (0) and in Difficult (1): bit k. mm6_bosses_beaten has both */
 uint8_t mm6_bosses_clears2(int mode);
 void mm6_bosses_set_clears2(int mode, uint8_t mask);
+/* [MM7] [MM10] their Robot Masters beaten by the character playing, by stage slot (bit 0 Burst Man / Triple Blade). Their weapons are everyone's: mm6_weapons_mm7, _mm10 */
+uint8_t mm6_bosses_clears7(void);
+uint8_t mm6_bosses_clears10(void);
+void mm6_bosses_set_clears7(int mask);
+void mm6_bosses_set_clears10(int mask);
 int mm6_bosses_special9(void);                   /* Fake Man (the special stage) */
 int mm6_bosses_special10(void);                  /* [MM10] its special stages' bosses beaten, bits 0-2 */
 int mm6_bosses_specials(void);                   /* both as the save keeps them: bit 0 Fake Man, bits 1-3 MM10's */

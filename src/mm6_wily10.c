@@ -8,6 +8,7 @@
 #include "mm6_save.h"
 #include "mm6_scene10.h"
 #include "mm6_select.h"
+#include "mm6_bosses.h"
 #include "mm6_weapons.h"
 #include "cyc_mod.h"
 #include "mod_savestate.h"
@@ -56,7 +57,7 @@ int mm6_wily10_cleared(void) { return (S.flags & F_CLEAR) != 0; }
 void mm6_wily10_leave(void) { S.live = S.warp = S.stage = S.map = 0; S.down = S.frames = 0; mm6_wily10h_leave(); }
 int mm6_wily10_unlocked(void)
 {
-    return s_on && (mm6_weapons_mm10() == 0xFF || getenv("MM6_WILY10_OPEN")) && mm6_crossover_stage_ready(W1);
+    return s_on && (mm6_bosses_clears10() == 0xFF || getenv("MM6_WILY10_OPEN")) && mm6_crossover_stage_ready(W1);
 }
 static int entry_stage(void)
 {
@@ -82,7 +83,7 @@ static int before_wily2(void)                            /* Wily 1 is beaten: Pr
 uint8_t mm6_wily10_before_stage(void)                    /* a Robot Master's stage is chosen: MM10's scene after four of them ($8004CE7C), once */
 {
     const char *qa = getenv("MM6_MM10_WON");              /* QA: these masters are beaten (hex) */
-    const int m = qa ? (int)strtol(qa, NULL, 16) : mm6_weapons_mm10();
+    const int m = qa ? (int)strtol(qa, NULL, 16) : mm6_bosses_clears10();
     int n = 0;
     for (int i = 0; i < 8; ++i) n += m >> i & 1;
     if (!s_on || n < 4 || n > 7 || S.flags & (F_FOUR | F_CLEAR) || !mm6_scene10_begin(MM6_SCENE10_FOUR, 0)) return 0;

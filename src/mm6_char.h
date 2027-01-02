@@ -14,7 +14,7 @@ int mm6_char_any_end(int game);
 int mm6_char_who(void);                   /* MM6_CHAR_*: who plays */
 int mm6_char_proto(void);                 /* 1: Proto Man plays */
 int mm6_char_bass(void);                  /* 1: Bass plays */
-int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, int old_records);   /* [PSEL] a save's bytes: bit n = character n has played in it */
+int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, const uint8_t *save_710, int old_records);   /* [PSEL] a save's bytes: bit n = character n has played in it */
 void mm6_char_set(int who);               /* swaps the clears when it changes (between stages only) */
 uint64_t mm6_char_other_beaten(void);     /* the other characters' crossover bosses beaten (mm6_bosses mask) */
 uint8_t mm6_char_other_beaten9(void);     /* ...and MM9's, all versions */
@@ -37,6 +37,10 @@ void mm6_char_load7(const uint8_t *in);
 #define MM6_CHAR_SAVE_MM2 4   /* [M2] save version 36: the other two's stages of MM2 completed in Normal and Difficult (mm6_bosses_clears2) */
 void mm6_char_save_mm2(uint8_t out[MM6_CHAR_SAVE_MM2]);
 void mm6_char_load_mm2(const uint8_t *in);   /* after the others' blobs; NULL: from before the two versions */
+#define MM6_CHAR_SAVE_710 4   /* [MM7] [MM10] save version 37: the other two's Robot Masters beaten (mm6_bosses_clears7, _clears10) */
+void mm6_char_save_710(uint8_t out[MM6_CHAR_SAVE_710]);
+void mm6_char_load_710(const uint8_t *in);   /* NULL: nothing */
+void mm6_char_old_clears(void);           /* after loading a save up to version 36, its stats too: whose MM7's and MM10's beaten Robot Masters are */
 void mm6_char_save_hub7(uint8_t out[MM6_CHAR_SAVE_HUB7]);
 void mm6_char_load_hub7(const uint8_t *in);
 #define MM6_CHAR_SAVE_HUB10 4 /* [MM10] save version 30: the other two's rematches won against MM10's (mm6_hub_save10) */

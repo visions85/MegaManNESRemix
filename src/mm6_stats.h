@@ -26,6 +26,7 @@ void mm6_stats_beam(void);                /* Quick Man's force beam kills him no
 
 void mm6_stats_new(void);                 /* GAME START: from zero (the slot's file stays until its save is written) */
 void mm6_stats_load(int slot);            /* CONTINUE */
+int mm6_stats_died(int who);              /* this character (MM6_CHAR_*) has died with this save */
 void mm6_stats_saved(int slot);           /* the slot's save was written: the stats too */
 void mm6_stats_power(void);
 void mm6_stats_title(void);               /* the title is up */

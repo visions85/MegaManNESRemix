@@ -59,7 +59,8 @@ static uint8_t s_rec10[MM6_CHARS][3];                                           
 static uint8_t s_hub10[MM6_CHARS][MM6_HUB_SAVE10];                                       /* [MM10] MM10's in the rematch room, likewise */
 static uint8_t s_hub7[MM6_CHARS];                                                        /* [MM7] MM7's there, likewise */
 static uint8_t s_mm2[MM6_CHARS][2];                                                      /* [M2] MM2's stages completed in Normal and Difficult, likewise */
-static uint8_t s_old_state;                                                              /* a state from before the records were each his own */
+static uint8_t s_710[MM6_CHARS][2];                                                      /* [MM7] [MM10] their Robot Masters beaten, likewise */
+static uint8_t s_old_state;                                                              /* a state from before: 1 the clears of MM7 and MM10, 2 the records too were each his own */
 static int other(int n) { return n ? (s_who == 2 ? 1 : 2) : s_who == 0; }                /* the first / second of the others */
 
 /* Blob: 0-3 MM6's Robot Master bits ($0692-$0695 & 3), 4-11 the crossover mask (low byte first), 12 MM2
@@ -114,16 +115,17 @@ static void apply(const uint8_t b[MM6_CHAR_BLOB])
  * Both Endless Attacks are everyone's, with a record each (user, 2026-12-23): MM9's in the blob, MM10's in s_rec10. */
 static int shared(int i) { return i == 36 || i == 37 || (i >= 41 && i <= 47); }
 /* a character's clears hold something of his own */
-static int played(const uint8_t *blob, const uint8_t *blob10, const uint8_t *rec10, const uint8_t *blob7)
+static int played(const uint8_t *blob, const uint8_t *blob10, const uint8_t *rec10, const uint8_t *blob7, const uint8_t *m710)
 {
+    if (m710[0] || m710[1]) return 1;
     for (int i = 0; i < MM6_CHAR_BLOB; ++i) if ((!shared(i) && blob[i]) || (i == 47 && blob[i] & 0x0E)) return 1;
     for (int i = 0; i < MM6_CHAR_BLOB10; ++i) if (blob10[i]) return 1;
     for (int i = 0; i < 3; ++i) if (rec10[i]) return 1;
     for (int i = 0; i < MM6_CHAR_BLOB7; ++i) if (blob7[i]) return 1;
     return 0;
 }
-/* [PSEL] the characters a save has played: bit n; its parts as mm6_char_save, _save10, _save3, _save_e10 and _save7 wrote them */
-int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, int old_records)
+/* [PSEL] the characters a save has played: bit n; its parts as mm6_char_save, _save10, _save3, _save_e10, _save7 and _save_710 wrote them */
+int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *save3, const uint8_t *save_e10, const uint8_t *save7, const uint8_t *save_710, int old_records)
 {
     const int who = save[0] < MM6_CHARS ? save[0] : 0;
     int m = 1 << MM6_CHAR_MEGA | 1 << who;
@@ -132,7 +134,7 @@ int mm6_char_played(const uint8_t *save, const uint8_t *save10, const uint8_t *s
         uint8_t blob[MM6_CHAR_BLOB];
         memcpy(blob, n ? save3 : save + 1, sizeof blob);
         if (old_records) memset(blob + 48, 0, 3);             /* (Mega Man's then, whoever's place it has) */
-        if (played(blob, n ? save3 + MM6_CHAR_BLOB : save10, save_e10 + 3 * n, save7 + MM6_CHAR_BLOB7 * n)) m |= 1 << c;
+        if (played(blob, n ? save3 + MM6_CHAR_BLOB : save10, save_e10 + 3 * n, save7 + MM6_CHAR_BLOB7 * n, save_710 + 2 * n)) m |= 1 << c;
         ++n;
     }
     return m;
@@ -142,11 +144,34 @@ static uint32_t get24(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1]
 /* From before each had his own: MM9's record was Mega Man's, whoever is chosen (saves up to version 26, older states) */
 void mm6_char_old_records(void)
 {
-    s_old_state = 0;
     if (s_who != MM6_CHAR_MEGA) { put24(s_blob[MM6_CHAR_MEGA] + 48, mm6_end9_best()); mm6_end9_set_best(0); }
     for (int c = 1; c < MM6_CHARS; ++c) put24(s_blob[c] + 48, 0);
 }
-void mm6_char_frame(void) { if (s_old_state) mm6_char_old_records(); }   /* (every record of the state is in by now) */
+/* [MM7] [MM10] Up to version 36 their Robot Masters beaten were one set, the weapons won, whoever had beaten them (F9 report 18ff65). Whose they were a save does not
+ * say, and nobody is to lose one: they stay Mega Man's and everyone's who has cleared anything in this save or died in it (the stats), and the one's who plays unless
+ * somebody is in that castle already. Another one begins with none. */
+void mm6_char_old_clears(void)
+{
+    const uint8_t won[2] = {(uint8_t)mm6_weapons_mm7(), (uint8_t)mm6_weapons_mm10()};
+    const uint8_t none[2] = {0}, here10[MM6_CHAR_BLOB10] = {mm6_wily10_beaten(), mm6_wily10_flags(), mm6_wily10_refights()}, here7[MM6_CHAR_BLOB7] = {mm6_wily7_beaten(), mm6_wily7_flags(), mm6_wily7_refights()};
+    uint8_t here[MM6_CHAR_BLOB], rec[3];
+    int who = 1 << MM6_CHAR_MEGA, castle[2] = {0};
+    capture(here); put24(rec, mm6_end10_best());
+    for (int c = 0; c < MM6_CHARS; ++c) {
+        const int me = c == s_who;
+        const uint8_t *b7 = me ? here7 : s_blob7[c], *b10 = me ? here10 : s_blob10[c];
+        if (played(me ? here : s_blob[c], b10, me ? rec : s_rec10[c], b7, none) || mm6_stats_died(c)) who |= 1 << c;
+        for (int i = 0; i < 3; ++i) { castle[0] |= b7[i]; castle[1] |= b10[i]; }
+    }
+    for (int c = 0; c < MM6_CHARS; ++c) for (int g = 0; g < 2; ++g) s_710[c][g] = who >> c & 1 || (c == s_who && !castle[g]) ? won[g] : 0;
+    mm6_bosses_set_clears7(s_710[s_who][0]); mm6_bosses_set_clears10(s_710[s_who][1]);
+}
+void mm6_char_frame(void)                                    /* (every record of the state is in by now) */
+{
+    if (s_old_state > 1) mm6_char_old_records();
+    if (s_old_state) mm6_char_old_clears();
+    s_old_state = 0;
+}
 int mm6_char_who(void) { return s_who; }
 int mm6_char_completed(int g)
 {
@@ -187,6 +212,8 @@ void mm6_char_set(int who)
     { uint8_t *l7 = s_blob7[s_who]; l7[0] = mm6_wily7_beaten(); l7[1] = mm6_wily7_flags(); l7[2] = mm6_wily7_refights(); }   /* [MM7] */
     mm6_wily7_set_progress(s_blob7[who][0], s_blob7[who][1], s_blob7[who][2]);
     for (int m = 0; m < 2; ++m) { s_mm2[s_who][m] = mm6_bosses_clears2(m); mm6_bosses_set_clears2(m, s_mm2[who][m]); }   /* [M2] */
+    s_710[s_who][0] = mm6_bosses_clears7(); s_710[s_who][1] = mm6_bosses_clears10();   /* [MM7] [MM10] */
+    mm6_bosses_set_clears7(s_710[who][0]); mm6_bosses_set_clears10(s_710[who][1]);
     put24(s_rec10[s_who], mm6_end10_best()); mm6_end10_set_best(get24(s_rec10[who]));   /* [E10] */
     mm6_end9_forget_last(); mm6_end10_forget_last(); mm6_endnes_forget_last(); mm6_endsup_forget_last();
     s_who = (uint8_t)who;
@@ -239,6 +266,7 @@ void mm6_char_load(const uint8_t *in)
     memset(s_hub10, 0, sizeof s_hub10);
     memset(s_hub7, 0, sizeof s_hub7);
     memset(s_mm2, 0, sizeof s_mm2);
+    memset(s_710, 0, sizeof s_710);
     s_old_state = 0;
     s_who = in ? in[0] < MM6_CHARS ? in[0] : 0 : qa_who();
     if (in) memcpy(s_blob[other(0)], in + 1, MM6_CHAR_BLOB);
@@ -271,6 +299,9 @@ void mm6_char_load7(const uint8_t *in) { for (int i = 0; i < 2; ++i) memcpy(s_bl
 void mm6_char_save_hub7(uint8_t out[MM6_CHAR_SAVE_HUB7]) { for (int i = 0; i < 2; ++i) out[i] = s_hub7[other(i)]; }
 void mm6_char_load_hub7(const uint8_t *in) { for (int i = 0; i < 2; ++i) s_hub7[other(i)] = in[i]; }
 
+void mm6_char_save_710(uint8_t out[MM6_CHAR_SAVE_710]) { for (int i = 0; i < 2; ++i) memcpy(out + 2 * i, s_710[other(i)], 2); }
+void mm6_char_load_710(const uint8_t *in) { for (int i = 0; i < 2; ++i) for (int g = 0; g < 2; ++g) s_710[other(i)][g] = in ? in[2 * i + g] : 0; }
+
 void mm6_char_save_mm2(uint8_t out[MM6_CHAR_SAVE_MM2]) { for (int i = 0; i < 2; ++i) memcpy(out + 2 * i, s_mm2[other(i)], 2); }
 void mm6_char_load_mm2(const uint8_t *in)                /* NULL: from before there were two, what they beat is Normal's (their blobs are in) */
 {
@@ -281,8 +312,9 @@ void mm6_char_load_mm2(const uint8_t *in)                /* NULL: from before th
 }
 
 /* (states from before MM10's castle: MM6_CHAR_SAVE; from before Bass: SS_OLD; from before the Endless records were each his own: SS_3;
- * from before MM10's were in the rematch room: SS_4; from before MM7's castle: SS_5; from before MM7's were in the rematch room: SS_6; from before MM2's two versions: SS_7) */
-enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_3 = SS_OLD + MM6_CHAR_SAVE3, SS_4 = SS_3 + MM6_CHAR_SAVE_E10, SS_5 = SS_4 + MM6_CHAR_SAVE_HUB10, SS_6 = SS_5 + MM6_CHAR_SAVE_7, SS_7 = SS_6 + MM6_CHAR_SAVE_HUB7, SS_LEN = SS_7 + MM6_CHAR_SAVE_MM2 };
+ * from before MM10's were in the rematch room: SS_4; from before MM7's castle: SS_5; from before MM7's were in the rematch room: SS_6; from before MM2's two versions: SS_7; from before
+ * MM7's and MM10's Robot Masters beaten were each his own: SS_8) */
+enum { SS_OLD = MM6_CHAR_SAVE + MM6_CHAR_BLOB10, SS_3 = SS_OLD + MM6_CHAR_SAVE3, SS_4 = SS_3 + MM6_CHAR_SAVE_E10, SS_5 = SS_4 + MM6_CHAR_SAVE_HUB10, SS_6 = SS_5 + MM6_CHAR_SAVE_7, SS_7 = SS_6 + MM6_CHAR_SAVE_HUB7, SS_8 = SS_7 + MM6_CHAR_SAVE_MM2, SS_LEN = SS_8 + MM6_CHAR_SAVE_710 };
 static int ss_get(uint8_t *out, int cap)
 {
     if (cap < SS_LEN) return -1;
@@ -294,11 +326,12 @@ static int ss_get(uint8_t *out, int cap)
     mm6_char_save7(out + SS_5);
     mm6_char_save_hub7(out + SS_6);
     mm6_char_save_mm2(out + SS_7);
+    mm6_char_save_710(out + SS_8);
     return SS_LEN;
 }
 static int ss_valid(const uint8_t *in, int len)
 {
-    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || ((len == SS_3 || len == SS_4 || len == SS_5 || len == SS_6 || len == SS_7 || len == SS_LEN) && in[0] < MM6_CHARS)));
+    return !len || (in && (((len == MM6_CHAR_SAVE || len == SS_OLD) && in[0] <= 1) || ((len == SS_3 || len == SS_4 || len == SS_5 || len == SS_6 || len == SS_7 || len == SS_8 || len == SS_LEN) && in[0] < MM6_CHARS)));
 }
 static int ss_set(const uint8_t *in, int len)
 {
@@ -310,8 +343,9 @@ static int ss_set(const uint8_t *in, int len)
     if (len >= SS_5) mm6_char_load_hub10(in + SS_4);
     if (len >= SS_6) mm6_char_load7(in + SS_5);
     if (len >= SS_7) mm6_char_load_hub7(in + SS_6);
-    mm6_char_load_mm2(len >= SS_LEN ? in + SS_7 : NULL);
-    s_old_state = len && len < SS_4;
+    mm6_char_load_mm2(len >= SS_8 ? in + SS_7 : NULL);
+    mm6_char_load_710(len >= SS_LEN ? in + SS_8 : NULL);
+    s_old_state = !len || len >= SS_LEN ? 0 : len < SS_4 ? 2 : 1;
     return 1;
 }
 /* A jump out of a slide (Bass: his dash), as in MM3, MM4, MM5 and MM10 (issue 26): in MM6 the press only stops it, and the jump takes a

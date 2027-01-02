@@ -65,6 +65,7 @@ static int trace(void) { static int v = -1; if (v < 0) v = getenv("MM6_STATS_TRA
 #define TRACE(...) do { if (trace()) { fprintf(stderr, "[stats] frame %u: ", (unsigned)cyc_ring_frame); fprintf(stderr, __VA_ARGS__); } } while (0)
 static int counting(void) { return s_on && s_live && !mm6_net_locked() && !cyc_mod_isolated(); }
 
+int mm6_stats_died(int who) { return s_now.n[STAT_DEATHS_MEGA + who] != 0; }
 void mm6_stats_add(int stat, int n)
 {
     if (!counting() || n <= 0) return;

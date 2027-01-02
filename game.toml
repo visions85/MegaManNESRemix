@@ -717,6 +717,12 @@ length = 8
 crc32 = 0xE4D757E5
 
 [[mod_function_hook]]
+id = "mm6.crossover.menu-clear"
+addr = 0xC9BF
+length = 8
+crc32 = 0xC9FFA178
+
+[[mod_function_hook]]
 id = "mm6.crossover.menu-closed"
 addr = 0x95F8
 length = 8

@@ -33,6 +33,8 @@ bosses beaten and the weapons won in one byte.
 - **Mega Man** is the remix's: MM6's movement and water, 28 bars. Enemies hurt as much as there.
 - **Sprites**: at most eight in a line, as on the NES (not with "less flicker" on). The demake draws any number.
 - **Rapid hits**: 60 frames of safety after a hit on Burst Man, as there; MM6's own flashing.
+- **Beaten Robot Masters** are each character's own (`mm6_bosses_clears7`, save version 37, 2027-01-01, F9 report 18ff65), their weapons everyone's (`mm6_weapons_mm7`). Before
+  that one list served for both, here and in MM10 (`mm6_bosses_clears10`). Whose an older save's are it does not say: `mm6_char_old_clears` has the rule.
 - **The letter plates R, U, S, H** are where they are there (since 2026-12-29, issue 49) and show on the pause menu's items side. There the four make the Rush armour,
   here too: the Super Adapter, S in the pause menu's top row (`SUPER_ADAPTER.md`). Jet and Power stay MM6's way.
 - **Tall rooms** scroll up and down as there (issue 48, `src/mm6_tall.c`). With two players they are pages.

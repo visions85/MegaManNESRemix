@@ -379,7 +379,7 @@ static int bt_begin(int s, int cam)
     uint8_t own[256] = {1};
     size_t len = 0;
     s_bt.used = s_bt.free = s_bt.lost = s_bt.near_ = 0;
-    if (!cyc_chr_ram(&len) || len < 0x2000) return 0;
+    if (!cyc_chr_ram(&len) || len < 0x2000 || mm6_crossover_menu()) return 0;   /* (the pause menu has the screen and its tiles: the machine stood on it in pieces) */
     for (int page = cam >> 8; page <= (cam + 255) >> 8; ++page)
         for (int c = 0; c < 240; ++c) {
             uint8_t w[4], p;
