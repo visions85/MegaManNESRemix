@@ -29,6 +29,7 @@ games: you need your own copies.
   game over lets you retry the stage, on Hard it ends the run, and on Expert you have one life.
 - **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
   To play online, you both need the same version of the game. You can be on different systems: Windows, Linux, Mac and Android can play together.
+  The Nintendo Switch version has no online play.
 - **A jukebox.** 260 songs from all nine games on the main menu. Shuffle them, repeat them, or line up your own queue.
 - **Spanish and Japanese.** Play in Latin American Spanish, in the Spanish of Spain, or in Japanese. Most of it is
   [machine translated, and we would love help with it](#languages-and-rockman). Japanese needs the six Japanese NES games.
@@ -229,6 +230,7 @@ games: you need your own copies.
 - A computer with **Linux**, a **Mac with Apple silicon** (macOS 27.3 or newer), or **Windows** (64-bit). The Windows version is new and has
   only been tested with Wine on Linux, not on a real Windows computer.
 - Or a phone or tablet with **Android 8 or newer** (64-bit). New, and so far only tested on an emulator. [More about it](docs/ANDROID.md).
+- Or a **Nintendo Switch** that can already run homebrew. New, and so far only tested in an emulator. [More about it](docs/SWITCH.md).
 - Your own copies of **all six NES games**, as `.nes` files. The game won't start if one is missing. The USA versions work, and so do the
   ones from the Virtual Console (USA) and the Mega Man Legacy Collection. The European and Japanese NES versions can't take their place.
 - Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
@@ -240,7 +242,7 @@ Please don't ask for game files here. No games are included, and none can be sha
 
 ## Getting started
 
-Download the version for your computer or phone from the [releases page](https://github.com/visions85/MegaManNESRemix/releases).
+Download the version for your computer, phone or console from the [releases page](https://github.com/visions85/MegaManNESRemix/releases).
 
 - **Linux, the `.AppImage`:** one file with everything it needs. Allow it to run (in most file managers: Properties, Permissions, or
   `chmod +x` in a terminal) and open it. Your saves, settings and bug reports are in `~/.local/share/mega-man-nes-remix`, so you can move
@@ -252,6 +254,8 @@ Download the version for your computer or phone from the [releases page](https:/
   the first time: allow it in System Settings, under Privacy & Security.
 - **Android:** open the `.apk` on your device
   and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked, and Rockman 7 FC. [Step by step](docs/ANDROID.md#playing).
+- **Nintendo Switch:** unpack it, copy the folder `switch` to your SD card, and your games into the folders beside the program.
+  [Step by step](docs/SWITCH.md#playing).
 
 **Show it your games.** The window that opens lists all nine. Click **Browse** beside each one: pick the `.nes` file for Mega Man 1 to 6, the
 folder with your download for Rockman 7 FC, and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and
@@ -444,6 +448,7 @@ On the stage select, choose a page with Select to change games. Can't decide? C 
 beaten yet, in any of the games. Play the stage with Z, or press C again for another one. With two players, either of you can press it, online too.
 
 On Android there are buttons on the screen, and Bluetooth and USB controllers work too: [all of them](docs/ANDROID.md#touch-controls).
+On the Nintendo Switch the buttons go by their names there: [all of them](docs/SWITCH.md#controls).
 
 ## How finished is it?
 

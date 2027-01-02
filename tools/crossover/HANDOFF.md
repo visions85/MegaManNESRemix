@@ -3269,6 +3269,16 @@ MM5's Dark Men 1 to 4 the castle in the evening, the hall with the big columns, 
   Not tried: two players, online, 21:9, the whole fight to its end, Windows, macOS and Android running.
 - Tools in `~/play910/sides/walled`: `st.py` and `cst17.py` (states), `make.py` (all 69 versions), `put.py ROOM=LETTER..` (into the table), `chk.py` (table against the chosen pictures), `way.py` and `way6.py` (the ways in; `strip.py` lays them out), `sheet.py` (the cards, `/mnt/nvme/sides/walled/cards`).
 
+## The Nintendo Switch version (2027-01-01, branch `crossover/switch`)
+- Homebrew, a `.zip` for the SD card (user, 2027-01-01: "Let's create a Nintendo switch release"). How to play, build and how it fits together: `docs/SWITCH.md`. The code: `src/mm6_switch.c`, `src/mm6_switch_pads.c`, `tools/switch/`, `__SWITCH__` elsewhere.
+- **It is a release of its own**, `v0.99.18-switch`, not "Latest" (user: "Publish it now"): 0.99.18 and this section's changes. It is not one of the five files; its launcher says when there is a newer version, but can't put it in place.
+- **Tested in an emulator only** (Ryujinx, TV and handheld), never on a console. After a test on one, change that line in `README.md`, `docs/SWITCH.md` and the release's text.
+- **Online identity:** the engine's sources changed for every system, so a build from here can't play online with 0.99.18. The next release has to be made for all systems from one commit, as always.
+- **The engine is about twice as fast**, for the console's 1 GHz Cortex-A57 (the slowest scene found takes 14 of 16.6 ms there, `tools/switch/sim`). What changed: `hw_rom_substitute` and its marks per page (`hw_machine.c`), eight background pixels at a time (`hw_ppu_native.inc`), spans of the
+  live sound unit (`hw_apu.c`). **Whoever changes the PRG redirects or the read overrides has to call `hw_rom_reads_refresh`**, as `cyc_mod.c` does: it marks their pages. The same results as before on all 258 `x-*` routes, and `test_native_intervals.py` passes.
+- New texts that name a button: on the Switch it is PLUS and MINUS, not START and SELECT (`START_TEXT` in `mm6_jukebox.c`, `N_START` in `mm6_options.c`), and no keys. A new menu over the stage has to be named in `in_menu()` (`mm6_host.c`), or A and B do there what they do in a stage.
+- **Not tried:** a console, two players, switching between TV and handheld while it runs, sending a bug report, the Spanish and Japanese texts there.
+
 ## Cheats: one-hit enemies, one-hit bosses, moon jump (2027-01-01, branch `crossover/one-hit`)
 Issue 143 ("Make Enemies one hit kills and/or make bosses one hit kills"); then the user: "also add moon jump to the cheats menu", "a jump that keeps going up as long as you hold. the jump button". Three switches on OPTIONS -> CHEATS,
 off by default, for every slot, off online: `cheat-enemies`, `cheat-bosses`, `cheat-moon-jump` in the settings file; QA: `MM6_CHEATS` 32, 64, 128. The `Cheats:` line of an F9 report has them. All in `src/mm6_cheats.c`.

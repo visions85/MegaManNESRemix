@@ -10,6 +10,7 @@
  *
  * On a computer the system's own curl does it (launcher_cover.h, which gets the PlayStation covers of other games that way): nothing to link
  * or to ship. Windows has it since 10 (2018), macOS always, most Linux systems too. Android: GameActivity.fetch(), over Java.
+ * The Switch: libcurl (mm6_switch.c).
  *
  * config.ini [Game]: UpdateCheck = off (the box on the launcher's Settings page), UpdateSkip = the version the player skipped. */
 #include "mm6_update.h"
@@ -21,6 +22,9 @@
 #include "recomp_launcher.h"
 #ifdef __ANDROID__
 #include "mm6_android.h"
+#endif
+#ifdef __SWITCH__
+#include "mm6_switch.h"
 #endif
 #include <SDL.h>
 #include <stdlib.h>
@@ -113,6 +117,8 @@ static int ask(char *text, size_t cap)
     snprintf(url, sizeof url, "%s%s", test ? test : ASK, test ? "/latest" : "");
 #ifdef __ANDROID__
     return mm6_android_fetch(url, text, cap);
+#elif defined(__SWITCH__)
+    return mm6_switch_fetch(url, text, cap);
 #else
     /* curl writes a file: in the temporary folder, for the game's own may be read-only. */
     char path[1024];
