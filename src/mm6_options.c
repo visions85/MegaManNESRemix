@@ -13,8 +13,8 @@
  *     Display page have them (screen mode, window size, integer scale, filter, CRT shader, VSync),
  *     crop left 8 px (blacks the left column MM1/MM2 stages show; not with widescreen), then
  *     widescreen and its aspect (a mod feature, kept with the picture settings).
- *   CONTROLS: button config for player 1 or 2: A, B, SELECT, START and the five game buttons (weapon
- *     L/R, buster, slide, tank), each with its keyboard key and controller button; A on a row listens
+ *   CONTROLS: button config for player 1 or 2: A, B, SELECT, START and the six game buttons (weapon
+ *     L/R, buster, slide, tank, turbo fire: none until the player sets it, user 2027-01-02), each with its keyboard key and controller button; A on a row listens
  *     for the next key or button (cyc_mod_input_capture: the window binds it, swapping with the action
  *     that had it, and saves config.ini, as the launcher's Controls page does), DEFAULTS restores the
  *     player's bindings. Directions stay as set in the launcher (the left stick always steers too).
@@ -186,7 +186,7 @@ static const Row k_rows[] = {
     {V "METER POSITION", 0, METERS, NULL, NULL, NULL, 2, 0, {0}, {"REMIX", "ORIGINAL"}},
     {C "PLAYER", 0, CTRL_PLAYER, NULL, NULL, NULL, 2, 0, {0}, {"1", "2"}},
     BUTTON("A", 0), BUTTON("B", 1), BUTTON("SELECT", 2), BUTTON("START", 3),
-    BUTTON("PREV WEAPON", 8), BUTTON("NEXT WEAPON", 9), BUTTON("BUSTER", 10), BUTTON("SLIDE", 11), BUTTON("USE TANK", 12),
+    BUTTON("PREV WEAPON", 8), BUTTON("NEXT WEAPON", 9), BUTTON("BUSTER", 10), BUTTON("SLIDE", 11), BUTTON("USE TANK", 12), BUTTON("TURBO FIRE", 23),
     {C "DEFAULTS", 0, CTRL_RESET, NULL, NULL, NULL, 0, 0, {0}, {0}},
     {M "WEAPON SORT", 0, SORT, NULL, NULL, NULL, 3, 0, {0}, {"BY GAME", "A-Z", "BY TYPE"}},
     {M "COLOR", 0, THEME, NULL, NULL, NULL, 2, 0, {0}, {"ORIGINAL", "CUSTOM"}},

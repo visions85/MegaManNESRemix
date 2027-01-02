@@ -71,7 +71,7 @@
 {"CRT SHADER", "ブラウンかん"}, {"CLASSIC", "クラシック"}, {"CURVED", "きょくめん"}, {"CONSUMER TV", "かていようテレビ"}, {"SCANLINES", "そうさせん"}, {"CUSTOM", "カスタム"},
 {"VSYNC", "すいちょくどうき"}, {"CROP LEFT 8 PX", "ひだり8ドット カット"}, {"WIDESCREEN", "ワイドがめん"}, {"ASPECT", "たてよこひ"}, {"METER POSITION", "ゲージの いち"}, {"REMIX", "リミックス"}, {"YOURS LEFT, THE BOSS'S RIGHT.", "じぶんは ひだり、ボスは みぎ。"}, {"ALL AT THE LEFT.", "ぜんぶ ひだりに ならびます。"}, {"FIT", "がめんに あわせる"},
 /* .. controls, weapon wheel, shortcuts */
-{"PLAYER", "プレイヤー"}, {"PREV WEAPON", "前の 武器"}, {"NEXT WEAPON", "次の 武器"}, {"SLIDE", "スライディング"}, {"USE TANK", "E缶を 使う"},
+{"PLAYER", "プレイヤー"}, {"PREV WEAPON", "前の 武器"}, {"NEXT WEAPON", "次の 武器"}, {"SLIDE", "スライディング"}, {"USE TANK", "E缶を 使う"}, {"TURBO FIRE", "れんしゃ"},
 {"DEFAULTS", "しょきせってい"}, {"RIGHT STICK", "みぎスティック"}, {"R STICK", "スティック"}, {"UP", "うえ"}, {"UP RIGHT", "みぎうえ"}, {"RIGHT", "みぎ"},
 {"DOWN RIGHT", "みぎした"}, {"DOWN", "した"}, {"DOWN LEFT", "ひだりした"}, {"LEFT", "ひだり"}, {"UP LEFT", "ひだりうえ"}, {"TOOL", "サポート"},
 {"QUICK SAVE", "クイックセーブ"}, {"QUICK LOAD", "クイックロード"}, {"SAVE STATES", "ステートセーブ"}, {"REWIND", "まき戻し"}, {"FAST FWD", "はやおくり"},
@@ -118,8 +118,8 @@
 {"SPECIAL", "スペシャル"}, {"MEGALOPOLIS", "メガロポリス"}, {"DR.WILY", "DR.ワイリー"}, {"DR.COSSACK", "DR.コサック"}, {"CASTLE", "キャッスル"}, {"CLEAR", "クリア"},
 {"BREAK", "ブレイク"}, {"MAN", "マン"}, {"WOMAN", "ウーマン"}, {"DOC", "ドクロボット"}, {"BOSS", "ボス"}, {"REMATCH", "ラッシュ"}, {"STAGE", "ステージ"}, {"SELECT", "セレクト"},
 {"NORMAL", "ノーマル"}, {"DIFFICULT", "むずかしい"}, {"HERO", "ヒーロー"}, {"SUPERHERO", "スーパーヒーロー"}, {"%d OF %d", "%d／%d"},
-{"BEAT ALL BOSSES FOR REMATCH", "全ボスを たおすと ボスラッシュ"}, {"COMPLETE ALL MEGA MAN 9", ""}, {"DIFFICULTIES FOR FAKE MAN", "ロックマン9を 全なんいど クリアで フェイクマン"},
-{"COMPLETE ALL MM9", "ロックマン9の 全なんいどを"}, {"DIFFICULTIES", "クリアしよう"},
+{"BEAT ALL BOSSES FOR REMATCH", "全ボスを たおすと ボスラッシュ"}, {"COMPLETE MEGA MAN 9", ""}, {"FOR FAKE MAN", "ロックマン9を クリアで フェイクマン"},
+{"COMPLETE MM9 ON", "ロックマン9を どれかの"}, {"ANY DIFFICULTY", "なんいどで クリアしよう"},
 /* .. Endless */
 {"LOCKED", "ロック中"}, {"BEST %u", "ベスト %u"}, {"LAST RUN %d", "前回 %d"}, {"ONE LIFE. HOW FAR?", "ミスしたら 終わり。 どこまで 行ける？"}, {"EVERY GAME, ONE LIFE", "全ゲームを ノーミスで すすめ！"},
 {"COMPLETE MEGA MAN %d FIRST", "まず ロックマン%dを クリアしよう"}, {"PLAY EVERY GAME'S: %d OF %d", "全エンドレスを プレイしよう： %d／%d"},

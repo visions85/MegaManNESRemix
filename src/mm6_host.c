@@ -339,11 +339,14 @@ static int stage_loop(uint16_t address){
     CycModRegs r;cyc_mod_regs(&r);r.s=(uint8_t)(r.s-2);
     P(0x100+(uint8_t)(r.s+1),0x5F);P(0x100+(uint8_t)(r.s+2),0xCD);cyc_mod_set_regs(&r);s_held=1;mm6_retry_held();return 1;      /* on at CD60 */
 }
-#ifdef __SWITCH__
 /* No stage is played just now: the title, a select, the shop, a menu over the stage, a scene. (A room change holds the stage loop up for a moment.) */
 static bool in_menu(void){
     return cyc_ring_frame-s_stage_frame>90 || mm6_weapons_menu_open() || mm6_options_open() || mm6_retry_open() || mm6_psel_is_open() || mm6_shop_is_open();
 }
+/* The turbo button (issue 147; no key or button until the player gives it one): B again and again in play (cyc_input_turbo), one press in a menu, where B
+ * is BACK. Bass's buster fires by itself while B is down; with B let go in between he would walk and climb as he aims. */
+static bool turbo(void *ctx,int player){(void)ctx;return !in_menu() && !(!player && mm6_bass_selected() && !R(0x699));}
+#ifdef __SWITCH__
 static void pads(void *ctx,const struct CycBindings *b,const struct CycInputFrame *in,struct CycInputState *st){(void)ctx;mm6_switch_pads_game(in_menu(),b,in,st);}
 #endif
 static void input(void *ctx,uint8_t buttons[2]) {
@@ -677,8 +680,8 @@ const CycHostExtras *cyc_host_extras(void) {
 #define PAD_RIGHT "b"
 #endif
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
-            "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
-        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder",PAD_TOP,PAD_RIGHT,"lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.tap_pad=0x20,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
+            "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand","Turbo fire"},   /* mm6_wheel.c */
+        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder",PAD_TOP,PAD_RIGHT,"lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.tap_pad=0x20,.turbo=15,.turbo_pad=0x40,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
     static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, L + R is the Mega Buster, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},
@@ -713,7 +716,7 @@ const CycHostExtras *cyc_host_extras(void) {
 #ifdef __SWITCH__
         .pads=pads,
 #endif
-        .power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=find_rom,.straight_in=straight_in,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
+        .power_on=power,.input=input,.turbo=turbo,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=find_rom,.straight_in=straight_in,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,.post_bug_report=mm6_bug_post,

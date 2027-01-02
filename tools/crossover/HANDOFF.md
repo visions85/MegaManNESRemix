@@ -3428,3 +3428,14 @@ User: "F9 reports". 97 open ones, most from two players in 0.99.19. The last six
 - **MM7's ending** (`085810`): `mm6_ending7.c`, notes in `mm7/STAGE_wily4.md`. `RM7_CYCROWS` is 64 now, so the pictures of MM7's opening fade by their whole table.
 - Nine + three more of Rockman 7 FC's files are required. Save states from before do not load (other sprites in the cartridge).
 - **METER POSITION** (OPTIONS, VIDEO; user 2027-01-02): REMIX (default: his bars left, the boss's right, now in 4:3 too) or ORIGINAL (all three at the left, in widescreen too). `mm6_hud_edge` and `mm6_hud_remix` in `mm6_hud.c`; in the settings file `meters-original 1`; QA: `MM6_METERS=original` / `remix`. In 4:3 with every view option off `native_meters` (`mm6_view.c`) moves them in the console's own picture (overlay bit 8192, always on with REMIX). Two players have their own bars, the boss's at the right, whatever is set.
+
+## Fake Man after one clear, and turbo fire (2027-01-02, branch `crossover/fake-turbo`, engine branch `mod/turbo`, issues 145 and 147)
+
+- **Fake Man** (user): open once MM9's eight bosses and its castle are done in one version, whichever (`fake_open`, `mm6_select.c`). The texts on the SPECIAL page and in its box say so, in all languages.
+- **Turbo fire** (user: no button by default, on the button config screen): TURBO FIRE on OPTIONS, CONTROLS; a sixteenth game button (`e11` in config.ini, `E11` in input routes). While it is held, B is down for two frames and up for two.
+  The engine does it (`cyc_input_turbo`; `turbo` and `turbo_pad` in the input profile) before the input is recorded or sent, so the game sees only B. In a menu it is one press of B (`turbo` in `mm6_host.c`), or holding it
+  on the stage select would open and shut the shop. Bass's buster fires by itself while B is down, so for him it is held: with B let go in between he would walk and climb as he aims.
+- `CYC_MOD_INPUT_ACTIONS` (`cyc_mod.h`) is the number of bindings a game's page can change: one more for every game button, or the page says NOT CHANGED.
+- The engine's input tests failed since the disk system moved to fdsrecomp (ee9b8fc): they looked for its settings, which are not there without it. They ask first now.
+- Checked on Linux: the three input tests; Fake Man with no clear, Normal alone and Hero alone; the texts in English, Spanish and Japanese; turbo with Mega Man, Zero and Bass; a controller button chosen on the page, saved, and used in
+  Elec Man's stage. Not tried: two players, online, a keyboard key, Windows, Mac, Android (no button on the screen for it), Switch.
