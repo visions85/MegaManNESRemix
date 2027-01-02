@@ -70,6 +70,7 @@ Two rows (used up / kept), scrolling right, six shown. New:
 | Proto Man, Bass | 300 each (ours) | must be bought before PLAYER SELECT offers them (`mm10/PLAYER_SELECT.md`), once for all save slots; a save that already played one keeps him |
 | Double Jump | 400 (user) | Bass only, in his shop: a second jump in the air (`mm10/BASS.md`). In the pause menu it has the hair's place, which he has no use for |
 | Homing Arm | 800 (user) | the Super Adapter's arm finds enemies (`mm7/SUPER_ADAPTER.md`). Not in Bass's shop, not on the pause menu; the shop puts it away |
+| Charge Keeper | 400 (user) | a hit does not take the buster's charge (F9 report 657c98, a player's wish; no game has it). Half charges too, with Proto Man and the adapters as well. MM6 clears the charge at one place, 38:84DB, and ends its glow: `mm6_shop_hit` (38:84B0) notes both, `on_knockback` (38:8504, same frame) puts them back. B let go while he is hurt: the shot goes as soon as he can shoot. Not in Bass's shop (no charge), not with two players (no shop there), not on the pause menu (full); the shop puts it away. Save: two free bits of Eddie's byte |
 
 The double jump is kept in two free bits of the shop's Eddie byte (file byte 45: 2 = his, 4 = on), so the save version stays 30. The homing arm has two more (8, 16). A build before it
 reads such a save, but shows an Eddie call too many and loses the double jump when it saves.

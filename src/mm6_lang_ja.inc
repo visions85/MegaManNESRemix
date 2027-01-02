@@ -165,6 +165,7 @@
 {"HEALTH YOU DO NOT NEED", "あまった ライフエネルギーで E缶を つくります。"}, {"FILLS A NEW ENERGY TANK.", ""}, {"BLUE HAIR", "あおい かみ"}, {"NO HELMET AND BLUE HAIR.", "ヘルメットなしで かみが あおくなります。"},
 {"PLAY AS HIM. PICK HIM WHEN", "ゲームを 始めるときに えらべます。"}, {"YOU START OR CONTINUE.", ""}, {"DOUBLE JUMP", "2だんジャンプ"}, {"JUMP ONCE MORE IN THE AIR.", "ジャンプ中に もう一度 ジャンプできます。"},
 {"YOURS FOR GOOD.", ""}, {"HOMING ARM", "ホーミングアーム"}, {"THE ARM OF THE SUPER", "スーパーアダプターの アームが てきを おいます。"}, {"ADAPTER FINDS ENEMIES.", ""},
+{"CHARGE KEEPER", "チャージキーパー"}, {"A HIT DOES NOT TAKE YOUR", "ダメージを うけても チャージが きえません。"}, {"CHARGE. YOURS FOR GOOD.", ""},
 {"TREBLE ITEM", "ゴスペルアイテム"}, {"TREBLE BRINGS AN ITEM.", "ゴスペルが アイテムを はこびます。 ポーズ中に使用。"}, {"TREBLE RESCUE", "ゴスペルレスキュー"},
 {"TREBLE CARRIES YOU WHEN YOU", "あなに おちたとき 一度だけ 助けにきます。"},
 {"TRADE YOUR SCREWS HERE.", "集めた ネジは ここで アイテムと こうかんできます。"}, {"THANK YOU! ANYTHING ELSE?", "ありがとう！ 次は どれにする？"}, {"NO? TAKE YOUR TIME.", "いらないの？ ゆっくり えらんでね。"},

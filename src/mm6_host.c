@@ -182,7 +182,7 @@ int mm6_controls_restore_palette(void) {
  * says that it was a teleporter's (IN) it goes back on in the first frame he stands (two players: mm6_coop.c, initialize). Any other load, a death's or the next
  * stage's, leaves him the buster (issues 129, 137, 140). */
 static struct {uint8_t weapon[2],noted,go;} s_rearm;   /* go: bit 0 / 1 = this player's is still to come */
-static int hurt_begin(uint16_t address) {(void)address;S.hurt=1;S.pending=0;return 0;}
+static int hurt_begin(uint16_t address) {(void)address;S.hurt=1;S.pending=0;mm6_shop_hit();return 0;}
 static int hurt_end(uint16_t address) {
     S.hurt=0;S.pending=0;
     if(address==0x802D){S.buster=BUSTER_IDLE;S.stash=0;mm6_coop_arrival();}
