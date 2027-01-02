@@ -3,13 +3,17 @@
  * The engine does the rest (cyc_bug_upload.h): the box that asks, the ZIP without the player's name, the thread this runs on, and another try
  * at the next start. The server takes one ZIP of up to 64 MB and answers with the name it gave the report; it gives nothing back to anybody.
  *
- * On a computer the system's own curl does it, as for the update check (mm6_update.c). Android: GameActivity.post(), over Java. */
+ * On a computer the system's own curl does it, as for the update check (mm6_update.c). Android: GameActivity.post(), over Java.
+ * The Switch: libcurl (mm6_switch.c). */
 #include "mm6_bug_post.h"
 
 #ifdef CYC_WITH_RECOMP_UI
 #include "launcher_cover.h"
 #ifdef __ANDROID__
 #include "mm6_android.h"
+#endif
+#ifdef __SWITCH__
+#include "mm6_switch.h"
 #endif
 #include <SDL.h>
 #include <stdio.h>
@@ -26,6 +30,8 @@ int mm6_bug_post(void *ctx, const char *zip, char *answer, size_t cap)
     answer[0] = 0;
 #ifdef __ANDROID__
     return mm6_android_post(PLACE, zip, answer, cap);
+#elif defined(__SWITCH__)
+    return mm6_switch_post(PLACE, zip, answer, cap);
 #else
     char path[1400];                                    /* beside the ZIP: curl writes the answer into a file */
     if (snprintf(path, sizeof path, "%s.answer", zip) >= (int)sizeof path) return -1;

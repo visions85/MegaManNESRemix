@@ -84,17 +84,35 @@ nesrecomp_add_cycle_game(MegaManNESRemix ROM "${NESRECOMP_ROM}"
 if(ANDROID)   # start-up and the file pickers of the app (docs/ANDROID.md)
     target_sources(MegaManNESRemix PRIVATE "${CMAKE_SOURCE_DIR}/src/mm6_android.c")
 endif()
+if(NINTENDO_SWITCH)   # start-up, files and controllers of the console, in front of the C library's and SDL's (docs/SWITCH.md)
+    target_sources(MegaManNESRemix PRIVATE "${CMAKE_SOURCE_DIR}/src/mm6_switch.c" "${CMAKE_SOURCE_DIR}/src/mm6_switch_pads.c")
+    foreach(file mm6_switch mm6_switch_pads)
+        file(READ "${CMAKE_SOURCE_DIR}/src/${file}.c" text)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/${file}.c")
+        string(REGEX MATCHALL "__wrap_[A-Za-z_]+" names "${text}")
+        list(REMOVE_DUPLICATES names)
+        foreach(name ${names})
+            string(REPLACE "__wrap_" "" name "${name}")
+            target_link_options(MegaManNESRemix PRIVATE "-Wl,--wrap=${name}")
+        endforeach()
+    endforeach()
+    target_link_libraries(MegaManNESRemix PRIVATE curl mbedtls mbedx509 mbedcrypto z nx)
+endif()
 # Shared Mega Man content: the Proto Man atlas.
 include("${NESRECOMP_ROOT}/content/megaman/megaman.cmake")
 nesrecomp_megaman_content(MegaManNESRemix PROTOMAN_ATLAS)
 target_include_directories(MegaManNESRemix PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}" "${NESRECOMP_ROOT}/runner/src")
 # Online co-op: this title opts in to the engine's netplay.
-nesrecomp_enable_recomp_net(MegaManNESRemix)
+if(NOT NINTENDO_SWITCH)   # (not tried there yet: docs/SWITCH.md)
+    nesrecomp_enable_recomp_net(MegaManNESRemix)
+endif()
 # Players on Windows, Linux, macOS and Android can meet: the sources are compared, not the program file. The full
 # state was the same on all of them over every crossover route (tools/crossover/qa/state_compare.py: run it again
 # before a release). A new formula with sin(), atan2() and the like whose result a save state holds goes into
 # tools/crossover/qa/state_math.c, which compares them for every input.
+if(NOT NINTENDO_SWITCH)
 nesrecomp_net_source_identity(MegaManNESRemix src CMakeLists.txt game.toml cyc_seeds_usa.txt nesrecomp/runner/cyc nesrecomp/runner/src
     nesrecomp/runner/include nesrecomp/common nesrecomp/content nesrecomp/recompiler nesrecomp/lib)
+endif()
 add_custom_command(TARGET MegaManNESRemix POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/mods/preloaded" "$<TARGET_FILE_DIR:MegaManNESRemix>/mods")
