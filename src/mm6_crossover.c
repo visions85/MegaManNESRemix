@@ -2153,7 +2153,8 @@ int mm6_crossover_list_from(int k, int page, int x)      /* [MM7] stage k's list
 /* ---- the pause menu's colours --------------------------------------------------
  * MM6 loads its menu's palette (set $21, only at 38:92A7) while the screen is black, and the stage's again on closing
  * (95DF; 95F8 follows, before the fade-in). The converted stages' colour code runs every frame: in between it waits,
- * or the menu has the stage's colours. */
+ * or the menu has the stage's colours. What draws into the background waits too, from the clearing of the screen just before
+ * (3E:C9BF from 92A4): that takes longer than a frame, and a machine put there in the middle of it stood on the menu. */
 static uint8_t s_menu_pal;
 int mm6_crossover_menu(void) { return s_menu_pal; }
 static int on_menu_palette(uint16_t addr)
@@ -2162,7 +2163,7 @@ static int on_menu_palette(uint16_t addr)
     CycModRegs r; cyc_mod_regs(&r);
     if (addr == 0x95F8 || addr == 0xBA3F) s_menu_pal = 0;             /* closed; a stage starts */
     if (addr == 0xBA3F) mm6x4_layer_forget();                         /* (the layer kept over the menu is the closed menu's) */
-    else if (r.a == 0x21) s_menu_pal = 1;
+    else if (addr == 0xC9BF ? R(0x0100 + (uint8_t)(r.s + 1)) == 0xA6 && R(0x0100 + (uint8_t)(r.s + 2)) == 0x92 : r.a == 0x21) s_menu_pal = 1;
     return 0;
 }
 static int menu_ss_get(uint8_t *out, int cap) { if (!s_menu_pal) return 0; if (cap < 1) return -1; out[0] = 1; return 1; }
@@ -2898,8 +2899,8 @@ void mm6_crossover_register(void)
     nes_mod_register_savestate_hook("mm6.crossover.menu", menu_ss_get, menu_ss_set);
     nes_mod_register_savestate_validator("mm6.crossover.menu", menu_ss_valid);
     static const struct { const char *id; uint16_t at; } menu[] = {
-        {"mm6.crossover.menu-open", 0xC9EF}, {"mm6.crossover.menu-closed", 0x95F8}, {"mm6.crossover.menu-stage", 0xBA3F}};
-    for (int i = 0; i < 3; ++i)
+        {"mm6.crossover.menu-open", 0xC9EF}, {"mm6.crossover.menu-clear", 0xC9BF}, {"mm6.crossover.menu-closed", 0x95F8}, {"mm6.crossover.menu-stage", 0xBA3F}};
+    for (int i = 0; i < 4; ++i)
         if (!nes_mod_register_function_entry_plugin(menu[i].id, menu[i].at, on_menu_palette) || !nes_mod_set_function_hook_enabled(menu[i].id, 1))
             fprintf(stderr, "[crossover] hook %s not registered\n", menu[i].id);
     if (!nes_mod_register_function_entry_plugin("mm6.crossover.beam-floor", 0xE0A2, on_beam_floor) ||

@@ -11,6 +11,8 @@ background (`w4_put7` into a picture of NES colours, `w4_show7` cuts it into til
 a line. Sprites: the machine's hat and Wily's face in its window (their colours do not fit into the rows), the small ones, the four aimed balls, scrap, Treble,
 Bass. The background shows a frame later than sprites made with it, so the machine is drawn as it was a frame ago. When a picture needs more tiles than the
 page has (230), single dots go first. White from a hit: all but the dark blue, as `wmachine.pc`.
+Nothing of it is drawn while the pause menu has the screen (`mm6_crossover_menu`, from the moment MM6 clears it): it stood on the menu in pieces, in its own colours,
+until 2027-01-01 (F9 report 18ff65). The same held for Wily 2's turtle, MM9's shark and Twin Devil and MM10's machine and capsule.
 
 ## The Wily Machine (TWMachine $4BD840, 28 bars, song boss2)
 

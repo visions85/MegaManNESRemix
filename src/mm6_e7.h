@@ -1169,7 +1169,7 @@ int mm6_en9x_cell(int k, int page, int x16, int y16, uint8_t t[4], uint8_t *pal)
 }
 void mm6_en9x_fire(int x, int y) { const int s = mm6x_x9_stage(duel7() ? mm6_wily7h_guest() : mm6_crossover_current()); if (is7(s) && stage7(s)->fire) stage7(s)->fire(s, x, y); }
 static int e7_side(int k) { const int s = mm6x_x9_stage(k); return is7(s) && stage7(s)->side ? stage7(s)->side() : 0; }
-void mm6_en7x_late(int k) { if (duel7()) k = mm6_wily7h_guest(); const int s = mm6x_x9_stage(k); if (mm6_en9x_ready(k) && stage7(s)->late) stage7(s)->late(k, s); }
+void mm6_en7x_late(int k) { if (mm6_crossover_menu()) return; if (duel7()) k = mm6_wily7h_guest(); const int s = mm6x_x9_stage(k); if (mm6_en9x_ready(k) && stage7(s)->late) stage7(s)->late(k, s); }
 /* a rematch begins: nothing of the stage before, nor of the last fight, is left */
 void mm6_en7x_fresh(void) { memset(sram(), 0, EN_STAGE_RAM); memset(s_ram7, 0, sizeof s_ram7); memset(s_own7, 0, sizeof s_own7); }
 int mm6_en7x_over(int k, void (*px)(int page, int x, int y, int colour)) { const int s = mm6x_x9_stage(k); if (!is7(s) || !stage7(s)->over) return 0; stage7(s)->over(s, px); return 1; }
