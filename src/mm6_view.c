@@ -8,6 +8,7 @@
 #include "mm6_proto.h"
 #include "mm6_bass.h"
 #include "mm6_wpose.h"
+#include "mm6_scene7.h"
 #include "mm6_wpose7.h"
 #include "mm6_char.h"
 #include "cyc_ring.h"
@@ -387,6 +388,8 @@ static void sides(uint32_t *out,int W,int origin,const uint32_t *native,int pain
     else if(painted)for(int y=0;y<240;y++)memcpy(plain+y*256,out+y*W+origin,256*sizeof *out);
     else{if(!cyc_render_background(plain)){if(!native)return;memcpy(plain,native,sizeof plain);}if(view_scene())kind=MM6_SIDES_SCENE;}
     mm6_sides_paint(out,W,origin,plain,kind,painted<=0,NULL);
+    uint32_t white;                                                        /* [MM7] lightning over its castle: beside it too (the picture is lines 8 to 231) */
+    if(painted>0 && mm6_scene7_lit(&white))for(int y=8;y<232;y++)for(int x=0;x<W;x++)if((x<origin || x>=origin+256) && out[y*W+x]==0xFF000000u)out[y*W+x]=white;
 }
 /* The compositor: the view's picture, then the skip icon on top (painting the native picture itself
  * when the view leaves this frame to it). */

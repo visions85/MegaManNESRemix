@@ -8,6 +8,7 @@
 #include "mm6_crossover9.h"
 #include "mm6_crossover.h"
 #include "mm6_save.h"
+#include "mm6_scene7.h"
 #include "mm6_select.h"
 #include "mm6_bosses.h"
 #include "mm6_weapons.h"
@@ -26,13 +27,15 @@
 #define W4 (MM6X_WILY7_FIRST + 3)
 #define F_CLEAR 0x80
 #define REACHED 3                                        /* flags: the stage reached */
+#define MAP_51 0x0C                                      /* $51 for MM6's castle-map screen, where mm6_scene7.c plays */
+enum { MAP = 3 };                                        /* S.warp: the castle's picture is on, the stage after it */
 enum { JINGLE = 240 };                                   /* frames of the fanfare before he leaves (TStageClear $487858: 240 to 480) */
 
 static struct {
     uint8_t version;
     uint8_t beaten, flags, refights;
     uint8_t live;                                        /* a castle stage is loaded and playing */
-    uint8_t warp;                                        /* 1 the $F0 = 2 now is a warp, not a death; 2 its load */
+    uint8_t warp;                                        /* 1 the $F0 = 2 now is a warp, not a death; 2 its load, 3 (MAP) */
     uint8_t stage;                                       /* the stage of `frames` */
     uint8_t won;                                         /* the boss is down: 1 its end is seen out, 2 the fanfare, 3 he leaves */
     uint16_t down;                                       /* frames left of that */
@@ -68,9 +71,10 @@ static void reached(int k)
 }
 uint8_t mm6_wily7_enter(int k)
 {
-    (void)k;
     S.live = S.warp = S.won = 0; S.down = 0;
-    return 0;
+    if (!mm6_scene7_begin(k - W1)) return 0;
+    S.warp = MAP;
+    return MAP_51;
 }
 void mm6_wily7_boss_down(int k, int hold)
 {
@@ -135,6 +139,7 @@ int mm6_wily7_result(void)
     S.frames = 0; S.stage = (uint8_t)nk;
     for (int i = 0; i < 64 && mm6_weapons_refill_all(1); ++i) mm6_weapons_refill_all(0);
     reached(nk);
+    if (mm6_scene7_begin(nk - W1)) { S.warp = MAP; W_(0x51, MAP_51); W_(0xF0, 4); return 0; }
     W_(0xF0, 2);                                         /* MM6's death exit: CD4C loads at page $0684, no life lost */
     return 0;
 }
@@ -142,6 +147,7 @@ void mm6_wily7_stage_begin(void)
 {
     const int k = cur();
     if (!s_on) return;
+    if (S.warp == MAP && R(0x51) == MAP_51) W_(0x51, 0);   /* after the map: stage 0's slot */
     if (k < 0 || !mm6x_is_wily7(k) || R(0x51) != 0) { S.live = 0; return; }
     if (S.stage != k) { S.stage = (uint8_t)k; S.frames = 0; }
     if ((S.flags & REACHED) != k - W1) reached(k);
