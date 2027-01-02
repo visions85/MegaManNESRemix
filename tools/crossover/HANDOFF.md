@@ -3457,3 +3457,14 @@ User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The 
 - Checked on Linux, headless, the program before beside it, one short run each: three weapons on Crash Man's ladder; the puff at a Press, in 16:9 too; a Springer, a turret of Gravity Man's stage and MM6's walrus shot while frozen; two Presses, three drops; both castle doors, Wily 3's in 16:9 too;
   all eight intros, Needle Man's the same as before; the game over in MM2's look in 4:3 and MM3's in 16:9; an M-tank bought.
 - Not tried: a real window, Windows, Mac, Android, online; two players (the puff's last picture with two Air Shooters); the whole Alien fight (the door's cells are gone from the map before it); each of the 76 weapons on a ladder.
+
+## Four more F9 reports (2027-01-02, branch `crossover/f9-four`, from 05acc9b)
+
+- **Charge Man's drop into the train** (`153609`): MM5's pose was written into OAM as Mega Man for everybody. `own_picture` (`mm6_train5.c`) hands those sprites to the view (`mm6_view_ride`, as on the water bike), which draws the player's own jump there: Bass, Proto Man, Zero, no helmet, two players.
+  `MM6_BODY_ASIDE` (a bit of `native_palette`) marks a body whose sprites are not in the sprite list; with no-flicker or widescreen it is drawn beside the list. The view's state check has to know every such bit, or states saved in that second do not load.
+- **MM5's weapon-get screen with the Gemini Laser** (`155306`): Gemini Man's stars scrolled on over it, since $57 is still a page of his stage. `on_frame` (`mm6_enemies.c`) leaves a stage's gimmicks alone while a weapon-get screen is up, for all stages and looks.
+- **MM6's weapon-get screen** (`165626`) cut names at 8 letters (H.KNUCKL). `whole` (`mm6_wget.c`) has the 14 that were cut; there is room for 12. The menus keep the short ones.
+- **TOP SPIN** (`171351`): the Rockman names had TAP SPIN (from issue 76's list). Rockman 3's own cartridge writes TOP SPIN, and so do we now (user 2027-01-02). The Japanese name is as it was (タップスピン).
+- Checked on Linux, headless: the drop with all four characters, Bass in 16:9 with no-flicker, two players; states saved during it and on the water bike, loaded and played on; the water bike with Bass as before; both weapon-get screens from the boss's end, in MM3's, MM5's and MM6's look, English, Japanese and Spanish.
+- R.BOOMERANG (11 letters, the longest) was put in the Hard Knuckle's place for a test: it ends 7 px before him.
+- Not tried: the drop on page 25, no helmet, online, Windows, Mac, Android; the other 13 names in their own demos.

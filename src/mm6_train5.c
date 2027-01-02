@@ -253,6 +253,17 @@ static void draw_pose(unsigned rec, int behind, int right)
         W(0x8C, o + 4);
     }
 }
+/* MM5's pose is Mega Man's. Everybody else (and Mega Man without his helmet) falls in his own jump: the sprites from OAM byte `from` on are
+ * his, and the view draws him in their place (as on the water bike). He was blue down to the train's floor (F9 report 153609) */
+static void own_picture(int from, int behind, int right)
+{
+    Mm6ProtoBody b;
+    mm6_proto_body(&b);
+    if (!b.active || R(0x8C) <= from) return;
+    if (b.active == 2) { b.active = 1; b.form = 0; }      /* (Rush's armour on Proto Man: only his head is drawn over MM6's own sprites, which are not these) */
+    b.right = right != 0; b.behind = behind != 0;
+    mm6_view_ride(&b, from, R(0x8C));
+}
 static int on_draw(uint16_t a)
 {
     (void)a;
@@ -268,7 +279,9 @@ static int on_draw(uint16_t a)
     tiles_in(rec);
     r[TR_TILES] = 2;
     W(O_FLAGS, R(O_FLAGS) | 1);                           /* MM6's own sprite hidden (his update clears it) */
+    const int from = R(0x8C);
     draw_pose(rec, p != TR_FADEIN, r[TR_FACE]);
+    own_picture(from, p != TR_FADEIN, r[TR_FACE]);
     return 0;
 }
 

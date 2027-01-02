@@ -203,6 +203,15 @@ static void watch_names(int at, const uint8_t *tiles, int n, uint8_t blank, uint
     if (s_lines < LINES) s_line[s_lines++] = l;
     active();
 }
+/* What the game types becomes `names`, in its own letters, whatever the language. A longer one goes on to the right; where the game types blanks there
+ * too they must be in `english`, or they take its end away again */
+void mm6_words_watch_names(int at, const char *english, uint8_t blank, uint8_t (*font)(char), const char *names)
+{
+    uint8_t t[WIDTH];
+    int n = 0;
+    for (; english[n] && n < WIDTH; ++n) t[n] = english[n] == ' ' ? blank : font(english[n]);
+    watch_names(at, t, n, blank, font, names);
+}
 void mm6_words_watch_text(int at, const char *english, uint8_t blank, uint8_t (*font)(char), const char *ja, int from)
 {
     uint8_t t[WIDTH];

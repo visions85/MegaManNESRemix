@@ -246,6 +246,17 @@ static void fill_w(void)
 }
 /* MM6's own screen: what it types (list $60 + $51 of bank $3D: YOU GET, a name of 8 letters, its adaptors), in Japanese */
 static uint8_t font6(char c) { return c >= 'A' && c <= 'Z' ? (uint8_t)(0x0B + c - 'A') : c == '.' ? 0x25 : 0; }
+/* The menu's names have 8 letters at most, and some are cut. Here is room for 12, up to where he stands for the demo (F9 report 165626: H.KNUCKL) */
+static const char *whole(const char *s)
+{
+    static const char *const k[][2] = {
+        {"A.SHOOTR", "A.SHOOTER"}, {"Q.BOOMER", "Q.BOOMERANG"}, {"T.STOPPR", "T.STOPPER"}, {"M.MISSIL", "M.MISSILE"}, {"H.KNUCKL", "H.KNUCKLE"},
+        {"F.STOPPR", "F.STOPPER"}, {"R.BOOMER", "R.BOOMERANG"}, {"D.CRUSHR", "D.CRUSHER"}, {"D.MISSIL", "D.MISSILE"}, {"S.BARRIR", "S.BARRIER"},
+        {"I.SLASHR", "I.SLASHER"}, {"R.STRIKE", "R.STRIKER"}, {"S.CRUSH", "S.CRUSHER"}, {"B.CRACK", "B.CRACKER"},
+    };
+    for (unsigned i = 0; i < sizeof k / sizeof *k; ++i) if (!strcmp(s, k[i][0])) return k[i][1];
+    return mm6_names(s);
+}
 static void words6(void)
 {
     static const char *const k_short[8] = {"Y.SPEAR", "W.STORM", "B.ATTACK", "F.BLAST", "PLANT.B", "KNIGHT.C", "SILVER.T", "C.FLASH"};
@@ -255,7 +266,10 @@ static void words6(void)
     if (!s[0]) return;
     int at = 0x1C7;
     mm6_words_watch_text(0x185, "YOU GET", 0, font6, NULL, 0);
-    mm6_words_watch_text(at, s, 0, font6, s_w.ja, 0);
+    char typed[9];                                                  /* (with the blanks MM6 types behind it) */
+    snprintf(typed, sizeof typed, "%-8s", s);
+    if (!own && !s_w.ja && strcmp(whole(s), s)) mm6_words_watch_names(at, typed, 0, font6, whole(s));
+    else mm6_words_watch_text(at, s, 0, font6, s_w.ja, 0);
     if (S.extra != X6_JET && S.extra != X6_POWER) return;
     const char *const rush = S.extra == X6_JET ? "RUSH JET" : "RUSH POWER";
     at += (int)strlen(s) + 0x3B; mm6_words_watch_text(at, "AND", 0, font6, NULL, 0);

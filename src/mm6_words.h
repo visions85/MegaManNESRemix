@@ -24,6 +24,7 @@ void mm6_words_line(int at, const char *s, int n, uint8_t blank, uint8_t (*font)
 /* A line that is typed in English, by whatever way: its n tiles from `at` on. As they appear they become blanks, and ja comes as fast, from
  * cell at + from on. Nothing happens when a Japanese ja has no Japanese letter. It ends when something else is written there, or _wipe / _clear */
 void mm6_words_watch(int at, const uint8_t *tiles, int n, uint8_t blank, const char *ja, int from);
+void mm6_words_watch_names(int at, const char *english, uint8_t blank, uint8_t (*font)(char), const char *names);
 void mm6_words_watch_text(int at, const char *english, uint8_t blank, uint8_t (*font)(char), const char *ja, int from);
 void mm6_words_watch_color(int color);      /* the last line's: 1-3, where the tiles do not tell (another bank further up) */
 void mm6_words_buffer(void);                /* mm6_save.c, 3E:C6D7: the NMI is about to send MM6's nametable buffer */

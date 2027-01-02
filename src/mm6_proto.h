@@ -8,6 +8,7 @@ typedef struct {
     uint8_t palette[8];
     uint8_t who;   /* [BASS] MM6_CHAR_BASS: pose is a frame of his set (mm6_bass.c); else 0 (was padding: old states hold 0) */
 } Mm6ProtoBody;
+#define MM6_BODY_ASIDE 4   /* a bit of native_palette: his sprites are not in the sprite list (mm6_view_ride), he is drawn beside it */
 #define MM6_BODY_RIDE 5                        /* who: on Wave Man's jet ski (mm6_jetski5.c): pose is mm6_ski5_picture's */
 /* active: 0 native, 1 complete Proto pose, 2 native adapter with Proto head. */
 bool mm6_proto_set(int enabled,int mode,int start);

@@ -96,6 +96,7 @@ int b2w_part_themed(uint8_t type, uint8_t v);   /* [A] mm6_boss2w.c (its header 
 #include "mod_function_hooks.h"
 #include "mod_savestate.h"
 #include "mm6_keep.h"
+#include "mm6_wget.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1250,6 +1251,7 @@ static int on_frame(uint16_t addr)
     if (room >= 0 && room != s_room) load_room(stage, room);
     if (game_of(stage) == 1) edge_rooms(stage, page_now());
     if (s_sram_stage != stage) { memset(s_sram, 0, sizeof s_sram); s_sram_stage = (uint8_t)stage; }
+    if (mm6_wget_game()) return 0;                       /* the weapon-get screen: no stage there, but $57 is a page of it. Gemini Man's stars scrolled over it: MM5's look fell apart (F9 report 155306) */
     if (mm6_wily3h_guest() >= 0 && room >= 0) mm3_pal_anim(stage, room);
     if (mm6_wily3h_guest() >= 0 || mm6_wily4h_guest() >= 0) return 0;   /* [H3] [H4] a refight: not his stage's gimmicks */
     if (stage == 10 || stage == MM6X_DOC3_FIRST + 1) gemini_blocks(stage);   /* [S3] Doc Gemini's blocks too */

@@ -110,10 +110,11 @@ static int part(uint16_t address) {
 }
 void mm6_view_ride(const Mm6ProtoBody *b,int from,int to){
     if(cyc_mod_isolated())return;
-    const uint8_t owner=s_build.owner;s_build.body=*b;s_build.valid=1;s_build.owner=0;
+    const uint8_t owner=s_build.owner;s_build.body=*b;s_build.body.native_palette|=MM6_BODY_ASIDE;s_build.valid=1;s_build.owner=0;
     for(int at=from;at<to;at+=4)put(at/4);
     s_build.owner=owner;
 }
+static int aside(const Mm6ProtoBody *b){return b->who==MM6_BODY_RIDE || b->native_palette&MM6_BODY_ASIDE;}
 /* a weapon-get demo moves the sprites after the pass (mm6_wget.c): they stay their owners' */
 void mm6_view_part_moved(int slot){if(s_put[slot][4]){s_put[slot][0]=cyc_mod_peek((uint16_t)(0x200+slot*4));s_put[slot][3]=cyc_mod_peek((uint16_t)(0x203+slot*4));}}
 /* The mod changes the OAM after MM6's pass as well: a place that has another sprite by now (a boss's flames, over an object's
@@ -362,7 +363,7 @@ static void panel_scene(uint32_t *out,int seat){
     s_iced=mm6x_ice10_paint(out,256,0,left,NULL);
     if(!s_frame.native_scene)mm6x_storm10_paint(out,256,s_frame.camera-left,left,s_opaque);
     int origin=s_frame.camera-left,replace=s_enabled && s_frame.valid && s_frame.body.active==1;
-    if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,256,origin,&s_frame.body,s_behind);
+    if(replace && aside(&s_frame.body))body(out,256,origin,&s_frame.body,s_behind);
     /* sprites the mod put in beside MM6's objects (Mega Man on the jet ski, issue 74), in the console's order: see render_view */
     const uint8_t *oam=cyc_render_oam();uint8_t counts[240]={0},late[64]={0};int last=-1;memset(s_allowed,0,sizeof s_allowed);
     for(int slot=0;slot<64;slot++) {
@@ -634,7 +635,7 @@ static int render_view(uint32_t *out,int W,int H,int native_x0,const uint32_t *n
     if(!away && !demo && (s_no_flicker || s_wide) && mm6_sprites_ready()){
         mm6_sprites_audit(s_frame.owners,oam,replace,s_kept_shown);
         uint8_t hud_lines[240]={0};int hud_parts=0;
-        if(replace && s_frame.body.who==MM6_BODY_RIDE)body(out,W,origin,&s_frame.body,s_behind);   /* (not in the list: his object's sprites are hidden) */
+        if(replace && aside(&s_frame.body))body(out,W,origin,&s_frame.body,s_behind);   /* (not in the list: his object's sprites are hidden) */
         int last=-1;                                          /* the objects' last place: what is after it is behind them */
         for(int slot=0;slot<64;slot++)if(s_frame.owners[slot]!=255 && oam[slot*4]<239)last=slot;
         uint8_t late[64]={0};
@@ -732,7 +733,7 @@ static int valid(const uint8_t *in,int len) {
     for(int i=0;i<2;i++) {
         if(memcmp(p[i].magic,"M6V3",4) || p[i].valid>1 || p[i].panels>1 || p[i].native_scene>1 || (p[i].owner>22 && p[i].owner!=255))return 0;
         const Mm6ProtoBody *b=&p[i].body;
-        if((b->who!=0 && b->who!=MM6_BODY_ZERO && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE && b->who!=MM6_BODY_POSE && b->who!=MM6_BODY_TURN && b->who!=MM6_BODY_POSE7) || b->pose>=(b->who==MM6_BODY_ZERO?mm6_zero_poses():b->who==MM6_BODY_POSE7?MM6_WPOSE7_COUNT:b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who==MM6_BODY_POSE?MM6_WPOSE_COUNT:b->who==MM6_BODY_TURN?MM6_TURN_PICTURES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>(b->who==MM6_BODY_TURN?0x15:2) || b->native_palette>(1|MM6_BODY_SWIRL) || (b->active==2 && !b->form))return 0;
+        if((b->who!=0 && b->who!=MM6_BODY_ZERO && b->who!=MM6_CHAR_BASS && b->who!=MM6_BODY_HAIR && b->who!=MM6_BODY_ADAPT && b->who!=MM6_BODY_RIDE && b->who!=MM6_BODY_POSE && b->who!=MM6_BODY_TURN && b->who!=MM6_BODY_POSE7) || b->pose>=(b->who==MM6_BODY_ZERO?mm6_zero_poses():b->who==MM6_BODY_POSE7?MM6_WPOSE7_COUNT:b->who==MM6_BODY_RIDE?256:b->who==MM6_BODY_ADAPT?MM6_ADAPT_POSES:b->who==MM6_BODY_POSE?MM6_WPOSE_COUNT:b->who==MM6_BODY_TURN?MM6_TURN_PICTURES:b->who?MM6_BASS_FRAMES:CYC_PROTO_POSE_COUNT) || b->active>2 || b->right>1 || b->flipped>1 || b->behind>1 || b->form>(b->who==MM6_BODY_TURN?0x15:2) || b->native_palette>(1|MM6_BODY_SWIRL|MM6_BODY_ASIDE) || (b->active==2 && !b->form))return 0;
         for(int j=0;j<64;j++)if(p[i].owners[j]>22 && p[i].owners[j]!=255)return 0;
         for(int s=0;s<2;s++)for(int y=0;y<30;y++)for(int x=0;x<33;x++)if(p[i].palettes[s][y][x]>3 || p[i].present[s][y][x]>1)return 0;
     }
