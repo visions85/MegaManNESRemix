@@ -78,6 +78,7 @@
  * stages won, lives, the order's seed (3), deaths (2), game overs, seconds (3); the most stages won, the fastest clear in seconds (3). */
 #include "mm6_words.h"
 #include "mm6_jukebox.h"
+#include "mm6_upscreen.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_wget.h"
@@ -765,6 +766,13 @@ static int on_title_input(uint16_t addr)
 {
     (void)addr;
     if (mm6_title_input_blocked()) { W(0x0042, 0); return 0; }
+    if (mm6_upscreen_is_open()) {                          /* a newer version (mm6_upscreen.c) */
+        const uint8_t b = R(0x0042);
+        W(0x0042, 0);
+        mm6_upscreen_title_frame(b);
+        if (!mm6_upscreen_is_open() && s_menu >= 0) W(0x04CD, MENU_TOP + ROW_STEP * s_row);
+        return 0;
+    }
     if (s_menu < 0) return 0;
     mm6_stats_title();
     uint8_t pressed = R(0x0042);

@@ -599,6 +599,7 @@ static void tcp(void *ctx){(void)ctx;cyc_tcp_register("mm6_state","MM6 co-op sta
 #ifdef CYC_WITH_RECOMP_UI
 static int menu_get(void *ctx,const RecompRuntimeUiItem *item,int *out){
     (void)ctx;if(!strcmp(item->key,"mm6.coop_wait")){*out=mm6_coop_wait_both();return 1;}
+    if(!strcmp(item->key,"mm6.update_check")){*out=mm6_update_check_setting(-1);return 1;}
     if(strcmp(item->key,"mm6.coop_view"))return 0;*out=mm6_coop_view_mode();return 1;
 }
 static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value){
@@ -606,11 +607,13 @@ static int menu_set(void *ctx,const RecompRuntimeUiItem *item,int value){
         if(!mm6_coop_enabled() || mm6_net_locked() || value<0 || value>1)return 0;
         mm6_coop_wait_set(value);return 1;
     }
+    if(!strcmp(item->key,"mm6.update_check")){if(value<0 || value>1)return 0;mm6_update_check_setting(value);return 1;}
     if(strcmp(item->key,"mm6.coop_view") || !mm6_coop_enabled() || value<0 || value>3 || !mm6_net_view_allowed(value))return 0;
     mm6_host_view_set(value);return mm6_coop_view_mode()==value;
 }
 static int menu_enabled(void *ctx,const RecompRuntimeUiItem *item){
     (void)ctx;if(!strcmp(item->key,"mm6.coop_wait"))return mm6_coop_enabled() && !mm6_net_locked();
+    if(!strcmp(item->key,"mm6.update_check"))return 1;
     return !strcmp(item->key,"mm6.coop_view") && mm6_coop_enabled() && (!mm6_net_locked() || mm6_coop_independent());
 }
 static bool menu_netplay_allowed(void *ctx,const RecompRuntimeUiItem *item,int value){
@@ -624,10 +627,16 @@ static const RecompRuntimeUiItem menu_items[]={
      .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=3,.step=1,.choices=view_choices,.choice_count=4},
     {.key="mm6.coop_wait",.section="Gameplay",.label="Room transitions",
      .description="Choose whether either player can lead or both must approach an exit.",
-     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=1,.step=1,.choices=wait_choices,.choice_count=2}
+     .type=RECOMP_RUNTIME_UI_CHOICE,.minimum=0,.maximum=1,.step=1,.choices=wait_choices,.choice_count=2},
+    {.key="mm6.update_check",.section="System",.label="Check for updates",
+     .description="When the game starts, look for a newer version. Nothing is downloaded before you say so.",
+     .type=RECOMP_RUNTIME_UI_BOOL,.minimum=0,.maximum=1,.step=1}
 };
 static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_value=menu_set,.is_enabled=menu_enabled};
 #endif
+/* (a window's start: config.ini is read, the launcher comes next) */
+static const char *find_rom(void *ctx,const char *given) { if(!cyc_mod_headless())mm6_update_begin();return mm6_files_find(ctx,given); }
+static bool straight_in(void *ctx) { (void)ctx;return mm6_selfupdate_again()!=0; }
 static void load_setting(void *ctx,const char *key,const char *value) { mm6_files_load_setting(ctx,key,value); mm6_update_load_setting(key,value); }
 static void save_settings(void *ctx,FILE *f) { mm6_files_save_settings(ctx,f); mm6_update_save_settings(f); }
 const CycHostExtras *cyc_host_extras(void) {
@@ -665,7 +674,7 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
         {"--mm6-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"}};
-    static const CycHostExtras extras={.state_name="mega-man-nes-remix",.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=mm6_files_find,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
+    static const CycHostExtras extras={.state_name="mega-man-nes-remix",.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=find_rom,.straight_in=straight_in,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,.post_bug_report=mm6_bug_post,

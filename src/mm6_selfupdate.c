@@ -1,4 +1,4 @@
-/* mm6_selfupdate.c - the game updates itself (user, 2026-12-30: an "Update now" button in the launcher's line about a new version)
+/* mm6_selfupdate.c - the game updates itself (user, 2026-12-30: "Update now"; since 2027-01-01 on a screen of the game's, mm6_upscreen.c)
  *
  * What is downloaded: the release's own files, the ones players download. SHA256SUMS.txt names each with its hash, and SHA256SUMS.txt.sig
  * is its signature with the key whose public half is below (tools/crossover/sign_release.sh). The names hold the version, so an old release
@@ -10,6 +10,7 @@
  *   journal   what is about to be done, a line a file: R replace, N new, D no longer there. The program itself comes last.
  *   old/      what was replaced
  *   done      the journal when everything is in place; the next start removes the folder
+ *   again     the new version is started by this one: it goes straight to the game, without the launcher (mm6_selfupdate_again)
  * A program that finds a journal at its start was cut off in between, and undoes it. On Linux each step leaves the old or the new file, never
  * none. On Windows, where a running program can be renamed but not replaced, there is a moment without; Play.bat brings back what is missing.
  * Without program-files.txt (somebody's own build) or in a folder that cannot be written, the launcher shows the download page as before.
@@ -80,6 +81,7 @@ static char s_version[VERSION];
 static double s_size;
 static SDL_Thread *s_thread;
 static SDL_atomic_t s_stop, s_running, s_restart;
+static int s_again;                                     /* this start comes from an update */
 static SDL_SpinLock s_lock;
 static struct { int state, can_stop; float fraction; char text[256]; } s_now;
 
@@ -104,6 +106,17 @@ void mm6_selfupdate_status(RecompLauncherCUpdateStatus *out)
     SDL_AtomicUnlock(&s_lock);
     out->text = text;
 }
+int mm6_selfupdate_now(char *text, size_t cap, float *fraction)
+{
+    SDL_AtomicLock(&s_lock);
+    const int state = s_now.state;
+    *fraction = s_now.fraction;
+    snprintf(text, cap, "%s", s_now.text);
+    SDL_AtomicUnlock(&s_lock);
+    return state;
+}
+int mm6_selfupdate_can_stop(void) { SDL_AtomicLock(&s_lock); const int v = s_now.state == RECOMP_LAUNCHER_UPDATE_BUSY && s_now.can_stop; SDL_AtomicUnlock(&s_lock); return v; }
+_Static_assert((int)MM6_UP_BUSY == RECOMP_LAUNCHER_UPDATE_BUSY && (int)MM6_UP_FAILED == RECOMP_LAUNCHER_UPDATE_FAILED && (int)MM6_UP_CLOSE == RECOMP_LAUNCHER_UPDATE_CLOSE && (int)MM6_UP_DONE == RECOMP_LAUNCHER_UPDATE_DONE, "the same numbers");
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
 static int spawn(const char *const *argv, const char *version, int seconds);
@@ -856,7 +869,7 @@ int mm6_selfupdate_possible(void)
 }
 static int clear(void)                                  /* everything in the folder but the guard and the download, and DONE when something else stays */
 {
-    static const char *const part[] = {"new", "old", "disk", "journal", "journal.part", "Mega Man NES Remix.app", MM6_UPDATE_SIGNED, MM6_UPDATE_SIGNED ".code", MM6_UPDATE_SIGNED ".sig", MM6_UPDATE_SIGNED ".sig.code"};
+    static const char *const part[] = {"new", "old", "disk", "again", "journal", "journal.part", "Mega Man NES Remix.app", MM6_UPDATE_SIGNED, MM6_UPDATE_SIGNED ".code", MM6_UPDATE_SIGNED ".sig", MM6_UPDATE_SIGNED ".sig.code"};
     char path[P];
     int ok = 1;
 #ifdef __APPLE__
@@ -926,6 +939,8 @@ static void at_exit(void)
     }
     if (!SDL_AtomicGet(&s_restart)) return;
     fflush(NULL);
+    char again[P];
+    if (join(again, s_work, "again")) save(again, "", 0);
 #if defined(_WIN32)
     wchar_t w[P], dir[P];
     char path[P];
@@ -959,6 +974,7 @@ static void at_exit(void)
     perror(path);
 #endif
 }
+int mm6_selfupdate_again(void) { const int v = s_again; s_again = 0; return v; }
 /* Before main(): a program on its trial says that it starts, and which version it is. Else at_exit() is put in line first, so it comes last. */
 NES_MOD_CONSTRUCTOR(attempt)
 {
@@ -1000,6 +1016,7 @@ void mm6_selfupdate_start(void)
     const int fresh = mark && !strncmp(mark, text, strlen(text));
     SDL_free(mark);
     if (fresh) {
+        s_again = join(path, s_work, "again") && is_there(path);
         char line[80];
         snprintf(line, sizeof line, "This is now version %s.", CYC_BUILD_VERSION);
         say(RECOMP_LAUNCHER_UPDATE_DONE, -1, 0, line);
@@ -1012,4 +1029,8 @@ void mm6_selfupdate_start(void)
 }
 #else
 void mm6_selfupdate_start(void) {}
+int mm6_selfupdate_now(char *text, size_t cap, float *fraction) { if (cap) *text = 0; *fraction = -1; return MM6_UP_IDLE; }
+int mm6_selfupdate_can_stop(void) { return 0; }
+void mm6_selfupdate_stop(void) {}
+int mm6_selfupdate_again(void) { return 0; }
 #endif

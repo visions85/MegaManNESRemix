@@ -45,6 +45,7 @@
 #include "mm6_remix.h"
 #include "mm6_save.h"
 #include "mm6_options.h"
+#include "mm6_upscreen.h"
 #include "mm6_psel.h"
 #include "mm6_scene4.h"
 #include "mm6_title2.h"
@@ -86,6 +87,7 @@ void mm6_save_title_draw(void);   /* mm6_save.c: the menu over PRESS START / PAS
 static int on_title(uint16_t addr)
 {
     (void)addr;
+    if (mm6_upscreen_title()) return 0;                      /* a newer version: before the intro and the title */
     if (restart()) return 1;
     if (host_title_frame()) return 0;
     logo(); no_copyright();
@@ -214,6 +216,7 @@ static int skips(void) { return foreign() || (T.game == 6 && T.remix); }   /* MM
 void mm6_title_power(void)
 {
     mm6_remix_stop();
+    mm6_upscreen_due();
     memset(&T, 0, sizeof T);
     const int first = first_launch();
     T.game = first ? 6 : (uint8_t)pick_game(0);
@@ -228,16 +231,18 @@ void mm6_title_return(void)
     if (T.host == H_RUN) host_end();
     mm6_remix_stop();
     mm6_crossover_choose(-1);                                  /* no stage, as at power-on: the last one's moving colours and gimmicks went on over the title (Nitro Man's traffic) */
+    mm6_upscreen_due();
     T.game = (uint8_t)pick_game((unsigned)cyc_ring_frame);
     T.host = foreign() ? H_PENDING : H_IDLE;
     if (dbg()) fprintf(stderr, "[title] frame %u: back to the title, game %d\n", (unsigned)cyc_ring_frame, T.game);
 }
 static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_TITLE_DEBUG") != NULL; return d; }
 static int foreign(void) { return T.game && T.game != 6; }
-int mm6_title_dark(void) { return T.host == H_PENDING; }
+int mm6_title_dark(void) { return T.host == H_PENDING && !mm6_upscreen_is_open(); }
 int mm6_title_running(void) { return T.host == H_RUN; }   /* another game's title has the screen (its PPUMASK) */
 int mm6_title_input_blocked(void)
 {
+    if (mm6_upscreen_holds()) return !mm6_upscreen_is_open();
     if (mm6_remix_blocking()) return 1;
     if (T.host != H_RUN) return 0;
     if (T.game == 4) return mm6_scene4_title_in_intro();

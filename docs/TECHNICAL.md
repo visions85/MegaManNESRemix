@@ -43,13 +43,15 @@ A headless run uses what the command line names, looks for Mega Man 6 in the fol
 
 ## Update check
 
-When the launcher shows its first page, a thread asks `api.github.com` for the latest release, once a run (`src/mm6_update.c`). Only the release's name is read, and only when it is all numbers; the button opens a fixed address. On Windows, macOS and Linux the system's own `curl` makes the request (the launcher's `launcher_cover_fetch_curl`), on Android `GameActivity.fetch()`. Without a network, without `curl` (Windows before 10 version 1803, some Linux systems) or with an unexpected answer the launcher says nothing. A start without the launcher asks nothing.
+When the program starts in a window, before the launcher, a thread asks `api.github.com` for the latest release, once a run (`src/mm6_update.c`). Only the release's name is read, and only when it is all numbers; the page that is opened is a fixed address. On Windows, macOS and Linux the system's own `curl` makes the request (the launcher's `launcher_cover_fetch_curl`), on Android `GameActivity.fetch()`. Without a network, without `curl` (Windows before 10 version 1803, some Linux systems) or with an unexpected answer the game says nothing. Headless runs ask nothing.
 
-`config.ini` keeps two values under `[Game]`: `UpdateCheck = off`, the box on the Settings page, and `UpdateSkip`, the version the player skipped. A build whose version isn't a number (`NESRECOMP_GAME_VERSION`) never asks. To see the line, build with an older one: `-DNESRECOMP_GAME_VERSION=0.99.5`.
+The answer is shown by the game (`src/mm6_upscreen.c`): a screen in its own font on the first frame of the title's loop, before the intro and the title. If the answer isn't there by then, the title waits up to 90 frames; a later one is shown after SAVE AND QUIT. A button counts only when all were up for 20 frames, so the presses that skip the logos choose nothing. It never shows online. The launcher has its line only while one of the games is missing: the game can't start then, and a new version may know the file.
+
+`config.ini` keeps two values under `[Game]`: `UpdateCheck = off`, the box on the Settings page and in the menu during the game, and `UpdateSkip`, the version the player skipped. A build whose version isn't a number (`NESRECOMP_GAME_VERSION`) never asks. To see the screen, build with an older one: `-DNESRECOMP_GAME_VERSION=0.99.5`, or set `MM6_UPSCREEN` to `offer`, `page`, `busy`, `failed` or `now` for one of its pages with made-up words.
 
 ## Update now
 
-The line's button (`src/mm6_selfupdate.c`) downloads the release's own file for this system, checks it, and puts it in place. It shows only when the release has a signature, the game is a packed release and its folder can be written; otherwise the line links to the download page.
+UPDATE NOW (`src/mm6_selfupdate.c`) downloads the release's own file for this system, checks it, and puts it in place. It shows only when the release has a signature, the game is a packed release and its folder can be written; otherwise DOWNLOAD PAGE is there instead.
 
 **What is trusted.** `SHA256SUMS.txt` names each file of the release with its hash. `SHA256SUMS.txt.sig` is its Ed25519 signature (`src/mm6_ed25519.c`), made with a private key that isn't on GitHub; the public half is in `src/mm6_update_key.inc`. The file names hold the version, so an old release can't pass for a new one. Nothing is unpacked before both are right.
 
@@ -62,7 +64,7 @@ The line's button (`src/mm6_selfupdate.c`) downloads the release's own file for 
 | `old/` | What was replaced |
 | `done` | The journal, once everything is in place. The next start says which version this is and removes the folder |
 
-A program that finds a `journal` when it starts was cut off in between, and puts the old version back. Then the new version starts with the same options.
+A program that finds a `journal` when it starts was cut off in between, and puts the old version back. Then the new version starts with the same options. The old one leaves the file `again` in `update`, so that this start goes straight into the game when the launcher isn't skipped.
 
 **Linux, as an AppImage.** The player's files are elsewhere (below), so the new file is downloaded into `.mega-man-nes-remix-update` beside the old one, started once, and renamed over it in one step. It keeps the old one's name and permissions. The start script names the file in `MM6_APPIMAGE`; an unpacked AppImage has none and only gets the link.
 
@@ -70,7 +72,7 @@ A program that finds a `journal` when it starts was cut off in between, and puts
 
 **Android.** The app hands the `.apk` to Android's installer, which asks the player and refuses another signing key.
 
-**For a release.** `tools/crossover/sign_release.sh VERSION DIR` writes `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`; both go up with the five files. Without the `.sig`, players only get the link. A new version is tried with `tools/crossover/qa/selfupdate_test.py`: it presses the button in a packed release, with a server of its own in GitHub's place, and ends or fails the update at every step. `tools/appimage/test.py` does the same for the AppImage. `qa/update_server.py` is the same server for trying by hand (`MM6_UPDATE_TEST=http://127.0.0.1:PORT`, also accepted by a normal build; the signature is checked as ever).
+**For a release.** `tools/crossover/sign_release.sh VERSION DIR` writes `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`; both go up with the five files. Without the `.sig`, players only get the download page. A new version is tried with `tools/crossover/qa/selfupdate_test.py`: it presses the launcher's button in a packed release without games, with a server of its own in GitHub's place, and ends or fails the update at every step. `tools/appimage/test.py` does the same for the AppImage. `qa/update_server.py` is the same server for trying by hand (`MM6_UPDATE_TEST=http://127.0.0.1:PORT`, also accepted by a normal build; the signature is checked as ever).
 
 ## The AppImage
 

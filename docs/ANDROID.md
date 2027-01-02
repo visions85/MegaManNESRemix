@@ -43,8 +43,8 @@ app removes them.** Installing a newer version over it keeps them. Saves from a 
 
 ### New versions
 
-When there is a newer version, the launcher says so. **Update now** downloads it and opens Android's installer, which asks you before it
-installs. The first time Android also wants you to allow the game to install apps: that is only for its own new versions.
+When there is a newer version, a screen before the title says so. **UPDATE NOW** downloads it and opens Android's installer, which asks you
+before it installs. The first time Android also wants you to allow the game to install apps: that is only for its own new versions.
 
 ### What is different
 

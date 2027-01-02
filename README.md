@@ -260,11 +260,13 @@ remembers it. On Linux and Windows you can also put them in the folders `roms`, 
 **From the `.tar.gz` to the `.AppImage`:** start the AppImage once and close it. Then copy the folder `saves` and the files `config.ini` and
 `mods/state.toml` from the old folder to `~/.local/share/mega-man-nes-remix`.
 
-**New versions.** When the launcher opens, it asks GitHub whether there is a newer version. If there is, a line at the top says so. Click
-**Update now** and the game downloads it, checks that it really comes from here, puts it in place and starts again. Your saves, settings and
-games stay as they are. An `.AppImage` keeps its file name, so shortcuts to it still work. On Android the system asks you before it installs. Nothing is downloaded until you click, and you can switch the
-question off in the launcher's settings (**Check for updates**). Where the game can't replace itself, for example in a folder it may not
-write to or in a build of your own, the line has a button to the download page instead.
+**New versions.** When the game starts, it asks GitHub whether there is a newer version. If there is, a screen before the title says so, also
+when you skip the launcher. Choose **UPDATE NOW** and the game downloads it, checks that it really comes from here, puts it in place and
+starts again. Your saves, settings and games stay as they are. **NOT NOW** goes on to the title, and **SKIP THIS VERSION** keeps quiet until
+the next one. An `.AppImage` keeps its file name, so shortcuts to it still work. On Android the system asks you before it installs. Nothing is
+downloaded until you choose it, and you can switch the question off with **Check for updates**, in the launcher's settings or in the menu
+during the game. Where the game can't replace itself, for example in a folder it may not write to or in a build of your own, the screen opens
+the download page instead.
 
 ### Rockman 7 FC
 
