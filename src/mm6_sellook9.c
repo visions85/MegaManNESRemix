@@ -67,11 +67,9 @@ enum { TITLE_LINE = SL10 ? 12 : 16,                                   /* [MM10] 
 #if SL10   /* [MM10] motion 1-8 = Blade, Pump, Chill, Commando, Sheep, Strike, Nitro, Solar ($802F96A4); rows $802F96B0; cells from $80313C54/60 */
 static const struct { uint8_t cell, row; } k_portrait[8] = {{0, 2}, {8, 3}, {3, 3}, {5, 4}, {2, 1}, {7, 4}, {6, 1}, {1, 2}};
 #define TAG "[sellook10]"
-#define FACE_FN mm6_sellook10_face
 #else
 static const struct { uint8_t cell, row; } k_portrait[8] = {{0, 1}, {1, 3}, {2, 1}, {3, 2}, {5, 1}, {6, 3}, {7, 4}, {8, 5}};
 #define TAG "[sellook9]"
-#define FACE_FN mm6_sellook9_face
 #endif
 
 static int dbg(void) { static int d = -1; if (d < 0) d = getenv("MM6_SELLOOK_DEBUG") != NULL; return d; }
@@ -162,7 +160,8 @@ static int set_px(int tile, int x, int y)
     return tile >= 0 && at < 20 + s_set_tiles ? s_set[at] >> (x & 1 ? 4 : 0) & 15 : 0;
 }
 /* [MM10] The page is made with the codes it had until 0.99.5 (mm6_select_mm10_look), when the renderer's hues were others (issue 94). `now` tells the
- * code that looks like one of them today, for the PPU; the portraits' own colours of then (rgb_then) are painted over (mm6_sellook10_paint). */
+ * code that looks like one of them today, for the PPU. What the player sees of the portraits and the centre is MM10's own picture, every dot in its
+ * own colour, painted over these (mm6_sellook10_paint): three palettes for 32 blocks leave Chill Man no skin and Solar Man one orange. */
 #if SL10
 #define NES_COLOR mm6_select_mm10_look
 static uint8_t now(uint8_t c) { return c == 0x2C ? 0x21 : c == 0x36 ? 0x37 : c == 0x3B ? 0x3C : c; }
@@ -177,8 +176,8 @@ static int cset_px(int tile, int x, int y)                    /* the cursor's se
     return tile >= 0 && at < 20 + s_cset_tiles ? s_cset[at] >> (x & 1 ? 4 : 0) & 15 : 0;
 }
 static uint8_t cset_color(int c) { return NES_COLOR(be16(s_cset + 20 + s_cset_tiles + 2 * c)); }
-/* a motion's frame at `tick` drawn into a 64x64 canvas of NES colours + 1 (0: nothing), the object at (32, 32) */
-static void raster(int motion, int row, int tick, uint8_t can[64][64])
+/* a motion's frame at `tick` drawn into a 64x64 canvas, the object at (32, 32): the set's colour indices (0: nothing) */
+static void pieces(int motion, int tick, uint8_t can[64][64])
 {
     Mm6Spr9 sp[64];
     memset(can, 0, 64 * 64);
@@ -188,8 +187,13 @@ static void raster(int motion, int row, int tick, uint8_t can[64][64])
             for (int x = 0; x < 8; ++x) {
                 const int c = set_px(sp[i].tile, sp[i].flip & 0x40 ? 7 - x : x, sp[i].flip & 0x80 ? 7 - y : y);
                 const int X = 32 + sp[i].x + x, Y = 32 + sp[i].y + y;
-                if (c && X >= 0 && X < 64 && Y >= 0 && Y < 64) can[Y][X] = (uint8_t)(set_color(row, c) + 1);
+                if (c && X >= 0 && X < 64 && Y >= 0 && Y < 64) can[Y][X] = (uint8_t)c;
             }
+}
+static void raster(int motion, int row, int tick, uint8_t can[64][64])   /* ... NES colours + 1 */
+{
+    pieces(motion, tick, can);
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) if (can[y][x]) can[y][x] = (uint8_t)(set_color(row, can[y][x]) + 1);
 }
 
 /* ---- colours ------------------------------------------------------------------------------------------------- */
@@ -720,11 +724,17 @@ static int contents(const SelState *s, int cell, uint32_t t)
     return cell < 0 ? 4 : cell;
 }
 /* the character's own face in the centre, which needs more colours than the NES picture has left there: painted over it. Mega Man's
- * with his helmet is the picture's; Bass in MM9, which has none of him: Mega Man's as well */
+ * with his helmet is the picture's ([MM10] and painted over all the same, as is the W); Bass in MM9, which has none of him: Mega Man's as well */
 static int face_of(int k, uint32_t t)
 {
     const int who = mm6_char_who(), way = k < 4 ? k : k == 4 ? 8 : k - 1;
     s_face.on = 0;
+#if SL10
+    if (k == C_W || (k <= 8 && who == MM6_CHAR_MEGA && !mm6_shop_hair())) {
+        s_face.motion = (uint8_t)(k == C_W ? M_W : M_FACE + way); s_face.row = FACE_ROW; s_face.tick = 0; s_face.on = 1;
+        return 0;
+    }
+#endif
     if (k > 8 || (who == MM6_CHAR_BASS && !SL10) || (who == MM6_CHAR_MEGA && !mm6_shop_hair())) return 0;
     s_face.row = FACE_ROW; s_face.tick = 0;
     if (who == MM6_CHAR_PROTO) {
@@ -735,7 +745,8 @@ static int face_of(int k, uint32_t t)
     else s_face.motion = (uint8_t)(M_HAIR + way);
     return s_face.on = 1;
 }
-int FACE_FN(uint8_t px[32 * 32])
+#if !SL10
+int mm6_sellook9_face(uint8_t px[32 * 32])
 {
     static uint8_t can[64][64];
     if (!s_face.on) return 0;
@@ -746,6 +757,7 @@ int FACE_FN(uint8_t px[32 * 32])
     }
     return 1;
 }
+#endif
 static int draw(SelPic *p, const SelState *s, int cell, uint32_t t, uint8_t *oam, int cursor)
 {
     int k = contents(s, cell, t);
@@ -810,31 +822,41 @@ static int choose(SelPic *p, const SelState *st, int cell, uint32_t t, uint8_t *
     return t < end;
 }
 #if SL10
-int mm6_sellook10_paint(uint32_t *out, int width, int origin)   /* the eight portraits in the colours they had until 0.99.5; NULL: is there anything to paint */
+static int cell_on(int i)                                     /* is portrait i in the picture (not beaten, its tiles as made here)? */
 {
-    static const uint32_t rgb_then[64] = {
-    0x666666, 0x0020B9, 0x2403D0, 0x5400B9, 0x78007A, 0x840024, 0x780A00, 0x542800, 0x244500, 0x005A00, 0x005F00, 0x005524, 0x003E7A, 0, 0, 0,
-    0xAEAEAE, 0x1751FF, 0x572BFF, 0x9710FF, 0xC609C9, 0xD71657, 0xC63500, 0x975D00, 0x578400, 0x179E00, 0x00A600, 0x009957, 0x007AC9, 0, 0, 0,
-    0xFFFFFF, 0x66A1FF, 0xA77AFF, 0xE85FFF, 0xFF57FF, 0xFF65A7, 0xFF8433, 0xE8AD00, 0xA7D400, 0x66EF00, 0x36F633, 0x25E9A7, 0x36C9FF, 0, 0, 0,
-    0xFFFFFF, 0xC0D8FF, 0xDBC8FF, 0xF5BDFF, 0xFFBAFF, 0xFFBFDB, 0xFFCCAB, 0xF5DD88, 0xDBED7B, 0xC0F888, 0xACFBAB, 0xA5F6DB, 0xACE9FF, 0, 0, 0,
-    };
+    const int c = k_portrait[i].cell, row = cy(c) / 8 - 2, col = cx(c) / 8 - 2;
+    int any = 0;
+    for (int ty = 0; ty < 4; ++ty) for (int tx = 0; tx < 4; ++tx) {
+        const int id = cyc_render_nametable((uint16_t)(0x2000 + (row + ty) * 32 + col + tx));
+        uint8_t t[16] = {0};
+        for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x) put2(t, x, y, F.px[i][ty * 8 + y][tx * 8 + x]);
+        for (int b = 0; b < 16; ++b) { if (cyc_render_chr((uint16_t)(id * 16 + b)) != t[b]) return 0; any |= t[b]; }
+    }
+    return any != 0;
+}
+static void own(uint32_t *out, int width, int x0, int y0, int motion, int row, int tick, unsigned light)   /* MM10's picture in MM10's colours, `light` of 255 */
+{
+    static uint8_t can[64][64];
+    pieces(motion, tick, can);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const int X = x0 + x - 32, Y = y0 + y - 32;
+            const unsigned c = can[y][x] ? be16(s_set + 20 + s_set_tiles + 32 * row + 2 * can[y][x]) & 0xFFFEu : 0;
+            if (!c || X < 0 || X >= width || Y < 0 || Y >= 240) continue;   /* (black: the backdrop, which flashes with the frame) */
+            const unsigned r = (c >> 11) * light / 31, g = (c >> 6 & 31) * light / 31, b = (c >> 1 & 31) * light / 31;
+            out[Y * width + X] = 0xFF000000u | r << 16 | g << 8 | b;
+        }
+}
+int mm6_sellook10_paint(uint32_t *out, int width, int origin)   /* the eight portraits and the centre as MM10 shows them; NULL: is there anything to paint */
+{
     if (!F.ok) return 0;
     if (!out) return 1;
-    uint32_t from[64], to[64];
-    int n = 0;
-    for (int i = 0; i < 24; ++i) {                          /* BG palettes 0-3, sprite palettes 0-3 */
-        const uint8_t c = i < 3 ? F.bg0[1 + i] : i < 12 ? F.bg[i / 3 - 1][i % 3] : F.spr[i / 3 - 4][i % 3];
-        if (c != BLACK) { from[n] = cyc_render_color_value(now(c)) & 0xFFFFFF; to[n++] = rgb_then[c]; }
-    }
-    for (int cell = 0; cell < 9; ++cell) {
-        if (cell == 4) continue;
-        for (int y = cy(cell) - 16; y < cy(cell) + 16; ++y)
-            for (int x = origin + cx(cell) - 16; x < origin + cx(cell) + 16; ++x) {
-                if (x < 0 || x >= width) continue;
-                uint32_t *p = &out[y * width + x];
-                for (int i = 0; i < n; ++i) if ((*p & 0xFFFFFF) == from[i]) { *p = 0xFF000000u | to[i]; break; }
-            }
-    }
+    int white = 1;
+    while (white < 3 && F.bg0[white] != 0x20) ++white;
+    const unsigned light = cyc_render_color_value(cyc_render_palette(white)) & 0xFF;   /* as bright as the page's white is now (the fades) */
+    if (!light) return 1;
+    for (int i = 0; i < 8; ++i) if (cell_on(i)) own(out, width, origin + cx(k_portrait[i].cell), cy(k_portrait[i].cell), 1 + i, k_portrait[i].row, 0, light);
+    if (s_face.on) own(out, width, origin + cx(4), cy(4), s_face.motion, s_face.row, s_face.tick, light);
     return 1;
 }
 const SelLook mm6_sellook10 = {build, sprites, choose, 0, SE10_SELECT, 0};   /* (MM10's select screen: cursor $2E, choose $2F; $80135DE0 on) */

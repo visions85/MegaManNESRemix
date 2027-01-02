@@ -34,14 +34,18 @@ running MM10). Sounds and select song: MM10's own from `rockman10.brsar` (MM10_S
   STAGE SELECT. The page arrows sit in the bar.
 - The centre is the face of who plays (2026-12-23, `PLAYER_SELECT.md`): Proto Man's and Bass's are painted.
 - Portraits, Mega Man's centre face (looking toward the cursor), W, overlays: MM9's fit, on set $38 (`MM6_EN9X_SET10 | set` reads MM10's sets
-  through `mm6_en9x_part`).
+  through `mm6_en9x_part`). That is the console's picture. Three palettes for 32 blocks of 16x16 left Chill Man a white face, Solar Man one
+  orange and edges where blocks meet (reported 2027-01-02), so the player sees MM10's own pictures painted over it, each dot in the file's
+  own colour (`mm6_sellook10_paint`): the eight, the centre faces of all three characters and the W. They follow the page's fades by the
+  white it shows; black dots stay the console's, for the white flashes. Before that (0.99.5 to 0.99.18) the portraits were the fit's, in
+  the old palette's colours. Not in `--screenshot`.
 - Cursor: MM10's box from set $37, 12 / 12, reset on a move. Choosing: MM9's flash and fade. Sounds: MM10's
   cursor ($2E, when the cursor changes cell, $80136398) and choose ($2F, $801361E8); its select song (211) on the page,
   swapped with MM9's on a flip and with the other pages' as theirs are. Without MM10's archive, MM9's sounds stand in.
 - With the looks off (`MM6_SELLOOK_OFF=1`) the page is MM6's frame with the eight portraits fitted (`fit_mm10`), names under them.
 
 Differences from MM10: the title text; the arrows; no `-> SHOP` / `-> MENU` prompts (START opens the shop on every page);
-the choosing effect as MM9's (MM10 stops its song before $2F: MM6's own fade does it here); the version line (EASY / NORMAL ...) is not shown; NES colours for the portraits;
+the choosing effect as MM9's (MM10 stops its song before $2F: MM6's own fade does it here); the version line (EASY / NORMAL ...) is not shown;
 the left 8 pixels clipped (as every look).
 
 Checked (2026-12-21): the page, the cursor on several cells and its blink, the face following it, choosing Blade Man (flash, fade,
