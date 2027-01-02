@@ -2,7 +2,7 @@
  * notes: tools/crossover/wget/WGET.md.
  *
  * Each time a weapon is won (3F:F6FB, mm6_bosses.c) one game is picked among MM2-MM7, MM9 and MM10 (with their files): MM1 has
- * no weapon-get screen (user: then leave it out). OPTIONS, WEAPON GET, names one game for all of them instead (a player's wish, 2027-01-01);
+ * no weapon-get screen (user: then leave it out). OPTIONS, PRESENTATION, names one game for all of them, or the stage's own, instead (mm6_style.c);
  * online it is always a random one, never MM10's: both computers must show the same, and only one may have that file. MM6's own screen (3B:BD1B) always runs; for another look it runs
  * hidden and silent underneath, the look is drawn over it, and the look's game's weapon-get song plays (mm6_music.c
  * asks mm6_wget_game):
@@ -22,6 +22,7 @@
  * QA: MM6_WGET_GAME=2..7|9|10 forces the look, MM6_WGET_DEBUG=1 traces. State: savestate record "mm6.wget". */
 #include "mm6_words.h"
 #include "mm6_wget.h"
+#include "mm6_style.h"
 #include "mm6_keep.h"
 #include "mm6_lang.h"
 #include "mm6_crossover.h"
@@ -125,12 +126,10 @@ static int playable(int g)
     if (g == 10) return mm6_wget10_ready() && !mm6_net_locked();
     return g == 6;
 }
-static uint8_t s_choice;                                            /* a setting: mm6_save.c keeps it */
-int mm6_wget_choice(int game) { if (game >= 0) s_choice = (uint8_t)(game == 1 || game == 8 || game > 10 ? 0 : game); return s_choice; }
 static int pick(void)
 {
     const char *e = getenv("MM6_WGET_GAME");
-    const int told = e ? atoi(e) : mm6_net_locked() ? 0 : s_choice;
+    const int told = e ? atoi(e) : mm6_style_game(MM6_PART_WGET);
     if (told && playable(told)) return told;
     static const int k_games[] = {2, 3, 4, 5, 6, 7, 9, 10};
     int ok[8], n = 0;

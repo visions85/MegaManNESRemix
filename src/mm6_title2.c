@@ -398,10 +398,10 @@ static void present(void)
 #define START() (S.pad & 0x10)                          /* MM6's new presses: START */
 #define SKIP_ON_START() do { if (START()) goto skip; } while (0)
 
-static void step(void)
+static int alone(void); static void step(void)
 {
     switch (S.pc) {
-    case 0:
+    case 0: if (mm6_title_part() == MM6_TITLE_ONLY) { if (!alone()) { S.run = 0; return; } goto skip; }   /* [STYLE] another game's intro was before it */
     story:
         /* title_screen_init (the copyright screen left out), then the story screens with rendering off */
         S.in_intro = 1;
@@ -508,11 +508,11 @@ static void step(void)
             render_megaman();
             YIELD();
         }
-        for (unsigned x = 0; x < 16; ++x) S.pal[x] = d(A_GROUND_PAL + x);
+        if (mm6_title_part() == MM6_INTRO_ONLY) { mm6_title_over(); return; } for (unsigned x = 0; x < 16; ++x) S.pal[x] = d(A_GROUND_PAL + x);
         rock_colors();
         goto menu_init;
 
-    skip:                                                /* title_skip_to_rooftop */
+    skip: if (mm6_title_part() == MM6_INTRO_ONLY) { mm6_title_over(); return; }   /* title_skip_to_rooftop */
         S.rendering = 0;
         cyc_mod_io_write(0x2001, 0);                     /* disable_nmi_and_rendering: from now, as MM2 */
         S.col_n = 0;
@@ -573,7 +573,7 @@ static void step(void)
         }
         render_birds();
         for (S.gc = 0x3E; S.gc; --S.gc) YIELD();
-        goto story;
+        if (mm6_title_part() != MM6_TITLE_ONLY) goto story; else { mm6_title_over(); return; }
     default:
         S.run = 0;
         return;
@@ -601,6 +601,18 @@ int mm6_title2_megaman(int frame, uint8_t out[64][4])
     return n < 64 ? (int)n : 64;
 }
 static const uint32_t T2_FINGERPRINT = (uint32_t)__LINE__ << 16 ^ (uint32_t)sizeof(Title2);   /* the script's layout */
+
+/* [STYLE] the title without the story: what the story's start would have loaded */
+static int alone(void)
+{
+    static const uint8_t zero[0x400];
+    S.in_intro = 1; S.rendering = 0;
+    cyc_mod_io_write(0x2001, 0);
+    if (!chr_group(2)) return 0;
+    cyc_mod_ciram_upload(0, zero, sizeof zero);
+    cyc_mod_ciram_upload(0x400, zero, sizeof zero);
+    return 1;
+}
 
 /* ---- the host (mm6_title.c) --------------------------------------------------------------------------------- */
 static int dbg(void) { static int v = -1; if (v < 0) v = getenv("MM6_TITLE_DEBUG") != NULL; return v; }

@@ -69,7 +69,11 @@
 {"SCREEN", "がめんモード"}, {"WINDOW", "ウィンドウ"}, {"FULLSCREEN", "フルスクリーン"}, {"EXCLUSIVE", "せんゆう"}, {"WINDOW SIZE", "ウィンドウサイズ"},
 {"INTEGER SCALE", "せいすうばい"}, {"FILTER", "フィルター"}, {"NEAREST", "ドット"}, {"SMOOTH", "なめらか"}, {"SHARP", "くっきり"},
 {"CRT SHADER", "ブラウンかん"}, {"CLASSIC", "クラシック"}, {"CURVED", "きょくめん"}, {"CONSUMER TV", "かていようテレビ"}, {"SCANLINES", "そうさせん"}, {"CUSTOM", "カスタム"},
-{"VSYNC", "すいちょくどうき"}, {"CROP LEFT 8 PX", "ひだり8ドット カット"}, {"WIDESCREEN", "ワイドがめん"}, {"ASPECT", "たてよこひ"}, {"METER POSITION", "ゲージの いち"}, {"REMIX", "リミックス"}, {"YOURS LEFT, THE BOSS'S RIGHT.", "じぶんは ひだり、ボスは みぎ。"}, {"ALL AT THE LEFT.", "ぜんぶ ひだりに ならびます。"}, {"FIT", "がめんに あわせる"},
+{"VSYNC", "すいちょくどうき"}, {"CROP LEFT 8 PX", "ひだり8ドット カット"}, {"WIDESCREEN", "ワイドがめん"}, {"ASPECT", "たてよこひ"}, {"METER POSITION", "ゲージの いち"}, {"REMIX", "リミックス"},
+{"< PRESENTATION >", "< えんしゅつ >"}, {"STYLE", "スタイル"}, {"INTRO", "オープニング"}, {"SAVE SCREEN", "セーブがめん"}, {"MATCH STAGE", "ステージと おなじ"}, {"NONE", "なし"},
+{"A RANDOM GAME EACH TIME.", "まいかい ランダムに えらびます。"}, {"THIS GAME'S SCREENS.", "この さくひんの がめんです。"}, {"CHOOSE EACH SCREEN.", "がめんごとに えらべます。"},
+{"THE STORY BEFORE THE TITLE.", "タイトルの まえの おはなし"}, {"THE SCREEN WITH THE MENU.", "メニューの ある がめん"}, {"THE SCREEN AFTER A BOSS.", "ボスを たおした あとの がめん"}, {"WHEN ALL LIVES ARE GONE.", "残りが なくなった ときの がめん"},
+ {"YOURS LEFT, THE BOSS'S RIGHT.", "じぶんは ひだり、ボスは みぎ。"}, {"ALL AT THE LEFT.", "ぜんぶ ひだりに ならびます。"}, {"FIT", "がめんに あわせる"},
 /* .. controls, weapon wheel, shortcuts */
 {"PLAYER", "プレイヤー"}, {"PREV WEAPON", "前の 武器"}, {"NEXT WEAPON", "次の 武器"}, {"SLIDE", "スライディング"}, {"USE TANK", "E缶を 使う"}, {"TURBO FIRE", "れんしゃ"},
 {"DEFAULTS", "しょきせってい"}, {"RIGHT STICK", "みぎスティック"}, {"R STICK", "スティック"}, {"UP", "うえ"}, {"UP RIGHT", "みぎうえ"}, {"RIGHT", "みぎ"},

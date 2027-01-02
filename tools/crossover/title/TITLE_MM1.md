@@ -162,8 +162,9 @@ menu (the game-over screen, section 7):
   leaves out for other games. Recommendation: **clear them** (fill $7F). They do not collide with the menu in
   any case (the menu ends at row 21). Keeping them is also possible if the coordinator prefers the authentic
   picture.
-- **Music:** MM1's title has none. The remix can keep it silent (authentic) or start one; nothing in MM1 to
-  copy.
+- **Music:** MM1's title has none. The remix plays MM1's ending theme ($0E) there (user, 2027-01-02; `mm6_title13_frame`). It ends after 5576 frames and comes
+  again every 5640. There is no unused song to take instead: of the 17 songs of bank 4's table ($9A60) $06 is $07's data once more, and every byte from $9AC6 to
+  $B897 belongs to a song the game plays, but for end marks and instrument tables (USA version).
 
 ---------------------------------------------------------------------------------------------------------
 ## 3. The logo: where "NES REMIX" goes (MM1 has no number)
@@ -325,7 +326,7 @@ other scene titles; the hand-over to MM6's slot / options screens is the coordin
 
 **Open points:**
 - Keep or clear the legal lines on the title (recommend clear).
-- Title music: MM1 has none (recommend silent).
+- Title music: MM1 has none; the remix plays its ending theme (above).
 - The header text on the post-stage screen after a clear (blank, or "STAGE CLEAR").
 
 ---------------------------------------------------------------------------------------------------------

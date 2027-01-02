@@ -2,7 +2,7 @@
 
 User's rules:
 - Each time a weapon is won, one game's weapon-get screen is picked at random: MM2 to MM7, MM9 or MM10 (with their files). MM1 has no such screen, so it is left out.
-- Or the player picks one: OPTIONS, GAMEPLAY, WEAPON GET (a player's wish, F9 `20270101-102235-e97112`; "The option" below).
+- Or the player picks one, or the stage's own game: OPTIONS, PRESENTATION, WEAPON GET (a player's wish, F9 `20270101-102235-e97112`; "The option" below).
 - Any weapon of any game can show on any look: its full name and its colours.
 - Each look plays its own game's weapon-get song: MM2 $17, MM3 $35, MM4 $14, MM5 $14, MM6 $16, MM7 `weapon`, MM9 `M9_GETWEAPON`, MM10 `M10_GETWEAPON`.
 - Every look ends with a firing demo, even MM2-MM5, whose own screens have none.
@@ -15,7 +15,8 @@ The research on each game is in `WGET_MM1.md` .. `WGET_MM10.md`.
 
 ## The option
 
-`weapon-get N` in `<progress>.settings`, for every slot: 0 random, else the game (`mm6_wget_choice`, `pick` in `mm6_wget.c`).
+`weapon-get N` in `<progress>.settings`, for every slot: 0 random, 13 the stage's own game, else the game (`mm6_style.c`; `pick` in `mm6_wget.c` asks `mm6_style_game`). It counts with STYLE CUSTOM;
+a STYLE of one game gives that game's look, and MM1's is MM2's (`../title/STYLE.md`).
 `MM6_WGET_GAME` goes before it. A look that cannot be played (no file) falls back on a random one.
 
 Online the two copies have to show the same: the choice is not asked there, the pick is random as before, and MM10's never comes, because a player with another

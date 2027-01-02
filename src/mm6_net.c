@@ -21,6 +21,7 @@ enum {CLI_COOP=1u<<0,CLI_VIEW=1u<<1,CLI_ROSTER=1u<<2,CLI_PROTO=1u<<3,
       CLI_MODE=1u<<4,CLI_START=1u<<5,CLI_WEAPONS=1u<<6,CLI_WIDE=1u<<7,
       CLI_FLICKER=1u<<8,CLI_LINES=1u<<9,CLI_QA=1u<<10,CLI_WAIT=1u<<11};
 int mm6_net_locked(void){return s_sealed && !s_applying;}
+int mm6_net_begun(void){return s_sealed || s_applying;}
 int mm6_net_simulation_width(int local){return s_sealed?s_width:local;}
 int mm6_net_view_allowed(int mode){return mode>=0 && mode<=3 && (!mm6_net_locked() || (mm6_coop_independent() && mode>0));}
 void mm6_net_note_option(const char *name){

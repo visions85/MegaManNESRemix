@@ -31,6 +31,7 @@
 #include "mm6_scene9_int.h"
 #include "mm6_shop.h"
 #include "mm6_title2.h"
+#include "mm6_title_part.h"
 #include "cyc_core.h"
 #include "cyc_mod.h"
 #include "cyc_render.h"
@@ -570,20 +571,22 @@ void mm6_remix_begin(void)
 }
 void mm6_remix_stop(void) { if (S.on) { S.on = 0; mm6_view_overlay_remix(0); } }
 int mm6_remix_blocking(void) { return S.on && S.t <= t_end(); }
-void mm6_remix_frame(uint8_t held, int menu)
+int mm6_remix_frame(uint8_t held, int menu)
 {
     const uint8_t pressed = (uint8_t)(held & ~S.prev);
     S.prev = held;
     cyc_mod_poke(0x05DF, 6); cyc_mod_poke(0x05F6, 0x40);             /* MM6's idle timer held: its end is MM6's own intro; this one plays again instead */
     if (!S.on) {
         S.idle = held || menu ? 0 : (uint16_t)(S.idle + 1);
-        if (S.idle < IDLE) return;
+        if (S.idle < IDLE) return 0;
         start(0);
     }
     const int end = t_end();
     if (S.t < end && pressed & 0x90) S.t = (uint16_t)end;            /* START or A */
+    if (S.t >= end && mm6_title_part() == MM6_INTRO_ONLY) { mm6_remix_stop(); return 1; }
     sounds(S.t);
     if (++S.t >= end + FLASH) mm6_remix_stop();
+    return 0;
 }
 
 static int ss_get(uint8_t *out, int cap) { if (cap < (int)sizeof S) return -1; memcpy(out, &S, sizeof S); return (int)sizeof S; }

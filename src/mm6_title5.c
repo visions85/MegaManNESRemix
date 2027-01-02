@@ -20,6 +20,7 @@
 #include "mm6_scene5_int.h"
 #include "mm6_title_logo.h"
 #include "mm6_title_rock.h"
+#include "mm6_title_part.h"
 #include "cyc_mod.h"
 #include <stdio.h>
 #include <string.h>
@@ -280,6 +281,7 @@ void m5_title_step(void)
 {
     switch (Q5.pc) {
     case 0:
+        if (mm6_title_part() == MM6_TITLE_ONLY) { Q5.l[3] = 1; goto skip; }   /* [STYLE] another game's intro was before it */
     intro:                                               /* bank $0C $A000 */
         Q5.l[3] = 1;
         m5_snd_param(0x0B);
@@ -369,6 +371,7 @@ void m5_title_step(void)
         M5_FADE_OUT(); m5_oam_clear(0); m5_entity_clear();
         W5(Z_STAGE2, 0x0F);
     title:                                               /* L807D after the intro */
+        if (mm6_title_part() == MM6_INTRO_ONLY) { mm6_title_over(); return; }
         for (unsigned i = 0; i < 6; ++i) W5(Z_BANK0 + i, b17(T_SET + i));
         for (unsigned i = 0; i < 32; ++i) W5(PAL_T + i, b17(T_SET + 6 + i));
         rock_colors();
@@ -386,6 +389,7 @@ void m5_title_step(void)
             menu();
             if (!Q5.l[6]--) Q5.l[7]--;
         } while (Q5.l[6] | Q5.l[7]);
+        if (mm6_title_part() == MM6_TITLE_ONLY) { mm6_title_over(); return; }
         goto intro;
     }
 }

@@ -64,7 +64,6 @@ int mm6_wget_demo_shift(int *dx, int *dy);   /* 1: the demo runs over a look, it
 /* the host side */
 int mm6_wget_arm(int weapon, int extra);   /* mm6_bosses.c, 3F:F6FB: a weapon is won; returns the look (6 = MM6's own) */
 int mm6_wget_game(void);                /* the look picked for the screen now (0 none): mm6_music.c's song */
-int mm6_wget_choice(int game);          /* OPTIONS: whose screen, 0 a random one; -1 asks */
 int mm6_wget_mute(void);                /* MM6's own sound effects are not heard (its hidden screen underneath) */
 void mm6_wget_frame_end(void);          /* mm6_host.c, every frame's end */
 void mm6_wget_done(void);               /* mm6_save.c, 3F:F2B4: the screen is over */

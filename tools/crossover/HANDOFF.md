@@ -3468,3 +3468,10 @@ User: "Fix 140 and 150". Seven points of JCollins2048's list and issue 150. The 
 - Checked on Linux, headless: the drop with all four characters, Bass in 16:9 with no-flicker, two players; states saved during it and on the water bike, loaded and played on; the water bike with Bass as before; both weapon-get screens from the boss's end, in MM3's, MM5's and MM6's look, English, Japanese and Spanish.
 - R.BOOMERANG (11 letters, the longest) was put in the Hard Knuckle's place for a test: it ends 7 px before him.
 - Not tried: the drop on page 25, no helmet, online, Windows, Mac, Android; the other 13 names in their own demos.
+
+## OPTIONS, PRESENTATION (2027-01-02, branch `crossover/presentation`, from f44b604)
+
+- STYLE: REMIX (as it was), one game's screens, or CUSTOM with a row each for the intro, the title, the weapon-get, save and game over screens (user). `src/mm6_style.c`; `title/STYLE.md` has everything.
+- WEAPON GET moved there from GAMEPLAY. An old settings file with one named becomes CUSTOM.
+- A new hook in `game.toml` (`mm6.title.load`, 3E:D0A6).
+- MM1's title plays MM1's ending theme, again and again (user; it was silent, and MM1's data has no unused song): `title/TITLE_MM1.md`, "Music".

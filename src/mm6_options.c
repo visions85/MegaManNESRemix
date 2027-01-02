@@ -33,7 +33,8 @@
  *     slot (mm6_save.c's mm6_save_cheat). INFINITE HEALTH and INFINITE AMMO (issue 125), INFINITE LIVES (issue 133): mm6_cheats.c;
  *     INFINITE SCREWS (issue 133): mm6_shop.c. All of them off online.
  *   CREDITS (user, 2026-12-29): who made the remix and what it is built from (mm6_credits.inc); PAGE turns it.
- *   WEAPON GET on GAMEPLAY (a player's wish, 2027-01-01): whose screen shows a new weapon; RANDOM is another one each time (mm6_wget.c).
+ *   PRESENTATION (user, 2027-01-02): STYLE is the remix's own way (a random game's screens), one game's screens, or CUSTOM: then the rows under
+ *     it choose the intro, the title, the weapon-get, save and game over screens; with another style they show what it gives (mm6_style.c).
  *   METER POSITION on VIDEO (user, 2027-01-02): REMIX or ORIGINAL (mm6_hud.c).
  *   LOCALIZATION and LANGUAGE on GAMEPLAY (user, 2026-12-31): MEGA MAN or ROCKMAN, English or Japanese (mm6_lang.c). Everything this screen writes goes
  *     through put_text, which asks for it in that language. Japanese letters get their tiles as they are drawn, behind the others; the
@@ -69,7 +70,7 @@
 #include "mm6_lang.h"
 #include "mm6_save.h"
 #include "mm6_weapons.h"
-#include "mm6_wget.h"
+#include "mm6_style.h"
 #include "mm6_hud.h"
 #include "mm6_menu_theme.h"
 #include "mm6_proto.h"   /* mm6_controls_prg */
@@ -114,22 +115,23 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS) || ((r)->video >= CHEAT_ENEMIES && (r)->video <= CHEAT_JUMP))   /* (fallback = MM6_CHEAT_*) */
 #define LANGUAGE 114       /* GAMEPLAY: what the texts are written in (mm6_lang.c) */
 #define LOCALIZATION 115   /* and whose names and titles */
-#define WGET 116           /* whose screen a new weapon gets (mm6_wget.c) */
+#define STYLE 122          /* PRESENTATION (mm6_style.c): whose screens; then each screen by itself (fallback = MM6_PART_*) */
+#define SCREEN 123
 #define METERS 121         /* where the meters are (mm6_hud.c) */
 #define IS_LANG(r) ((r)->video == LANGUAGE || (r)->video == LOCALIZATION)
-#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r) || IS_LANG(r) || (r)->video == WGET || (r)->video == METERS)   /* the remix's own settings */
+#define IS_MENU(r) (((r)->video >= SORT && (r)->video <= CHEAT_PLAYERS) || IS_CHEAT(r) || IS_LANG(r) || (r)->video == STYLE || (r)->video == SCREEN || (r)->video == METERS)   /* the remix's own settings */
 #define STATS_VIEW 110     /* STATS rows (mm6_stats.c): which list, its page, whose (on the title: a save slot's) */
 #define STATS_PAGE 111
 #define STATS_SLOT 112
 #define CREDITS_PAGE 113   /* CREDITS: its page */
 #define IS_STATS(r) ((r)->video >= STATS_VIEW && (r)->video <= CREDITS_PAGE)   /* (rows that turn a list: s_stats) */
 #define IS_CTRL(r) ((r)->video >= CTRL_PLAYER)
-enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_WHEEL, PAGE_CREDITS, PAGE_SHORTCUTS, PAGES };   /* (savestates hold these) */
-static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_WHEEL, PAGE_SHORTCUTS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_CREDITS};
+enum { PAGE_GAMEPLAY, PAGE_VIDEO, PAGE_CONTROLS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_WHEEL, PAGE_CREDITS, PAGE_SHORTCUTS, PAGE_PRESENT, PAGES };   /* (savestates hold these) */
+static const uint8_t k_page_order[PAGES] = {PAGE_GAMEPLAY, PAGE_PRESENT, PAGE_VIDEO, PAGE_CONTROLS, PAGE_WHEEL, PAGE_SHORTCUTS, PAGE_MENU, PAGE_STATS, PAGE_CHEATS, PAGE_CREDITS};
 #define IS_BUTTONS_PAGE(p) ((p) == PAGE_CONTROLS || (p) == PAGE_WHEEL)
 #define COOP "mega-man-6-usa.coop"
 
-#define MAX_CHOICES 9
+#define MAX_CHOICES 11
 typedef struct {
     int page;
     const char *label;
@@ -149,6 +151,7 @@ typedef struct {
 #define F PAGE_WHEEL, 
 #define D PAGE_CREDITS,
 #define K PAGE_SHORTCUTS,
+#define P PAGE_PRESENT,
 #define SHORT(label, shortcut) {K label, 0, SHORTCUT, NULL, NULL, NULL, 0, shortcut, {0}, {0}}
 #define BUTTON(label, action) {C label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
 #define FAVORITE(label, action) {F label, 0, CTRL_BUTTON, NULL, NULL, NULL, 0, action, {0}, {0}}
@@ -162,9 +165,15 @@ static const Row k_rows[] = {
     {G "L/R WEAPONS", 0, MOD, "mega-man-6-usa.enhancement.weapons", "weapons", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "NO FLICKER", 0, MOD, "mega-man-6-usa.enhancement.noflicker", "noflicker", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LESS SLOWDOWN", 0, MOD, "mega-man-6-usa.enhancement.slowdown", "slowdown", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
-    {G "WEAPON GET", 0, WGET, NULL, NULL, NULL, 9, 0, {0}, {"RANDOM", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10"}},
     {G "LOCALIZATION", 0, LOCALIZATION, NULL, NULL, NULL, 2, 0, {0}, {"MEGAMAN", "ROCKMAN"}},
     {G "LANGUAGE", 0, LANGUAGE, NULL, NULL, NULL, MM6_LANGS, 0, {0}, {"ENGLISH", "JAPANESE", "SPANISH LAT", "SPANISH SPAIN"}},
+    /* their values: k_style, k_screen */
+    {P "STYLE", 0, STYLE, NULL, NULL, NULL, 11, 0, {0}, {"REMIX", "MEGA MAN 1", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10", "CUSTOM"}},
+    {P "INTRO", 1, SCREEN, NULL, NULL, NULL, 9, MM6_PART_INTRO, {0}, {"RANDOM", "REMIX", "MEGA MAN 2", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10", "NONE"}},   /* (NONE: a style's) */
+    {P "TITLE", 1, SCREEN, NULL, NULL, NULL, 10, MM6_PART_TITLE, {0}, {"RANDOM", "MEGA MAN 1", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10"}},
+    {P "WEAPON GET", 1, SCREEN, NULL, NULL, NULL, 10, MM6_PART_WGET, {0}, {"RANDOM", "MATCH STAGE", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10"}},
+    {P "SAVE SCREEN", 1, SCREEN, NULL, NULL, NULL, 9, MM6_PART_SAVE, {0}, {"RANDOM", "MATCH STAGE", "MEGA MAN 1", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 9"}},
+    {P "GAME OVER", 1, SCREEN, NULL, NULL, NULL, 9, MM6_PART_OVER, {0}, {"RANDOM", "MATCH STAGE", "MEGA MAN 1", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 9"}},
 #if !defined(__ANDROID__) && !defined(__SWITCH__)   /* (always the whole screen) */
     {V "SCREEN", 0, CYC_MOD_VIDEO_FULLSCREEN, NULL, NULL, NULL, 3, 0, {0}, {"WINDOW", "FULLSCREEN", "EXCLUSIVE"}},
     {V "WINDOW SIZE", 1, CYC_MOD_VIDEO_WINDOW_SCALE, NULL, NULL, NULL, 8, 2, {0},
@@ -225,6 +234,7 @@ static const Row k_rows[] = {
 #undef F
 #undef D
 #undef K
+#undef P
 #undef SHORT
 #undef BUTTON
 #undef FAVORITE
@@ -234,7 +244,7 @@ static const char *label_of(const Row *r) { return r->page == PAGE_CONTROLS && r
 #define SHADER_DIR "assets/shaders/"
 #define MAX_PAGE_ROWS 16
 
-static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >"};
+static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >", "< PRESENTATION >"};
 #ifdef __SWITCH__   /* (it has no keys: their column stays empty) */
 enum { KEYS = 0 };
 static const char *const k_shortcut_help[2][2] = {{"PRESS A TO CHANGE ONE.", ""}, {"ONE BUTTON, OR TWO", "HELD TOGETHER."}};
@@ -259,9 +269,12 @@ static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED"
                                          "PRESS A KEY OR BUTTON", "DEFAULTS SET", "ALREADY IN USE", "A IS NEEDED HERE"};
 static const char *const k_lang_help[2 + MM6_LANGS][2] = {{"MEGA MAN, PROTO MAN, BASS.", ""}, {"JAPANESE NAMES AND TITLES.", ""}, {"ALL TEXTS IN ENGLISH.", ""}, {"ALL TEXTS IN JAPANESE.", ""},
     {"SPANISH, LATIN AMERICA.", ""}, {"SPANISH, SPAIN.", ""}};
-static const char k_wget_help[] = "THE SCREEN FOR A NEW WEAPON.";
+static const char *const k_style_help[3] = {"A RANDOM GAME EACH TIME.", "THIS GAME'S SCREENS.", "CHOOSE EACH SCREEN."};
+static const char *const k_screen_help[MM6_PARTS] = {"THE STORY BEFORE THE TITLE.", "THE SCREEN WITH THE MENU.", "THE SCREEN FOR A NEW WEAPON.", "THE SCREEN AFTER A BOSS.", "WHEN ALL LIVES ARE GONE."};
 static const char *const k_meters_help[2] = {"YOURS LEFT, THE BOSS'S RIGHT.", "ALL AT THE LEFT."};
-static const uint8_t k_wget[9] = {0, 2, 3, 4, 5, 6, 7, 9, 10};
+static const uint8_t k_style[11] = {MM6_STYLE_REMIX, 1, 2, 3, 4, 5, 6, 7, 9, 10, MM6_STYLE_CUSTOM};
+static const uint8_t k_screen[MM6_PARTS][10] = {{MM6_SHOW_RANDOM, MM6_SHOW_REMIX, 2, 4, 5, 6, 7, 9, 10, MM6_SHOW_NONE}, {MM6_SHOW_RANDOM, 1, 2, 3, 4, 5, 6, 7, 9, 10},
+    {MM6_SHOW_RANDOM, MM6_SHOW_STAGE, 2, 3, 4, 5, 6, 7, 9, 10}, {MM6_SHOW_RANDOM, MM6_SHOW_STAGE, 1, 2, 3, 4, 5, 6, 9}, {MM6_SHOW_RANDOM, MM6_SHOW_STAGE, 1, 2, 3, 4, 5, 6, 9}};
 static const char k_clear_hint[] = "BACKSPACE CLEARS IT";   /* in EXIT's row, which does nothing while a page listens */
 enum { KEY_COL = 15, PAD_COL = 24, SHORTCUT_COL = 22, CAPTURE_FRAMES = 600, GLYPH_ROWS = 12 };
 enum { SPR_TILE = 0xC0, SPR_CHR = 0x1000 + SPR_TILE * 16, SPR_BYTES = 0x40 * 16, SPR_PAL = 0x0370 };
@@ -353,7 +366,8 @@ static void read_values(void)
         if (IS_CTRL(r)) { s_value[i] = r->video == CTRL_PLAYER ? S.player : 0; continue; }
         if (IS_STATS(r)) { s_value[i] = s_stats[r->video - STATS_VIEW]; continue; }
         if (r->video == SORT) { s_value[i] = mm6_weapons_menu_view(-1); continue; }
-        if (r->video == WGET) { s_value[i] = 0; for (int k = 1; k < r->count; ++k) if (k_wget[k] == mm6_wget_choice(-1)) s_value[i] = k; continue; }
+        if (r->video == STYLE) { s_value[i] = 0; for (int k = 1; k < r->count; ++k) if (k_style[k] == mm6_style(-1)) s_value[i] = k; continue; }
+        if (r->video == SCREEN) { s_value[i] = 0; for (int k = 1; k < 10 && r->name[k]; ++k) if (k_screen[r->fallback][k] == mm6_style_shows(r->fallback)) s_value[i] = k; continue; }
         if (r->video == METERS) { s_value[i] = !mm6_hud_remix(-1); continue; }
         if (r->video == THEME) { s_value[i] = mm6_menu_theme.on; continue; }
         if (r->video == WHEEL_STICK) { s_value[i] = cyc_mod_input_stick(-1) != 0; continue; }
@@ -392,6 +406,7 @@ static int row_live(int i)
     if (r->video == LOCALIZATION) return mm6_lang_rockman_can() && !mm6_net_locked();   /* (it needs the six Japanese games: the launcher's last row) */
     if (r->video == LANGUAGE) return !mm6_net_locked();                     /* (only Japanese needs them: it is passed over without) */
     if (r->video == THEME_RGB) return mm6_menu_theme.on;
+    if (r->video == SCREEN) return mm6_style(-1) == MM6_STYLE_CUSTOM;
     if (r->video == STATS_PAGE) return stats_pages() > 1;
     if (r->video == STATS_SLOT) return !S.game;                           /* (over the pause menu: the game being played) */
     if (r->video == CYC_MOD_VIDEO_WINDOW_SCALE) return present(r) && cyc_mod_video_get(CYC_MOD_VIDEO_FULLSCREEN) == 0;
@@ -884,8 +899,10 @@ static void draw(void)
             set_palette_row(nt, row, 2);
         }
     }
-    if (on >= 0 && on < OPTION_ROWS && (k_rows[on].video == WGET || k_rows[on].video == METERS)) {
-        put_text(nt, FIRST_ROW + 2 * page_rows(S.page), LABEL_COL, k_rows[on].video == WGET ? k_wget_help : k_meters_help[s_value[on]]);
+    if (on >= 0 && on < OPTION_ROWS && (k_rows[on].video == STYLE || k_rows[on].video == SCREEN || k_rows[on].video == METERS)) {
+        const Row *const r = &k_rows[on];
+        put_text(nt, FIRST_ROW + 2 * page_rows(S.page), LABEL_COL, r->video == SCREEN ? k_screen_help[r->fallback] : r->video == METERS ? k_meters_help[s_value[on]]
+            : k_style_help[!s_value[on] ? 0 : s_value[on] < r->count - 1 ? 1 : 2]);
         set_palette_row(nt, FIRST_ROW + 2 * page_rows(S.page), 2);
     }
     if (S.page == PAGE_SHORTCUTS)
@@ -1220,7 +1237,8 @@ void mm6_options_frame_end(void)
     const Row *r = &k_rows[S.pending_row];
     int msg = MSG_NONE;
     if (r->video == SORT) { mm6_weapons_menu_view(S.pending_value); mm6_save_settings_store(); }
-    else if (r->video == WGET) { mm6_wget_choice(k_wget[S.pending_value]); mm6_save_settings_store(); }
+    else if (r->video == STYLE) { mm6_style(k_style[S.pending_value]); mm6_save_settings_store(); }
+    else if (r->video == SCREEN) { mm6_style_custom(r->fallback, k_screen[r->fallback][S.pending_value]); mm6_save_settings_store(); }
     else if (r->video == METERS) { mm6_hud_remix(!S.pending_value); mm6_save_settings_store(); }
     else if (r->video == THEME) { mm6_menu_theme.on = (uint8_t)S.pending_value; mm6_save_settings_store(); }
     else if (r->video == WHEEL_STICK) { if (cyc_mod_input_stick(S.pending_value) < 0) msg = MSG_FAILED; }
