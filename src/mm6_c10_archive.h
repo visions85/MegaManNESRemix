@@ -237,7 +237,7 @@ static int ar_hits(Obj *o, int n)                        /* 1 beaten. As a boss'
     if (!dmg) { SOUND(0x27); return 0; }
     SOUND(0x35); W(0x0640, ARC_IFRAMES); o->flash = 1;
     MTRACE("archive form %d: shot $%02X, hp %d -> %d\n", n, v, o->hp, o->hp - dmg);
-    o->hp = o->hp > dmg ? o->hp - dmg : 0;
+    { const int takes = mm6_cheats_dmg(dmg); o->hp = o->hp > takes ? o->hp - takes : 0; }
     return !o->hp;
 }
 /* Robot Masters' moves, step by step (st 0: the ball has flown where its form starts). 1: over, home */

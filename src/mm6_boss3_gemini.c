@@ -240,7 +240,13 @@ static int twin_hits(Obj *o)
         W(0x0640, t8);
     } else r = en_boss_hits(o);
     if (r == 2) {
-        if (clone) { o->fate = 2; o->hp = 0; W(O_HP + 8, 0); }   /* cannot happen: split at MM3 hp 15 */
+        if (clone) {                                     /* (only ONE-HIT BOSSES: split at MM3 hp 15) he is hit in his place, on his next turn */
+            o->fate = 2; o->hp = 0; ram[R_CLONE] = 0;
+            W(O_HP + 8, 0); W(O_TIMER + 8, 0x80); W(0x0640, 0); W(O_INBOX + 8, 0x11);
+        } else if (partner_of(o) >= 0) {                 /* (the same: the clone goes with him) */
+            const int c = partner_of(o);
+            W(O_TYPE + c, 0); W(O_INDEX + c, 0xFF); W(O_HP + c, 0xFF); ram[R_CLONE] = 0;
+        }
         return 2;
     }
     int p = partner_of(o);

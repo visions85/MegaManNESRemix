@@ -2283,6 +2283,90 @@ length = 8
 crc32 = 0x224211F3
 
 [[mod_function_hook]]
+id = "mm6.cheats.moon-jump"
+addr = 0x86D5
+length = 8
+crc32 = 0x2F187F3A
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-ea08"
+addr = 0xEA08
+length = 8
+crc32 = 0xFCD6A461
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-ea51"
+addr = 0xEA51
+length = 8
+crc32 = 0x4DA71182
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-eb19"
+addr = 0xEB19
+length = 8
+crc32 = 0x5768F9A5
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-eb95"
+addr = 0xEB95
+length = 8
+crc32 = 0x8AA854AD
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-efa3"
+addr = 0xEFA3
+length = 8
+crc32 = 0x5BE30BFF
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-81a5"
+addr = 0x81A5
+length = 8
+crc32 = 0x9E457F73
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-8372"
+addr = 0x8372
+length = 8
+crc32 = 0xB881D518
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-98a5"
+addr = 0x98A5
+length = 8
+crc32 = 0x7BCE74FF
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-82bd"
+addr = 0x82BD
+length = 8
+crc32 = 0x4DA71182
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-9842"
+addr = 0x9842
+length = 8
+crc32 = 0x938B360A
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-9a15"
+addr = 0x9A15
+length = 8
+crc32 = 0x647966F2
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-9af7"
+addr = 0x9AF7
+length = 8
+crc32 = 0x647966F2
+
+[[mod_function_hook]]
+id = "mm6.cheats.one-9049"
+addr = 0x9049
+length = 8
+crc32 = 0xF3C6BDED
+
+[[mod_function_hook]]
 id = "mm6.crossover.ladder-turn"
 addr = 0x83BC
 length = 8

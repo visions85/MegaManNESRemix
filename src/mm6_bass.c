@@ -806,6 +806,7 @@ int mm6_bass_treble_fire(int k)
     LOG("Treble called\n");
     return 0;
 }
+int mm6_bass_flying(void) { return playing() && S.fly; }
 static int near0(int v, int by) { return v > by ? v - by : v < -by ? v + by : 0; }
 static int toward(int v, int d) { v += d * FLY_ADD; return v > FLY_MAX ? FLY_MAX : v < -FLY_MAX ? -FLY_MAX : v; }
 /* 38:86D5, the player's move, his x speed in $EB / $ED, before gravity ($40, $18 under water) joins his y speed */

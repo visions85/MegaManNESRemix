@@ -1688,7 +1688,12 @@ static uint8_t border(char c) { (void)c; return 0x10; }
 static void draw_hint(void)
 {
     enum { ROW = 28, COL = 9, N = 15, TILE = 0x80, BORDER = 0x10 };
-    const char *const k = s_fill ? "CHOOSE A WEAPON" : "SELECT: OPTIONS", *const ja = mm6_tr(k);
+#ifdef __SWITCH__
+    const char *const options = mm6_lang() == MM6_LANG_ENGLISH ? "MINUS: OPTIONS" : "SELECT: OPTIONS";   /* (what is on the button) */
+#else
+    const char *const options = "SELECT: OPTIONS";
+#endif
+    const char *const k = s_fill ? "CHOOSE A WEAPON" : options, *const ja = mm6_tr(k);
     if (mm6_lang() == MM6_LANG_JAPANESE && ja[0] & 0x80) {
         Mm6Letter w[N];
         for (int i = 0; i < N; ++i) w[i] = BORDER;

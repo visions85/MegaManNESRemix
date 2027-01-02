@@ -8,6 +8,7 @@
  *     solid when its MM3 collision type has bit 4 ($10 wall, $30 / $50 hazards, $70 breakable: the
  *     converter's T_WALL / T_SPIKE); the snaps use the low nibble of the probe's fixed coordinate;
  *   - entity gravity $00.55 a frame, terminal $F9.00, rest speed $FF.AB (reset_gravity). */
+#include "mm6_cheats.h"
 #include "mm6_boss3w.h"
 #include "mm6_coop.h"
 #include "mm6_boss3d.h"
@@ -126,7 +127,7 @@ int b3w_hits(Obj *o, int routine, int tb)
     if (!d) { SOUND(0x27); return B3W_TINK; }
     SOUND(0x35);
     if (win) { W(0x0640, win); W(0x063F, 2); o->flash = 1; }
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp < 0) { o->hp = -1; return B3W_KILLED; }
     return B3W_HURT;
 }
@@ -141,7 +142,7 @@ int b3w_part_hits(Obj *o, int routine, int tb)
     if (d == B3W_FREEZE_DMG) return B3W_FREEZE;
     if (!d) { SOUND(0x27); return B3W_TINK; }
     SOUND(0x35); o->flash = 1;
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp <= 0) { o->hp = 0; return B3W_KILLED; }
     return B3W_HURT;
 }

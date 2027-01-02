@@ -1,0 +1,14 @@
+MEGA MAN NES REMIX - where your games go
+
+No games are included. Copy your own here, on a computer or over the network:
+
+  roms      Mega Man 1 to 6 for the NES, as .nes files (any file name)
+  mm7       Rockman 7 FC, version final2: a free fan game, its .zip or its files
+  mm9       Mega Man 9 for WiiWare, unpacked, with its downloadable extras
+  mm10      Mega Man 10 for WiiWare, unpacked, with its downloadable extras
+  rockman   Only for the Japanese texts: Rockman 1 to 6, as .nes files
+
+Then start the game. It looks through these folders by itself and shows what it found.
+
+Everything you need to know, step by step:
+https://github.com/visions85/MegaManNESRemix/blob/main/docs/SWITCH.md

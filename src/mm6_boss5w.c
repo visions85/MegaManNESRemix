@@ -11,6 +11,7 @@
  *   - the death $B4 (0A:$A129): $AF cleared, 1C:$84BF (music $F0, slots 8-$17 deleted), 16 pieces, sound $1D,
  *     $0468 = 255 counted down (0A:$A2A4), then once player state is 0: state $18 with $0468 = 255
  *     (1B:$8AE4: lands, music $11, counts it down), castle bit, state $10 (teleport out). */
+#include "mm6_cheats.h"
 #include "mm6_boss5w.h"
 #include "mm6_coop.h"
 #include "mm6_boss4w.h"
@@ -121,7 +122,7 @@ int b5w_hits(Obj *o, int type, int tb, int shootable)
     if (!d || !shootable) { SOUND(0x27); return B5W_TINK; }
     SOUND(0x35);
     W(0x0640, 48); W(0x063F, 2); o->flash = 1;
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp < 0) { o->hp = -1; return B5W_KILLED; }
     return B5W_HURT;
 }
@@ -136,7 +137,7 @@ int b5w_part_hits(Obj *o, int type, int tb, int shootable)
     if (!d || !shootable) { SOUND(0x27); return B5W_TINK; }
     SOUND(0x35); o->flash = 1;
     W(O_FLAGS + o->slot, R(O_FLAGS + o->slot) | EN5_STUN);
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp <= 0) { o->hp = 0; return B5W_KILLED; }
     return B5W_HURT;
 }

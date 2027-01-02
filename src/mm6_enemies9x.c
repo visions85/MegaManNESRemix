@@ -19,6 +19,7 @@
  * and while it moves (frames 0 and 1, 8 ticks each), not while it dips. MM9 sets the block 1 px lower than its
  * placement; MM6 draws every sprite 1 px low, so that is left out. MM9's sounds ($38 / $39) are not here yet.
  * State: phase (below), timer = the dip, aux = the light's tick, vy; all in the object's RAM. */
+#include "mm6_cheats.h"
 #include "mm6_edge.h"
 #include "mm6_words.h"
 #include "mm6_proto.h"

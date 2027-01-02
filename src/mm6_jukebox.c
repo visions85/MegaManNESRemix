@@ -291,6 +291,12 @@ static void put_right(Sheet *c, int row, int end, int color, const char *s) { pu
 static void put_mid(Sheet *c, int row, int color, const char *s) { put(c, row, (c->w - width_of(s)) / 2, color, s); }
 static int row_palette(int row) { return row / 2 == 1 ? 1 : row / 2 == PLAYER_ROW / 2 ? 2 : 0; }   /* (a pair of rows each: the attributes) */
 static void clock_text(char *out, size_t cap, unsigned frames) { const unsigned s = frames * 10 / 601; snprintf(out, cap, "%u:%02u", s / 60, s % 60); }
+/* ON_IT: the same text with what is on the button, where it is no Start */
+#ifdef __SWITCH__
+#define START_TEXT(start, on_it) (mm6_lang() == MM6_LANG_ENGLISH ? on_it : start)
+#else
+#define START_TEXT(start, on_it) start
+#endif
 static const char *help(void)
 {
     static const char *const k_msg[MSGS] = {"", "ADDED TO THE QUEUE", "TAKEN OUT OF THE QUEUE", "THE QUEUE IS EMPTY NOW", "SURE? A: CLEAR THE QUEUE", "ALL OF THEM ARE QUEUED"};
@@ -298,7 +304,9 @@ static const char *help(void)
     switch (S.focus) {
     case F_CARRY: return "UP/DOWN:MOVE A:DROP B:REMOVE";
     case F_BUTTONS: return "A:CHOOSE B:BACK";
-    default: return S.tab == T_QUEUE ? S.queued ? "A:PLAY START:MOVE SELECT:MENU" : "LEFT/RIGHT:PAGE B:EXIT" : "A:PLAY START:QUEUE SELECT:MENU";
+    default:
+        if (S.tab == T_QUEUE) return S.queued ? START_TEXT("A:PLAY START:MOVE SELECT:MENU", "A:PLAY PLUS:MOVE MINUS:MENU") : "LEFT/RIGHT:PAGE B:EXIT";
+        return START_TEXT("A:PLAY START:QUEUE SELECT:MENU", "A:PLAY PLUS:QUEUE MINUS:MENU");
     }
 }
 static void draw_list(Sheet *c)
@@ -314,7 +322,7 @@ static void draw_list(Sheet *c)
     put(c, LIST_ROW - 2, c->x + 1, WHITE, text);
     if (!n) {
         put(c, LIST_ROW + 3, c->x + 5, DIM, "THE QUEUE IS EMPTY.");
-        put(c, LIST_ROW + 5, c->x + (c->sides ? 0 : 2), DIM, "FIND A SONG AND PRESS START.");
+        put(c, LIST_ROW + 5, c->x + (c->sides ? 0 : 2), DIM, START_TEXT("FIND A SONG AND PRESS START.", "FIND A SONG AND PRESS PLUS."));
         return;
     }
     int top = cur - shown / 2;
@@ -386,7 +394,7 @@ static void draw_side(Sheet *c, int x, int what)
     if (!n) {
         const char *s = what == P_QUEUE ? "NOTHING YET." : S.now == NONE ? "NOTHING IS ON." : S.repeat == REP_ONE ? "THIS SONG AGAIN." : "THE END.";
         put(c, LIST_ROW, x, DIM, s);
-        if (what == P_QUEUE) put(c, LIST_ROW + pitch(), x, DIM, "START: ADD A SONG");
+        if (what == P_QUEUE) put(c, LIST_ROW + pitch(), x, DIM, START_TEXT("START: ADD A SONG", "PLUS: ADD A SONG"));
         return;
     }
     const int rows = songs_shown();

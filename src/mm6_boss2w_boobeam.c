@@ -20,6 +20,7 @@
  * given (MM2 gives none: weapon energy is refilled only before Wily 1 and on continue).
  * At 0 the boss flashes 187 frames (sound $2B), then MM6's boss-room ending runs (MM2's fortress
  * victory: jingle $15, teleport out, $F0 = 1), which mm6_wily2.c chains to the map and Wily 5. */
+#include "mm6_cheats.h"
 #include "mm6_boss2w.h"
 #include "mm6_music.h"
 #include "mm6_weapons.h"
@@ -193,7 +194,7 @@ static void ai_turret(Obj *o)
     if (v && v != 0x20 && v != 0x30 && v != 0x40 && b2w_part_themed(TURRET, v) >= 0) {
         W(O_INBOX + o->slot, 0);
         if (!(o->aux & HIT_NOW)) {
-            if (o->aux & CRACKED) killed = 1;
+            if (o->aux & CRACKED || mm6_cheats_dmg(1) != 1) killed = 1;
             else { o->aux |= CRACKED; o->flash = 1; SOUND(0x35); }
             if (en_trace()) fprintf(stderr, "[boss2w] Boobeam turret: themed shot $%02X, hit %d of 2\n", v, killed + 1);
         }
@@ -201,7 +202,7 @@ static void ai_turret(Obj *o)
     } else o->aux &= ~HIT_NOW;
     if (killed || en_take_hits(o) == 2) {
         o->fate = 5;                                          /* MM2: no item drop while a boss fights */
-        int hp = (int8_t)R(O_HP + 8) - 6;
+        int hp = (int8_t)R(O_HP + 8) - mm6_cheats_dmg(6);
         W(O_HP + 8, (uint8_t)(hp < -1 ? -1 : hp));
         if (en_trace()) fprintf(stderr, "[boss2w] Boobeam turret down: bar %d\n", hp + 1);
     }

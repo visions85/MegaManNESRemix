@@ -39,6 +39,7 @@
  * timer, aux = start delay (var3), vx = var1; a current: phase = C_CURRENT | direction, timer = anim.
  * Spark Shock freezes a turtle as MM3 (mm6_boss3w_spark_freezes). The death is the base's MM3 boss
  * death (b3w_boss_death: pieces, then MM3's victory wait). */
+#include "mm6_cheats.h"
 #include "mm6_boss3w.h"
 #include "mm6_coop.h"
 #include "mm6_music.h"
@@ -147,7 +148,7 @@ static void maker(Obj *o)
             move = 0;
             if (!turtles_alive()) {
                 o->vx = 0;
-                int bar = o->hp + 1 - rd(T_BAR + (unsigned)o->vy);
+                int bar = o->hp + 1 - mm6_cheats_dmg(rd(T_BAR + (unsigned)o->vy));
                 if (en_trace()) fprintf(stderr, "[kamegoro] wave %d cleared: bar %d\n", (int)o->vy, bar);
                 if (bar <= 0) { o->hp = -1; b3w_boss_death(o, 0x5B); return; }   /* entity_ai_defeat */
                 o->hp = bar - 1;

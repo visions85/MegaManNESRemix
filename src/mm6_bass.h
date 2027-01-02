@@ -19,6 +19,7 @@ uint32_t mm6_bass_color(int index);            /* his own colours */
 enum { MM6_BASS_TREBLE = 17 };
 const uint8_t *mm6_bass_life_face(void);      /* the 1-UP as Proto Man or Bass: 16 x 16 of MM10's colours 0-7; NULL: MM6's */
 const uint8_t *mm6_bass_shot_tile(int owner, int tile);   /* MM10's picture of his shot in place of MM6's, as an NES tile; NULL: not one */
+int mm6_bass_flying(void);                     /* the Treble Boost carries him */
 int mm6_bass_treble(void);                     /* 1: weapon 17 is his Treble Boost, and he has no Rush */
 int mm6_bass_treble_fire(int k);               /* the weapon's fire(): each frame while selected */
 int mm6_bass_menu_paint(uint32_t *out, int width, int origin);   /* Bass or Proto Man on the pause menu; NULL: is it there? */

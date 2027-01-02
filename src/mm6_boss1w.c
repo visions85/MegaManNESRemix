@@ -13,6 +13,7 @@
  *     F:$CB00, then sequence_tick x $FF and stage_clear_tally.
  *   - hit_flash_palette (fixed_weapons.asm): BG palette queued with queue 1 = $03F0, palette_timer 8 (NMI
  *     palette_tick: queue 1 at timer 8, the stage's own when it runs out). */
+#include "mm6_cheats.h"
 #include "mm6_boss1w.h"
 #include "mm6_boss2w.h"
 #include "mm6_enemies1x.h"
@@ -124,7 +125,7 @@ int b1w_hits(Obj *o, int mode, int tb)
     int n = b1w_iframes(mode);
     W(0x0640, n > 0 ? n - 1 : 0); W(0x063F, 2);
     if (!palette) o->flash = 1;                                   /* (Wily 1 / 4: the boss file starts the flash when MM1 does) */
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp < 0) { o->hp = -1; return B1W_KILLED; }
     return d ? B1W_HURT : B1W_ZERO;
 }
@@ -141,7 +142,7 @@ int b1w_part_hits(Obj *o, int mm1_type, int tb, uint8_t *guard)
     mm6_music_mm1_sfx(0x1B);
     if (!d) return B1W_ZERO;
     o->flash = 1;
-    o->hp -= d;
+    o->hp -= mm6_cheats_dmg(d);
     if (o->hp <= 0) { o->hp = 0; return B1W_KILLED; }
     return B1W_HURT;
 }

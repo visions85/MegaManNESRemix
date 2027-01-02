@@ -105,7 +105,10 @@ enum { CHR_BYTES = 0x1000, NT_BYTES = 0x400, PAL_BYTES = 16, HEAD_ROW = 2, FIRST
 #define CHEAT_AMMO 107
 #define CHEAT_LIVES 108    /* .. INFINITE LIVES (mm6_cheats.c), INFINITE SCREWS (mm6_shop.c) */
 #define CHEAT_SCREWS 109
-#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS))   /* (fallback = MM6_CHEAT_*) */
+#define CHEAT_ENEMIES 117  /* .. ONE-HIT ENEMIES, ONE-HIT BOSSES, MOON JUMP (mm6_cheats.c) */
+#define CHEAT_BOSSES 118
+#define CHEAT_JUMP 119
+#define IS_CHEAT(r) ((r)->video == CHEAT_PLAYERS || ((r)->video >= CHEAT_HEALTH && (r)->video <= CHEAT_SCREWS) || ((r)->video >= CHEAT_ENEMIES && (r)->video <= CHEAT_JUMP))   /* (fallback = MM6_CHEAT_*) */
 #define LANGUAGE 114       /* GAMEPLAY: what the texts are written in (mm6_lang.c) */
 #define LOCALIZATION 115   /* and whose names and titles */
 #define WGET 116           /* whose screen a new weapon gets (mm6_wget.c) */
@@ -158,14 +161,14 @@ static const Row k_rows[] = {
     {G "WEAPON GET", 0, WGET, NULL, NULL, NULL, 9, 0, {0}, {"RANDOM", "MEGA MAN 2", "MEGA MAN 3", "MEGA MAN 4", "MEGA MAN 5", "MEGA MAN 6", "MEGA MAN 7", "MEGA MAN 9", "MEGA MAN 10"}},
     {G "LOCALIZATION", 0, LOCALIZATION, NULL, NULL, NULL, 2, 0, {0}, {"MEGAMAN", "ROCKMAN"}},
     {G "LANGUAGE", 0, LANGUAGE, NULL, NULL, NULL, MM6_LANGS, 0, {0}, {"ENGLISH", "JAPANESE", "SPANISH LAT", "SPANISH SPAIN"}},
-#ifndef __ANDROID__   /* (always the whole screen) */
+#if !defined(__ANDROID__) && !defined(__SWITCH__)   /* (always the whole screen) */
     {V "SCREEN", 0, CYC_MOD_VIDEO_FULLSCREEN, NULL, NULL, NULL, 3, 0, {0}, {"WINDOW", "FULLSCREEN", "EXCLUSIVE"}},
     {V "WINDOW SIZE", 1, CYC_MOD_VIDEO_WINDOW_SCALE, NULL, NULL, NULL, 8, 2, {0},
      {"1X", "2X", "3X", "4X", "5X", "6X", "7X", "8X"}},
 #endif
     {V "INTEGER SCALE", 0, CYC_MOD_VIDEO_INTEGER_SCALE, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     {V "FILTER", 0, CYC_MOD_VIDEO_FILTER, NULL, NULL, NULL, 3, 0, {0}, {"NEAREST", "SMOOTH", "SHARP"}},
-#ifndef __ANDROID__   /* (the engine has the shaders on computers only) */
+#if !defined(__ANDROID__) && !defined(__SWITCH__)   /* (the engine has the shaders on computers only) */
     /* value = the bundled preset's file (assets/shaders/, CMakeLists.txt); index count = CUSTOM */
     {V "CRT SHADER", 0, VIDEO_SHADER, NULL, NULL, NULL, 6, 0,
      {"", "CRT_Classic.glsl", "CRT_Curved.glsl", "CRT_Consumer_TV.glsl", "CRT_PVM.glsl", "Scanlines.glsl", NULL},
@@ -197,10 +200,16 @@ static const Row k_rows[] = {
     {H "INFINITE AMMO", 0, CHEAT_AMMO, NULL, NULL, NULL, 2, MM6_CHEAT_AMMO, {0}, {"OFF", "ON"}},
     {H "INFINITE LIVES", 0, CHEAT_LIVES, NULL, NULL, NULL, 2, MM6_CHEAT_LIVES, {0}, {"OFF", "ON"}},
     {H "INFINITE SCREWS", 0, CHEAT_SCREWS, NULL, NULL, NULL, 2, MM6_CHEAT_SCREWS, {0}, {"OFF", "ON"}},
+    {H "ONE-HIT ENEMIES", 0, CHEAT_ENEMIES, NULL, NULL, NULL, 2, MM6_CHEAT_ENEMIES, {0}, {"OFF", "ON"}},
+    {H "ONE-HIT BOSSES", 0, CHEAT_BOSSES, NULL, NULL, NULL, 2, MM6_CHEAT_BOSSES, {0}, {"OFF", "ON"}},
+    {H "MOON JUMP", 0, CHEAT_JUMP, NULL, NULL, NULL, 2, MM6_CHEAT_JUMP, {0}, {"OFF", "ON"}},
     {D "PAGE", 0, CREDITS_PAGE, NULL, NULL, NULL, 0, 0, {0}, {0}},
     SHORT("QUICK SAVE", CYC_SC_QUICK_SAVE), SHORT("QUICK LOAD", CYC_SC_QUICK_LOAD), SHORT("SAVE STATES", CYC_SC_STATE_MENU),
     SHORT("REWIND", CYC_SC_REWIND), SHORT("FAST FWD", CYC_SC_FAST_FORWARD), SHORT("SETTINGS", CYC_SC_MENU),
-    SHORT("REPORT BUG", CYC_SC_BUG_REPORT), SHORT("SCREENSHOT", CYC_SC_SCREENSHOT), SHORT("FULLSCREEN", CYC_SC_FULLSCREEN),
+    SHORT("REPORT BUG", CYC_SC_BUG_REPORT), SHORT("SCREENSHOT", CYC_SC_SCREENSHOT),
+#ifndef __SWITCH__
+    SHORT("FULLSCREEN", CYC_SC_FULLSCREEN),
+#endif
 };
 #undef G
 #undef V
@@ -219,15 +228,24 @@ static const Row k_rows[] = {
 #define MAX_PAGE_ROWS 16
 
 static const char *const k_pages[PAGES] = {"< GAMEPLAY >", "< VIDEO >", "< CONTROLS >", "< PAUSE MENU >", "< STATS >", "< CHEATS >", "< WEAPON WHEEL >", "< CREDITS >", "< SHORTCUTS >"};
+#ifdef __SWITCH__   /* (it has no keys: their column stays empty) */
+enum { KEYS = 0 };
+static const char *const k_shortcut_help[2][2] = {{"PRESS A TO CHANGE ONE.", ""}, {"ONE BUTTON, OR TWO", "HELD TOGETHER."}};
+#else
+enum { KEYS = 1 };
 static const char *const k_shortcut_help[2][2] = {{"PRESS A TO CHANGE ONE.", "THEN BACKSPACE CLEARS IT."},
                                                   {"A KEY, OR TWO CONTROLLER", "BUTTONS HELD TOGETHER."}};   /* (while it listens) */
-enum { CHEAT_LINES = 4 };
+#endif
+enum { CHEAT_LINES = 3 };   /* (what fits under eight of them) */
 static const char *const k_cheat_help[MM6_CHEATS][CHEAT_LINES] = {   /* of the row the cursor is on */
-    {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE AFTER NEW GAME", "OR CONTINUE."},
-    {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE.", ""},
-    {"WEAPONS NEVER RUN OUT.", "", "", ""},
-    {"DYING COSTS NO LIFE.", "THE GAME IS NEVER OVER.", "", ""},
-    {"THE SHOP COSTS NOTHING.", "YOUR OWN SCREWS ARE KEPT.", "", ""},
+    {"PLAY AS PROTO MAN OR BASS", "WITHOUT BUYING THEM FIRST.", "CHOOSE THEM AS YOU START."},
+    {"HITS NEVER WEAR YOU DOWN.", "PITS, SPIKES AND CRUSHING", "STILL COST A LIFE."},
+    {"WEAPONS NEVER RUN OUT.", "", ""},
+    {"DYING COSTS NO LIFE.", "THE GAME IS NEVER OVER.", ""},
+    {"THE SHOP COSTS NOTHING.", "YOUR OWN SCREWS ARE KEPT.", ""},
+    {"ANY HIT THAT HURTS", "DESTROYS AN ENEMY.", "SHIELDS STILL HELP THEM."},
+    {"ANY HIT THAT HURTS EMPTIES", "THE BOSS'S ENERGY BAR.", "SOME HAVE MORE THAN ONE."},
+    {"HOLD THE JUMP BUTTON", "TO KEEP RISING.", "LET GO TO FALL."},
 };
 enum { MSG_NONE, MSG_ONLINE, MSG_FAILED, MSG_NEXT_LAUNCH, MSG_PRESS, MSG_DEFAULTS, MSG_TAKEN, MSG_NEEDED };
 static const char *const k_messages[] = {"", "NOT CHANGED ONLINE", "NOT CHANGED", "SHADER: NEXT LAUNCH",
@@ -517,6 +535,22 @@ static int credits(uint8_t *nt, int page)
 enum { SDLB_A, SDLB_B, SDLB_X, SDLB_Y, SDLB_BACK, SDLB_GUIDE, SDLB_START, SDLB_LSTICK, SDLB_RSTICK, SDLB_LSHOULDER,
        SDLB_RSHOULDER, SDLB_UP, SDLB_DOWN, SDLB_LEFT, SDLB_RIGHT, SDLB_MISC1, SDLB_PADDLE1, SDLB_PADDLE2,
        SDLB_PADDLE3, SDLB_PADDLE4, SDLB_TOUCHPAD };   /* SDL_GameControllerButton (SDL2's stable values) */
+/* What the buttons have on them where the pad is no PlayStation's. */
+#ifdef __SWITCH__
+#define N_BACK "MINUS"
+#define N_START "PLUS"
+#define N_LB "L"
+#define N_RB "R"
+#define N_LT "ZL"
+#define N_RT "ZR"
+#else
+#define N_BACK "BACK"
+#define N_START "START"
+#define N_LB "LB"
+#define N_RB "RB"
+#define N_LT "LT"
+#define N_RT "RT"
+#endif
 enum { SDLA_LX, SDLA_LY, SDLA_RX, SDLA_RY, SDLA_LT, SDLA_RT };   /* SDL_GameControllerAxis */
 static const char *const k_round[16] = {   /* 14x14, a clear line above and below between rows */
     "................", "......rrrr......", "....rrbbbbrr....", "...rbbbbbbbbr...", "..rbbbbbbbbbbr..",
@@ -542,11 +576,11 @@ static const char *const k_face[4][12] = {
      "....ss....ss....", "....s......s....", "...ssssssssss...", "...ssssssssss...", "................", "................"},
 };
 /* 3x5 letters for pills and sticks */
-static const char k_tiny_chars[] = "LRBT123";
+static const char k_tiny_chars[] = "LRBT123Z";
 static const char *const k_tiny[][5] = {
     {"x..", "x..", "x..", "x..", "xxx"}, {"xx.", "x.x", "xx.", "x.x", "x.x"}, {"xx.", "x.x", "xx.", "x.x", "xx."},
     {"xxx", ".x.", ".x.", ".x.", ".x."}, {".x.", "xx.", ".x.", ".x.", "xxx"}, {"xx.", "..x", ".x.", "x..", "xxx"},
-    {"xx.", "..x", ".x.", "..x", "xx."},
+    {"xx.", "..x", ".x.", "..x", "xx."}, {"xxx", "..x", ".x.", "x..", "xxx"},
 };
 enum { GLYPH_FACE, GLYPH_LETTER, GLYPH_PILL, GLYPH_STICK, GLYPH_DPAD };
 typedef struct { int kind, arg, pal; const char *text; } GlyphSpec;
@@ -623,12 +657,12 @@ static int pad_glyph(int pad, int family, GlyphSpec *g, char *out, size_t cap)
         }
         if (b >= SDLB_UP && b <= SDLB_RIGHT) { *g = (GlyphSpec){GLYPH_DPAD, b - SDLB_UP, 0, NULL}; return 1; }
         if (b == SDLB_LSHOULDER || b == SDLB_RSHOULDER) {
-            *g = (GlyphSpec){GLYPH_PILL, 0, 0, b == SDLB_LSHOULDER ? (ps ? "L1" : "LB") : (ps ? "R1" : "RB")};
+            *g = (GlyphSpec){GLYPH_PILL, 0, 0, b == SDLB_LSHOULDER ? (ps ? "L1" : N_LB) : (ps ? "R1" : N_RB)};
             return 1;
         }
         if (b == SDLB_LSTICK || b == SDLB_RSTICK) { *g = (GlyphSpec){GLYPH_STICK, 0, 0, b == SDLB_LSTICK ? "L3" : "R3"}; return 1; }
-        const char *name = b == SDLB_BACK ? (family == CYC_PAD_FAMILY_PS5 ? "CREATE" : family == CYC_PAD_FAMILY_PS4 ? "SHARE" : ps ? "SELECT" : "BACK")
-                         : b == SDLB_START ? (ps && family != CYC_PAD_FAMILY_PS3 ? "OPTIONS" : "START")
+        const char *name = b == SDLB_BACK ? (family == CYC_PAD_FAMILY_PS5 ? "CREATE" : family == CYC_PAD_FAMILY_PS4 ? "SHARE" : ps ? "SELECT" : N_BACK)
+                         : b == SDLB_START ? (ps && family != CYC_PAD_FAMILY_PS3 ? "OPTIONS" : ps ? "START" : N_START)
                          : b == SDLB_GUIDE ? (ps ? "PS" : "GUIDE") : b == SDLB_TOUCHPAD ? "TOUCHPAD"
                          : b == SDLB_MISC1 ? (ps ? "MIC" : "SHARE") : b >= SDLB_PADDLE1 && b <= SDLB_PADDLE4 ? "PADDLE" : "?";
         snprintf(out, cap, "%s", name);
@@ -638,7 +672,7 @@ static int pad_glyph(int pad, int family, GlyphSpec *g, char *out, size_t cap)
     if (CYC_PAD_IS_AXIS(pad)) {
         int axis = (pad - 100) / 2, pos = (pad - 100) & 1;
         if (axis == SDLA_LT || axis == SDLA_RT) {
-            *g = (GlyphSpec){GLYPH_PILL, 0, 0, axis == SDLA_LT ? (ps ? "L2" : "LT") : (ps ? "R2" : "RT")};
+            *g = (GlyphSpec){GLYPH_PILL, 0, 0, axis == SDLA_LT ? (ps ? "L2" : N_LT) : (ps ? "R2" : N_RT)};
             return 1;
         }
         snprintf(out, cap, "%s %s", axis <= SDLA_LY ? "LS" : "RS",
@@ -651,7 +685,7 @@ static int pad_glyph(int pad, int family, GlyphSpec *g, char *out, size_t cap)
 /* A shortcut's controller binding as text: "BACK+RB" (nine letters: the row ends there). */
 static void chord_text(int pad, int family, char *out, size_t cap)
 {
-    static const char *const k_generic[] = {"A", "B", "X", "Y", "BACK", "GUIDE", "START", "L3", "R3", "LB", "RB"};
+    static const char *const k_generic[] = {"A", "B", "X", "Y", N_BACK, "GUIDE", N_START, "L3", "R3", N_LB, N_RB};
     const int ps = CYC_PAD_FAMILY_IS_PS(family);
     size_t at = 0;
     GlyphSpec g;
@@ -684,6 +718,7 @@ static void chord_text(int pad, int family, char *out, size_t cap)
 static void key_text(int key, char *out, size_t cap)
 {
     char name[64];
+    if (!KEYS) { out[0] = 0; return; }
     if (!key || !cyc_mod_input_key_name(key, name, sizeof name) || !name[0] || !strcmp(name, "None")) {
         snprintf(out, cap, "--");
         return;
@@ -776,15 +811,15 @@ static void draw(void)
     if (IS_BUTTONS_PAGE(S.page)) set_sprite_palette();
     for (int n = 1; n < page_rows(S.page); ++n) {
         int i = row_index(S.page, n), row = FIRST_ROW + 2 * (n - 1);
-        if (i == OPTION_ROWS) put_text(nt, row, LABEL_COL, S.capture ? k_clear_hint : "EXIT");
+        if (i == OPTION_ROWS) put_text(nt, row, LABEL_COL, S.capture ? KEYS ? k_clear_hint : "" : "EXIT");
         else if (k_rows[i].video == CTRL_BUTTON) {
             const Row *r = &k_rows[i];
             int key = 0, pad = 0;
             char text[24];
             GlyphSpec g;
             put_text(nt, row, LABEL_COL, r->label);
-            if (!present(r)) { put_text(nt, row, KEY_COL, "--"); put_text(nt, row, PAD_COL, "--"); }
-            else if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, "?"); put_text(nt, row, PAD_COL, "?"); }
+            if (!present(r)) { put_text(nt, row, KEY_COL, KEYS ? "--" : ""); put_text(nt, row, PAD_COL, "--"); }
+            else if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, KEYS ? "?" : ""); put_text(nt, row, PAD_COL, "?"); }
             else {
                 cyc_mod_input_binding(S.player, r->fallback, &key, &pad);
                 key_text(key, text, sizeof text);
@@ -804,7 +839,7 @@ static void draw(void)
             int key = 0, pad = 0;
             char text[24] = "--";
             put_text(nt, row, LABEL_COL, k_rows[i].label);
-            if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, "?"); put_text(nt, row, SHORTCUT_COL, "?"); }
+            if (S.capture && n == S.row) { put_text(nt, row, KEY_COL, KEYS ? "?" : ""); put_text(nt, row, SHORTCUT_COL, "?"); }
             else if (cyc_mod_input_shortcut(k_rows[i].fallback, &key, &pad)) {
                 key_text(key, text, sizeof text);
                 put_text(nt, row, KEY_COL, text);

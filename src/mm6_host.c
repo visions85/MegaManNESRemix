@@ -50,6 +50,7 @@
 #include "mm6_music.h"
 #include "mm6_options.h"
 #include "mm6_psel.h"
+#include "mm6_switch.h"
 #include "mm6_keep.h"
 static void audio_mix(void *ctx,int16_t *s,size_t n){(void)ctx;mm6_music_mix(s,n);}
 #include <stddef.h>
@@ -318,9 +319,11 @@ static void enabled(int on) {s_on=on!=0;mm6_wname_enable(s_on);for(int i=0;i<2;i
  * the NMI counts $25-$28 down, so they get the frame back. */
 static uint8_t s_late;
 static int stopped(void){return wheel_open() || mm6_retry_open();}            /* the action is to stand still */
+static uint32_t s_stage_frame=0x80000000u;                    /* when the stage loop last came by */
 static int stage_loop(uint16_t address){
     (void)address;
     if(cyc_mod_isolated())return 0;
+    s_stage_frame=cyc_ring_frame;
     if(!stopped()){s_late=0;return 0;}
     s_astray=0;
     if(s_late<8 && (mm6_net_locked()?(R(0x3B7)&1)!=0:(mm6_wname_clear() || !mm6_view_player_drawn()))){s_late++;return 0;}   /* (online: only what both computers know) */
@@ -328,6 +331,13 @@ static int stage_loop(uint16_t address){
     CycModRegs r;cyc_mod_regs(&r);r.s=(uint8_t)(r.s-2);
     P(0x100+(uint8_t)(r.s+1),0x5F);P(0x100+(uint8_t)(r.s+2),0xCD);cyc_mod_set_regs(&r);s_held=1;mm6_retry_held();return 1;      /* on at CD60 */
 }
+#ifdef __SWITCH__
+/* No stage is played just now: the title, a select, the shop, a menu over the stage, a scene. (A room change holds the stage loop up for a moment.) */
+static bool in_menu(void){
+    return cyc_ring_frame-s_stage_frame>90 || mm6_weapons_menu_open() || mm6_options_open() || mm6_retry_open() || mm6_psel_is_open() || mm6_shop_is_open();
+}
+static void pads(void *ctx,const struct CycBindings *b,const struct CycInputFrame *in,struct CycInputState *st){(void)ctx;mm6_switch_pads_game(in_menu(),b,in,st);}
+#endif
 static void input(void *ctx,uint8_t buttons[2]) {
     (void)ctx;s_held=0;mm6_retry_input(buttons);
     if(!stopped())s_astray=0;
@@ -587,8 +597,9 @@ static void report_info(void *ctx,FILE *f){
     mm6_stats_where(stage,sizeof stage);
     fprintf(f,"Stage (the last one chosen): %s, screen %u, player x %u y %u, state %u\n",stage,cyc_mod_peek(0x46F),cyc_mod_peek(0x486),cyc_mod_peek(0x4CB),cyc_mod_peek(0x94));
     fprintf(f,"Character: %s, energy %u of 28, crossover weapon %d (0: buster or MM6's own)\n",c>=0&&c<MM6_CHARS?who[c]:"?",cyc_mod_peek(0x3E5)>27?0u:cyc_mod_peek(0x3E5)+1u,mm6_weapons_selected());
-    fprintf(f,"Cheats: infinite health %s, infinite ammo %s, infinite lives %s, infinite screws %s\n",mm6_save_cheat(MM6_CHEAT_HEALTH,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_AMMO,-1)?"on":"off",
-        mm6_save_cheat(MM6_CHEAT_LIVES,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_SCREWS,-1)?"on":"off");
+    fprintf(f,"Cheats: infinite health %s, infinite ammo %s, infinite lives %s, infinite screws %s, one-hit enemies %s, one-hit bosses %s, moon jump %s\n",mm6_save_cheat(MM6_CHEAT_HEALTH,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_AMMO,-1)?"on":"off",
+        mm6_save_cheat(MM6_CHEAT_LIVES,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_SCREWS,-1)?"on":"off",
+        mm6_save_cheat(MM6_CHEAT_ENEMIES,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_BOSSES,-1)?"on":"off",mm6_save_cheat(MM6_CHEAT_JUMP,-1)?"on":"off");
     fprintf(f,"Mega Man 2's version: %s\n",mm6_crossover_mm2_mode()?"difficult":"normal");
     mm6_crossover_json(json,sizeof json);fprintf(f,"Crossover: %s\n",json);
     mm6_select_json(json,sizeof json);fprintf(f,"Select: %s\n",json);
@@ -641,9 +652,16 @@ static void load_setting(void *ctx,const char *key,const char *value) { mm6_file
 static void save_settings(void *ctx,FILE *f) { mm6_files_save_settings(ctx,f); mm6_update_save_settings(f); }
 const CycHostExtras *cyc_host_extras(void) {
     mm6_selfupdate_start();   /* (called once, before anything reads the program's files) */
+#ifdef __SWITCH__   /* (buttons go by what is on them there: mm6_switch_pads.c) */
+#define PAD_TOP "x"
+#define PAD_RIGHT "a"
+#else
+#define PAD_TOP "y"
+#define PAD_RIGHT "b"
+#endif
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)",
             "Favorite up","Favorite up right","Favorite right","Favorite down right","Favorite down","Favorite down left","Favorite left","Favorite up left","Favorite tool","Mega Buster in hand"},   /* mm6_wheel.c */
-        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.tap_pad=0x20,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
+        .game_key={"a","s","c","v","f","1","2","3","4","5","6","7","8","9","0"},.game_pad={"leftshoulder","rightshoulder",PAD_TOP,PAD_RIGHT,"lefttrigger+",[13]="leftstick",[14]="rightstick"},.stick_first=5,.tap=3u<<13,.tap_pad=0x20,.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.shortcut_key={[CYC_SC_QUICK_SAVE]="F5",[CYC_SC_QUICK_LOAD]="F6"},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
     static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, L + R is the Mega Buster, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},
@@ -674,7 +692,11 @@ const CycHostExtras *cyc_host_extras(void) {
         {"--aspect",true,"fit|stock|16-9|21-9|32-9: development terrain aspect"},
         {"--coop-view",true,"shared|split|player1|player2: local co-op presentation"},
         {"--mm6-coop-poke",true,"FRAME:SEAT:HEX_ADDRESS:HEX_VALUE: personal QA prerequisite"}};
-    static const CycHostExtras extras={.state_name="mega-man-nes-remix",.power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=find_rom,.straight_in=straight_in,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
+    static const CycHostExtras extras={.state_name="mega-man-nes-remix",
+#ifdef __SWITCH__
+        .pads=pads,
+#endif
+        .power_on=power,.input=input,.frame_end=end,.audio_mix=audio_mix,.state_loaded=state_loaded,.option=option,.tcp_setup=tcp,.report_info=report_info,.find_rom=find_rom,.straight_in=straight_in,.files_ready=mm6_files_ready,.load_setting=load_setting,.save_settings=save_settings,
         .options=options,.option_count=sizeof options/sizeof *options,.input_profile=&profile,
 #ifdef CYC_WITH_RECOMP_UI
         .menu_items=menu_items,.menu_item_count=sizeof menu_items/sizeof *menu_items,.menu_callbacks=&menu_callbacks,.game_files=&mm6_files_list,.update_check=&mm6_update_check,.post_bug_report=mm6_bug_post,

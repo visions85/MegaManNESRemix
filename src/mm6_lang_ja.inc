@@ -84,11 +84,15 @@
 /* .. cheats */
 {"ALL CHARACTERS", "全キャラクター"}, {"INFINITE HEALTH", "ライフ むげん"}, {"INFINITE AMMO", "武器エネルギー むげん"}, {"INFINITE LIVES", "のこりライフ むげん"}, {"INFINITE SCREWS", "ネジ むげん"},
 {"PLAY AS PROTO MAN OR BASS", "ブルースと フォルテを"}, {"WITHOUT BUYING THEM FIRST.", "かわなくても 使えます。"},
-{"CHOOSE AFTER NEW GAME", "ゲームを 始める前に"}, {"OR CONTINUE.", "えらんでください。"},
+{"CHOOSE THEM AS YOU START.", "ゲームを 始める前に えらびます。"},
 {"HITS NEVER WEAR YOU DOWN.", "ダメージで ライフが へりません。"}, {"PITS, SPIKES AND CRUSHING", "あな、トゲ、つぶされたときは"}, {"STILL COST A LIFE.", "ミスに なります。"},
 {"WEAPONS NEVER RUN OUT.", "武器エネルギーが へりません。"},
 {"DYING COSTS NO LIFE.", "ミスしても のこりが へりません。"}, {"THE GAME IS NEVER OVER.", "ゲームオーバーに なりません。"},
 {"THE SHOP COSTS NOTHING.", "ショップで ネジが へりません。"}, {"YOUR OWN SCREWS ARE KEPT.", "集めた ネジは そのままです。"},
+{"ONE-HIT ENEMIES", "てき いちげき"}, {"ONE-HIT BOSSES", "ボス いちげき"},
+{"ANY HIT THAT HURTS", "ダメージが あたれば"}, {"DESTROYS AN ENEMY.", "てきを 1かいで たおせます。"}, {"SHIELDS STILL HELP THEM.", "シールドには きかないままです。"},
+{"ANY HIT THAT HURTS EMPTIES", "ダメージが あたれば ボスの"}, {"THE BOSS'S ENERGY BAR.", "ライフが 1かいで なくなります。"}, {"SOME HAVE MORE THAN ONE.", "ライフが いくつか ある ボスも います。"},
+{"MOON JUMP", "ムーンジャンプ"}, {"HOLD THE JUMP BUTTON", "ジャンプボタンを おしている あいだ"}, {"TO KEEP RISING.", "のぼりつづけます。"}, {"LET GO TO FALL.", "はなすと おちます。"},
 /* .. stats */
 {"SHOW", "ひょうじ"}, {"PAGE", "ページ"}, {"SAVE SLOT", "セーブスロット"}, {"THIS GAME", "このゲーム"}, {"NOTHING YET", "まだ ありません"},
 {"TOTALS", "ごうけい"}, {"DEATHS", "ミス"}, {"SHOTS", "うったかいすう"}, {"WEAPON TIME", "武器の しようじかん"}, {"STAGES", "ステージ"},
