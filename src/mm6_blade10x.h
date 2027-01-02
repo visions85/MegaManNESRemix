@@ -261,10 +261,28 @@ static void ai_spring10(Obj *o)
  * drops (frame 6; +$40 a frame up to $700) and lands (frames 4, 0). On the floor it waits 10 frames (frame 0), then
  * jumps ($8009AB04; frames 5, 3): up at $500, +$40 a frame, 40 frames in the air; across at 64 px / 40 frames towards
  * Mega Man when he is more than 64 px away (then it jumps again at once), else onto him (then the 10 frames' wait).
+ * Its body ($8009A044, offsets $802D0F28): 6 px over its origin to 5 under it on the ceiling, 12 over it on the floor (the boxes' centres,
+ * our y: 1 under, 6 over), floor and ceiling tested 5 px to either side, walls at 11. A ceiling ends the jump, both speeds 0 ($8009AC70); a
+ * wall only holds it, and over the wall's edge it goes on.
  * Not here: MM10's thread behind the falling spider.
  * phase SJ_*; timer; aux: 1 = the last jump was a short one; vx: the placement's x while crawling. */
 enum { SJ_INIT, SJ_CRAWL, SJ_TURN, SJ_DROP, SJ_LAND, SJ_WAIT, SJ_JUMP };
-static int spider_floor(const Obj *o) { return wall(o, px(o->x), px(o->y) + 7); }
+/* over the page's top: the room above it, whose last row but one is the next one up (the page's first row is its last) */
+static int spider_wall(const Obj *o, int x, int y)
+{
+    int gx, gy;
+    if (y >= 0) return wall(o, x, y);
+    const int s = mm6x_x9_stage(o->stage), up = mm6x9_grid(s, x >> 8, &gx, &gy) ? mm6x9_page_of(s, gx, gy - 1) : -1;
+    return up >= 0 && wall(o, up * 256 + (x & 255), y + 224);
+}
+static int spider_at(const Obj *o, int y) { return spider_wall(o, px(o->x) - 6, y) || spider_wall(o, px(o->x) + 5, y); }
+/* on the floor if row y under its body is one */
+static int spider_floor(Obj *o, int y)
+{
+    if (y < 0 || !spider_at(o, y)) return 0;
+    o->y = (int32_t)((y & ~15) - 6) * 256; o->phase = SJ_LAND; o->timer = 4;
+    return 1;
+}
 static void ai_spider10(Obj *o)
 {
     box(o, 1, 3, 20, 12);
@@ -280,12 +298,12 @@ static void ai_spider10(Obj *o)
         } else {
             int f = px(o->y);
             while (f < 239 && !wall(o, px(o->x), f)) ++f;
-            o->y = (int32_t)(f - 7) * 256; o->phase = SJ_WAIT; o->timer = 10;
+            o->y = (int32_t)(f - 6) * 256; o->phase = SJ_WAIT; o->timer = 10;
         }
         break;
     case SJ_CRAWL: {
         en_hold(o, 1 + (++o->timer / 6 & 1));
-        if (abs(x - px(o->x)) < 32) { o->phase = SJ_DROP; o->vy = 0; break; }
+        if (abs(x - px(o->x)) < 32) { o->phase = SJ_DROP; o->vy = 0; o->aux = 1; break; }
         o->x += o->right ? 0x180 : -0x180;
         const int ax = px(o->x) + (o->right ? 11 : -11);
         if (abs(px(o->x) - o->vx) >= 50 || wall(o, ax, px(o->y)) || !wall(o, ax, px(o->y) - 8)) { o->phase = SJ_TURN; o->timer = 10; }
@@ -295,24 +313,32 @@ static void ai_spider10(Obj *o)
         en_hold(o, 1);
         if (!--o->timer) { o->right = !o->right; o->phase = SJ_CRAWL; o->x += o->right ? 0x180 : -0x180; }
         break;
-    case SJ_DROP: case SJ_JUMP:
-        en_hold(o, o->phase == SJ_DROP ? 6 : 3);
-        if (o->phase == SJ_JUMP) {
-            o->x += o->vx;
-            if (wall(o, px(o->x) + (o->vx > 0 ? 10 : -10), px(o->y))) { o->x -= o->vx; o->vx = 0; }
-        }
-        o->y += o->vy;
+    case SJ_DROP:
+        en_hold(o, 6);
         o->vy = o->vy + 0x40 > 0x700 ? 0x700 : o->vy + 0x40;
-        if (o->vy > 0 && spider_floor(o)) { o->y = (int32_t)(((px(o->y) + 7) & ~15) - 7) * 256; o->phase = SJ_LAND; o->timer = 4; }
+        o->y += o->vy;
+        spider_floor(o, px(o->y) + 4);
+        break;
+    case SJ_JUMP:
+        en_hold(o, o->timer < 4 ? 5 : 3);
+        if (o->timer < 4) ++o->timer;
+        o->x += o->vx; o->y += o->vy;
+        if (o->vy > 0 && spider_floor(o, px(o->y) + 6)) break;
+        if (o->vy < 0 && spider_at(o, px(o->y) - 6)) { o->y = (int32_t)(((px(o->y) - 6) | 15) + 7) * 256; o->vx = o->vy = 0; }
+        if (o->vx) {
+            const int side = px(o->x) + (o->vx > 0 ? 10 : -11);
+            if (spider_wall(o, side, px(o->y) - 6) || spider_wall(o, side, px(o->y) + 5)) o->x -= o->vx;
+        }
+        if (o->vy < 0x700) o->vy += 0x40;
         break;
     case SJ_LAND:
         en_hold(o, o->timer > 1 ? 4 : 0);
-        if (!--o->timer) { if (o->aux & 1 || o->vx == 0) { o->phase = SJ_WAIT; o->timer = 10; } else o->phase = SJ_WAIT, o->timer = 1; }
+        if (!--o->timer) { o->phase = SJ_WAIT; o->timer = o->aux & 1 ? 10 : 1; }
         break;
     case SJ_WAIT:
         en_hold(o, 0);
         if (--o->timer) break;
-        o->phase = SJ_JUMP; o->vy = -0x500;
+        o->phase = SJ_JUMP; o->vy = -0x500; o->timer = 0;
         if (abs(x - px(o->x)) > 64) { o->vx = x > px(o->x) ? 0x199 : -0x199; o->aux = 0; }
         else { o->vx = (x - px(o->x)) * 256 / 40; o->aux = 1; }
         o->right = x > px(o->x);
