@@ -9,7 +9,8 @@
  *    (mm6_files.c): without it his are made as the next ones'.
  *  - Bass, and Jet, Power and Super Mega Man: no game has them on such a platform (MM10's set $143 stops before it). They are put together
  *    here from strips of their own pictures, standing, on a ladder and at its top, and of set $140's: k_strip. No picture is in this
- *    file, only where each strip comes from and goes to. Proto Man in an armour: the same with the head of his own turn.
+ *    file, only where each strip comes from and goes to. Proto Man in an armour: the same with the head of his own turn. Bass with the
+ *    Treble Boost (he flies, but a platform he comes down on takes him round): his front in flight, and its wing on both sides of his back.
  *
  * Presentation only: no state of its own; the pictures are made once, from files that do not change. */
 #include "mm6_turn.h"
@@ -24,11 +25,11 @@
 #undef R
 #define R(a) cyc_mod_peek((uint16_t)(a))
 enum { W_ = MM6_BASS_W, OX = MM6_BASS_OX, OY = MM6_BASS_OY, HEAD = 0x80 };
-enum { BASS, HAIR, PROTO, JET, POWER, SUPER, FORMS, ARMED = FORMS - JET, MEGA = FORMS + ARMED };   /* ... + ARMED: Proto Man in it */
+enum { BASS, HAIR, PROTO, JET, POWER, SUPER, FORMS, ARMED = FORMS - JET, MEGA = FORMS + ARMED, FLYER };   /* ... + ARMED: Proto Man in it; FLYER: Bass with the Treble Boost */
 typedef uint8_t Pic[W_ * W_];
 
-/* Where the strips come from: the five pictures of set $140; his own standing, at a ladder, at its top */
-enum { TURN, FRONT, BACK, ABOVE };
+/* Where the strips come from: the five pictures of set $140; his own standing, at a ladder, at its top, in flight */
+enum { TURN, FRONT, BACK, ABOVE, FLIGHT };
 /* lines from .. from + n - 1 and columns x0 .. x1 of it (its feet are line 1, its middle column 0), turned left to right first or not,
  * go to lines to .. and dx columns on; a later one is over an earlier one */
 typedef struct { uint8_t form, pic, src; int8_t from, to, n, x0, x1, dx; uint8_t turned; } Strip;
@@ -38,6 +39,11 @@ static const Strip k_strip[] = {
     {BASS, 2, FRONT, -10, -10, 12, -32, 31, 0, 1}, {BASS, 2, BACK, -22, -22, 13, -6, 9, -1, 0},
     {BASS, 3, FRONT, -8, -3, 10, -32, 31, 0, 1}, {BASS, 3, BACK, -22, -12, 13, -6, 9, -1, 0},
     {BASS, 4, FRONT, -8, -3, 10, -32, 31, 0, 0}, {BASS, 4, FRONT, -24, -13, 1, -32, 31, 0, 0}, {BASS, 4, FRONT, -22, -12, 12, -32, 31, 0, 0},
+    {FLYER, 0, FLIGHT, -26, -16, 16, -32, 31, 0, 0}, {FLYER, 0, FLIGHT, -9, 0, 2, -32, 31, 0, 0}, {FLYER, 0, FLIGHT, -5, 2, 1, -32, 31, 0, 0}, {FLYER, 0, TURN, 3, 3, 4, -32, 31, 0, 0},
+    {FLYER, 1, FLIGHT, -18, -13, 13, 12, 21, -4, 0}, {FLYER, 1, FLIGHT, -18, -13, 13, -21, -12, 4, 1},   /* (1 to 3: Bass's over them) */
+    {FLYER, 2, FLIGHT, -18, -17, 13, 12, 21, -4, 0}, {FLYER, 2, FLIGHT, -18, -17, 13, -21, -12, 4, 1},
+    {FLYER, 3, FLIGHT, -18, -9, 13, 12, 21, -4, 0}, {FLYER, 3, FLIGHT, -18, -9, 13, -21, -12, 4, 1},
+    {FLYER, 4, FLIGHT, -1, -2, 9, -32, 31, 0, 0}, {FLYER, 4, FLIGHT, -26, -17, 17, -32, 31, 0, 0},
     {JET, 0, TURN, -12, -12, 19, -32, 31, 0, 0}, {JET, 0, FRONT, -15, -8, 5, 5, 10, 0, 0}, {JET, 0, FRONT, -10, -4, 5, -32, 31, 0, 0},
     {JET, 1, TURN, -12, -12, 19, -32, 31, 0, 0}, {JET, 1, ABOVE, -18, -12, 9, -32, 31, 0, 0},
     {JET, 2, TURN, -22, -22, 24, -32, 31, 0, 0}, {JET, 2, BACK, -12, -11, 8, -3, 3, 0, 0},
@@ -62,8 +68,8 @@ static const Strip k_strip[] = {
 /* Proto Man's head (and scarf) in his turning pictures: lines and columns */
 static const int8_t k_head[5][4] = {{-12, -4, -6, 11}, {-12, -6, -6, 6}, {-22, -12, -6, 8}, {-11, -4, -7, 8}, {-11, 0, -5, 6}};
 
-static Pic s_mega[5], s_proto[5], s_pic[FORMS + ARMED][5];
-static int8_t s_mega_there, s_proto_there, s_there[FORMS + ARMED];
+static Pic s_mega[5], s_proto[5], s_pic[FLYER + 1][5];
+static int8_t s_mega_there, s_proto_there, s_there[FLYER + 1];
 static int at(int x, int y) { return x < -OX || x >= W_ - OX || y < -OY || y >= W_ - OY ? -1 : (y + OY) * W_ + OX + x; }
 
 /* MM6's own sprite of him in armour `form` (1 Jet, 2 Power): the anim's picture, from the cartridge. Colours 1-3 and 5-7, his two rows. */
@@ -133,11 +139,11 @@ static int mega(void)
 static int suit(int c) { return c == 1 || c == 5 ? 0x4F : c == 2 ? 0x70 : c == 3 ? 0x56 : c == 6 ? 0x70 : 0x77; }   /* set $140's colours as the Super Adapter's */
 static int compose(int form, Pic *out)
 {
-    static Pic src[4];
+    static Pic src[5];
     if (!mega()) return 0;
-    if (form == BASS) {
-        static const uint8_t frame[3] = {0, 21, 24};
-        for (int i = 0; i < 3; ++i) { const uint8_t *p = mm6_bass_picture(frame[i]); if (!p) return 0; memcpy(src[FRONT + i], p, W_ * W_); }
+    if (form == BASS || form == FLYER) {
+        static const uint8_t frame[4] = {0, 21, 24, 57};
+        for (int i = 0; i < 4; ++i) { const uint8_t *p = mm6_bass_picture(frame[i]); if (!p) return 0; memcpy(src[FRONT + i], p, W_ * W_); }
     } else if (form == PROTO) {
         static const uint8_t pose[3] = {CYC_PROTO_IDLE0, CYC_PROTO_LADDER0, CYC_PROTO_LADDER_TOP0};
         if (!mm6_proto_atlas()) return 0;
@@ -151,9 +157,10 @@ static int compose(int form, Pic *out)
         for (int i = 0; i < 3; ++i) native((unsigned)(form - JET + 1), anim[form - JET][i][0], anim[form - JET][i][1], src[FRONT + i]);
     }
     memset(out, 0, 5 * sizeof *out);
-    for (unsigned k = 0; k < sizeof k_strip / sizeof *k_strip; ++k) {
-        const Strip *s = &k_strip[k];
-        if (s->form != form) continue;
+    enum { STRIPS = sizeof k_strip / sizeof *k_strip };
+    for (int k = 0; k < (form == FLYER ? 2 : 1) * STRIPS; ++k) {
+        const Strip *s = &k_strip[k % STRIPS];
+        if (k < STRIPS ? s->form != form : s->form != BASS || s->pic < 1 || s->pic > 3) continue;
         const uint8_t *p = s->src == TURN ? s_mega[s->pic] : src[s->src];
         for (int y = 0; y < s->n; ++y) for (int x = s->x0; x <= s->x1; ++x) {
             const int from = at(s->turned ? -x : x, s->from + y), to = at(x + s->dx, s->to + y);
@@ -193,13 +200,13 @@ const uint8_t *mm6_turn_picture(int pose)
     if (pose < 0 || pose >= MM6_TURN_PICTURES) return NULL;
     if (form == HAIR) return mm6_hair_picture(26 + i);
     if (form == MEGA) return mega() ? s_mega[i] : NULL;
-    if (!s_there[form]) s_there[form] = (int8_t)(form == PROTO ? proto() : form >= FORMS ? armed(form - ARMED, s_pic[form]) : compose(form, s_pic[form]));
+    if (!s_there[form]) s_there[form] = (int8_t)(form == PROTO ? proto() : form >= FORMS && form < MEGA ? armed(form - ARMED, s_pic[form]) : compose(form, s_pic[form]));
     return !s_there[form] ? NULL : form == PROTO ? s_proto[i] : s_pic[form][i];
 }
 int mm6_turn_colors(int pose, int *index)
 {
     const int form = pose / 5;
-    if (form == BASS) return MM6_CHAR_BASS;
+    if (form == BASS || form == FLYER) return MM6_CHAR_BASS;
     if (form == SUPER || form == SUPER + ARMED) return MM6_BODY_ADAPT;   /* (it knows HEAD) */
     if (form == PROTO) return 0;
     if (*index & HEAD) { *index &= 63; return 0; }
@@ -210,7 +217,7 @@ void mm6_turn_body(Mm6ProtoBody *b)
     int s, y;
     const int i = mm6_en9x_turning(&s, &y), armour = R(0x9B), his = mm6_proto_selected() != 0;
     if (i < 0 || R(0x3A0) != 4 || R(0x3E5) >= 28 || mm6_proto_beaming() || mm6_proto_swapping() || mm6_coop_teleport(mm6_coop_seat())) return;
-    const int form = b->who == MM6_CHAR_BASS ? BASS : b->who == MM6_BODY_HAIR ? HAIR : b->who == MM6_BODY_ADAPT ? SUPER + his * ARMED :
+    const int form = b->who == MM6_CHAR_BASS ? mm6_bass_flying() ? FLYER : BASS : b->who == MM6_BODY_HAIR ? HAIR : b->who == MM6_BODY_ADAPT ? SUPER + his * ARMED :
                      armour == 1 || armour == 2 ? JET - 1 + armour + his * ARMED : his ? PROTO : MEGA;
     if ((form == MEGA && s) || !mm6_turn_picture(form * 5 + i)) return;   /* (the object is drawn) */
     b->who = MM6_BODY_TURN; b->active = 1; b->native_palette = 0;
