@@ -456,7 +456,7 @@ On the Nintendo Switch the buttons go by their names there: [all of them](docs/S
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.99.20. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.99.21. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
 
 **Zero is brand new in 0.99.20 and probably buggy.** An automatic player has been through the castles with him, but hardly anybody has played him by
