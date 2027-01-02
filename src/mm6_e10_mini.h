@@ -102,6 +102,7 @@ static void mini_tick(int k, int st)
     for (unsigned i = 0; i < sizeof k_gate10 / sizeof k_gate10[0]; ++i) {
         const int a = k_gate10[i].page, b = k_gate10[i].to, at = k_gate10[i].at, room = k_gate10[i].room;
         if (k_gate10[i].st != st || (p != a && p != b)) continue;
+        if (!mm6_tall_end(1) && !mm6_tall_end(0)) continue;   /* (who flies ahead of Wily 3's lift waits at the shutter for it: a room is left from its own picture) */
         if (k_gate10[i].vert) {
             const int c = 16 * at + 32, near = p == a && y >= 0xB8 && abs(x - c) <= 40;
             int on = 0;                                  /* MM10's opens once and lets him through ($8008C5B0): a jump over it does not shut it again (F9 report faa60e) */

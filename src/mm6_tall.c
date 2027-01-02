@@ -1,4 +1,4 @@
-/* [MM7] Rooms higher than the picture: see mm6_tall.h. */
+/* [MM7], [MM10] Rooms higher than the picture: see mm6_tall.h. */
 #include "mm6_words.h"
 #include "mm6_tall.h"
 #include "mm6_cells.h"
@@ -9,6 +9,7 @@
 #include "mm6_enemies.h"
 #include "mm6_enemies9x.h"
 int mm6_gyro_ride(int *y);                               /* mm6_enemies5_gyro.c */
+int mm6_lift10_ride(int *y);                             /* mm6_e10_wily.h */
 #include "mm6_proto.h"
 #include "mm6_weapons.h"
 #include "mm6_wide.h"
@@ -30,13 +31,15 @@ enum { SCROLL = 0x16 };
 #define ROWS (S.stage == SHAFT + 1 ? 15 : 14)
 #define ROOM (ROWS * 16)
 enum { SHAFT = MM6X_X9_MM7 + 100, SHAFT_FOOT = 19 };     /* [MM5] the elevator of Gyro Man's stage, screens 19 to 21 (issue 104): the camera goes with the lift (mm6_enemies5_gyro.c) */
+enum { LIFT10 = MM6X_X9_MM10 + 10 };                     /* [MM10] Wily 3, its two shafts: the camera goes with the lift there too (mm6_e10_wily.h) */
 
 /* The demake's rooms (its scenes 7, 2, 7, 12, 12, 4, 15, 4, 10, 0, 7, 11, 13, 0, 5) as places of the stage's grid of screens. Not Wily's last machine's (its
  * upper half is the picture of the machine). */
-typedef struct { uint8_t i7, x, y, w, h; } TallRoom;
+typedef struct { int8_t i7; uint8_t x, y, w, h; } TallRoom;   /* i7: the stage, from MM7's first on */
 static const TallRoom k_room[] = {
     {0, 8, 4, 1, 2}, {1, 4, 1, 1, 3}, {1, 11, 2, 3, 4}, {5, 8, 2, 1, 5}, {6, 11, 1, 1, 4}, {7, 7, 4, 1, 2}, {7, 13, 1, 2, 2},
-    {8, 15, 1, 1, 2}, {9, 8, 3, 1, 3}, {10, 0, 8, 1, 3}, {10, 3, 5, 1, 2}, {10, 8, 3, 1, 4}, {10, 10, 3, 1, 5}, {11, 0, 0, 1, 3}, {11, 4, 0, 1, 3}, {SHAFT - MM6X_X9_MM7, 0, 0, 1, 3}};
+    {8, 15, 1, 1, 2}, {9, 8, 3, 1, 3}, {10, 0, 8, 1, 3}, {10, 3, 5, 1, 2}, {10, 8, 3, 1, 4}, {10, 10, 3, 1, 5}, {11, 0, 0, 1, 3}, {11, 4, 0, 1, 3}, {SHAFT - MM6X_X9_MM7, 0, 0, 1, 3},
+    {LIFT10 - MM6X_X9_MM7, 4, 8, 1, 7}, {LIFT10 - MM6X_X9_MM7, 13, 1, 1, 8}};
 enum { NROOM = sizeof k_room / sizeof k_room[0], NPUT = 160 };
 
 typedef struct { uint8_t on, page, row, rows, fine, camx; } At;   /* row: the page's in the room; rows: the window's first in the page */
@@ -51,7 +54,7 @@ static struct {
     Put put[NPUT];
 } S;
 
-static int stage(void) { const int k = mm6_crossover_current(); return mm6x_is_mm7(k) ? mm6x_x9_stage(k) : k == 27 ? SHAFT : -1; }
+static int stage(void) { const int k = mm6_crossover_current(); return mm6x_is_mm7(k) || mm6x_x9_stage(k) == LIFT10 ? mm6x_x9_stage(k) : k == 27 ? SHAFT : -1; }
 static int grid(int s, int page, int *gx, int *gy)
 {
     if (s != SHAFT) return mm6x9_grid(s, page, gx, gy);
@@ -63,7 +66,7 @@ int mm6_tall_shaft(void) { return S.stage == SHAFT + 1; }
 static int room_of(int s, int page)
 {
     int gx, gy;
-    if (s < MM6X_X9_MM7 || !grid(s, page, &gx, &gy)) return -1;
+    if ((s < MM6X_X9_MM7 && s != LIFT10) || !grid(s, page, &gx, &gy)) return -1;
     for (int i = 0; i < NROOM; ++i) {
         const TallRoom *r = &k_room[i];
         if (r->i7 == s - MM6X_X9_MM7 && gx >= r->x && gx < r->x + r->w && gy >= r->y && gy < r->y + r->h) return i;
@@ -249,12 +252,15 @@ static int step(uint16_t addr)
     /* the demake's rule ($459094): he takes the picture along while he moves away from its middle, up in its upper 64 px, down in its lower 64 */
     const int was = px_of(&S.a), y = obj_y(0), dy = y - S.y, rel = y - S.a.fine - 35;
     int at = was + S.a.fine;
-    if (R(O_TYPE) == 4 && y > -128 && y < 384) {
+    if (R(O_TYPE) == 4 && y > -128 && y < 384 && s != LIFT10) {
         if ((dy < 0 && rel > 0 && rel <= 64) || (dy > 0 && rel >= 160 && rel < 224)) at += dy;
         else if (rel < -8) at += rel + 8;                /* (never out of it: he came there another way) */
         else if (rel >= 224) at += rel - 223;
     }
     if (s == SHAFT && mm6_gyro_ride(&at)) at += was - 200;   /* (the lift stays at MM5's y $C8 of the picture) */
+    /* [MM10] the stage's own routine ($800EF6C4) gives the camera the lift to follow once he is in the shaft (script $80306788, view $80306700: kind 3,
+     * $8003F108, $5800 over it, and $800 more): its middle stays 96 px over the lift's, y 208 of MM10's 224 lines, wherever he is */
+    if (s == LIFT10 && mm6_lift10_ride(&at)) at += was - 224;
     if (at < 0) at = 0;
     if (at > most()) at = most();
     int row = at / ROOM;

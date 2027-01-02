@@ -820,7 +820,7 @@ static int rises(int width,uint32_t *out,uint8_t *opaque,int *origin){
     if(off)mm6_crossover_part(now);
     return 1;
 }
-/* [MM7] A room higher than the picture (mm6_tall.h): the window on it, all of it from the stage's data, in 4:3 as well. Of the page the
+/* [MM7], [MM10] A room higher than the picture (mm6_tall.h): the window on it, all of it from the stage's data, in 4:3 as well. Of the page the
  * camera is on and of the one under it each line has its own room beside it, and the view goes from the one's to the other's. */
 static struct {uint32_t *out;uint8_t *opaque;int width,origin;Mm6TallView v;} s_over;
 static void over_px(int page,int x,int y,int colour){            /* a page's px */
@@ -830,7 +830,7 @@ static void over_px(int page,int x,int y,int colour){            /* a page's px 
 }
 int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
     Mm6TallView v;if(!mm6_tall_view(&v))return 0;
-    picture_new();const int shaft=mm6_tall_shaft();if(s_mm7<0 && !shaft)return 0;
+    picture_new();const int shaft=mm6_tall_shaft();if(s_mm9<0 && !shaft)return 0;
     const int page[2]={v.page,v.below},rows=shaft?15:14;int l[2],r[2],at[2],black[2],first,last,on;
     for(int k=0;k<2;k++){
         l[k]=r[k]=at[k]=black[k]=0;if(page[k]<0)continue;
@@ -843,6 +843,10 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
     static uint32_t own[PAGES][16];static uint8_t has[PAGES];memset(has,0,sizeof has);
     static struct {Mm6WorldTile t[2][2];uint8_t is;} cells[64];static int known[64];int kept=-1;
     uint32_t color[16];for(int i=0;i<16;i++)color[i]=cyc_render_color(i);
+    /* [MM10] the other pages' own colours as dark as the page's are now; a row both have alike is the console's (moving, it has it a picture later) */
+    uint8_t room[16];int tens=s_mm7<0 && !shaft?mm6x9_colours(s_mm9,v.page,room):0,fade=0;
+    if(tens>0)fade=fade5(room,tens,mm6x9_moving(s_mm9,v.page));
+    tens=tens>0 && fade<=0x40;
     for(int y=0;y<240;y++){
         const int w=y+v.fine,n=v.row+(w>>4),k=n>14 && page[1]>=0,up=!n && v.above>=0 && !shaft;
         const int from=page[k],shift=up?(v.above-page[0])*256:0,sy=(k?n-rows:up?14:n)*16+(w&15),mask=cyc_render_line_mask(y),show=mask&8,strip=width==256 && !(mask&2)?8:0;   /* (a page's first row is the last of the one above; strip: what the console leaves out at the left) */
@@ -853,7 +857,7 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
             wx=from*256+v.x+x-*origin;
             if(wx>=r[k] && black[k]){o[x]=0xFF000000u;q[x]=0;continue;}
             if(wx<l[k])wx=l[k]+(wx&15);else if(wx>=r[k])wx=r[k]-16+(wx&15);
-            const int p=(wx+shift)>>8,over=shift && mm6_tall_same(mm6x_x9_stage(s_mm7),wx>>8,v.page)?shift:0;
+            const int p=(wx+shift)>>8,over=shift && mm6_tall_same(mm6x_x9_stage(s_mm9),wx>>8,v.page)?shift:0;
             cell=(wx>>4)&63;
             if(known[cell]!=(wx>>4)+1){
                 uint8_t t[4],pal=0;const int sx=wx+over,ry=shift && !over?0:sy>>4,is=mm6_tall_cell(sx>>8,(sx>>4)&15,ry,t,&pal);
@@ -866,10 +870,10 @@ int mm6_world_tall(uint32_t *out,int width,uint8_t *opaque,int *origin){
                 value=((tile_byte(sx,y,t->tile,w&7)>>bit)&1)|(((tile_byte(sx,y,t->tile,8+(w&7))>>bit)&1)<<1);
                 entry=value?t->palette*4+value:0;
             }
-            if(s_mm7>=0 && s_beside_at>-9 && entry && sp!=v.page && sp>=0 && sp<PAGES){
+            if(((s_mm7>=0 && s_beside_at>-9) || tens) && entry && sp!=v.page && sp>=0 && sp<PAGES){
                 if(!has[sp]){
-                    uint8_t c[16];const int rows=mm6x7_colours(s_mm7,sp,c);has[sp]=1;
-                    for(int i=0;i<16;i++)own[sp][i]=rows>0 && i&3 && rows>>(i>>2)&1?cyc_render_color_value(c[i]):color[i];
+                    uint8_t c[16];const int rows=mm6x9_colours(s_mm9,sp,c);has[sp]=1;
+                    for(int i=0;i<16;i++)own[sp][i]=rows>0 && i&3 && rows>>(i>>2)&1 && !(tens && !memcmp(c+(i&12)+1,room+(i&12)+1,3))?faded5(c[i],fade):color[i];
                 }
                 o[x]=own[sp][entry];
             }else o[x]=color[entry];

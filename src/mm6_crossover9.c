@@ -1997,7 +1997,7 @@ int mm6x9_front(int x, int y)
     const int s = mm6x_x9_stage(mm6_crossover_current());
     int front = 0, other = 0;
     if (s < 0 || !s_have[s] || x < 0 || R(0x51) != 0) return 0;
-    if (s >= MM7) mm6_tall_look(&x, &y);
+    mm6_tall_look(&x, &y);
     for (int i = 0; i < 4; ++i) {
         const int cx = x + (i & 1 ? 7 : 0), cy = y + (i & 2 ? 7 : 0);
         uint8_t t[4];
