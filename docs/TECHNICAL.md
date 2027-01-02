@@ -49,6 +49,8 @@ The answer is shown by the game (`src/mm6_upscreen.c`): a screen in its own font
 
 `config.ini` keeps two values under `[Game]`: `UpdateCheck = off`, the box on the Settings page and in the menu during the game, and `UpdateSkip`, the version the player skipped. A build whose version isn't a number (`NESRECOMP_GAME_VERSION`) never asks. To see the screen, build with an older one: `-DNESRECOMP_GAME_VERSION=0.99.5`, or set `MM6_UPSCREEN` to `offer`, `page`, `busy`, `failed` or `now` for one of its pages with made-up words.
 
+The version also stands in the bottom left corner of every title, as long as its menu is there (`src/mm6_title.c`, `[VER]`). It is painted over the finished picture, so it is no part of the console's state. Headless runs leave it out unless `MM6_TITLE_VERSION` is set: to `1`, or to another text to show instead.
+
 ## Update now
 
 UPDATE NOW (`src/mm6_selfupdate.c`) downloads the release's own file for this system, checks it, and puts it in place. It shows only when the release has a signature, the game is a packed release and its folder can be written; otherwise DOWNLOAD PAGE is there instead.

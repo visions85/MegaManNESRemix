@@ -3282,3 +3282,9 @@ User: "can we have the auto-update feature happen on the game's start and not th
 - Windows in Wine, 0.99.18.2 to 0.99.18.3: the same update, in the window, with the games. Mac: compiles, not run. Android: the changed files compile, not run. A pad and a real Windows PC: not tried. Nothing was compared online, where the screen never opens.
 - **Two test versions must both be built.** The number changed inside a finished program does not do: the compiler has worked out part of the comparison, and no offer comes.
 - Tests: `/mnt/nvme/upscr`: `cap.py` (pages), `keys.py`, `after.py`, `state.py`, `back.py`, `hang.py` headless; `win/tw.py CASE..` in a window (`WIN=1`: Wine); `rel/` builds, packs and signs. With `MM6_UPDATE_TEST` the log says what the check found (`[update]`).
+
+## The version on the title (2027-01-01, same branch)
+User: "lets add version number to the title screen bottom corner". `V0.99.18` in the menu font, grey, bottom left: that corner is black in all nine titles, and Mega Man 2's tower fills the right one. In widescreen it stands at the picture's own edge.
+- `src/mm6_title.c`, `[VER]`: `mm6_title_menu()` comes from `mm6_save.c` each frame the title's own menu has the buttons, so not in an intro, OPTIONS, the jukebox, the slots, PLAYER SELECT or the update offer. `mm6_view.c` paints it last (overlay bit 1024). It waits for the picture (MM4's title is dark for 52 frames, MM6's comes out of a white flash): only on a black corner, with something lit above it. A new title with a picture in that corner would never show it.
+- Checked: every frame of all nine titles in 4:3, and of MM2, 6 and 10 in 16:9, with and without it: only its 62 x 6 dots change, the sound is the same, no gaps; OPTIONS, jukebox, slots, PLAYER SELECT, the offer, a started game; a window on Linux. Not run: Windows, Mac, Android, online.
+- Tests: `/mnt/nvme/upscr`: `titles.py TAG [WIDE]` (sheet), `vercheck.py GAME[:WIDE]..`, `vwin.py GAME[:WIDE]..` (window).

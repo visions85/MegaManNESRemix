@@ -718,6 +718,7 @@ void mm6_save_title_menu(int *rows, int *row)
     *row = s_row;
 }
 int mm6_title_sfx(uint8_t id);        /* mm6_title.c: another game's title plays its own menu sounds */
+void mm6_title_menu(void);             /* mm6_title.c: the menu is there */
 int mm6_title_input_blocked(void);    /* mm6_title.c: another game's intro is playing */
 /* [JB] its i-th row's words */
 const char *mm6_save_title_label(int i)
@@ -802,6 +803,7 @@ static int on_title_input(uint16_t addr)
         else if (done < 0) show_slots(s_slot);
         return 0;
     }
+    mm6_title_menu();
     const int rows = MENU_ROWS, options = rows - 1, jukebox = rows - 2;
     if (pressed & (PAD_START | PAD_A)) {
         if (s_row >= jukebox && mm6_net_locked()) { W(0x0042, 0); return 0; }   /* (not online: mm6_options.c) */

@@ -25,6 +25,11 @@
  * $03A0 = 0, RTS); from the copyright screen a second return address ($CCE3) is slipped under it so that
  * RTS goes on to the title, as if the logo had played. Nothing is kept between frames. Headless runs
  * (QA routes, which press START during the boot screens) skip nothing unless MM6_BOOT_SKIP=1.
+ *
+ * [VER] The version stands in the bottom left corner of every game's title while its menu is there (user, 2027-01-01). It is painted
+ * over the finished picture, at the edge of a wide one, and isn't part of the console's state. The right corner has Mega Man 2's tower,
+ * the left one is black in all nine.
+ * Headless runs leave it out, so that pictures of two versions compare, unless MM6_TITLE_VERSION is set (to 1, or to another text).
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -36,6 +41,7 @@
 #include "cyc_mod.h"
 #include "cyc_core.h"
 #include "cyc_ring.h"
+#include "cyc_render.h"
 #include "mod_function_hooks.h"
 #include "mm6_title_logo.h"
 #include "mm6_title_rock.h"
@@ -47,6 +53,7 @@
 #include "mm6_options.h"
 #include "mm6_upscreen.h"
 #include "mm6_psel.h"
+#include "mm6_proto.h"
 #include "mm6_scene4.h"
 #include "mm6_title2.h"
 #include "mm6_title13.h"
@@ -367,6 +374,48 @@ NES_MOD_CONSTRUCTOR(register_mm6_title_state)
     nes_mod_register_savestate_validator("mm6.title", ss_valid);
 }
 
+/* ---- [VER] the version, in the corner ------------------------------------------------------------------------- */
+enum { VER_X = 8, VER_Y = 224, VER_MAX = 24, VER_INK = 0x10, VER_GONE = 2 };
+static int s_ver_on;
+static uint32_t s_ver_at;                                    /* the last frame with the menu */
+static const char *version_text(void)
+{
+    static char text[VER_MAX + 2];
+    if (!text[0]) {
+        const char *e = getenv("MM6_TITLE_VERSION"), *v = e && *e && strcmp(e, "1") ? e : CYC_BUILD_VERSION;
+        snprintf(text, sizeof text, "%s%.*s", *v >= '0' && *v <= '9' ? "V" : "", VER_MAX, v);
+        for (char *p = text; *p; ++p) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32);
+    }
+    return text;
+}
+static void version_show(int on) { if (s_ver_on != on) { s_ver_on = on; mm6_view_overlay_title(on); } }
+void mm6_title_menu(void)                                    /* mm6_save.c, each frame the title's own menu has the buttons */
+{
+    if (cyc_mod_isolated() || (cyc_mod_headless() && !getenv("MM6_TITLE_VERSION"))) return;
+    s_ver_at = (uint32_t)cyc_ring_frame;
+    version_show(1);
+}
+static void version_frame_end(void) { if (s_ver_on && (uint32_t)cyc_ring_frame - s_ver_at > VER_GONE) version_show(0); }
+int mm6_title_version_paint(uint32_t *out, int width, int height)
+{
+    if (!s_ver_on || height != 240 || mm6_options_open() || mm6_psel_is_open() || mm6_upscreen_holds()) return 0;
+    if (!out) return 1;
+    /* with the picture, not before it: Mega Man 4's title is dark for its first second, Mega Man 6's comes out of a white flash */
+    const int origin = cyc_render_native_origin(width);
+    int lit = 0;
+    const int end = VER_X + 8 * (int)strlen(version_text());
+    for (int y = VER_Y; y < VER_Y + 8; ++y) for (int x = VER_X; x < end && x < width; ++x) if (out[y * width + x] & 0xE0E0E0u) return 1;
+    for (int y = 16; y < VER_Y - 8 && !lit; ++y) for (int x = 0; x < 256 && !lit; ++x) lit = (out[y * width + origin + x] & 0xE0E0E0u) != 0;
+    if (!lit) return 1;
+    const uint32_t ink = 0xFF000000u | cyc_render_color_value(VER_INK);
+    int x = VER_X;
+    for (const char *t = version_text(); *t && x + 8 <= width; ++t, x += 8) {
+        uint8_t g[8];
+        if (mm6_options_glyph(*t, g)) for (int v = 0; v < 8; ++v) for (int u = 0; u < 8; ++u) if (g[v] << u & 0x80) out[(VER_Y + v) * width + x + u] = ink;
+    }
+    return 1;
+}
+
 static int s_on;
 /* while thread 0 waits in the CAPCOM logo, another game's title: return past MM6's intro (CCE7) */
 static void skip_intro(uint16_t sp)
@@ -380,6 +429,7 @@ static void skip_intro(uint16_t sp)
 void mm6_title_frame(void)
 {
     host_frame_end();
+    version_frame_end();
     if (skips() && T.host == H_IDLE && cyc_mod_peek(0x0021) == 1) {
         const uint16_t sp = (uint16_t)(0x0100 | cyc_mod_peek(0x0029));
         const uint16_t ret = (uint16_t)(cyc_mod_peek((uint16_t)(0x0100 | ((sp + 4) & 0xFF))) |
